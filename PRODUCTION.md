@@ -625,7 +625,8 @@ read by the app via `cleanenv.ReadEnv` with **no prefix**, so they are the **bar
   `SENTRY_TRACES_SAMPLE_RATE`, ConfigMap, default `0.2`; `0` disables tracing).
 - [ ] Both the apiserver and worker Deployments load the shared ConfigMap + Secret, so all
   pods pick up Sentry automatically. Confirm a deliberate test error surfaces in the Sentry
-  project, or check pod logs for `Sentry enabled` instead of the disabled message.
+  project, or check pod logs for `Sentry error tracking enabled` instead of the disabled
+  message.
 
 ### B11. Backups & disaster recovery
 
@@ -643,7 +644,9 @@ Use independent layers — at least the first two are required:
   and check the four things that can each pass while the next fails — is in
   [devdocs/disaster-recovery.md](devdocs/disaster-recovery.md), along with the RPO/RTO
   defaults, what to do on the day, and why the alert to wire is on backup *age* rather
-  than job failure.
+  than job failure. `probes/backup.sh` restores a dump into a scratch database and diffs
+  its schema and data against the live one; see
+  [devdocs/alpha-exit-probes.md](devdocs/alpha-exit-probes.md#probe-2-backup).
 - [ ] **Object storage (R2)**: enable bucket versioning / lifecycle rules so uploaded files
   survive accidental deletion/overwrite.
 - [ ] **Cluster-level (Velero)**: for whole-namespace disaster recovery — Kubernetes
@@ -667,6 +670,10 @@ Use independent layers — at least the first two are required:
   rely on it.
 
 ### B12. Post-go-live smoke test
+
+Before inviting users to a private alpha, also run the six exit probes in
+[devdocs/alpha-exit-probes.md](devdocs/alpha-exit-probes.md). They script most of this
+list and print measured results.
 
 - [ ] Register or log in; create an item.
 - [ ] Upload a file/photo → confirm it lands in R2 (and renders back).
