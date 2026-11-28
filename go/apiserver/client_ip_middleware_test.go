@@ -191,6 +191,30 @@ func TestClientIPMiddleware(t *testing.T) {
 	}
 }
 
+func TestTrustsEveryPeer(t *testing.T) {
+	tests := []struct {
+		name string
+		list string
+		want bool
+	}{
+		{name: "empty list", list: "", want: false},
+		{name: "pod CIDR", list: "10.42.0.0/16", want: false},
+		{name: "private ranges and a ULA", list: "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7", want: false},
+		{name: "every IPv4 address", list: "10.42.0.0/16, 0.0.0.0/0", want: true},
+		{name: "every IPv6 address", list: "::/0", want: true},
+		{name: "a single address", list: "10.0.0.2", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			nets, err := apiserver.ParseTrustedProxyCIDRs(tt.list)
+			c.Assert(err, qt.IsNil)
+			c.Assert(apiserver.TrustsEveryPeer(nets), qt.Equals, tt.want)
+		})
+	}
+}
+
 // perAddressLimiters lists every middleware that keys a rate limit on the
 // client address, each with a fresh limiter and the budget it starts from.
 func perAddressLimiters(t *testing.T) []struct {

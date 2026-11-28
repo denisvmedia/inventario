@@ -390,9 +390,16 @@ than one replica (set `persistence.enabled=false`).
   each listed proxy appends the address it received the request from (every ingress
   controller does). Every peer in the list can name any client, though: with a pod CIDR,
   any pod in the cluster that reaches the app directly can pick its own rate-limit key
-  and the address the audit log records. Never list a range that public traffic arrives
-  from after source NAT, such as the node addresses behind a `NodePort` Service with
-  `externalTrafficPolicy: Cluster`. That is why the chart has no default here.
+  and the address the audit log records. That is why the chart has no default here.
+
+  ⚠️ **When you trust the pod CIDR, keep the app Service `ClusterIP`** (the chart
+  default, `service.type`) and let traffic in only through the ingress. A `NodePort` or
+  `LoadBalancer` app Service uses `externalTrafficPolicy: Cluster`, and it delivers
+  Internet traffic from inside the pod CIDR after source NAT: on k3s with flannel, from
+  the ServiceLB pod, from `10.42.N.1` (`cni0`) or from `10.42.N.0` (`flannel.1`). Any
+  Internet client could then pick its rate-limit key and the address the audit log and
+  the session list record, by sending its own `X-Forwarded-For`. The install notes warn
+  when `service.type` is not `ClusterIP` and a trusted list is set.
 
   **Check it** once the app is up (§B9). Run
   `curl -s -o /dev/null -D - https://<DOMAIN>/api/v1/currencies | grep -i x-ratelimit-remaining`
@@ -768,7 +775,8 @@ app:
   publicUrl: "https://inventario.example.com"
   uploadLocation: "s3://inventario-prod?prefix=uploads/&region=auto&endpoint=https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com"
   allowedOrigins: ""           # SPA is same-origin; leave empty to deny cross-origin
-  trustedProxies: "10.42.0.0/16" # k3s pod network, where Traefik runs; see §B8
+  trustedProxies: "10.42.0.0/16" # k3s pod network, where Traefik runs; keep service.type
+                               # ClusterIP (the default) with it, see §B8
   enableApiDocs: false         # keep /swagger off in prod (chart default; shown for clarity)
 
 email:

@@ -65,6 +65,22 @@ func ParseTrustedProxyCIDRs(raw string) ([]*net.IPNet, error) {
 	return nets, nil
 }
 
+// TrustsEveryPeer reports whether nets contains 0.0.0.0/0 or ::/0. Such a
+// list lets every peer name any client in X-Forwarded-For, so any client can
+// pick its rate-limit key and the address the audit log records; the server
+// warns about it at startup.
+func TrustsEveryPeer(nets []*net.IPNet) bool {
+	for _, ipNet := range nets {
+		if ipNet == nil {
+			continue
+		}
+		if ones, bits := ipNet.Mask.Size(); bits > 0 && ones == 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // ClientIPMiddleware resolves the address of the client a request comes from
 // and stores it in the request context (appctx.WithClientIP). Every per-address
 // rate limit reads it from there, and so do the limiters' log lines, the audit

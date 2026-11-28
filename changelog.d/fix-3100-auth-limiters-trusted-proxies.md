@@ -33,3 +33,20 @@
   `app.globalRateTrustedProxies` keep working as the older name of the same
   setting; when both names are set, their lists are merged
   ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).
+- If you set `--global-rate-trusted-proxies`,
+  `INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES` or
+  `app.globalRateTrustedProxies` for v0.3.0, re-check the list before
+  upgrading. In v0.3.0 it affected only the global and API token limits; it now
+  also decides the sign-in, refresh, registration and photo scan limits and the
+  IP the audit log, sessions and sign-in history record. A wide list chosen for
+  the global limit alone, such as `10.0.0.0/8` or `0.0.0.0/0`, lets any client
+  inside it pick its sign-in rate-limit key and its recorded address. The
+  server logs a warning at startup when the list contains `0.0.0.0/0` or
+  `::/0` ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).
+- When the trusted proxy list covers the pod CIDR, keep the app Service
+  `ClusterIP` (Helm `service.type`, the default) and let traffic in only
+  through the ingress. A `NodePort` or `LoadBalancer` Service delivers Internet
+  traffic from inside the pod CIDR after source NAT, so any client could pick
+  its key and recorded address through `X-Forwarded-For`. The Helm install
+  notes warn about this combination
+  ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).

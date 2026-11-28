@@ -93,6 +93,16 @@ ranges, would also trust a `NodePort` or `LoadBalancer` Service that rewrites a
 public client's address to a private one, which would let anyone on the Internet
 choose their key.
 
+**When you trust the pod CIDR, keep `service.type` at `ClusterIP`** (the
+default) and let traffic in only through the ingress. The chart renders a
+`NodePort` or `LoadBalancer` Service with the default
+`externalTrafficPolicy: Cluster`, which delivers Internet traffic from inside
+the pod CIDR after source NAT: on k3s with flannel, from the ServiceLB pod, from
+`10.42.N.1` (`cni0`) or from `10.42.N.0` (`flannel.1`). Any Internet client
+could then pick its rate-limit key and the address the audit log and the
+session list record, by sending its own `X-Forwarded-For`. The install notes
+warn when `service.type` is not `ClusterIP` and a trusted list is set.
+
 To find the address to trust, look at the app log. The first request that
 carries forwarding headers from a peer outside the list is logged once per
 process as `Forwarding headers ignored because the peer is not a trusted proxy`,
@@ -105,6 +115,11 @@ in from two networks and compare the IPs on **Active sessions**; the app's
 
 `app.globalRateTrustedProxies` is the older name of the same setting. Values
 written for v0.3.0 keep working; when both are set, the two lists are merged.
+In v0.3.0 the older name affected only the global and API token limits; it now
+decides the sign-in, refresh, registration and photo scan limits and the
+recorded client address as well, so re-check a list you set for the global
+limit alone (see the upgrade notes). The app logs a warning at startup when the
+list contains `0.0.0.0/0` or `::/0`, which trusts every peer.
 
 ## Demo install
 
@@ -489,6 +504,7 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 - Demo bucket creation is a `post-install,post-upgrade` hook.
 - Demo database seeding is skipped on upgrades even if `setupJob.initData.seedDatabase=true`.
 - Behind an ingress, set `app.trustedProxies` (see [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies)). Every per-IP rate limit, the audit log, the session list and the sign-in history use the address it resolves. Without it they all see the ingress controller, and the records no longer show an address that a client wrote into `X-Forwarded-For`. `app.globalRateTrustedProxies`, the older name, still works.
+- ⚠️ If you set `app.globalRateTrustedProxies` (or `INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES`) for v0.3.0, re-check it before upgrading. In v0.3.0 it affected only the global and API token limits; now it also decides the sign-in, refresh, registration and photo scan limits and the IP the audit log, sessions and sign-in history record. A wide list chosen for the global limit alone, such as `10.0.0.0/8` or `0.0.0.0/0`, lets any client inside it pick its sign-in rate-limit key and its recorded address. Narrow it to the ingress controller's range.
 - **Worker roles consolidated (breaking values change)**: `run.workers.{thumbnails,exports,imports,restores,emails,tokenCleanup}` have been replaced by the four groups `run.workers.{archive,emails,housekeeping,media}`. Rename values before upgrading:
   - `run.workers.thumbnails` → `run.workers.media`
   - `run.workers.{exports,imports,restores}` → single `run.workers.archive`

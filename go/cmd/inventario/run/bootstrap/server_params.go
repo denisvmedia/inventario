@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -60,6 +61,23 @@ func applyCORSConfig(cfg *Config, dsn string, params *apiserver.Params) error {
 // allocated locally so the caller never observes a partial state. On success
 // the close function is returned in serverSetup and lifetime ownership moves to
 // the caller.
+// trustedProxyNets parses the merged trusted proxy list and warns when it
+// trusts every peer, which lets any client pick its rate-limit key and the
+// address the audit log records.
+func trustedProxyNets(cfg *Config) ([]*net.IPNet, error) {
+	nets, err := apiserver.ParseTrustedProxyCIDRs(cfg.TrustedProxyList())
+	if err != nil {
+		slog.Error("Failed to parse trusted proxies", "error", err)
+		return nil, err
+	}
+	if apiserver.TrustsEveryPeer(nets) {
+		slog.Warn("The trusted proxy list contains 0.0.0.0/0 or ::/0, so every peer may name any client in X-Forwarded-For: "+
+			"any client can pick its rate-limit key and the IP the audit log records. List only the ingress controller's range",
+			"trusted_proxies", cfg.TrustedProxyList())
+	}
+	return nets, nil
+}
+
 func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string) (_ serverSetup, err error) {
 	params := apiserver.Params{
 		FactorySet: factorySet,
@@ -148,9 +166,8 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 		params.GlobalRateLimiter = services.NewGlobalRateLimiter(cfg.GlobalRateLimitRedisURL, cfg.GlobalRateLimit, globalRateWindow)
 	}
 
-	params.TrustedProxyNets, err = apiserver.ParseTrustedProxyCIDRs(cfg.TrustedProxyList())
+	params.TrustedProxyNets, err = trustedProxyNets(cfg)
 	if err != nil {
-		slog.Error("Failed to parse trusted proxies", "error", err)
 		return serverSetup{}, err
 	}
 

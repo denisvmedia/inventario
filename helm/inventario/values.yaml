@@ -544,7 +544,14 @@ app:
   # whose members you trust: a pod CIDR lets any pod in the cluster pick its
   # own rate-limit key. The chart sets no default, because a wide default such
   # as all private ranges would also trust a NodePort or LoadBalancer Service
-  # that rewrites a public client's source address to a private one. The
+  # that rewrites a public client's source address to a private one.
+  #
+  # When you trust the pod CIDR, keep service.type ClusterIP and let traffic in
+  # only through the ingress. A NodePort or LoadBalancer app Service (rendered
+  # with externalTrafficPolicy: Cluster) delivers Internet traffic from inside
+  # the pod CIDR after source NAT, on k3s from the ServiceLB pod, 10.42.N.1
+  # (cni0) or 10.42.N.0 (flannel.1), so any Internet client could pick its
+  # rate-limit key and recorded address. The install notes warn about it. The
   # first request with forwarding headers from a peer outside the list is
   # logged once per process ("Forwarding headers ignored ..."), naming the
   # peer in remote_addr. Check the result with
@@ -554,7 +561,10 @@ app:
   trustedProxies: ""
 
   # Older name of trustedProxies, kept so values written for v0.3.0 keep
-  # working. Both lists are read and merged; set trustedProxies instead.
+  # working. Both lists are read and merged; set trustedProxies instead. In
+  # v0.3.0 it affected only the global and API token limits; it now also
+  # decides the sign-in limits and the recorded client address, so re-check a
+  # wide list set for the global limit alone.
   # Env: INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES
   globalRateTrustedProxies: ""
 
