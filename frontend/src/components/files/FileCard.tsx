@@ -180,10 +180,10 @@ export function FileCard({
           <Star className={cn("size-3.5", isExplicit ? "fill-current" : "")} aria-hidden="true" />
         </Button>
       ) : null}
+      {/* Named by the text it shows (WCAG 2.5.3, label in name). */}
       <button
         type="button"
         onClick={() => onOpen(file.id)}
-        aria-label={t("files:list.openDetail", { title, defaultValue: `Open ${title}` })}
         data-testid={`file-card-open-${file.id}`}
         className="flex flex-1 cursor-pointer flex-col text-left focus-visible:outline-none"
       >

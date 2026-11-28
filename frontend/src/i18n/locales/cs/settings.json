@@ -407,8 +407,7 @@
       "roleAdmin": "Správce",
       "roleOwner": "Vlastník",
       "roleUser": "Člen",
-      "roleViewer": "Pozorovatel",
-      "tileAria": "Otevřít {{name}}"
+      "roleViewer": "Pozorovatel"
     },
     "heading": "Můj profil",
     "memberSince": "Členem od {{date}}",

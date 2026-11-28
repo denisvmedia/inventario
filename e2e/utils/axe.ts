@@ -1,7 +1,9 @@
+import { writeFile } from 'node:fs/promises';
+
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-interface AxeAuditOptions {
+export interface AxeAuditOptions {
   /**
    * Severities that should fail the test. Defaults to `['serious', 'critical']`
    * — `minor` / `moderate` are warnings only because the design mock has
@@ -25,6 +27,15 @@ interface AxeAuditOptions {
    * underlying issue.
    */
   disableRules?: string[];
+  /**
+   * Record a failure with `expect.soft` and let the test go on, so one test
+   * can audit several states (light and dark, say) and report all of them.
+   */
+  soft?: boolean;
+  /**
+   * Names the audited state in the failure message, for example `dark`.
+   */
+  label?: string;
 }
 
 /**
@@ -125,12 +136,28 @@ export async function axeAudit(page: Page, options: AxeAuditOptions = {}): Promi
     failOnImpact.includes((v.impact ?? 'minor') as (typeof failOnImpact)[number])
   );
 
-  // Surface the blocker list in the failure message so traces don't have
-  // to be opened to triage which rule regressed.
-  expect(
-    blockers,
-    `axe found ${blockers.length} blocker(s) at impact ≥ ${failOnImpact.join(
+  // Surface the blocker list, with the first few offending elements of each
+  // rule, in the failure message so traces don't have to be opened to
+  // triage which rule regressed and where.
+  const describe = (v: (typeof blockers)[number]) => {
+    const targets = v.nodes.slice(0, 5).map((n) => `      ${n.target.join(' ')}`);
+    if (v.nodes.length > 5) targets.push(`      … and ${v.nodes.length - 5} more`);
+    return [`  - ${v.id} (${v.impact}): ${v.description}`, ...targets].join('\n');
+  };
+  // The full findings (HTML snippets, failure summaries) go into an
+  // attachment, which the HTML report and test-results/ keep.
+  if (blockers.length > 0) {
+    const name = `axe-${options.label ?? 'scan'}.json`;
+    const file = test.info().outputPath(name);
+    await writeFile(file, JSON.stringify(blockers, null, 2));
+    await test.info().attach(name, { path: file, contentType: 'application/json' });
+  }
+  const state = options.label ? ` (${options.label})` : '';
+  const assert = options.soft ? expect.soft : expect;
+  assert(
+    blockers.map((v) => v.id),
+    `axe found ${blockers.length} blocker(s)${state} at impact ≥ ${failOnImpact.join(
       '/'
-    )}:\n${blockers.map((v) => `  - ${v.id}: ${v.description}`).join('\n')}`
+    )}:\n${blockers.map(describe).join('\n')}`
   ).toEqual([]);
 }

@@ -285,6 +285,7 @@ export function InsuranceReportPage() {
                 <SelectTrigger
                   size="sm"
                   className="w-52"
+                  aria-label={t("reports:insurance.modes.item")}
                   data-testid="insurance-report-item-select"
                 >
                   <SelectValue placeholder={t("reports:insurance.selectItem")} />
@@ -305,6 +306,7 @@ export function InsuranceReportPage() {
                 <SelectTrigger
                   size="sm"
                   className="w-52"
+                  aria-label={t("reports:insurance.modes.location")}
                   data-testid="insurance-report-location-select"
                 >
                   <SelectValue placeholder={t("reports:insurance.selectLocation")} />
@@ -332,6 +334,7 @@ export function InsuranceReportPage() {
                 data-testid="insurance-report-photo-size"
               >
                 <ModeButton
+                  kind="toggle"
                   active={photoSize === "thumb"}
                   onClick={() => setParams({ photos: "thumb" })}
                   icon={LayoutGrid}
@@ -340,6 +343,7 @@ export function InsuranceReportPage() {
                   hideLabelOnMobile
                 />
                 <ModeButton
+                  kind="toggle"
                   active={photoSize === "full"}
                   onClick={() => setParams({ photos: "full" })}
                   icon={Rows3}
@@ -439,6 +443,9 @@ export function InsuranceReportPage() {
 }
 
 interface ModeButtonProps {
+  // "tab" inside the mode tablist; "toggle" for a pressed/unpressed button
+  // in a plain group, which has no tablist to belong to.
+  kind?: "tab" | "toggle"
   active: boolean
   onClick: () => void
   icon: typeof Package
@@ -448,6 +455,7 @@ interface ModeButtonProps {
 }
 
 function ModeButton({
+  kind = "tab",
   active,
   onClick,
   icon: Icon,
@@ -458,8 +466,9 @@ function ModeButton({
   return (
     <button
       type="button"
-      role="tab"
-      aria-selected={active}
+      role={kind === "tab" ? "tab" : undefined}
+      aria-selected={kind === "tab" ? active : undefined}
+      aria-pressed={kind === "toggle" ? active : undefined}
       onClick={onClick}
       className={cn(
         "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all",
@@ -472,7 +481,8 @@ function ModeButton({
       data-state={active ? "active" : "inactive"}
     >
       <Icon className="size-3.5" aria-hidden="true" />
-      <span className={hideLabelOnMobile ? "hidden sm:inline" : undefined}>{label}</span>
+      {/* Below sm only the icon shows; the label stays as the name. */}
+      <span className={hideLabelOnMobile ? "sr-only sm:not-sr-only" : undefined}>{label}</span>
     </button>
   )
 }

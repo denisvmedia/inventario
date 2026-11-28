@@ -51,9 +51,10 @@ export function GroupSelector() {
       <SidebarMenuItem>
         <DropdownMenu open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger asChild>
+            {/* Named by the group it shows, then the action: the name has to
+                contain the visible text (WCAG 2.5.3, label in name). */}
             <SidebarMenuButton
               size="lg"
-              aria-label={t("common:shell.switchGroup")}
               className="group-selector data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shrink-0">
@@ -69,6 +70,7 @@ export function GroupSelector() {
                     : t("common:shell.groupCount", { count: groups.length })}
                 </span>
               </div>
+              <span className="sr-only">{t("common:shell.switchGroup")}</span>
               <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>

@@ -144,12 +144,11 @@ export function EntityFilesPanel({
                 onClick={() => setAttachExistingOpen(true)}
                 data-testid="entity-files-panel-attach-existing"
                 className="gap-1.5 shrink-0"
-                aria-label={t("files:entityPanel.attachExistingLabel", {
-                  defaultValue: "Attach an existing file",
-                })}
               >
                 <Link2 className="size-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">
+                {/* Below sm the button shows only its icon; the text stays
+                    as its accessible name. */}
+                <span className="sr-only sm:not-sr-only">
                   {t("files:entityPanel.attachExisting", { defaultValue: "Attach existing" })}
                 </span>
               </Button>

@@ -46,11 +46,6 @@
   "resultCard": {
     "fileTag": "Štítek souboru",
     "itemTag": "Štítek položky",
-    "openArea": "Otevřít oblast",
-    "openFile": "Otevřít soubor",
-    "openItem": "Otevřít položku",
-    "openLocation": "Otevřít umístění",
-    "openTag": "Otevřít štítek",
     "showFiles": "Zobrazit soubory",
     "showFilesTagged": "Zobrazit soubory se štítkem {{name}}",
     "showItems": "Zobrazit položky",

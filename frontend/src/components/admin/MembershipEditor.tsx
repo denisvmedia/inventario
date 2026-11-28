@@ -315,7 +315,12 @@ function MemberRow({
             onValueChange={(v) => onChangeRole(member, v as GroupRole)}
             disabled={anyMutationPending}
           >
-            <SelectTrigger size="sm" className="w-40" data-testid="admin-group-member-role">
+            <SelectTrigger
+              size="sm"
+              className="w-40"
+              aria-label={t("groupDetail.members.roleFor", { name })}
+              data-testid="admin-group-member-role"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

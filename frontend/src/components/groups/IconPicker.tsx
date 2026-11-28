@@ -53,9 +53,10 @@ export function IconPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
+        {/* Named "Icon" plus the text it shows, so the name contains what a
+            voice-control user reads (WCAG 2.5.3, label in name). */}
         <button
           type="button"
-          aria-label={t("groups:create.iconLabel")}
           aria-expanded={open}
           aria-describedby={describedBy}
           data-testid={testId}
@@ -68,6 +69,7 @@ export function IconPicker({
             "disabled:cursor-not-allowed disabled:opacity-50"
           )}
         >
+          <span className="sr-only">{t("groups:create.iconLabel")}</span>
           <span className="flex items-center gap-2">
             {value ? (
               <span className="text-2xl leading-none" aria-hidden="true">

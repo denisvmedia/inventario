@@ -120,6 +120,7 @@
         "confirm": "Remove",
         "title": "Remove member?"
       },
+      "roleFor": "Role for {{name}}",
       "rowActions": "Member actions",
       "title": "Members"
     },

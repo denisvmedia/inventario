@@ -393,8 +393,7 @@
       "roleAdmin": "Admin",
       "roleOwner": "Owner",
       "roleUser": "Member",
-      "roleViewer": "Viewer",
-      "tileAria": "Open {{name}}"
+      "roleViewer": "Viewer"
     },
     "heading": "My Profile",
     "memberSince": "Member since {{date}}",

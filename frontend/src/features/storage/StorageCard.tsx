@@ -146,6 +146,7 @@ function UsageBody({
             <div
               className="h-2 w-full overflow-hidden rounded-full bg-muted"
               role="progressbar"
+              aria-label={t("settings:storage.title")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.min(100, percentRaw)}

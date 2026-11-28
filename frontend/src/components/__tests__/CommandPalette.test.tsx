@@ -120,7 +120,7 @@ describe("<CommandPalette /> from the TopBar", () => {
     renderTopBar()
 
     const entry = await screen.findByTestId("header-search")
-    expect(entry).toHaveAccessibleName("Search")
+    expect(entry).toHaveAccessibleName("Search…")
     expect(entry).toHaveAttribute("aria-keyshortcuts")
 
     const palette = await openFromHeader(user)

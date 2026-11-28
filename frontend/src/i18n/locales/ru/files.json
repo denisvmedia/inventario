@@ -123,8 +123,7 @@
     "errorDescription": "Не удалось загрузить файлы для этого объекта. Повторите попытку через мгновение.",
     "errorTitle": "Не удалось загрузить файлы",
     "title": "Файлы",
-    "attachExisting": "Привязать существующий",
-    "attachExistingLabel": "Привязать существующий файл"
+    "attachExisting": "Привязать существующий"
   },
   "list": {
     "columnCategory": "Категория",
@@ -136,7 +135,6 @@
     "footerTotal_many": "{{count}} файлов · {{size}} всего",
     "footerTotal_other": "{{count}} файла · {{size}} всего",
     "nextPage": "Следующая страница",
-    "openDetail": "Открыть {{title}}",
     "previousPage": "Предыдущая страница",
     "selectAll": "Выбрать все на этой странице",
     "selectFile": "Выбрать {{title}}",

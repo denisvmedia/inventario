@@ -58,6 +58,7 @@
         "confirm": "Odebrat",
         "title": "Odebrat člena?"
       },
+      "roleFor": "Role pro {{name}}",
       "rowActions": "Akce člena",
       "title": "Členové"
     },

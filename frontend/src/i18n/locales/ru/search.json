@@ -46,11 +46,6 @@
   "resultCard": {
     "fileTag": "Тег файла",
     "itemTag": "Тег предмета",
-    "openArea": "Открыть зону",
-    "openFile": "Открыть файл",
-    "openItem": "Открыть предмет",
-    "openLocation": "Открыть локацию",
-    "openTag": "Открыть тег",
     "showFiles": "Показать файлы",
     "showFilesTagged": "Показать файлы с тегом {{name}}",
     "showItems": "Показать предметы",
