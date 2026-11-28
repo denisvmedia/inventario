@@ -91,7 +91,7 @@ spelling is up to the author and the reviewer.
 | `group_id` | The location group. |
 | `<entity>_id` | Any other row: `commodity_id`, `file_id`, `export_id`, `job_id`, `token_id`, `session_id`, `worker_id`. `jti` for a JWT id. |
 | `email` | The address a sign-in, registration or recovery line is about. See [what never goes into a log](#what-never-goes-into-a-log). |
-| `ip` | The client address as the code resolves it from the forwarding headers (`clientIPForGlobalRateLimit`, `clientIPTruncated`). |
+| `ip` | The client address: the TCP peer, or the client a trusted proxy names in `X-Forwarded-For` (`--trusted-proxies`). `ClientIPMiddleware` resolves it once per request; read it with `clientIP` or `clientIPTruncated`, which the rate limits and the audit log use too. |
 | `remote_addr` | `r.RemoteAddr` verbatim. Behind an ingress that is the proxy, so prefer `ip` on new lines. |
 | `method`, `path` | The HTTP method and `r.URL.Path`. Never the query string. |
 | `user_agent` | `r.UserAgent()`. |

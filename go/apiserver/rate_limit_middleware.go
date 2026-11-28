@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -17,62 +15,14 @@ import (
 	"go.5x5.cz/inventario/services"
 )
 
-// ParseTrustedProxyCIDRs parses a comma-separated list of trusted proxy CIDRs or IPs.
-// Bare IPs are converted to /32 or /128 prefixes.
-func ParseTrustedProxyCIDRs(raw string) ([]*net.IPNet, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil, nil
-	}
-
-	parts := strings.Split(raw, ",")
-	nets := make([]*net.IPNet, 0, len(parts))
-	seen := make(map[string]struct{}, len(parts))
-	for _, part := range parts {
-		value := strings.TrimSpace(part)
-		if value == "" {
-			continue
-		}
-		if strings.Contains(value, "/") {
-			_, ipNet, err := net.ParseCIDR(value)
-			if err != nil {
-				return nil, fmt.Errorf("invalid trusted proxy CIDR %q: %w", value, err)
-			}
-			key := ipNet.String()
-			if _, ok := seen[key]; ok {
-				continue
-			}
-			seen[key] = struct{}{}
-			nets = append(nets, ipNet)
-			continue
-		}
-
-		ip := net.ParseIP(value)
-		if ip == nil {
-			return nil, fmt.Errorf("invalid trusted proxy IP %q", value)
-		}
-		var mask net.IPMask
-		if ip.To4() != nil {
-			ip = ip.To4()
-			mask = net.CIDRMask(32, 32)
-		} else {
-			mask = net.CIDRMask(128, 128)
-		}
-		ipNet := &net.IPNet{IP: ip, Mask: mask}
-		key := ipNet.String()
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		nets = append(nets, ipNet)
-	}
-
-	return nets, nil
-}
+// The per-address limiters below key on clientIP(r): the client address
+// ClientIPMiddleware resolved at the root of the router, which honors
+// X-Forwarded-For and X-Real-IP only from a configured trusted proxy, so a
+// forged header cannot move a bucket. The address they log is the same one.
 
 // GlobalRateLimitMiddleware enforces API-wide per-IP rate limiting.
 // It sets X-RateLimit-* headers on all responses for observability.
-func GlobalRateLimitMiddleware(limiter services.GlobalRateLimiter, trustedProxyNets []*net.IPNet) func(http.Handler) http.Handler {
+func GlobalRateLimitMiddleware(limiter services.GlobalRateLimiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if limiter == nil {
@@ -80,9 +30,7 @@ func GlobalRateLimitMiddleware(limiter services.GlobalRateLimiter, trustedProxyN
 				return
 			}
 
-			// Prefer real client IP headers only when the request comes from a
-			// configured trusted proxy; otherwise fall back to RemoteAddr.
-			ip := clientIPForGlobalRateLimit(r, trustedProxyNets)
+			ip := clientIP(r)
 			res, err := limiter.Check(r.Context(), ip)
 			if err != nil {
 				// Fail-open: do not make API unavailable due to limiter backend outages.
@@ -109,59 +57,6 @@ func GlobalRateLimitMiddleware(limiter services.GlobalRateLimiter, trustedProxyN
 	}
 }
 
-func clientIPForGlobalRateLimit(r *http.Request, trustedProxyNets []*net.IPNet) string {
-	remoteIP := remoteAddrIP(r)
-	if !isTrustedProxyIP(remoteIP, trustedProxyNets) {
-		return remoteIP
-	}
-
-	// Trusted proxy: walk X-Forwarded-For right-to-left, skipping known proxy
-	// hops, and return the first non-trusted IP as the real client IP.
-	// Right-to-left is required because the edge proxy appends the peer address;
-	// the leftmost entry can be spoofed by the client.
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		for _, part := range slices.Backward(parts) {
-			candidate := strings.TrimSpace(part)
-			if candidate == "" {
-				continue
-			}
-			ip := net.ParseIP(candidate)
-			if ip == nil {
-				continue
-			}
-			if !isTrustedProxyIP(ip.String(), trustedProxyNets) {
-				return ip.String()
-			}
-		}
-	}
-
-	// Fallback to X-Real-IP when set by trusted proxy.
-	if xri := strings.TrimSpace(r.Header.Get("X-Real-IP")); xri != "" {
-		if ip := net.ParseIP(xri); ip != nil {
-			return ip.String()
-		}
-	}
-
-	return remoteIP
-}
-
-func isTrustedProxyIP(ipStr string, trustedProxyNets []*net.IPNet) bool {
-	if len(trustedProxyNets) == 0 {
-		return false
-	}
-	ip := net.ParseIP(strings.TrimSpace(ipStr))
-	if ip == nil {
-		return false
-	}
-	for _, ipNet := range trustedProxyNets {
-		if ipNet != nil && ipNet.Contains(ip) {
-			return true
-		}
-	}
-	return false
-}
-
 // AuthLoginRateLimitMiddleware enforces per-IP rate limiting on the login endpoint.
 // It sets X-RateLimit-* headers on all responses for observability.
 func AuthLoginRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.Handler) http.Handler {
@@ -171,7 +66,7 @@ func AuthLoginRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.Ha
 				next.ServeHTTP(w, r)
 				return
 			}
-			ip := remoteAddrIP(r)
+			ip := clientIP(r)
 			res, err := limiter.CheckLoginAttempt(r.Context(), ip)
 			if err != nil {
 				// Fail-open: do not make auth unavailable due to limiter backend outages.
@@ -202,8 +97,7 @@ func AuthLoginRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.Ha
 // refresh budget (CheckRefreshAttempt) rather than the tight login budget:
 // /auth/refresh is hit periodically and concurrently by every open tab, so
 // the login limit would lock out honest multi-tab sessions. Keying is
-// remoteAddrIP (proxy headers ignored) so a forged X-Forwarded-For can't
-// move the bucket — identical to AuthLoginRateLimitMiddleware. Fails open on
+// clientIP, identical to AuthLoginRateLimitMiddleware. Fails open on
 // a limiter backend error, consistent with the other limiters here; the real
 // theft defences are refresh-token rotation and reuse detection (#967 H2/H4).
 func AuthRefreshRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.Handler) http.Handler {
@@ -213,7 +107,7 @@ func AuthRefreshRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.
 				next.ServeHTTP(w, r)
 				return
 			}
-			ip := remoteAddrIP(r)
+			ip := clientIP(r)
 			res, err := limiter.CheckRefreshAttempt(r.Context(), ip)
 			if err != nil {
 				// Fail-open: do not make refresh unavailable due to limiter backend outages.
@@ -247,7 +141,7 @@ func RegistrationRateLimitMiddleware(limiter services.AuthRateLimiter) func(http
 				next.ServeHTTP(w, r)
 				return
 			}
-			ip := remoteAddrIP(r)
+			ip := clientIP(r)
 			res, err := limiter.CheckRegistrationAttempt(r.Context(), ip)
 			if err != nil {
 				slog.ErrorContext(r.Context(), "Registration rate limiter error", "error", err, "ip", ip)
@@ -379,7 +273,7 @@ func PasswordResetRateLimitMiddleware(limiter services.AuthRateLimiter) func(htt
 			if !res.Allowed {
 				retryAfter := max(int(time.Until(res.ResetAt).Seconds()), 0)
 				w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
-				slog.WarnContext(r.Context(), "Password-reset rate limit exceeded", "ip", remoteAddrIP(r), "retry_after_seconds", retryAfter)
+				slog.WarnContext(r.Context(), "Password-reset rate limit exceeded", "ip", clientIP(r), "retry_after_seconds", retryAfter)
 				http.Error(w, "Rate limit exceeded. Please try again later.", http.StatusTooManyRequests)
 				return
 			}
@@ -453,7 +347,7 @@ func MagicLinkRequestRateLimitMiddleware(limiter services.AuthRateLimiter) func(
 			if !res.Allowed {
 				retryAfter := max(int(time.Until(res.ResetAt).Seconds()), 0)
 				w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfter))
-				slog.WarnContext(r.Context(), "Magic-link rate limit exceeded", "ip", remoteAddrIP(r), "retry_after_seconds", retryAfter)
+				slog.WarnContext(r.Context(), "Magic-link rate limit exceeded", "ip", clientIP(r), "retry_after_seconds", retryAfter)
 				http.Error(w, "Rate limit exceeded. Please try again later.", http.StatusTooManyRequests)
 				return
 			}
@@ -472,7 +366,7 @@ func MagicLinkRequestRateLimitMiddleware(limiter services.AuthRateLimiter) func(
 //     a botnet spreading requests across many IPs still hits one shared
 //     ceiling that bounds total vendor spend.
 //  2. A per-IP sliding window (CheckPublicScanAttempt), keyed on
-//     remoteAddrIP so a forged X-Forwarded-For can't move the bucket.
+//     clientIP so a forged X-Forwarded-For can't move the bucket.
 //
 // On either rejection it returns 429 + Retry-After. Consistent with every
 // other limiter in this package, it fails open on a backend error: the
@@ -498,9 +392,8 @@ func PublicScanRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.H
 				return
 			}
 
-			// 2) Per-IP sliding window. RemoteAddr-only, ignoring proxy
-			// headers, so the key can't be spoofed.
-			ip := remoteAddrIP(r)
+			// 2) Per-IP sliding window, keyed on the resolved client address.
+			ip := clientIP(r)
 			res, err := limiter.CheckPublicScanAttempt(r.Context(), ip)
 			if err != nil {
 				slog.ErrorContext(r.Context(), "Public-scan rate limiter error", "error", err, "ip", ip)
@@ -521,15 +414,4 @@ func PublicScanRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.H
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-// remoteAddrIP extracts the host from r.RemoteAddr, ignoring all proxy headers.
-// This is intentional for rate limiting: proxy headers like X-Forwarded-For can be
-// forged by the client and must not be used to determine the key to rate-limit on.
-func remoteAddrIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err == nil {
-		return host
-	}
-	return r.RemoteAddr
 }

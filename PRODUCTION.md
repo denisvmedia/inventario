@@ -343,6 +343,68 @@ than one replica (set `persistence.enabled=false`).
   that header — without it, cookies over a TLS-terminating proxy would not get `Secure`.
 - [ ] nginx only: add `nginx.ingress.kubernetes.io/proxy-body-size: "100m"` so large file
   uploads aren't rejected.
+- [ ] ⚠️ **Tell the app which proxy to trust** (`app.trustedProxies`). Behind the ingress,
+  the TCP peer of every request is the ingress controller. The app keys every per-IP rate
+  limit on the client address and reads `X-Forwarded-For` / `X-Real-IP` only from the
+  peers in this list. Left empty, all users share one sign-in budget of 5 per 15 minutes
+  (successful sign-ins count, so the sixth person to sign in gets 429), and the audit log,
+  the session list and the sign-in history record the controller's address.
+
+  **k3s with Traefik** needs two changes. First, Traefik itself must see the client
+  address. k3s ServiceLB rewrites the source address unless the Traefik Service has
+  `externalTrafficPolicy: Local`:
+
+  ```yaml
+  # traefik-config.yaml — apply with: kubectl apply -f traefik-config.yaml
+  apiVersion: helm.cattle.io/v1
+  kind: HelmChartConfig
+  metadata:
+    name: traefik
+    namespace: kube-system
+  spec:
+    valuesContent: |-
+      service:
+        spec:
+          externalTrafficPolicy: Local
+  ```
+
+  With `Local`, ServiceLB answers only on nodes that run a Traefik pod. A single-node k3s
+  always does; on several nodes, point DNS at the addresses
+  `kubectl -n kube-system get svc traefik` lists. Second, trust the pod network Traefik
+  runs in, the default k3s cluster CIDR (use your `--cluster-cidr` if you changed it, and
+  add the IPv6 one on a dual-stack cluster):
+
+  ```yaml
+  app:
+    trustedProxies: "10.42.0.0/16"
+  ```
+
+  **Other ingress controllers** (ingress-nginx, GCE, DOKS): set `app.trustedProxies` to the
+  cluster's pod CIDR, or to the controller's node addresses when it runs with
+  `hostNetwork: true`. The controller must see the client address too: on a `LoadBalancer`
+  Service that usually means `externalTrafficPolicy: Local` or the PROXY protocol, as the
+  controller's documentation describes.
+
+  The app walks `X-Forwarded-For` from the right and takes the first address not in the
+  list, so an address a client writes into the header itself is never used, as long as
+  each listed proxy appends the address it received the request from (every ingress
+  controller does). Every peer in the list can name any client, though: with a pod CIDR,
+  any pod in the cluster that reaches the app directly can pick its own rate-limit key
+  and the address the audit log records. Never list a range that public traffic arrives
+  from after source NAT, such as the node addresses behind a `NodePort` Service with
+  `externalTrafficPolicy: Cluster`. That is why the chart has no default here.
+
+  **Check it** once the app is up (§B9). Run
+  `curl -s -o /dev/null -D - https://<DOMAIN>/api/v1/currencies | grep -i x-ratelimit-remaining`
+  twice from one network and once from another (a phone on mobile data will do). The
+  second network must start again from the top. If both share one count:
+
+  - `kubectl -n <NAMESPACE> logs deploy/inventario | grep 'Forwarding headers ignored'`
+    prints the address of a proxy the app does not trust, in `remote_addr`. Add it, or its
+    range, to the list.
+  - If no such line appears, the controller itself sees a NAT address instead of the
+    client's: fix `externalTrafficPolicy` as above. The IPs on **Active sessions** and the
+    `ip` of the app's `Login rate limit exceeded` log lines show the same.
 
 #### Hostnames and tenants
 
@@ -676,6 +738,7 @@ Before inviting users to a private alpha, also run the six exit probes in
 list and print measured results.
 
 - [ ] Register or log in; create an item.
+- [ ] Confirm two networks get separate rate-limit counts (the check at the end of §B8).
 - [ ] Upload a file/photo → confirm it lands in R2 (and renders back).
 - [ ] Run an AI scan (Anthropic) on the add-item form.
 - [ ] Trigger a password reset → confirm the email arrives via SMTP2GO.
@@ -705,6 +768,7 @@ app:
   publicUrl: "https://inventario.example.com"
   uploadLocation: "s3://inventario-prod?prefix=uploads/&region=auto&endpoint=https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com"
   allowedOrigins: ""           # SPA is same-origin; leave empty to deny cross-origin
+  trustedProxies: "10.42.0.0/16" # k3s pod network, where Traefik runs; see §B8
   enableApiDocs: false         # keep /swagger off in prod (chart default; shown for clarity)
 
 email:
@@ -959,6 +1023,7 @@ After `helm upgrade`:
 | Pods `ImagePullBackOff` | the chart's `appVersion` names a release that was never published | check `helm/inventario/Chart.yaml` against the GitHub releases, or pass `--set image.tag=vX.Y.Z` |
 | File upload fails with HTTP 501 / checksum error | R2 rejecting `aws-sdk-go-v2` default request checksums | Add the two `AWS_*_CHECKSUM_*=when_required` keys (§B4) |
 | Logged out immediately / cookies not `Secure` | ingress not forwarding `X-Forwarded-Proto: https` | enable the header on the controller (§B8) |
+| Sign-in answers 429 after a few people signed in; every session shows the same IP | `app.trustedProxies` empty or missing the ingress controller, or the controller sees a NAT address instead of the client's | set the list and the controller's `externalTrafficPolicy` (§B8) |
 | Log warns "in-memory … not suitable for multi-instance" | no Redis configured | enable `demo.redis` or set the five `secrets.*RedisUrl` (§B6) |
 | Verification / reset / invite mail never arrives | `email.provider` is still the `stub` that drops mail | set a real provider (§B5) |
 | Mail arrives but lands in spam | SPF / DKIM / DMARC missing or misaligned for the `email.from` domain | [devdocs/email-deliverability.md](devdocs/email-deliverability.md) |

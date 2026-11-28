@@ -100,7 +100,16 @@ func RegisterFlags(cmd *cobra.Command, cfg *Config, dbConfig *shared.DatabaseCon
 		"Domain whose subdomains name tenants, so acme.<domain> resolves the tenant with slug acme (#1036); "+
 			"empty serves the default tenant on every host. Custom per-tenant domains work either way",
 	)
-	flags.StringVar(&cfg.GlobalRateTrustedProxies, "global-rate-trusted-proxies", cfg.GlobalRateTrustedProxies, "Comma-separated trusted proxy CIDRs/IPs used when resolving client IP for global rate limiting")
+	flags.StringVar(
+		&cfg.TrustedProxies,
+		"trusted-proxies",
+		cfg.TrustedProxies,
+		"Comma-separated CIDRs/IPs of the reverse proxies or ingress controllers in front of the server. "+
+			"X-Forwarded-For and X-Real-IP are read only from these peers; the client address they name keys every per-IP rate limit "+
+			"and is the IP recorded in the audit log, sessions and sign-in history. Empty trusts no proxy, so behind one every client "+
+			"shares the proxy's address",
+	)
+	flags.StringVar(&cfg.GlobalRateTrustedProxies, "global-rate-trusted-proxies", cfg.GlobalRateTrustedProxies, "Older name of --trusted-proxies; both lists are merged")
 	flags.StringVar(&cfg.CSRFRedisURL, "csrf-redis-url", cfg.CSRFRedisURL, "Redis URL for CSRF token storage (e.g., redis://localhost:6379/0); omit to use in-memory storage")
 	flags.StringVar(&cfg.AllowedOrigins, "allowed-origins", cfg.AllowedOrigins, "Comma-separated list of allowed CORS origins (e.g., https://example.com)")
 	flags.StringVar(&cfg.PublicURL, "public-url", cfg.PublicURL, "Public base URL used in transactional email links (e.g., https://inventario.example.com)")

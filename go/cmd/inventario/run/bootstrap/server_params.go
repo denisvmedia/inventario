@@ -148,9 +148,9 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 		params.GlobalRateLimiter = services.NewGlobalRateLimiter(cfg.GlobalRateLimitRedisURL, cfg.GlobalRateLimit, globalRateWindow)
 	}
 
-	params.GlobalRateTrustedProxyNets, err = apiserver.ParseTrustedProxyCIDRs(cfg.GlobalRateTrustedProxies)
+	params.TrustedProxyNets, err = apiserver.ParseTrustedProxyCIDRs(cfg.TrustedProxyList())
 	if err != nil {
-		slog.Error("Failed to parse global rate trusted proxies", "error", err)
+		slog.Error("Failed to parse trusted proxies", "error", err)
 		return serverSetup{}, err
 	}
 

@@ -30,7 +30,7 @@ func TestGlobalRateLimitMiddleware_BlocksAndSetsHeaders(t *testing.T) {
 
 	limiter := services.NewInMemoryGlobalRateLimiter(2, time.Hour)
 	t.Cleanup(limiter.Stop)
-	handler := apiserver.GlobalRateLimitMiddleware(limiter, nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := apiserver.GlobalRateLimitMiddleware(limiter)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -63,7 +63,7 @@ func TestGlobalRateLimitMiddleware_BlocksAndSetsHeaders(t *testing.T) {
 func TestGlobalRateLimitMiddleware_FailsOpenOnLimiterErrors(t *testing.T) {
 	c := qt.New(t)
 
-	handler := apiserver.GlobalRateLimitMiddleware(errGlobalLimiter{}, nil)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := apiserver.GlobalRateLimitMiddleware(errGlobalLimiter{})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -85,9 +85,9 @@ func TestGlobalRateLimitMiddleware_UsesXForwardedForOnlyForTrustedProxies(t *tes
 		c := qt.New(t)
 		limiter := services.NewInMemoryGlobalRateLimiter(1, time.Hour)
 		t.Cleanup(limiter.Stop)
-		handler := apiserver.GlobalRateLimitMiddleware(limiter, trustedNets)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		handler := apiserver.ClientIPMiddleware(trustedNets)(apiserver.GlobalRateLimitMiddleware(limiter)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
-		}))
+		})))
 
 		req1 := httptest.NewRequest(http.MethodGet, "/api/v1/system", nil)
 		req1.RemoteAddr = "10.1.1.1:1234"
@@ -108,9 +108,9 @@ func TestGlobalRateLimitMiddleware_UsesXForwardedForOnlyForTrustedProxies(t *tes
 		c := qt.New(t)
 		limiter := services.NewInMemoryGlobalRateLimiter(1, time.Hour)
 		t.Cleanup(limiter.Stop)
-		handler := apiserver.GlobalRateLimitMiddleware(limiter, trustedNets)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		handler := apiserver.ClientIPMiddleware(trustedNets)(apiserver.GlobalRateLimitMiddleware(limiter)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
-		}))
+		})))
 
 		req1 := httptest.NewRequest(http.MethodGet, "/api/v1/system", nil)
 		req1.RemoteAddr = "198.51.100.10:1234"

@@ -66,7 +66,7 @@ if [ "$mode" = peek ]; then
 	log "status=$HTTP_STATUS X-RateLimit-Remaining=$(header X-RateLimit-Remaining) Retry-After=$(header Retry-After)"
 	summary_add "status=$HTTP_STATUS"
 	if [ "$HTTP_STATUS" = 429 ]; then
-		fail "a second address is refused too: the limit is keyed on an address every client shares (the ingress or a proxy), so all users share one budget"
+		fail "a second address is refused too: the limit is keyed on an address every client shares (the ingress or a proxy), so all users share one budget; set app.trustedProxies (PRODUCTION.md, B8)"
 	else
 		pass "this address has its own budget"
 	fi

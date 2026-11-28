@@ -16,8 +16,8 @@ tool, setting or account), 3 PENDING (the automated checks passed and a person
 still has to judge something). Everything else goes to stderr.
 
 Run the probes **before you invite anyone**. Several of them spend a sign-in
-budget that every user of the instance shares (see the next section), and
-Probe 4 takes the database down.
+budget, which every user of the instance shares when the server does not trust
+the ingress (see the next section), and Probe 4 takes the database down.
 
 ## What you need
 
@@ -51,9 +51,12 @@ The server limits sign-ins to **5 per 15 minutes per client address**, and it
 counts every request to `/api/v1/auth/login`, including the ones that succeed.
 Registration and resending the verification email share a limit of 3 per hour,
 and token refresh one of 60 per 15 minutes. The address is the TCP peer of the
-connection; the server ignores `X-Forwarded-For`. Behind an ingress controller
-the peer is the controller, so **every user and every probe draws on the same
-budget**. Probe 1 measures this.
+connection, unless the peer is in `app.trustedProxies`: then it is the client
+the proxy names in `X-Forwarded-For`. Behind an ingress controller that is not
+in the list, the peer is the controller, so **every user and every probe draws
+on the same budget**. Set the list and check it as
+[PRODUCTION.md §B8](../PRODUCTION.md#b8-ingress--tls) describes before you run
+the probes; Probe 1 measures the result.
 
 Run the probes in this order, so the ones that spend the budget come last:
 
@@ -66,7 +69,8 @@ Run the probes in this order, so the ones that spend the budget come last:
 | 3 | Frontend smoke | `probes/frontend-smoke.sh` | 14 | 40 min, mostly waiting | create and deactivate the e2e account |
 | 1 | Auth | `probes/auth.sh` | 6 and a burst | 5 min | run `--peek` from a second network |
 
-After Probe 1 nobody can sign in from behind the ingress for 15 minutes.
+After Probe 1 nobody can sign in from the probing address for 15 minutes, and
+nobody at all if the server does not trust the ingress.
 
 ## Probe 2: Backup
 
@@ -360,7 +364,8 @@ accounts that only the seed endpoint creates.
 Each test signs in once through the UI, and the two session tests sign in more
 often. The script packs the specs into windows of 5 sign-ins and waits 15
 minutes between windows: three windows, about 30 minutes of waiting. While it
-runs, nobody else can sign in from behind the ingress. Set
+runs, nobody else can sign in from the same address, nor from behind an
+ingress the server does not trust. Set
 `PROBE_E2E_LOGINS_PER_WINDOW=0` only against an instance without the limit.
 
 **Pass when** the result line is PASS with every run passed.
@@ -400,8 +405,9 @@ that every request of it answers 429. With the optional settings it also checks:
 Within 15 minutes, run `probes/auth.sh --peek` from a second network. It sends
 one bad sign-in and fails when that is refused with 429 too, which means every
 client shares one budget. On the machine of the full run it refuses to run
-once the 15 minutes are over, when a PASS would prove nothing. **With the code on master it fails behind any
-ingress** (see "Order and the sign-in budget").
+once the 15 minutes are over, when a PASS would prove nothing. **It fails
+behind an ingress that `app.trustedProxies` does not cover** (see "Order and
+the sign-in budget").
 
 Sentry: the pod log at startup says `Sentry error tracking enabled` when
 `SENTRY_DSN` is set. Sentry receives 5xx errors and panics only; a failed
@@ -413,10 +419,11 @@ sign-in is a 401 and never reaches it.
 
 The probes follow the code. The issue text says otherwise in these places:
 
-- **Auth.** The limit is 5 sign-ins per 15 minutes per TCP peer address, not
+- **Auth.** The limit is 5 sign-ins per 15 minutes per client address, not
   about 10 per minute per IP, and successful sign-ins count. Behind an ingress
-  all users share it, together with the registration limit (3 per hour) and the
-  refresh limit (60 per 15 minutes). A refused request writes a log line only:
+  that `app.trustedProxies` does not cover, the client address is the
+  controller's, and all users share this limit, the registration limit (3 per
+  hour) and the refresh limit (60 per 15 minutes). A refused request writes a log line only:
   no audit row, no metric. Sentry never receives `kind=auth.login.failed`; it
   receives 5xx errors and panics.
 - **Backup.** Restoring the chart's dump into a fresh server needs

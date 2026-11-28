@@ -19,6 +19,11 @@ data:
   INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER: "5"
   INVENTARIO_RUN_THUMBNAIL_RATE_LIMIT_PER_MINUTE: "50"
   INVENTARIO_RUN_THUMBNAIL_SLOT_DURATION: "30m"
+  # Address range of the ingress controller in front of the app: its pod
+  # CIDR, 10.42.0.0/16 on k3s. X-Forwarded-For is read only from these peers;
+  # left empty, every user shares the controller's rate limits and the audit
+  # log records the controller's address. See PRODUCTION.md, section B8.
+  INVENTARIO_RUN_TRUSTED_PROXIES: ""
   # Feature flags. Mirror the Helm chart's `features:` block. Default
   # true since #1604 — the binary's env-default agrees, this entry is
   # explicit so an operator who wants to flip the kill-switch off has

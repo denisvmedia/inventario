@@ -58,6 +58,53 @@ Production notes:
 - Keep `replicaCount: 1` when using `file://` uploads. For multiple replicas, switch `app.uploadLocation` to shared object storage such as S3/MinIO/Azure/GCS.
 - If your database users are managed outside the chart, set `setupJob.bootstrap.enabled=false`.
 - On upgrade the setup Job runs as a `pre-upgrade` Helm hook, so it finishes before the rollout starts. On a fresh install, and always with `demo.postgresql.enabled=true`, it is an ordinary release object instead, applied alongside the Deployment and covered by `--wait-for-jobs` (see [What runs when](#what-runs-when)).
+- With `ingress.enabled=true`, set `app.trustedProxies` (see [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies)).
+
+### Behind an ingress: trusted proxies
+
+The app keys every per-IP rate limit on the client address: sign-in (5 per
+15 minutes, successful sign-ins included), registration and resending the
+verification email (3 per hour), token refresh (60 per 15 minutes), the public
+photo scan, the global limit on public routes (`app.globalRateLimit`) and the
+per-address limit on API tokens. The same address is the IP the audit log, the
+session list and the sign-in history record.
+
+Behind an ingress the TCP peer of every request is the ingress controller. The
+app reads `X-Forwarded-For` and `X-Real-IP` only from the peers listed in
+`app.trustedProxies`, so with the default empty list every user shares the
+controller's budget: the sixth sign-in within 15 minutes, by anyone, gets 429,
+and the records show the controller's address. Set the list:
+
+| Ingress | `app.trustedProxies` | Also needed |
+| --- | --- | --- |
+| k3s with its bundled Traefik | `"10.42.0.0/16"`, the default k3s cluster CIDR (your `--cluster-cidr` if you changed it; add the IPv6 cluster CIDR on a dual-stack cluster) | `externalTrafficPolicy: Local` on the Traefik Service, or Traefik sees ServiceLB's address instead of the client's. See `PRODUCTION.md` §B8 for the `HelmChartConfig`. |
+| ingress-nginx, the GCE ingress, any other controller | the cluster's pod CIDR, or the controller's node addresses when it runs with `hostNetwork: true` | The controller must see the client address itself: on a `LoadBalancer` Service that usually means `externalTrafficPolicy: Local` or the PROXY protocol, per the controller's documentation. |
+
+The app walks `X-Forwarded-For` from the right and takes the first address that
+is not in the list, so a value a client writes into the header itself is never
+used, as long as each listed proxy appends the address it received the request
+from (every ingress controller does; a hand-written nginx needs
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). Each listed
+network is trusted to name any client, though: with a pod CIDR, any pod in the
+cluster that reaches the app directly can pick its own rate-limit key and the
+address the audit log records. List the narrowest range that covers the
+controller. The chart sets no default because the wide choice, all private
+ranges, would also trust a `NodePort` or `LoadBalancer` Service that rewrites a
+public client's address to a private one, which would let anyone on the Internet
+choose their key.
+
+To find the address to trust, look at the app log. The first request that
+carries forwarding headers from a peer outside the list is logged once per
+process as `Forwarding headers ignored because the peer is not a trusted proxy`,
+with the peer in `remote_addr`. To check the setting works, run
+`curl -s -o /dev/null -D - https://<host>/api/v1/currencies | grep -i x-ratelimit-remaining`
+twice from one network and once from another (a phone on mobile data will do):
+the first network counts down, and the second starts again from the top. Or sign
+in from two networks and compare the IPs on **Active sessions**; the app's
+`Login rate limit exceeded` log lines carry the client in `ip`.
+
+`app.globalRateTrustedProxies` is the older name of the same setting. Values
+written for v0.3.0 keep working; when both are set, the two lists are merged.
 
 ## Demo install
 
@@ -389,6 +436,8 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 | `ingress.enabled` | `false` | Enable public ingress routing. |
 | `ingress.hosts` / `ingress.tls` | example host / empty | Set your real hostname and TLS secret(s). |
 | `app.publicUrl` | `""` | Set the public base URL for email links and external access. |
+| `app.trustedProxies` | `""` | Set behind an ingress or another reverse proxy, to the proxy's pod CIDR or addresses (`"10.42.0.0/16"` on k3s). Empty → every user shares the proxy's rate limits. See [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies). |
+| `app.globalRateTrustedProxies` | `""` | Older name of `app.trustedProxies`; both lists are merged. |
 | `app.uploadLocation` | `file:///app/uploads?create_dir=1` | Use shared object storage for HA or external blob storage. |
 | `persistence.enabled` | `true` | Disable only when you intentionally want ephemeral local uploads. |
 | `persistence.size` | `10Gi` | Resize the uploads PVC for local file storage. |
@@ -439,6 +488,7 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 - The setup hook re-runs on upgrades to keep bootstrap/migrations safe and idempotent.
 - Demo bucket creation is a `post-install,post-upgrade` hook.
 - Demo database seeding is skipped on upgrades even if `setupJob.initData.seedDatabase=true`.
+- Behind an ingress, set `app.trustedProxies` (see [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies)). Every per-IP rate limit, the audit log, the session list and the sign-in history use the address it resolves. Without it they all see the ingress controller, and the records no longer show an address that a client wrote into `X-Forwarded-For`. `app.globalRateTrustedProxies`, the older name, still works.
 - **Worker roles consolidated (breaking values change)**: `run.workers.{thumbnails,exports,imports,restores,emails,tokenCleanup}` have been replaced by the four groups `run.workers.{archive,emails,housekeeping,media}`. Rename values before upgrading:
   - `run.workers.thumbnails` → `run.workers.media`
   - `run.workers.{exports,imports,restores}` → single `run.workers.archive`

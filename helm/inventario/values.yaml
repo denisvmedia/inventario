@@ -522,7 +522,39 @@ app:
   # Env: INVENTARIO_RUN_GLOBAL_RATE_LIMIT_DISABLED
   globalRateLimitDisabled: false
 
-  # Comma-separated trusted proxy CIDRs for real-IP resolution
+  # Comma-separated CIDRs or IPs of the reverse proxies in front of the app,
+  # usually the ingress controller's pods. X-Forwarded-For and X-Real-IP are
+  # read only from these peers, and the client address they name keys every
+  # per-IP rate limit (sign-in: 5 per 15 minutes, registration, token refresh,
+  # the public photo scan, the global limit above, API tokens) and is the IP
+  # the audit log, the session list and the sign-in history record.
+  #
+  # Leave it empty and the app sees only the ingress controller's address:
+  # behind an ingress every user then shares one sign-in budget, and the sixth
+  # sign-in within 15 minutes, by anyone, is refused with 429. With an ingress,
+  # set it:
+  #   k3s with its bundled Traefik: "10.42.0.0/16" (the default cluster CIDR;
+  #     use your --cluster-cidr if you changed it), and give the Traefik Service
+  #     externalTrafficPolicy: Local so Traefik itself sees the client address
+  #     (PRODUCTION.md §B8 has the HelmChartConfig).
+  #   any other ingress controller: the cluster's pod CIDR, or the controller's
+  #     node addresses when it runs with hostNetwork.
+  #
+  # Every peer in the list can name any client address, so list only networks
+  # whose members you trust: a pod CIDR lets any pod in the cluster pick its
+  # own rate-limit key. The chart sets no default, because a wide default such
+  # as all private ranges would also trust a NodePort or LoadBalancer Service
+  # that rewrites a public client's source address to a private one. The
+  # first request with forwarding headers from a peer outside the list is
+  # logged once per process ("Forwarding headers ignored ..."), naming the
+  # peer in remote_addr. Check the result with
+  # `curl -s -o /dev/null -D - https://<host>/api/v1/currencies | grep -i x-ratelimit-remaining`
+  # from two networks: each should count down on its own.
+  # Env: INVENTARIO_RUN_TRUSTED_PROXIES
+  trustedProxies: ""
+
+  # Older name of trustedProxies, kept so values written for v0.3.0 keep
+  # working. Both lists are read and merged; set trustedProxies instead.
   # Env: INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES
   globalRateTrustedProxies: ""
 
