@@ -11,7 +11,8 @@
 # The specs sign in as admin@test-org.com with the password TestPassword123;
 # both are fixed in e2e/tests/includes/auth.ts. Create that account in the
 # tenant the base URL serves right before the run and deactivate it right
-# after (the script does the latter when PROBE_INVENTARIO is set). Before
+# after (the script does the latter when PROBE_INVENTARIO is set, however the
+# run ends). Before
 # running anything the script checks that the account is the only member of
 # its only group, so the specs cannot reach anybody else's data.
 #
@@ -31,7 +32,7 @@ while [ $# -gt 0 ]; do
 	--plan) plan_only=1 ;;
 	--confirm) confirmed=1 ;;
 	-h | --help)
-		sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//' >&2
+		sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//' >&2
 		exit 2
 		;;
 	*) die "unknown argument: $1" ;;
@@ -79,6 +80,30 @@ if [ "$plan_only" = 1 ]; then
 fi
 
 confirm_or_die "$confirmed" "The run spends the sign-in budget of this address and creates data in the e2e account's group."
+
+# The account's password is public: deactivate it however the run ends.
+deactivate_pending=1
+deactivate_account() {
+	[ "$deactivate_pending" = 1 ] || return 0
+	deactivate_pending=0
+	if [ -z "${PROBE_INVENTARIO:-}" ]; then
+		log "deactivate the account now: inventario users update $e2e_email --active=false"
+		return 0
+	fi
+	local inventario
+	read -r -a inventario <<<"$PROBE_INVENTARIO"
+	if "${inventario[@]}" users update "$e2e_email" --active=false >&2; then
+		pass "$e2e_email deactivated"
+	else
+		fail "could not deactivate $e2e_email; do it by hand: inventario users update $e2e_email --active=false"
+	fi
+}
+# shellcheck disable=SC2329 # run by the EXIT trap
+on_exit() {
+	deactivate_account || true
+	probe_cleanup_tmp
+}
+trap on_exit EXIT
 need_cmd curl jq npx
 need_env PROBE_BASE_URL
 [ -d "$e2e_dir/node_modules/@playwright/test" ] ||
@@ -141,14 +166,5 @@ while IFS='|' read -r batch _ spec grep_title; do
 done <"$PROBE_TMP/batches"
 summary_add "runs=$total passed=$passed failed=$failed minutes=$((($(date +%s) - started) / 60))"
 
-if [ -n "${PROBE_INVENTARIO:-}" ]; then
-	read -r -a inventario <<<"$PROBE_INVENTARIO"
-	if "${inventario[@]}" users update "$e2e_email" --active=false >&2; then
-		pass "$e2e_email deactivated"
-	else
-		fail "could not deactivate $e2e_email; do it by hand: inventario users update $e2e_email --active=false"
-	fi
-else
-	log "deactivate the account now: inventario users update $e2e_email --active=false"
-fi
+deactivate_account
 finish

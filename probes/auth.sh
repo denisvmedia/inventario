@@ -10,13 +10,16 @@
 # The full run spends the sign-in budget of the address the server sees for
 # 15 minutes. Behind an ingress that address can be the ingress itself, which
 # would refuse every user's sign-in for those 15 minutes; hence --confirm.
+# It signs in as PROBE_AUTH_EMAIL, a random @example.invalid address unless
+# set; the five failures lock that address for 15 minutes, so never point it
+# at a real account.
 
 PROBE_NAME=auth
 # shellcheck source=probes/lib.sh
 . "$(dirname "$0")/lib.sh"
 
 usage() {
-	sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2
+	sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' >&2
 	exit 2
 }
 
@@ -43,6 +46,8 @@ limit=${PROBE_AUTH_LIMIT:-5}
 burst_seconds=${PROBE_AUTH_BURST_SECONDS:-60}
 concurrency=${PROBE_AUTH_CONCURRENCY:-20}
 payload=$(jq -cn --arg e "$email" '{email: $e, password: "alpha-probe-wrong-password"}')
+# When the full run ended, for --peek on the same machine.
+stamp_file=${PROBE_AUTH_STAMP:-${TMPDIR:-/tmp}/inventario-probe-auth.stamp}
 
 # bad_login sends one sign-in with a wrong password.
 bad_login() {
@@ -50,6 +55,13 @@ bad_login() {
 }
 
 if [ "$mode" = peek ]; then
+	if [ -f "$stamp_file" ]; then
+		age=$(($(date +%s) - $(cat "$stamp_file")))
+		[ "$age" -lt 840 ] || die "the full run ended ${age}s ago and its 15-minute window is over; run --confirm again, then --peek right after"
+		log "the full run ended ${age}s ago"
+	else
+		log "warning: no full run recorded on this machine; --peek proves something only within 15 minutes of one"
+	fi
 	bad_login
 	log "status=$HTTP_STATUS X-RateLimit-Remaining=$(header X-RateLimit-Remaining) Retry-After=$(header Retry-After)"
 	summary_add "status=$HTTP_STATUS"
@@ -64,14 +76,19 @@ fi
 confirm_or_die "$confirmed" "This run blocks sign-in from this address for 15 minutes, and for everyone if the server sees all clients behind one proxy address."
 
 # metric_value NAME_AND_LABELS prints the value of one sample from
-# PROBE_METRICS_URL, or 0 when the sample is absent.
+# PROBE_METRICS_URL, or 0 when the sample is absent. It stops when the URL
+# does not answer with Inventario's metrics.
 metric_value() {
-	local args=(-sS)
+	local args=(-sSf -o "$PROBE_TMP/metrics")
 	if [ -n "${PROBE_METRICS_TOKEN:-}" ]; then
-		args+=(-H "Authorization: Bearer $PROBE_METRICS_TOKEN")
+		printf 'Authorization: Bearer %s\n' "$PROBE_METRICS_TOKEN" >"$PROBE_TMP/metrics-headers"
+		args+=(-H "@$PROBE_TMP/metrics-headers")
 	fi
-	curl ${PROBE_CURL_EXTRA[@]+"${PROBE_CURL_EXTRA[@]}"} "${args[@]}" "$PROBE_METRICS_URL" |
-		awk -v want="$1" '$1 == want { print $2; found = 1 } END { if (!found) print 0 }'
+	curl ${PROBE_CURL_EXTRA[@]+"${PROBE_CURL_EXTRA[@]}"} "${args[@]}" "$PROBE_METRICS_URL" ||
+		die "cannot read $PROBE_METRICS_URL (the metrics listen on the probe port, 3334; PROBE_METRICS_TOKEN when a token is set)"
+	grep -q '^# TYPE inventario_' "$PROBE_TMP/metrics" ||
+		die "$PROBE_METRICS_URL answers, but not with Inventario's metrics (the metrics listen on the probe port, 3334)"
+	awk -v want="$1" '$1 == want { print $2; found = 1 } END { if (!found) print 0 }' "$PROBE_TMP/metrics"
 }
 
 # audit_count prints the number of failed sign-ins in audit_logs, read
@@ -90,8 +107,8 @@ fi
 metric_bad="inventario_auth_login_attempts_total{method=\"password\",outcome=\"bad_password\"}"
 metric_rejected="inventario_rate_limit_rejections_total{scope=\"auth\"}"
 if [ -n "${PROBE_METRICS_URL:-}" ]; then
-	bad_before=$(metric_value "$metric_bad")
-	rejected_before=$(metric_value "$metric_rejected")
+	bad_before=$(metric_value "$metric_bad") || exit 2
+	rejected_before=$(metric_value "$metric_rejected") || exit 2
 fi
 
 log "signing in as $email with a wrong password until the first 429 (expected after $limit)"
@@ -143,8 +160,16 @@ if command -v hey >/dev/null 2>&1 && [ "${PROBE_AUTH_TOOL:-hey}" = hey ]; then
 	log "burst: hey -z ${burst_seconds}s -c $concurrency"
 	hey -z "${burst_seconds}s" -c "$concurrency" -m POST -T application/json -d "$payload" \
 		"$login_url" >"$PROBE_TMP/hey.out"
-	# "  [429]	1234 responses" -> one line per response code with its count
-	awk '/^ *\[[0-9]+\]/ { gsub(/[\[\]]/, "", $1); print $1, $2 }' "$PROBE_TMP/hey.out" >"$PROBE_TMP/burst-counts"
+	# "Status code distribution:" holds "  [429]	1234 responses" lines, and
+	# "Error distribution:" holds "  [22]	Post ...: timeout" lines; the errors
+	# count as "err", which is not a 429.
+	awk '
+		/^Status code distribution:/ { block = "status"; next }
+		/^Error distribution:/ { block = "error"; next }
+		/^[^ ]/ { block = "" }
+		block == "status" && /^ *\[[0-9]+\]/ { gsub(/[\[\]]/, "", $1); n[$1] += $2 }
+		block == "error" && /^ *\[[0-9]+\]/ { gsub(/[\[\]]/, "", $1); n["err"] += $1 }
+		END { for (c in n) print c, n[c] }' "$PROBE_TMP/hey.out" >"$PROBE_TMP/burst-counts"
 else
 	log "burst: $concurrency curl loops for ${burst_seconds}s (install hey to use it instead)"
 	end=$(($(date +%s) + burst_seconds))
@@ -178,8 +203,8 @@ else
 fi
 
 if [ -n "${PROBE_METRICS_URL:-}" ]; then
-	bad_after=$(metric_value "$metric_bad")
-	rejected_after=$(metric_value "$metric_rejected")
+	bad_after=$(metric_value "$metric_bad") || exit 2
+	rejected_after=$(metric_value "$metric_rejected") || exit 2
 	bad_delta=$(awk -v a="$bad_after" -v b="$bad_before" 'BEGIN { print a - b }')
 	rejected_delta=$(awk -v a="$rejected_after" -v b="$rejected_before" 'BEGIN { print a - b }')
 	summary_add "metric_bad_password_delta=$bad_delta metric_auth_rejections_delta=$rejected_delta"
@@ -217,5 +242,6 @@ else
 	log "PROBE_LOGS_CMD is not set; check the server log by hand (runbook, Probe 1)"
 fi
 
+date +%s >"$stamp_file"
 log "next: run 'probes/auth.sh --peek' from another network within 15 minutes"
 finish

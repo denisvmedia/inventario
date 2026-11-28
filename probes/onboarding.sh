@@ -11,8 +11,10 @@
 # the email, verifies, signs in, creates a group, a location, an area and an
 # item, edits the item, signs out, signs in again, checks the item, deletes
 # it, and finally deletes the tenant it created with `inventario tenants
-# delete`. --keep leaves the tenant in place and closes its registration
-# instead. A tenant that existed before the run is never deleted.
+# delete`. --keep leaves the tenant in place, closes its registration and
+# removes its domain instead. A tenant that existed before the run is never
+# deleted. PROBE_BASE_URL is the address users reach; the probe refuses to put
+# its tenant there.
 
 PROBE_NAME=onboarding
 # shellcheck source=probes/lib.sh
@@ -23,7 +25,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 	--keep) keep=1 ;;
 	-h | --help)
-		sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' >&2
+		sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2
 		exit 2
 		;;
 	*) die "unknown argument: $1" ;;
@@ -32,7 +34,7 @@ while [ $# -gt 0 ]; do
 done
 
 need_cmd curl jq awk
-need_env PROBE_TENANT_URL PROBE_EMAIL PROBE_INVENTARIO
+need_env PROBE_TENANT_URL PROBE_BASE_URL PROBE_EMAIL PROBE_INVENTARIO
 
 tenant_url=${PROBE_TENANT_URL%/}
 slug=${PROBE_TENANT_SLUG:-alpha-probe-$(random_suffix)}
@@ -41,6 +43,14 @@ domain=${PROBE_TENANT_DOMAIN-${host%%:*}}
 password=${PROBE_PASSWORD:-Probe-$(random_suffix)-Aa1}
 currency=${PROBE_CURRENCY:-EUR}
 read -r -a inventario <<<"$PROBE_INVENTARIO"
+
+# A tenant's domain wins over every other way to pick a tenant, so a probe
+# tenant on the host the users reach would take their sign-in away.
+users_host=$(url_host "${PROBE_BASE_URL%/}")
+[ "${host%%:*}" != "${users_host%%:*}" ] ||
+	die "PROBE_TENANT_URL is on the host users reach ($users_host); give the probe tenant a host of its own"
+[ -z "$domain" ] || [ "$domain" != "${users_host%%:*}" ] ||
+	die "PROBE_TENANT_DOMAIN is the host users reach ($users_host)"
 
 # cli runs the inventario CLI through PROBE_INVENTARIO, for example
 # "kubectl -n inventario exec deploy/inventario -- inventario".
@@ -58,8 +68,8 @@ cleanup_tenant() {
 	[ "$created_tenant" = 1 ] || return 0
 	created_tenant=0
 	if [ "$keep" = 1 ]; then
-		if cli tenants update "$slug" --registration-mode closed >&2; then
-			log "kept tenant $slug and closed its registration"
+		if cli tenants update "$slug" --registration-mode closed --domain= >&2; then
+			log "kept tenant $slug, closed its registration and removed its domain"
 		else
 			fail "could not close the registration of $slug"
 		fi
@@ -89,7 +99,7 @@ created_tenant=1
 pass "tenant $slug created${domain:+ with domain $domain}"
 
 # 2. Registration on the tenant's host.
-register=$(jq -cn --arg e "$PROBE_EMAIL" --arg p "$password" '{email: $e, password: $p, name: "Alpha Probe"}')
+register=$(PROBE_JSON_PASSWORD=$password jq -cn --arg e "$PROBE_EMAIL" '{email: $e, password: env.PROBE_JSON_PASSWORD, name: "Alpha Probe"}')
 api_request POST "$tenant_url/api/v1/register" "$register"
 case "$HTTP_STATUS" in
 200) pass "registered $PROBE_EMAIL on $host" ;;
@@ -98,7 +108,7 @@ case "$HTTP_STATUS" in
 *) die "registration answered $HTTP_STATUS: $(body_excerpt)" ;;
 esac
 
-api_request POST "$tenant_url/api/v1/auth/login" "$(jq -cn --arg e "$PROBE_EMAIL" --arg p "$password" '{email: $e, password: $p}')"
+api_request POST "$tenant_url/api/v1/auth/login" "$(PROBE_JSON_PASSWORD=$password jq -cn --arg e "$PROBE_EMAIL" '{email: $e, password: env.PROBE_JSON_PASSWORD}')"
 if [ "$HTTP_STATUS" = 403 ]; then
 	pass "sign-in before verification is refused (403)"
 elif [ "$HTTP_STATUS" = 429 ]; then

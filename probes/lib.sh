@@ -111,12 +111,16 @@ p95() {
 #
 # PROBE_CURL_OPTS adds options to every request, for example "-k" for a
 # self-signed certificate or "--resolve host:443:10.0.0.1" to skip DNS. It is
-# split on spaces.
+# split on spaces. PROBE_CURL_TIMEOUT caps every request, in seconds.
+#
+# Request bodies and the session headers go to curl through files in
+# PROBE_TMP (mode 0700), so no password or token shows in the process list.
 # ---------------------------------------------------------------------------
 
-PROBE_CURL_EXTRA=()
+PROBE_CURL_EXTRA=(--max-time "${PROBE_CURL_TIMEOUT:-120}")
 if [ -n "${PROBE_CURL_OPTS:-}" ]; then
-	read -r -a PROBE_CURL_EXTRA <<<"$PROBE_CURL_OPTS"
+	read -r -a PROBE_CURL_OPTS_ARRAY <<<"$PROBE_CURL_OPTS"
+	PROBE_CURL_EXTRA+=("${PROBE_CURL_OPTS_ARRAY[@]}")
 fi
 
 HTTP_STATUS=""
@@ -130,6 +134,20 @@ API_TOKEN_REVOKED=""
 API_CSRF=""
 API_COOKIES="$PROBE_TMP/cookies"
 : >"$API_COOKIES"
+API_HEADERS_FILE="$PROBE_TMP/session-headers"
+REQUEST_BODY_FILE="$PROBE_TMP/request-body"
+
+# write_session_headers writes the Authorization and X-CSRF-Token headers of
+# the current session to $API_HEADERS_FILE, for curl -H @file.
+write_session_headers() {
+	: >"$API_HEADERS_FILE"
+	if [ -n "$API_TOKEN" ]; then
+		printf 'Authorization: Bearer %s\n' "$API_TOKEN" >>"$API_HEADERS_FILE"
+	fi
+	if [ -n "$API_CSRF" ]; then
+		printf 'X-CSRF-Token: %s\n' "$API_CSRF" >>"$API_HEADERS_FILE"
+	fi
+}
 
 # api_request METHOD URL [JSON_BODY]
 #
@@ -142,14 +160,11 @@ api_request() {
 	local args=(-sS -X "$method" -o "$HTTP_BODY_FILE" -D "$HTTP_HEADERS_FILE"
 		-w '%{http_code} %{time_total}' -b "$API_COOKIES" -c "$API_COOKIES"
 		-H 'Accept: application/json')
-	if [ -n "$API_TOKEN" ]; then
-		args+=(-H "Authorization: Bearer $API_TOKEN")
-	fi
-	if [ -n "$API_CSRF" ]; then
-		args+=(-H "X-CSRF-Token: $API_CSRF")
-	fi
+	write_session_headers
+	args+=(-H "@$API_HEADERS_FILE")
 	if [ -n "$body" ]; then
-		args+=(-H 'Content-Type: application/json' --data-binary "$body")
+		printf '%s' "$body" >"$REQUEST_BODY_FILE"
+		args+=(-H 'Content-Type: application/json' --data-binary "@$REQUEST_BODY_FILE")
 	fi
 	local out
 	out=$(curl ${PROBE_CURL_EXTRA[@]+"${PROBE_CURL_EXTRA[@]}"} "${args[@]}" "$url") ||
@@ -185,7 +200,8 @@ body_excerpt() {
 # limit (5 per 15 minutes per client address), so the probes sign in once.
 api_login() {
 	local origin=$1 email=$2 password=$3 payload
-	payload=$(jq -cn --arg e "$email" --arg p "$password" '{email: $e, password: $p}')
+	# The password goes to jq through its environment, not its arguments.
+	payload=$(PROBE_JSON_PASSWORD=$password jq -cn --arg e "$email" '{email: $e, password: env.PROBE_JSON_PASSWORD}')
 	API_TOKEN=""
 	API_CSRF=""
 	api_request POST "$origin/api/v1/auth/login" "$payload"

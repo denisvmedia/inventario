@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
 	--keep) keep=1 ;;
 	--allow-drift) allow_drift=1 ;;
 	-h | --help)
-		sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//' >&2
+		sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//' >&2
 		exit 2
 		;;
 	*) die "unknown argument: $1" ;;
@@ -88,28 +88,56 @@ dsn_with_db() {
 	printf '%s://%s/%s%s\n' "$scheme" "$authority" "$db" "$query"
 }
 
+# Every comparison session renders timestamps in UTC, so two servers with
+# different time zones print the same rows the same way, and runs with
+# row_security off, so a policy that would hide rows raises an error instead.
+export PGTZ=UTC
+compare_options='-c row_security=off'
+
 sql_scratch_admin() {
 	psql -X -q -v ON_ERROR_STOP=1 -At "$PROBE_SCRATCH_DSN" -c "$1"
 }
+# The database under test. A restore the probe made is owned by the scratch
+# login; a database the operator restored is read like the live one.
 sql_scratch() {
-	psql -X -q -v ON_ERROR_STOP=1 -At "$scratch_dsn" -c "$1"
+	local args=(-X -q -v ON_ERROR_STOP=1 -At "$scratch_dsn") options=$compare_options
+	if [ "$from_dump" = 0 ]; then
+		[ -z "$source_role" ] || args+=(-c "SET ROLE $source_role")
+		options="$options -c default_transaction_read_only=on"
+	fi
+	PGOPTIONS=$options psql "${args[@]}" -c "$1"
 }
 # The live database: read-only transactions, and the role pg_dump uses so row
 # security does not hide rows.
 sql_source() {
 	local args=(-X -q -v ON_ERROR_STOP=1 -At "$PROBE_SOURCE_DSN")
 	[ -z "$source_role" ] || args+=(-c "SET ROLE $source_role")
-	PGOPTIONS='-c default_transaction_read_only=on' psql "${args[@]}" -c "$1"
+	PGOPTIONS="$compare_options -c default_transaction_read_only=on" psql "${args[@]}" -c "$1"
 }
+
+# server_identity DSN prints what tells the server behind DSN apart from any
+# other: the moment it started, to the microsecond. Any login may read it,
+# and it stays the same through a port-forward or a proxy.
+server_identity() {
+	psql -X -q -At "$1" -c "SELECT pg_postmaster_start_time()" ||
+		die "cannot connect to $(url_host "$1" | sed 's/.*@//')"
+}
+source_identity=$(server_identity "$PROBE_SOURCE_DSN") || exit 2
 
 if [ "$from_dump" = 1 ]; then
 	scratch_dsn=$(dsn_with_db "$PROBE_SCRATCH_DSN" "$scratch_db")
-	if [ "$(url_host "$PROBE_SCRATCH_DSN" | sed 's/.*@//')" = "$(url_host "$PROBE_SOURCE_DSN" | sed 's/.*@//')" ]; then
-		log "warning: the scratch server is the live server; the restore runs next to production in database $scratch_db"
+	scratch_identity=$(server_identity "$PROBE_SCRATCH_DSN") || exit 2
+	if [ "$scratch_identity" = "$source_identity" ] ||
+		[ "$(url_host "$PROBE_SCRATCH_DSN" | sed 's/.*@//')" = "$(url_host "$PROBE_SOURCE_DSN" | sed 's/.*@//')" ]; then
+		die "PROBE_SCRATCH_DSN reaches the live server (started $scratch_identity); the bootstrap would change its roles. Use a server you can throw away."
 	fi
 else
 	scratch_dsn=$PROBE_RESTORED_DSN
-	[ "$scratch_dsn" != "$PROBE_SOURCE_DSN" ] || die "PROBE_RESTORED_DSN is the live database"
+	db_query="SELECT current_database()"
+	if [ "$(server_identity "$scratch_dsn")" = "$source_identity" ] &&
+		[ "$(psql -X -q -At "$scratch_dsn" -c "$db_query")" = "$(psql -X -q -At "$PROBE_SOURCE_DSN" -c "$db_query")" ]; then
+		die "PROBE_RESTORED_DSN is the live database"
+	fi
 fi
 
 created_db=0
@@ -135,16 +163,25 @@ trap on_exit EXIT
 if [ "$from_dump" = 1 ]; then
 	log "pg_restore $(pg_restore --version | awk '{ print $NF }'), dump $PROBE_BACKUP_FILE ($(wc -c <"$PROBE_BACKUP_FILE" | tr -d ' ') bytes)"
 
-	# 1. How old the backup is.
-	if pg_restore --list "$PROBE_BACKUP_FILE" >"$PROBE_TMP/toc" 2>"$PROBE_TMP/toc.err"; then
+	# 1. How old the backup is. The CronJob names its dumps
+	# inventario-YYYYmmddTHHMMSSZ.dump, in UTC. Otherwise the archive's own
+	# creation time is used: pg_dump records it without a zone and pg_restore
+	# reads it in the local zone, so TZ=UTC assumes a dump made in UTC, as the
+	# CronJob's are.
+	name_stamp=$(basename "$PROBE_BACKUP_FILE" | sed -n 's/^.*\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)T\([0-9]\{2\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)Z.*$/\1-\2-\3 \4:\5:\6 UTC/p')
+	if TZ=UTC pg_restore --list "$PROBE_BACKUP_FILE" >"$PROBE_TMP/toc" 2>"$PROBE_TMP/toc.err"; then
 		format=custom
-		created_at=$(sed -n 's/^; *Archive created at //p' "$PROBE_TMP/toc" | head -n 1)
+		created_at=${name_stamp:-$(sed -n 's/^; *Archive created at //p' "$PROBE_TMP/toc" | head -n 1)}
 		[ -n "$created_at" ] || die "no creation time in the archive's table of contents"
-		age_seconds=$(sql_scratch_admin "SELECT floor(extract(epoch FROM now() - timestamptz '$created_at'))")
+		age_seconds=$(sql_scratch_admin "SELECT floor(extract(epoch FROM now() - timestamptz '$created_at'))") ||
+			die "cannot query the scratch server"
 	else
 		format=plain
 		head -c 4096 "$PROBE_BACKUP_FILE" | grep -q 'PostgreSQL database dump' ||
 			die "neither a pg_dump archive nor a plain SQL dump: $(head -n 1 "$PROBE_TMP/toc.err")"
+		# psql would follow these into another database than the scratch one.
+		! grep -q -E '^(\\connect|\\c |CREATE DATABASE)' "$PROBE_BACKUP_FILE" ||
+			die "the plain dump connects to or creates a database (pg_dump -C); dump without -C"
 		mtime=$(stat -c %Y "$PROBE_BACKUP_FILE" 2>/dev/null || stat -f %m "$PROBE_BACKUP_FILE")
 		age_seconds=$(($(date +%s) - mtime))
 		created_at="file modified $(date -u -d "@$mtime" 2>/dev/null || date -u -r "$mtime")"
@@ -201,8 +238,8 @@ fi
 
 # Bring an older backup's schema forward, as the release's migrate step would.
 version_query="SELECT coalesce(max(version)::text, 'none') FROM schema_migrations"
-source_version=$(sql_source "$version_query")
-restored_version=$(sql_scratch "$version_query")
+source_version=$(sql_source "$version_query") || die "cannot read the live database (is the login a member of ${source_role:-the table owner}?)"
+restored_version=$(sql_scratch "$version_query") || die "cannot read the restored database"
 log "schema version: live $source_version, backup $restored_version"
 if [ "$restored_version" != "$source_version" ]; then
 	if [ "$from_dump" = 0 ]; then
@@ -213,7 +250,7 @@ if [ "$restored_version" != "$source_version" ]; then
 			fail "inventario db migrate up failed on the restored backup"
 			finish
 		}
-		restored_version=$(sql_scratch "$version_query")
+		restored_version=$(sql_scratch "$version_query") || die "cannot read the restored database"
 		pass "migrate up brought the backup to $restored_version"
 	else
 		log "set PROBE_INVENTARIO_BIN to bring the backup's schema forward before comparing"
@@ -248,8 +285,8 @@ UNION ALL SELECT 'grant ' || c.relname || ' ' || r.rolname || ' '
 	WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
 	AND r.rolname IN ('inventario_app', 'inventario_background_worker', 'inventario_admin')
 ORDER BY 1"
-sql_source "$schema_query" >"$PROBE_TMP/schema.live"
-sql_scratch "$schema_query" >"$PROBE_TMP/schema.backup"
+sql_source "$schema_query" >"$PROBE_TMP/schema.live" || die "cannot read the live schema"
+sql_scratch "$schema_query" >"$PROBE_TMP/schema.backup" || die "cannot read the restored schema"
 schema_lines=$(wc -l <"$PROBE_TMP/schema.live" | tr -d ' ')
 if diff -u "$PROBE_TMP/schema.live" "$PROBE_TMP/schema.backup" >"$PROBE_TMP/schema.diff"; then
 	pass "schema identical ($schema_lines objects)"
@@ -263,7 +300,7 @@ summary_add "schema_objects=$schema_lines schema_diff=$schema_diff"
 
 # 4b. Data: row count and a checksum of every table.
 tables_query="SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') ORDER BY 1"
-sql_source "$tables_query" >"$PROBE_TMP/tables"
+sql_source "$tables_query" >"$PROBE_TMP/tables" || die "cannot list the live tables"
 table_stats() { # table_stats SQL_FUNCTION TABLE
 	"$1" "SELECT count(*) || ' ' || coalesce(md5(string_agg(h, '' ORDER BY h)), '-')
 		FROM (SELECT md5((to_jsonb(t) - ARRAY[$ignored_columns])::text) AS h FROM public.\"$2\" t) s"
@@ -282,7 +319,7 @@ missing=0
 printf '%-36s %12s %12s  %s\n' table live backup result >"$PROBE_TMP/data.report"
 while read -r table; do
 	tables=$((tables + 1))
-	live=$(table_stats sql_source "$table")
+	live=$(table_stats sql_source "$table") || die "cannot read table $table of the live database"
 	backup=$(table_stats sql_scratch "$table" 2>/dev/null || echo "missing -")
 	if [ "$live" = "$backup" ]; then
 		identical=$((identical + 1))

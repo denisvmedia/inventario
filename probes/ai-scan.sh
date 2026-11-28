@@ -40,7 +40,7 @@ min_reasonable=${PROBE_AI_MIN_REASONABLE:-4}
 [ -d "$photos_dir" ] || die "no directory $photos_dir (set PROBE_PHOTOS_DIR)"
 photos="$PROBE_TMP/photos"
 find "$photos_dir" -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
-	-o -iname '*.webp' -o -iname '*.heic' \) | sort | head -n "$count" >"$photos"
+	-o -iname '*.webp' -o -iname '*.heic' \) | sort | awk -v n="$count" 'NR <= n' >"$photos"
 found=$(wc -l <"$photos" | tr -d ' ')
 [ "$found" -eq "$count" ] || die "found $found files in $photos_dir, need $count (set PROBE_PHOTOS_DIR)"
 
@@ -62,11 +62,12 @@ latencies="$PROBE_TMP/latencies"
 : >"$latencies"
 ok=0
 n=0
+write_session_headers
 while read -r photo; do
 	n=$((n + 1))
 	out=$(curl ${PROBE_CURL_EXTRA[@]+"${PROBE_CURL_EXTRA[@]}"} -sS -o "$HTTP_BODY_FILE" \
 		-w '%{http_code} %{time_total}' -X POST \
-		-H "Authorization: Bearer $API_TOKEN" -H "X-CSRF-Token: $API_CSRF" \
+		-H "@$API_HEADERS_FILE" \
 		-F "photos=@$photo;type=$(mime_of "$photo")" \
 		"$base/api/v1/g/$slug/commodities/scan") || die "request failed for $photo"
 	status=${out%% *}
@@ -118,7 +119,7 @@ if [ -z "$verdict" ] && [ -t 0 ]; then
 fi
 if [ -z "$verdict" ]; then
 	summary_add "reasonable=unjudged"
-	log "read the prefills above and rerun with PROBE_AI_REASONABLE=<count>"
+	log "rerun on a terminal and answer, or set PROBE_AI_REASONABLE=<count> for the prefills that run prints"
 	pending
 fi
 summary_add "reasonable=$verdict/$count"

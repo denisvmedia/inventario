@@ -7,7 +7,7 @@
 # Usage:
 #   probes/alerting.sh rules            Prometheus: the Inventario alerts, their timings, the targets
 #   probes/alerting.sh receivers        Alertmanager: every receiver sends somewhere
-#   probes/alerting.sh deliver          Alertmanager: post two test alerts, ask whether they arrived
+#   probes/alerting.sh deliver --confirm  Alertmanager: post two test alerts, ask whether they arrived
 #   probes/alerting.sh manifest         print a PrometheusRule that fires at once, for the full path
 #   probes/alerting.sh watch ALERT      follow ALERT from pending to Alertmanager, with timings
 #
@@ -20,7 +20,7 @@ PROBE_NAME=alerting
 . "$(dirname "$0")/lib.sh"
 
 usage() {
-	sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+	sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//' >&2
 	exit 2
 }
 
@@ -128,10 +128,11 @@ cmd_rules() {
 	finish
 }
 
-cmd_receivers() {
+# load_receivers writes one line per Alertmanager receiver to
+# $PROBE_TMP/receivers: its name and how many *_configs it has.
+load_receivers() {
 	get "$am/api/v2/status"
 	jq -r '.config.original' "$HTTP_BODY_FILE" >"$PROBE_TMP/am.yml"
-	# One line per receiver: its name and how many *_configs it has.
 	awk '
 		/^receivers:/ { in_r = 1; next }
 		in_r && /^[^ #-]/ { in_r = 0 }
@@ -139,8 +140,26 @@ cmd_receivers() {
 		in_r && /_configs:/ { c++ }
 		END { if (n != "") print n, c }' "$PROBE_TMP/am.yml" >"$PROBE_TMP/receivers"
 	[ -s "$PROBE_TMP/receivers" ] || die "no receivers found in the Alertmanager configuration"
+}
+
+# integrations_of NAME prints how many integrations receiver NAME has.
+integrations_of() {
+	awk -v n="$1" '$1 == n { print $2; found = 1 } END { if (!found) print 0 }' "$PROBE_TMP/receivers"
+}
+
+cmd_receivers() {
+	load_receivers
+	# Receivers left silent on purpose, such as kube-prometheus-stack's
+	# "null" receiver for its Watchdog alert.
+	local ignore=" ${PROBE_IGNORE_RECEIVERS-null} "
 	local name count silent=0 total=0
 	while read -r name count; do
+		case "$ignore" in
+		*" $name "*)
+			log "receiver $name skipped (PROBE_IGNORE_RECEIVERS)"
+			continue
+			;;
+		esac
 		total=$((total + 1))
 		if [ "$count" -gt 0 ]; then
 			pass "receiver $name sends to $count integration(s)"
@@ -154,7 +173,16 @@ cmd_receivers() {
 }
 
 cmd_deliver() {
-	local id ends payload
+	local confirmed=0 id ends payload verdict=${PROBE_ALERT_DELIVERED:-}
+	[ "${1:-}" != --confirm ] || confirmed=1
+	if [ -n "${PROBE_ALERT_PROBE_ID:-}" ]; then
+		# The verdict on alerts an earlier run posted; post nothing new.
+		[ -n "$verdict" ] || die "set PROBE_ALERT_DELIVERED=yes or no together with PROBE_ALERT_PROBE_ID"
+		summary_add "probe_id=$PROBE_ALERT_PROBE_ID"
+		record_delivery "$verdict"
+		finish
+	fi
+	confirm_or_die "$confirmed" "The two test alerts are critical and page whoever the receivers reach."
 	id=alpha-probe-$(random_suffix)
 	ends=$(iso_in 600)
 	# One alert for each route of deploy/monitoring/alertmanager/alertmanager.yml:
@@ -174,14 +202,33 @@ cmd_deliver() {
 	active=$(jq '[.[] | select(.status.state == "active")] | length' "$HTTP_BODY_FILE")
 	summary_add "accepted=$active/2 group_wait=${group_wait}s"
 	[ "$active" = 2 ] || fail "Alertmanager holds $active of the 2 test alerts as active (silenced or inhibited?)"
+	local routed name
+	routed=$(jq -r '[.[].receivers[].name] | unique | .[]' "$HTTP_BODY_FILE")
+	load_receivers
+	for name in $routed; do
+		[ "$(integrations_of "$name")" -gt 0 ] ||
+			fail "the test alerts route to receiver $name, which has no integration and reaches nobody"
+	done
 	[ "$PROBE_FAILURES" -eq 0 ] || finish
 
-	local verdict=${PROBE_ALERT_DELIVERED:-}
-	if [ -z "$verdict" ] && [ -t 0 ]; then
+	verdict=""
+	if [ -t 0 ]; then
 		printf 'Wait about %ss. Did both notifications arrive (email, Telegram, ...)? [yes/no] ' "$group_wait" >&2
 		read -r verdict
 	fi
-	case "$verdict" in
+	if [ -z "$verdict" ]; then
+		summary_add "delivered=unconfirmed"
+		log "check the receivers, then record the verdict for these alerts:"
+		log "  PROBE_ALERT_PROBE_ID=$id PROBE_ALERT_DELIVERED=yes $0 deliver   (or =no)"
+		pending
+	fi
+	record_delivery "$verdict"
+	finish
+}
+
+# record_delivery VERDICT adds the person's answer to the result.
+record_delivery() {
+	case "$1" in
 	yes | y)
 		summary_add "delivered=yes"
 		pass "both test notifications arrived"
@@ -190,13 +237,8 @@ cmd_deliver() {
 		summary_add "delivered=no"
 		fail "the test notifications did not arrive; check the receivers ('$0 receivers') and amtool config routes test"
 		;;
-	*)
-		summary_add "delivered=unconfirmed"
-		log "check the receivers, then rerun with PROBE_ALERT_DELIVERED=yes or no"
-		pending
-		;;
+	*) die "answer yes or no, not '$1'" ;;
 	esac
-	finish
 }
 
 cmd_manifest() {
@@ -275,7 +317,7 @@ cmd_watch() {
 case "$cmd" in
 rules) cmd_rules ;;
 receivers) cmd_receivers ;;
-deliver) cmd_deliver ;;
+deliver) cmd_deliver "$@" ;;
 manifest) cmd_manifest ;;
 watch) cmd_watch "$@" ;;
 -h | --help) usage ;;

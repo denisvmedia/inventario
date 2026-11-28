@@ -536,7 +536,7 @@ is yours to configure.
 
 ### B10a. Metrics authentication — required security hardening (#2102)
 
-⚠️ **`/metrics` (API `:3333` and each worker `:3334`) leaks installation-wide gauges**
+⚠️ **`/metrics` (the probe port `:3334` of the API and of each worker) leaks installation-wide gauges**
 (`inventario_tenants`, `inventario_users`, `inventario_commodities`,
 `inventario_file_storage_bytes`). When no token is configured the endpoint is **open** and
 the app logs a one-time startup warning. Gate it with a bearer token:

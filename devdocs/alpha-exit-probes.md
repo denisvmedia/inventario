@@ -39,9 +39,11 @@ Probe 4 takes the database down.
 - An ordinary account in the alpha tenant for Probe 5.
 
 Every script reads its settings from environment variables and never from its
-arguments, so no password lands in the shell history by accident. Set
-`PROBE_CURL_OPTS` to add curl options to every request, for example `-k` for a
-self-signed certificate.
+arguments, so no password lands in the shell history by accident. Passwords
+and tokens reach curl through files in a private temporary directory, so they
+do not show in the process list either. Set `PROBE_CURL_OPTS` to add curl
+options to every request, for example `-k` for a self-signed certificate.
+`PROBE_CURL_TIMEOUT` caps each request (120 seconds).
 
 ## Order and the sign-in budget
 
@@ -75,8 +77,10 @@ Velero is not part of it: the probe uses the instance's own Postgres backup.
 
 It checks:
 
-1. The dump's age, from the creation time pg_dump writes into the archive. It
-   fails past `PROBE_MAX_BACKUP_AGE_HOURS` (36, matching `backup.alert.maxAgeHours`).
+1. The dump's age, from the UTC time stamp in the CronJob's file name
+   (`inventario-YYYYmmddTHHMMSSZ.dump`, so keep the name when you copy it), or
+   else from the creation time in the archive, read as UTC. It fails past
+   `PROBE_MAX_BACKUP_AGE_HOURS` (36, matching `backup.alert.maxAgeHours`).
 2. That the dump restores with `pg_restore --exit-on-error`.
 3. That `inventario db migrate up` brings an older dump to the live schema
    version, when the versions differ.
@@ -95,7 +99,8 @@ at the end; `--keep` leaves it for the manual steps. It never drops a database
 it did not create.
 
 A scratch server is any Postgres you can throw away, never the production
-server. In the cluster:
+server; the probe stops when the scratch DSN reaches the same server as the
+live one. In the cluster:
 
 ```sh
 kubectl create namespace inventario-drill
@@ -126,13 +131,13 @@ kubectl -n <ns> run backup-copy --restart=Never --image=busybox \
   --overrides='{"spec":{"containers":[{"name":"backup-copy","image":"busybox",
   "command":["sleep","600"],"volumeMounts":[{"name":"b","mountPath":"/backups"}]}],
   "volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"<fullname>-backups"}}]}}'
-kubectl -n <ns> cp backup-copy:/backups/inventario-<stamp>.dump ./nightly.dump
+kubectl -n <ns> cp backup-copy:/backups/inventario-<stamp>.dump ./inventario-<stamp>.dump
 kubectl -n <ns> delete pod backup-copy
 
 export PROBE_SOURCE_DSN='postgres://<app-user>:<password>@localhost:5432/inventario'
 export PROBE_SCRATCH_DSN='postgres://postgres:drill@localhost:5433/postgres?sslmode=disable'
 export PROBE_INVENTARIO_BIN=./inventario
-PROBE_BACKUP_FILE=./nightly.dump probes/backup.sh --allow-drift
+PROBE_BACKUP_FILE=./inventario-<stamp>.dump probes/backup.sh --allow-drift
 ```
 
 The second run takes a dump made a minute ago, while nobody edits, and expects
@@ -143,14 +148,15 @@ kubectl -n <ns> create job --from=cronjob/<fullname>-backup alpha-probe-backup
 kubectl -n <ns> wait --for=condition=complete job/alpha-probe-backup --timeout=15m
 kubectl -n <ns> logs job/alpha-probe-backup        # "wrote /backups/inventario-<stamp>.dump"
 # copy it off the PVC as above, then:
-PROBE_BACKUP_FILE=./fresh.dump probes/backup.sh --keep
+PROBE_BACKUP_FILE=./inventario-<new stamp>.dump probes/backup.sh --keep
 kubectl -n <ns> delete job alpha-probe-backup
 ```
 
 A managed database with snapshots instead of the CronJob: restore the newest
 snapshot into a new instance in the provider's console, then compare it with
 `PROBE_RESTORED_DSN` in place of `PROBE_BACKUP_FILE` and `PROBE_SCRATCH_DSN`.
-The probe then changes nothing in either database.
+The probe then reads both databases the same way, as `inventario_admin` in
+read-only sessions, and changes nothing in either.
 
 ### Manual part
 
@@ -188,13 +194,17 @@ addresses.
    prints how long a target outage takes to reach a receiver.
 2. **The receivers.** `probes/alerting.sh receivers` fails for every
    Alertmanager receiver without an integration (`email_configs`,
-   `telegram_configs`, `webhook_configs` and so on). The receivers in
+   `telegram_configs`, `webhook_configs` and so on), except the ones named in
+   `PROBE_IGNORE_RECEIVERS` (`null` by default, kube-prometheus-stack's
+   receiver for its Watchdog alert). The receivers in
    `deploy/monitoring/alertmanager/alertmanager.yml` have none until you fill
    them in.
-3. **Delivery.** `probes/alerting.sh deliver` posts two test alerts straight
-   into Alertmanager, one for the backup route and one for the critical route,
-   and asks whether both notifications arrived. Answer on the terminal, or set
-   `PROBE_ALERT_DELIVERED=yes` (or `no`) and rerun. The alerts resolve by
+3. **Delivery.** `probes/alerting.sh deliver --confirm` posts two critical
+   test alerts straight into Alertmanager, one for the backup route and one for
+   the critical route. It fails when either reaches a receiver without an
+   integration, and otherwise asks whether both notifications arrived. Answer
+   on the terminal; without one the run ends PENDING and prints the command
+   that records your answer for those two alerts. The alerts resolve by
    themselves after 10 minutes.
 4. **The whole path.** `probes/alerting.sh manifest > probe-rule.yaml` prints a
    PrometheusRule whose alert fires at once. Set `PROBE_RULE_LABELS` to the
@@ -254,8 +264,9 @@ feature as users will meet it.
 The script fails when the p95 is over `PROBE_AI_P95_MAX_SECONDS` (8) or fewer
 than four scans prefill a name. It warns when every scan returns the same name,
 which is what the mock provider does. Whether a prefill is reasonable stays
-your call: the script asks on a terminal, or takes the count from
-`PROBE_AI_REASONABLE`, and otherwise ends PENDING. With five samples the p95 is
+your call: the script asks on a terminal, and otherwise ends PENDING.
+`PROBE_AI_REASONABLE` gives the count without a terminal; it applies to the
+prefills of the run it is set for, so read those. With five samples the p95 is
 the slowest request.
 
 **Pass when** the result line is PASS with `reasonable=4/5` or better.
@@ -274,6 +285,7 @@ probe needs one:
 2. Run the probe:
 
    ```sh
+   export PROBE_BASE_URL=https://alpha.example.com          # the address users reach
    export PROBE_TENANT_URL=https://probe.alpha.example.com
    export PROBE_EMAIL=you+probe@example.com
    export PROBE_INVENTARIO='kubectl -n <ns> exec -i deploy/<fullname> -- inventario'
@@ -282,15 +294,18 @@ probe needs one:
 
 The script creates the tenant with open registration and the domain of
 `PROBE_TENANT_URL` (`PROBE_TENANT_DOMAIN` overrides it; set it empty for a
-base-domain instance). Then it registers `PROBE_EMAIL` on the tenant's host,
+base-domain instance). A tenant's domain wins over every other way of picking
+a tenant, so the script refuses a domain equal to the host of
+`PROBE_BASE_URL`: on the users' host the probe tenant would take over their
+sign-in. Then it registers `PROBE_EMAIL` on the tenant's host,
 checks that sign-in is refused until the email is verified, and waits for the
 link: paste it from the email when asked, or set `PROBE_VERIFY_LINK_CMD` to a
 command that prints the email. After verifying it signs in, creates a group, a
 location, an area and an item, edits the item, signs out, checks that the old
 access token is refused, signs in again, checks the edit, deletes the item, and
 deletes the tenant with `inventario tenants delete`, which also deletes the
-user. `--keep` leaves the tenant and closes its registration instead. None of
-it uses `psql`.
+user. `--keep` leaves the tenant, closes its registration and removes its
+domain instead. None of it uses `psql`.
 
 The verification link points at the instance's public URL (`app.publicUrl`),
 not at the tenant's host. Verifying works from there, but the page then offers
@@ -322,7 +337,8 @@ probes/frontend-smoke.sh --confirm
 Before any spec runs, the script signs in through the API, creates a group
 "E2E smoke" in CZK if the account has none (the specs expect CZK), and stops
 unless the account is the only member of its only group. With
-`PROBE_INVENTARIO` set it deactivates the account at the end; otherwise run
+`PROBE_INVENTARIO` set it deactivates the account however the run ends, also
+when a check stops it or you press Ctrl-C; otherwise run
 `inventario users update admin@test-org.com --active=false` yourself.
 
 The subset is the narrowest one that covers the list in #2458:
@@ -352,9 +368,9 @@ runs, nobody else can sign in from behind the ingress. Set
 ## Probe 1: Auth
 
 ```sh
-kubectl -n <ns> port-forward deploy/<fullname> 3333 &
+kubectl -n <ns> port-forward deploy/<fullname> 3334 &   # the probe port serves /metrics
 export PROBE_BASE_URL=https://alpha.example.com
-export PROBE_METRICS_URL=http://localhost:3333/metrics
+export PROBE_METRICS_URL=http://localhost:3334/metrics
 export PROBE_METRICS_TOKEN=...                 # the metrics token, PRODUCTION.md §B10a
 export PROBE_LOGS_CMD='kubectl -n <ns> logs deploy/<fullname> --since=30m'
 export PROBE_AUDIT_DSN='postgres://<app-user>:<password>@localhost:5432/inventario'  # optional
@@ -362,7 +378,8 @@ probes/auth.sh --confirm
 ```
 
 The script signs in with a wrong password as a random `@example.invalid`
-address until the first 429. It checks that the first 5 attempts answer 401
+address until the first 429. `PROBE_AUTH_EMAIL` changes the address; the five
+failures lock it for 15 minutes, so never use a real account. It checks that the first 5 attempts answer 401
 with `X-RateLimit-*` headers and the sixth 429 with a `Retry-After` of up to
 900 seconds. Then it sends a burst (`PROBE_AUTH_CONCURRENCY` 20 clients for
 `PROBE_AUTH_BURST_SECONDS` 60 seconds, with `hey` when installed) and checks
@@ -370,8 +387,9 @@ that every request of it answers 429. With the optional settings it also checks:
 
 - `inventario_auth_login_attempts_total{outcome="bad_password"}` grows by the
   number of 401s. A refused request never reaches the handler and counts in no
-  metric; `inventario_rate_limit_rejections_total{scope="auth"}` counts account
-  lockouts, which the probe does not trigger.
+  metric. `inventario_rate_limit_rejections_total{scope="auth"}` counts sign-ins
+  refused by an account lockout; it stays at zero, because the per-address limit
+  answers before the locked account is checked.
 - The server log has a `Failed login attempt` line for each 401 and a
   `Login rate limit exceeded` line, with `ip` and `retry_after_seconds`, for
   each 429. Both are slog records; they are JSON lines when the pods run with
@@ -381,7 +399,8 @@ that every request of it answers 429. With the optional settings it also checks:
 
 Within 15 minutes, run `probes/auth.sh --peek` from a second network. It sends
 one bad sign-in and fails when that is refused with 429 too, which means every
-client shares one budget. **With the code on master it fails behind any
+client shares one budget. On the machine of the full run it refuses to run
+once the 15 minutes are over, when a PASS would prove nothing. **With the code on master it fails behind any
 ingress** (see "Order and the sign-in budget").
 
 Sentry: the pod log at startup says `Sentry error tracking enabled` when
