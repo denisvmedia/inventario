@@ -6,6 +6,9 @@ actually gone.
 
 For *setting up* the backup layers, see [PRODUCTION.md](../PRODUCTION.md) §B11.
 This document assumes they exist and covers testing them and using them.
+`probes/backup.sh` runs steps 1, 2 and 4a-b of the drill and compares the
+restore with the live database; [alpha-exit-probes.md](alpha-exit-probes.md#probe-2-backup)
+describes it.
 
 ## Objectives
 
@@ -66,7 +69,7 @@ kubectl -n <ns> run backup-ls --rm -it --restart=Never \
   --image=busybox --overrides='{"spec":{"containers":[{"name":"backup-ls",
   "image":"busybox","command":["ls","-l","/backups"],
   "volumeMounts":[{"name":"b","mountPath":"/backups"}]}],
-  "volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"<release>-backups"}}]}}'
+  "volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"<release>-inventario-backups"}}]}}'
 ```
 
 Note the timestamp of the most recent one. If it is older than your RPO, stop
@@ -76,13 +79,20 @@ here — you have found the problem, and it is not a restore problem.
 
 ```bash
 createdb inventario_drill
+# The inventario_* roles, the extensions and the grants, which a fresh server
+# lacks. Use the inventario binary of the release you will deploy.
+inventario db bootstrap apply --db-dsn "postgres://…/inventario_drill"
 pg_restore --dbname=inventario_drill --no-owner --clean --if-exists backup.dump
 # or, for a plain SQL dump:
 psql --dbname=inventario_drill --file=backup.sql
 ```
 
 `--no-owner` matters: the dump references the roles of the source deployment,
-which may not exist in the scratch one.
+which may not exist in the scratch one. The row security policies name the
+`inventario_*` roles too, and `--no-owner` does not remove those. Without the
+bootstrap the restore reports `role "inventario_background_worker" does not
+exist` and leaves the tables without their policies, so check pg_restore's
+exit status rather than only that it finished.
 
 ### 3. Point a scratch deployment at it
 
@@ -90,8 +100,31 @@ which may not exist in the scratch one.
 helm upgrade --install inventario-drill ./helm/inventario \
   -n inventario-drill --create-namespace \
   -f values-prod.yaml \
-  --set-string secrets.dbDsn="postgres://…/inventario_drill?sslmode=require"
+  --set-string secrets.dbDsn="postgres://…/inventario_drill?sslmode=require" \
+  --set run.all.enabled=false --set run.apiserver.enabled=true \
+  --set run.workers.archive.enabled=false --set run.workers.emails.enabled=false \
+  --set run.workers.housekeeping.enabled=false --set run.workers.media.enabled=false \
+  --set ingress.enabled=false \
+  --set email.provider=stub --set email.allowStub=true \
+  --set backup.enabled=false \
+  --set metrics.serviceMonitor.enabled=false --set metrics.prometheusRule.enabled=false
 ```
+
+The overrides keep the rehearsal from touching production through the
+settings it shares with it:
+
+- **API only, no workers.** The workers act on the restored data: they send
+  reminder and digest emails to real users and purge trashed files from the
+  object store production still uses.
+- **No ingress.** An ingress with production's host competes with production
+  for it. Reach the scratch deployment with
+  `kubectl -n inventario-drill port-forward svc/inventario-drill-inventario 3333`.
+- **Stub email, no backup CronJob, no monitors or alert rules.**
+- **The scratch database.** When `values-prod.yaml` sets
+  `secrets.existingSecret`, `secrets.dbDsn` has no effect: create a Secret of
+  that name in `inventario-drill` whose DSN points at the scratch database.
+  Never copy production's Secret there, or the drill migrates and writes to
+  the production database.
 
 Two things run against the restored data, and both are safe:
 
@@ -116,7 +149,7 @@ pass while the next fails:
 
 ```bash
 # a. The schema is at the version this image expects.
-kubectl -n inventario-drill exec deploy/inventario-drill -- inventario db status
+kubectl -n inventario-drill exec deploy/inventario-drill-inventario-apiserver -- inventario db status
 
 # b. The data is there — counts should match production, not zero.
 psql inventario_drill -c "SELECT
