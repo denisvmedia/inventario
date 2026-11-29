@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -109,9 +108,7 @@ func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*mod
 		tenant.RegistrationMode = models.RegistrationModeClosed
 	}
 
-	stampCreated(&tenant.CreatedAt, &tenant.UpdatedAt)
-
-	// ID is now set automatically by NonRLSRepository.Create
+	// ID and timestamps are set by NonRLSRepository.Create
 
 	reg := r.newSQLRegistry()
 
@@ -153,14 +150,11 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
 	}
-	tenant.UpdatedAt = dbTime(time.Now())
 
 	reg := r.newSQLRegistry()
 
-	// created_at comes from the stored row: a caller that built the tenant
-	// without reading it would otherwise write year 1 over it.
-	keep := func(stored, next *models.Tenant) { next.CreatedAt = stored.CreatedAt }
-	err := reg.UpdateKeeping(ctx, &tenant, keep, func(ctx context.Context, tx *sqlx.Tx) error {
+	// The store keeps the stored created_at and sets updated_at to now.
+	err := reg.Update(ctx, &tenant, func(ctx context.Context, tx *sqlx.Tx) error {
 		// The unique index on slug would refuse a taken slug too, with an
 		// error that names the index; this gives the same sentinel Create
 		// returns.

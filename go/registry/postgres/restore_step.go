@@ -135,7 +135,7 @@ func (r *RestoreStepRegistry) Update(ctx context.Context, step models.RestoreSte
 
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, step, nil)
+	err := reg.Update(ctx, &step, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update restore step", err)
 	}

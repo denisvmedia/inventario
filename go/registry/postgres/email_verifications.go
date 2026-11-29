@@ -84,7 +84,7 @@ func (r *EmailVerificationRegistry) Update(ctx context.Context, ev models.EmailV
 	if ev.GetID() == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
-	if err := r.newRepo().Update(ctx, ev, nil); err != nil {
+	if err := r.newRepo().Update(ctx, &ev, nil); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "EmailVerification", "entity_id", ev.GetID()))
 		}

@@ -137,7 +137,7 @@ func (r *CommodityServiceRegistry) Create(ctx context.Context, svc models.Commod
 
 func (r *CommodityServiceRegistry) Update(ctx context.Context, svc models.CommodityService) (*models.CommodityService, error) {
 	svc.UpdatedAt = time.Now()
-	if err := r.newSQLRegistry().Update(ctx, svc, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &svc, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update commodity service", err)
 	}
 	return &svc, nil

@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -31,6 +34,9 @@ func NewRegistry[T any, P registry.PIDable[T]]() *Registry[T, P] {
 	}
 }
 
+// Create stores item under a new id. A row with timestamps gets them from
+// StampCreated, as the postgres store does on insert (see
+// models.CreateStamper). It returns a copy of the stored row.
 func (r *Registry[T, P]) Create(ctx context.Context, item T) (P, error) {
 	// If userID is set, use CreateWithUser to ensure user context is applied
 	if r.userID != "" {
@@ -46,24 +52,89 @@ func (r *Registry[T, P]) Create(ctx context.Context, item T) (P, error) {
 			uuidable.SetUUID(uuid.New().String())
 		}
 	}
+	stampCreated(iitem, time.Now())
 
 	r.lock.Lock()
 	r.items.Set(iitem.GetID(), iitem)
 	r.lock.Unlock()
 
-	return iitem, nil
+	return copyOut(&item), nil
 }
 
 // copyOut returns a copy of a stored item for a caller, so a change the
-// caller makes does not reach the store. A struct copy is enough for most
-// items, but a commodity's custom field values are a map of byte slices,
-// which a struct copy would share with the store.
+// caller makes does not reach the store. A struct copy shares the store's
+// slices, maps and pointed-to values, so copyOut also copies those fields
+// for the models callers change most: commodities, files, tenants, users,
+// MFA secrets and groups. A model not listed here gets a struct copy only.
 func copyOut[T any](item *T) *T {
 	cp := *item
-	if c, ok := any(&cp).(*models.Commodity); ok {
-		c.CustomFields = c.CustomFields.Clone()
+	switch c := any(&cp).(type) {
+	case *models.Commodity:
+		copyCommodityFields(c)
+	case *models.FileEntity:
+		c.File = clonePtr(c.File)
+		c.Tags = slices.Clone(c.Tags)
+		c.Links = slices.Clone(c.Links)
+	case *models.Tenant:
+		c.Domain = clonePtr(c.Domain)
+		c.Settings = maps.Clone(c.Settings)
+	case *models.User:
+		c.LastLoginAt = clonePtr(c.LastLoginAt)
+		c.DefaultGroupID = clonePtr(c.DefaultGroupID)
+		c.AvatarPath = clonePtr(c.AvatarPath)
+	case *models.UserMFASecret:
+		c.BackupCodesHashed = slices.Clone(c.BackupCodesHashed)
+		c.EnabledAt = clonePtr(c.EnabledAt)
+		c.LastUsedAt = clonePtr(c.LastUsedAt)
+	case *models.BackofficeUserMFASecret:
+		c.BackupCodesHashed = slices.Clone(c.BackupCodesHashed)
+		c.EnabledAt = clonePtr(c.EnabledAt)
+		c.LastUsedAt = clonePtr(c.LastUsedAt)
+	case *models.LocationGroup:
+		c.HiddenSections = slices.Clone(c.HiddenSections)
+		c.CurrencyMigrationID = clonePtr(c.CurrencyMigrationID)
+		c.CurrentUserRole = clonePtr(c.CurrentUserRole)
 	}
 	return &cp
+}
+
+// copyCommodityFields gives c its own copy of every slice, map and
+// pointed-to value it shares with the stored commodity it was copied from.
+func copyCommodityFields(c *models.Commodity) {
+	c.AreaID = clonePtr(c.AreaID)
+	c.SellerID = clonePtr(c.SellerID)
+	c.CoverFileID = clonePtr(c.CoverFileID)
+	c.DeletedBy = clonePtr(c.DeletedBy)
+	c.DeletedFromAreaID = clonePtr(c.DeletedFromAreaID)
+	c.DeletedAt = clonePtr(c.DeletedAt)
+	c.OriginalPrice = clonePtr(c.OriginalPrice)
+	c.ConvertedOriginalPrice = clonePtr(c.ConvertedOriginalPrice)
+	c.CurrentPrice = clonePtr(c.CurrentPrice)
+	c.AcquisitionPrice = clonePtr(c.AcquisitionPrice)
+	c.AcquisitionCurrency = clonePtr(c.AcquisitionCurrency)
+	c.SalePrice = clonePtr(c.SalePrice)
+	c.PurchaseDate = clonePtr(c.PurchaseDate)
+	c.RegisteredDate = clonePtr(c.RegisteredDate)
+	c.LastModifiedDate = clonePtr(c.LastModifiedDate)
+	c.WarrantyExpiresAt = clonePtr(c.WarrantyExpiresAt)
+	c.StatusDate = clonePtr(c.StatusDate)
+	c.AssetNumber = clonePtr(c.AssetNumber)
+	c.ExtraSerialNumbers = slices.Clone(c.ExtraSerialNumbers)
+	c.PartNumbers = slices.Clone(c.PartNumbers)
+	c.Tags = slices.Clone(c.Tags)
+	c.URLs = slices.Clone(c.URLs)
+	for i, u := range c.URLs {
+		c.URLs[i] = clonePtr(u)
+	}
+	c.CustomFields = c.CustomFields.Clone()
+}
+
+// clonePtr returns a pointer to a copy of *p, or nil when p is nil.
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	return new(*p)
 }
 
 func (r *Registry[_, P]) Get(ctx context.Context, id string) (P, error) {
@@ -106,6 +177,9 @@ func (r *Registry[_, P]) List(_ context.Context) ([]P, error) {
 	return items, nil
 }
 
+// Update replaces the stored row with the same id. It keeps the stored UUID,
+// group and creator, maintains the timestamps as the postgres store does (see
+// models.UpdateStamper), and returns a copy of the stored row.
 func (r *Registry[T, P]) Update(ctx context.Context, item T) (P, error) {
 	iitem := P(&item)
 
@@ -145,9 +219,10 @@ func (r *Registry[T, P]) Update(ctx context.Context, item T) (P, error) {
 			createdByAware.SetCreatedByUserID(existingCreatedBy.GetCreatedByUserID())
 		}
 	}
+	stampUpdated(iitem, existingItem, time.Now())
 
 	r.items.Set(iitem.GetID(), iitem)
-	return &item, nil
+	return copyOut(&item), nil
 }
 
 func (r *Registry[_, P]) Delete(_ context.Context, id string) error {
@@ -269,7 +344,8 @@ func (r *Registry[T, P]) WithUserContext(ctx context.Context, userID string, fn 
 	return fn(ctx)
 }
 
-// CreateWithUser creates an entity with user context
+// CreateWithUser creates an entity with user context. Like Create it stamps
+// the timestamps and returns a copy of the stored row.
 func (r *Registry[T, P]) CreateWithUser(ctx context.Context, item T) (P, error) {
 	// Use registry's userID if available, otherwise extract from context
 	userID := r.userID
@@ -315,12 +391,13 @@ func (r *Registry[T, P]) CreateWithUser(ctx context.Context, item T) (P, error) 
 			uuidable.SetUUID(uuid.New().String())
 		}
 	}
+	stampCreated(iitem, time.Now())
 
 	r.lock.Lock()
 	r.items.Set(iitem.GetID(), iitem)
 	r.lock.Unlock()
 
-	return iitem, nil
+	return copyOut(&item), nil
 }
 
 // GetWithUser gets an entity with user context and validates ownership
@@ -386,7 +463,8 @@ func (r *Registry[_, P]) ListWithUser(ctx context.Context) ([]P, error) {
 	return filteredItems, nil
 }
 
-// UpdateWithUser updates an entity with user context
+// UpdateWithUser updates an entity with user context. Like Update it
+// maintains the timestamps and returns a copy of the stored row.
 func (r *Registry[T, P]) UpdateWithUser(ctx context.Context, item T) (P, error) {
 	// Use registry's userID if available, otherwise extract from context
 	userID := r.userID
@@ -439,9 +517,10 @@ func (r *Registry[T, P]) UpdateWithUser(ctx context.Context, item T) (P, error) 
 			createdByAware.SetCreatedByUserID(existingCreatedBy.GetCreatedByUserID())
 		}
 	}
+	stampUpdated(iitem, existingItem, time.Now())
 
 	r.items.Set(iitem.GetID(), iitem)
-	return &item, nil
+	return copyOut(&item), nil
 }
 
 // DeleteWithUser deletes an entity with user context

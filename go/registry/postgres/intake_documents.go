@@ -146,7 +146,7 @@ func (r *IntakeDocumentRegistry) Create(ctx context.Context, doc models.IntakeDo
 // through RecordProgress; Update exists for the Registry contract.
 func (r *IntakeDocumentRegistry) Update(ctx context.Context, doc models.IntakeDocument) (*models.IntakeDocument, error) {
 	doc.UpdatedAt = time.Now().UTC()
-	if err := r.newSQLRegistry().Update(ctx, doc, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &doc, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update intake document", err)
 	}
 	return &doc, nil

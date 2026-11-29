@@ -134,7 +134,7 @@ func (r *ThumbnailGenerationJobRegistry) Create(ctx context.Context, job models.
 func (r *ThumbnailGenerationJobRegistry) Update(ctx context.Context, job models.ThumbnailGenerationJob) (*models.ThumbnailGenerationJob, error) {
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, job, nil)
+	err := reg.Update(ctx, &job, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update thumbnail generation job", err)
 	}

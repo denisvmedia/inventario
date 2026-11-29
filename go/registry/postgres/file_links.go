@@ -423,7 +423,7 @@ func (r *FileRegistry) createFile(ctx context.Context, file models.FileEntity) (
 		if err := ensureTagRowsInTx(ctx, tx, r.tableNames, r.tenantID, r.groupID, r.createdByUserID, models.TagKindFile, []string(file.Tags)); err != nil {
 			return err
 		}
-		if err := store.NewTxRegistry[models.FileEntity](tx, r.tableNames.Files()).Insert(ctx, file); err != nil {
+		if err := store.NewTxRegistry[models.FileEntity](tx, r.tableNames.Files()).Insert(ctx, &file); err != nil {
 			return err
 		}
 		return r.insertLinksForNewFile(ctx, tx, &file, links)

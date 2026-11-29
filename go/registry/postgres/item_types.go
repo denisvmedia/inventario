@@ -231,7 +231,7 @@ func (r *ItemTypeRegistry) Update(ctx context.Context, itemType models.ItemType)
 	itemType.Normalize()
 	itemType.CreatedAt = existing.CreatedAt
 	itemType.UpdatedAt = time.Now()
-	if err := r.newSQLRegistry().Update(ctx, itemType, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &itemType, nil); err != nil {
 		if isItemTypeNameUniqueViolation(err) {
 			return nil, errxtrace.Classify(registry.ErrAlreadyExists, errx.Attrs("name", itemType.Name))
 		}
@@ -534,7 +534,7 @@ func ensureBuiltinItemTypesInTx(ctx context.Context, tx *sqlx.Tx, tables store.T
 		row.CreatedByUserID = creator
 		row.CreatedAt = now
 		row.UpdatedAt = now
-		if err := txReg.Insert(ctx, row); err != nil {
+		if err := txReg.Insert(ctx, &row); err != nil {
 			return 0, errxtrace.Wrap("failed to seed item type", err, errx.Attrs("group_id", groupID, "slug", string(b.Slug)))
 		}
 	}

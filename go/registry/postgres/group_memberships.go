@@ -142,7 +142,7 @@ func (r *GroupMembershipRegistry) Update(ctx context.Context, membership models.
 
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, membership, nil)
+	err := reg.Update(ctx, &membership, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update group membership", err)
 	}

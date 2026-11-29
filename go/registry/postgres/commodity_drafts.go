@@ -225,7 +225,7 @@ func (r *CommodityDraftRegistry) Update(ctx context.Context, draft models.Commod
 	if draft.Values == nil {
 		draft.Values = models.CommodityDraftValues{}
 	}
-	if err := r.newSQLRegistry().Update(ctx, draft, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &draft, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update commodity draft", err)
 	}
 	return &draft, nil
@@ -413,7 +413,7 @@ func (r *CommodityDraftRegistry) Promote(ctx context.Context, id string, revisio
 		if err := prepareNewCommodityInTx(ctx, tx, r.tableNames, r.tenantID, r.groupID, r.createdByUserID, &commodity, requestedAssetNumber); err != nil {
 			return err
 		}
-		if err := store.NewTxRegistry[models.Commodity](tx, r.tableNames.Commodities()).Insert(ctx, commodity); err != nil {
+		if err := store.NewTxRegistry[models.Commodity](tx, r.tableNames.Commodities()).Insert(ctx, &commodity); err != nil {
 			return errxtrace.Wrap("failed to insert commodity", err)
 		}
 		// The custom field values are checked and written in this

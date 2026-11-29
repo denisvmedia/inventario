@@ -311,7 +311,7 @@ func (r *LocationGroupRegistry) applyPendingDeletion(groupID string) (*models.Lo
 	}
 	updated := *group
 	updated.Status = models.LocationGroupStatusPendingDeletion
-	updated.UpdatedAt = time.Now()
+	updated.UpdatedAt = models.DBTime(time.Now())
 	r.items.Set(groupID, &updated)
 	post := updated
 	return &post, false, nil
@@ -327,7 +327,7 @@ func (r *LocationGroupRegistry) SetHiddenSections(_ context.Context, groupID str
 
 	return r.updateActiveGroup(groupID, func(g *models.LocationGroup) {
 		g.HiddenSections = sections.Normalize()
-		g.UpdatedAt = updatedAt
+		g.UpdatedAt = models.DBTime(updatedAt)
 	})
 }
 
@@ -346,7 +346,7 @@ func (r *LocationGroupRegistry) UpdateDetails(_ context.Context, groupID string,
 		if details.HiddenSections != nil {
 			g.HiddenSections = details.HiddenSections.Normalize()
 		}
-		g.UpdatedAt = updatedAt
+		g.UpdatedAt = models.DBTime(updatedAt)
 	})
 }
 
@@ -359,7 +359,7 @@ func (r *LocationGroupRegistry) MarkPendingDeletion(_ context.Context, groupID s
 
 	return r.updateActiveGroup(groupID, func(g *models.LocationGroup) {
 		g.Status = models.LocationGroupStatusPendingDeletion
-		g.UpdatedAt = updatedAt
+		g.UpdatedAt = models.DBTime(updatedAt)
 	})
 }
 

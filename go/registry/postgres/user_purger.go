@@ -495,7 +495,7 @@ func (r *UserPurger) recordHandOvers(ctx context.Context, tx *sqlx.Tx, handed ha
 		if by := appctx.ImpersonatorID(ctx); by != "" {
 			entry.ImpersonatedBy = new(by)
 		}
-		if err := audit.Insert(ctx, entry); err != nil {
+		if err := audit.Insert(ctx, &entry); err != nil {
 			return errxtrace.Wrap("failed to record the hand-over", err, errx.Attrs("group_id", groupID))
 		}
 	}

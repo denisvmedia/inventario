@@ -186,6 +186,7 @@ func (s *GroupPurgeService) snapshotUsedInvites(ctx context.Context, g *models.L
 	if err != nil {
 		return errxtrace.Wrap("failed to list used invites", err)
 	}
+	archivedAt := time.Now()
 	for _, inv := range used {
 		if inv == nil {
 			continue
@@ -196,7 +197,7 @@ func (s *GroupPurgeService) snapshotUsedInvites(ctx context.Context, g *models.L
 		if inv.UsedBy == nil || *inv.UsedBy == "" {
 			continue
 		}
-		audit := models.NewGroupInviteAuditFromInvite(inv, g)
+		audit := models.NewGroupInviteAuditFromInvite(inv, g, archivedAt)
 		if _, err := s.factorySet.GroupInviteAuditRegistry.Create(ctx, *audit); err != nil {
 			return errxtrace.Wrap("failed to write invite audit row", err)
 		}

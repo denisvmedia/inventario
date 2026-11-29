@@ -78,7 +78,7 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (*models.Us
 	// A zero created_at or updated_at becomes now, as in the postgres
 	// registry; a caller that sets them, such as a test that pins a time,
 	// keeps them.
-	stampCreated(&user.CreatedAt, &user.UpdatedAt)
+	stampCreated(&user, time.Now())
 
 	r.lock.Lock()
 	r.items.Set(user.ID, new(user))
@@ -109,8 +109,7 @@ func (r *UserRegistry) Update(_ context.Context, user models.User) (*models.User
 	}
 	// The UUID is immutable, as in the base registry.
 	user.UUID = existing.UUID
-	user.CreatedAt = existing.CreatedAt
-	user.UpdatedAt = dbTime(time.Now())
+	stampUpdated(&user, existing, time.Now())
 	r.items.Set(user.ID, new(user))
 	return new(user), nil
 }

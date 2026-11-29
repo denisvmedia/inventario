@@ -248,7 +248,7 @@ func (s *GroupService) CreateGroup(ctx context.Context, tenantID, userID, name, 
 		GroupID:      created.ID,
 		MemberUserID: userID,
 		Role:         models.GroupRoleOwner,
-		JoinedAt:     time.Now(),
+		JoinedAt:     models.DBTime(time.Now()),
 	}
 
 	_, overCap, err := s.createMembershipUnderCap(ctx, membership, maxMemberships)
@@ -529,7 +529,7 @@ func (s *GroupService) AddMember(ctx context.Context, tenantID, groupID, userID 
 		GroupID:      groupID,
 		MemberUserID: userID,
 		Role:         role,
-		JoinedAt:     time.Now(),
+		JoinedAt:     models.DBTime(time.Now()),
 	}
 
 	created, overCap, err := s.createMembershipUnderCap(ctx, membership, MaxGroupMembershipsPerUser())
@@ -585,7 +585,7 @@ func (s *GroupService) AdminAddMember(
 		GroupID:      groupID,
 		MemberUserID: userID,
 		Role:         role,
-		JoinedAt:     time.Now(),
+		JoinedAt:     models.DBTime(time.Now()),
 	}
 
 	created, overCap, err := s.createMembershipUnderCap(ctx, membership, MaxGroupMembershipsPerUser())
@@ -799,7 +799,7 @@ func (s *GroupService) CreateInviteWithEmail(
 		GroupID:      groupID,
 		Token:        token,
 		CreatedBy:    createdByUserID,
-		ExpiresAt:    time.Now().Add(expiresIn),
+		ExpiresAt:    models.DBTime(time.Now().Add(expiresIn)),
 		Role:         role,
 		InviteeEmail: inviteeEmail,
 	}
@@ -841,7 +841,7 @@ func (s *GroupService) ResendInvite(ctx context.Context, groupID, inviteID strin
 	}
 
 	invite.Token = token
-	invite.ExpiresAt = time.Now().Add(expiresIn)
+	invite.ExpiresAt = models.DBTime(time.Now().Add(expiresIn))
 	return s.inviteRegistry.Update(ctx, *invite)
 }
 
@@ -912,7 +912,7 @@ func (s *GroupService) AcceptInvite(ctx context.Context, token, userID, userEmai
 	// accept requests both pass the IsUsed check above, but only one wins the
 	// CAS here — the other gets (false, nil) and is rejected with
 	// ErrInviteAlreadyUsed, preventing double-redemption.
-	now := time.Now()
+	now := models.DBTime(time.Now())
 	won, err := s.inviteRegistry.MarkUsed(ctx, invite.ID, userID, now)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to mark invite as used", err)
@@ -1136,7 +1136,6 @@ func EnsureUserDefaultGroup(ctx context.Context, users registry.UserRegistry, me
 		user.DefaultGroupID = &groupID
 	}
 
-	user.UpdatedAt = time.Now()
 	if _, err := users.Update(ctx, *user); err != nil {
 		return errxtrace.Wrap("failed to persist default_group_id", err)
 	}

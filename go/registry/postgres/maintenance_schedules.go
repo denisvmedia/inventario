@@ -137,7 +137,7 @@ func (r *MaintenanceScheduleRegistry) Create(ctx context.Context, schedule model
 
 func (r *MaintenanceScheduleRegistry) Update(ctx context.Context, schedule models.MaintenanceSchedule) (*models.MaintenanceSchedule, error) {
 	schedule.UpdatedAt = time.Now()
-	if err := r.newSQLRegistry().Update(ctx, schedule, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &schedule, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update maintenance schedule", err)
 	}
 	return &schedule, nil

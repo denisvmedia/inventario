@@ -159,7 +159,9 @@ func TestGroupPurgeService_PurgeOnce_HappyPath(t *testing.T) {
 	c := qt.New(t)
 	ctx, fs, svc, uploadLocation, pendingID, activeID, blobPath := newPurgeFixture(c)
 
+	before := time.Now()
 	purged, failed, err := svc.PurgeOnce(ctx)
+	after := time.Now()
 	c.Assert(err, qt.IsNil)
 	c.Assert(purged, qt.Equals, 1)
 	c.Assert(failed, qt.Equals, 0)
@@ -198,6 +200,10 @@ func TestGroupPurgeService_PurgeOnce_HappyPath(t *testing.T) {
 	c.Assert(audits[0].OriginalGroupSlug, qt.Equals, "pending-group-slug-0000000000")
 	c.Assert(audits[0].Token, qt.Equals, "used-token")
 	c.Assert(audits[0].UsedBy, qt.Equals, "user-member")
+	// archived_at is the time of the purge, in UTC to the microsecond.
+	c.Assert(audits[0].ArchivedAt.Location(), qt.Equals, time.UTC)
+	c.Assert(audits[0].ArchivedAt.Before(before.Truncate(time.Microsecond)), qt.IsFalse)
+	c.Assert(audits[0].ArchivedAt.After(after), qt.IsFalse)
 
 	// All invites belonging to the pending group are gone.
 	allInvites, err := fs.GroupInviteRegistry.List(ctx)

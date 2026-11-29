@@ -88,7 +88,7 @@ func (r *GroupNotificationPrefRegistry) Update(ctx context.Context, pref models.
 	if pref.GetID() == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
-	if err := r.newSQLRegistry().Update(ctx, pref, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &pref, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update group notification pref", err)
 	}
 	return &pref, nil
