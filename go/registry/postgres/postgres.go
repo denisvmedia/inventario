@@ -218,7 +218,8 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 			return nil, errxtrace.Wrap("invalid scheme", registry.ErrInvalidConfig, errx.Attrs("expected", Name, "got", parsed.Scheme))
 		}
 
-		// Create a connection pool
+		// ParsePoolConfig sets the query exec mode the registries rely on;
+		// leave it as it is.
 		poolConfig, err := ParsePoolConfig(string(c))
 		if err != nil {
 			return nil, err
@@ -306,9 +307,16 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 // (store.Columns, and select_list_guard_test.go keeps wildcard select lists
 // out), so a migration that adds a column, or drops one that no statement
 // names, changes no result. The pods of the previous release therefore keep
-// working during a rolling upgrade. A changed column type still breaks the
-// statements that read the column; expand-contract migrations never change
-// one.
+// working during a rolling upgrade. A column's type is part of the result,
+// with its length, precision and collation: a migration that widens a
+// VARCHAR(n) or a DECIMAL(p,s) still fails each statement that reads the
+// column, once per connection, until pgx prepares it again.
+//
+// PostgreSQL may also run a prepared statement with a generic plan, one that
+// does not depend on the arguments: after five runs when that plan costs no
+// more, and at once for a statement without arguments. The RLS policies read
+// the session context through STABLE functions, so a generic plan cannot fix
+// a tenant or a group in place.
 //
 // A prepared statement exists only on the backend that prepared it, so a
 // connection needs the same backend for its whole life: PostgreSQL itself, or
@@ -318,11 +326,11 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 // max_prepared_statements above 0.
 //
 // pgx's other modes cost more or break writes. describe_exec describes every
-// statement in a round trip of its own. cache_describe sends the statement text with every
-// run, and the server parses and plans it each time. exec and simple_protocol
-// send arguments as text typed from the Go value, and a driver.Valuer that
-// returns JSON as []byte then reaches a jsonb column as bytea, which
-// PostgreSQL rejects.
+// statement in a round trip of its own. cache_describe sends the statement
+// text with every run, and the server parses and plans it each time. exec and
+// simple_protocol send arguments as text typed from the Go value, and a
+// driver.Valuer that returns JSON as []byte then reaches a jsonb column as
+// bytea, which PostgreSQL rejects.
 //
 // The mode replaces any default_query_exec_mode in dsn. That pgx parameter is
 // no setting operators can use: the same DSN reaches the migrator, whose

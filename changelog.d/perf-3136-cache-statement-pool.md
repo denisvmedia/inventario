@@ -5,9 +5,15 @@
   of two, and PostgreSQL does not parse it again. This takes back the round
   trip per statement that v0.4.0 added: `inventario_db_query_duration_seconds`
   falls by about one round trip per statement once the new pods serve traffic.
-  Rolling upgrades stay safe, because every query names the columns it reads:
-  a migration that adds a column, or drops one the previous release does not
-  map, changes the result of no prepared statement
+  PostgreSQL may also switch a prepared statement to a generic plan after five
+  runs. If a query gets slower after the upgrade,
+  `ALTER ROLE <user of INVENTARIO_DB_DSN> SET plan_cache_mode = force_custom_plan`
+  makes new connections plan each run again. Every query names the columns it
+  reads, so a migration that adds a column, or drops one the previous release
+  neither maps nor names, leaves the previous release's pods working during a
+  rolling upgrade. A migration that changes a column's type, length, precision
+  or collation still fails each of their prepared statements that reads the
+  column, once per connection
   ([#3136](https://github.com/denisvmedia/inventario/issues/3136)).
 - `INVENTARIO_DB_DSN` must still reach PostgreSQL itself or a pooler in
   session mode, now because a prepared statement exists only on the backend

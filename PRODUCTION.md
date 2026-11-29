@@ -991,17 +991,22 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   An old pod keeps working when the migration adds a table, an index, or a
   column that is nullable or has a default: it ignores columns it does not know, and its
   inserts name their columns, so the database fills in the default. It fails when the
-  migration drops or renames a table it uses or a column its models map, changes a
-  column's type, adds a `NOT NULL` column without a default, or adds a constraint its
-  writes break. Spread those across releases. Releases after v0.4.0 keep each query
-  prepared on the database connection that ran it, and PostgreSQL refuses to run a
-  prepared query whose result columns changed. These releases name the columns of every
-  query, so a column the migration adds, or drops while the old pods' models no longer
-  map it, changes no result, and the old pods keep working. A v0.4.0 pod keeps no query
-  prepared and survives such a migration too, except that a query it runs outside a
-  transaction fails when the migration commits between the two round trips of that
-  query; that is rare, and it fails one request per race. v0.3.0 and earlier pods prepare queries that select
-  `*` or return `*`, and any column the migration adds or drops changes their results.
+  migration drops or renames a table it uses or a column its models map or its queries
+  name, changes a column's type, adds a `NOT NULL` column without a default, or adds a
+  constraint its writes break. Spread those across releases. Releases after v0.4.0 keep
+  each query prepared on the database connection that ran it, and PostgreSQL refuses to
+  run a prepared query whose result columns changed. These releases name the columns of
+  every query, so a column the migration adds, or drops while the old release neither
+  maps it nor names it in a query, changes no result, and the old pods keep working. A
+  changed length, precision or collation counts as a changed type here: widening a
+  `VARCHAR(n)` or a `DECIMAL(p,s)` column fails each of the old pods' prepared queries
+  that read it, once per connection, as described for v0.3.0 below. A v0.4.0 pod keeps
+  no query prepared, so it survives added and dropped columns and changed lengths too,
+  except that a query it runs outside a transaction fails when the migration commits
+  between the two round trips of that query; that is rare, and it fails one request per
+  race. v0.3.0 and earlier pods
+  prepare queries that select `*` or return `*`, and any column the migration adds or
+  drops changes their results.
   PostgreSQL refuses each of these prepared statements once after the change
   (`cached plan must not change result type`, SQLSTATE 0A000), and the driver prepares it
   again for the next request. So right after such a migration a v0.3.0 pod can fail a
