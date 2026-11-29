@@ -21,7 +21,7 @@ Placeholders you substitute (no angle brackets in the final command):
 
 | Placeholder | Meaning | Example |
 | --- | --- | --- |
-| `<VERSION>` | release tag you are cutting/deploying | `v0.4.0` |
+| `<VERSION>` | release tag you are cutting/deploying | `v0.4.1` |
 | `<DOMAIN>` | public hostname | `inventario.example.com` |
 | `<NAMESPACE>` | target namespace | `inventario` |
 | `<R2_ACCOUNT_ID>` | Cloudflare account id | `a1b2c3…` |
@@ -60,7 +60,7 @@ Fill these in before you start; they parameterize the rest of the runbook.
 
 | Decision | This runbook's worked example |
 | --- | --- |
-| Release version | `v0.4.0` |
+| Release version | `v0.4.1` |
 | Kubernetes distro | k3s (GKE / DOKS notes inline) |
 | PostgreSQL | **External** — managed or in-cluster operator (your choice; see §B3) |
 | Object storage | **Cloudflare R2** (S3-compatible) |
@@ -993,7 +993,7 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   inserts name their columns, so the database fills in the default. It fails when the
   migration drops or renames a table it uses or a column its models map or its queries
   name, changes a column's type, adds a `NOT NULL` column without a default, or adds a
-  constraint its writes break. Spread those across releases. Releases after v0.4.0 keep
+  constraint its writes break. Spread those across releases. Releases from v0.4.1 on keep
   each query prepared on the database connection that ran it, and PostgreSQL refuses to
   run a prepared query whose result columns changed. These releases name the columns of
   every query, so a column the migration adds, or drops while the old release neither
