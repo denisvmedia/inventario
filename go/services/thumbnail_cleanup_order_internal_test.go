@@ -1,5 +1,9 @@
 package services
 
+// White-box: performCleanup and thumbnailStaleAfter are unexported, and the
+// order and the age bounds of the cleanup steps cannot be observed through
+// the exported API.
+
 import (
 	"context"
 	"maps"

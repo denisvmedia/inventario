@@ -16,8 +16,9 @@ import (
 )
 
 // StalledThumbnailJobError is the error a job gets when the stale-job reset
-// finds it left in processing: its run ended without recording an outcome.
-const StalledThumbnailJobError = "the worker stopped before the thumbnail job finished"
+// finds it left in processing: its worker stopped, or its run overran its
+// deadline by more than thumbnailFinishTimeout and could not record its end.
+const StalledThumbnailJobError = "the thumbnail run ended without recording its outcome"
 
 // thumbnailFinishTimeout bounds the writes that end a run: its outcome and
 // the release of its concurrency slot. They run under a context of their
