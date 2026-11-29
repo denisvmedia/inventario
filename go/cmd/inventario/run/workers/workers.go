@@ -136,14 +136,9 @@ func (c *Command) run() error {
 	// first entry pushed onto the LIFO stack below, so it shuts down last.
 	stopPause := bootstrap.StartPauseController(ctx, rs)
 
-	// File associations still in the legacy files.linked_entity_* columns
-	// move to file_links before any worker group reads attachments (#2806).
-	// Like the pause controller it belongs to no group and always runs.
-	stopFileLinkMove := bootstrap.StartFileLinkMove(ctx, rs, c.cfg)
-
 	// Prices stored before an unknown price existed are rewritten before any
-	// worker group reads them (the currency migration converts prices). It
-	// belongs to no group and always runs.
+	// worker group reads them (the currency migration converts prices). Like
+	// the pause controller it belongs to no group and always runs.
 	stopLegacyPriceBackfill := bootstrap.StartLegacyPriceBackfill(ctx, rs, c.cfg)
 
 	// Group and starter order matches the historical `run all` / `run workers`
@@ -188,7 +183,6 @@ func (c *Command) run() error {
 	// Pushed first so the LIFO unwind below stops it last — after every
 	// worker group — mirroring the defer ordering in `run all`.
 	stops = append(stops, stopPause)
-	stops = append(stops, stopFileLinkMove)
 	stops = append(stops, stopLegacyPriceBackfill)
 	defer func() {
 		// LIFO shutdown to mirror the deferred-stop ordering of `run all`.

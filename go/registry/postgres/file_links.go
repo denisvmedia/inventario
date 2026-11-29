@@ -375,55 +375,6 @@ func (r *FileRegistry) SetThumbnailsOriented(ctx context.Context, id string) err
 	return nil
 }
 
-// MoveLegacyLinks moves single links from the legacy columns into file_links;
-// see the interface doc. One statement per batch: the rows are locked with
-// SKIP LOCKED so two instances starting together split the work instead of
-// waiting on each other, each moved link is inserted with ON CONFLICT DO
-// NOTHING, and the legacy columns of the same rows are emptied in the same
-// statement. PostgreSQL runs every data-modifying CTE to completion whether
-// or not the outer query reads it.
-func (r *FileRegistry) MoveLegacyLinks(ctx context.Context, limit int) (int, error) {
-	if limit <= 0 {
-		return 0, nil
-	}
-	var moved int
-	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`
-			WITH batch AS (
-				SELECT id, tenant_id, group_id, created_by_user_id,
-					linked_entity_type, linked_entity_id, COALESCE(linked_entity_meta, '') AS linked_entity_meta,
-					created_at
-				FROM %[1]s
-				WHERE COALESCE(linked_entity_type, '') <> ''
-				ORDER BY id
-				LIMIT $1
-				FOR UPDATE SKIP LOCKED
-			),
-			inserted AS (
-				INSERT INTO %[2]s (%[3]s)
-				SELECT gen_random_uuid()::text, gen_random_uuid()::text, tenant_id, group_id, created_by_user_id,
-					id, linked_entity_type, linked_entity_id, linked_entity_meta, created_at
-				FROM batch
-				WHERE COALESCE(linked_entity_id, '') <> ''
-				ON CONFLICT (file_id, entity_type, entity_id) DO NOTHING
-			),
-			cleared AS (
-				UPDATE %[1]s f
-				SET linked_entity_type = '', linked_entity_id = '', linked_entity_meta = ''
-				FROM batch
-				WHERE f.id = batch.id
-				RETURNING 1
-			)
-			SELECT COUNT(*) FROM cleared`,
-			r.tableNames.Files(), r.tableNames.FileLinks(), fileLinkColumns)
-		return tx.QueryRowxContext(ctx, query, limit).Scan(&moved)
-	})
-	if err != nil {
-		return 0, errxtrace.Wrap("failed to move legacy file links", err)
-	}
-	return moved, nil
-}
-
 // insertLinksForNewFile writes the links a file is created with.
 func (r *FileRegistry) insertLinksForNewFile(ctx context.Context, tx *sqlx.Tx, file *models.FileEntity, links []models.FileLink) error {
 	file.Links = make([]models.FileLink, 0, len(links))
@@ -458,8 +409,6 @@ func (r *FileRegistry) createFile(ctx context.Context, file models.FileEntity) (
 	links := file.Links
 	file.Links = nil
 	file.ClearTrashState()
-	// The INSERT leaves the legacy link columns out; the returned file says so.
-	file.LegacyFileLink = models.LegacyFileLink{}
 	file.SetID(uuid.NewString())
 	file.SetUUID(uuid.NewString())
 	if !r.service {

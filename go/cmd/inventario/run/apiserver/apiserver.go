@@ -69,16 +69,9 @@ func (c *Command) run() error {
 	// Flush buffered Sentry events on shutdown (#844); no-op when disabled.
 	defer rs.SentryFlush(2 * time.Second)
 
-	// The API reads file attachments from file_links only, so associations
-	// still in the legacy columns move before it serves (#2806). A split
-	// deployment may run this in the workers process too; the move is safe to
-	// run concurrently.
-	stopFileLinkMove := bootstrap.StartFileLinkMove(context.Background(), rs, c.cfg)
-	defer stopFileLinkMove()
-
 	// Prices stored before an unknown price existed are rewritten before the
 	// API serves them, so a "not set" zero never reads as a known zero. Safe
-	// to run concurrently with the workers process, like the move above.
+	// to run concurrently with the workers process, which runs it too.
 	stopLegacyPriceBackfill := bootstrap.StartLegacyPriceBackfill(context.Background(), rs, c.cfg)
 	defer stopLegacyPriceBackfill()
 

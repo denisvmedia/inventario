@@ -943,14 +943,6 @@ type FileRegistry interface {
 	// error. Service mode only.
 	SetThumbnailsOriented(ctx context.Context, id string) error
 
-	// MoveLegacyLinks moves the single link that up to limit files still carry
-	// in their legacy linked_entity_* columns into file_links, and empties those
-	// columns in the same transaction, so a row is moved exactly once and a
-	// rerun is a no-op. Rows whose legacy link has a type but no id carry no
-	// usable link and are only emptied. Returns how many rows it processed;
-	// zero means nothing is left. Service mode only.
-	MoveLegacyLinks(ctx context.Context, limit int) (int, error)
-
 	// ListByGroup returns every file belonging to the given (tenant_id,
 	// group_id) tuple, trashed files included. Used by the group purge worker
 	// to find physical blobs to delete before the row-level purge wipes the

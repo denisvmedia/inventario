@@ -815,7 +815,9 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
 
   The same pod with `inventario db migrate up --dry-run` runs the checks `migrate up`
   makes before it applies anything: that the extensions the migrations need are
-  installed, and that no two tenants share a domain. Each failure names what to fix.
+  installed, that no two tenants share a domain, and that no file still keeps its
+  attachment in the columns of `files` that v0.3.0 moves it out of. Each failure names
+  what to fix.
 
 - [ ] The setup hook re-runs migrations idempotently. ⚠️ **Migrations must be
   backward-compatible** (expand-contract): during the rolling update, old-image pods
@@ -895,8 +897,9 @@ After `helm upgrade`:
   file's attachment in the `linked_entity_type`, `linked_entity_id` and
   `linked_entity_meta` columns of `files`. Every v0.3.x pod moves these to the new
   `file_links` table when it starts and logs `legacy file links moved` with the number of
-  files. A later release drops the old columns, and an attachment still in them then is
-  lost. The move has finished when this returns 0:
+  files. The release after v0.3.0 drops the old columns, and its `migrate up` refuses to
+  run while a file still has a value in them (see "Upgrading from v0.3.0"). The move has
+  finished when this returns 0:
 
   ```sql
   SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';
@@ -935,6 +938,33 @@ After `helm upgrade`:
 
   Purge those logs or restrict who can read them. The Security part of the 0.3.0
   section in [CHANGELOG.md](CHANGELOG.md) lists the exact cases.
+
+### Upgrading from v0.3.0
+
+The release after v0.3.0 drops the `linked_entity_type`, `linked_entity_id` and
+`linked_entity_meta` columns of `files`, with their indexes. v0.2.x kept each file's
+attachment in them, and v0.3.0 moves these attachments to the `file_links` table when it
+starts. Upgrade to this release only from a v0.3.0 that has finished the move; from
+v0.2.x, upgrade to v0.3.0 first ("Upgrading from v0.2.x" above).
+
+Before `helm upgrade`:
+
+- [ ] **Check that v0.3.0 has moved every file attachment.** This must return 0:
+
+  ```sql
+  SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';
+  ```
+
+  If it does not, let v0.3.0 run until it does. Each v0.3.0 pod runs the move when it
+  starts and logs `legacy file links moved` with the number of files; one that could not
+  logs `legacy file link move failed` and retries every minute. `inventario db migrate up`
+  refuses to run while the query returns more than 0, the dry run included, so the setup
+  Job fails before it changes anything and the old release keeps serving.
+
+The rollout itself needs no scale to zero: v0.3.0 pods neither read nor write the dropped
+columns, so they keep serving until they are replaced. A v0.3.0 pod that starts after the
+migration logs `legacy file link move failed` every minute until it is replaced; that is
+expected.
 
 ## Appendix D — Rollback
 

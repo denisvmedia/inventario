@@ -147,10 +147,6 @@ func (s *stubFileRegistry) SetThumbnailsOriented(context.Context, string) error 
 	panic("not implemented")
 }
 
-func (s *stubFileRegistry) MoveLegacyLinks(context.Context, int) (int, error) {
-	panic("not implemented")
-}
-
 func (s *stubFileRegistry) ListByTenant(context.Context, string) ([]*models.FileEntity, error) {
 	panic("not implemented")
 }

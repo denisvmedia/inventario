@@ -307,9 +307,6 @@ type FileEntity struct {
 	//ptah:schema:field name="tags" type="JSONB"
 	Tags StringSlice `json:"tags" db:"tags"`
 
-	//ptah:embedded mode="inline"
-	LegacyFileLink
-
 	// CreatedAt is when the file was created
 	//ptah:schema:field name="created_at" type="TIMESTAMP" not_null="true" default_expr="CURRENT_TIMESTAMP"
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
@@ -348,28 +345,6 @@ type FileEntity struct {
 	Links []FileLink `json:"links" db:"-" userinput:"false"`
 }
 
-// LegacyFileLink holds the single-link columns of files that file_links
-// replaces. Nothing uses them except the startup move into file_links
-// (FileRegistry.MoveLegacyLinks), which empties each row it moves. The columns
-// are dropped by a later migration, once every installation has run that move
-// (#2898).
-//
-// No INSERT or UPDATE names them (`dbwrite:"false"`), so this release keeps
-// creating and editing files after the columns are gone, which is what its pods
-// meet while the release that drops them rolls out. The columns default to an
-// empty string, so a row inserted without them reads the way earlier releases
-// wrote it: those releases scan the columns into plain strings and fail on NULL.
-type LegacyFileLink struct {
-	//ptah:schema:field name="linked_entity_type" type="TEXT" default=""
-	LegacyLinkedEntityType string `json:"-" db:"linked_entity_type" dbwrite:"false" userinput:"false"`
-
-	//ptah:schema:field name="linked_entity_id" type="TEXT" default=""
-	LegacyLinkedEntityID string `json:"-" db:"linked_entity_id" dbwrite:"false" userinput:"false"`
-
-	//ptah:schema:field name="linked_entity_meta" type="TEXT" default=""
-	LegacyLinkedEntityMeta string `json:"-" db:"linked_entity_meta" dbwrite:"false" userinput:"false"`
-}
-
 // PostgreSQL-specific indexes for files
 type FileIndexes struct {
 	// Unique index for the immutable UUID (deduplication key for import/restore)
@@ -382,10 +357,6 @@ type FileIndexes struct {
 
 	// Composite index for tenant + type queries
 	//ptah:schema:index name="idx_files_tenant_type" fields="tenant_id,type" table="files"
-	_ int
-
-	// Composite index on the legacy single-link columns, dropped with them.
-	//ptah:schema:index name="idx_files_tenant_linked_entity" fields="tenant_id,linked_entity_type,linked_entity_id" table="files"
 	_ int
 
 	// Duplicate lookup: files of one group with a given checksum.
@@ -407,14 +378,6 @@ type FileIndexes struct {
 	// Composite index for tenant+group+category — backs the per-category list
 	// on GET /files?category= and the GET /files/category-counts aggregator.
 	//ptah:schema:index name="idx_files_tenant_group_category" fields="tenant_id,group_id,category" table="files"
-	_ int
-
-	// Indexes on the legacy single-link columns. The startup move into
-	// file_links scans by linked_entity_type; both go with the columns.
-	//ptah:schema:index name="files_linked_entity_idx" fields="linked_entity_type,linked_entity_id" table="files"
-	_ int
-
-	//ptah:schema:index name="files_linked_entity_meta_idx" fields="linked_entity_type,linked_entity_id,linked_entity_meta" table="files"
 	_ int
 
 	// Trigram similarity index for file title search

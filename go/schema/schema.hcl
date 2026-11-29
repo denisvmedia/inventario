@@ -2167,21 +2167,6 @@ table "files" {
     type = TEXT
     default = sql("(gen_random_uuid())::text")
   }
-  column "linked_entity_type" {
-    type = TEXT
-    null = true
-    default = ""
-  }
-  column "linked_entity_id" {
-    type = TEXT
-    null = true
-    default = ""
-  }
-  column "linked_entity_meta" {
-    type = TEXT
-    null = true
-    default = ""
-  }
   column "path" {
     type = TEXT
   }
@@ -2229,12 +2214,6 @@ table "files" {
     where = "deleted_with_commodity_id IS NOT NULL"
     columns = [column.deleted_with_commodity_id]
   }
-  index "files_linked_entity_idx" {
-    columns = [column.linked_entity_type, column.linked_entity_id]
-  }
-  index "files_linked_entity_meta_idx" {
-    columns = [column.linked_entity_type, column.linked_entity_id, column.linked_entity_meta]
-  }
   index "files_original_path_idx" {
     columns = [column.original_path]
   }
@@ -2266,9 +2245,6 @@ table "files" {
   }
   index "idx_files_tenant_id" {
     columns = [column.tenant_id]
-  }
-  index "idx_files_tenant_linked_entity" {
-    columns = [column.tenant_id, column.linked_entity_type, column.linked_entity_id]
   }
   index "idx_files_tenant_type" {
     columns = [column.tenant_id, column.type]

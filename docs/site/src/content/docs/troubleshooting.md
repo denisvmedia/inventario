@@ -212,7 +212,7 @@ rather than assuming.
 
 ### A migration failed and the deploy is stuck
 
-Read the migration log first: the error usually names the statement. Two
+Read the migration log first: the error usually names the statement. Three
 specific cases:
 
 - **A missing PostgreSQL extension.** `pg_trgm` backs the search indexes and
@@ -223,6 +223,15 @@ specific cases:
   between two states and the migrator will not retry it on its own. This one
   needs a human to reconcile the schema against the migration file; retrying
   will not clear it.
+- **File attachments still in the old columns.** v0.2.x kept each file's
+  attachment in columns of the `files` table, and v0.3.0 moves them to their
+  own table when it starts. The release after v0.3.0 drops those columns, so
+  its migrator stops before it changes anything while a file still has a
+  value there, and says how many. This happens when the server skipped
+  v0.3.0, or left it before the move finished. Run v0.3.0 until the move is
+  done, then upgrade again;
+  [PRODUCTION.md](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md)
+  ("Upgrading from v0.3.0") has the query that tells you when it is.
 
 The [chart README](https://github.com/denisvmedia/inventario/blob/master/helm/inventario/README.md#database-migrations)
 covers what runs when, how to preview pending migrations before you deploy,
