@@ -241,16 +241,15 @@ features follows the procedure every release does:
   waits for a later release.
 - **Rollback.** Production never runs down migrations: `inventario db
   migrate` has no `down` command, and a down migration that drops a column
-  drops the data in it. Roll the image back instead. From the first release
-  after v0.3.0 on, `inventario db migrate up` applies nothing to a database
-  the next release migrated, and the previous release starts on the newer
-  schema. That covers one release back, and not a release whose
-  `### Operators` notes say going back needs the restore. Going back two
-  releases or more, from such a release, or to v0.3.0 or earlier, once a
-  migration added after the release you go back to ran, needs the backup
-  taken before the first upgrade you are reversing restored first.
-  `PRODUCTION.md` Appendix D has the steps and shows how to tell whether a
-  migration ran.
+  drops the data in it. Roll the image back instead. From v0.4.0 on,
+  `inventario db migrate up` applies nothing to a database the next release
+  migrated, and the previous release starts on the newer schema. That covers
+  one release back, and not a release whose `### Operators` notes say going
+  back needs the restore. Going back two releases or more, from such a
+  release, or to v0.3.0 or earlier, once a migration added after the release
+  you go back to ran, needs the backup taken before the first upgrade you
+  are reversing restored first. `PRODUCTION.md` Appendix D has the steps and
+  shows how to tell whether a migration ran.
 - **A migration that stopped partway.** The migrator records it as dirty
   and refuses to retry it: `inventario db migrate up` exits with status 3.
   Reconcile the schema and the revision row by hand against the migration

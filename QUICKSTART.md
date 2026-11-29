@@ -298,6 +298,22 @@ curl http://localhost:3333/readyz
 3. **Init-data service** - Skipped (only runs on first installation)
 4. **Application** - Starts after migrations complete
 
+**Upgrading from v0.3.0 to v0.4.0.** v0.4.0 drops the columns of `files` that
+v0.3.0 moves file attachments out of when it starts, and its
+`inventario-migrate` service fails, without migrating anything, until the move
+has finished.
+Before step 2, check that this returns 0, and keep v0.3.0 running until it
+does:
+
+```bash
+docker-compose exec postgres psql -U inventario inventario -c "SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';"
+```
+
+From v0.2.x, upgrade to v0.3.0 first. Going back to v0.3.0 once v0.4.0's
+migration has run needs the backup from step 1 (see "Rolling Back" below).
+PRODUCTION.md, Appendix C, "Upgrading from v0.3.x", lists the other changes,
+such as the trusted proxy setting behind a reverse proxy.
+
 ### Manual Migration Operations
 
 For advanced use cases, you can run migrations manually:
@@ -325,8 +341,7 @@ The `inventario` binary runs migrations forward only; `db migrate` has no
 `down` command. If an upgrade goes wrong, what going back needs depends on
 the release you go back to.
 
-**Going back one release, to the first release after v0.3.0 or a later
-one,** needs no restore, even after the migrations of the release you
+**Going back one release, to v0.4.0 or a later one,** needs no restore, even after the migrations of the release you
 upgraded to ran. Go back to the previous release of the code and rebuild. Its
 `inventario-migrate` service finds the newer migrations, all newer than its
 own, logs a warning, applies nothing and succeeds, and the stack starts on the
@@ -465,7 +480,9 @@ docker-compose up -d --force-recreate
 ### Zero-Downtime Upgrades (Advanced)
 
 Not for an upgrade from v0.2.x: a v0.2.x container fails against the schema that
-v0.3.0 migrates, so stop it first, as "Upgrading to a New Version" does.
+v0.3.0 migrates, so stop it first, as "Upgrading to a New Version" does. From
+v0.3.0 it works, but right after v0.4.0's migration the v0.3.0 container can
+fail a few file requests, once per database connection, before it is replaced.
 
 For production environments:
 
