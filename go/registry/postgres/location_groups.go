@@ -150,7 +150,7 @@ func (r *LocationGroupRegistry) Update(ctx context.Context, group models.Locatio
 
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, group, nil)
+	err := reg.Update(ctx, &group, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update location group", err)
 	}
@@ -486,7 +486,7 @@ func (r *LocationGroupRegistry) MarkPendingDeletionAdmin(ctx context.Context, gr
 		} else {
 			updateQuery := fmt.Sprintf("UPDATE %s SET status = $1, updated_at = $2 WHERE id = $3", groupsTable)
 			if _, execErr := tx.ExecContext(ctx, updateQuery,
-				string(models.LocationGroupStatusPendingDeletion), time.Now(), groupID); execErr != nil {
+				string(models.LocationGroupStatusPendingDeletion), models.DBTime(time.Now()), groupID); execErr != nil {
 				return errxtrace.Wrap("failed to mark location group pending_deletion", execErr)
 			}
 		}
@@ -517,7 +517,7 @@ func (r *LocationGroupRegistry) SetHiddenSections(ctx context.Context, groupID s
 		return nil, false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "GroupID"))
 	}
 	return r.updateActiveGroup(ctx, groupID, "set hidden sections",
-		"hidden_sections = $1, updated_at = $2", sections.Normalize(), updatedAt)
+		"hidden_sections = $1, updated_at = $2", sections.Normalize(), models.DBTime(updatedAt))
 }
 
 // UpdateDetails writes the name, icon, description, the hidden sections when
@@ -532,7 +532,7 @@ func (r *LocationGroupRegistry) UpdateDetails(ctx context.Context, groupID strin
 	}
 
 	set := "name = $1, icon = $2, description = $3, updated_at = $4"
-	args := []any{details.Name, details.Icon, details.Description, updatedAt}
+	args := []any{details.Name, details.Icon, details.Description, models.DBTime(updatedAt)}
 	if details.HiddenSections != nil {
 		set += ", hidden_sections = $5"
 		args = append(args, details.HiddenSections.Normalize())
@@ -547,7 +547,7 @@ func (r *LocationGroupRegistry) MarkPendingDeletion(ctx context.Context, groupID
 		return nil, false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "GroupID"))
 	}
 	return r.updateActiveGroup(ctx, groupID, "mark location group pending_deletion",
-		"status = $1, updated_at = $2", string(models.LocationGroupStatusPendingDeletion), updatedAt)
+		"status = $1, updated_at = $2", string(models.LocationGroupStatusPendingDeletion), models.DBTime(updatedAt))
 }
 
 // SetCurrencyMigrationID writes currency_migration_id of an active group

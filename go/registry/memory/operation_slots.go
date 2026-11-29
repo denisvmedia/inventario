@@ -49,6 +49,7 @@ func (r *OperationSlotRegistry) Create(ctx context.Context, slot models.Operatio
 	if slot.ID == "" {
 		slot.ID = uuid.New().String()
 	}
+	stampCreated(&slot, time.Now())
 
 	// Validate the slot
 	if err := slot.ValidateWithContext(ctx); err != nil {
@@ -73,10 +74,10 @@ func (r *OperationSlotRegistry) Create(ctx context.Context, slot models.Operatio
 	}
 
 	// Store the slot
-	r.slots[slot.ID] = &slot
+	r.slots[slot.ID] = new(slot)
 	r.userSlots[slot.UserID][slot.OperationName][slot.SlotID] = slot.ID
 
-	return &slot, nil
+	return new(slot), nil
 }
 
 // Get retrieves an operation slot by ID
@@ -94,7 +95,7 @@ func (r *OperationSlotRegistry) Get(ctx context.Context, id string) (*models.Ope
 		return nil, errxtrace.Wrap("operation slot not found", registry.ErrNotFound)
 	}
 
-	return slot, nil
+	return new(*slot), nil
 }
 
 // GetSlot retrieves a specific slot for a user and operation
@@ -122,7 +123,7 @@ func (r *OperationSlotRegistry) GetSlot(ctx context.Context, userID, operationNa
 		return nil, errxtrace.Wrap("operation slot expired", registry.ErrNotFound)
 	}
 
-	return slot, nil
+	return new(*slot), nil
 }
 
 // ReleaseSlot removes a specific slot for a user and operation
@@ -312,7 +313,7 @@ func (r *OperationSlotRegistry) List(ctx context.Context) ([]*models.OperationSl
 		if !r.service && slot.UserID != r.userID {
 			continue
 		}
-		slots = append(slots, slot)
+		slots = append(slots, new(*slot))
 	}
 
 	return slots, nil
@@ -323,7 +324,8 @@ func (r *OperationSlotRegistry) Update(ctx context.Context, slot models.Operatio
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if _, exists := r.slots[slot.ID]; !exists {
+	existing, exists := r.slots[slot.ID]
+	if !exists {
 		return nil, errxtrace.Wrap("operation slot not found", registry.ErrNotFound)
 	}
 
@@ -332,14 +334,15 @@ func (r *OperationSlotRegistry) Update(ctx context.Context, slot models.Operatio
 		slot.UserID = r.userID
 		slot.TenantID = r.tenantID
 	}
+	stampUpdated(&slot, existing, time.Now())
 
 	// Validate the slot
 	if err := slot.ValidateWithContext(ctx); err != nil {
 		return nil, errxtrace.Wrap("invalid operation slot", err)
 	}
 
-	r.slots[slot.ID] = &slot
-	return &slot, nil
+	r.slots[slot.ID] = new(slot)
+	return new(slot), nil
 }
 
 // Delete deletes an operation slot

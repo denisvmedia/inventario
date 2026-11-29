@@ -85,7 +85,7 @@ func (r *MagicLinkTokenRegistry) Update(ctx context.Context, mlt models.MagicLin
 	if mlt.GetID() == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
-	if err := r.newRepo().Update(ctx, mlt, nil); err != nil {
+	if err := r.newRepo().Update(ctx, &mlt, nil); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "MagicLinkToken", "entity_id", mlt.GetID()))
 		}

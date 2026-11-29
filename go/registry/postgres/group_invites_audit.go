@@ -153,7 +153,7 @@ func (r *GroupInviteAuditRegistry) Update(ctx context.Context, audit models.Grou
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
 
-	err := r.newSQLRegistry().Update(ctx, audit, nil)
+	err := r.newSQLRegistry().Update(ctx, &audit, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update group invite audit", err)
 	}

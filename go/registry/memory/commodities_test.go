@@ -484,3 +484,28 @@ func getCommodityRegistry(c *qt.C) (*memory.CommodityRegistry, *models.Commodity
 
 	return registrySet.CommodityRegistry.(*memory.CommodityRegistry), createdCommodity
 }
+
+// What Update and Get return is a copy: changing its tags or area leaves the
+// stored commodity as it was.
+func TestCommodityRegistry_ReturnsCopies(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	r, created := getCommodityRegistry(c)
+	areaID := *created.AreaID
+
+	created.Tags = models.ValuerSlice[string]{"red"}
+	updated, err := r.Update(ctx, *created)
+	c.Assert(err, qt.IsNil)
+	updated.Tags[0] = "green"
+	*updated.AreaID = "area-from-update"
+
+	got, err := r.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	got.Tags[0] = "blue"
+	*got.AreaID = "area-from-get"
+
+	stored, err := r.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Tags, qt.DeepEquals, models.ValuerSlice[string]{"red"})
+	c.Assert(*stored.AreaID, qt.Equals, areaID)
+}

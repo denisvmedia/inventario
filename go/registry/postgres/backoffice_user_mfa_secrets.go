@@ -121,7 +121,7 @@ func (r *BackofficeUserMFASecretRegistry) Upsert(ctx context.Context, secret mod
 		secret.UUID = uuid.New().String()
 
 		txReg := store.NewTxRegistry[models.BackofficeUserMFASecret](tx, r.tableNames.BackofficeUserMFASecrets())
-		if err := txReg.Insert(ctx, secret); err != nil {
+		if err := txReg.Insert(ctx, &secret); err != nil {
 			return errxtrace.Wrap("failed to insert backoffice MFA secret", err)
 		}
 		return nil

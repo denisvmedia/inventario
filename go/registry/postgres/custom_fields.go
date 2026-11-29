@@ -518,7 +518,7 @@ func (r *CustomFieldRegistry) insertTemplatesInTx(
 		row.TenantID = def.TenantID
 		row.GroupID = def.GroupID
 		row.CreatedByUserID = def.CreatedByUserID
-		if err := txReg.Insert(ctx, row); err != nil {
+		if err := txReg.Insert(ctx, &row); err != nil {
 			return errxtrace.Wrap("failed to insert custom field template", err, errx.Attrs("item_type_id", t.ItemTypeID))
 		}
 	}

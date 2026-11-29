@@ -221,9 +221,7 @@ func (r *CommodityRegistry) Create(ctx context.Context, commodity models.Commodi
 		_ = r.areaRegistry.AddCommodity(ctx, *newCommodity.AreaID, newCommodity.GetID())
 	}
 
-	// The base registry returns the stored pointer; hand out a copy so a
-	// caller's change does not reach the store without Update.
-	return copyOut(newCommodity), nil
+	return newCommodity, nil
 }
 
 // lockItemType checks that slug names an item type of groupID and holds the
@@ -1246,39 +1244,15 @@ func (r *CommodityRegistry) FindBySerialNumbers(ctx context.Context, serialNumbe
 	return filtered, nil
 }
 
-// clonePtrDecimal returns a heap-allocated copy of d, or nil when d is
-// nil. Used to keep server-managed acquisition columns frozen across
-// Update calls without sharing memory with the in-memory store.
-func clonePtrDecimal(d *decimal.Decimal) *decimal.Decimal {
-	if d == nil {
-		return nil
-	}
-	cp := *d
-	return &cp
-}
-
-// clonePtrCurrency mirrors clonePtrDecimal for the Currency-typed
-// acquisition_currency column.
-func clonePtrCurrency(c *models.Currency) *models.Currency {
-	if c == nil {
-		return nil
-	}
-	cp := *c
-	return &cp
-}
-
 // carryOverStoredFields prepares an update of existing: it keeps the
 // server-managed acquisition columns and asset number, and plans the custom
 // field values against the stored ones. The returned function releases the
 // custom field lock; the caller defers it whether or not an error is
 // returned.
 func (r *CommodityRegistry) carryOverStoredFields(commodity, existing *models.Commodity) (func(), error) {
-	commodity.AcquisitionPrice = clonePtrDecimal(existing.AcquisitionPrice)
-	commodity.AcquisitionCurrency = clonePtrCurrency(existing.AcquisitionCurrency)
-	commodity.AssetNumber = nil
-	if existing.AssetNumber != nil {
-		commodity.AssetNumber = new(*existing.AssetNumber)
-	}
+	commodity.AcquisitionPrice = clonePtr(existing.AcquisitionPrice)
+	commodity.AcquisitionCurrency = clonePtr(existing.AcquisitionCurrency)
+	commodity.AssetNumber = clonePtr(existing.AssetNumber)
 	commodity.UnsetEchoedLegacyZeros(existing)
 
 	unlock := r.lockCustomFields()

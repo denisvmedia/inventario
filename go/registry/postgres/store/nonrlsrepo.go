@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -141,7 +142,7 @@ func (r *NonRLSRepository[T, P]) Create(ctx context.Context, entity T, checkerFn
 	}
 
 	txreg := NewTxRegistry[T](tx, r.table)
-	err = txreg.Insert(ctx, entity)
+	err = txreg.Insert(ctx, &entity)
 	if err != nil {
 		return zero, errxtrace.Wrap("failed to insert entity", err)
 	}
@@ -149,22 +150,10 @@ func (r *NonRLSRepository[T, P]) Create(ctx context.Context, entity T, checkerFn
 	return entity, nil
 }
 
-// Update updates an entity with transaction support
-func (r *NonRLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn func(context.Context, *sqlx.Tx) error) (err error) {
-	return r.UpdateKeeping(ctx, &entity, nil, checkerFn)
-}
-
-// UpdateKeeping is Update for a row with columns the caller may not change.
-// keep runs inside the transaction, after the stored row is read and before
-// the checker and the write, and copies those columns from stored onto
-// entity. A nil keep keeps only the UUID, as Update does. On success entity
+// Update updates an entity with transaction support. It keeps the stored UUID
+// and maintains the timestamps (see models.UpdateStamper); on success entity
 // holds the row as written.
-func (r *NonRLSRepository[T, P]) UpdateKeeping(
-	ctx context.Context,
-	entity *T,
-	keep func(stored, entity *T),
-	checkerFn func(context.Context, *sqlx.Tx) error,
-) (err error) {
+func (r *NonRLSRepository[T, P]) Update(ctx context.Context, entity *T, checkerFn func(context.Context, *sqlx.Tx) error) (err error) {
 	tx, err := r.dbx.BeginTxx(ctx, nil)
 	if err != nil {
 		return errxtrace.Wrap("failed to begin transaction", err)
@@ -190,9 +179,7 @@ func (r *NonRLSRepository[T, P]) UpdateKeeping(
 			uuidable.SetUUID(dbUuidable.GetUUID())
 		}
 	}
-	if keep != nil {
-		keep(&dbEntity, entity)
-	}
+	stampUpdated(entity, &dbEntity, time.Now())
 
 	if checkerFn != nil {
 		err = checkerFn(ctx, tx)

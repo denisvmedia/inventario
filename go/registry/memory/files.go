@@ -312,10 +312,7 @@ func (r *FileRegistry) ListPendingSizeBackfill(_ context.Context, limit int) ([]
 		if file.SizeBytes != 0 {
 			continue
 		}
-		v := *file
-		nf := *file.File
-		v.File = &nf
-		pending = append(pending, &v)
+		pending = append(pending, copyOut(file))
 		if len(pending) >= limit {
 			break
 		}

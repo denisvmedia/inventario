@@ -67,7 +67,7 @@ func TestLocationGroupRegistry_SetHiddenSections(t *testing.T) {
 	_, err = reg.Update(ctx, renamed)
 	c.Assert(err, qt.IsNil)
 
-	at := time.Now().Add(time.Minute)
+	at := models.DBTime(time.Now().Add(time.Minute))
 	got, applied, err := reg.SetHiddenSections(ctx, created.ID, models.GroupSections{models.GroupSectionLoans, models.GroupSectionWarranties}, at)
 	c.Assert(err, qt.IsNil)
 	c.Assert(applied, qt.IsTrue)
@@ -124,7 +124,7 @@ func TestLocationGroupRegistry_UpdateDetails(t *testing.T) {
 	reg := memory.NewLocationGroupRegistry()
 	group := newWriteTestGroup(c, reg)
 
-	at := time.Now().Add(time.Minute)
+	at := models.DBTime(time.Now().Add(time.Minute))
 	got, applied, err := reg.UpdateDetails(ctx, group.ID, registry.GroupDetails{Name: "Book collection", Icon: "library", Description: "Shelves"}, at)
 	c.Assert(err, qt.IsNil)
 	c.Assert(applied, qt.IsTrue)
@@ -170,7 +170,7 @@ func TestLocationGroupRegistry_MarkPendingDeletion(t *testing.T) {
 	reg := memory.NewLocationGroupRegistry()
 	group := newWriteTestGroup(c, reg)
 
-	at := time.Now().Add(time.Minute)
+	at := models.DBTime(time.Now().Add(time.Minute))
 	got, applied, err := reg.MarkPendingDeletion(ctx, group.ID, at)
 	c.Assert(err, qt.IsNil)
 	c.Assert(applied, qt.IsTrue)

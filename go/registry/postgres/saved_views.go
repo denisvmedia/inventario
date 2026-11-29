@@ -192,7 +192,7 @@ func (r *SavedViewRegistry) CreateChecked(
 		if view.SortOrder, err = r.nextSortOrder(ctx, tx, r.tenantID, r.groupID); err != nil {
 			return err
 		}
-		if err := store.NewTxRegistry[models.SavedView](tx, r.tableNames.SavedViews()).Insert(ctx, view); err != nil {
+		if err := store.NewTxRegistry[models.SavedView](tx, r.tableNames.SavedViews()).Insert(ctx, &view); err != nil {
 			return errxtrace.Wrap("failed to insert saved view", err)
 		}
 		if placement != nil {
@@ -251,7 +251,7 @@ func (r *SavedViewRegistry) Count(ctx context.Context) (int, error) {
 
 func (r *SavedViewRegistry) Update(ctx context.Context, view models.SavedView) (*models.SavedView, error) {
 	view.UpdatedAt = time.Now()
-	err := r.newSQLRegistry().UpdateWithPrepare(ctx, view, func(_ context.Context, _ *sqlx.Tx, existing models.SavedView, next *models.SavedView) error {
+	err := r.newSQLRegistry().UpdateWithPrepare(ctx, &view, func(_ context.Context, _ *sqlx.Tx, existing models.SavedView, next *models.SavedView) error {
 		if !r.visible(&existing) {
 			return registry.ErrNotFound
 		}

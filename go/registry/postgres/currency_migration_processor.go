@@ -157,7 +157,7 @@ func (p *CurrencyMigrationProcessor) ProcessRunningMigration(ctx context.Context
 			// columns explicitly.
 			row.ID = generateAuditLogID()
 			row.UUID = generateAuditLogID()
-			return auditExec.Insert(ctx, row)
+			return auditExec.Insert(ctx, &row)
 		}
 
 		runResult, err := p.conv.ConvertGroup(ctx, tx, currency.RunOptions{
@@ -191,7 +191,7 @@ func (p *CurrencyMigrationProcessor) ProcessRunningMigration(ctx context.Context
 			// pre-stamp both so the INSERT carries them.
 			event.ID = generateAuditLogID()
 			event.UUID = generateAuditLogID()
-			if err := eventsExec.Insert(ctx, event); err != nil {
+			if err := eventsExec.Insert(ctx, &event); err != nil {
 				return errxtrace.Wrap("failed to write commodity_events row", err)
 			}
 		}
@@ -356,7 +356,7 @@ func insertCurrencyMigrationAuditLog(ctx context.Context, tx *sqlx.Tx, tableName
 	entry.UUID = generateAuditLogID()
 
 	exec := store.NewTxRegistry[models.AuditLog](tx, tableNames.AuditLogs())
-	if err := exec.Insert(ctx, entry); err != nil {
+	if err := exec.Insert(ctx, &entry); err != nil {
 		return errxtrace.Wrap("failed to insert audit_logs row", err)
 	}
 	return nil

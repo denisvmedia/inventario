@@ -84,7 +84,7 @@ func (r *PersonalDataExportRegistry) CreateUnlessRequestedSince(ctx context.Cont
 		case !errors.Is(err, sql.ErrNoRows):
 			return errxtrace.Wrap("failed to read the user's latest export request", err)
 		}
-		return store.NewTxRegistry[models.PersonalDataExport](tx, r.tableNames.PersonalDataExports()).Insert(ctx, export)
+		return store.NewTxRegistry[models.PersonalDataExport](tx, r.tableNames.PersonalDataExports()).Insert(ctx, &export)
 	})
 	if err != nil {
 		return nil, nil, errxtrace.Wrap("failed to create personal data export", err)

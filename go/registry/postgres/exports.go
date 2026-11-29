@@ -153,7 +153,7 @@ func (r *ExportRegistry) Count(ctx context.Context) (int, error) {
 func (r *ExportRegistry) Update(ctx context.Context, export models.Export) (*models.Export, error) {
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, export, nil)
+	err := reg.Update(ctx, &export, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update export", err)
 	}

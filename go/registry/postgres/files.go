@@ -133,7 +133,7 @@ func (r *FileRegistry) Create(ctx context.Context, file models.FileEntity) (*mod
 func (r *FileRegistry) Update(ctx context.Context, file models.FileEntity) (*models.FileEntity, error) {
 	reg := r.newSQLRegistry()
 
-	err := reg.UpdateWithPrepare(ctx, file, func(ctx context.Context, tx *sqlx.Tx, stored models.FileEntity, next *models.FileEntity) error {
+	err := reg.UpdateWithPrepare(ctx, &file, func(ctx context.Context, tx *sqlx.Tx, stored models.FileEntity, next *models.FileEntity) error {
 		// The tag locks come before the file's row lock, the order a tag
 		// rename or delete takes them in (see ensureTagRowsInTx).
 		if err := ensureTagRowsInTx(ctx, tx, r.tableNames, r.tenantID, r.groupID, r.createdByUserID, models.TagKindFile, []string(next.Tags)); err != nil {

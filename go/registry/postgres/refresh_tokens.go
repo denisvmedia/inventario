@@ -66,7 +66,7 @@ func (r *RefreshTokenRegistry) Create(ctx context.Context, token models.RefreshT
 	reg := r.newSQLRegistry()
 	if err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		txReg := store.NewTxRegistry[models.RefreshToken](tx, r.tableNames.RefreshTokens())
-		return txReg.Insert(ctx, token)
+		return txReg.Insert(ctx, &token)
 	}); err != nil {
 		return nil, errxtrace.Wrap("failed to insert refresh token", err)
 	}
@@ -112,7 +112,7 @@ func (r *RefreshTokenRegistry) Update(ctx context.Context, token models.RefreshT
 	}
 
 	reg := r.newSQLRegistry()
-	err := reg.Update(ctx, token, nil)
+	err := reg.Update(ctx, &token, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update refresh token", err)
 	}

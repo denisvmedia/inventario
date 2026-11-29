@@ -82,8 +82,9 @@ type GroupInviteAudit struct {
 	//ptah:schema:field name="used_at" type="TIMESTAMP" not_null="true"
 	UsedAt time.Time `json:"used_at" db:"used_at" userinput:"false"`
 
-	// ArchivedAt is when the audit row was written (i.e. when the parent
-	// group was purged). Defaults to now at insert time.
+	// ArchivedAt is when the audit row was written, i.e. when the parent
+	// group was purged. NewGroupInviteAuditFromInvite sets it; the column
+	// default never fires, because the insert names every column.
 	//ptah:schema:field name="archived_at" type="TIMESTAMP" not_null="true" default_expr="CURRENT_TIMESTAMP"
 	ArchivedAt time.Time `json:"archived_at" db:"archived_at" userinput:"false"`
 }
@@ -138,10 +139,10 @@ func (gia *GroupInviteAudit) ValidateWithContext(ctx context.Context) error {
 }
 
 // NewGroupInviteAuditFromInvite builds an audit snapshot from a used invite
-// and the parent group about to be purged. The caller is responsible for
-// providing a GroupInvite whose UsedBy/UsedAt fields are populated (unused
-// invites are discarded by the expiry sweep, not archived).
-func NewGroupInviteAuditFromInvite(invite *GroupInvite, group *LocationGroup) *GroupInviteAudit {
+// and the parent group about to be purged, archived at archivedAt. The caller
+// is responsible for providing a GroupInvite whose UsedBy/UsedAt fields are
+// populated (unused invites are discarded by the expiry sweep, not archived).
+func NewGroupInviteAuditFromInvite(invite *GroupInvite, group *LocationGroup, archivedAt time.Time) *GroupInviteAudit {
 	audit := &GroupInviteAudit{
 		TenantAwareEntityID: TenantAwareEntityID{
 			TenantID: invite.TenantID,
@@ -155,6 +156,7 @@ func NewGroupInviteAuditFromInvite(invite *GroupInvite, group *LocationGroup) *G
 		CreatedBy:          invite.CreatedBy,
 		OriginalCreatedAt:  invite.CreatedAt,
 		OriginalExpiresAt:  invite.ExpiresAt,
+		ArchivedAt:         DBTime(archivedAt),
 	}
 	if invite.UsedBy != nil {
 		audit.UsedBy = *invite.UsedBy

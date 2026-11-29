@@ -131,7 +131,7 @@ func (r *GroupInviteRegistry) Update(ctx context.Context, invite models.GroupInv
 
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, invite, nil)
+	err := reg.Update(ctx, &invite, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update group invite", err)
 	}

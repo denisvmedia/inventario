@@ -68,7 +68,7 @@ func (r *BackofficeRefreshTokenRegistry) Create(ctx context.Context, token model
 	reg := r.newSQLRegistry()
 	if err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		txReg := store.NewTxRegistry[models.BackofficeRefreshToken](tx, r.tableNames.BackofficeRefreshTokens())
-		return txReg.Insert(ctx, token)
+		return txReg.Insert(ctx, &token)
 	}); err != nil {
 		return nil, errxtrace.Wrap("failed to insert backoffice refresh token", err)
 	}
@@ -123,7 +123,7 @@ func (r *BackofficeRefreshTokenRegistry) Update(ctx context.Context, token model
 	}
 
 	reg := r.newSQLRegistry()
-	if err := reg.Update(ctx, token, nil); err != nil {
+	if err := reg.Update(ctx, &token, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update backoffice refresh token", err)
 	}
 	return &token, nil

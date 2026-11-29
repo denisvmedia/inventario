@@ -71,7 +71,7 @@ func (r *APITokenRegistry) Create(ctx context.Context, token models.APIToken) (*
 			}
 		}
 		txReg := store.NewTxRegistry[models.APIToken](tx, r.tableNames.APITokens())
-		return txReg.Insert(ctx, token)
+		return txReg.Insert(ctx, &token)
 	}); err != nil {
 		return nil, errxtrace.Wrap("failed to insert api token", err)
 	}

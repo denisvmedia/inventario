@@ -61,13 +61,8 @@ func (r *BackofficeUserRegistry) newSQLRegistry() *store.NonRLSRepository[models
 // pre-check turns "lost insert" into the friendlier
 // ErrBackofficeEmailAlreadyExists sentinel).
 //
-// CreatedAt / UpdatedAt are stamped here (when zero) — the store layer's
-// Insert (txexec.go) uses typekit.ExtractDBFields which includes every
-// db-tagged column, so leaving them at zero would override the column
-// DEFAULT CURRENT_TIMESTAMP and persist year-0001 timestamps. Mirrors
-// the pattern in email_verifications / commodity_loans / login_events /
-// user_mfa_secrets. The IsZero guard lets tests that pin a specific
-// timestamp keep their override.
+// The store stamps CreatedAt and UpdatedAt and keeps a time the caller set
+// (see models.CreateStamper).
 func (r *BackofficeUserRegistry) Create(ctx context.Context, user models.BackofficeUser) (*models.BackofficeUser, error) {
 	if err := r.validateForCreate(user); err != nil {
 		return nil, err
@@ -82,13 +77,6 @@ func (r *BackofficeUserRegistry) Create(ctx context.Context, user models.Backoff
 		return nil, errxtrace.Wrap("backoffice user failed model validation", err)
 	}
 	user.Email = normaliseBackofficeEmail(user.Email)
-	now := time.Now().UTC()
-	if user.CreatedAt.IsZero() {
-		user.CreatedAt = now
-	}
-	if user.UpdatedAt.IsZero() {
-		user.UpdatedAt = now
-	}
 	if user.LastLoginAt != nil && user.LastLoginAt.IsZero() {
 		user.LastLoginAt = nil
 	}

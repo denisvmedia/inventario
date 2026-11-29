@@ -280,9 +280,7 @@ func (r *ItemTypeRegistry) Create(ctx context.Context, itemType models.ItemType)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create item type", err)
 	}
-	// The base registry returns the stored pointer; hand out a copy so a
-	// caller's change does not reach the store without Update.
-	return new(*created), nil
+	return created, nil
 }
 
 func (r *ItemTypeRegistry) Update(ctx context.Context, itemType models.ItemType) (*models.ItemType, error) {

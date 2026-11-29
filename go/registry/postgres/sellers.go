@@ -146,7 +146,7 @@ func (r *SellerRegistry) Update(ctx context.Context, seller models.Seller) (*mod
 	}
 	seller.CreatedAt = existing.CreatedAt
 	seller.UpdatedAt = time.Now()
-	if err := r.newSQLRegistry().Update(ctx, seller, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &seller, nil); err != nil {
 		if isSellerNameUniqueViolation(err) {
 			return nil, errxtrace.Classify(registry.ErrAlreadyExists, errx.Attrs("name", seller.Name))
 		}
