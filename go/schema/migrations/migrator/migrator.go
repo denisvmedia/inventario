@@ -50,11 +50,11 @@ var ErrMissingExtension = errx.NewSentinel("required PostgreSQL extension is not
 // ErrDirtyMigration is returned by MigrateUp when a previous attempt left a
 // migration recorded as dirty and Ptah will not retry it automatically
 // (#2416). It is a terminal condition: the caller's retry loop must stop and
-// an operator has to reconcile the schema by hand. A migration with a
-// statement that failed inside its transaction on a transient conflict, such as
-// a deadlock or a lock timeout, never reaches here: MigrateUp removes its
-// revision row when the failure happens, so the next attempt runs it again
-// (#3139).
+// an operator has to fix the cause, then clear or reconcile the revision row by
+// hand. A migration with a statement that failed inside its transaction on a
+// transient conflict, a deadlock, a serialization failure or a lock timeout,
+// never reaches here: MigrateUp removes its revision row when the failure
+// happens, so the next attempt runs it again (#3139).
 var ErrDirtyMigration = errx.NewSentinel("migration is recorded as dirty and cannot be retried automatically")
 
 // ErrDuplicateTenantDomains is returned by MigrateUp when two or more tenants
@@ -247,8 +247,8 @@ func (m *Migrator) migrateUpLocked(ctx context.Context, conn *dbschema.DatabaseC
 // loop, which retries a failure and stops on a refusal a retry cannot change.
 //
 // A migration with a statement that failed inside its transaction on a
-// transient conflict, a deadlock or a lock timeout, has its revision row
-// removed first, so the retry applies it again (#3139); see
+// transient conflict, a deadlock, a serialization failure or a lock timeout,
+// has its revision row removed first, so the retry applies it again (#3139); see
 // discardRolledBackFailure and transientSQLStates. Any other failed migration
 // keeps its dirty row, and the retry stops on it with ErrDirtyMigration.
 func (m *Migrator) migrateUpFailure(
@@ -267,8 +267,8 @@ func (m *Migrator) migrateUpFailure(
 		// Say so, so the caller stops burning its retry budget on a decided
 		// outcome.
 		return errxtrace.Wrap(
-			"a previous attempt left this migration unfinished; "+
-				"reconcile the schema and the revision row by hand — retrying will not clear it",
+			"a previous attempt failed in this migration and left its revision row; "+
+				"fix the cause, then clear or reconcile the row by hand — retrying will not clear it",
 			errors.Join(ErrDirtyMigration, err),
 		)
 	}

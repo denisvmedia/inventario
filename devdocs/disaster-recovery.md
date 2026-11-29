@@ -203,8 +203,8 @@ dropdb inventario_drill
    already fixing.
 4. **Bring the app back.** `helm upgrade --install …` with the normal values.
    The migrate step brings an older backup's schema forward. A migration
-   that fails there on a deadlock or a lock timeout rolls back, leaves no
-   row, and is retried. When the step stops without retrying, exit status 3
+   that fails there on a deadlock, a serialization failure or a lock timeout
+   rolls back, leaves no row, and is retried. When the step stops without retrying, exit status 3
    means a migration failed and left its row, in the backup or on the
    previous attempt, and 4 means the backup's migration history does not
    match the release you deploy. The error names the migration, and

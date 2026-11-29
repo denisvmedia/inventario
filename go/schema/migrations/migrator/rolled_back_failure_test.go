@@ -59,60 +59,122 @@ func tableExists(c *qt.C, db *sql.DB, name string) bool {
 	return exists
 }
 
-// A migration whose transaction fails on a transient conflict with another
-// session, a lock it waited for too long here and a deadlock in #2416, rolls
-// back and applies nothing. MigrateUp removes the revision row Ptah left for
-// it, so the attempt fails with the generic status and the retry a deploy
-// wrapper makes applies the same file, where it used to stop on a dirty row. A
-// dry run before the retry reaches the retry's verdict.
-func TestMigrateUp_RetriesAMigrationWhoseTransactionRolledBack(t *testing.T) {
-	c := qt.New(t)
+// holdLock starts a conflict the migration's lock_timeout ends: another session
+// holds retry_lock, which the migration alters. It returns what ends it.
+func holdLock(c *qt.C, db *sql.DB) func() {
+	c.Helper()
 	ctx := context.Background()
-	versions := embeddedVersions(c)
-	embedMax := versions[len(versions)-1]
-	dsn, db := releaseDatabase(c, "rolled_back", embedMax)
-	version := embedMax + 100
 	_, err := db.ExecContext(ctx, `CREATE TABLE retry_lock (id INTEGER PRIMARY KEY)`)
 	c.Assert(err, qt.IsNil)
-	dir := probeMigrationDir(c, version, "-- +ptah lock_timeout=200ms\n"+
-		"CREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\n"+
-		"ALTER TABLE retry_lock ADD COLUMN note TEXT;\n")
-
 	holder, err := db.BeginTx(ctx, nil)
 	c.Assert(err, qt.IsNil)
 	_, err = holder.ExecContext(ctx, `LOCK TABLE retry_lock IN ACCESS EXCLUSIVE MODE`)
 	c.Assert(err, qt.IsNil)
-	// The migration's lock_timeout is what ends the wait; the deadline only
-	// keeps the test from hanging if it stopped doing so.
-	runCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	var logs bytes.Buffer
-	err = migrator.New(dsn, dir).
-		SetLogger(slog.New(slog.NewJSONHandler(&logs, nil))).
-		MigrateUp(runCtx, migrator.Args{})
-	cancel()
-	c.Assert(holder.Rollback(), qt.IsNil)
+	return func() { c.Assert(holder.Rollback(), qt.IsNil) }
+}
 
-	c.Assert(err, qt.ErrorMatches, `(?s).*lock timeout.*`)
-	c.Assert(sqlState(c, err), qt.Equals, "55P03")
-	c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrDirtyMigration)
-	c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrMigrationHistoryMismatch)
-	_, recorded := revisionState(c, db, version)
-	c.Assert(recorded, qt.IsFalse)
-	c.Assert(tableExists(c, db, "retry_probe"), qt.IsFalse)
-	c.Assert(logs.String(), qt.Contains, fmt.Sprintf(`"level":"WARN","msg":"removed the revision row of a migration `+
-		`whose transaction rolled back, so a retry applies it again","version":%d`, version))
-
-	before := revisionRows(c, db)
-	err = migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{DryRun: true})
+// raiseFault makes raisedOnce fail while retry_fault has a row. It returns what
+// ends the fault.
+func raiseFault(c *qt.C, db *sql.DB) func() {
+	c.Helper()
+	ctx := context.Background()
+	_, err := db.ExecContext(ctx, `CREATE TABLE retry_fault (id INTEGER); INSERT INTO retry_fault VALUES (1)`)
 	c.Assert(err, qt.IsNil)
-	c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+	return func() {
+		_, err := db.ExecContext(ctx, `DELETE FROM retry_fault`)
+		c.Assert(err, qt.IsNil)
+	}
+}
 
-	err = migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{})
-	c.Assert(err, qt.IsNil)
-	state, recorded := revisionState(c, db, version)
-	c.Assert(recorded, qt.IsTrue)
-	c.Assert(state, qt.Equals, "applied")
-	c.Assert(tableExists(c, db, "retry_probe"), qt.IsTrue)
+// raisedOnce is an up body whose second statement fails with SQLSTATE code
+// while raiseFault's fault lasts, the way a conflict with another session
+// fails a statement until that session's transaction ends.
+func raisedOnce(code string) string {
+	return "CREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\n" +
+		"DO $$ BEGIN IF EXISTS (SELECT 1 FROM retry_fault) THEN " +
+		"RAISE EXCEPTION 'probe' USING ERRCODE = '" + code + "'; END IF; END $$;\n"
+}
+
+// A migration whose transaction fails on a transient conflict with another
+// session, a lock it waited for too long, a deadlock as in #2416, or a
+// serialization failure, rolls back and applies nothing. MigrateUp removes the
+// revision row Ptah left for it, so the attempt fails with the generic status
+// and the retry a deploy wrapper makes applies the same file once the conflict
+// is over, where it used to stop on a dirty row. A dry run before the retry
+// reaches the retry's verdict.
+func TestMigrateUp_RetriesAMigrationWhoseTransactionRolledBack(t *testing.T) {
+	tests := []struct {
+		name     string
+		up       string
+		sqlState string
+		// conflict starts the conflict the first run meets and returns what
+		// ends it.
+		conflict func(c *qt.C, db *sql.DB) func()
+	}{
+		{
+			name: "lock timeout",
+			up: "-- +ptah lock_timeout=200ms\n" +
+				"CREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\n" +
+				"ALTER TABLE retry_lock ADD COLUMN note TEXT;\n",
+			sqlState: "55P03",
+			conflict: holdLock,
+		},
+		{
+			name:     "deadlock",
+			up:       raisedOnce("40P01"),
+			sqlState: "40P01",
+			conflict: raiseFault,
+		},
+		{
+			name:     "serialization failure",
+			up:       raisedOnce("40001"),
+			sqlState: "40001",
+			conflict: raiseFault,
+		},
+	}
+	for i, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			ctx := context.Background()
+			versions := embeddedVersions(c)
+			embedMax := versions[len(versions)-1]
+			dsn, db := releaseDatabase(c, fmt.Sprintf("rolled_back_%d", i), embedMax)
+			version := embedMax + 100
+			dir := probeMigrationDir(c, version, tt.up)
+
+			end := tt.conflict(c, db)
+			// The migration's lock_timeout is what ends a wait for a lock; the
+			// deadline only keeps the test from hanging if it stopped doing so.
+			runCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			var logs bytes.Buffer
+			err := migrator.New(dsn, dir).
+				SetLogger(slog.New(slog.NewJSONHandler(&logs, nil))).
+				MigrateUp(runCtx, migrator.Args{})
+			cancel()
+			end()
+
+			c.Assert(sqlState(c, err), qt.Equals, tt.sqlState)
+			c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrDirtyMigration)
+			c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrMigrationHistoryMismatch)
+			_, recorded := revisionState(c, db, version)
+			c.Assert(recorded, qt.IsFalse)
+			c.Assert(tableExists(c, db, "retry_probe"), qt.IsFalse)
+			c.Assert(logs.String(), qt.Contains, fmt.Sprintf(`"level":"WARN","msg":"removed the revision row of a migration `+
+				`whose transaction rolled back, so a retry applies it again","version":%d`, version))
+
+			before := revisionRows(c, db)
+			err = migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{DryRun: true})
+			c.Assert(err, qt.IsNil)
+			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+
+			err = migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{})
+			c.Assert(err, qt.IsNil)
+			state, recorded := revisionState(c, db, version)
+			c.Assert(recorded, qt.IsTrue)
+			c.Assert(state, qt.Equals, "applied")
+			c.Assert(tableExists(c, db, "retry_probe"), qt.IsTrue)
+		})
+	}
 }
 
 // A migration whose transaction fails on the data or on its own SQL rolls back
@@ -185,7 +247,9 @@ func TestMigrateUp_KeepsAMigrationThatFailsOnEveryAttemptDirty(t *testing.T) {
 // own, so a failure can leave some of its changes behind, and the revision row
 // is all that says how far it got. It stays dirty whichever statement failed,
 // the first one included, whose row reads exactly like a rolled-back
-// transaction's. The next run refuses it, dry run included, so a deploy
+// transaction's, and even when the failure is one a transactional migration is
+// retried after: a CREATE INDEX CONCURRENTLY that deadlocks can leave an
+// invalid index behind. The next run refuses it, dry run included, so a deploy
 // wrapper stops for a human.
 func TestMigrateUp_KeepsAFailedMigrationWithoutATransactionDirty(t *testing.T) {
 	tests := []struct {
@@ -195,17 +259,17 @@ func TestMigrateUp_KeepsAFailedMigrationWithoutATransactionDirty(t *testing.T) {
 	}{
 		{
 			name:       "first statement fails",
-			up:         "-- +ptah no_transaction\nSELECT 1/0;\nCREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\n",
+			up:         "-- +ptah no_transaction\nDO $$ BEGIN RAISE EXCEPTION 'probe' USING ERRCODE = '40P01'; END $$;\nCREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\n",
 			leavesBody: false,
 		},
 		{
 			name:       "later statement fails",
-			up:         "-- +ptah no_transaction\nCREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\nSELECT 1/0;\n",
+			up:         "-- +ptah no_transaction\nCREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\nDO $$ BEGIN RAISE EXCEPTION 'probe' USING ERRCODE = '40P01'; END $$;\n",
 			leavesBody: true,
 		},
 		{
 			name:       "atlas directive",
-			up:         "-- atlas:txmode none\n\nSELECT 1/0;\nCREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\n",
+			up:         "-- atlas:txmode none\n\nDO $$ BEGIN RAISE EXCEPTION 'probe' USING ERRCODE = '40P01'; END $$;\nCREATE TABLE retry_probe (id INTEGER PRIMARY KEY);\n",
 			leavesBody: false,
 		},
 	}
@@ -221,7 +285,7 @@ func TestMigrateUp_KeepsAFailedMigrationWithoutATransactionDirty(t *testing.T) {
 
 			err := migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{})
 
-			c.Assert(err, qt.ErrorMatches, `(?s).*division by zero.*`)
+			c.Assert(sqlState(c, err), qt.Equals, "40P01")
 			c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrDirtyMigration)
 			state, recorded := revisionState(c, db, version)
 			c.Assert(recorded, qt.IsTrue)
@@ -241,10 +305,12 @@ func TestMigrateUp_KeepsAFailedMigrationWithoutATransactionDirty(t *testing.T) {
 	}
 }
 
-// A migration whose statements all ran and whose COMMIT failed, here on a
-// deferred foreign key, keeps its row. A failed COMMIT names no statement, and
-// in general it can leave the outcome unknown: the server may have committed
-// before the answer was lost. So the next run refuses it, dry run included.
+// A migration whose statements all ran and whose COMMIT failed keeps its row,
+// even on a SQLSTATE a failed statement is retried after: here a deferred
+// constraint trigger raises a serialization failure at COMMIT. A failed COMMIT
+// names no statement, and in general it can leave the outcome unknown: the
+// server may have committed before the answer was lost. So the next run
+// refuses it, dry run included.
 func TestMigrateUp_KeepsAMigrationWhoseCommitFailedDirty(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
@@ -252,13 +318,16 @@ func TestMigrateUp_KeepsAMigrationWhoseCommitFailedDirty(t *testing.T) {
 	embedMax := versions[len(versions)-1]
 	dsn, db := releaseDatabase(c, "commit_failed", embedMax)
 	version := embedMax + 100
-	dir := probeMigrationDir(c, version, "CREATE TABLE retry_parent (id INTEGER PRIMARY KEY);\n"+
-		"CREATE TABLE retry_probe (parent_id INTEGER REFERENCES retry_parent (id) DEFERRABLE INITIALLY DEFERRED);\n"+
+	dir := probeMigrationDir(c, version, "CREATE TABLE retry_probe (id INTEGER);\n"+
+		"CREATE FUNCTION retry_probe_fail() RETURNS trigger LANGUAGE plpgsql AS $$ "+
+		"BEGIN RAISE EXCEPTION 'probe' USING ERRCODE = '40001'; END $$;\n"+
+		"CREATE CONSTRAINT TRIGGER retry_probe_fail AFTER INSERT ON retry_probe "+
+		"DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION retry_probe_fail();\n"+
 		"INSERT INTO retry_probe VALUES (1);\n")
 
 	err := migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{})
 
-	c.Assert(err, qt.ErrorMatches, `(?s).*violates foreign key constraint.*`)
+	c.Assert(sqlState(c, err), qt.Equals, "40001")
 	c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrDirtyMigration)
 	state, recorded := revisionState(c, db, version)
 	c.Assert(recorded, qt.IsTrue)

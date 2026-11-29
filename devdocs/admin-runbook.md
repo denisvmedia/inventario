@@ -261,7 +261,8 @@ features follows the procedure every release does:
   migration's `statement_timeout`, would fail every attempt, so the row stays
   and the next attempt exits with status 3. Fix the cause, then clear the row
   as the chart README ("When a migration fails") shows; v0.4.0 and earlier
-  leave the same row after a deadlock or a lock timeout.
+  leave the same row after a deadlock, a serialization failure or a lock
+  timeout.
 - **A migration that stopped partway.** A migration that runs without a
   transaction (`-- +ptah no_transaction` or `-- atlas:txmode none` at the top
   of its file), a failed commit, or a process killed in the middle of a

@@ -1015,7 +1015,9 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   a serialization failure, or a lock the migration waited for longer than its
   `lock_timeout`. Then `migrate up` removes the row, logs a warning that says so, and
   exits with status 1, so the Job's next attempt (`dbRetry.attempts`,
-  `dbRetry.intervalSeconds`) runs the migration again. A migration that runs without a
+  `dbRetry.intervalSeconds`) runs the migration again. While a lock holder stays, every
+  attempt waits up to the `lock_timeout` and the serving release's queries on that table
+  wait behind it; ending the holder, or the Job, stops it. A migration that runs without a
   transaction (its file starts with `-- +ptah no_transaction` or `-- atlas:txmode none`)
   keeps its row on any failure.
 - [ ] **Upgrade release by release.** Do not skip a release on the way to a later one: a
@@ -1285,14 +1287,13 @@ is recorded as applied and this directory has no file for it`.
 A migration that ran leaves its row in `schema_migrations`. An upgrade refused before any
 migration ran (by a preflight check, such as the legacy file link check or a missing
 extension) leaves none, and neither does a migration whose transaction rolled back on a
-deadlock or a lock timeout. A migration whose transaction rolled back on any other error,
-and on v0.4.0 and earlier on every error, keeps its row in state `failed`, and every
-release refuses it as dirty (chart README, "When a migration fails", says how to clear
-it). To
-tell whether a migration added after the release you go back to ran, list the migrations
-added between that release (`<TARGET_TAG>`) and the one you upgraded to last
-(`<CURRENT_TAG>`). Across several releases this covers each of them, not only the bad
-one. The number a file name starts with is its version:
+deadlock, a serialization failure or a lock timeout. A migration whose transaction rolled
+back on any other error, and on v0.4.0 and earlier on every error, keeps its row in state
+`failed`, and every release refuses it as dirty (chart README, "When a migration fails",
+says how to clear it). To tell whether a migration added after the release you go back to
+ran, list the migrations added between that release (`<TARGET_TAG>`) and the one you
+upgraded to last (`<CURRENT_TAG>`). Across several releases this covers each of them, not
+only the bad one. The number a file name starts with is its version:
 
 ```bash
 git diff --name-only --diff-filter=A <TARGET_TAG> <CURRENT_TAG> -- go/schema/migrations/_sqldata/
@@ -1380,8 +1381,8 @@ migration that ran.
 | Mail arrives but lands in spam | SPF / DKIM / DMARC missing or misaligned for the `email.from` domain | [devdocs/email-deliverability.md](devdocs/email-deliverability.md) |
 | apiserver crashes on boot | `aivision.provider` real but API key empty | set the key, or `aivision.provider=none` (§B7) |
 | Setup Job hangs / sync wedged | image tag missing from registry | fix the tag; `setupJob.activeDeadlineSeconds` caps the hang |
-| `migrate` stops without retrying, exit status 3: "a migration is recorded as dirty" | an earlier attempt failed in a migration and left its row: its transaction rolled back on an error a retry repeats (the data, the SQL, a statement timeout), a migration that runs without a transaction stopped partway, or a failure left its outcome unknown; on v0.4.0 and earlier, also a deadlock or a lock timeout | read the earlier attempt's error, fix the cause, then clear or reconcile the revision row by hand (chart README, "When a migration fails"), or restore the backup taken before the upgrade |
-| `migrate` fails on every attempt until they run out: "Schema migrations failed after N attempts" | the database stayed unreachable, or every attempt met the same conflict with another session (a lock held past the migration's `lock_timeout`, a deadlock); `migrate up` removes the migration's row after each such conflict | find the session holding the lock (`pg_stat_activity`, `pg_locks`), let it finish or end it, then re-run |
+| `migrate` stops without retrying, exit status 3: "a migration is recorded as dirty" | an earlier attempt failed in a migration and left its row: its transaction rolled back on an error a retry repeats (the data, the SQL, a statement timeout), a migration that runs without a transaction stopped partway, or a failure left its outcome unknown; on v0.4.0 and earlier, also a deadlock, a serialization failure or a lock timeout | read the earlier attempt's error, fix the cause, then clear or reconcile the revision row by hand (chart README, "When a migration fails"), or restore the backup taken before the upgrade |
+| `migrate` fails on every attempt until they run out: "Schema migrations failed after N attempts" | the database stayed unreachable, or every attempt met the same conflict with another session (a lock held past the migration's `lock_timeout`, a deadlock, a serialization failure); `migrate up` removes the migration's row after each such conflict, and the serving release's queries on the locked table wait behind each attempt | find the session holding the lock (`pg_stat_activity`, `pg_locks`), let it finish or end it, then re-run |
 | `migrate` stops without retrying, exit status 4: "the database's migration history does not match this release" | the database records newer migrations but lacks one of the image's, an applied migration's file changed, an applied migration older than the image's newest has no file in it, or a pending migration is older than the newest applied one; the error names it | deploy the release whose migrations the database records, or restore the backup taken before the upgrade (Appendix D) |
 | Emails never arrive | `email.provider=stub` (default) | set a real provider + `email.from` (§B5) |
 | Backend refuses to start: "verification/reset/invite emails would be silently dropped" | `email.provider=stub` while `app.publicUrl` is set (#2093) | set a real provider + `email.from` (§B5), or `email.allowStub=true` for eval-only |

@@ -242,9 +242,10 @@ specific cases:
   human to fix the cause and reconcile the schema against the migration file;
   retrying will not clear it. `inventario db migrate up` exits with status 3,
   and the deploy stops instead of retrying. A migration that fails on a
-  conflict with another session, a deadlock or a lock it waited for too long,
-  is not left dirty: its transaction rolls back, the migrator forgets the
-  attempt, and the deploy's next try runs the migration again.
+  conflict with another session (a deadlock, a serialization failure, or a
+  lock it waited for too long) is not left dirty: its transaction rolls back,
+  the migrator forgets the attempt, and the deploy's next try runs the
+  migration again.
 - **A migration history the release does not match.** The database records
   migrations the release cannot account for: a newer release migrated it but
   one of this release's migrations is missing, an applied migration's file
