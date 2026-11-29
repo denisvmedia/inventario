@@ -129,9 +129,7 @@ func (r *FileRegistry) Create(ctx context.Context, file models.FileEntity) (*mod
 }
 
 // Update writes the file's own columns. It leaves the links alone and keeps
-// the stored checksum when file carries none. It neither reads nor writes the
-// legacy link columns (see models.LegacyFileLink), so an edit cannot undo a
-// concurrent MoveLegacyLinks and keeps working once the columns are dropped.
+// the stored checksum when file carries none.
 func (r *FileRegistry) Update(ctx context.Context, file models.FileEntity) (*models.FileEntity, error) {
 	reg := r.newSQLRegistry()
 

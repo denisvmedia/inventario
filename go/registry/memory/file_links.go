@@ -109,13 +109,11 @@ func (r *FileRegistry) List(ctx context.Context) ([]*models.FileEntity, error) {
 	return r.attachLinks(files), nil
 }
 
-// Create stores the file and the links it carries. It drops the legacy link
-// fields, as the postgres INSERT leaves their columns out.
+// Create stores the file and the links it carries.
 func (r *FileRegistry) Create(ctx context.Context, file models.FileEntity) (*models.FileEntity, error) {
 	links := file.Links
 	file.Links = nil
 	file.ClearTrashState()
-	file.LegacyFileLink = models.LegacyFileLink{}
 	created, err := r.Registry.Create(ctx, file)
 	if err != nil {
 		return nil, err
@@ -131,14 +129,12 @@ func (r *FileRegistry) Create(ctx context.Context, file models.FileEntity) (*mod
 	return r.attachLinks([]*models.FileEntity{&out})[0], nil
 }
 
-// Update writes the file's own fields. Links and the legacy link fields are
-// kept as stored (the postgres UPDATE leaves the legacy columns out), and so is
-// the checksum when file carries none and the thumbnail orientation mark.
+// Update writes the file's own fields. Links are kept as stored, and so is the
+// checksum when file carries none and the thumbnail orientation mark.
 func (r *FileRegistry) Update(ctx context.Context, file models.FileEntity) (*models.FileEntity, error) {
 	r.lock.RLock()
 	existing, ok := r.items.Get(file.ID)
 	if ok {
-		file.LegacyFileLink = existing.LegacyFileLink
 		if file.File != nil && file.SHA256 == "" && existing.File != nil {
 			f := *file.File
 			f.SHA256 = existing.SHA256
@@ -395,33 +391,4 @@ func (r *FileRegistry) SetThumbnailsOriented(_ context.Context, id string) error
 	next.File = &nf
 	r.items.Set(id, &next)
 	return nil
-}
-
-// MoveLegacyLinks mirrors the postgres method.
-func (r *FileRegistry) MoveLegacyLinks(_ context.Context, limit int) (int, error) {
-	if limit <= 0 {
-		return 0, nil
-	}
-	r.lock.Lock()
-	defer r.lock.Unlock()
-	moved := 0
-	for pair := r.items.Oldest(); pair != nil && moved < limit; pair = pair.Next() {
-		f := pair.Value
-		if f == nil || f.LegacyLinkedEntityType == "" {
-			continue
-		}
-		if f.LegacyLinkedEntityID != "" {
-			r.addLinkLocked(f, models.FileLink{
-				EntityType: f.LegacyLinkedEntityType,
-				EntityID:   f.LegacyLinkedEntityID,
-				Meta:       f.LegacyLinkedEntityMeta,
-				CreatedAt:  f.CreatedAt,
-			})
-		}
-		next := *f
-		next.LegacyFileLink = models.LegacyFileLink{}
-		r.items.Set(f.ID, &next)
-		moved++
-	}
-	return moved, nil
 }

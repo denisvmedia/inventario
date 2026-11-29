@@ -920,7 +920,9 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
 
   The same pod with `inventario db migrate up --dry-run` runs the checks `migrate up`
   makes before it applies anything: that the extensions the migrations need are
-  installed, and that no two tenants share a domain. Each failure names what to fix.
+  installed, that no two tenants share a domain, and that no file still keeps its
+  attachment in the columns of `files` that v0.3.0 moves it out of. Each failure names
+  what to fix.
 
 - [ ] The setup hook re-runs migrations idempotently. ⚠️ **Migrations must be
   backward-compatible** (expand-contract): during the rolling update, old-image pods
@@ -931,8 +933,14 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   inserts name their columns, so the database fills in the default. It fails when the
   migration drops or renames a column or table it uses, changes a column's type, adds a
   `NOT NULL` column without a default, or adds a constraint its writes break. Spread
-  those across releases. v0.2.x pods do not ignore unknown columns; see "Upgrading from
-  v0.2.x" below.
+  those across releases. Any migration that adds or drops a column of a table also
+  changes what `SELECT *` returns, and an old pod keeps such queries prepared on each of
+  its database connections. PostgreSQL refuses each of these prepared statements once
+  after the change (`cached plan must not change result type`, SQLSTATE 0A000), and the
+  driver prepares it again for the next request. So right after such a migration an old
+  pod can fail a few requests, at most once per statement and connection, and then
+  recovers; no stored data is lost. v0.2.x pods do not ignore unknown columns; see
+  "Upgrading from v0.2.x" below.
 - [ ] A failed migration fails the setup Job, and `--wait --wait-for-jobs` fails with it,
   so the Deployment is never touched and the old release keeps serving. Read the Job logs,
   fix forward, re-run. Do not reach for `migrate down` in production — see Appendix D.
@@ -1000,8 +1008,11 @@ After `helm upgrade`:
   file's attachment in the `linked_entity_type`, `linked_entity_id` and
   `linked_entity_meta` columns of `files`. Every v0.3.x pod moves these to the new
   `file_links` table when it starts and logs `legacy file links moved` with the number of
-  files. A later release drops the old columns, and an attachment still in them then is
-  lost. The move has finished when this returns 0:
+  files. The release after v0.3.0 drops the old columns, and its `migrate up` refuses to
+  run while a file still has a value in them (see "Upgrading from v0.3.0"). The move has
+  finished when this returns 0. Run it as the migration role (the `MIGRATOR_DB_DSN` user,
+  which owns the tables): the application role sees only the rows of its own tenant and
+  group, so it can return 0 while other tenants still have links to move.
 
   ```sql
   SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';
@@ -1041,6 +1052,46 @@ After `helm upgrade`:
   Purge those logs or restrict who can read them. The Security part of the 0.3.0
   section in [CHANGELOG.md](CHANGELOG.md) lists the exact cases.
 
+### Upgrading from v0.3.0
+
+The release after v0.3.0 drops the `linked_entity_type`, `linked_entity_id` and
+`linked_entity_meta` columns of `files`, with their indexes. v0.2.x kept each file's
+attachment in them, and v0.3.0 moves these attachments to the `file_links` table when it
+starts. Upgrade to this release only from a v0.3.0 that has finished the move; from
+v0.2.x, upgrade to v0.3.0 first ("Upgrading from v0.2.x" above).
+
+Before `helm upgrade`:
+
+- [ ] **Check that v0.3.0 has moved every file attachment.** Run this as the migration
+  role (the `MIGRATOR_DB_DSN` user, which owns the tables and sees every row; the
+  application role sees only its own tenant's rows). It must return 0:
+
+  ```sql
+  SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';
+  ```
+
+  If it does not, let v0.3.0 run until it does. Each v0.3.0 pod runs the move when it
+  starts, and retries it every minute after a failure (`legacy file link move failed` in
+  its log). Only the count says the move is done: a pod that finds nothing to move logs
+  nothing.
+- [ ] **Know what a refusal looks like.** `inventario db migrate up` refuses to run while
+  the query returns more than 0, the dry run included, and says how many files it found.
+  It fails like any other migration (chart README, "When a migration fails"): the
+  `migrate` container retries `dbRetry.attempts` times (60 by default), then gives up,
+  and nothing has been migrated. With the migration in the setup Job, the Job fails and
+  `helm upgrade --wait --wait-for-jobs` fails with it, so the Deployment is never
+  touched. With the migration in the pod (`migrateInInitContainer=true` or
+  `argocdMode`), the new pod's init container fails, the rollout stalls at
+  `progressDeadlineSeconds`, and the old pods keep serving.
+
+The rollout needs no scale to zero. v0.3.0 pods do not name the dropped columns in their
+writes, so they keep serving until they are replaced. Like any change to a table's columns,
+the drop makes PostgreSQL refuse each `files` query a v0.3.0 pod has prepared, once per
+database connection (see "Migrations must be backward-compatible" above): right after the
+migration each v0.3.0 pod can fail a few file requests, then recovers, and no stored data
+is lost. A v0.3.0 pod that starts after the migration logs `legacy file link move failed`
+every minute until it is replaced; that is expected.
+
 ## Appendix D — Rollback
 
 - [ ] Fast path: `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
@@ -1048,11 +1099,27 @@ After `helm upgrade`:
   and `helm upgrade`.
 - [ ] ⚠️ Rolling the **image** back is safe; rolling a **schema** back is not automatic.
   If the bad release included a migration, apply a forward fix or restore from a Postgres
-  backup — the embedded migrator does not auto-downgrade. `inventario db migrate down
-  <target-version>` exists and is the right tool on a development database; in production
-  a down migration that drops a column drops the data in it, and if you followed
-  expand-contract the old image runs against the new schema anyway, so rolling the image
-  back is usually enough on its own.
+  backup — the embedded migrator does not auto-downgrade. `inventario db migrate down`
+  does not roll anything back: it returns an error that says the integration is not
+  implemented. To run the down migrations on a development database, use the Ptah CLI at
+  the version `go/go.mod` pins, from a checkout of the release you roll back from and
+  with the migration DSN:
+
+  ```bash
+  cd go
+  go run "ptah.run/cmd/ptah@$(go list -m -f '{{.Version}}' ptah.run)" migrations down \
+    --db-url "$MIGRATOR_DSN" --migrations-dir schema/migrations/_sqldata \
+    --target <version-to-keep> --confirm
+  ```
+
+  In production a down migration that drops a column drops the data in it, and if you
+  followed expand-contract the old image runs against the new schema anyway, so rolling
+  the image back is usually enough on its own.
+- [ ] Rolling the image back to v0.3.0 after the release that drops the legacy file link
+  columns of `files` works without a schema rollback: v0.3.0 does not need those columns.
+  Its startup move does, so each v0.3.0 pod logs `legacy file link move failed` every
+  minute until it is replaced by a newer release, or until the down migration of
+  `drop_legacy_file_link_columns` adds the columns back, empty.
 - [ ] ⚠️ Rolling the image back to v0.2.x after the upgrade has migrated is not
   supported: v0.2.x cannot read a table that gained a column, nor an item with an unknown
   price. Restore the Postgres backup taken before the upgrade instead.

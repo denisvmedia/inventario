@@ -71,12 +71,6 @@ func (c *Command) run() error {
 	stopPause := bootstrap.StartPauseController(ctx, rs)
 	defer stopPause()
 
-	// File associations still in the legacy files.linked_entity_* columns
-	// move to file_links before any worker or the API reads attachments
-	// (#2806).
-	stopFileLinkMove := bootstrap.StartFileLinkMove(ctx, rs, c.cfg)
-	defer stopFileLinkMove()
-
 	// Prices stored before an unknown price existed are rewritten before any
 	// worker or the API reads them, so a "not set" zero never reads as a
 	// known zero.

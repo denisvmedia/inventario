@@ -59,6 +59,14 @@ var ErrDirtyMigration = errx.NewSentinel("migration is recorded as dirty and can
 // anything and names every shared domain with the slugs of its tenants.
 var ErrDuplicateTenantDomains = errx.NewSentinel("tenants share a domain")
 
+// ErrLegacyFileLinksNotMoved is returned by MigrateUp when files still keep
+// their attachment in the legacy linked_entity_* columns, which a pending
+// migration drops (#2898). v0.3.x moves those attachments into file_links when
+// it starts. A database that skipped v0.3.x, or whose move has not finished,
+// would lose every attachment still in the columns, so MigrateUp stops before
+// it applies anything.
+var ErrLegacyFileLinksNotMoved = errx.NewSentinel("files still have attachments in the legacy link columns")
+
 // requiredExtensions are the extensions the migration chain cannot run without.
 // pg_trgm supplies gin_trgm_ops for the trigram indexes on commodities, files and tags.
 var requiredExtensions = []string{"pg_trgm"}
@@ -136,6 +144,12 @@ func (m *Migrator) MigrateUp(ctx context.Context, args Args) error {
 	// the unique index cannot be built over them. Reporting them here names
 	// the tenants to fix rather than failing on the index.
 	if err := m.verifyTenantDomainsUnique(ctx); err != nil {
+		return err
+	}
+
+	// A database that skipped v0.3.x still has its file attachments in the
+	// columns a pending migration drops. Stopping here keeps them.
+	if err := m.verifyLegacyFileLinksMoved(ctx); err != nil {
 		return err
 	}
 
@@ -295,6 +309,83 @@ func (m *Migrator) verifyTenantDomainsUnique(ctx context.Context) error {
 			strings.Join(shared, "; ")),
 		ErrDuplicateTenantDomains,
 	)
+}
+
+// legacyFileLinksQuery counts the files whose attachment is still in the legacy
+// columns: the rows the v0.3.x move picks up and empties. PRODUCTION.md gives
+// operators the same query.
+const legacyFileLinksQuery = "SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> ''"
+
+// verifyLegacyFileLinksMoved reports the files whose attachment is still in the
+// legacy files.linked_entity_* columns, as ErrLegacyFileLinksNotMoved. Once
+// the columns are gone it finds nothing, so every later MigrateUp pays one
+// catalog lookup for it.
+func (m *Migrator) verifyLegacyFileLinksMoved(ctx context.Context) error {
+	db, err := m.open()
+	if err != nil {
+		return errxtrace.Wrap("failed to connect to database", err)
+	}
+	defer db.Close()
+
+	var hasColumns bool
+	err = db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_attribute
+			WHERE attrelid = to_regclass('files')
+				AND attname = 'linked_entity_type'
+				AND NOT attisdropped
+		)`).Scan(&hasColumns)
+	if err != nil {
+		return errxtrace.Wrap("failed to look for the legacy file link columns", err)
+	}
+	if !hasColumns {
+		return nil
+	}
+
+	count, err := countLegacyFileLinks(ctx, db)
+	if err != nil {
+		return errxtrace.Wrap("failed to count the files with a legacy link", err)
+	}
+	if count == 0 {
+		return nil
+	}
+
+	m.logger.ErrorContext(ctx, "files still have attachments in the legacy link columns, which a pending migration drops",
+		"files", count,
+	)
+
+	noun := "files"
+	if count == 1 {
+		noun = "file"
+	}
+	return errxtrace.ClassifyNew(
+		fmt.Sprintf("the legacy columns files.linked_entity_type and files.linked_entity_id still hold the attachments "+
+			"of %d %s, and a pending migration drops them. v0.3.x moves these attachments into file_links when it "+
+			"starts: run v0.3.0 until `%s` returns 0, then run the migrations again",
+			count, noun, legacyFileLinksQuery),
+		ErrLegacyFileLinksNotMoved,
+	)
+}
+
+// countLegacyFileLinks runs legacyFileLinksQuery with row_security off. The
+// migration role owns files and sees every row either way; a role that row
+// security would filter, such as an application DSN given to a dry run, gets
+// an error instead of a count of zero.
+func countLegacyFileLinks(ctx context.Context, db *sql.DB) (int64, error) {
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(ctx, "SET LOCAL row_security = off"); err != nil {
+		return 0, err
+	}
+	var count int64
+	if err := tx.QueryRowContext(ctx, legacyFileLinksQuery).Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
 }
 
 // VerifySchemaUpToDate opens its own connection to compare the binary's

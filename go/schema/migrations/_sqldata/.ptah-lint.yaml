@@ -20,3 +20,15 @@ rules:
   # Narrow this back to `error` if a migration ever drops an object for real.
   destructive/drop-object:
     severity: warning
+
+  # destructive/drop-column reports DROP COLUMN. It stays an error, so every
+  # drop needs an entry here, and the entry is the record that the drop was
+  # read and accepted. One migration per entry, with the reason:
+  #
+  # - 1795911908 drops files.linked_entity_type, linked_entity_id and
+  #   linked_entity_meta (#2898). v0.3.0 moves every value into file_links and
+  #   no longer writes the columns (#3077), and the migrator refuses to run
+  #   this migration while a row still has a value.
+  destructive/drop-column:
+    exclude:
+      - 1795911908_drop_legacy_file_link_columns.up.sql

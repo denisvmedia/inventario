@@ -9,50 +9,8 @@ import (
 	qt "github.com/frankban/quicktest"
 
 	"go.5x5.cz/inventario/models"
-	"go.5x5.cz/inventario/registry/memory"
 	"go.5x5.cz/inventario/services"
 )
-
-func TestMoveLegacyFileLinks(t *testing.T) {
-	c := qt.New(t)
-	fx := newFileLinkFixture(c)
-	com := fx.commodity(c, "Radio")
-
-	legacy := models.FileEntity{
-		Title:    "manual",
-		Type:     models.FileTypeDocument,
-		Category: models.FileCategoryDocuments,
-		LegacyFileLink: models.LegacyFileLink{
-			LegacyLinkedEntityType: models.FileLinkCommodity,
-			LegacyLinkedEntityID:   com.ID,
-			LegacyLinkedEntityMeta: models.FileLinkMetaDocuments,
-		},
-		File: &models.File{Path: "manual", OriginalPath: "files/manual", Ext: ".pdf", MIMEType: "application/pdf"},
-	}
-	// Only a row an older release wrote carries legacy values; FileRegistry.Create
-	// drops them, so the rows go through the base registry.
-	var ids []string
-	for range 3 {
-		f, err := fx.set.FileRegistry.(*memory.FileRegistry).Registry.Create(fx.ctx, legacy)
-		c.Assert(err, qt.IsNil)
-		ids = append(ids, f.ID)
-	}
-
-	moved, err := services.MoveLegacyFileLinks(fx.ctx, fx.factorySet)
-	c.Assert(err, qt.IsNil)
-	c.Assert(moved, qt.Equals, 3)
-
-	for _, id := range ids {
-		got, err := fx.set.FileRegistry.Get(fx.ctx, id)
-		c.Assert(err, qt.IsNil)
-		c.Assert(linkedIDs(got), qt.DeepEquals, []string{"commodity/" + com.ID})
-		c.Assert(got.LegacyFileLink, qt.Equals, models.LegacyFileLink{})
-	}
-
-	moved, err = services.MoveLegacyFileLinks(fx.ctx, fx.factorySet)
-	c.Assert(err, qt.IsNil)
-	c.Assert(moved, qt.Equals, 0)
-}
 
 func TestBackfillFileChecksums(t *testing.T) {
 	c := qt.New(t)
