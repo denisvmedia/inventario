@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 )
 
 // IsNil reports whether v is nil, including the case of an interface that
@@ -283,4 +284,60 @@ func ExtractDBFields(entity any, fields, placeholders *[]string, params map[stri
 	v := reflect.ValueOf(entity)
 
 	return extractDBFields(t, v, fields, placeholders, params)
+}
+
+// DBColumns returns the columns the struct type t maps, for a SELECT or
+// RETURNING list: the db tag of every field that has one, in declaration
+// order, with the columns of an embedded struct, or of an embedded pointer to
+// a struct, in place of the embedded field. A pointer to a struct is
+// dereferenced first.
+//
+// It names the columns sqlx scans into t, so it differs from ExtractDBFields
+// in two ways. A `dbwrite:"false"` field is included, because SELECT reads it
+// back. An embedded pointer is followed whatever its value, because the
+// scanner allocates it. A field tagged `db:"-"` maps no column, and a column
+// two fields map is named once, at its first position.
+//
+// It returns nil when t is not a struct or a pointer to one.
+func DBColumns(t reflect.Type) []string {
+	if t == nil {
+		return nil
+	}
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+
+	var columns []string
+	seen := make(map[string]bool)
+	appendDBColumns(t, &columns, seen)
+	return columns
+}
+
+func appendDBColumns(t reflect.Type, columns *[]string, seen map[string]bool) {
+	for field := range t.Fields() {
+		if field.Anonymous {
+			embedded := field.Type
+			if embedded.Kind() == reflect.Pointer {
+				embedded = embedded.Elem()
+			}
+			if embedded.Kind() == reflect.Struct {
+				appendDBColumns(embedded, columns, seen)
+			}
+			continue
+		}
+		if !field.IsExported() {
+			// The scanner cannot set it, so it maps no column.
+			continue
+		}
+
+		column, _, _ := strings.Cut(field.Tag.Get("db"), ",")
+		if column == "" || column == "-" || seen[column] {
+			continue
+		}
+		seen[column] = true
+		*columns = append(*columns, column)
+	}
 }
