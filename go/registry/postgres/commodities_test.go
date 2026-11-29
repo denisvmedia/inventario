@@ -1,7 +1,10 @@
 package postgres_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/go-extras/go-kit/must"
@@ -10,6 +13,7 @@ import (
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/registry/postgres"
 )
 
 func TestCommodityRegistry_Create_HappyPath(t *testing.T) {
@@ -711,4 +715,204 @@ func TestCommodityRegistry_Count_HappyPath(t *testing.T) {
 	count, err = registrySet.CommodityRegistry.Count(ctx)
 	c.Assert(err, qt.IsNil)
 	c.Assert(count, qt.Equals, 2)
+}
+
+// distinctCommodity returns an item whose columns hold values no other column
+// of the row holds, so a read that scans a column into the wrong field cannot
+// come back equal to the stored row.
+func distinctCommodity(c *qt.C, name, areaID string) models.Commodity {
+	c.Helper()
+	manual, err := models.URLParse("https://example.com/manuals/" + name)
+	c.Assert(err, qt.IsNil)
+
+	return models.Commodity{
+		Name:                   name,
+		ShortName:              "short " + name,
+		Brand:                  "brand of " + name,
+		Model:                  "model of " + name,
+		Type:                   models.CommodityTypeEquipment,
+		AreaID:                 new(areaID),
+		Count:                  3,
+		OriginalPrice:          new(decimal.RequireFromString("250.50")),
+		OriginalPriceCurrency:  "EUR",
+		ConvertedOriginalPrice: new(decimal.RequireFromString("275.25")),
+		CurrentPrice:           new(decimal.RequireFromString("199.99")),
+		SerialNumber:           "serial of " + name,
+		ExtraSerialNumbers:     []string{"extra-serial-1", "extra-serial-2"},
+		PartNumbers:            []string{"part-1", "part-2"},
+		Tags:                   []string{"workshop", "power-tools"},
+		Status:                 models.CommodityStatusInUse,
+		PurchaseDate:           models.ToPDate("2023-04-05"),
+		RegisteredDate:         models.ToPDate("2023-04-06"),
+		LastModifiedDate:       models.ToPDate("2023-04-07"),
+		URLs:                   models.ValuerSlice[*models.URL]{manual},
+		Comments:               "comments on " + name,
+		WarrantyExpiresAt:      models.ToPDate("2027-08-09"),
+		WarrantyNotes:          "warranty notes of " + name,
+	}
+}
+
+// createDistinctCommodity stores seed and returns the row as Get reads it back,
+// after checking that the stored row holds the seeded values.
+func createDistinctCommodity(c *qt.C, set *registry.Set, seed models.Commodity) *models.Commodity {
+	c.Helper()
+	ctx := c.Context()
+
+	created, err := set.CommodityRegistry.Create(ctx, seed)
+	c.Assert(err, qt.IsNil)
+	stored, err := set.CommodityRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+
+	c.Assert(stored.Name, qt.Equals, seed.Name)
+	c.Assert(stored.ShortName, qt.Equals, seed.ShortName)
+	c.Assert(stored.Brand, qt.Equals, seed.Brand)
+	c.Assert(stored.Model, qt.Equals, seed.Model)
+	c.Assert(stored.AreaID, qt.DeepEquals, seed.AreaID)
+	c.Assert(stored.Count, qt.Equals, seed.Count)
+	c.Assert(stored.OriginalPrice.String(), qt.Equals, seed.OriginalPrice.String())
+	c.Assert(stored.ConvertedOriginalPrice.String(), qt.Equals, seed.ConvertedOriginalPrice.String())
+	c.Assert(stored.CurrentPrice.String(), qt.Equals, seed.CurrentPrice.String())
+	c.Assert(stored.SerialNumber, qt.Equals, seed.SerialNumber)
+	c.Assert(stored.ExtraSerialNumbers, qt.DeepEquals, seed.ExtraSerialNumbers)
+	c.Assert(stored.PartNumbers, qt.DeepEquals, seed.PartNumbers)
+	c.Assert(stored.Tags, qt.DeepEquals, seed.Tags)
+	c.Assert(stored.PurchaseDate, qt.DeepEquals, seed.PurchaseDate)
+	c.Assert(stored.URLs, qt.HasLen, 1)
+	c.Assert(stored.URLs[0].String(), qt.Equals, seed.URLs[0].String())
+	c.Assert(stored.Comments, qt.Equals, seed.Comments)
+	c.Assert(stored.WarrantyExpiresAt, qt.DeepEquals, seed.WarrantyExpiresAt)
+	c.Assert(stored.WarrantyNotes, qt.Equals, seed.WarrantyNotes)
+	c.Assert(stored.Draft, qt.Equals, seed.Draft)
+
+	return stored
+}
+
+// TestCommodityRegistry_GetByName reads items by name. The returned row must
+// equal the stored one field by field. An item in Trash and an item of another
+// group are not found, even under the same name.
+func TestCommodityRegistry_GetByName(t *testing.T) {
+	registrySet, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+
+	c := qt.New(t)
+	user := getTestUser(c, registrySet)
+	ctx := appctx.WithUser(c.Context(), user)
+
+	location := createTestLocation(c, registrySet)
+	area := createTestArea(c, registrySet, location.ID)
+
+	// The trashed copy is written first, so a read that ignored deleted_at
+	// would most likely return it.
+	trashedTwin := createDistinctCommodity(c, registrySet, distinctCommodity(c, "Cordless drill", area.ID))
+	_, err := registrySet.CommodityRegistry.Trash(ctx, trashedTwin.ID, user.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+	drill := createDistinctCommodity(c, registrySet, distinctCommodity(c, "Cordless drill", area.ID))
+	saw := createDistinctCommodity(c, registrySet, distinctCommodity(c, "Circular saw", area.ID))
+	onlyTrashed := createDistinctCommodity(c, registrySet, distinctCommodity(c, "Belt sander", area.ID))
+	_, err = registrySet.CommodityRegistry.Trash(ctx, onlyTrashed.ID, user.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+
+	setB, _ := newSecondGroupSet(t, user)
+	locationB, err := setB.LocationRegistry.Create(ctx, models.Location{Name: "Group B location"})
+	c.Assert(err, qt.IsNil)
+	areaB, err := setB.AreaRegistry.Create(ctx, models.Area{Name: "Group B area", LocationID: locationB.ID})
+	c.Assert(err, qt.IsNil)
+	createDistinctCommodity(c, setB, distinctCommodity(c, "Angle grinder", areaB.ID))
+
+	// GetByName is on the PostgreSQL type, not on registry.CommodityRegistry.
+	byName, ok := registrySet.CommodityRegistry.(*postgres.CommodityRegistry)
+	c.Assert(ok, qt.IsTrue)
+
+	t.Run("found", func(t *testing.T) {
+		testCases := []struct {
+			name string
+			want *models.Commodity
+		}{
+			{name: "live item whose twin is in Trash", want: drill},
+			{name: "item with a unique name", want: saw},
+		}
+		for _, tc := range testCases {
+			t.Run(tc.name, func(t *testing.T) {
+				c := qt.New(t)
+				got, err := byName.GetByName(ctx, tc.want.Name)
+				c.Assert(err, qt.IsNil)
+				c.Assert(got, qt.DeepEquals, tc.want)
+			})
+		}
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		testCases := []struct {
+			name     string
+			itemName string
+		}{
+			{name: "only in Trash", itemName: "Belt sander"},
+			{name: "only in another group", itemName: "Angle grinder"},
+			{name: "no such item", itemName: "Hammer"},
+		}
+		for _, tc := range testCases {
+			t.Run(tc.name, func(t *testing.T) {
+				c := qt.New(t)
+				got, err := byName.GetByName(ctx, tc.itemName)
+				c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
+				c.Assert(got, qt.IsNil)
+			})
+		}
+	})
+}
+
+// TestCommodityRegistry_ListByGroup lists a group's items in service mode, as
+// the currency-migration worker does, where no RLS context narrows the rows:
+// the tenant_id and group_id filter alone keeps another group's item out.
+// Drafts and items in Trash are part of the group and come back too. Every
+// row must equal the stored one field by field.
+func TestCommodityRegistry_ListByGroup(t *testing.T) {
+	registrySet, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+
+	c := qt.New(t)
+	user := getTestUser(c, registrySet)
+	ctx := appctx.WithUser(c.Context(), user)
+	groupA := getTestGroupID(c, registrySet, user)
+
+	location := createTestLocation(c, registrySet)
+	area := createTestArea(c, registrySet, location.ID)
+	live := createDistinctCommodity(c, registrySet, distinctCommodity(c, "Lawn mower", area.ID))
+	draftSeed := distinctCommodity(c, "Leaf blower", area.ID)
+	draftSeed.Draft = true
+	draft := createDistinctCommodity(c, registrySet, draftSeed)
+	trashedSeed := createDistinctCommodity(c, registrySet, distinctCommodity(c, "Hedge trimmer", area.ID))
+	_, err := registrySet.CommodityRegistry.Trash(ctx, trashedSeed.ID, user.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+	trashed, err := registrySet.CommodityRegistry.GetTrashed(ctx, trashedSeed.ID)
+	c.Assert(err, qt.IsNil)
+
+	setB, groupB := newSecondGroupSet(t, user)
+	locationB, err := setB.LocationRegistry.Create(ctx, models.Location{Name: "Group B location"})
+	c.Assert(err, qt.IsNil)
+	areaB, err := setB.AreaRegistry.Create(ctx, models.Area{Name: "Group B area", LocationID: locationB.ID})
+	c.Assert(err, qt.IsNil)
+	other := createDistinctCommodity(c, setB, distinctCommodity(c, "Snow blower", areaB.ID))
+
+	service := testFactorySet(t).CommodityRegistryFactory.CreateServiceRegistry()
+
+	testCases := []struct {
+		name    string
+		groupID string
+		want    []*models.Commodity
+	}{
+		{name: "group A", groupID: groupA, want: []*models.Commodity{live, draft, trashed}},
+		{name: "group B", groupID: groupB, want: []*models.Commodity{other}},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			want := slices.Clone(tc.want)
+			slices.SortFunc(want, func(a, b *models.Commodity) int { return strings.Compare(a.ID, b.ID) })
+
+			got, err := service.ListByGroup(c.Context(), user.TenantID, tc.groupID)
+			c.Assert(err, qt.IsNil)
+			c.Assert(got, qt.DeepEquals, want)
+		})
+	}
 }

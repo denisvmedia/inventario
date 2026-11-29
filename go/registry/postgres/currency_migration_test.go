@@ -184,6 +184,95 @@ func TestCurrencyMigrationRegistry_Postgres_FailedRunsDontCount(t *testing.T) {
 	c.Assert(dailyCnt, qt.Equals, 0)
 }
 
+// TestCurrencyMigrationRegistry_Postgres_LatestForGroup reads a group's newest
+// migration. An older row of the group and a newer row of another group are
+// passed over, in service mode too, where only the group_id filter tells the
+// groups apart. The row must equal the stored one field by field.
+func TestCurrencyMigrationRegistry_Postgres_LatestForGroup(t *testing.T) {
+	c := qt.New(t)
+	setA, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+
+	ctx := context.Background()
+	user := getTestUser(c, setA)
+	groupA := getTestGroupID(c, setA, user)
+	setB, groupB := newSecondGroupSet(t, user)
+	_, emptyGroup := newSecondGroupSet(t, user)
+
+	create := func(set *registry.Set, seed models.CurrencyMigration) *models.CurrencyMigration {
+		c.Helper()
+		created, err := set.CurrencyMigrationRegistry.Create(ctx, seed)
+		c.Assert(err, qt.IsNil)
+		got, err := set.CurrencyMigrationRegistry.Get(ctx, created.ID)
+		c.Assert(err, qt.IsNil)
+		c.Assert(got.Status, qt.Equals, seed.Status)
+		c.Assert(got.FromCurrency, qt.Equals, seed.FromCurrency)
+		c.Assert(got.ToCurrency, qt.Equals, seed.ToCurrency)
+		c.Assert(got.ExchangeRate.String(), qt.Equals, seed.ExchangeRate.String())
+		c.Assert(got.CommodityCount, qt.Equals, seed.CommodityCount)
+		c.Assert(got.TotalBefore.String(), qt.Equals, seed.TotalBefore.String())
+		c.Assert(got.TotalAfter.String(), qt.Equals, seed.TotalAfter.String())
+		c.Assert(got.PreviewToken, qt.DeepEquals, seed.PreviewToken)
+		c.Assert(got.PreviewExpiresAt, qt.DeepEquals, new(models.DBTime(*seed.PreviewExpiresAt)))
+		c.Assert(got.CreatedAt, qt.DeepEquals, models.DBTime(seed.CreatedAt))
+		c.Assert(got.StartedAt, qt.DeepEquals, new(models.DBTime(*seed.StartedAt)))
+		c.Assert(got.CompletedAt, qt.DeepEquals, new(models.DBTime(*seed.CompletedAt)))
+		c.Assert(got.ErrorMessage, qt.Equals, seed.ErrorMessage)
+		c.Assert(got.DiscardedAt, qt.DeepEquals, new(models.DBTime(*seed.DiscardedAt)))
+		return got
+	}
+	seed := func(status models.CurrencyMigrationStatus, from, to, rate string, createdAt time.Time, errorMessage string) models.CurrencyMigration {
+		return models.CurrencyMigration{
+			Status:           status,
+			FromCurrency:     models.Currency(from),
+			ToCurrency:       models.Currency(to),
+			ExchangeRate:     decimal.RequireFromString(rate),
+			CommodityCount:   createdAt.Day(),
+			TotalBefore:      new(decimal.RequireFromString("1000.50")),
+			TotalAfter:       new(decimal.RequireFromString("921.75")),
+			PreviewToken:     new("preview-token-" + from + "-" + to),
+			PreviewExpiresAt: new(createdAt.Add(15 * time.Minute)),
+			CreatedAt:        createdAt,
+			StartedAt:        new(createdAt.Add(time.Minute)),
+			CompletedAt:      new(createdAt.Add(2 * time.Minute)),
+			ErrorMessage:     errorMessage,
+			DiscardedAt:      new(createdAt.Add(time.Hour)),
+		}
+	}
+
+	create(setA, seed(models.CurrencyMigrationStatusCompleted, "USD", "EUR", "0.9213", time.Date(2026, 1, 5, 10, 0, 0, 111111111, time.UTC), ""))
+	latestA := create(setA, seed(models.CurrencyMigrationStatusFailed, "EUR", "CZK", "25.1234", time.Date(2026, 1, 6, 11, 0, 0, 222222222, time.UTC), "rate feed timed out"))
+	latestB := create(setB, seed(models.CurrencyMigrationStatusCompleted, "GBP", "JPY", "189.5", time.Date(2026, 1, 7, 12, 0, 0, 333333333, time.UTC), ""))
+
+	service := testFactorySet(t).CurrencyMigrationRegistryFactory.CreateServiceRegistry()
+
+	testCases := []struct {
+		name    string
+		reg     registry.CurrencyMigrationRegistry
+		groupID string
+		want    *models.CurrencyMigration
+	}{
+		{name: "user mode", reg: setA.CurrencyMigrationRegistry, groupID: groupA, want: latestA},
+		{name: "service mode, group with an older row", reg: service, groupID: groupA, want: latestA},
+		{name: "service mode, other group", reg: service, groupID: groupB, want: latestB},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			got, err := tc.reg.LatestForGroup(ctx, tc.groupID)
+			c.Assert(err, qt.IsNil)
+			c.Assert(got, qt.DeepEquals, tc.want)
+		})
+	}
+
+	t.Run("group without migrations", func(t *testing.T) {
+		c := qt.New(t)
+		got, err := service.LatestForGroup(ctx, emptyGroup)
+		c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
+		c.Assert(got, qt.IsNil)
+	})
+}
+
 // getTestGroupID returns the seeded test group ID for the test user.
 func getTestGroupID(c *qt.C, set *registry.Set, user *models.User) string {
 	c.Helper()
