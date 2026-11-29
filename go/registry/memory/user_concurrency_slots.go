@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -186,8 +187,9 @@ func (r *UserConcurrencySlotRegistry) ReleaseSlot(ctx context.Context, userID, j
 	return errxtrace.Classify(registry.ErrNotFound)
 }
 
-// CleanupExpiredSlots removes expired concurrency slots
-func (r *UserConcurrencySlotRegistry) CleanupExpiredSlots(ctx context.Context) error {
+// CleanupExpiredSlots removes the slots created more than olderThan ago; see
+// the interface doc.
+func (r *UserConcurrencySlotRegistry) CleanupExpiredSlots(ctx context.Context, olderThan time.Duration) error {
 	// Use dedicated mutex for slot operations to ensure atomicity
 	r.slotMutex.Lock()
 	defer r.slotMutex.Unlock()
@@ -197,8 +199,7 @@ func (r *UserConcurrencySlotRegistry) CleanupExpiredSlots(ctx context.Context) e
 		return errxtrace.Wrap("failed to list slots", err)
 	}
 
-	// Use a fixed duration of 1 hour for expired slots (matching postgres implementation)
-	expiredBefore := time.Now().Add(-1 * time.Hour)
+	expiredBefore := time.Now().Add(-olderThan)
 	for _, slot := range slots {
 		if slot.Status == models.SlotStatusActive && slot.CreatedAt.Before(expiredBefore) {
 			// Delete expired slot
@@ -235,6 +236,27 @@ func (r *UserConcurrencySlotRegistry) DeleteByJobID(ctx context.Context, jobID s
 	}
 
 	return nil
+}
+
+// deleteByJobIDsLocked removes the slots of the given jobs. The caller holds
+// f.slotMutex.
+func (f *UserConcurrencySlotRegistryFactory) deleteByJobIDsLocked(jobIDs []string) {
+	if len(jobIDs) == 0 {
+		return
+	}
+	base := f.baseUserConcurrencySlotRegistry
+	base.lock.Lock()
+	defer base.lock.Unlock()
+
+	var slotIDs []string
+	for pair := base.items.Oldest(); pair != nil; pair = pair.Next() {
+		if slices.Contains(jobIDs, pair.Value.JobID) {
+			slotIDs = append(slotIDs, pair.Key)
+		}
+	}
+	for _, id := range slotIDs {
+		base.items.Delete(id)
+	}
 }
 
 // GetUserSlotCount returns the number of active slots for a user

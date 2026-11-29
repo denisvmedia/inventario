@@ -271,13 +271,13 @@ func (r *UserConcurrencySlotRegistry) GetUserSlots(ctx context.Context, userID s
 	return slots, nil
 }
 
-// CleanupExpiredSlots removes expired slots
-func (r *UserConcurrencySlotRegistry) CleanupExpiredSlots(ctx context.Context) error {
+// CleanupExpiredSlots removes the slots created more than olderThan ago; see
+// the interface doc.
+func (r *UserConcurrencySlotRegistry) CleanupExpiredSlots(ctx context.Context, olderThan time.Duration) error {
 	reg := r.newSQLRegistry()
 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		// Remove slots that are older than 1 hour (expired)
-		expiredBefore := time.Now().Add(-1 * time.Hour)
+		expiredBefore := time.Now().Add(-olderThan)
 		query := fmt.Sprintf(`
 			DELETE FROM %s
 			WHERE created_at < $1`, r.tableNames.UserConcurrencySlots())

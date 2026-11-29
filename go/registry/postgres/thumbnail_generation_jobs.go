@@ -316,31 +316,44 @@ func (r *ThumbnailGenerationJobRegistry) CleanupCompletedJobs(ctx context.Contex
 	return err
 }
 
-// ResetStaleProcessingJobs moves the jobs left in processing back to pending;
-// see the interface doc.
-func (r *ThumbnailGenerationJobRegistry) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error) {
-	reg := r.newSQLRegistry()
-	now := time.Now()
+// ResetStaleProcessingJobs settles the jobs left in processing; see the
+// interface doc. One statement counts the attempt, picks the status and
+// deletes the jobs' concurrency slots, so a job is never back in the queue
+// with the slot of its dead run still in place. In SET, attempt_count is the
+// stored value.
+func (r *ThumbnailGenerationJobRegistry) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration, errorMessage string) (registry.StalledJobs, error) {
+	now := models.DBTime(time.Now())
 
-	var reset int64
-	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+	var out registry.StalledJobs
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			UPDATE %s
-			SET status = $1, updated_at = $2
-			WHERE status = $3 AND updated_at < $4`, r.tableNames.ThumbnailGenerationJobs())
+			WITH settled AS (
+				UPDATE %s
+				SET attempt_count = attempt_count + 1,
+					status = CASE WHEN attempt_count + 1 >= max_attempts THEN $1 ELSE $2 END,
+					error_message = $3,
+					processing_completed_at = $4,
+					updated_at = $4
+				WHERE status = $5 AND updated_at < $6
+				RETURNING id, status
+			), released AS (
+				DELETE FROM %s WHERE job_id IN (SELECT id FROM settled)
+			)
+			SELECT
+				COUNT(*) FILTER (WHERE status = $2) AS requeued,
+				COUNT(*) FILTER (WHERE status = $1) AS failed
+			FROM settled`, r.tableNames.ThumbnailGenerationJobs(), r.tableNames.UserConcurrencySlots())
 
-		res, err := tx.ExecContext(ctx, query, models.ThumbnailStatusPending, now, models.ThumbnailStatusProcessing, now.Add(-olderThan))
-		if err != nil {
-			return errxtrace.Wrap("failed to reset stale thumbnail generation jobs", err)
-		}
-		reset, err = res.RowsAffected()
-		return err
+		return tx.QueryRowContext(ctx, query,
+			models.ThumbnailStatusFailed, models.ThumbnailStatusPending, errorMessage, now,
+			models.ThumbnailStatusProcessing, now.Add(-olderThan),
+		).Scan(&out.Requeued, &out.Failed)
 	})
 	if err != nil {
-		return 0, err
+		return registry.StalledJobs{}, errxtrace.Wrap("failed to reset stale thumbnail generation jobs", err)
 	}
 
-	return int(reset), nil
+	return out, nil
 }
 
 // DeleteByFileID removes every thumbnail generation job referencing the

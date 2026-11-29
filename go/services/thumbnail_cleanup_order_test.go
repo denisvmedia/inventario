@@ -43,9 +43,9 @@ type recordingSlotRegistry struct {
 	rec *cleanupOrderRecorder
 }
 
-func (r *recordingSlotRegistry) CleanupExpiredSlots(ctx context.Context) error {
+func (r *recordingSlotRegistry) CleanupExpiredSlots(ctx context.Context, olderThan time.Duration) error {
 	r.rec.record("slots")
-	return r.UserConcurrencySlotRegistry.CleanupExpiredSlots(ctx)
+	return r.UserConcurrencySlotRegistry.CleanupExpiredSlots(ctx, olderThan)
 }
 
 // recordingSlotFactory decorates a UserConcurrencySlotRegistryFactory so every

@@ -210,8 +210,8 @@ func (w *ThumbnailGenerationWorker) Stop() {
 	// in this package. The job processor does not wait for a batch in flight:
 	// its jobs run under context.WithoutCancel and their own deadline
 	// (WithDetachedThumbnailJobTimeout), and a job still running when the
-	// process exits ends with it. The cleanup loop of the next process puts a
-	// job left in processing back in the queue.
+	// process exits ends with it. The cleanup loop of the next process counts
+	// that run as a failed attempt and puts the job back in the queue.
 	w.wg.Wait()
 	slog.Info("Thumbnail generation worker stopped")
 }
@@ -327,9 +327,18 @@ func (w *ThumbnailGenerationWorker) processPendingJobs(ctx context.Context) {
 // way round let an orphan slot still reference a completed job and block its
 // deletion.
 func (w *ThumbnailGenerationWorker) performCleanup(ctx context.Context) {
+	// A job's context ends detachedJobTimeout after its run starts, and the
+	// writes that end the run take a few seconds at most (see
+	// thumbnailFinishTimeout). A slot, or a job still in processing, older
+	// than twice the timeout has no run left: the process exited, or the run
+	// could not record its end.
+	staleAfter := 2 * w.detachedJobTimeout
+
 	// Cleanup expired concurrency slots first to free the FK referencing
-	// completed jobs.
-	if err := w.thumbnailService.CleanupExpiredSlots(ctx); err != nil {
+	// completed jobs. These are slots whose run ended without releasing
+	// them and whose job is no longer in processing, for example a process
+	// that exited between taking the slot and claiming the job.
+	if err := w.thumbnailService.CleanupExpiredSlots(ctx, staleAfter); err != nil {
 		slog.ErrorContext(ctx, "Failed to cleanup expired concurrency slots", "error", err)
 	}
 
@@ -338,16 +347,16 @@ func (w *ThumbnailGenerationWorker) performCleanup(ctx context.Context) {
 		slog.ErrorContext(ctx, "Failed to cleanup completed thumbnail jobs", "error", err)
 	}
 
-	// Put back in the queue the jobs a process left in processing when it
-	// exited: Stop does not wait for a batch, and a crash does not either. A
-	// job's context ends detachedJobTimeout after it starts, so a job still in
-	// processing after twice that long has no goroutine left to finish it.
-	reset, err := w.thumbnailService.ResetStaleProcessingJobs(ctx, 2*w.detachedJobTimeout)
+	// Settle the jobs a run left in processing: Stop does not wait for a
+	// batch, a crash does not either, and a run whose outcome write failed
+	// leaves its job there too. Each counts a failed attempt, so a job that
+	// keeps killing its process fails for good, and its slot goes with it.
+	out, err := w.thumbnailService.ResetStaleProcessingJobs(ctx, staleAfter)
 	switch {
 	case err != nil:
 		slog.ErrorContext(ctx, "Failed to reset stale thumbnail jobs", "error", err)
-	case reset > 0:
-		slog.InfoContext(ctx, "Returned thumbnail jobs left in processing to the queue", "count", reset)
+	case out.Requeued > 0 || out.Failed > 0:
+		slog.WarnContext(ctx, "Settled thumbnail jobs left in processing", "requeued", out.Requeued, "failed", out.Failed)
 	}
 }
 
