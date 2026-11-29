@@ -1,7 +1,9 @@
 package postgres_test
 
 import (
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
@@ -11,7 +13,7 @@ import (
 	"go.5x5.cz/inventario/models"
 )
 
-// TestMain does three things for this suite.
+// TestMain does four things for this suite.
 //
 // It lowers the bcrypt cost factor used by models.User.SetPassword. These
 // tests seed users to exercise RLS / recursive-delete / group-purger paths;
@@ -27,11 +29,20 @@ import (
 // lane and nowhere else. skipIfNoPostgreSQL now asks pgtest, which honours
 // that variable when it is set and otherwise starts an embedded server on
 // first use (#1953).
+//
+// It fails the run on a statement with a wildcard select list that the
+// shared pool ran while no test was watching it (see selectListGuard). A
+// statement a test runs fails that test instead.
 func TestMain(m *testing.M) {
 	utcclock.Pin()
 	models.SetBcryptCostForTesting(nil, bcrypt.MinCost)
 
 	code := m.Run()
+	if stray := sharedSelectListGuard.strayReports(); len(stray) > 0 {
+		fmt.Fprintf(os.Stderr, "FAIL: statements with a wildcard select list ran while no test watched the shared pool:\n%s\n",
+			strings.Join(stray, "\n\n"))
+		code = 1
+	}
 	pgtest.Stop()
 	os.Exit(code)
 }

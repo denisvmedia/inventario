@@ -30,18 +30,19 @@ func Register() (cleanup func() error) {
 
 // NewFactorySet builds every PostgreSQL registry on dbx.
 //
-// The registries scan rows that carry columns this binary does not know: the
-// queries select `*`, and during a rolling upgrade the pods of the previous
-// version serve traffic against the schema the new version has migrated. A
-// plain sqlx handle refuses such a row ("missing destination name"), so the
-// registries use an unsafe one, which skips a column the struct does not map.
-// Writes are not affected: every INSERT and UPDATE names its columns, so a
-// column added with a default keeps that default or its current value. A pool
-// that keeps statements prepared fails such a `SELECT *` once per connection
-// after the column appears; ParsePoolConfig builds one that does not.
+// During a rolling upgrade the pods of the previous version serve traffic
+// against the schema the new version has migrated, whose tables may carry
+// columns this binary does not know. The registries' queries name the columns
+// they read (see store.Columns), so such a column reaches no scan. The handle
+// is an unsafe one all the same: a plain sqlx handle refuses a row with a
+// column the struct does not map ("missing destination name"), and the unsafe
+// one skips it. Writes are not affected: every INSERT and UPDATE names its
+// columns, so a column added with a default keeps that default or its current
+// value.
 //
-// A column the struct means to map but names differently is not caught here
-// any more; models.TestPtahFieldNameIsTheDBTag guards that instead.
+// A field whose db tag names no column fails every statement that reads it;
+// models.TestPtahFieldNameIsTheDBTag catches a tag that differs from its
+// column before that.
 func NewFactorySet(dbx *sqlx.DB) *registry.FactorySet {
 	dbx = dbx.Unsafe()
 
