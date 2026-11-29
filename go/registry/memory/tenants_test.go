@@ -99,3 +99,19 @@ func TestTenantRegistry_LetsDomainLessTenantsThrough(t *testing.T) {
 	_, err = reg.Update(ctx, renamed)
 	c.Assert(err, qt.IsNil)
 }
+
+// What Create returns is a copy: changing its domain leaves the stored tenant
+// as it was.
+func TestTenantRegistry_ReturnsCopies(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	reg := memory.NewTenantRegistry()
+
+	created, err := reg.Create(ctx, newMemoryTestTenantWithDomain("Acme", "acme", "acme.example.com"))
+	c.Assert(err, qt.IsNil)
+	*created.Domain = "other.example.com"
+
+	stored, err := reg.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(*stored.Domain, qt.Equals, "acme.example.com")
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -61,23 +62,79 @@ func (r *Registry[T, P]) Create(ctx context.Context, item T) (P, error) {
 }
 
 // copyOut returns a copy of a stored item for a caller, so a change the
-// caller makes does not reach the store. A struct copy is enough for most
-// items, but a struct copy would share with the store a commodity's custom
-// field values, a map of byte slices, and a file's blob metadata, tags and
-// links.
+// caller makes does not reach the store. A struct copy shares the store's
+// slices, maps and pointed-to values, so copyOut also copies those fields
+// for the models callers change most: commodities, files, tenants, users,
+// MFA secrets and groups. A model not listed here gets a struct copy only.
 func copyOut[T any](item *T) *T {
 	cp := *item
 	switch c := any(&cp).(type) {
 	case *models.Commodity:
-		c.CustomFields = c.CustomFields.Clone()
+		copyCommodityFields(c)
 	case *models.FileEntity:
-		if c.File != nil {
-			c.File = new(*c.File)
-		}
+		c.File = clonePtr(c.File)
 		c.Tags = slices.Clone(c.Tags)
 		c.Links = slices.Clone(c.Links)
+	case *models.Tenant:
+		c.Domain = clonePtr(c.Domain)
+		c.Settings = maps.Clone(c.Settings)
+	case *models.User:
+		c.LastLoginAt = clonePtr(c.LastLoginAt)
+		c.DefaultGroupID = clonePtr(c.DefaultGroupID)
+		c.AvatarPath = clonePtr(c.AvatarPath)
+	case *models.UserMFASecret:
+		c.BackupCodesHashed = slices.Clone(c.BackupCodesHashed)
+		c.EnabledAt = clonePtr(c.EnabledAt)
+		c.LastUsedAt = clonePtr(c.LastUsedAt)
+	case *models.BackofficeUserMFASecret:
+		c.BackupCodesHashed = slices.Clone(c.BackupCodesHashed)
+		c.EnabledAt = clonePtr(c.EnabledAt)
+		c.LastUsedAt = clonePtr(c.LastUsedAt)
+	case *models.LocationGroup:
+		c.HiddenSections = slices.Clone(c.HiddenSections)
+		c.CurrencyMigrationID = clonePtr(c.CurrencyMigrationID)
+		c.CurrentUserRole = clonePtr(c.CurrentUserRole)
 	}
 	return &cp
+}
+
+// copyCommodityFields gives c its own copy of every slice, map and
+// pointed-to value it shares with the stored commodity it was copied from.
+func copyCommodityFields(c *models.Commodity) {
+	c.AreaID = clonePtr(c.AreaID)
+	c.SellerID = clonePtr(c.SellerID)
+	c.CoverFileID = clonePtr(c.CoverFileID)
+	c.DeletedBy = clonePtr(c.DeletedBy)
+	c.DeletedFromAreaID = clonePtr(c.DeletedFromAreaID)
+	c.DeletedAt = clonePtr(c.DeletedAt)
+	c.OriginalPrice = clonePtr(c.OriginalPrice)
+	c.ConvertedOriginalPrice = clonePtr(c.ConvertedOriginalPrice)
+	c.CurrentPrice = clonePtr(c.CurrentPrice)
+	c.AcquisitionPrice = clonePtr(c.AcquisitionPrice)
+	c.AcquisitionCurrency = clonePtr(c.AcquisitionCurrency)
+	c.SalePrice = clonePtr(c.SalePrice)
+	c.PurchaseDate = clonePtr(c.PurchaseDate)
+	c.RegisteredDate = clonePtr(c.RegisteredDate)
+	c.LastModifiedDate = clonePtr(c.LastModifiedDate)
+	c.WarrantyExpiresAt = clonePtr(c.WarrantyExpiresAt)
+	c.StatusDate = clonePtr(c.StatusDate)
+	c.AssetNumber = clonePtr(c.AssetNumber)
+	c.ExtraSerialNumbers = slices.Clone(c.ExtraSerialNumbers)
+	c.PartNumbers = slices.Clone(c.PartNumbers)
+	c.Tags = slices.Clone(c.Tags)
+	c.URLs = slices.Clone(c.URLs)
+	for i, u := range c.URLs {
+		c.URLs[i] = clonePtr(u)
+	}
+	c.CustomFields = c.CustomFields.Clone()
+}
+
+// clonePtr returns a pointer to a copy of *p, or nil when p is nil.
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	return new(*p)
 }
 
 func (r *Registry[_, P]) Get(ctx context.Context, id string) (P, error) {
