@@ -215,8 +215,9 @@ func getOrCreatePool(dsn string) (*pgxpool.Pool, error) {
 	}
 
 	// The production parser, so the suite sends statements the way the
-	// application does, and a test that alters a table does not break the
-	// statements later tests run on this pool.
+	// application does and keeps them prepared on these connections. A test
+	// that adds or drops a column breaks none of them, because they name
+	// their columns.
 	config, err := postgres.ParsePoolConfig(dsn)
 	if err != nil {
 		return nil, err
