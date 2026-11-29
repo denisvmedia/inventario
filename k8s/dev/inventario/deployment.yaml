@@ -150,11 +150,20 @@ spec:
               set -eu
               i=1
               while [ "$i" -le 15 ]; do
-                if inventario db migrate up; then
+                status=0
+                inventario db migrate up || status=$?
+                if [ "$status" -eq 0 ]; then
                   echo "Schema migrations completed successfully"
                   exit 0
                 fi
-                echo "Migration attempt $i failed, retrying in 2 seconds..."
+                # 3: a migration is recorded as dirty. 4: the migration
+                # history does not match this release. A retry cannot
+                # change either (inventario db migrate up --help).
+                if [ "$status" -eq 3 ] || [ "$status" -eq 4 ]; then
+                  echo "Schema migrations stopped (exit $status): a retry gets the same answer; see the error above."
+                  exit "$status"
+                fi
+                echo "Migration attempt $i failed (exit $status), retrying in 2 seconds..."
                 i=$((i + 1))
                 sleep 2
               done

@@ -20,11 +20,18 @@ while [ "$i" -le "$ATTEMPTS" ]; do
     echo "Schema migrations completed successfully"
     exit 0
   fi
-  # Exit 3: a previous attempt left a migration half-applied. Retrying cannot
-  # clear that — stop while the real error is still on screen (#2416).
+  # Exit 3: a previous attempt left a migration half-applied. Exit 4: the
+  # database's migration history does not match this release's migrations.
+  # Retrying changes neither, so stop while the real error is still on
+  # screen (#2416, #3127).
   if [ "$status" -eq 3 ]; then
     echo "Schema migrations stopped: a migration is recorded as dirty."
     echo "Reconcile the schema and the revision row before retrying."
+    exit "$status"
+  fi
+  if [ "$status" -eq 4 ]; then
+    echo "Schema migrations stopped: the database's migration history does not match this release."
+    echo "The error above names the migration; see 'inventario db migrate up --help'."
     exit "$status"
   fi
   echo "Attempt $i/$ATTEMPTS failed (exit $status), retrying in ${INTERVAL}s..."

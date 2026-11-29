@@ -229,7 +229,7 @@ rather than assuming.
 
 ### A migration failed and the deploy is stuck
 
-Read the migration log first: the error usually names the statement. Three
+Read the migration log first: the error usually names the statement. Four
 specific cases:
 
 - **A missing PostgreSQL extension.** `pg_trgm` backs the search indexes and
@@ -239,7 +239,16 @@ specific cases:
 - **A migration recorded as dirty.** A previous attempt left the schema
   between two states and the migrator will not retry it on its own. This one
   needs a human to reconcile the schema against the migration file; retrying
-  will not clear it.
+  will not clear it. `inventario db migrate up` exits with status 3, and the
+  deploy stops instead of retrying.
+- **A migration history the release does not match.** The database records
+  migrations the release cannot account for: a newer release migrated it but
+  one of this release's migrations is missing, an applied migration's file
+  changed, or the database and the release disagree on the order. The error
+  names the migration, `inventario db migrate up` exits with status 4, and the
+  deploy stops instead of retrying, because a retry gets the same answer.
+  Deploy the release whose migrations the database records, or restore the
+  backup taken before the upgrade.
 - **File attachments still in the old columns.** v0.2.x kept each file's
   attachment in columns of the `files` table, and v0.3.0 moves them to their
   own table when it starts. v0.4.0 drops those columns, so

@@ -36,7 +36,7 @@ action's behavior and were not logged.
 
 | Consumer | Where | Trigger | Endpoint family | Requests per invocation | Per push |
 | --- | --- | --- | --- | --- | --- |
-| Changed-file detection (`dorny/paths-filter`) | `changes` job of 22 workflows (two of them behind a workflow-level `paths:` filter) | every pull request push | none: a `git fetch` of one commit and a local diff | 0 | 0 (through `GET /repos/{r}/pulls/{n}/files` it was 1 per 100 changed files: 21 for the measured diff) |
+| Changed-file detection (`dorny/paths-filter`) | `changes` job of 23 workflows (two of them behind a workflow-level `paths:` filter) | every pull request push | none: a `git fetch` of one commit and a local diff | 0 | 0 (through `GET /repos/{r}/pulls/{n}/files` it was 1 per 100 changed files: 21 for the measured diff) |
 | PR-close drain | `docker.yml` `cleanup` | pull request closed | `GET .../actions/runs?head_sha=` | 1 per minute until the pull request's cancelled `docker.yml` run has stopped, at most 30 | estimated 1–3 per close (measured when it also waited for every other workflow: 1 on #3050, 16 on #3058) |
 | PR-close reclaim | `docker.yml` `cleanup` | pull request closed | PR commits, owner lookup, package versions, deletes | 2 + 1 per 100 versions published since the PR was opened, plus one page + 1 per deleted version | 129 for the listing alone before it was bounded (12,845 versions, #3058); bounded: about 1 per hour the PR was open, logged on every close |
 | SARIF upload (`github/codeql-action/upload-sarif`) | `docker.yml` `scan-image` | every image build | code scanning upload and processing status | estimated 3–5 | 3–5 |

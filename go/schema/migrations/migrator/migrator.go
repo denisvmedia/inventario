@@ -76,6 +76,14 @@ var ErrLegacyFileLinksNotMoved = errx.NewSentinel("files still have attachments 
 // binary cannot tell what its schema holds.
 var ErrMigrationGap = errx.NewSentinel("the database records newer migrations but not every migration of this binary")
 
+// ErrMigrationHistoryMismatch classifies every MigrateUp refusal of a history
+// this binary's migrations cannot account for: ErrMigrationGap, an applied
+// migration whose file changed, an applied migration older than the binary's
+// newest that has no file here, and a pending migration older than the newest
+// applied one. Like ErrDirtyMigration it is terminal: the history stays the
+// same however often the caller retries, so the answer does too.
+var ErrMigrationHistoryMismatch = errx.NewSentinel("the database's migration history does not match this binary's migrations")
+
 // requiredExtensions are the extensions the migration chain cannot run without.
 // pg_trgm supplies gin_trgm_ops for the trigram indexes on commodities, files and tags.
 var requiredExtensions = []string{"pg_trgm"}
@@ -237,6 +245,9 @@ func (m *Migrator) migrateUpLocked(ctx context.Context, conn *dbschema.DatabaseC
 				errors.Join(ErrDirtyMigration, err),
 			)
 		}
+		if refusesHistory(err) {
+			return errxtrace.Wrap("failed to run migrations", err, ErrMigrationHistoryMismatch)
+		}
 		return errxtrace.Wrap("failed to run migrations", err)
 	}
 
@@ -324,6 +335,7 @@ func (m *Migrator) newerMigrationsApplied(ctx context.Context, embedded []*migra
 				"schema_migrations with the schema by hand",
 				migration.Version, joinVersions(newer)),
 			ErrMigrationGap,
+			ErrMigrationHistoryMismatch,
 		)
 	}
 	return newer, nil
@@ -386,8 +398,12 @@ func (m *Migrator) acceptNewerSchema(ctx context.Context, conn *dbschema.Databas
 
 	shared := migrator.NewMigrator(conn, migrator.NewRegisteredMigrationProvider(embedded...))
 	if _, err := shared.VerifyAppliedChecksums(ctx); err != nil {
-		return errxtrace.Wrap("a newer release migrated this database, and a migration this binary shares with it "+
-			"does not match this binary's file", err)
+		const msg = "a newer release migrated this database, and a migration this binary shares with it " +
+			"does not match this binary's file"
+		if refusesHistory(err) {
+			return errxtrace.Wrap(msg, err, ErrMigrationHistoryMismatch)
+		}
+		return errxtrace.Wrap(msg, err)
 	}
 
 	m.logger.WarnContext(ctx, "schema_migrations records migrations newer than the binary's embedded migrations: "+
@@ -397,6 +413,21 @@ func (m *Migrator) acceptNewerSchema(ctx context.Context, conn *dbschema.Databas
 		"embedded_max_version", embedded[len(embedded)-1].Version,
 	)
 	return nil
+}
+
+// refusesHistory reports whether err is Ptah's refusal of the recorded history:
+// an applied migration with no file, an applied migration whose file changed,
+// or a pending migration older than the newest applied one. A failure to read
+// the history, or to reach the database, is none of these.
+func refusesHistory(err error) bool {
+	if _, ok := errors.AsType[*migrator.MissingMigrationError](err); ok {
+		return true
+	}
+	if _, ok := errors.AsType[*migrator.ChecksumMismatchError](err); ok {
+		return true
+	}
+	_, ok := errors.AsType[*migrator.OutOfOrderError](err)
+	return ok
 }
 
 // joinVersions lists migration versions for a message.
