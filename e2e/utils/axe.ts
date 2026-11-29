@@ -115,7 +115,11 @@ export async function axeAudit(page: Page, options: AxeAuditOptions = {}): Promi
   // waitForAnimations comment for the webkit dropdown background.
   await waitForAnimations(page);
 
-  let builder = new AxeBuilder({ page });
+  // The commit badge is a build stamp, not content: aria-hidden, without
+  // pointer events, and deliberately faint. It shows only in builds that
+  // carry a commit (CI's, and the e2e dev stack's), and axe measures it
+  // wherever the page is short enough to leave it over plain background.
+  let builder = new AxeBuilder({ page }).exclude('[data-testid="commit-badge"]');
   if (options.include) {
     builder = Array.isArray(options.include)
       ? options.include.reduce((b, sel) => b.include(sel), builder)

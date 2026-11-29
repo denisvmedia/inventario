@@ -142,12 +142,17 @@ interface FileRow {
   links?: Array<{ entity_type: string; entity_id: string }>;
 }
 
+/** Deletes something the setup created. */
+type Undo = () => Promise<unknown>;
+
 /**
  * Finds the ids in the seeded default group of the tenant admin, and creates
  * the two things the seed does not have: a batch intake session (scanned by
- * the mock AI provider) and a pending invite.
+ * the mock AI provider) and a pending invite. Each thing it creates adds its
+ * deletion to `undo` at once, so a setup that fails halfway still leaves
+ * nothing behind.
  */
-async function discoverWorld(api: APIRequestContext): Promise<{ world: World; cleanup: () => Promise<void> }> {
+async function discoverWorld(api: APIRequestContext, undo: Undo[]): Promise<World> {
   const me = await json<{ id: string; default_group_id: string }>(api, '/api/v1/auth/me');
   const groups = await json<{ data: Array<{ id: string; attributes: { slug: string } }> }>(
     api,
@@ -196,6 +201,7 @@ async function discoverWorld(api: APIRequestContext): Promise<{ world: World; cl
     expect(upload.status(), `upload → ${await upload.text()}`).toBe(201);
     uploadedFileId = ((await upload.json()) as { id: string }).id;
   }).toPass({ timeout: 30_000 });
+  undo.push(() => api.delete(`${base}/files/${uploadedFileId}`));
   const session = await api.post(`${base}/intake/sessions`, {
     headers: { 'Content-Type': 'application/vnd.api+json' },
     data: {
@@ -210,6 +216,7 @@ async function discoverWorld(api: APIRequestContext): Promise<{ world: World; cl
   });
   expect(session.status(), `intake session → ${await session.text()}`).toBe(201);
   const intakeId = ((await session.json()) as { data: { id: string } }).data.id;
+  undo.push(() => api.delete(`${base}/intake/sessions/${intakeId}`));
   await expect
     .poll(
       async () =>
@@ -228,8 +235,9 @@ async function discoverWorld(api: APIRequestContext): Promise<{ world: World; cl
   });
   expect(invite.status(), `invite → ${await invite.text()}`).toBe(201);
   const inviteBody = (await invite.json()) as { data: { id: string; attributes: { token: string } } };
+  undo.push(() => api.delete(`/api/v1/groups/${group.id}/invites/${inviteBody.data.id}`));
 
-  const world: World = {
+  return {
     slug,
     groupId: group.id,
     userId: me.id,
@@ -241,12 +249,6 @@ async function discoverWorld(api: APIRequestContext): Promise<{ world: World; cl
     intakeId,
     inviteToken: inviteBody.data.attributes.token,
   };
-  const cleanup = async () => {
-    await api.delete(`/api/v1/groups/${group.id}/invites/${inviteBody.data.id}`).catch(() => {});
-    await api.delete(`${base}/intake/sessions/${intakeId}`).catch(() => {});
-    await api.delete(`${base}/files/${uploadedFileId}`).catch(() => {});
-  };
-  return { world, cleanup };
 }
 
 // --- Fixtures ---------------------------------------------------------------
@@ -309,10 +311,14 @@ const test = base.extend<TestFixtures, WorkerFixtures>({
           'X-CSRF-Token': tenant.sessionStorage.inventario_csrf_token ?? '',
         },
       });
-      const { world, cleanup } = await discoverWorld(api);
-      await use(world);
-      await cleanup();
-      await api.dispose();
+      const undo: Undo[] = [];
+      try {
+        await use(await discoverWorld(api, undo));
+      } finally {
+        // Newest first: the session refers to the uploaded file.
+        for (const step of undo.reverse()) await step().catch(() => {});
+        await api.dispose();
+      }
     },
     { scope: 'worker' },
   ],
@@ -839,9 +845,20 @@ function routerPatterns(source: string): Set<string> {
     if (end < 0 || end >= code.length) {
       throw new Error(`router.tsx: cannot find the end of the <Route> tag at offset ${m.index}`);
     }
-    const attributes = removeBraces(code.slice(m.index, end + 1));
+    const tagText = code
+      .slice(m.index, end + 1)
+      // path={"/x"}, path={'/x'} and path={`/x`} read as path="/x".
+      .replace(/=\{\s*(?:"([^"]*)"|'([^']*)'|`([^`$]*)`)\s*\}/g, (_, a, b, c) => `="${a ?? b ?? c}"`);
+    const attributes = removeBraces(tagText);
     const selfClosing = code[end - 1] === '/';
     const path = /\spath="([^"]*)"/.exec(attributes)?.[1];
+    // Any other path, such as a variable, cannot be read here; failing keeps
+    // such a route from slipping past the check unaudited.
+    if (path === undefined && /\spath=/.test(attributes)) {
+      throw new Error(
+        `router.tsx: cannot read the path of ${tagText.slice(0, 100)}; write the path as a string literal`,
+      );
+    }
     const parent = open.at(-1) ?? '';
     let resolved = parent;
     if (path !== undefined) {

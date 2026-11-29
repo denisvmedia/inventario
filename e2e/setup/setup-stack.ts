@@ -1,4 +1,4 @@
-import { spawn, ChildProcess } from "child_process";
+import { spawn, spawnSync, ChildProcess } from "child_process";
 import axios from "axios";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
@@ -18,6 +18,13 @@ const __dirname = dirname(__filename);
 const projectRoot = resolve(__dirname, "../..");
 const frontendRoot = resolve(projectRoot, "frontend");
 const backendRoot = resolve(projectRoot, "go");
+
+// The short hash of the checked-out commit, or undefined outside a git checkout.
+function checkoutCommit(): string | undefined {
+  const git = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: projectRoot, encoding: "utf8" });
+  const commit = git.status === 0 ? git.stdout.trim() : "";
+  return /^[0-9a-f]{7,40}$/.test(commit) ? commit : undefined;
+}
 
 /**
  * Start the backend server
@@ -157,10 +164,19 @@ export async function startBackend(): Promise<void> {
   // (the default) see no behaviour change.
   const oauthStubEnv = await maybeStartOAuthStub();
 
-  console.log("Executing: go run -tags with_frontend ./cmd/inventario/... run");
+  // CI builds the image with the commit stamped in (the COMMIT build arg),
+  // and the shell then shows the commit badge. Stamp the checkout's commit
+  // into this binary too, so a local run renders the pages CI renders.
+  const goArgs = ["run", "-tags", "with_frontend"];
+  const commit = checkoutCommit();
+  if (commit) {
+    goArgs.push("-ldflags", `-X go.5x5.cz/inventario/internal/version.Commit=${commit}`);
+  }
+  goArgs.push("./cmd/inventario/...", "run");
+  console.log(`Executing: go ${goArgs.join(" ")}`);
   backendProcess = spawn(
     "go",
-    ["run", "-tags", "with_frontend", "./cmd/inventario/...", "run"],
+    goArgs,
     {
       cwd: backendRoot,
       stdio: ["ignore", "pipe", "pipe"],
@@ -380,6 +396,9 @@ export async function startFrontend(): Promise<void> {
     cwd: frontendRoot,
     stdio: "pipe",
     shell: true,
+    // No query devtools: their corner button is not in the production build
+    // CI tests, and it covers the commit badge and anything else down there.
+    env: { ...process.env, VITE_QUERY_DEVTOOLS: "off" },
   });
 
   // Handle process output

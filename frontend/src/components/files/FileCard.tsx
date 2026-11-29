@@ -188,10 +188,11 @@ export function FileCard({
         className="flex flex-1 cursor-pointer flex-col text-left focus-visible:outline-none"
       >
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+          {/* The thumbnail is decorative: the title below names the button. */}
           {renderImage ? (
             <FadeInImage
               src={thumbUrl ?? signedUrl?.url}
-              alt={title}
+              alt=""
               loading="lazy"
               className="size-full object-cover"
             />

@@ -29,7 +29,7 @@ function file(overrides: Partial<FileEntity> = {}): FileEntity & { id: string } 
 
 describe("<FileCard />", () => {
   it("renders the title and an image thumbnail when MIME is image/* and a signed URL is supplied", () => {
-    render(
+    const { container } = render(
       <FileCard
         file={file()}
         signedUrl={{ url: "https://cdn.example/file.jpg" }}
@@ -39,12 +39,17 @@ describe("<FileCard />", () => {
       />
     )
     expect(screen.getByText("My file")).toBeInTheDocument()
-    const img = screen.getByRole("img") as HTMLImageElement
+    // The thumbnail is decorative: the title names the open button, once.
+    const img = container.querySelector("img") as HTMLImageElement
     expect(img.src).toBe("https://cdn.example/file.jpg")
+    expect(img).toHaveAttribute("alt", "")
+    expect(screen.getByTestId("file-card-open-f1")).toHaveAccessibleName(
+      /^(?!.*My file.*My file).*My file/
+    )
   })
 
   it("falls back to a category icon when there is no signed URL", () => {
-    render(
+    const { container } = render(
       <FileCard
         file={file({ category: "documents", mime_type: "application/pdf" })}
         selected={false}
@@ -52,7 +57,7 @@ describe("<FileCard />", () => {
         onOpen={vi.fn()}
       />
     )
-    expect(screen.queryByRole("img")).not.toBeInTheDocument()
+    expect(container.querySelector("img")).toBeNull()
   })
 
   it("renders the title fallback when title is empty (uses path)", () => {
