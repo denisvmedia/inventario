@@ -187,7 +187,12 @@ export function FileCard({
         data-testid={`file-card-open-${file.id}`}
         className="flex flex-1 cursor-pointer flex-col text-left focus-visible:outline-none"
       >
-        <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+        {/* bg-muted shows only while a thumbnail loads; a file without one
+            draws its tint over the card, as the mock does, so the category
+            badge on top stays readable (#3108). */}
+        <div
+          className={cn("relative aspect-[4/3] w-full overflow-hidden", renderImage && "bg-muted")}
+        >
           {/* The thumbnail is decorative: the title below names the button. */}
           {renderImage ? (
             <FadeInImage

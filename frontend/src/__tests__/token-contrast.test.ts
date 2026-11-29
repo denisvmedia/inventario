@@ -1,0 +1,267 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join, relative } from "node:path"
+
+import { describe, expect, it } from "vitest"
+
+import { ROLE_BADGE_CLASS } from "@/components/RoleBadge"
+import { WARRANTY_STATUS_CONFIG } from "@/components/warranty/config"
+import { FILE_CATEGORY_TILES, FILE_TAG_PILLS, getFileVisualMeta } from "@/features/files/constants"
+import { TAG_COLORS } from "@/features/tags/api"
+import {
+  bgLayer,
+  contrast,
+  inGamut,
+  MODES,
+  oklab,
+  over,
+  srgb,
+  surface,
+  textToken,
+  token,
+  type Layer,
+  type Mode,
+} from "@/test/color-contrast"
+
+/*
+  Text contrast of the theme tokens (#3106 to #3110).
+
+  Each case draws a text token on the surfaces it sits on in the app and
+  asks for the 4.5:1 that accessibility.md asks for text, in light and dark
+  mode: the status colors on the page and on their tint, the tag chips on
+  theirs, destructive red on its tint, and the file category and role
+  colors, which take the `chart-*-foreground` text shade over a chart tint.
+  The classes come from the config maps the components read, so a map that
+  starts drawing a chart color as text fails here. The math is in
+  src/test/color-contrast.ts.
+*/
+
+const MIN = 4.5
+
+type Case = { text: string; alpha?: number; on: readonly Layer[] }
+
+const PAGE: readonly Layer[][] = [[["card", 1]], [["background", 1]], [["popover", 1]]]
+
+function onTint(tint: Layer, alphas?: number[]): Layer[][] {
+  const layers: Layer[] = alphas ? alphas.map((a) => [tint[0], a] as const) : [tint]
+  return layers.flatMap((l) => [
+    [["card", 1], l],
+    [["background", 1], l],
+  ])
+}
+
+function label(on: readonly Layer[]): string {
+  return on.map(([n, a]) => (a === 1 ? n : `${n}/${Math.round(a * 100)}`)).join(" > ")
+}
+
+function measure(mode: Mode, { text, alpha = 1, on }: Case): number {
+  const behind = surface(mode, on)
+  const color = token(mode, text)
+  return contrast(over(srgb(color), alpha * color.alpha, behind), behind)
+}
+
+function split(classes: string): { text: string; bg?: Layer } {
+  const list = classes.split(/\s+/)
+  const text = list.find((c) => c.startsWith("text-"))
+  const bg = list.find((c) => c.startsWith("bg-"))
+  if (!text) throw new Error(`no text-* class in "${classes}"`)
+  return { text: textToken(text), bg: bg ? bgLayer(bg) : undefined }
+}
+
+function expectAll(mode: Mode, cases: Case[]) {
+  for (const c of cases) {
+    expect(measure(mode, c), `${c.text} on ${label(c.on)}`).toBeGreaterThanOrEqual(MIN)
+  }
+}
+
+describe.each(MODES)("%s mode", (mode) => {
+  // #3106: warranty, export, file and admin badges, the dashboard and
+  // warranty stats.
+  it.each(Object.entries(WARRANTY_STATUS_CONFIG))("status %s reaches 4.5:1", (_, visual) => {
+    const text = textToken(visual.text)
+    const tint = bgLayer(visual.bg)
+    expect(tint[0]).toBe(text)
+    expectAll(
+      mode,
+      [...PAGE, ...onTint(tint)].map((on) => ({ text, on }))
+    )
+  })
+
+  // The file chips of the Add item dialog draw an image on a /15 tint.
+  it("status-active reaches 4.5:1 on its /15 tint", () => {
+    expectAll(
+      mode,
+      onTint(["status-active", 0.15]).map((on) => ({ text: "status-active", on }))
+    )
+  })
+
+  // #3107: TagBadge draws the label on a /10 tint, TagPill on a /15 one.
+  it.each(TAG_COLORS)("tag %s reaches 4.5:1 on its tint", (color) => {
+    const text = `tag-${color}`
+    expectAll(
+      mode,
+      onTint([text, 1], [0.1, 0.15]).map((on) => ({ text, on }))
+    )
+  })
+
+  // #3109: error text, the danger zone (/5), failed and destructive chips
+  // (/10), a focused destructive menu item (/10), and the description of
+  // a destructive Alert, which is destructive at 90%.
+  it("destructive reaches 4.5:1 on the page and on its tint", () => {
+    const tints = onTint(["destructive", 1], [0.05, 0.1])
+    expectAll(mode, [
+      ...[
+        ...PAGE,
+        ...tints,
+        [
+          ["popover", 1],
+          ["destructive", 0.1],
+        ] as const,
+      ].map((on) => ({
+        text: "destructive",
+        on,
+      })),
+      ...PAGE.map((on) => ({ text: "destructive", alpha: 0.9, on })),
+    ])
+  })
+
+  // #3108: the category chip on the file list, the selected category tile
+  // and the category badge of a file card. The badge sits on the card's
+  // fallback tile when the file has no thumbnail; that tile takes the tint
+  // getFileVisualMeta gives the file.
+  const FILES = [
+    { category: "images", mime_type: "image/heic" },
+    { category: "documents", mime_type: "application/pdf" },
+    { category: "documents", mime_type: "text/plain" },
+    { category: "documents", mime_type: "application/pdf", tags: ["invoice"] },
+    { category: "documents", mime_type: "application/pdf", tags: ["manual"] },
+    { category: "other", mime_type: "application/zip" },
+    { category: "other", mime_type: "application/octet-stream" },
+  ] as const
+  it.each(FILE_CATEGORY_TILES.map((tile) => [tile.key, tile] as const))(
+    "file category %s reaches 4.5:1 on its chip and on a file card",
+    (key, tile) => {
+      const text = textToken(tile.activeColor)
+      const chip = bgLayer(tile.activeBg)
+      const badges = FILES.filter((f) => key === "all" || f.category === key).map((file) => {
+        const meta = getFileVisualMeta({ ...file, tags: [...("tags" in file ? file.tags : [])] })
+        return [["card", 1], bgLayer(meta.bgClass), chip] as Layer[]
+      })
+      expectAll(
+        mode,
+        [...onTint(chip), ...badges].map((on) => ({ text, on }))
+      )
+    }
+  )
+
+  // The leading icon of a file row and the icon on a file card's fallback
+  // tile. An icon needs 3:1; they share the text colors, so 4.5:1 holds.
+  it.each(FILES.map((f) => [`${f.category} ${f.mime_type}`, f] as const))(
+    "file icon for %s reaches 4.5:1 on its tile",
+    (_, file) => {
+      const meta = getFileVisualMeta({ ...file, tags: [...("tags" in file ? file.tags : [])] })
+      expectAll(mode, [
+        { text: textToken(meta.colorClass), on: [["card", 1], bgLayer(meta.bgClass)] },
+      ])
+    }
+  )
+
+  // The `#tag` labels next to a file's title, on a card or a list row.
+  it.each(FILE_TAG_PILLS.map((p) => [p.id, p] as const))("file tag %s reaches 4.5:1", (_, p) => {
+    expectAll(
+      mode,
+      PAGE.map((on) => ({ text: textToken(p.colorClass), on }))
+    )
+  })
+
+  it.each(Object.entries(ROLE_BADGE_CLASS))("role badge %s reaches 4.5:1", (_, classes) => {
+    const { text, bg } = split(classes)
+    const on = bg ? onTint(bg) : PAGE
+    expectAll(
+      mode,
+      on.map((layers) => ({ text, on: layers }))
+    )
+  })
+
+  // #3110: the location address and the seller note, muted text without a
+  // fade.
+  it("muted-foreground reaches 4.5:1 on the page and on muted", () => {
+    expectAll(mode, [
+      ...PAGE.map((on) => ({ text: "muted-foreground", on })),
+      { text: "muted-foreground", on: [["muted", 1]] },
+    ])
+  })
+
+  // #3110: the Generated and Total Items labels of the insurance report
+  // header, primary-foreground at 70% on primary.
+  it("report header labels reach 4.5:1", () => {
+    expectAll(mode, [{ text: "primary-foreground", alpha: 0.7, on: [["primary", 1]] }])
+  })
+
+  // 0.08 is four times the OKLab distance that CSS Color 4 gamut mapping
+  // treats as just noticeable (0.02).
+  it("no two status colors look alike", () => {
+    const statuses = Object.values(WARRANTY_STATUS_CONFIG).map((v) => textToken(v.text))
+    for (const [i, a] of statuses.entries()) {
+      for (const b of statuses.slice(i + 1)) {
+        const [pa, pb] = [oklab(token(mode, a)), oklab(token(mode, b))]
+        const distance = Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2])
+        expect(distance, `${a} and ${b}`).toBeGreaterThanOrEqual(0.08)
+      }
+    }
+  })
+})
+
+// The values tuned for contrast lie inside sRGB, so that the measured color
+// is the one every display shows. The mock's values that pass as they are
+// stay untouched, some of them outside sRGB.
+const TUNED: Record<Mode, string[]> = {
+  light: [
+    "status-active",
+    "status-expiring",
+    "status-expired",
+    "status-none",
+    ...TAG_COLORS.filter((c) => c !== "muted").map((c) => `tag-${c}`),
+    "destructive",
+    "chart-1-foreground",
+    "chart-2-foreground",
+    "chart-3-foreground",
+    "chart-4-foreground",
+  ],
+  dark: [
+    "status-active",
+    "status-expired",
+    "status-none",
+    "chart-1-foreground",
+    "chart-2-foreground",
+    "chart-3-foreground",
+    "chart-4-foreground",
+  ],
+}
+
+describe("tuned token values", () => {
+  it.each(MODES.flatMap((mode) => TUNED[mode].map((name) => [mode, name] as const)))(
+    "%s mode: --%s lies inside sRGB",
+    (mode, name) => {
+      expect(inGamut(token(mode, name))).toBe(true)
+    }
+  )
+})
+
+// A chart color is a fill. Drawn as text it reaches 1.9:1 to 2.9:1 in light
+// mode, so text and icons take its `-foreground` shade.
+describe("chart colors as text", () => {
+  const src = join(__dirname, "..")
+  const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
+    (f) => /\.(ts|tsx)$/.test(f) && !/(^|\/)(__tests__|test)\//.test(f) && !/\.test\.tsx?$/.test(f)
+  )
+
+  it("no component draws text in a chart fill color", () => {
+    const offenders = files.flatMap((f) => {
+      const code = readFileSync(join(src, f), "utf8")
+      return [...code.matchAll(/\btext-chart-[1-5](?![\w-])/g)].map(
+        (m) => `${relative(src, join(src, f))}: ${m[0]}`
+      )
+    })
+    expect(offenders).toEqual([])
+  })
+})

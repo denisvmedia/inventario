@@ -59,13 +59,13 @@ export const FILE_CATEGORY_TILES: CategoryTile[] = [
   {
     key: "documents",
     icon: FileText,
-    activeColor: "text-chart-3",
+    activeColor: "text-chart-3-foreground",
     activeBg: "bg-chart-3/10",
   },
   {
     key: "other",
     icon: FileIcon,
-    activeColor: "text-chart-4",
+    activeColor: "text-chart-4-foreground",
     activeBg: "bg-chart-4/10",
   },
 ]
@@ -83,16 +83,17 @@ export interface FileTagPill {
   id: "invoice" | "warranty" | "manual" | "photo" | "certificate" | "backup"
   // Tailwind text utility for the pill label and the inline tag chip
   // rendered next to a file's title in the list/grid views. Mirrors
-  // the mock's `FILE_TAGS[].color`.
+  // the mock's `FILE_TAGS[].color`, with the `-foreground` text shade
+  // of a chart color (#3108).
   colorClass: string
 }
 
 export const FILE_TAG_PILLS: FileTagPill[] = [
-  { id: "invoice", colorClass: "text-chart-1" },
+  { id: "invoice", colorClass: "text-chart-1-foreground" },
   { id: "warranty", colorClass: "text-status-active" },
-  { id: "manual", colorClass: "text-chart-3" },
+  { id: "manual", colorClass: "text-chart-3-foreground" },
   { id: "photo", colorClass: "text-status-expiring" },
-  { id: "certificate", colorClass: "text-chart-2" },
+  { id: "certificate", colorClass: "text-chart-2-foreground" },
   { id: "backup", colorClass: "text-muted-foreground" },
 ]
 
@@ -125,8 +126,10 @@ export function categoryFromMime(mime: string | undefined): FileCategory {
 // archive) and a per-category fallback for everything else.
 //
 // Tokens-only, per the design language: `text-status-active`,
-// `text-status-expired`, `text-chart-*`, `text-muted-foreground` paired
-// with `bg-*/10` (or `bg-muted` for the neutral fallback).
+// `text-status-expired`, `text-chart-*-foreground`, `text-muted-foreground`
+// paired with `bg-*/10` (or `bg-muted` for the neutral fallback). A chart
+// hue takes its `-foreground` text shade over the chart color's tint; the
+// chart color itself is too light for text (#3108).
 export interface FileVisualMeta {
   icon: LucideIcon
   colorClass: string
@@ -157,7 +160,7 @@ export function getFileVisualMeta(
   if (tags.includes("invoice")) {
     return {
       icon: Receipt,
-      colorClass: "text-chart-1",
+      colorClass: "text-chart-1-foreground",
       bgClass: "bg-chart-1/10",
       group: "invoice",
     }
@@ -170,7 +173,7 @@ export function getFileVisualMeta(
   if (tags.includes("manual")) {
     return {
       icon: BookOpen,
-      colorClass: "text-chart-2",
+      colorClass: "text-chart-2-foreground",
       bgClass: "bg-chart-2/10",
       group: "manual",
     }
@@ -186,7 +189,7 @@ export function getFileVisualMeta(
   if (mime.includes("zip") || mime.includes("archive")) {
     return {
       icon: FileArchive,
-      colorClass: "text-chart-4",
+      colorClass: "text-chart-4-foreground",
       bgClass: "bg-chart-4/10",
       group: "archive",
     }
@@ -202,7 +205,7 @@ export function getFileVisualMeta(
     case "documents":
       return {
         icon: FileText,
-        colorClass: "text-chart-3",
+        colorClass: "text-chart-3-foreground",
         bgClass: "bg-chart-3/10",
         group: "document",
       }

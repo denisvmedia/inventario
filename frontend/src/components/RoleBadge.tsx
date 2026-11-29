@@ -20,7 +20,7 @@ export const ROLE_ICON: Record<GroupRole, ElementType> = {
 // color and owner the amber accent.
 export const ROLE_BADGE_CLASS: Record<GroupRole, string> = {
   viewer: "bg-muted text-muted-foreground border-0",
-  user: "bg-chart-3/10 text-chart-3 border-0",
+  user: "bg-chart-3/10 text-chart-3-foreground border-0",
   admin: "bg-primary/10 text-primary border-0",
   owner: "bg-accent text-accent-foreground border-0",
 }

@@ -69,7 +69,7 @@ export function SellerRow({ seller, href, onEdit, onDelete, className }: SellerR
           {details.join(" · ")}
         </p>
         {seller.note ? (
-          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground/80">{seller.note}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{seller.note}</p>
         ) : null}
       </div>
 

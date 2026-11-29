@@ -383,7 +383,7 @@ export function LocationDetailPage({ initialMode }: LocationDetailPageProps = {}
                   </p>
                 ) : null}
                 {location.data.address ? (
-                  <p className="mt-1 text-sm text-muted-foreground/80">{location.data.address}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{location.data.address}</p>
                 ) : null}
               </div>
               <div className="flex items-center gap-2 shrink-0">

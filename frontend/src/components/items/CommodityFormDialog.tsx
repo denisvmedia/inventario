@@ -2983,7 +2983,7 @@ function ExtrasStep(props: any) {
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/20 p-3">
         <div className="flex items-center gap-2">
           <div className="flex size-6 items-center justify-center rounded-md bg-chart-1/15">
-            <TagIcon aria-hidden="true" className="size-3.5 text-chart-1" />
+            <TagIcon aria-hidden="true" className="size-3.5 text-chart-1-foreground" />
           </div>
           <Label htmlFor="commodity-tags-input" className="text-sm font-medium">
             {t("commodities:fields.tags")}
@@ -3366,7 +3366,7 @@ function PendingFileRow({
     category === "images"
       ? "bg-status-active/15 text-status-active"
       : category === "documents"
-        ? "bg-chart-3/15 text-chart-3"
+        ? "bg-chart-3/15 text-chart-3-foreground"
         : "bg-muted text-muted-foreground"
   const CategoryIcon =
     category === "images" ? ImageIcon : category === "documents" ? BookOpen : FileIcon
