@@ -50,9 +50,11 @@ var ErrMissingExtension = errx.NewSentinel("required PostgreSQL extension is not
 // ErrDirtyMigration is returned by MigrateUp when a previous attempt left a
 // migration recorded as dirty and Ptah will not retry it automatically
 // (#2416). It is a terminal condition: the caller's retry loop must stop and
-// an operator has to reconcile the schema by hand. A failure whose
-// transaction demonstrably rolled back never reaches here — MigrateUp asks
-// Ptah to discard that revision so the next attempt re-runs the migration.
+// an operator has to fix the cause, then clear or reconcile the revision row by
+// hand. A migration with a statement that failed inside its transaction on a
+// transient conflict, a deadlock, a serialization failure or a lock timeout,
+// never reaches here: MigrateUp removes its revision row when the failure
+// happens, so the next attempt runs it again (#3139).
 var ErrDirtyMigration = errx.NewSentinel("migration is recorded as dirty and cannot be retried automatically")
 
 // ErrDuplicateTenantDomains is returned by MigrateUp when two or more tenants
@@ -218,37 +220,8 @@ func (m *Migrator) migrateUpLocked(ctx context.Context, conn *dbschema.DatabaseC
 	// what the real run refuses (a dirty migration, a gap, a changed or
 	// unknown migration) and logs the statements it would run instead of
 	// running them.
-	//
-	// DiscardRolledBackFailure (#2416) is what makes a retry loop mean
-	// something. Ptah records a revision row before it runs a migration's
-	// body and marks it dirty when the body fails; a later attempt then
-	// refuses to run at all ("migration N is dirty"). For a fault that
-	// aborted the transaction — a deadlock against a concurrent
-	// `ALTER TABLE` is the one we hit — the schema is untouched and that
-	// row is simply wrong, so every subsequent attempt failed on the
-	// bookkeeping rather than re-trying the work. The option drops the row
-	// only when Ptah observed the rollback succeed AND the row shows zero
-	// applied statements, so it cannot paper over a half-applied
-	// migration; those still stop the deploy for a human.
-	err = ptahMigrator.MigrateUpWithOptions(ctx, migrator.MigrateUpOptions{
-		DiscardRolledBackFailure: true,
-	})
-	if err != nil {
-		if migrator.IsDirtyMigration(err) {
-			// Retrying is pointless from here: the previous attempt left the
-			// schema in a state Ptah cannot reason about (a non-transactional
-			// body, or a rollback it could not confirm). Say so, so the
-			// caller stops burning its retry budget on a decided outcome.
-			return errxtrace.Wrap(
-				"a previous attempt left this migration half-applied; "+
-					"reconcile the schema and the revision row by hand — retrying will not clear it",
-				errors.Join(ErrDirtyMigration, err),
-			)
-		}
-		if refusesHistory(err) {
-			return errxtrace.Wrap("failed to run migrations", err, ErrMigrationHistoryMismatch)
-		}
-		return errxtrace.Wrap("failed to run migrations", err)
+	if err := ptahMigrator.MigrateUp(ctx); err != nil {
+		return m.migrateUpFailure(ctx, conn, ptahMigrator, args, err)
 	}
 
 	if args.DryRun {
@@ -268,6 +241,52 @@ func (m *Migrator) migrateUpLocked(ctx context.Context, conn *dbschema.DatabaseC
 
 	m.logger.InfoContext(ctx, "Migrations completed successfully")
 	return nil
+}
+
+// migrateUpFailure classifies the error of Ptah's apply for the caller's retry
+// loop, which retries a failure and stops on a refusal a retry cannot change.
+//
+// A migration with a statement that failed inside its transaction on a
+// transient conflict, a deadlock, a serialization failure or a lock timeout,
+// has its revision row removed first, so the retry applies it again (#3139); see
+// discardRolledBackFailure and transientSQLStates. Any other failed migration
+// keeps its dirty row, and the retry stops on it with ErrDirtyMigration.
+func (m *Migrator) migrateUpFailure(
+	ctx context.Context,
+	conn *dbschema.DatabaseConnection,
+	ptahMigrator *migrator.Migrator,
+	args Args,
+	err error,
+) error {
+	if migrator.IsDirtyMigration(err) {
+		// Retrying is pointless from here: a previous attempt left the
+		// migration's row unfinished. Either nobody can tell how much of it
+		// applied (a body that ran without a transaction, a failed commit, a
+		// killed process), or its transaction rolled back on an error the
+		// retry would repeat, such as duplicate rows under a new unique index.
+		// Say so, so the caller stops burning its retry budget on a decided
+		// outcome.
+		return errxtrace.Wrap(
+			"a previous attempt failed in this migration and left its revision row; "+
+				"fix the cause, then clear or reconcile the row by hand — retrying will not clear it",
+			errors.Join(ErrDirtyMigration, err),
+		)
+	}
+	if refusesHistory(err) {
+		return errxtrace.Wrap("failed to run migrations", err, ErrMigrationHistoryMismatch)
+	}
+	if args.DryRun {
+		return errxtrace.Wrap("failed to run migrations", err)
+	}
+	discarded, discardErr := m.discardRolledBackFailure(ctx, conn, ptahMigrator, err)
+	if discardErr != nil {
+		return errxtrace.Wrap("failed to run migrations", errors.Join(err, discardErr))
+	}
+	if discarded {
+		return errxtrace.Wrap("failed to run migrations; the migration's transaction rolled back "+
+			"and its revision row was removed, so a retry applies it again", err)
+	}
+	return errxtrace.Wrap("failed to run migrations", err)
 }
 
 // newerMigrationsApplied returns the migrations the database records as

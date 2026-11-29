@@ -236,11 +236,16 @@ specific cases:
   is created by `inventario db bootstrap`, not by the migration chain. Skipping
   bootstrap, or running it as a role without the rights, leaves the chain to
   fail on it. The migrator checks up front and names the extension.
-- **A migration recorded as dirty.** A previous attempt left the schema
-  between two states and the migrator will not retry it on its own. This one
-  needs a human to reconcile the schema against the migration file; retrying
-  will not clear it. `inventario db migrate up` exits with status 3, and the
-  deploy stops instead of retrying.
+- **A migration recorded as dirty.** A previous attempt failed in a
+  migration, and the migrator will not retry it on its own: the same error
+  would come back, or the schema may be between two states. This one needs a
+  human to fix the cause and reconcile the schema against the migration file;
+  retrying will not clear it. `inventario db migrate up` exits with status 3,
+  and the deploy stops instead of retrying. A migration that fails on a
+  conflict with another session (a deadlock, a serialization failure, or a
+  lock it waited for too long) is not left dirty: its transaction rolls back,
+  the migrator forgets the attempt, and the deploy's next try runs the
+  migration again.
 - **A migration history the release does not match.** The database records
   migrations the release cannot account for: a newer release migrated it but
   one of this release's migrations is missing, an applied migration's file

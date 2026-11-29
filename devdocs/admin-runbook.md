@@ -250,11 +250,26 @@ features follows the procedure every release does:
   you go back to ran, needs the backup taken before the first upgrade you
   are reversing restored first. `PRODUCTION.md` Appendix D has the steps and
   shows how to tell whether a migration ran.
-- **A migration that stopped partway.** The migrator records it as dirty
-  and refuses to retry it: `inventario db migrate up` exits with status 3.
-  Reconcile the schema and the revision row by hand against the migration
-  file (chart README, "When a migration fails"), then run `migrate up`
-  again.
+- **A migration whose transaction rolled back.** A statement that fails
+  inside a migration's transaction rolls the whole migration back. When the
+  failure is a conflict with another session (a deadlock, a serialization
+  failure, or a lock held past the migration's `lock_timeout`),
+  `inventario db migrate up` removes the migration's row from
+  `schema_migrations`, logs a warning that says so, and exits with status 1,
+  so the deploy wrappers' next attempt runs it again. Any other error, such
+  as duplicate rows under a new unique index or a statement that reaches the
+  migration's `statement_timeout`, would fail every attempt, so the row stays
+  and the next attempt exits with status 3. Fix the cause, then clear the row
+  as the chart README ("When a migration fails") shows; v0.4.0 and earlier
+  leave the same row after a deadlock, a serialization failure or a lock
+  timeout.
+- **A migration that stopped partway.** A migration that runs without a
+  transaction (`-- +ptah no_transaction` or `-- atlas:txmode none` at the top
+  of its file), a failed commit, or a process killed in the middle of a
+  migration keeps its row: the migrator records it as dirty and refuses to
+  retry it, and `inventario db migrate up` exits with status 3. Reconcile
+  the schema and the revision row by hand against the migration file (chart
+  README, "When a migration fails"), then run `migrate up` again.
 - **A history the release cannot account for.** `inventario db migrate up`
   exits with status 4 when the database records newer migrations but lacks
   one of the release's, an applied migration's file changed, an applied
