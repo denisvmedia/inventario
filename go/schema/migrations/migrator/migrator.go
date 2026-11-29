@@ -204,12 +204,12 @@ func (m *Migrator) migrateUpLocked(ctx context.Context, conn *dbschema.DatabaseC
 	// Use file-based migrations from the provided filesystem
 	fmt.Println("Using file-based migrations...")
 
-	if args.DryRun {
-		m.logger.InfoContext(ctx, "Dry run completed successfully")
-		return nil
-	}
-
 	// Apply migrations.
+	//
+	// A dry run makes the same call on its dry-run connection, so it refuses
+	// what the real run refuses (a dirty migration, a gap, a changed or
+	// unknown migration) and logs the statements it would run instead of
+	// running them.
 	//
 	// DiscardRolledBackFailure (#2416) is what makes a retry loop mean
 	// something. Ptah records a revision row before it runs a migration's
@@ -238,6 +238,11 @@ func (m *Migrator) migrateUpLocked(ctx context.Context, conn *dbschema.DatabaseC
 			)
 		}
 		return errxtrace.Wrap("failed to run migrations", err)
+	}
+
+	if args.DryRun {
+		m.logger.InfoContext(ctx, "Dry run completed successfully")
+		return nil
 	}
 
 	// Defense in depth (#1655): after a successful MigrateUp the highest
@@ -368,7 +373,17 @@ func readRevisionStates(ctx context.Context, db *sql.DB) (applied map[int64]bool
 // also refuse the newer migrations for having no file here. That is the one
 // check left out, by giving Ptah the same migrations through a provider that
 // does not claim to be the whole history.
+//
+// The check runs on a dry-run connection in a real run too. Ptah's
+// verification first brings the revision table to the layout this binary
+// knows, which can alter it; a dry-run connection only reads it, so an older
+// binary leaves a table a newer release wrote as it is.
 func (m *Migrator) acceptNewerSchema(ctx context.Context, conn *dbschema.DatabaseConnection, embedded []*migrator.Migration, newer []int64) error {
+	writer := conn.SchemaWriter()
+	wasDryRun := writer.IsDryRun()
+	writer.SetDryRun(true)
+	defer writer.SetDryRun(wasDryRun)
+
 	shared := migrator.NewMigrator(conn, migrator.NewRegisteredMigrationProvider(embedded...))
 	if _, err := shared.VerifyAppliedChecksums(ctx); err != nil {
 		return errxtrace.Wrap("a newer release migrated this database, and a migration this binary shares with it "+

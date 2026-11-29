@@ -332,11 +332,25 @@ back to the previous release of the code and rebuild. Its
 own, logs a warning, applies nothing and succeeds, and the stack starts on the
 newer schema. This relies on the expand-contract rule: each release's
 migrations must keep working with the previous release's code (Appendix C of
-PRODUCTION.md, "Migrations must be backward-compatible"). The rule covers one
-release back, not two. A migration of the newer release that stopped partway,
-recorded in a state other than `applied`, is the exception: every release
-refuses that database as dirty. Reconcile the schema and the revision row by
-hand, or restore the backup you took before the upgrade (step 1 above).
+PRODUCTION.md, "Migrations must be backward-compatible"). A migration of the
+newer release that stopped partway, recorded in a state other than `applied`,
+is the exception: every release refuses that database as dirty. Reconcile the
+schema and the revision row by hand, or restore the backup you took before the
+upgrade (step 1 above).
+
+The rule has limits that `migrate up` cannot check, and each of them needs the
+restore of the backup taken before the upgrade:
+
+- It covers one release back. Going back two releases or more is accepted with
+  the same warning, since `migrate up` cannot tell one release from two, but
+  nothing keeps the older code working on that schema.
+- A release whose migrations the previous release cannot run against (a drop
+  or rename of a column it still uses, a `NOT NULL` column without a default, a
+  new constraint its writes can break, a changed row security policy or SQL
+  function) says so in the `### Operators` part of its CHANGELOG.md section.
+  Read those notes for the release you are leaving before going back.
+- Rows the newer release wrote can hold values the previous release does not
+  know, such as a new status. The Operators notes say so for those too.
 
 **Going back to v0.3.0 or earlier** depends on whether a migration of the
 release you upgraded to ran, fully or in part, because those releases refuse

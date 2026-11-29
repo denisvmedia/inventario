@@ -67,13 +67,23 @@ MIGRATION SAFETY:
 ROLLING BACK:
 
   There is no down command. In production, fix forward or go back to the
-  previous release. "migrate up" accepts a database the next release
+  previous release. "migrate up" accepts a database a newer release
   migrated: when every migration of its own is applied and the ones it does
-  not have are all newer, it logs a warning and applies nothing. So going
-  back to this release works even after the newer release's migrations ran,
-  because each release's migrations must keep working with the previous
-  release's code (expand-contract, Appendix C of PRODUCTION.md). A migration
-  of the newer release that stopped partway is still refused as dirty.
+  not have are all newer, it logs a warning and applies nothing. Going back
+  to this release from the next one works even after that release's
+  migrations ran, because each release's migrations must keep working with
+  the previous release's code (expand-contract, Appendix C of PRODUCTION.md).
+  A migration of the newer release that stopped partway is still refused as
+  dirty, with exit status 3.
+
+  That covers the previous release only. "migrate up" accepts a database two
+  or more releases ahead just the same, since it cannot tell them apart, and
+  going back that far needs the backup taken before the upgrade restored
+  first. So does going back from a release whose migrations the previous
+  release cannot run against, or that writes values the previous release
+  does not know; such a release says so in the "### Operators" part of its
+  CHANGELOG.md section. Read those notes before going back without a
+  restore.
 
   v0.3.0 and earlier refuse a database that records a migration they have
   no file for. Going back to one of them after a migration of the newer

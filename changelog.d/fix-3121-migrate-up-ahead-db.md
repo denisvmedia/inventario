@@ -3,7 +3,12 @@
 - Going back to the previous release after an upgrade that changed the
   database left Inventario down: the migration step of the previous release
   refused the newer database, so its stack or its pods never started. Going
-  back to this release from a later one works
+  back to this release from the next one works
+  ([#3121](https://github.com/denisvmedia/inventario/issues/3121)).
+- `inventario db migrate up --dry-run` passed a database the real run
+  refuses: a migration left dirty, a gap in the applied migrations, and an
+  applied migration whose file changed or that the binary has no file for.
+  The dry run now makes the same checks and logs the statements it would run
   ([#3121](https://github.com/denisvmedia/inventario/issues/3121)).
 
 ### Operators
@@ -13,16 +18,24 @@
   database records that it does not have is newer than all of its own, it
   logs a warning (`schema_migrations records migrations newer than the
   binary's embedded migrations`), applies nothing and exits 0. Going back to
-  this release from a later one therefore works without a restore, even after
-  the later release's migrations ran, in the compose `inventario-migrate`
+  this release from the next one therefore works without a restore, even
+  after that release's migrations ran, in the compose `inventario-migrate`
   service, the Helm setup Job and the `migrate` init container alike. That
   relies on the expand-contract rule: each release's migrations must keep
   working with the previous release's code (Appendix C of `PRODUCTION.md`).
-  `migrate up` still refuses a database that records newer migrations but
-  lacks one of its own, a migration left dirty, and an applied migration
-  whose file changed. Going back to v0.3.0 or earlier still needs the backup
-  taken before the upgrade restored once a migration of the newer release
-  ran, fully or in part, because those releases refuse the newer database.
+  The rule covers the previous release only. `migrate up` accepts a database
+  two or more releases ahead just the same, since it cannot tell them apart,
+  and going back that far needs the backup taken before the upgrade
+  restored. So does going back from a release whose migrations the previous
+  release cannot run against, or that writes values the previous release
+  does not know; such a release says so in its `### Operators` notes, so read
+  them before going back without a restore. `migrate up` still refuses a
+  database that records newer migrations but lacks one of its own, a
+  migration left dirty (a newer release's migration that stopped partway
+  included, with exit status 3), and an applied migration whose file
+  changed. Going back to v0.3.0 or earlier still needs the backup taken
+  before the upgrade restored once a migration of the newer release ran,
+  fully or in part, because those releases refuse the newer database.
   `QUICKSTART.md`, Appendix D of `PRODUCTION.md`, the Helm chart README and
-  the `inventario db migrate` help describe both cases
+  the `inventario db migrate` help describe these cases
   ([#3121](https://github.com/denisvmedia/inventario/issues/3121)).

@@ -39,6 +39,10 @@ of this binary is applied and the ones it does not have are all newer, up
 logs a warning, applies nothing and succeeds. See ROLLING BACK in
 "inventario db migrate --help".
 
+A dry run makes the checks the real run makes before it applies anything,
+and refuses what they refuse. It writes nothing, the revision table
+included, and logs the statements it would run.
+
 Examples:
   inventario db migrate up                 # Apply all pending migrations
   inventario db migrate up --dry-run       # Preview what would be applied`,

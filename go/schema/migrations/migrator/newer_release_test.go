@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -18,9 +19,9 @@ import (
 	"go.5x5.cz/inventario/schema/migrations/migrator"
 )
 
-// newerReleaseFS is the embedded migration directory plus the one migration
-// the newer release in these tests adds, at version newer.
-func newerReleaseFS(c *qt.C, newer int64) fs.FS {
+// newerReleaseFS is the embedded migration directory plus the migrations the
+// newer release in these tests adds, at the versions in newer.
+func newerReleaseFS(c *qt.C, newer []int64) fs.FS {
 	c.Helper()
 	embedded, err := migrations.EmbeddedMigrationsFS()
 	c.Assert(err, qt.IsNil)
@@ -36,22 +37,24 @@ func newerReleaseFS(c *qt.C, newer int64) fs.FS {
 		c.Assert(err, qt.IsNil)
 		dir[entry.Name()] = &fstest.MapFile{Data: data}
 	}
-	dir[fmt.Sprintf("%d_add_newer_release_table.up.sql", newer)] = &fstest.MapFile{
-		Data: []byte("CREATE TABLE newer_release_table (id INTEGER PRIMARY KEY);\n"),
-	}
-	dir[fmt.Sprintf("%d_add_newer_release_table.down.sql", newer)] = &fstest.MapFile{
-		Data: []byte("DROP TABLE newer_release_table;\n"),
+	for _, version := range newer {
+		dir[fmt.Sprintf("%d_add_newer_release_table.up.sql", version)] = &fstest.MapFile{
+			Data: fmt.Appendf(nil, "CREATE TABLE newer_release_table_%d (id INTEGER PRIMARY KEY);\n", version),
+		}
+		dir[fmt.Sprintf("%d_add_newer_release_table.down.sql", version)] = &fstest.MapFile{
+			Data: fmt.Appendf(nil, "DROP TABLE newer_release_table_%d;\n", version),
+		}
 	}
 	return dir
 }
 
 // newerReleaseDatabase creates a database that the release after this binary
-// migrated: every embedded migration is applied, and so is one migration
+// migrated: every embedded migration is applied, and so are count migrations
 // newer than all of them, by MigrateUp of the newer release's directory. It
 // returns the database's DSN, a connection to it, this binary's newest
-// migration and the newer release's one. The database is dropped when the
+// migration and the newer release's ones. The database is dropped when the
 // test ends.
-func newerReleaseDatabase(c *qt.C, name string) (dsn string, db *sql.DB, embedMax, newer int64) {
+func newerReleaseDatabase(c *qt.C, name string, count int) (dsn string, db *sql.DB, embedMax int64, newer []int64) {
 	c.Helper()
 	embedded, err := migrations.EmbeddedMigrationsFS()
 	c.Assert(err, qt.IsNil)
@@ -59,10 +62,42 @@ func newerReleaseDatabase(c *qt.C, name string) (dsn string, db *sql.DB, embedMa
 	c.Assert(err, qt.IsNil)
 
 	dsn, db = releaseDatabase(c, name, embedMax)
-	newer = embedMax + 100
+	for i := range count {
+		newer = append(newer, embedMax+100*int64(i+1))
+	}
 	err = migrator.New(dsn, newerReleaseFS(c, newer)).MigrateUp(context.Background(), migrator.Args{})
 	c.Assert(err, qt.IsNil)
 	return dsn, db, embedMax, newer
+}
+
+// listVersions lists migration versions the way MigrateUp's messages do.
+func listVersions(versions []int64) string {
+	parts := make([]string, len(versions))
+	for i, version := range versions {
+		parts[i] = strconv.FormatInt(version, 10)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// newerSchemaWarning is the warning MigrateUp logs, as slog's JSON handler
+// writes it, for a database that records newer, the migrations of a newer
+// release, past this binary's newest migration embedMax.
+func newerSchemaWarning(embedMax int64, newer []int64) string {
+	return fmt.Sprintf(`"level":"WARN","msg":"schema_migrations records migrations newer than the binary's embedded migrations: `+
+		`a newer release migrated this database. Every migration of this binary is applied, so nothing is applied, `+
+		`and this release runs on the newer schema","newer_versions":%q,"embedded_max_version":%d`,
+		listVersions(newer), embedMax)
+}
+
+// bothRuns are a dry run and a real run of MigrateUp. A test that refuses a
+// database runs both: the dry run reaches the real run's verdict, and neither
+// writes anything.
+var bothRuns = []struct {
+	name string
+	args migrator.Args
+}{
+	{name: "dry run", args: migrator.Args{DryRun: true}},
+	{name: "real run", args: migrator.Args{}},
 }
 
 // revisionRows returns every row of schema_migrations, every column of each,
@@ -99,39 +134,45 @@ func embeddedVersions(c *qt.C) []int64 {
 }
 
 // A release rolled back over a database the release after it migrated finds
-// each of its own migrations applied, and one it does not have that is newer
-// than all of them. Its MigrateUp, dry run included, warns and applies
+// each of its own migrations applied, and one or more it does not have, all
+// newer than its own. Its MigrateUp, dry run included, warns and applies
 // nothing, and succeeds, so the rollback's `migrate up` does not stop the
 // deploy.
 func TestMigrateUp_AcceptsADatabaseANewerReleaseMigrated(t *testing.T) {
-	c := qt.New(t)
-	ctx := context.Background()
-	dsn, db, embedMax, newer := newerReleaseDatabase(c, "newer_release")
-	before := revisionRows(c, db)
+	tests := []struct {
+		name  string
+		count int
+	}{
+		{name: "one newer migration", count: 1},
+		{name: "two newer migrations", count: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			ctx := context.Background()
+			dsn, db, embedMax, newer := newerReleaseDatabase(c, fmt.Sprintf("newer_release_%d", tt.count), tt.count)
+			before := revisionRows(c, db)
 
-	var logs bytes.Buffer
-	err := migrator.NewWithFallback(dsn, "").
-		SetLogger(slog.New(slog.NewTextHandler(&logs, nil))).
-		MigrateUp(ctx, migrator.Args{})
-	c.Assert(err, qt.IsNil)
-	c.Assert(logs.String(), qt.Contains,
-		`level=WARN msg="schema_migrations records migrations newer than the binary's embedded migrations`)
-	c.Assert(logs.String(), qt.Contains, fmt.Sprintf("newer_versions=%d embedded_max_version=%d", newer, embedMax))
+			for _, run := range bothRuns {
+				c.Run(run.name, func(c *qt.C) {
+					var logs bytes.Buffer
+					err := migrator.NewWithFallback(dsn, "").
+						SetLogger(slog.New(slog.NewJSONHandler(&logs, nil))).
+						MigrateUp(ctx, run.args)
 
-	var dryRunLogs bytes.Buffer
-	err = migrator.NewWithFallback(dsn, "").
-		SetLogger(slog.New(slog.NewTextHandler(&dryRunLogs, nil))).
-		MigrateUp(ctx, migrator.Args{DryRun: true})
-	c.Assert(err, qt.IsNil)
-	c.Assert(dryRunLogs.String(), qt.Contains, "level=WARN")
-
-	c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+					c.Assert(err, qt.IsNil)
+					c.Assert(logs.String(), qt.Contains, newerSchemaWarning(embedMax, newer))
+					c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+				})
+			}
+		})
+	}
 }
 
 // The database records a migration newer than this binary's, and lacks one of
 // this binary's own: its newest (the database is behind on this binary's
 // migrations) or an older one (a gap). No release leaves that history, so
-// MigrateUp refuses it and applies nothing.
+// MigrateUp refuses it, dry run included, and applies nothing.
 func TestMigrateUp_RefusesANewerDatabaseThatLacksAMigrationOfThisBinary(t *testing.T) {
 	versions := embeddedVersions(qt.New(t))
 	tests := []struct {
@@ -145,25 +186,29 @@ func TestMigrateUp_RefusesANewerDatabaseThatLacksAMigrationOfThisBinary(t *testi
 		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
 			ctx := context.Background()
-			dsn, db, _, newer := newerReleaseDatabase(c, "newer_"+tt.name)
+			dsn, db, _, newer := newerReleaseDatabase(c, "newer_"+tt.name, 1)
 			_, err := db.ExecContext(ctx, `DELETE FROM schema_migrations WHERE version = $1`, tt.missing)
 			c.Assert(err, qt.IsNil)
 			before := revisionRows(c, db)
 
-			err = migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{})
+			for _, run := range bothRuns {
+				c.Run(run.name, func(c *qt.C) {
+					err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
 
-			c.Assert(err, qt.ErrorIs, migrator.ErrMigrationGap)
-			c.Assert(err, qt.ErrorMatches, fmt.Sprintf(
-				`migration %d of this binary is not applied, yet the database records newer migrations this binary does not have \(%d\)\..*`,
-				tt.missing, newer))
-			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+					c.Assert(err, qt.ErrorIs, migrator.ErrMigrationGap)
+					c.Assert(err, qt.ErrorMatches, fmt.Sprintf(
+						`migration %d of this binary is not applied, yet the database records newer migrations this binary does not have \(%s\)\..*`,
+						tt.missing, listVersions(newer)))
+					c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+				})
+			}
 		})
 	}
 }
 
 // A gap among this binary's migrations, with nothing newer recorded, is
-// refused as before: Ptah will not apply a migration older than the newest
-// one applied.
+// refused as before, dry run included: Ptah will not apply a migration older
+// than the newest one applied.
 func TestMigrateUp_RefusesAGapWithoutNewerMigrations(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
@@ -173,67 +218,84 @@ func TestMigrateUp_RefusesAGapWithoutNewerMigrations(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	before := revisionRows(c, db)
 
-	err = migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{})
+	for _, run := range bothRuns {
+		c.Run(run.name, func(c *qt.C) {
+			err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
 
-	var outOfOrder *ptahmigrator.OutOfOrderError
-	c.Assert(err, qt.ErrorAs, &outOfOrder)
-	c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+			var outOfOrder *ptahmigrator.OutOfOrderError
+			c.Assert(err, qt.ErrorAs, &outOfOrder)
+			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+		})
+	}
 }
 
 // A migration of the newer release that failed or stopped partway leaves its
-// revision unfinished. Rolling back over it is refused as dirty, as on any
-// database: nobody can tell what the schema holds.
+// revision unfinished. Rolling back over it is refused as dirty, dry run
+// included, as on any database: nobody can tell what the schema holds.
 func TestMigrateUp_RefusesANewerDatabaseWithAnUnfinishedMigration(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
-	dsn, db, _, newer := newerReleaseDatabase(c, "newer_unfinished")
-	_, err := db.ExecContext(ctx, `UPDATE schema_migrations SET state = 'failed' WHERE version = $1`, newer)
+	dsn, db, _, newer := newerReleaseDatabase(c, "newer_unfinished", 1)
+	_, err := db.ExecContext(ctx, `UPDATE schema_migrations SET state = 'failed' WHERE version = $1`, newer[0])
 	c.Assert(err, qt.IsNil)
 	before := revisionRows(c, db)
 
-	err = migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{})
+	for _, run := range bothRuns {
+		c.Run(run.name, func(c *qt.C) {
+			err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
 
-	c.Assert(err, qt.ErrorIs, migrator.ErrDirtyMigration)
-	c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+			c.Assert(err, qt.ErrorIs, migrator.ErrDirtyMigration)
+			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+		})
+	}
 }
 
 // The newer release accepted is one whose history contains this binary's
 // migrations unchanged. A migration both share whose recorded checksum no
-// longer matches this binary's file is refused, as on any database.
+// longer matches this binary's file is refused, dry run included, as on any
+// database.
 func TestMigrateUp_RefusesANewerDatabaseWithAChangedMigration(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 	versions := embeddedVersions(c)
-	dsn, db, _, _ := newerReleaseDatabase(c, "newer_changed")
+	dsn, db, _, _ := newerReleaseDatabase(c, "newer_changed", 1)
 	_, err := db.ExecContext(ctx,
 		`UPDATE schema_migrations SET checksum = (SELECT checksum FROM schema_migrations WHERE version = $1) WHERE version = $2`,
 		versions[0], versions[len(versions)-1])
 	c.Assert(err, qt.IsNil)
 	before := revisionRows(c, db)
 
-	err = migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{})
+	for _, run := range bothRuns {
+		c.Run(run.name, func(c *qt.C) {
+			err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
 
-	var mismatch *ptahmigrator.ChecksumMismatchError
-	c.Assert(err, qt.ErrorAs, &mismatch)
-	c.Assert(mismatch.Version, qt.Equals, versions[len(versions)-1])
-	c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+			var mismatch *ptahmigrator.ChecksumMismatchError
+			c.Assert(err, qt.ErrorAs, &mismatch)
+			c.Assert(mismatch.Version, qt.Equals, versions[len(versions)-1])
+			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+		})
+	}
 }
 
 // A migration this binary does not have, recorded among its own rather than
-// after them, does not come from a newer release. Ptah refuses it for having
-// no file here.
+// after them, does not come from a newer release. Ptah refuses it, dry run
+// included, for having no file here.
 func TestMigrateUp_RefusesAnUnknownMigrationOlderThanThisBinary(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
-	dsn, db, embedMax, newer := newerReleaseDatabase(c, "unknown_older")
-	_, err := db.ExecContext(ctx, `UPDATE schema_migrations SET version = $1 WHERE version = $2`, embedMax-1, newer)
+	dsn, db, embedMax, newer := newerReleaseDatabase(c, "unknown_older", 1)
+	_, err := db.ExecContext(ctx, `UPDATE schema_migrations SET version = $1 WHERE version = $2`, embedMax-1, newer[0])
 	c.Assert(err, qt.IsNil)
 	before := revisionRows(c, db)
 
-	err = migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{})
+	for _, run := range bothRuns {
+		c.Run(run.name, func(c *qt.C) {
+			err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
 
-	var missing *ptahmigrator.MissingMigrationError
-	c.Assert(err, qt.ErrorAs, &missing)
-	c.Assert(missing.Version, qt.Equals, embedMax-1)
-	c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+			var missing *ptahmigrator.MissingMigrationError
+			c.Assert(err, qt.ErrorAs, &missing)
+			c.Assert(missing.Version, qt.Equals, embedMax-1)
+			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+		})
+	}
 }

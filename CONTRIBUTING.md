@@ -275,6 +275,12 @@ stays under `Security`; one that only touches the deployment, such as a Secret
 reaching pods that do not need it, is an operator entry. The release body
 carries every heading, `Operators` included.
 
+A change the previous release cannot run against needs an `### Operators`
+entry that says so, because going back to the previous release after it ran
+needs the backup restored: a migration that breaks the expand-contract rule,
+or new data the previous release cannot read, such as a new status value.
+Appendix D of [`PRODUCTION.md`](PRODUCTION.md) lists what counts.
+
 Skip it for refactors, test-only changes, CI plumbing and dependency bumps —
 they are in the git history, and a changelog nobody can skim is a changelog
 nobody reads. Write for the person who hits the problem, not for the reviewer:
