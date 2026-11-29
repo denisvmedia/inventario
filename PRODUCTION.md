@@ -1005,6 +1005,14 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
 - [ ] A failed migration fails the setup Job, and `--wait --wait-for-jobs` fails with it,
   so the Deployment is never touched and the old release keeps serving. Read the Job logs,
   fix forward, re-run. Do not roll the schema back in production — see Appendix D.
+  A migration whose transaction fails, on a deadlock or a statement timeout for example,
+  rolls back and leaves the schema as it was: `migrate up` removes its row from
+  `schema_migrations`, logs a warning that says so, and exits with status 1, so the
+  Job's next attempt (`dbRetry.attempts`, `dbRetry.intervalSeconds`) runs it again. An
+  error in the migration itself fails every attempt, and the Job fails once the attempts
+  run out. A migration that runs without a
+  transaction (its file starts with `-- +ptah no_transaction` or `-- atlas:txmode none`)
+  keeps its row as dirty instead, and the next attempt stops with status 3.
 - [ ] **Upgrade release by release.** Do not skip a release on the way to a later one: a
   release can finish moving data that the next one deletes. From v0.2.x, upgrade to
   v0.3.x first and follow "Upgrading from v0.2.x" below; from v0.3.x, follow
@@ -1271,7 +1279,9 @@ is recorded as applied and this directory has no file for it`.
 
 A migration that ran leaves its row in `schema_migrations`. An upgrade refused before any
 migration ran (by a preflight check, such as the legacy file link check or a missing
-extension) leaves none, and neither does a migration whose transaction rolled back. To
+extension) leaves none, and neither does a migration whose transaction rolled back.
+v0.4.0 and earlier keep the row of such a migration, in state `failed`, and every release
+refuses it as dirty (chart README, "When a migration fails", says how to clear it). To
 tell whether a migration added after the release you go back to ran, list the migrations
 added between that release (`<TARGET_TAG>`) and the one you upgraded to last
 (`<CURRENT_TAG>`). Across several releases this covers each of them, not only the bad
@@ -1359,7 +1369,8 @@ have already tried to go back to v0.3.0 or earlier, its refusal names such a mig
 | Mail arrives but lands in spam | SPF / DKIM / DMARC missing or misaligned for the `email.from` domain | [devdocs/email-deliverability.md](devdocs/email-deliverability.md) |
 | apiserver crashes on boot | `aivision.provider` real but API key empty | set the key, or `aivision.provider=none` (§B7) |
 | Setup Job hangs / sync wedged | image tag missing from registry | fix the tag; `setupJob.activeDeadlineSeconds` caps the hang |
-| `migrate` stops without retrying, exit status 3: "a migration is recorded as dirty" | a migration stopped partway, so nobody can tell what the schema holds | reconcile the schema and the revision row by hand (chart README, "When a migration fails"), or restore the backup taken before the upgrade |
+| `migrate` stops without retrying, exit status 3: "a migration is recorded as dirty" | a migration that runs without a transaction stopped partway, or a failure left its outcome unknown, so nobody can tell what the schema holds; on v0.4.0 and earlier, also a migration whose transaction rolled back | reconcile the schema and the revision row by hand (chart README, "When a migration fails"), or restore the backup taken before the upgrade |
+| `migrate` fails on every attempt until they run out: "Schema migrations failed after N attempts" | the same migration fails each time; its transaction rolls back, `migrate up` removes its revision row, and the next attempt runs it again | read the first attempt's error: a deadlock or a timeout against a concurrent change clears on a later run; an error in the migration itself needs a release that fixes it |
 | `migrate` stops without retrying, exit status 4: "the database's migration history does not match this release" | the database records newer migrations but lacks one of the image's, an applied migration's file changed, an applied migration older than the image's newest has no file in it, or a pending migration is older than the newest applied one; the error names it | deploy the release whose migrations the database records, or restore the backup taken before the upgrade (Appendix D) |
 | Emails never arrive | `email.provider=stub` (default) | set a real provider + `email.from` (§B5) |
 | Backend refuses to start: "verification/reset/invite emails would be silently dropped" | `email.provider=stub` while `app.publicUrl` is set (#2093) | set a real provider + `email.from` (§B5), or `email.allowStub=true` for eval-only |

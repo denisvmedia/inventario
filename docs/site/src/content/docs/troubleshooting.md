@@ -240,7 +240,10 @@ specific cases:
   between two states and the migrator will not retry it on its own. This one
   needs a human to reconcile the schema against the migration file; retrying
   will not clear it. `inventario db migrate up` exits with status 3, and the
-  deploy stops instead of retrying.
+  deploy stops instead of retrying. A migration that fails inside its
+  transaction, on a deadlock or a timeout for example, is not left dirty: the
+  transaction rolls back, the migrator forgets the attempt, and the deploy's
+  next try runs the migration again.
 - **A migration history the release does not match.** The database records
   migrations the release cannot account for: a newer release migrated it but
   one of this release's migrations is missing, an applied migration's file

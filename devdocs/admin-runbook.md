@@ -250,11 +250,20 @@ features follows the procedure every release does:
   you go back to ran, needs the backup taken before the first upgrade you
   are reversing restored first. `PRODUCTION.md` Appendix D has the steps and
   shows how to tell whether a migration ran.
-- **A migration that stopped partway.** The migrator records it as dirty
-  and refuses to retry it: `inventario db migrate up` exits with status 3.
-  Reconcile the schema and the revision row by hand against the migration
-  file (chart README, "When a migration fails"), then run `migrate up`
-  again.
+- **A migration whose transaction rolled back.** A statement that fails
+  inside a migration's transaction, on a deadlock or a statement timeout for
+  example, rolls the whole migration back. `inventario db migrate up` then
+  removes the migration's row from `schema_migrations`, logs a warning that
+  says so, and exits with status 1, so the deploy wrappers' next attempt
+  runs it again.
+- **A migration that stopped partway.** A migration that runs without a
+  transaction (`-- +ptah no_transaction` or `-- atlas:txmode none` in its
+  file), or a failure whose outcome is unknown, keeps its row: the migrator
+  records it as dirty and refuses to retry it, and `inventario db migrate up`
+  exits with status 3. Reconcile the schema and the revision row by hand
+  against the migration file (chart README, "When a migration fails"), then
+  run `migrate up` again. v0.4.0 and earlier also leave a migration whose
+  transaction rolled back dirty; the chart README says how to clear that row.
 - **A history the release cannot account for.** `inventario db migrate up`
   exits with status 4 when the database records newer migrations but lacks
   one of the release's, an applied migration's file changed, an applied

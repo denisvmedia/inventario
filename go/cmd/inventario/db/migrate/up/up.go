@@ -40,7 +40,11 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 		Long: `Apply all pending database migrations to bring the schema up to date.
 
 Each migration runs in its own transaction, so if any migration fails,
-it will be rolled back and the migration process will stop.
+it will be rolled back and the migration process will stop. The failed
+migration's revision row is removed, so the next run applies it again. A
+migration whose file starts with "-- +ptah no_transaction" or
+"-- atlas:txmode none" runs without a transaction; when it fails, its
+revision row stays, recorded as dirty.
 
 A database a newer release migrated is left as it is: when every migration
 of this binary is applied and the ones it does not have are all newer, up
@@ -54,10 +58,13 @@ included, and logs the statements it would run.
 Exit status:
   0  Every migration of this binary is applied, or a newer release
      migrated the database (see above).
-  1  Any other failure, such as an unreachable database or a migration
-     lock held too long. A retry can succeed.
-  3  A migration is recorded as dirty: an earlier attempt stopped partway.
-     Reconcile the schema and the revision row by hand.
+  1  Any other failure, such as an unreachable database, a migration
+     lock held too long, or a migration that failed and rolled back. A
+     retry can succeed.
+  3  A migration is recorded as dirty: an earlier attempt stopped partway,
+     in a migration that runs without a transaction or with an outcome
+     nobody could record. Reconcile the schema and the revision row by
+     hand.
   4  The database's migration history does not match this binary's
      migrations: it records newer migrations but lacks one of this
      binary's, an applied migration's file changed, an applied migration
