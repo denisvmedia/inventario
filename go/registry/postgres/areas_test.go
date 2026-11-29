@@ -7,6 +7,7 @@ import (
 
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry/postgres"
 )
 
 func TestAreaRegistry_Create_HappyPath(t *testing.T) {
@@ -523,4 +524,74 @@ func TestAreaRegistry_GetCommodities_EmptyArea_HappyPath(t *testing.T) {
 	commodities, err := registrySet.AreaRegistry.GetCommodities(ctx, area.ID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(commodities, qt.HasLen, 0)
+}
+
+// TestAreaRegistry_SearchByName runs the name search against PostgreSQL. The
+// match is a case-insensitive substring, the rows come back ordered by name,
+// and RLS keeps another group's matching area out. Each returned area must
+// equal the stored row field by field, so a column scanned into the wrong
+// field fails the test.
+func TestAreaRegistry_SearchByName(t *testing.T) {
+	registrySet, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+
+	c := qt.New(t)
+	user := getTestUser(c, registrySet)
+	ctx := appctx.WithUser(c.Context(), user)
+
+	location := createTestLocation(c, registrySet)
+	seeds := []models.Area{
+		{Name: "Kitchen Shelf", LocationID: location.ID, Icon: "utensils"},
+		{Name: "Garage shelf", LocationID: location.ID, Icon: "warehouse"},
+		{Name: "Attic", LocationID: location.ID, Icon: "box"},
+	}
+	stored := make(map[string]*models.Area, len(seeds))
+	for _, seed := range seeds {
+		created, err := registrySet.AreaRegistry.Create(ctx, seed)
+		c.Assert(err, qt.IsNil)
+		got, err := registrySet.AreaRegistry.Get(ctx, created.ID)
+		c.Assert(err, qt.IsNil)
+		c.Assert(got.Name, qt.Equals, seed.Name)
+		c.Assert(got.LocationID, qt.Equals, seed.LocationID)
+		c.Assert(got.Icon, qt.Equals, seed.Icon)
+		c.Assert(got.TenantID, qt.Equals, user.TenantID)
+		c.Assert(got.CreatedByUserID, qt.Equals, user.ID)
+		stored[seed.Name] = got
+	}
+
+	setB, _ := newSecondGroupSet(t, user)
+	locationB, err := setB.LocationRegistry.Create(ctx, models.Location{Name: "Group B location"})
+	c.Assert(err, qt.IsNil)
+	_, err = setB.AreaRegistry.Create(ctx, models.Area{Name: "Shelf of group B", LocationID: locationB.ID, Icon: "box"})
+	c.Assert(err, qt.IsNil)
+
+	// SearchByName is on the PostgreSQL type, not on registry.AreaRegistry.
+	search, ok := registrySet.AreaRegistry.(*postgres.AreaRegistry)
+	c.Assert(ok, qt.IsTrue)
+
+	testCases := []struct {
+		name  string
+		query string
+		want  []string
+	}{
+		{name: "case-insensitive substring, ordered by name", query: "SHELF", want: []string{"Garage shelf", "Kitchen Shelf"}},
+		{name: "one match", query: "atti", want: []string{"Attic"}},
+		{name: "no match", query: "cellar"},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			want := make([]*models.Area, 0, len(tc.want))
+			for _, name := range tc.want {
+				want = append(want, stored[name])
+			}
+
+			got, err := search.SearchByName(ctx, tc.query)
+			c.Assert(err, qt.IsNil)
+			c.Assert(got, qt.HasLen, len(want))
+			for i := range want {
+				c.Assert(got[i], qt.DeepEquals, want[i])
+			}
+		})
+	}
 }

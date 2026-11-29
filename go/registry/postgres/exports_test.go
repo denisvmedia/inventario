@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	qt "github.com/frankban/quicktest"
 
@@ -121,4 +122,143 @@ func TestExportRegistry_Postgres_DeleteClearsRestorePipeline(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	_, err = set.RestoreStepRegistry.Get(ctx, otherStep.ID)
 	c.Assert(err, qt.IsNil)
+}
+
+// exportListFixture holds exports as Get reads them back, by description:
+// live and deleted exports of the test group, and one of each in a second
+// group.
+type exportListFixture struct {
+	ctx    context.Context
+	set    *registry.Set
+	stored map[string]*models.Export
+}
+
+// newExportListFixture seeds exports whose columns hold values no other
+// column of the row holds. Create stamps created_date to the second, so each
+// export is then updated to a created_date (and deleted_at) of its own, which
+// gives the list orders something to sort on.
+func newExportListFixture(t *testing.T) exportListFixture {
+	t.Helper()
+	c := qt.New(t)
+
+	set, cleanup := setupTestRegistrySet(t)
+	t.Cleanup(cleanup)
+	user := getTestUser(c, set)
+	ctx := appctx.WithUser(context.Background(), user)
+	setB, _ := newSecondGroupSet(t, user)
+
+	file, err := set.FileRegistry.Create(ctx, models.FileEntity{
+		Title:    "export archive",
+		Type:     models.FileTypeDocument,
+		Category: models.FileCategoryDocuments,
+		File:     &models.File{Path: "export-archive", OriginalPath: "export-archive.xml", Ext: ".xml", MIMEType: "application/xml"},
+	})
+	c.Assert(err, qt.IsNil)
+
+	at := func(day, hour int) models.PTimestamp {
+		return models.NewPTimestamp(time.Date(2026, 4, day, hour, 0, 0, 0, time.UTC))
+	}
+	specs := []struct {
+		set         *registry.Set
+		description string
+		typ         models.ExportType
+		status      models.ExportStatus
+		createdDay  int
+		deletedAt   models.PTimestamp
+		fileID      *string
+	}{
+		{set: set, description: "live-oldest", typ: models.ExportTypeFullDatabase, status: models.ExportStatusCompleted, createdDay: 5, fileID: new(file.ID)},
+		{set: set, description: "live-newest", typ: models.ExportTypeSelectedItems, status: models.ExportStatusFailed, createdDay: 7},
+		{set: set, description: "live-middle", typ: models.ExportTypeLocations, status: models.ExportStatusPending, createdDay: 6},
+		{set: set, description: "deleted-first", typ: models.ExportTypeAreas, status: models.ExportStatusCompleted, createdDay: 3, deletedAt: at(9, 5)},
+		{set: set, description: "deleted-last", typ: models.ExportTypeCommodities, status: models.ExportStatusCompleted, createdDay: 4, deletedAt: at(11, 5)},
+		{set: setB, description: "group-b-live", typ: models.ExportTypeFullDatabase, status: models.ExportStatusCompleted, createdDay: 10},
+		{set: setB, description: "group-b-deleted", typ: models.ExportTypeFullDatabase, status: models.ExportStatusCompleted, createdDay: 1, deletedAt: at(12, 5)},
+	}
+	stored := make(map[string]*models.Export, len(specs))
+	for _, spec := range specs {
+		seed := models.Export{
+			Type:            spec.typ,
+			Status:          spec.status,
+			IncludeFileData: true,
+			SelectedItems: models.ValuerSlice[models.ExportSelectedItem]{
+				{ID: "loc-" + spec.description, Type: models.ExportSelectedItemTypeLocation, Name: "location of " + spec.description, IncludeAll: true},
+				{ID: "area-" + spec.description, Type: models.ExportSelectedItemTypeArea, Name: "area of " + spec.description, LocationID: "loc-" + spec.description},
+			},
+			FileID:         spec.fileID,
+			FilePath:       "exports/" + spec.description + ".xml",
+			CompletedDate:  at(spec.createdDay, 2),
+			ErrorMessage:   "error of " + spec.description,
+			Description:    spec.description,
+			Imported:       true,
+			FileSize:       int64(1000 + spec.createdDay),
+			LocationCount:  1,
+			AreaCount:      2,
+			CommodityCount: 3,
+			ImageCount:     4,
+			InvoiceCount:   5,
+			ManualCount:    6,
+			FileCount:      7,
+			BinaryDataSize: int64(90000 + spec.createdDay),
+			AttemptCount:   8,
+			HeartbeatAt:    at(spec.createdDay, 3),
+			DiscardedAt:    at(spec.createdDay, 4),
+			SourceFileName: "source of " + spec.description,
+		}
+		created, err := spec.set.ExportRegistry.Create(ctx, seed)
+		c.Assert(err, qt.IsNil)
+		created.CreatedDate = at(spec.createdDay, 1)
+		created.DeletedAt = spec.deletedAt
+		_, err = spec.set.ExportRegistry.Update(ctx, *created)
+		c.Assert(err, qt.IsNil)
+
+		got, err := spec.set.ExportRegistry.Get(ctx, created.ID)
+		c.Assert(err, qt.IsNil)
+		c.Assert(got.Type, qt.Equals, seed.Type)
+		c.Assert(got.Status, qt.Equals, seed.Status)
+		c.Assert(got.IncludeFileData, qt.Equals, seed.IncludeFileData)
+		c.Assert(got.SelectedItems, qt.DeepEquals, seed.SelectedItems)
+		c.Assert(got.FileID, qt.DeepEquals, seed.FileID)
+		c.Assert(got.FilePath, qt.Equals, seed.FilePath)
+		c.Assert(got.CreatedDate, qt.DeepEquals, created.CreatedDate)
+		c.Assert(got.CompletedDate, qt.DeepEquals, seed.CompletedDate)
+		c.Assert(got.DeletedAt, qt.DeepEquals, created.DeletedAt)
+		c.Assert(got.ErrorMessage, qt.Equals, seed.ErrorMessage)
+		c.Assert(got.Description, qt.Equals, seed.Description)
+		c.Assert(got.Imported, qt.Equals, seed.Imported)
+		c.Assert(got.FileSize, qt.Equals, seed.FileSize)
+		c.Assert([]int{got.LocationCount, got.AreaCount, got.CommodityCount, got.ImageCount, got.InvoiceCount, got.ManualCount, got.FileCount, got.AttemptCount},
+			qt.DeepEquals, []int{1, 2, 3, 4, 5, 6, 7, 8})
+		c.Assert(got.BinaryDataSize, qt.Equals, seed.BinaryDataSize)
+		c.Assert(got.HeartbeatAt, qt.DeepEquals, seed.HeartbeatAt)
+		c.Assert(got.DiscardedAt, qt.DeepEquals, seed.DiscardedAt)
+		c.Assert(got.SourceFileName, qt.Equals, seed.SourceFileName)
+		stored[spec.description] = got
+	}
+
+	return exportListFixture{ctx: ctx, set: set, stored: stored}
+}
+
+// TestExportRegistry_Postgres_List lists the group's live exports, newest
+// first. Deleted exports and another group's export are left out, and every
+// export must equal the stored row field by field.
+func TestExportRegistry_Postgres_List(t *testing.T) {
+	c := qt.New(t)
+	fx := newExportListFixture(t)
+
+	got, err := fx.set.ExportRegistry.List(fx.ctx)
+	c.Assert(err, qt.IsNil)
+	c.Assert(got, qt.DeepEquals, []*models.Export{fx.stored["live-newest"], fx.stored["live-middle"], fx.stored["live-oldest"]})
+}
+
+// TestExportRegistry_Postgres_ListDeleted lists the group's deleted exports,
+// most recently deleted first. Live exports and another group's deleted export
+// are left out, and every export must equal the stored row field by field.
+func TestExportRegistry_Postgres_ListDeleted(t *testing.T) {
+	c := qt.New(t)
+	fx := newExportListFixture(t)
+
+	got, err := fx.set.ExportRegistry.ListDeleted(fx.ctx)
+	c.Assert(err, qt.IsNil)
+	c.Assert(got, qt.DeepEquals, []*models.Export{fx.stored["deleted-last"], fx.stored["deleted-first"]})
 }

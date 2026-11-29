@@ -20,7 +20,10 @@ func TestUserRegistry_Create_StampsTimestamps(t *testing.T) {
 	c := qt.New(t)
 
 	r := memory.NewUserRegistry()
-	before := time.Now().UTC()
+	// The stamp goes through models.DBTime, which truncates to the
+	// microsecond. A nanosecond `before` from the same microsecond would be
+	// later than the stamp, so truncate it the same way.
+	before := models.DBTime(time.Now())
 
 	u, err := r.Create(context.Background(), models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "tenant-1"},
