@@ -4,7 +4,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"go.5x5.cz/inventario/cmd/inventario/db/migrate/data"
-	"go.5x5.cz/inventario/cmd/inventario/db/migrate/down"
 	"go.5x5.cz/inventario/cmd/inventario/db/migrate/list"
 	"go.5x5.cz/inventario/cmd/inventario/db/migrate/up"
 	"go.5x5.cz/inventario/cmd/inventario/db/migrate/verify"
@@ -21,9 +20,8 @@ func New(dbConfig *shared.DatabaseConfig) *cobra.Command {
 This command provides comprehensive PostgreSQL migration capabilities including:
 - Apply pending migrations (up)
 - List available migration files (list)
-- Rollback migrations (down)
 - Setup initial dataset with tenant/user structure (data)
-- Check migration status
+- Check that the schema is up to date with this binary (verify)
 - Dry run mode for safe testing
 
 All migrations are embedded in the binary and support PostgreSQL-specific features
@@ -40,11 +38,8 @@ USAGE EXAMPLES:
   List available migration files:
     inventario migrate list
 
-  Rollback to specific version:
-    inventario migrate down 5
-
-  Check migration status:
-    inventario migrate status
+  Check that the schema is up to date with this binary:
+    inventario migrate verify
 
   Preview migrations without applying:
     inventario migrate up --dry-run
@@ -67,14 +62,22 @@ MIGRATION SAFETY:
   • Each migration runs in its own transaction
   • Failed migrations are automatically rolled back
   • Migration state is tracked in schema_migrations table
-  • Always backup your database before running migrations in production`,
+  • Always backup your database before running migrations in production
+
+ROLLING BACK:
+
+  There is no down command. In production, fix forward or restore the
+  backup taken before the upgrade. To run down migrations on a development
+  database, use the Ptah CLI as PRODUCTION.md (Appendix D) shows.`,
 		Args: cobra.NoArgs, // Disallow unknown subcommands
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cmd.Help()
+		},
 	}
 
 	// Add subcommands
 	cmd.AddCommand(up.New(dbConfig).Cmd())
 	cmd.AddCommand(list.New(dbConfig).Cmd())
-	cmd.AddCommand(down.New(dbConfig).Cmd())
 	cmd.AddCommand(data.New(dbConfig).Cmd())
 	cmd.AddCommand(verify.New(dbConfig).Cmd())
 

@@ -319,26 +319,21 @@ docker-compose exec inventario inventario db migrate up
 docker-compose exec inventario inventario db migrate up --dry-run
 ```
 
-#### Rollback Migrations
+#### Rolling Back
 
-`down` takes a target version (the migration version to roll back to) as a positional argument.
+The `inventario` binary runs migrations forward only; `db migrate` has no
+`down` command. If an upgrade goes wrong:
 
-```bash
-# Roll back to a specific migration version (find versions with `db migrate list`)
-docker-compose exec inventario inventario db migrate down <target-version>
+- Go back to the previous release of the code and rebuild. Migrations are
+  meant to keep the previous release working on the new schema, so this is
+  usually enough; Appendix D of [PRODUCTION.md](PRODUCTION.md) lists the
+  exceptions.
+- If it is not, restore the backup you took before the upgrade (step 1 above).
 
-# Preview rollback without executing
-docker-compose exec inventario inventario db migrate down <target-version> --dry-run
-
-# Skip the confirmation prompt (dangerous!)
-docker-compose exec inventario inventario db migrate down <target-version> --confirm
-
-# List migrations after rollback
-docker-compose exec inventario inventario db migrate list
-```
-
-> **Warning:** Down migrations can cause data loss. Always back up your database
-> before rolling back in production.
+A down migration that drops a column or a table drops the data in it. To run
+down migrations on a development database, for example to test the
+`.down.sql` of a migration you wrote, use the Ptah CLI from a checkout of the
+release that applied them, as Appendix D of PRODUCTION.md shows.
 
 ### Migration Troubleshooting
 

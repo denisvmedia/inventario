@@ -360,7 +360,7 @@ kubectl -n <ns> run migrate-preview --rm -it --restart=Never \
 
 **A migration that half-applied.** A body that is not transactional — `CREATE INDEX CONCURRENTLY` is the usual case — can leave the schema between two states. The migrator records that and refuses to retry, because re-running an unknown-state migration is how you turn one problem into two. Reconcile by hand against the migration file, then let the retry through.
 
-**Rolling the schema back.** `helm rollback` and `helmfile` revert manifests, not schemas. `inventario db migrate down` does not roll anything back yet; on a development database, run the down migrations with the Ptah CLI as `PRODUCTION.md` (Appendix D) shows. In production prefer forward-fix: a down migration that drops a column drops the data in it, and if you followed expand/contract the old code runs against the new schema anyway, so rolling the image back is usually enough.
+**Rolling the schema back.** `helm rollback` and `helmfile` revert manifests, not schemas. `inventario db migrate` has no `down` command; on a development database, run the down migrations with the Ptah CLI as `PRODUCTION.md` (Appendix D) shows. In production prefer forward-fix: a down migration that drops a column drops the data in it, and if you followed expand/contract the old code runs against the new schema anyway, so rolling the image back is usually enough.
 
 ### Helmfile
 

@@ -952,7 +952,7 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   below.
 - [ ] A failed migration fails the setup Job, and `--wait --wait-for-jobs` fails with it,
   so the Deployment is never touched and the old release keeps serving. Read the Job logs,
-  fix forward, re-run. Do not reach for `migrate down` in production — see Appendix D.
+  fix forward, re-run. Do not roll the schema back in production — see Appendix D.
 - [ ] **Upgrade release by release.** Do not skip a release on the way to a later one: a
   release can finish moving data that the next one deletes. From v0.2.x, upgrade to
   v0.3.x first and follow "Upgrading from v0.2.x" below.
@@ -1108,11 +1108,13 @@ every minute until it is replaced; that is expected.
   and `helm upgrade`.
 - [ ] ⚠️ Rolling the **image** back is safe; rolling a **schema** back is not automatic.
   If the bad release included a migration, apply a forward fix or restore from a Postgres
-  backup — the embedded migrator does not auto-downgrade. `inventario db migrate down`
-  does not roll anything back: it returns an error that says the integration is not
-  implemented. To run the down migrations on a development database, use the Ptah CLI at
-  the version `go/go.mod` pins, from a checkout of the release you roll back from and
-  with the migration DSN:
+  backup — the embedded migrator does not auto-downgrade, and `inventario db migrate`
+  has no `down` command. The down migrations of a release ship only in that release, so
+  the image you roll back to could not run them anyway. To run them on a development
+  database, use the Ptah CLI at the version `go/go.mod` pins, from a checkout of the
+  release you roll back from and with the migration DSN. Without `--confirm` it lists
+  the migrations it would revert and asks first; with `--dry-run` it shows them and
+  changes nothing:
 
   ```bash
   cd go
