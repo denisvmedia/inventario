@@ -11,6 +11,10 @@
   have a value there, so a database that skipped v0.3.0 keeps its
   attachments: upgrade it to v0.3.0 first. The pods of this release no longer
   run the move or log `legacy file links moved`. The upgrade from v0.3.0 needs
-  no scale to zero, since v0.3.0 pods do not use the dropped columns;
-  `PRODUCTION.md` (Appendix C, "Upgrading from v0.3.0") has the steps
+  no scale to zero, because v0.3.0 pods do not name the dropped columns in
+  their writes. Right after the migration, each v0.3.0 pod can still fail a
+  few file requests, once per database connection, because PostgreSQL
+  refuses the `files` queries it had prepared before the columns changed;
+  it then recovers, and no stored data is lost. `PRODUCTION.md` (Appendix C,
+  "Upgrading from v0.3.0") has the steps
   ([#2898](https://github.com/denisvmedia/inventario/issues/2898)).

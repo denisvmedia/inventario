@@ -361,8 +361,7 @@ func (m *Migrator) verifyLegacyFileLinksMoved(ctx context.Context) error {
 	return errxtrace.ClassifyNew(
 		fmt.Sprintf("the legacy columns files.linked_entity_type and files.linked_entity_id still hold the attachments "+
 			"of %d %s, and a pending migration drops them. v0.3.x moves these attachments into file_links when it "+
-			"starts: run v0.3.0 until it logs `legacy file links moved` and `%s` returns 0, "+
-			"then run the migrations again",
+			"starts: run v0.3.0 until `%s` returns 0, then run the migrations again",
 			count, noun, legacyFileLinksQuery),
 		ErrLegacyFileLinksNotMoved,
 	)

@@ -125,6 +125,10 @@ func TestMigrateUp_StopsWhileFilesHaveLegacyLinks(t *testing.T) {
 	dsn, db := releaseDatabase(c, "skipped_v030", v022LastMigration)
 	insertLegacyFile(c, db, "receipt", "commodity", "tv", "invoices")
 	insertLegacyFile(c, db, "plan", "location", "home", "files")
+	// v0.3.0 empties a row with a type and no id too, so it counts; a row with
+	// an id and no type is one v0.3.0 never touches, so it does not.
+	insertLegacyFile(c, db, "type-only", "commodity", "", "")
+	insertLegacyFile(c, db, "id-only", "", "tv", "")
 	insertLegacyFile(c, db, "standalone", "", "", "")
 
 	err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{DryRun: true})
@@ -133,8 +137,10 @@ func TestMigrateUp_StopsWhileFilesHaveLegacyLinks(t *testing.T) {
 	err = migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{})
 	c.Assert(err, qt.ErrorIs, migrator.ErrLegacyFileLinksNotMoved)
 	c.Assert(err, qt.ErrorMatches,
-		`the legacy columns files.linked_entity_type and files.linked_entity_id still hold the attachments of 2 files, `+
-			`and a pending migration drops them\. .*run v0\.3\.0 until it logs `+"`legacy file links moved`"+`.*`)
+		`the legacy columns files.linked_entity_type and files.linked_entity_id still hold the attachments of 3 files, `+
+			`and a pending migration drops them\. .*run v0\.3\.0 until `+
+			"`SELECT count\\(\\*\\) FROM files WHERE COALESCE\\(linked_entity_type, ''\\) <> ''`"+
+			` returns 0, then run the migrations again`)
 
 	var version int64
 	err = db.QueryRowContext(ctx, `SELECT MAX(version) FROM schema_migrations WHERE state = 'applied'`).Scan(&version)
@@ -144,13 +150,14 @@ func TestMigrateUp_StopsWhileFilesHaveLegacyLinks(t *testing.T) {
 }
 
 // Once v0.3.0 has moved every attachment, the legacy columns hold only empty
-// values and NULLs, and MigrateUp drops them.
+// values, NULLs and ids without a type, and MigrateUp drops them.
 func TestMigrateUp_DropsLegacyFileLinkColumnsOnceMoved(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 	dsn, db := releaseDatabase(c, "moved_v030", v030LastMigration)
 	insertLegacyFile(c, db, "moved", "", "", "")
 	insertLegacyFile(c, db, "null", nil, nil, nil)
+	insertLegacyFile(c, db, "id-only", "", "tv", "")
 
 	err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, migrator.Args{})
 	c.Assert(err, qt.IsNil)
@@ -159,5 +166,69 @@ func TestMigrateUp_DropsLegacyFileLinkColumnsOnceMoved(t *testing.T) {
 	var files int
 	err = db.QueryRowContext(ctx, `SELECT count(*) FROM files`).Scan(&files)
 	c.Assert(err, qt.IsNil)
-	c.Assert(files, qt.Equals, 2)
+	c.Assert(files, qt.Equals, 3)
+}
+
+// loginRole creates a login role that is neither a superuser nor exempt from
+// row security, and makes it a member of inventario_app: the shape of the
+// application's login, with the table privileges bootstrap gives that role. It
+// works in the database db is connected to, and returns dsn with the role's
+// credentials. When the test ends the role is dropped with what it owns there.
+func loginRole(c *qt.C, db *sql.DB, dsn, role string) string {
+	c.Helper()
+	ctx := context.Background()
+	const password = "probe-password"
+
+	_, _ = db.ExecContext(ctx, `DROP ROLE IF EXISTS `+role)
+	_, err := db.ExecContext(ctx, `CREATE ROLE `+role+` LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '`+password+`'`)
+	c.Assert(err, qt.IsNil)
+	c.Cleanup(func() {
+		ctx := context.Background()
+		_, _ = db.ExecContext(ctx, `REASSIGN OWNED BY `+role+` TO CURRENT_USER`)
+		_, _ = db.ExecContext(ctx, `DROP OWNED BY `+role)
+		_, _ = db.ExecContext(ctx, `DROP ROLE IF EXISTS `+role)
+	})
+
+	_, err = db.ExecContext(ctx, `GRANT inventario_app TO `+role)
+	c.Assert(err, qt.IsNil)
+	return swapCredentials(c, dsn, role, password)
+}
+
+// Row security hides every files row from a role that does not own the table,
+// such as an application DSN given to a dry run. The check fails for that
+// role instead of counting zero and letting the drop through.
+func TestMigrateUp_LegacyFileLinkCheckFailsForAFilteredRole(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	dsn, db := releaseDatabase(c, "legacy_links_filtered", v022LastMigration)
+	insertLegacyFile(c, db, "receipt", "commodity", "tv", "invoices")
+	readerDSN := loginRole(c, db, dsn, "inventario_legacy_links_reader")
+
+	reader, err := sql.Open("pgx", readerDSN)
+	c.Assert(err, qt.IsNil)
+	c.Cleanup(func() { _ = reader.Close() })
+	var seen int
+	err = reader.QueryRowContext(ctx, `SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> ''`).Scan(&seen)
+	c.Assert(err, qt.IsNil)
+	c.Assert(seen, qt.Equals, 0, qt.Commentf("row security does not hide the rows from the role; the test would pass vacuously"))
+
+	err = migrator.NewWithFallback(readerDSN, "").MigrateUp(ctx, migrator.Args{DryRun: true})
+	c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrLegacyFileLinksNotMoved)
+	c.Assert(err, qt.ErrorMatches, `failed to count the files with a legacy link: .*row-level security.*`)
+}
+
+// In production the migration role owns files and is no superuser. Row
+// security does not apply to a table's owner, so the check counts every row.
+func TestMigrateUp_LegacyFileLinkCheckCountsForANonSuperuserOwner(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	dsn, db := releaseDatabase(c, "legacy_links_owner", v022LastMigration)
+	insertLegacyFile(c, db, "receipt", "commodity", "tv", "invoices")
+	ownerDSN := loginRole(c, db, dsn, "inventario_legacy_links_owner")
+	_, err := db.ExecContext(ctx, `ALTER TABLE files OWNER TO inventario_legacy_links_owner`)
+	c.Assert(err, qt.IsNil)
+
+	err = migrator.NewWithFallback(ownerDSN, "").MigrateUp(ctx, migrator.Args{DryRun: true})
+	c.Assert(err, qt.ErrorIs, migrator.ErrLegacyFileLinksNotMoved)
+	c.Assert(err, qt.ErrorMatches, `.* still hold the attachments of 1 file, .*`)
 }

@@ -249,7 +249,7 @@ When the migration runs in the setup Job, the `pre-upgrade` hook migrates to com
 
 Neither mode removes the requirement. Expand and contract over releases: add a column, deploy code that writes both, backfill, deploy code that reads the new one, drop the old one in a later release. The chart cannot enforce this and does not try.
 
-What an old pod survives: a new table, a new index, and a new column that is nullable or has a default. The app ignores columns it does not know, and its inserts and updates name their columns, so the database fills in the default and keeps what the new version wrote. What it does not survive: a dropped or renamed column or table it uses, a changed column type, a new `NOT NULL` column without a default, or a new constraint its writes break. v0.2.x does not ignore unknown columns, so an upgrade from v0.2.x fails reads on the old pods for the whole rollout; `PRODUCTION.md` (Appendix C) says to scale the Deployments to zero first.
+What an old pod survives: a new table, a new index, and a new column that is nullable or has a default. The app ignores columns it does not know, and its inserts and updates name their columns, so the database fills in the default and keeps what the new version wrote. What it does not survive: a dropped or renamed column or table it uses, a changed column type, a new `NOT NULL` column without a default, or a new constraint its writes break. Any added or dropped column also changes what `SELECT *` returns, and an old pod keeps such queries prepared on each database connection: PostgreSQL refuses each of them once after the change (`cached plan must not change result type`), the driver prepares it again, and the next request works. So an old pod can fail a few requests right after such a migration, at most once per statement and connection; no stored data is lost. v0.2.x does not ignore unknown columns, so an upgrade from v0.2.x fails reads on the old pods for the whole rollout; `PRODUCTION.md` (Appendix C) says to scale the Deployments to zero first.
 
 ### Concurrency is safe
 
@@ -288,7 +288,7 @@ kubectl -n <ns> run migrate-preview --rm -it --restart=Never \
 
 **A migration that half-applied.** A body that is not transactional — `CREATE INDEX CONCURRENTLY` is the usual case — can leave the schema between two states. The migrator records that and refuses to retry, because re-running an unknown-state migration is how you turn one problem into two. Reconcile by hand against the migration file, then let the retry through.
 
-**Rolling the schema back.** `helm rollback` and `helmfile` revert manifests, not schemas. `inventario db migrate down <target-version>` exists, and it is the right tool for a development database. In production prefer forward-fix: a down migration that drops a column drops the data in it, and if you followed expand/contract the old code runs against the new schema anyway, so rolling the image back is usually enough.
+**Rolling the schema back.** `helm rollback` and `helmfile` revert manifests, not schemas. `inventario db migrate down` does not roll anything back yet; on a development database, run the down migrations with the Ptah CLI as `PRODUCTION.md` (Appendix D) shows. In production prefer forward-fix: a down migration that drops a column drops the data in it, and if you followed expand/contract the old code runs against the new schema anyway, so rolling the image back is usually enough.
 
 ### Helmfile
 
