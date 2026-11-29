@@ -39,3 +39,16 @@ func TestCloseWithin_StopsWaitingAtTheTimeout(t *testing.T) {
 
 	c.Assert(err, qt.ErrorIs, shared.ErrCloseTimedOut)
 }
+
+// A close that fails at exit is logged, not raised: the command's work is
+// done, and its exit status reports that work.
+func TestCloseDBBackends_LogsACloseError(t *testing.T) {
+	c := qt.New(t)
+	logs := captureSlog(c)
+
+	shared.CloseDBBackends(func() error { return errors.New("close failed") })
+
+	c.Assert(logs.String(), qt.Contains, "level=WARN")
+	c.Assert(logs.String(), qt.Contains, "Failed to close the database connections")
+	c.Assert(logs.String(), qt.Contains, "close failed")
+}

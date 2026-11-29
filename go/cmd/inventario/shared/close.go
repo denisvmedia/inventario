@@ -12,13 +12,14 @@ import (
 // DBCloseTimeout is how long a command waits at exit for the database
 // backends to close.
 //
-// Closing a PostgreSQL pool waits for every connection a goroutine still
-// holds, and a few goroutines outlive the command on purpose: an export,
-// import or restore job, a tenant deletion started from the back office, an
-// email sent after the response. Such work can run for minutes, and the exit
-// ends it either way, so the close does not wait for it past this deadline.
-// Five seconds lets a running statement finish and keeps the exit well inside
-// the 30-second termination grace period of the Helm chart.
+// The close refuses new statements at once, then waits for every connection
+// a goroutine still holds: a statement that is running or a transaction that
+// is open. A few goroutines outlive the command on purpose: an export, import
+// or restore job, a thumbnail job, a tenant deletion started from the back
+// office, an email sent after the response. Such work can run for minutes,
+// and the exit ends it either way, so the close does not wait for it past
+// this deadline. Five seconds lets a running statement finish, and the close
+// adds at most that much to the shutdown.
 const DBCloseTimeout = 5 * time.Second
 
 // ErrCloseTimedOut is returned by CloseWithin when the close function is

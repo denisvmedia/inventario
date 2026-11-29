@@ -206,10 +206,11 @@ func (w *ThumbnailGenerationWorker) Stop() {
 	w.isRunning = false
 	w.mu.Unlock()
 
-	// Blocks, like every other worker in this package. Detaching the wait
-	// returned before the in-flight jobs finished, and those run under
-	// context.WithoutCancel — so the shutdown hook completed, the DB pool
-	// closed, and the jobs went on querying a closed pool (#2131).
+	// Waits for the job processor and cleanup loops, like every other worker
+	// in this package. The job processor does not wait for a batch in flight:
+	// its jobs run under context.WithoutCancel and their own deadline
+	// (WithDetachedThumbnailJobTimeout), and a job still running when the
+	// process exits ends with it.
 	w.wg.Wait()
 	slog.Info("Thumbnail generation worker stopped")
 }
@@ -305,6 +306,10 @@ func (w *ThumbnailGenerationWorker) processPendingJobs(ctx context.Context) {
 	case <-ctx.Done():
 		// Context cancelled, but let jobs continue in background
 		slog.InfoContext(ctx, "Context cancelled during job processing, jobs will continue in background")
+	case <-w.stopCh:
+		// Stop returns without waiting for the batch; the jobs continue in
+		// the background under their own deadline.
+		slog.InfoContext(ctx, "Worker stopped during job processing, jobs will continue in background")
 	case <-time.After(w.jobBatchTimeout):
 		// Timeout, but let jobs continue in background
 		slog.WarnContext(ctx, "Job processing batch timed out, jobs will continue in background")

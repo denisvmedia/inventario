@@ -186,7 +186,8 @@ func NewRegistrySetWithUserAndGroupID(dbx *sqlx.DB, userID, tenantID, groupID st
 // the newest first, and returns their errors joined. It blocks until every
 // connection the pools handed out is released: pgxpool.Pool.Close waits for
 // them, so a process that must exit within a deadline bounds the call.
-// Calling cleanup again closes only the pools opened since the previous call.
+// Calling cleanup again closes only the pools opened since the previous call,
+// and a pool opened while a cleanup call is running is closed by the next one.
 func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factorySet *registry.FactorySet, err error), cleanup func() error) {
 	var (
 		mu      sync.Mutex

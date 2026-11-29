@@ -18,9 +18,10 @@ import (
 // enough that each round-trip carries useful work.
 const storageBackfillBatchSize = 200
 
-// BackfillFileSizes walks every file row whose size_bytes is still 0
-// (legacy rows that pre-date the column added in #1388) and updates
-// them with the byte size reported by the upload bucket. The function
+// BackfillFileSizes walks every file row whose size_bytes is still 0 and
+// updates it with the byte size reported by the upload bucket. Such rows
+// pre-date the column added in #1388, or belong to an export whose size
+// probe failed after the archive was written. The function
 // is idempotent: a second invocation is a no-op once every row has
 // been measured.
 //

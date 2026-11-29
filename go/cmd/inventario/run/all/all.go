@@ -158,7 +158,8 @@ func (c *Command) run() error {
 	stopThumbnailOrientationBackfill := bootstrap.StartThumbnailOrientationBackfill(ctx, rs, c.cfg)
 	defer stopThumbnailOrientationBackfill()
 
-	// One-shot backfill of files.size_bytes for rows that pre-date #1388.
+	// Records the size of the files whose size is still 0, such as an export
+	// whose size probe failed.
 	stopFileSizeBackfill := bootstrap.StartFileSizeBackfill(ctx, rs, c.cfg)
 	defer stopFileSizeBackfill()
 

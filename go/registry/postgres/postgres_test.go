@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"sync"
 	"testing"
 	"time"
 
@@ -102,4 +103,43 @@ func waitForNoBackends(c *qt.C, conn *pgx.Conn, appName string) int {
 		n = countBackends(c, conn, appName)
 	}
 	return n
+}
+
+// Sets opened while other goroutines call cleanup are closed by one call or
+// another, and the final call closes whatever is left.
+func TestNewPostgresRegistrySet_CleanupClosesPoolsOpenedConcurrently(t *testing.T) {
+	c := qt.New(t)
+	baseDSN := skipIfNoPostgreSQL(t)
+	dsn, appName := dsnWithApplicationName(c, baseDSN)
+	u, err := url.Parse(dsn)
+	c.Assert(err, qt.IsNil)
+	query := u.Query()
+	query.Set("pool_max_conns", "1")
+	u.RawQuery = query.Encode()
+	dsn = u.String()
+	observer := connectObserver(c, baseDSN)
+
+	newFactorySet, cleanup := postgres.NewPostgresRegistrySet()
+	c.Cleanup(func() { _ = cleanup() })
+
+	const openers, cleaners = 16, 4
+	sets := make([]*registry.FactorySet, openers)
+	errs := make([]error, openers)
+	var wg sync.WaitGroup
+	for i := range openers {
+		wg.Go(func() {
+			sets[i], errs[i] = newFactorySet(registry.Config(dsn))
+		})
+	}
+	for range cleaners {
+		wg.Go(func() { _ = cleanup() })
+	}
+	wg.Wait()
+	c.Assert(cleanup(), qt.IsNil)
+
+	for i := range openers {
+		c.Assert(errs[i], qt.IsNil)
+		c.Assert(sets[i].PingFn(c.Context()), qt.ErrorMatches, "sql: database is closed")
+	}
+	c.Assert(waitForNoBackends(c, observer, appName), qt.Equals, 0)
 }
