@@ -216,9 +216,13 @@ persistence/HA) — never use it in production.
   - `INVENTARIO_DB_DSN` — app user: `postgres://inventario:…@<host>:5432/inventario?sslmode=require`
   - `MIGRATOR_DB_DSN` — migrator user (falls back to the app DSN if omitted).
 - [ ] Point `INVENTARIO_DB_DSN` at PostgreSQL itself, or at a pooler in session mode. The
-  app sends each query in two round trips, a describe and then the run, and both must
-  reach the same backend. A pooler that may switch backends between them, such as
-  PgBouncer in transaction mode, breaks the queries that run outside a transaction.
+  app keeps each query prepared, by name, on the database connection that first ran it,
+  and a prepared statement exists only on the backend that prepared it. A pooler in
+  transaction mode, such as PgBouncer with `pool_mode = transaction`, can run the next
+  transaction on another backend, where the statement does not exist, and the query fails.
+  PgBouncer 1.21 and later can carry prepared statements across backends in transaction
+  mode (`max_prepared_statements` above 0, the default from 1.24 on), but Inventario is
+  not tested behind such a pooler.
 - [ ] ⚠️ **The app user must not own the tables.** Tenant isolation is enforced in the
   database by row-level security, and PostgreSQL does not apply a table's policies to
   that table's owner. Point both DSNs at the same user and every tenant policy becomes
@@ -987,16 +991,23 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   An old pod keeps working when the migration adds a table, an index, or a
   column that is nullable or has a default: it ignores columns it does not know, and its
   inserts name their columns, so the database fills in the default. It fails when the
-  migration drops or renames a table it uses or a column its models map, changes a
-  column's type, adds a `NOT NULL` column without a default, or adds a constraint its
-  writes break. Spread those across releases. Any migration that adds or drops a column of a table also
-  changes what `SELECT *` returns. A pod of v0.4.0 or later survives that too: it
-  keeps no statement prepared on its database connections, and PostgreSQL describes each
-  statement against the current schema when it runs. One race remains: a statement that
-  runs outside a transaction fails when the migration commits between the describe and
-  the run, which are two round trips. That is rare, and it fails one request per race,
-  not one per connection. v0.3.0 and earlier pods keep such queries prepared on each
-  connection. PostgreSQL refuses each of these prepared statements once after the change
+  migration drops or renames a table it uses or a column its models map or its queries
+  name, changes a column's type, adds a `NOT NULL` column without a default, or adds a
+  constraint its writes break. Spread those across releases. Releases after v0.4.0 keep
+  each query prepared on the database connection that ran it, and PostgreSQL refuses to
+  run a prepared query whose result columns changed. These releases name the columns of
+  every query, so a column the migration adds, or drops while the old release neither
+  maps it nor names it in a query, changes no result, and the old pods keep working. A
+  changed length, precision or collation counts as a changed type here: widening a
+  `VARCHAR(n)` or a `DECIMAL(p,s)` column fails each of the old pods' prepared queries
+  that read it, once per connection, as described for v0.3.0 below. A v0.4.0 pod keeps
+  no query prepared, so it survives added and dropped columns and changed lengths too,
+  except that a query it runs outside a transaction fails when the migration commits
+  between the two round trips of that query; that is rare, and it fails one request per
+  race. v0.3.0 and earlier pods
+  prepare queries that select `*` or return `*`, and any column the migration adds or
+  drops changes their results.
+  PostgreSQL refuses each of these prepared statements once after the change
   (`cached plan must not change result type`, SQLSTATE 0A000), and the driver prepares it
   again for the next request. So right after such a migration a v0.3.0 pod can fail a
   few requests, at most once per statement and connection, and then recovers; no stored

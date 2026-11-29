@@ -218,7 +218,8 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 			return nil, errxtrace.Wrap("invalid scheme", registry.ErrInvalidConfig, errx.Attrs("expected", Name, "got", parsed.Scheme))
 		}
 
-		// Create a connection pool
+		// ParsePoolConfig sets the query exec mode the registries rely on;
+		// leave it as it is.
 		poolConfig, err := ParsePoolConfig(string(c))
 		if err != nil {
 			return nil, err
@@ -296,33 +297,40 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 // ParsePoolConfig parses dsn into the configuration of the registries'
 // connection pool.
 //
-// The pool sends every statement in pgx's describe-exec mode: the server
-// describes the statement on each execution, and no connection keeps a
-// prepared statement. pgx's default
-// keeps one per statement and connection, and a prepared `SELECT *` or
-// `RETURNING *` does not survive a migration that adds or drops a column of
-// its table. PostgreSQL refuses its next execution on each connection
+// The pool sends statements in pgx's cache-statement mode: a connection
+// prepares each statement by name the first time it runs it and keeps it
+// prepared, so every later run takes one round trip. PostgreSQL refuses to run
+// a prepared statement whose result columns changed after it was prepared
 // ("cached plan must not change result type", SQLSTATE 0A000), and inside a
-// transaction, where almost every registry statement runs, the error aborts
-// the whole transaction, so retrying the statement cannot help. During a
-// rolling upgrade the pods of the previous release run against the migrated
-// schema, so they would fail a request per such statement and connection.
-// Describe-exec leaves one narrow window: outside a transaction, a column
-// change that commits between the two round trips of a statement fails that
-// statement. Inside a transaction the describe holds the table's lock, and the
-// change waits for the transaction to end.
+// transaction, where almost every registry statement runs, that error aborts
+// the whole transaction. The registries name every column they read
+// (store.Columns, and select_list_guard_test.go keeps wildcard select lists
+// out), so a migration that adds a column, or drops one that no statement
+// names, changes no result. The pods of the previous release therefore keep
+// working during a rolling upgrade. A column's type is part of the result,
+// with its length, precision and collation: a migration that widens a
+// VARCHAR(n) or a DECIMAL(p,s) still fails each statement that reads the
+// column, once per connection, until pgx prepares it again.
 //
-// The cost is one more round trip per statement and a plan per execution.
-// Only a statement without arguments that goes through Exec skips the extra
-// round trip, because pgx sends it with the simple protocol in every mode:
-// BEGIN, SET LOCAL, COMMIT and other commands. Every query pays it, a query
-// without arguments too (FileRegistry.List, WorkerControlRegistry.List). The
-// two round trips also need one backend: a pooler that may switch backends
-// between them, such as PgBouncer in transaction mode, breaks the statements
-// that run outside a transaction. pgx's exec and simple_protocol modes need
-// no extra round trip, but they send arguments as text typed from the Go
-// value, and a driver.Valuer that returns JSON as []byte then reaches a jsonb
-// column as bytea, which PostgreSQL rejects.
+// PostgreSQL may also run a prepared statement with a generic plan, one that
+// does not depend on the arguments: after five runs when that plan costs no
+// more, and at once for a statement without arguments. The RLS policies read
+// the session context through STABLE functions, so a generic plan cannot fix
+// a tenant or a group in place.
+//
+// A prepared statement exists only on the backend that prepared it, so a
+// connection needs the same backend for its whole life: PostgreSQL itself, or
+// a pooler in session mode. A pooler in transaction mode can run the next
+// transaction on another backend, where the statement does not exist, unless
+// it tracks prepared statements, as PgBouncer 1.21 and later do with
+// max_prepared_statements above 0.
+//
+// pgx's other modes cost more or break writes. describe_exec describes every
+// statement in a round trip of its own. cache_describe sends the statement
+// text with every run, and the server parses and plans it each time. exec and
+// simple_protocol send arguments as text typed from the Go value, and a
+// driver.Valuer that returns JSON as []byte then reaches a jsonb column as
+// bytea, which PostgreSQL rejects.
 //
 // The mode replaces any default_query_exec_mode in dsn. That pgx parameter is
 // no setting operators can use: the same DSN reaches the migrator, whose
@@ -334,7 +342,7 @@ func ParsePoolConfig(dsn string) (*pgxpool.Config, error) {
 		return nil, errxtrace.Wrap("failed to parse PostgreSQL connection string", err)
 	}
 
-	poolConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeDescribeExec
+	poolConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheStatement
 
 	return poolConfig, nil
 }
