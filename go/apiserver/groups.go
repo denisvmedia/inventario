@@ -1044,8 +1044,12 @@ func (api *groupsAPI) resendInvite(w http.ResponseWriter, r *http.Request) {
 // request-derived fallback only kicks in when no PublicURL is set. It
 // takes the scheme and host ClientIPMiddleware resolved: r.TLS and
 // r.Host, or X-Forwarded-Proto and X-Forwarded-Host when the peer is a
-// trusted proxy, so a client cannot point the emailed link at another
-// host by sending those headers itself.
+// trusted proxy. The forwarding headers of any other peer are ignored,
+// but r.Host itself comes from the client when it reaches the server
+// directly, so the fallback host is not trustworthy. That is acceptable
+// only because ValidateEmailPublicURLConfig (cmd/inventario/run/bootstrap)
+// refuses every real email provider without a public URL: a link built
+// from the request reaches the stub provider and is never delivered.
 // Must be called on the request goroutine; *http.Request isn't safe
 // to share with the detached email-send goroutine.
 func (api *groupsAPI) buildInviteURL(r *http.Request, token string) string {

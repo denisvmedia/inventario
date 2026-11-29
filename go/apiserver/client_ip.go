@@ -334,6 +334,14 @@ func forwardedProto(r *http.Request) string {
 }
 
 // forwardedHost returns the first X-Forwarded-Host entry, or "".
+//
+// forwardedProto and forwardedHost take the first comma entry of the first
+// header line, while X-Forwarded-For is walked from the right. Behind a
+// trusted proxy that appends to these headers instead of overwriting them,
+// the client chooses the value. That is harmless only while requestHost's one
+// consumer is the invite link fallback, which reaches nothing but the stub
+// email provider (see buildInviteURL). A new consumer that sends delivered
+// email or builds an absolute URL must use --public-url instead.
 func forwardedHost(r *http.Request) string {
 	host, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Host"), ",")
 	return strings.TrimSpace(host)
@@ -380,7 +388,11 @@ func requestScheme(r *http.Request) string {
 }
 
 // requestHost reports the host the client asked for, as ClientIPMiddleware
-// resolved it, for links back to the server.
+// resolved it. The client can choose it: r.Host when it connects directly, and
+// the first X-Forwarded-Host entry behind a trusted proxy that appends (see
+// forwardedHost). Its one consumer is the stub-only invite link fallback; a
+// consumer that sends delivered email or builds an absolute URL must use
+// --public-url instead.
 func requestHost(r *http.Request) string {
 	return originOf(r).host
 }
