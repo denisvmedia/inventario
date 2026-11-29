@@ -238,6 +238,12 @@ func (b *personalBuilder) plan(ctx context.Context) error {
 		if err != nil {
 			return errxtrace.Wrap("failed to get group", err, errx.Attrs("group_id", m.GroupID))
 		}
+		if group.Status != models.LocationGroupStatusActive {
+			// A deleted group waits for the purge as pending_deletion. The
+			// app treats it as gone, so the copy leaves it out: its
+			// membership, its notification choices and the user's data in it.
+			continue
+		}
 		b.profile.Memberships = append(b.profile.Memberships, PersonalMembership{
 			GroupID:   group.UUID,
 			GroupName: group.Name,

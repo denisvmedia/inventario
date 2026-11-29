@@ -149,6 +149,11 @@ func (f *personalFixture) createItem(c *qt.C, ctx context.Context, name, areaID 
 
 func (f *personalFixture) createFile(c *qt.C, ctx context.Context, owner *models.User, title, content, itemID string) *models.FileEntity {
 	c.Helper()
+	return f.createFileIn(c, ctx, f.group, owner, title, content, itemID)
+}
+
+func (f *personalFixture) createFileIn(c *qt.C, ctx context.Context, group *models.LocationGroup, owner *models.User, title, content, itemID string) *models.FileEntity {
+	c.Helper()
 	key := blobkeys.BuildFileBlobKey(personalTenant, title+"-blob", ".txt")
 	bucket, err := blob.OpenBucket(f.ctx, f.uploadLocation)
 	c.Assert(err, qt.IsNil)
@@ -158,7 +163,7 @@ func (f *personalFixture) createFile(c *qt.C, ctx context.Context, owner *models
 	reg, err := f.fs.FileRegistryFactory.CreateUserRegistry(ctx)
 	c.Assert(err, qt.IsNil)
 	file, err := reg.Create(ctx, models.FileEntity{
-		TenantGroupAwareEntityID: models.TenantGroupAwareEntityID{TenantID: personalTenant, GroupID: f.group.ID, CreatedByUserID: owner.ID},
+		TenantGroupAwareEntityID: models.TenantGroupAwareEntityID{TenantID: personalTenant, GroupID: group.ID, CreatedByUserID: owner.ID},
 		Title:                    title,
 		Type:                     models.FileTypeDocument,
 		Links:                    []models.FileLink{{EntityType: models.FileLinkCommodity, EntityID: itemID, Meta: "manuals"}},
@@ -643,6 +648,91 @@ func TestPersonalDataExport_GroupPurgedDuringTheBuildIsLeftOut(t *testing.T) {
 	c.Assert(profile.Memberships[0].GroupName, qt.Equals, "Family home")
 	for name := range members {
 		c.Assert(name, qt.Not(qt.Contains), deleted.UUID)
+	}
+}
+
+// A group the user deleted, which waits for the purge, is not in the copy:
+// not the membership, the notification choices in it, the default group
+// that names it, or what the user created there (#3149).
+func TestPersonalDataExport_LeavesOutAGroupBeingDeleted(t *testing.T) {
+	c := qt.New(t)
+	f := newPersonalFixture(c)
+	old, err := f.fs.LocationGroupRegistry.Create(f.ctx, models.LocationGroup{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: personalTenant},
+		Slug:                "old-flat-group-slug-000000000",
+		Name:                "Old flat",
+		Status:              models.LocationGroupStatusActive,
+		CreatedBy:           f.alice.ID,
+		GroupCurrency:       "USD",
+	})
+	c.Assert(err, qt.IsNil)
+	_, err = f.fs.GroupMembershipRegistry.Create(f.ctx, models.GroupMembership{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: personalTenant},
+		GroupID:             old.ID,
+		MemberUserID:        f.alice.ID,
+		Role:                models.GroupRoleOwner,
+		JoinedAt:            time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC),
+	})
+	c.Assert(err, qt.IsNil)
+
+	oldCtx := appctx.WithGroup(appctx.WithUser(f.ctx, f.alice), old)
+	locReg, err := f.fs.LocationRegistryFactory.CreateUserRegistry(oldCtx)
+	c.Assert(err, qt.IsNil)
+	loc, err := locReg.Create(oldCtx, models.Location{Name: "Old flat rooms"})
+	c.Assert(err, qt.IsNil)
+	areaReg, err := f.fs.AreaRegistryFactory.CreateUserRegistry(oldCtx)
+	c.Assert(err, qt.IsNil)
+	area, err := areaReg.Create(oldCtx, models.Area{Name: "Old flat hall", LocationID: loc.ID})
+	c.Assert(err, qt.IsNil)
+	sofa := f.createItem(c, oldCtx, "Old flat sofa", area.ID)
+	oldFile := f.createFileIn(c, oldCtx, old, f.alice, "old-lease", "old-flat-bytes", sofa.ID)
+	f.createLoan(c, oldCtx, sofa.ID, "Old neighbor Eve")
+
+	for _, group := range []*models.LocationGroup{f.group, old} {
+		_, err = f.fs.GroupNotificationPrefRegistry.Create(f.ctx, models.GroupNotificationPref{
+			TenantAwareEntityID: models.TenantAwareEntityID{TenantID: personalTenant},
+			GroupID:             group.ID,
+			UserID:              f.alice.ID,
+			Category:            "warranty_expiry",
+			Enabled:             false,
+		})
+		c.Assert(err, qt.IsNil)
+	}
+	alice := *f.alice
+	alice.DefaultGroupID = new(old.ID)
+	_, err = f.fs.UserRegistry.Update(f.ctx, alice)
+	c.Assert(err, qt.IsNil)
+
+	// Alice deletes the group; the purge has not run yet.
+	_, applied, err := f.fs.LocationGroupRegistry.MarkPendingDeletion(f.ctx, old.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+	c.Assert(applied, qt.IsTrue)
+
+	svc := export.NewPersonalDataExportService(f.fs, f.uploadLocation)
+	e, _, members := buildExport(c, f, svc, f.alice)
+	c.Assert(e.Status, qt.Equals, models.PersonalDataExportStatusCompleted)
+	c.Assert(e.GroupCount, qt.Equals, 1)
+	c.Assert(e.ItemCount, qt.Equals, 1)
+	c.Assert(e.FileCount, qt.Equals, 1)
+
+	var manifest export.PersonalManifest
+	c.Assert(json.Unmarshal(members[export.PersonalManifestName], &manifest), qt.IsNil)
+	c.Assert(manifest.Groups, qt.HasLen, 1)
+	c.Assert(manifest.Groups[0].ID, qt.Equals, f.group.UUID)
+
+	var profile export.PersonalProfile
+	c.Assert(json.Unmarshal(members[export.PersonalProfileName], &profile), qt.IsNil)
+	c.Assert(profile.Memberships, qt.HasLen, 1)
+	c.Assert(profile.Memberships[0].GroupID, qt.Equals, f.group.UUID)
+	c.Assert(profile.User.DefaultGroupID, qt.Equals, "")
+	c.Assert(profile.NotificationPreferences, qt.HasLen, 1)
+	c.Assert(profile.NotificationPreferences[0].GroupID, qt.Equals, f.group.UUID)
+
+	for name, data := range members {
+		c.Assert(name, qt.Not(qt.Contains), old.UUID)
+		for _, leak := range []string{old.UUID, "Old flat", "old-flat-bytes", "Old neighbor Eve", sofa.UUID, oldFile.UUID} {
+			c.Assert(string(data), qt.Not(qt.Contains), leak, qt.Commentf("%s holds %q", name, leak))
+		}
 	}
 }
 
