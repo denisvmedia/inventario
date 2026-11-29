@@ -45,43 +45,93 @@ func setRole(ctx context.Context, tx *sqlx.Tx, role string) error {
 	return nil
 }
 
-func setAppRole(ctx context.Context, tx *sqlx.Tx) error {
-	return setRole(ctx, tx, "inventario_app")
-}
-
 func setBackgroundWorkerRole(ctx context.Context, tx *sqlx.Tx) error {
-	return setRole(ctx, tx, "inventario_background_worker")
+	return setRole(ctx, tx, backgroundWorkerRole)
 }
 
 func setAdminRole(ctx context.Context, tx *sqlx.Tx) error {
 	return setRole(ctx, tx, "inventario_admin")
 }
 
-func setUserContext(ctx context.Context, tx *sqlx.Tx, userID string) error {
-	// Escape single quotes in userID for safety
-	escapedUserID := strings.ReplaceAll(userID, "'", "''")
-	query := fmt.Sprintf("SET LOCAL app.current_user_id = '%s'", escapedUserID)
-	_, err := tx.ExecContext(ctx, query)
-	if err != nil {
-		return errxtrace.Wrap("failed to set user context", err, errx.Attrs("user_id", userID))
-	}
-	return nil
+// The roles a transaction switches to. The isolation policies bind appRole,
+// the role of every user and group transaction; the policies of
+// backgroundWorkerRole allow every row, and inventario_admin bypasses RLS.
+const (
+	appRole              = "inventario_app"
+	backgroundWorkerRole = "inventario_background_worker"
+)
+
+// The settings the RLS policies read through get_current_tenant_id(),
+// get_current_user_id() and get_current_group_id().
+const (
+	tenantIDSetting = "app.current_tenant_id"
+	userIDSetting   = "app.current_user_id"
+	groupIDSetting  = "app.current_group_id"
+)
+
+// sessionSetting is one transaction-local setting the RLS policies read. The
+// name is one of the constants above, never input.
+type sessionSetting struct {
+	name  string
+	value string
 }
 
-func setTenantContext(ctx context.Context, tx *sqlx.Tx, tenantID string) error {
-	// Escape single quotes in tenantID for safety
-	escapedTenantID := strings.ReplaceAll(tenantID, "'", "''")
-	query := fmt.Sprintf("SET LOCAL app.current_tenant_id = '%s'", escapedTenantID)
-	_, err := tx.ExecContext(ctx, query)
-	if err != nil {
-		return errxtrace.Wrap("failed to set tenant context", err, errx.Attrs("tenant_id", tenantID))
+// quoteSessionValue returns value as an SQL string literal for SET. SET takes
+// no parameters, so the value has to be part of the statement text, and this
+// function is what keeps it inside its literal:
+//
+//   - Within '...' only a quote that is not doubled ends the literal. Every
+//     quote in value is doubled, so the first lone quote is the closing one
+//     added here. No encoding PostgreSQL supports uses the quote byte inside
+//     a multibyte character.
+//   - When standard_conforming_strings is off, a backslash escapes the next
+//     character, and in client encodings such as SJIS or GBK a backslash byte
+//     can be the second byte of a character. A value that contains the byte
+//     is refused, so neither can change where the literal ends.
+//   - A NUL byte ends the query text on the wire, and no setting can hold one,
+//     so it is refused too.
+//
+// A semicolon, a comment or a dollar quote inside the literal stays part of
+// the value: PostgreSQL splits the statements after it has read the literal.
+// The IDs are UUIDs in practice; the rules above do not depend on that.
+func quoteSessionValue(name, value string) (string, error) {
+	if strings.IndexByte(value, '\\') >= 0 || strings.IndexByte(value, 0) >= 0 {
+		return "", errxtrace.Wrap("refused session context value", ErrInvalidSessionValue, errx.Attrs("setting", name))
 	}
-	return nil
+	return "'" + strings.ReplaceAll(value, "'", "''") + "'", nil
 }
 
-func beginTxWithTenantAndUser(ctx context.Context, dbx *sqlx.DB, userID, tenantID string) (*sqlx.Tx, error) {
-	if userID == "" {
-		return nil, ErrUserIDRequired
+// sessionContextSQL returns the statements that set up the RLS session context
+// of a transaction, joined into one string: SET LOCAL ROLE when role is not
+// empty, then SET LOCAL of each setting. pgx sends an Exec without arguments
+// with the simple protocol in every query exec mode, so the statements reach
+// PostgreSQL in one round trip and run in the order given. The string must run
+// after BEGIN: outside a transaction block the statements form an implicit
+// transaction of their own, SET LOCAL ends with it, and the statements after
+// it run as the login role with no context. The first statement that fails
+// skips the rest and aborts the transaction. role is one of this package's
+// constants.
+func sessionContextSQL(role string, settings ...sessionSetting) (string, error) {
+	statements := make([]string, 0, len(settings)+1)
+	if role != "" {
+		statements = append(statements, "SET LOCAL ROLE = "+role)
+	}
+	for _, setting := range settings {
+		literal, err := quoteSessionValue(setting.name, setting.value)
+		if err != nil {
+			return "", err
+		}
+		statements = append(statements, "SET LOCAL "+setting.name+" = "+literal)
+	}
+	return strings.Join(statements, "; "), nil
+}
+
+// beginTxWithSessionContext begins a transaction under role with settings
+// set. A value sessionContextSQL refuses begins nothing.
+func beginTxWithSessionContext(ctx context.Context, dbx *sqlx.DB, role string, settings ...sessionSetting) (*sqlx.Tx, error) {
+	query, err := sessionContextSQL(role, settings...)
+	if err != nil {
+		return nil, err
 	}
 
 	tx, err := dbx.BeginTxx(ctx, nil)
@@ -89,25 +139,23 @@ func beginTxWithTenantAndUser(ctx context.Context, dbx *sqlx.DB, userID, tenantI
 		return nil, errxtrace.Wrap("failed to begin transaction", err)
 	}
 
-	err = setAppRole(ctx, tx)
-	if err != nil {
-		tx.Rollback()
-		return nil, errxtrace.Wrap("failed to set app role", err)
-	}
-
-	err = setTenantContext(ctx, tx, tenantID)
-	if err != nil {
-		tx.Rollback()
-		return nil, errxtrace.Wrap("failed to set tenant context", err)
-	}
-
-	err = setUserContext(ctx, tx, userID)
-	if err != nil {
-		tx.Rollback()
-		return nil, errxtrace.Wrap("failed to set user context", err)
+	if _, err := tx.ExecContext(ctx, query); err != nil {
+		_ = tx.Rollback()
+		return nil, errxtrace.Wrap("failed to set session context", err)
 	}
 
 	return tx, nil
+}
+
+func beginTxWithTenantAndUser(ctx context.Context, dbx *sqlx.DB, userID, tenantID string) (*sqlx.Tx, error) {
+	if userID == "" {
+		return nil, ErrUserIDRequired
+	}
+
+	return beginTxWithSessionContext(ctx, dbx, appRole,
+		sessionSetting{name: tenantIDSetting, value: tenantID},
+		sessionSetting{name: userIDSetting, value: userID},
+	)
 }
 
 func beginServiceTx(ctx context.Context, dbx *sqlx.DB) (*sqlx.Tx, error) {
@@ -151,17 +199,6 @@ func beginAdminTx(ctx context.Context, dbx *sqlx.DB) (*sqlx.Tx, error) {
 	return tx, nil
 }
 
-func setGroupContext(ctx context.Context, tx *sqlx.Tx, groupID string) error {
-	// Escape single quotes in groupID for safety
-	escapedGroupID := strings.ReplaceAll(groupID, "'", "''")
-	query := fmt.Sprintf("SET LOCAL app.current_group_id = '%s'", escapedGroupID)
-	_, err := tx.ExecContext(ctx, query)
-	if err != nil {
-		return errxtrace.Wrap("failed to set group context", err, errx.Attrs("group_id", groupID))
-	}
-	return nil
-}
-
 func beginTxWithTenantAndGroup(ctx context.Context, dbx *sqlx.DB, tenantID, groupID string) (*sqlx.Tx, error) {
 	if tenantID == "" {
 		return nil, ErrTenantIDRequired
@@ -170,30 +207,10 @@ func beginTxWithTenantAndGroup(ctx context.Context, dbx *sqlx.DB, tenantID, grou
 		return nil, ErrGroupIDRequired
 	}
 
-	tx, err := dbx.BeginTxx(ctx, nil)
-	if err != nil {
-		return nil, errxtrace.Wrap("failed to begin transaction", err)
-	}
-
-	err = setAppRole(ctx, tx)
-	if err != nil {
-		tx.Rollback()
-		return nil, errxtrace.Wrap("failed to set app role", err)
-	}
-
-	err = setTenantContext(ctx, tx, tenantID)
-	if err != nil {
-		tx.Rollback()
-		return nil, errxtrace.Wrap("failed to set tenant context", err)
-	}
-
-	err = setGroupContext(ctx, tx, groupID)
-	if err != nil {
-		tx.Rollback()
-		return nil, errxtrace.Wrap("failed to set group context", err)
-	}
-
-	return tx, nil
+	return beginTxWithSessionContext(ctx, dbx, appRole,
+		sessionSetting{name: tenantIDSetting, value: tenantID},
+		sessionSetting{name: groupIDSetting, value: groupID},
+	)
 }
 
 // generateID generates a new UUID string
@@ -209,6 +226,38 @@ func generateID() string {
 // should be rare; prefer per-registry methods where possible.
 func DoAsBackgroundWorker(ctx context.Context, dbx *sqlx.DB, fn func(context.Context, *sqlx.Tx) error) (err error) {
 	tx, err := beginServiceTx(ctx, dbx)
+	if err != nil {
+		return errxtrace.Wrap("failed to begin background-worker transaction", err)
+	}
+	defer func() {
+		if rbErr := RollbackOrCommit(tx, err); rbErr != nil && err == nil {
+			err = errxtrace.Wrap("failed to finish background-worker transaction", rbErr)
+		}
+	}()
+
+	if err = fn(ctx, tx); err != nil {
+		return errxtrace.Wrap("background-worker operation failed", err)
+	}
+	return nil
+}
+
+// DoAsBackgroundWorkerInGroup runs fn like DoAsBackgroundWorker, with the
+// tenant and the group of the session set, so get_current_tenant_id() and
+// get_current_group_id() return them inside fn. The policies of the worker
+// role still allow every row: the settings scope helper functions, not the
+// rows fn sees.
+func DoAsBackgroundWorkerInGroup(ctx context.Context, dbx *sqlx.DB, tenantID, groupID string, fn func(context.Context, *sqlx.Tx) error) (err error) {
+	if tenantID == "" {
+		return ErrTenantIDRequired
+	}
+	if groupID == "" {
+		return ErrGroupIDRequired
+	}
+
+	tx, err := beginTxWithSessionContext(ctx, dbx, backgroundWorkerRole,
+		sessionSetting{name: tenantIDSetting, value: tenantID},
+		sessionSetting{name: groupIDSetting, value: groupID},
+	)
 	if err != nil {
 		return errxtrace.Wrap("failed to begin background-worker transaction", err)
 	}

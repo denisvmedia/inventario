@@ -109,15 +109,10 @@ func (p *CurrencyMigrationProcessor) ProcessRunningMigration(ctx context.Context
 
 	startedAt := time.Now()
 
-	err := store.DoAsBackgroundWorker(ctx, p.dbx, func(ctx context.Context, tx *sqlx.Tx) error {
-		// Set tenant + group context so any application-role read inside
-		// the tx (e.g. a future RLS-enabled join) is scoped correctly.
-		// The worker role bypasses RLS but we keep the GUCs in sync so
-		// helper functions (get_current_group_id) see the right value.
-		if err := setLocalTenantAndGroup(ctx, tx, op.TenantID, op.GroupID); err != nil {
-			return err
-		}
-
+	// The tenant and group of the session are set so helper functions
+	// such as get_current_group_id() see the migration's group. The worker
+	// role's policies still allow every row.
+	err := store.DoAsBackgroundWorkerInGroup(ctx, p.dbx, op.TenantID, op.GroupID, func(ctx context.Context, tx *sqlx.Tx) error {
 		// pg_advisory_xact_lock serialises this group's TX2 with any
 		// concurrent worker process that picks up the same row by
 		// mistake (FOR UPDATE SKIP LOCKED in TX1 already prevents the
@@ -367,42 +362,6 @@ func insertCurrencyMigrationAuditLog(ctx context.Context, tx *sqlx.Tx, tableName
 // stays self-contained without leaking a new export.
 func generateAuditLogID() string {
 	return uuid.New().String()
-}
-
-// setLocalTenantAndGroup sets the per-tx app.current_tenant_id and
-// app.current_group_id GUCs so any helper function inside the tx
-// resolves the correct scope. Mirrors the per-request middleware path
-// that the apiserver uses; the worker has no http.Request to drive
-// it from, so we set the values from the migration row directly.
-func setLocalTenantAndGroup(ctx context.Context, tx *sqlx.Tx, tenantID, groupID string) error {
-	if _, err := tx.ExecContext(ctx, fmt.Sprintf("SET LOCAL app.current_tenant_id = '%s'", escapeSQLIdent(tenantID))); err != nil {
-		return errxtrace.Wrap("failed to set tenant context for currency migration tx", err)
-	}
-	if _, err := tx.ExecContext(ctx, fmt.Sprintf("SET LOCAL app.current_group_id = '%s'", escapeSQLIdent(groupID))); err != nil {
-		return errxtrace.Wrap("failed to set group context for currency migration tx", err)
-	}
-	return nil
-}
-
-// escapeSQLIdent escapes single quotes for the SET LOCAL value above.
-// Same pattern store.setUserContext / setTenantContext use for their
-// session GUCs — the values we feed in come from the migration row's
-// own UUID columns so they shouldn't carry quotes, but defence in
-// depth costs nothing.
-func escapeSQLIdent(s string) string {
-	return sqlEscape(s)
-}
-
-func sqlEscape(s string) string {
-	out := make([]byte, 0, len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\'' {
-			out = append(out, '\'', '\'')
-			continue
-		}
-		out = append(out, s[i])
-	}
-	return string(out)
 }
 
 // priceImagesDiffer reports whether the four price-related fields
