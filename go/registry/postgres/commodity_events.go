@@ -105,7 +105,7 @@ func (r *CommodityEventRegistry) List(ctx context.Context) ([]*models.CommodityE
 		// id DESC tiebreaker matches ListByCommodity + the memory
 		// backend, so callers reading from either path see identical
 		// pagination boundaries when occurred_at ties.
-		query := fmt.Sprintf("SELECT * FROM %s ORDER BY occurred_at DESC, id DESC", r.tableNames.CommodityEvents())
+		query := fmt.Sprintf("SELECT %s FROM %s ORDER BY occurred_at DESC, id DESC", store.Columns[models.CommodityEvent](), r.tableNames.CommodityEvents())
 		rows, err := tx.QueryxContext(ctx, query)
 		if err != nil {
 			return errxtrace.Wrap("failed to list commodity events", err)
@@ -165,7 +165,7 @@ func (r *CommodityEventRegistry) ListByCommodity(ctx context.Context, commodityI
 			return errxtrace.Wrap("failed to count commodity events", err)
 		}
 
-		dataSB := newSelect().Select("*").From(string(r.tableNames.CommodityEvents()))
+		dataSB := newSelect().Select(store.Columns[models.CommodityEvent]()).From(string(r.tableNames.CommodityEvents()))
 		addWhere(dataSB, where).OrderByDesc("occurred_at").OrderByDesc("id")
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
 

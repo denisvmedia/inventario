@@ -103,7 +103,7 @@ func (r *ExportRegistry) List(ctx context.Context) ([]*models.Export, error) {
 
 	// Query the database for non-deleted exports only
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf("SELECT * FROM %s WHERE deleted_at IS NULL ORDER BY created_date DESC", r.tableNames.Exports())
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE deleted_at IS NULL ORDER BY created_date DESC", store.Columns[models.Export](), r.tableNames.Exports())
 		rows, err := tx.QueryxContext(ctx, query)
 		if err != nil {
 			return errxtrace.Wrap("failed to query exports", err)
@@ -166,7 +166,7 @@ func (r *ExportRegistry) Delete(ctx context.Context, id string) error {
 	err := reg.Delete(ctx, id, func(ctx context.Context, tx *sqlx.Tx) error {
 		// Get the export first to check if it has an associated file
 		var export models.Export
-		query := fmt.Sprintf("SELECT * FROM %s WHERE id = $1 AND deleted_at IS NULL", r.tableNames.Exports())
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE id = $1 AND deleted_at IS NULL", store.Columns[models.Export](), r.tableNames.Exports())
 		err := tx.GetContext(ctx, &export, query, id)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -233,7 +233,7 @@ func (r *ExportRegistry) ListWithDeleted(ctx context.Context) ([]*models.Export,
 	reg := r.newSQLRegistry()
 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf("SELECT * FROM %s ORDER BY created_date DESC", r.tableNames.Exports())
+		query := fmt.Sprintf("SELECT %s FROM %s ORDER BY created_date DESC", store.Columns[models.Export](), r.tableNames.Exports())
 		rows, err := tx.QueryxContext(ctx, query)
 		if err != nil {
 			return errxtrace.Wrap("failed to query exports", err)
@@ -268,7 +268,7 @@ func (r *ExportRegistry) ListDeleted(ctx context.Context) ([]*models.Export, err
 	reg := r.newSQLRegistry()
 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf("SELECT * FROM %s WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC", r.tableNames.Exports())
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC", store.Columns[models.Export](), r.tableNames.Exports())
 		rows, err := tx.QueryxContext(ctx, query)
 		if err != nil {
 			return errxtrace.Wrap("failed to query deleted exports", err)

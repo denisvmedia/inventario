@@ -156,7 +156,7 @@ func TestPendingLoanRemindersSQL(t *testing.T) {
 			kind: registry.LoanReminderKindOverdue,
 			want: sqlCase{
 				name: "overdue",
-				sql: "SELECT * FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
+				sql: "SELECT " + store.Columns[models.CommodityLoan]() + " FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
 					"EXISTS (SELECT 1 FROM commodities tc WHERE tc.id = commodity_loans.commodity_id AND tc.deleted_at IS NULL) AND " +
 					"due_back_at < $1 AND reminder_sent_overdue = false ORDER BY due_back_at ASC, id ASC",
 				args: []any{"2026-05-10"},
@@ -166,7 +166,7 @@ func TestPendingLoanRemindersSQL(t *testing.T) {
 			kind: registry.LoanReminderKindDueSoon,
 			want: sqlCase{
 				name: "due soon",
-				sql: "SELECT * FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
+				sql: "SELECT " + store.Columns[models.CommodityLoan]() + " FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
 					"EXISTS (SELECT 1 FROM commodities tc WHERE tc.id = commodity_loans.commodity_id AND tc.deleted_at IS NULL) AND " +
 					"due_back_at >= $1 AND due_back_at <= $2 AND reminder_sent_due_soon = false ORDER BY due_back_at ASC, id ASC",
 				args: []any{"2026-05-10", "2026-05-13"},

@@ -123,9 +123,9 @@ func (r *LocationRegistry) ListPaginated(ctx context.Context, offset, limit int)
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		dataQuery := fmt.Sprintf(`
-			SELECT *, %s FROM %s
+			SELECT %s, %s FROM %s
 			ORDER BY name, id
-			LIMIT $1 OFFSET $2`, totalCountColumn, r.tableNames.Locations())
+			LIMIT $1 OFFSET $2`, store.Columns[models.Location](), totalCountColumn, r.tableNames.Locations())
 
 		rows, err := tx.QueryxContext(ctx, dataQuery, limit, offset)
 		if err != nil {
@@ -321,10 +321,10 @@ func (r *LocationRegistry) SearchByName(ctx context.Context, query string) ([]*m
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query = strings.ToLower(query)
 		sql := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE LOWER(name) LIKE $1
 			ORDER BY name
-		`, r.tableNames.Locations())
+		`, store.Columns[models.Location](), r.tableNames.Locations())
 		err := tx.SelectContext(ctx, &locations, sql, "%"+query+"%")
 		if err != nil {
 			return errxtrace.Wrap("failed to search locations by name", err)

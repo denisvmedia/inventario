@@ -142,7 +142,8 @@ func (r *SupplyLinkRegistry) ListByCommodity(ctx context.Context, commodityID st
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE commodity_id = $1 ORDER BY sort_order ASC, created_at ASC`,
+			`SELECT %s FROM %s WHERE commodity_id = $1 ORDER BY sort_order ASC, created_at ASC`,
+			store.Columns[models.SupplyLink](),
 			r.tableNames.CommoditySupplyLinks())
 		rows, err := tx.QueryxContext(ctx, query, commodityID)
 		if err != nil {

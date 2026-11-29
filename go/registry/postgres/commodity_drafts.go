@@ -184,7 +184,7 @@ func (r *CommodityDraftRegistry) CreateOrGet(ctx context.Context, draft models.C
 			INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, form_values, revision, status, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 			ON CONFLICT (group_id, client_key) DO NOTHING
-			RETURNING *`, r.tableNames.CommodityDrafts())
+			RETURNING %s`, r.tableNames.CommodityDrafts(), store.Columns[models.CommodityDraft]())
 		err := tx.QueryRowxContext(ctx, insert,
 			draft.ID, draft.UUID, draft.TenantID, draft.GroupID, draft.CreatedByUserID,
 			draft.ClientKey, draft.Values, draft.Revision, string(draft.Status), draft.CreatedAt, draft.UpdatedAt,
@@ -196,7 +196,7 @@ func (r *CommodityDraftRegistry) CreateOrGet(ctx context.Context, draft models.C
 		if !errors.Is(err, sql.ErrNoRows) {
 			return errxtrace.Wrap("failed to insert commodity draft", err)
 		}
-		existing := fmt.Sprintf(`SELECT * FROM %s WHERE group_id = $1 AND client_key = $2`, r.tableNames.CommodityDrafts())
+		existing := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND client_key = $2`, store.Columns[models.CommodityDraft](), r.tableNames.CommodityDrafts())
 		err = tx.QueryRowxContext(ctx, existing, r.groupID, draft.ClientKey).StructScan(&stored)
 		if errors.Is(err, sql.ErrNoRows) {
 			// The row the insert conflicted with is gone: something deleted
@@ -246,7 +246,8 @@ func (r *CommodityDraftRegistry) ListOpen(ctx context.Context, offset, limit int
 			return errxtrace.Wrap("failed to count open commodity drafts", err)
 		}
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE status = $1 ORDER BY updated_at DESC, id DESC OFFSET $2 LIMIT $3`,
+			`SELECT %s FROM %s WHERE status = $1 ORDER BY updated_at DESC, id DESC OFFSET $2 LIMIT $3`,
+			store.Columns[models.CommodityDraft](),
 			r.tableNames.CommodityDrafts())
 		rows, err := tx.QueryxContext(ctx, query, string(models.CommodityDraftOpen), max(offset, 0), max(limit, 0))
 		if err != nil {
@@ -290,7 +291,8 @@ func (r *CommodityDraftRegistry) ListDiscarding(ctx context.Context, before time
 	var drafts []*models.CommodityDraft
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE status = $1 AND updated_at < $2 ORDER BY updated_at, id LIMIT $3`,
+			`SELECT %s FROM %s WHERE status = $1 AND updated_at < $2 ORDER BY updated_at, id LIMIT $3`,
+			store.Columns[models.CommodityDraft](),
 			r.tableNames.CommodityDrafts())
 		rows, err := tx.QueryxContext(ctx, query, string(models.CommodityDraftDiscarding), before, max(limit, 0))
 		if err != nil {
@@ -316,7 +318,7 @@ func (r *CommodityDraftRegistry) ListDiscarding(ctx context.Context, before time
 // and a promotion of the same draft run one after the other.
 func (r *CommodityDraftRegistry) lockDraft(ctx context.Context, tx *sqlx.Tx, id string) (*models.CommodityDraft, error) {
 	var draft models.CommodityDraft
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.CommodityDrafts())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.CommodityDraft](), r.tableNames.CommodityDrafts())
 	if err := tx.QueryRowxContext(ctx, query, id).StructScan(&draft); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "commodity_draft", "entity_id", id))
@@ -367,7 +369,7 @@ func (r *CommodityDraftRegistry) SaveValues(ctx context.Context, id string, revi
 		update := fmt.Sprintf(`
 			UPDATE %s SET form_values = $1, revision = revision + 1, updated_at = $2
 			WHERE id = $3
-			RETURNING *`, r.tableNames.CommodityDrafts())
+			RETURNING %s`, r.tableNames.CommodityDrafts(), store.Columns[models.CommodityDraft]())
 		return tx.QueryRowxContext(ctx, update, values, time.Now(), id).StructScan(&saved)
 	})
 	if err != nil {
@@ -441,7 +443,7 @@ func (r *CommodityDraftRegistry) Promote(ctx context.Context, id string, revisio
 			UPDATE %s SET status = $1, promoted_commodity_id = $2, promoted_at = $3, promotion_key = $4,
 				form_values = '{}'::jsonb, revision = revision + 1, updated_at = $3
 			WHERE id = $5
-			RETURNING *`, r.tableNames.CommodityDrafts())
+			RETURNING %s`, r.tableNames.CommodityDrafts(), store.Columns[models.CommodityDraft]())
 		if err := tx.QueryRowxContext(ctx, markPromoted, string(models.CommodityDraftPromoted), commodity.ID, now, promotionKey, draft.ID).StructScan(&result); err != nil {
 			return errxtrace.Wrap("failed to mark the draft promoted", err)
 		}
@@ -508,7 +510,7 @@ func (r *CommodityDraftRegistry) AttachFile(ctx context.Context, draftID string,
 	)
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		var draft models.CommodityDraft
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR SHARE`, r.tableNames.CommodityDrafts())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR SHARE`, store.Columns[models.CommodityDraft](), r.tableNames.CommodityDrafts())
 		if err := tx.QueryRowxContext(ctx, query, draftID).StructScan(&draft); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "commodity_draft", "entity_id", draftID))
@@ -550,7 +552,7 @@ func (r *CommodityDraftRegistry) MarkDiscarding(ctx context.Context, id string) 
 		default:
 			return errxtrace.Classify(registry.ErrDraftPromoted, errx.Attrs("entity_id", id))
 		}
-		update := fmt.Sprintf(`UPDATE %s SET status = $1, updated_at = $2 WHERE id = $3 RETURNING *`, r.tableNames.CommodityDrafts())
+		update := fmt.Sprintf(`UPDATE %s SET status = $1, updated_at = $2 WHERE id = $3 RETURNING %s`, r.tableNames.CommodityDrafts(), store.Columns[models.CommodityDraft]())
 		return tx.QueryRowxContext(ctx, update, string(models.CommodityDraftDiscarding), time.Now(), id).StructScan(&marked)
 	})
 	if err != nil {

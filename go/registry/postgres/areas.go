@@ -118,7 +118,7 @@ func (r *AreaRegistry) ListPaginated(ctx context.Context, offset, limit int, opt
 
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		dataSB := newSelect().Select("*", totalCountColumn).From(string(r.tableNames.Areas()))
+		dataSB := newSelect().Select(store.Columns[models.Area](), totalCountColumn).From(string(r.tableNames.Areas()))
 		addWhere(dataSB, where).OrderBy("name", "id")
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
 
@@ -312,10 +312,10 @@ func (r *AreaRegistry) SearchByName(ctx context.Context, query string) ([]*model
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query = strings.ToLower(query)
 		sql := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE LOWER(name) LIKE $1
 			ORDER BY name
-	`, r.tableNames.Areas())
+	`, store.Columns[models.Area](), r.tableNames.Areas())
 		err := tx.SelectContext(ctx, &areas, sql, "%"+query+"%")
 		if err != nil {
 			return errxtrace.Wrap("failed to search areas by name", err)

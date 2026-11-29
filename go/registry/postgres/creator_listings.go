@@ -26,8 +26,8 @@ func createdByCondition(table store.TableName) string {
 // method of the registry's SQL repository.
 type txRunner func(ctx context.Context, fn func(context.Context, *sqlx.Tx) error) error
 
-// listCreatedBy runs SELECT * FROM table WHERE where AND the creator
-// condition in a transaction of do.
+// listCreatedBy reads the rows of table that match where and the creator
+// condition into T, in a transaction of do.
 func listCreatedBy[T any](ctx context.Context, do txRunner, table store.TableName, where, userID string) ([]*T, error) {
 	conditions := createdByCondition(table)
 	if where != "" {
@@ -36,7 +36,7 @@ func listCreatedBy[T any](ctx context.Context, do txRunner, table store.TableNam
 	var out []*T
 	err := do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		var err error
-		out, err = scanAll[T](ctx, tx, fmt.Sprintf(`SELECT * FROM %s WHERE %s`, table, conditions), userID)
+		out, err = scanAll[T](ctx, tx, fmt.Sprintf(`SELECT %s FROM %s WHERE %s`, store.Columns[T](), table, conditions), userID)
 		return err
 	})
 	return out, err
@@ -85,7 +85,7 @@ func (r *CommodityRegistry) listCommoditiesCreatedBy(ctx context.Context, state,
 	table := r.tableNames.Commodities()
 	var out []*models.Commodity
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE %s AND %s`, table, state, createdByCondition(table))
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE %s AND %s`, store.Columns[models.Commodity](), table, state, createdByCondition(table))
 		var err error
 		out, err = scanAll[models.Commodity](ctx, tx, query, userID)
 		if err != nil {
@@ -128,7 +128,7 @@ func (r *FileRegistry) listFilesCreatedBy(ctx context.Context, state, userID str
 	table := r.tableNames.Files()
 	var out []*models.FileEntity
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE %s AND %s`, table, state, createdByCondition(table))
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE %s AND %s`, store.Columns[models.FileEntity](), table, state, createdByCondition(table))
 		var err error
 		out, err = r.queryFiles(ctx, tx, query, userID)
 		return err

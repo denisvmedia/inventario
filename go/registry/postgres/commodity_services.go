@@ -95,7 +95,7 @@ func (r *CommodityServiceRegistry) List(ctx context.Context) ([]*models.Commodit
 	var out []*models.CommodityService
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		table := string(r.tableNames.CommodityServices())
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE %s`, table,
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE %s`, store.Columns[models.CommodityService](), table,
 			liveCommodityOf(string(r.tableNames.Commodities()), table, "commodity_id"))
 		var err error
 		out, err = scanAll[models.CommodityService](ctx, tx, query)
@@ -152,7 +152,8 @@ func (r *CommodityServiceRegistry) ListByCommodity(ctx context.Context, commodit
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE commodity_id = $1 ORDER BY sent_at DESC, created_at DESC`,
+			`SELECT %s FROM %s WHERE commodity_id = $1 ORDER BY sent_at DESC, created_at DESC`,
+			store.Columns[models.CommodityService](),
 			r.tableNames.CommodityServices())
 		rows, err := tx.QueryxContext(ctx, query, commodityID)
 		if err != nil {
@@ -183,7 +184,8 @@ func (r *CommodityServiceRegistry) GetOpenForCommodity(ctx context.Context, comm
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE commodity_id = $1 AND returned_at IS NULL ORDER BY sent_at DESC LIMIT 1`,
+			`SELECT %s FROM %s WHERE commodity_id = $1 AND returned_at IS NULL ORDER BY sent_at DESC LIMIT 1`,
+			store.Columns[models.CommodityService](),
 			r.tableNames.CommodityServices())
 		err := tx.GetContext(ctx, &svc, query, commodityID)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -225,7 +227,7 @@ func (r *CommodityServiceRegistry) ListPaginated(ctx context.Context, offset, li
 			return errxtrace.Wrap("failed to count commodity services", err)
 		}
 
-		dataSB := newSelect().Select("*").From(table)
+		dataSB := newSelect().Select(store.Columns[models.CommodityService]()).From(table)
 		addWhere(dataSB, where).Where(live).OrderByDesc("sent_at").OrderByDesc("created_at")
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
 		rows, err := tx.QueryxContext(ctx, dataQuery, dataArgs...)

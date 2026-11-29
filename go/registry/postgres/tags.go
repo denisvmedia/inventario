@@ -102,7 +102,7 @@ func (r *TagRegistry) GetBySlug(ctx context.Context, kind models.TagKind, slug s
 		// RLS scopes the query to the current tenant+group; (kind, slug)
 		// disambiguates the per-(group, kind) unique tuple.
 		err := tx.QueryRowxContext(ctx,
-			fmt.Sprintf(`SELECT * FROM %s WHERE kind = $1 AND slug = $2 LIMIT 1`, r.tableNames.Tags()),
+			fmt.Sprintf(`SELECT %s FROM %s WHERE kind = $1 AND slug = $2 LIMIT 1`, store.Columns[models.Tag](), r.tableNames.Tags()),
 			kind, slug).StructScan(&tag)
 		if errors.Is(err, sql.ErrNoRows) {
 			return registry.ErrNotFound
@@ -219,7 +219,7 @@ func (r *TagRegistry) ListPaginated(ctx context.Context, offset, limit int, opts
 			return errxtrace.Wrap("failed to count tags", err)
 		}
 
-		dataSB := newSelect().Select("t.*").From(from)
+		dataSB := newSelect().Select(store.AliasedColumns[models.Tag]("t")).From(from)
 		addWhere(dataSB, where)
 		r.applyTagOrder(dataSB, opts)
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
@@ -327,7 +327,7 @@ func (r *TagRegistry) Search(ctx context.Context, q string, limit int, kind mode
 	// The kind filter keeps the autocomplete dropdown on a commodity input
 	// to commodity tags, and a file input to file tags: they are separate
 	// entities. Ranked by the kind's own usage, then by recency.
-	sb := newSelect().Select("t.*").From(string(r.tableNames.Tags()) + " t")
+	sb := newSelect().Select(store.AliasedColumns[models.Tag]("t")).From(string(r.tableNames.Tags()) + " t")
 	addWhere(sb, tagWhere(q, kind))
 	query, args := sb.
 		OrderByDesc(r.kindUsageExpr(kind)).
@@ -753,7 +753,7 @@ func (r *TagRegistry) rewriteSavedViews(
 		return err
 	}
 	var views []models.SavedView
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE group_id = $1 ORDER BY id`, r.tableNames.SavedViews())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 ORDER BY id`, store.Columns[models.SavedView](), r.tableNames.SavedViews())
 	if err := tx.SelectContext(ctx, &views, query, groupID); err != nil {
 		return errxtrace.Wrap("failed to list saved views", err)
 	}
@@ -834,7 +834,7 @@ func (r *TagRegistry) RenameAtomic(
 		// Now safe to take the row lock.
 		var current models.Tag
 		err = tx.QueryRowxContext(ctx,
-			fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.Tags()),
+			fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.Tag](), r.tableNames.Tags()),
 			id).StructScan(&current)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errxtrace.Wrap("failed to look up tag", registry.ErrNotFound, errx.Attrs("id", id))
@@ -862,8 +862,8 @@ func (r *TagRegistry) RenameAtomic(
 
 		var result models.Tag
 		err = tx.QueryRowxContext(ctx, fmt.Sprintf(
-			`UPDATE %s SET slug = $1, label = $2, color = $3, updated_at = $4 WHERE id = $5 RETURNING *`,
-			r.tableNames.Tags()),
+			`UPDATE %s SET slug = $1, label = $2, color = $3, updated_at = $4 WHERE id = $5 RETURNING %s`,
+			r.tableNames.Tags(), store.Columns[models.Tag]()),
 			updated.Slug, updated.Label, updated.Color, updated.UpdatedAt, id).StructScan(&result)
 		if err != nil {
 			return errxtrace.Wrap("failed to update tag row", err)
@@ -915,7 +915,7 @@ func (r *TagRegistry) DeleteAtomic(ctx context.Context, id string, force bool) (
 
 		var current models.Tag
 		err = tx.QueryRowxContext(ctx,
-			fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.Tags()),
+			fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.Tag](), r.tableNames.Tags()),
 			id).StructScan(&current)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errxtrace.Wrap("failed to look up tag", registry.ErrNotFound, errx.Attrs("id", id))

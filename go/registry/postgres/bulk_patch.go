@@ -13,6 +13,7 @@ import (
 
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/registry/postgres/store"
 )
 
 // errPatchUnchanged ends the transaction of a patch whose change changed
@@ -35,7 +36,7 @@ func (r *CommodityRegistry) Patch(ctx context.Context, id string, addTags []stri
 		if err := lockLiveRow(ctx, tx, table, "commodity", id); err != nil {
 			return err
 		}
-		if err := scanOne(ctx, tx, &locked, fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, table), id); err != nil {
+		if err := scanOne(ctx, tx, &locked, fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.Commodity](), table), id); err != nil {
 			return err
 		}
 		if err := loadCustomFieldValuesInTx(ctx, tx, r.tableNames, &locked); err != nil {
@@ -62,7 +63,7 @@ func (r *CommodityRegistry) Patch(ctx context.Context, id string, addTags []stri
 		query := fmt.Sprintf(`
 			UPDATE %s SET tags = $2, type = $3, status = $4, status_date = $5, status_note = $6, sale_price = $7, area_id = $8,
 				revision = revision + 1, last_modified_date = $9
-			WHERE id = $1 RETURNING *`, table)
+			WHERE id = $1 RETURNING %s`, table, store.Columns[models.Commodity]())
 		if err := scanOne(ctx, tx, &stored, query, id,
 			patched.Tags, patched.Type, patched.Status, patched.StatusDate, patched.StatusNote, patched.SalePrice, patched.AreaID,
 			models.NewDate(time.Now())); err != nil {
@@ -103,7 +104,7 @@ func (r *CommodityRegistry) checkPatchTargets(ctx context.Context, tx *sqlx.Tx, 
 // tags it may add, in the order Patch takes them.
 func (r *FileRegistry) PatchTags(ctx context.Context, id string, addTags []string, change func(models.FileEntity) (models.FileEntity, bool, error)) (before, after *models.FileEntity, err error) {
 	table := r.tableNames.Files()
-	read := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, table)
+	read := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.FileEntity](), table)
 	var locked, stored *models.FileEntity
 	var changeErr error
 	reg := r.newSQLRegistry()
