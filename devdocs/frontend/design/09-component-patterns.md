@@ -200,18 +200,20 @@ Widths per use:
   <DropdownMenuContent align="end">
     <DropdownMenuItem>Edit</DropdownMenuItem>
     <DropdownMenuSeparator />
-    <DropdownMenuItem className="text-destructive focus:text-destructive">
-      <Trash2 className="size-4 mr-2" />
+    <DropdownMenuItem variant="destructive">
+      <Trash2 className="size-4" />
       Delete
     </DropdownMenuItem>
   </DropdownMenuContent>
 </DropdownMenu>
 ```
 
-Destructive items are styled inline with `text-destructive
-focus:text-destructive` — Radix doesn't have a built-in destructive
-variant. Group destructive items at the bottom, separated by a
-`DropdownMenuSeparator`.
+A destructive item takes `variant="destructive"`, which colors the label
+and the icon red and highlights the item on a red tint. Never color a
+default item with `text-destructive`: it highlights on the accent, where
+red falls to 1.14:1 in dark mode (see
+[accessibility.md](../accessibility.md)). Group destructive items at the
+bottom, separated by a `DropdownMenuSeparator`.
 
 ## Tooltip
 

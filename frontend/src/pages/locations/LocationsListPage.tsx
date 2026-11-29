@@ -578,8 +578,8 @@ function LocationCard({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
+                variant="destructive"
                 onSelect={onDeleteLocation}
-                className="text-destructive focus:text-destructive"
                 data-testid="location-card-delete"
               >
                 <Trash2 className="mr-2 size-4" aria-hidden="true" />

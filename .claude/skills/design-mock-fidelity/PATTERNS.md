@@ -165,8 +165,10 @@ The repo does not have shadcn `Field`/`FieldLabel`/`FieldError` primitives. Sche
   <DropdownMenuContent align="end">
     <DropdownMenuItem>Edit</DropdownMenuItem>
     <DropdownMenuSeparator />
-    <DropdownMenuItem className="text-destructive focus:text-destructive">
-      <Trash2 className="size-4 mr-2" />Delete
+    {/* The mock colors this item with text-destructive; the app uses the
+        variant, which keeps the highlighted label readable (#3141). */}
+    <DropdownMenuItem variant="destructive">
+      <Trash2 className="size-4" />Delete
     </DropdownMenuItem>
   </DropdownMenuContent>
 </DropdownMenu>
