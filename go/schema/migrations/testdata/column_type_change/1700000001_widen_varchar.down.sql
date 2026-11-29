@@ -1,0 +1,1 @@
+ALTER TABLE "widgets" ALTER COLUMN "name" TYPE VARCHAR(50);

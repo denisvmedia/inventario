@@ -134,6 +134,19 @@ To add or change a migration:
 The generator picks its own timestamp (a real UTC Unix timestamp at or before
 wall-clock now); a CI guard fails the build if any prefix is in the future.
 
+A migration must keep the previous release working while both run during a
+rolling upgrade (expand and contract: add, backfill, switch, then drop in a
+later release). Among the migrations a pull request adds, the `Migrations
+Lint` check refuses a dropped column and an in-place column type change
+(`ALTER COLUMN ... TYPE`), including a longer `VARCHAR(n)`, a new
+`DECIMAL(p,s)` precision and a new collation. An exception is an entry in
+`go/schema/migrations/_sqldata/.ptah-lint.yaml` naming the up file and the
+reason. A dropped column also needs the `allow-destructive` label. A type
+change also needs the `breaks-previous-release` label and an `### Operators`
+entry that says what the previous release's pods do during the upgrade and
+whether going back needs the backup restored, which a widening does not (see
+[Changelog](#changelog)).
+
 **Exception:** some changes (data backfills, multi-step `ALTER`s, custom DDL)
 cannot be expressed via annotations. In those rare cases, **stop and ask the
 maintainer for explicit approval before writing SQL by hand.**
