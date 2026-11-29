@@ -105,9 +105,10 @@ func RegisterFlags(cmd *cobra.Command, cfg *Config, dbConfig *shared.DatabaseCon
 		"trusted-proxies",
 		cfg.TrustedProxies,
 		"Comma-separated CIDRs/IPs of the reverse proxies or ingress controllers in front of the server. "+
-			"X-Forwarded-For and X-Real-IP are read only from these peers; the client address they name keys every per-IP rate limit "+
-			"and is the IP recorded in the audit log, sessions and sign-in history. Empty trusts no proxy, so behind one every client "+
-			"shares the proxy's address",
+			"X-Forwarded-For, X-Real-IP, X-Forwarded-Proto and X-Forwarded-Host are read only from these peers; the client address "+
+			"they name keys every per-IP rate limit (an IPv6 client by its /64) and is the IP recorded in the audit log, sessions and "+
+			"sign-in history, and X-Forwarded-Proto: https decides the Secure cookie flag and HSTS. Empty trusts no proxy, so behind "+
+			"one every client shares the proxy's address; X-Forwarded-Proto: https from any peer still counts then",
 	)
 	flags.StringVar(&cfg.GlobalRateTrustedProxies, "global-rate-trusted-proxies", cfg.GlobalRateTrustedProxies, "Older name of --trusted-proxies; both lists are merged")
 	flags.StringVar(&cfg.CSRFRedisURL, "csrf-redis-url", cfg.CSRFRedisURL, "Redis URL for CSRF token storage (e.g., redis://localhost:6379/0); omit to use in-memory storage")

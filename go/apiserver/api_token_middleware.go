@@ -108,9 +108,9 @@ func (a *APITokenAuthenticator) serve(w http.ResponseWriter, r *http.Request, cr
 	ip := clientIP(r)
 
 	// The per-address budget is the same one unauthenticated requests draw
-	// from, and it is checked before the token is looked up, so guessing
-	// tokens costs the guesser that budget and nothing else.
-	if !a.allow(w, r, ip, "ip", ip) {
+	// from, under the same key, and it is checked before the token is looked
+	// up, so guessing tokens costs the guesser that budget and nothing else.
+	if !a.allow(w, r, ip, "ip", rateLimitKey(ip)) {
 		return
 	}
 

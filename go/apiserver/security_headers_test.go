@@ -67,9 +67,9 @@ func TestSecurityHeaders_PolicyPinsTheDirectivesThatMatter(t *testing.T) {
 
 func TestSecurityHeaders_HSTSOnlyOverTLS(t *testing.T) {
 	c := qt.New(t)
-	handler := apiserver.SecurityHeaders()(http.HandlerFunc(
+	handler := apiserver.ClientIPMiddleware(trustedProxyNets())(apiserver.SecurityHeaders()(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
-	))
+	)))
 
 	// Plain HTTP: browsers would ignore the header anyway, and sending it
 	// would pin localhost for anyone running the stack over HTTP.
@@ -77,8 +77,9 @@ func TestSecurityHeaders_HSTSOnlyOverTLS(t *testing.T) {
 	handler.ServeHTTP(plain, httptest.NewRequest(http.MethodGet, "/", nil))
 	c.Assert(plain.Header().Get("Strict-Transport-Security"), qt.Equals, "")
 
-	// Behind a TLS-terminating proxy.
+	// Behind a trusted TLS-terminating proxy.
 	proxied := httptest.NewRequest(http.MethodGet, "/", nil)
+	proxied.RemoteAddr = trustedProxyPeer
 	proxied.Header.Set("X-Forwarded-Proto", "https")
 	rr := httptest.NewRecorder()
 	handler.ServeHTTP(rr, proxied)

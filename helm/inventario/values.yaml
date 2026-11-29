@@ -527,7 +527,14 @@ app:
   # read only from these peers, and the client address they name keys every
   # per-IP rate limit (sign-in: 5 per 15 minutes, registration, token refresh,
   # the public photo scan, the global limit above, API tokens) and is the IP
-  # the audit log, the session list and the sign-in history record.
+  # the audit log, the session list and the sign-in history record. An IPv6
+  # client is counted by its /64; the records keep the full address.
+  #
+  # X-Forwarded-Proto and X-Forwarded-Host are read only from these peers too.
+  # X-Forwarded-Proto: https marks the auth cookies Secure and turns on HSTS
+  # behind a proxy that terminated TLS, so a list that is set must cover the
+  # controller that terminates TLS. With the list empty, X-Forwarded-Proto:
+  # https from any peer still counts.
   #
   # Leave it empty and the app sees only the ingress controller's address:
   # behind an ingress every user then shares one sign-in budget, and the sixth
@@ -559,8 +566,9 @@ app:
   # rate-limit key and recorded address. The install notes warn about it. The
   # first request with forwarding headers from each peer outside the list is
   # logged ("Forwarding headers ignored ...", up to 16 peers per process),
-  # with the peer's address in ip. Other pods can trigger it too: confirm the
-  # address is the ingress controller before you add it. Check the result with
+  # with the peer's address in ip and the ignored headers in headers. Other
+  # pods can trigger it too: confirm the address is the ingress controller
+  # before you add it. Check the result with
   # `curl -s -o /dev/null -D - https://<host>/api/v1/currencies | grep -i x-ratelimit-remaining`
   # from two networks: each should count down on its own.
   # Env: INVENTARIO_RUN_TRUSTED_PROXIES

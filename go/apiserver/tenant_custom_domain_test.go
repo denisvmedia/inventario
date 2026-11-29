@@ -3,6 +3,7 @@ package apiserver_test
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -196,9 +197,11 @@ func TestPublicTenantMiddleware_DomainLookupFailureIsNotAFallThrough(t *testing.
 	c.Assert(served, qt.IsFalse, qt.Commentf("a database error served a tenant"))
 }
 
-// redirectEnv puts CanonicalDomainRedirect in front of a handler that reports
-// it was reached, and returns a caller that reports the status and Location.
-func redirectEnv(c *qt.C, baseDomain string) func(host, target string, headers map[string]string) (int, string) {
+// redirectEnv puts CanonicalDomainRedirect, behind ClientIPMiddleware with the
+// trusted proxy list trusted, in front of a handler that reports it was
+// reached. It returns a caller that sends a request from the TCP peer peer and
+// reports the status and Location.
+func redirectEnv(c *qt.C, baseDomain string, trusted []*net.IPNet, peer string) func(host, target string, headers map[string]string) (int, string) {
 	c.Helper()
 
 	params, _, _ := newParams()
@@ -218,12 +221,13 @@ func redirectEnv(c *qt.C, baseDomain string) func(host, target string, headers m
 		&apiserver.HostTenantResolver{BaseDomain: baseDomain},
 		params.FactorySet.TenantRegistry,
 	)
-	handler := mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := apiserver.ClientIPMiddleware(trusted)(mw(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
-	}))
+	})))
 
 	return func(host, target string, headers map[string]string) (int, string) {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.RemoteAddr = peer
 		req.Host = host
 		for k, v := range headers {
 			req.Header.Set(k, v)
@@ -236,24 +240,12 @@ func redirectEnv(c *qt.C, baseDomain string) func(host, target string, headers m
 
 func TestCanonicalDomainRedirect(t *testing.T) {
 	c := qt.New(t)
-	call := redirectEnv(c, "example.test")
+	call := redirectEnv(c, "example.test", trustedProxyNets(), trustedProxyPeer)
 
 	c.Run("the slug host moves to the custom domain, path and query intact", func(c *qt.C) {
 		code, location := call("acme.example.test", "/items?page=2&q=drill+bit", nil)
 		c.Assert(code, qt.Equals, http.StatusFound)
 		c.Assert(location, qt.Equals, "http://inventory.acme.test/items?page=2&q=drill+bit")
-	})
-
-	c.Run("X-Forwarded-Proto decides the scheme behind a terminating proxy", func(c *qt.C) {
-		code, location := call("acme.example.test", "/", map[string]string{"X-Forwarded-Proto": "https"})
-		c.Assert(code, qt.Equals, http.StatusFound)
-		c.Assert(location, qt.Equals, "https://inventory.acme.test/")
-	})
-
-	c.Run("a proxy chain reports the client-facing hop first", func(c *qt.C) {
-		code, location := call("acme.example.test", "/", map[string]string{"X-Forwarded-Proto": "https, http"})
-		c.Assert(code, qt.Equals, http.StatusFound)
-		c.Assert(location, qt.Equals, "https://inventory.acme.test/")
 	})
 
 	// Every one of these has to be served where it is, or the redirect either
@@ -283,6 +275,60 @@ func TestCanonicalDomainRedirect(t *testing.T) {
 		code, _ := call("localhost", "/", nil)
 		c.Assert(code, qt.Equals, http.StatusOK)
 	})
+}
+
+// The redirect keeps the scheme the client used. Behind a proxy that
+// terminated TLS only the proxy knows it, so X-Forwarded-Proto counts when the
+// peer is a trusted proxy, and, with no trusted list at all, when it says
+// https.
+func TestCanonicalDomainRedirect_SchemeFollowsTrustedProxies(t *testing.T) {
+	const untrustedPeer = "198.51.100.9:1234"
+	tests := []struct {
+		name    string
+		trusted []*net.IPNet
+		peer    string
+		proto   string
+		want    string
+	}{
+		{
+			name:    "a trusted proxy's X-Forwarded-Proto: https",
+			trusted: trustedProxyNets(),
+			peer:    trustedProxyPeer,
+			proto:   "https",
+			want:    "https://inventory.acme.test/",
+		},
+		{
+			name:    "a trusted proxy chain reports the client-facing hop first",
+			trusted: trustedProxyNets(),
+			peer:    trustedProxyPeer,
+			proto:   "https, http",
+			want:    "https://inventory.acme.test/",
+		},
+		{
+			name:    "an untrusted peer's X-Forwarded-Proto is ignored",
+			trusted: trustedProxyNets(),
+			peer:    untrustedPeer,
+			proto:   "https",
+			want:    "http://inventory.acme.test/",
+		},
+		{
+			name:  "no trusted list: X-Forwarded-Proto: https still counts",
+			peer:  untrustedPeer,
+			proto: "https",
+			want:  "https://inventory.acme.test/",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			call := redirectEnv(c, "example.test", tt.trusted, tt.peer)
+
+			code, location := call("acme.example.test", "/", map[string]string{"X-Forwarded-Proto": tt.proto})
+			c.Assert(code, qt.Equals, http.StatusFound)
+			c.Assert(location, qt.Equals, tt.want)
+		})
+	}
 }
 
 // A tenant whose custom domain IS its slug host is a configuration an
@@ -332,7 +378,7 @@ func TestCanonicalDomainRedirect_DomainEqualToTheSlugHostDoesNotLoop(t *testing.
 // it; the case that separates the two is below.
 func TestCanonicalDomainRedirect_KeepsTheHostWhateverThePathSays(t *testing.T) {
 	c := qt.New(t)
-	call := redirectEnv(c, "example.test")
+	call := redirectEnv(c, "example.test", nil, "192.0.2.1:1234")
 
 	for _, target := range []string{
 		"//evil.test/",

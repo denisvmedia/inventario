@@ -416,7 +416,8 @@ func (c *Config) SetDefaults() {
 }
 
 // TrustedProxyList returns the reverse proxies (CIDRs or IPs) whose
-// X-Forwarded-For and X-Real-IP name the client, as one comma-separated list.
+// X-Forwarded-For and X-Real-IP name the client and whose X-Forwarded-Proto
+// and X-Forwarded-Host name the scheme and host, as one comma-separated list.
 // The resolved address keys every per-address rate limit and is the IP the
 // audit log, sessions and sign-in history record. GlobalRateTrustedProxies is
 // the older name of TrustedProxies: an installation that set it keeps working,

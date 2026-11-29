@@ -62,7 +62,9 @@ controller or reverse proxy.
 ### Sign-in refuses me with a rate-limit message after one or two tries
 
 Sign-in allows 5 attempts per 15 minutes from one address, and successful
-sign-ins count. When the server has not been told which proxy sits in front of
+sign-ins count. Over IPv6 the limit applies to the whole network your address
+belongs to (its first 64 bits, usually one home or office), so several devices
+there share it. When the server has not been told which proxy sits in front of
 it, it sees every request as coming from the proxy, so all users share those 5
 attempts and a few people signing in close together use them up for everyone.
 **Active sessions** then shows the same IP address on every device. Wait 15
