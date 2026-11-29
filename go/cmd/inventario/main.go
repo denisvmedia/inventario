@@ -99,12 +99,10 @@ func main() {
 
 	setupSlog()
 
+	// CloseDBBackends runs when Execute returns. A failed command exits inside
+	// Execute without running it, and the operating system closes the
+	// connections.
 	cleanup := registerDBBackends()
-	defer func() {
-		err := cleanup()
-		if err != nil {
-			panic(err)
-		}
-	}()
+	defer shared.CloseDBBackends(cleanup)
 	Execute()
 }

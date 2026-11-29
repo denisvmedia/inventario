@@ -290,6 +290,33 @@ func (r *ThumbnailGenerationJobRegistry) CleanupCompletedJobs(ctx context.Contex
 	return err
 }
 
+// ResetStaleProcessingJobs moves the jobs left in processing back to pending;
+// see the interface doc.
+func (r *ThumbnailGenerationJobRegistry) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error) {
+	reg := r.newSQLRegistry()
+	now := time.Now()
+
+	var reset int64
+	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`
+			UPDATE %s
+			SET status = $1, updated_at = $2
+			WHERE status = $3 AND updated_at < $4`, r.tableNames.ThumbnailGenerationJobs())
+
+		res, err := tx.ExecContext(ctx, query, models.ThumbnailStatusPending, now, models.ThumbnailStatusProcessing, now.Add(-olderThan))
+		if err != nil {
+			return errxtrace.Wrap("failed to reset stale thumbnail generation jobs", err)
+		}
+		reset, err = res.RowsAffected()
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	return int(reset), nil
+}
+
 // DeleteByFileID removes every thumbnail generation job referencing the
 // given file. Idempotent: a parameterized DELETE that matches zero rows
 // is a no-op (no ErrNotFound), so the file-cleanup path can call it

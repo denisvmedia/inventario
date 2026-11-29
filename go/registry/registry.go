@@ -1007,6 +1007,11 @@ type FileRegistry interface {
 	// than limit (the queue is exhausted) but must never return more.
 	ListPendingSizeBackfill(ctx context.Context, limit int) ([]*models.FileEntity, error)
 
+	// SetSize stores a file's size when it has none (size_bytes is 0). It
+	// writes only that column, so it cannot overwrite a concurrent metadata
+	// edit. Service mode only.
+	SetSize(ctx context.Context, id string, sizeBytes int64) error
+
 	// ListOrphanCandidates streams up to limit file rows that *may* be
 	// orphans — files whose every link points at an entity that no longer
 	// exists (#2237). It is the discovery half of the orphan-file GC; the
@@ -2302,6 +2307,12 @@ type ThumbnailGenerationJobRegistry interface {
 
 	// CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 	CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error
+
+	// ResetStaleProcessingJobs moves the jobs whose status has been processing
+	// for longer than olderThan, by updated_at, back to pending and returns how
+	// many it moved. Such a job belongs to a process that exited while it ran
+	// the job; the next poll picks it up again. Service mode only.
+	ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error)
 
 	// DeleteByFileID removes every thumbnail generation job referencing the
 	// given file. Used by the file-deletion cleanup path to break the
