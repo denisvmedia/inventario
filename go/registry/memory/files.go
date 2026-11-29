@@ -312,12 +312,31 @@ func (r *FileRegistry) ListPendingSizeBackfill(_ context.Context, limit int) ([]
 		if file.SizeBytes != 0 {
 			continue
 		}
-		pending = append(pending, file)
+		v := *file
+		nf := *file.File
+		v.File = &nf
+		pending = append(pending, &v)
 		if len(pending) >= limit {
 			break
 		}
 	}
 	return pending, nil
+}
+
+// SetSize mirrors the postgres method.
+func (r *FileRegistry) SetSize(_ context.Context, id string, sizeBytes int64) error {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	f, ok := r.items.Get(id)
+	if !ok || f.File == nil || f.SizeBytes != 0 {
+		return nil
+	}
+	nf := *f.File
+	nf.SizeBytes = sizeBytes
+	next := *f
+	next.File = &nf
+	r.items.Set(id, &next)
+	return nil
 }
 
 // orphanCandidateLinkTypes is the positive ALLOWLIST of link entity types the

@@ -137,8 +137,9 @@ func backfillBatch(ctx context.Context, fileReg backfillFileRegistry, bucket *bl
 			continue
 		}
 
-		file.SizeBytes = attrs.Size
-		if _, updErr := fileReg.Update(ctx, *file); updErr != nil {
+		// Only size_bytes is written, so a title or link edit made since the
+		// batch was listed is kept.
+		if updErr := fileReg.SetSize(ctx, file.ID, attrs.Size); updErr != nil {
 			slog.DebugContext(ctx, "storage backfill: update failed",
 				"file_id", file.ID, "error", updErr.Error())
 			res.failed++
@@ -153,9 +154,9 @@ func backfillBatch(ctx context.Context, fileReg backfillFileRegistry, bucket *bl
 }
 
 // backfillFileRegistry narrows the registry surface backfillBatch
-// touches — only Update on a service-mode FileRegistry. Stated as a
+// touches — only SetSize on a service-mode FileRegistry. Stated as a
 // local interface so the helper is trivially mockable in tests
 // without dragging in the whole registry.FileRegistry contract.
 type backfillFileRegistry interface {
-	Update(ctx context.Context, file models.FileEntity) (*models.FileEntity, error)
+	SetSize(ctx context.Context, id string, sizeBytes int64) error
 }

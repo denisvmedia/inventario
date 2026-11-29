@@ -1007,6 +1007,11 @@ type FileRegistry interface {
 	// than limit (the queue is exhausted) but must never return more.
 	ListPendingSizeBackfill(ctx context.Context, limit int) ([]*models.FileEntity, error)
 
+	// SetSize stores a file's size when it has none (size_bytes is 0). It
+	// writes only that column, so it cannot overwrite a concurrent metadata
+	// edit. Service mode only.
+	SetSize(ctx context.Context, id string, sizeBytes int64) error
+
 	// ListOrphanCandidates streams up to limit file rows that *may* be
 	// orphans — files whose every link points at an entity that no longer
 	// exists (#2237). It is the discovery half of the orphan-file GC; the
