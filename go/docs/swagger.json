@@ -22883,7 +22883,7 @@
                     "type": "string"
                 },
                 "size_bytes": {
-                    "description": "SizeBytes is the byte size of the stored blob, captured at upload time\nand used by the per-group storage-usage aggregation (#1388). Defaults\nto 0 for rows that pre-date the column; a backfill walks the bucket\nand updates them best-effort on first boot.",
+                    "description": "SizeBytes is the byte size of the stored blob, captured at upload time\nand used by the per-group storage-usage aggregation (#1388). It is 0\nfor rows that pre-date the column and for an export whose size probe\nfailed; a backfill at startup walks the bucket and updates them\nbest-effort.",
                     "type": "integer"
                 },
                 "tags": {
