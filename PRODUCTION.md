@@ -1005,21 +1005,19 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
 - [ ] A failed migration fails the setup Job, and `--wait --wait-for-jobs` fails with it,
   so the Deployment is never touched and the old release keeps serving. Read the Job logs,
   fix forward, re-run. Do not roll the schema back in production — see Appendix D.
-  A migration with a statement that fails inside its transaction, on a deadlock or a
-  statement timeout for example, rolls back and leaves the schema as it was: `migrate up`
-  removes its row from `schema_migrations`, logs a warning that says so, and exits with
-  status 1, so the Job's next attempt (`dbRetry.attempts`, `dbRetry.intervalSeconds`)
-  runs it again. A migration that runs without a transaction (its file starts with
-  `-- +ptah no_transaction` or `-- atlas:txmode none`) keeps its row as dirty instead,
-  and the next attempt stops with status 3.
-  An error in the migration itself, such as a unique index over duplicate rows, fails
-  every attempt, and each attempt runs the migration again and takes its locks while the
-  old release serves. The error of the first attempt in the Job logs is the one to read.
-  With the defaults (60 attempts, 5 seconds apart) the setup Job's
-  `setupJob.activeDeadlineSeconds` (900) ends the Job before the attempts run out once an
-  attempt takes longer than about ten seconds. The pod is then killed in the middle of an
-  attempt, the migration's row stays in state `pending`, and the next deploy stops with
-  status 3 until the row is reconciled by hand.
+  A migration runs in one transaction, so a failed one rolls back and leaves the schema
+  as it was, but its row stays in `schema_migrations` as dirty: the attempt exits with
+  status 1, and the Job's next attempt stops with status 3 instead of running it again.
+  An error in the migration or the data, such as a unique index over duplicate rows or a
+  statement that reaches the migration's `statement_timeout`, fails the same way on
+  every attempt; the chart README ("When a migration fails") says how to clear the row
+  once the cause is fixed. The exception is a conflict with another session: a deadlock,
+  a serialization failure, or a lock the migration waited for longer than its
+  `lock_timeout`. Then `migrate up` removes the row, logs a warning that says so, and
+  exits with status 1, so the Job's next attempt (`dbRetry.attempts`,
+  `dbRetry.intervalSeconds`) runs the migration again. A migration that runs without a
+  transaction (its file starts with `-- +ptah no_transaction` or `-- atlas:txmode none`)
+  keeps its row on any failure.
 - [ ] **Upgrade release by release.** Do not skip a release on the way to a later one: a
   release can finish moving data that the next one deletes. From v0.2.x, upgrade to
   v0.3.x first and follow "Upgrading from v0.2.x" below; from v0.3.x, follow
@@ -1286,9 +1284,11 @@ is recorded as applied and this directory has no file for it`.
 
 A migration that ran leaves its row in `schema_migrations`. An upgrade refused before any
 migration ran (by a preflight check, such as the legacy file link check or a missing
-extension) leaves none, and neither does a migration whose transaction rolled back.
-v0.4.0 and earlier keep the row of such a migration, in state `failed`, and every release
-refuses it as dirty (chart README, "When a migration fails", says how to clear it). To
+extension) leaves none, and neither does a migration whose transaction rolled back on a
+deadlock or a lock timeout. A migration whose transaction rolled back on any other error,
+and on v0.4.0 and earlier on every error, keeps its row in state `failed`, and every
+release refuses it as dirty (chart README, "When a migration fails", says how to clear
+it). To
 tell whether a migration added after the release you go back to ran, list the migrations
 added between that release (`<TARGET_TAG>`) and the one you upgraded to last
 (`<CURRENT_TAG>`). Across several releases this covers each of them, not only the bad
@@ -1305,11 +1305,11 @@ psql "$MIGRATOR_DSN" -c "SELECT version, description, state FROM schema_migratio
 ```
 
 A row in any state means a migration ran: `applied` fully, any other state in part. The
-exception is the `failed` row that v0.4.0 and earlier leave for a migration whose
-transaction rolled back: `applied` is 0, `error_stmt` names the statement that failed,
-and the migration's file has no `-- +ptah no_transaction` or `-- atlas:txmode none`
-directive. Nothing of that migration ran. If you have already tried to go back to v0.3.0
-or earlier, its refusal names a migration that ran.
+exception is the `failed` row of a migration whose transaction rolled back: `applied` is
+0, `error_stmt` names the statement that failed, and the migration's file has no
+`-- +ptah no_transaction` or `-- atlas:txmode none` directive. Nothing of that migration
+ran. If you have already tried to go back to v0.3.0 or earlier, its refusal names a
+migration that ran.
 
 - [ ] **Going back one release, to v0.4.0 or a later one.** Go
   back without a restore, whether a migration of the bad release ran or not, unless the
@@ -1380,8 +1380,8 @@ or earlier, its refusal names a migration that ran.
 | Mail arrives but lands in spam | SPF / DKIM / DMARC missing or misaligned for the `email.from` domain | [devdocs/email-deliverability.md](devdocs/email-deliverability.md) |
 | apiserver crashes on boot | `aivision.provider` real but API key empty | set the key, or `aivision.provider=none` (§B7) |
 | Setup Job hangs / sync wedged | image tag missing from registry | fix the tag; `setupJob.activeDeadlineSeconds` caps the hang |
-| `migrate` stops without retrying, exit status 3: "a migration is recorded as dirty" | a migration that runs without a transaction stopped partway, or a failure left its outcome unknown, so nobody can tell what the schema holds; on v0.4.0 and earlier, also a migration whose transaction rolled back | reconcile the schema and the revision row by hand (chart README, "When a migration fails"), or restore the backup taken before the upgrade |
-| `migrate` fails on every attempt until they run out: "Schema migrations failed after N attempts" | the same migration fails each time; its transaction rolls back, `migrate up` removes its revision row, and the next attempt runs it again | read the first attempt's error: a deadlock or a timeout against a concurrent change clears on a later run; an error in the migration itself needs a release that fixes it |
+| `migrate` stops without retrying, exit status 3: "a migration is recorded as dirty" | an earlier attempt failed in a migration and left its row: its transaction rolled back on an error a retry repeats (the data, the SQL, a statement timeout), a migration that runs without a transaction stopped partway, or a failure left its outcome unknown; on v0.4.0 and earlier, also a deadlock or a lock timeout | read the earlier attempt's error, fix the cause, then clear or reconcile the revision row by hand (chart README, "When a migration fails"), or restore the backup taken before the upgrade |
+| `migrate` fails on every attempt until they run out: "Schema migrations failed after N attempts" | the database stayed unreachable, or every attempt met the same conflict with another session (a lock held past the migration's `lock_timeout`, a deadlock); `migrate up` removes the migration's row after each such conflict | find the session holding the lock (`pg_stat_activity`, `pg_locks`), let it finish or end it, then re-run |
 | `migrate` stops without retrying, exit status 4: "the database's migration history does not match this release" | the database records newer migrations but lacks one of the image's, an applied migration's file changed, an applied migration older than the image's newest has no file in it, or a pending migration is older than the newest applied one; the error names it | deploy the release whose migrations the database records, or restore the backup taken before the upgrade (Appendix D) |
 | Emails never arrive | `email.provider=stub` (default) | set a real provider + `email.from` (§B5) |
 | Backend refuses to start: "verification/reset/invite emails would be silently dropped" | `email.provider=stub` while `app.publicUrl` is set (#2093) | set a real provider + `email.from` (§B5), or `email.allowStub=true` for eval-only |

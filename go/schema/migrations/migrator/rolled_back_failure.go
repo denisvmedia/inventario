@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
+	"github.com/jackc/pgx/v5/pgconn"
 	"ptah.run/dbschema"
 	"ptah.run/migration/migrationfile"
 	"ptah.run/migration/migrator"
@@ -20,8 +21,46 @@ const revisionStateFailed = "failed"
 // matches what was read under the migration lock.
 var errRevisionRowChanged = errx.NewSentinel("the revision row changed after it was read")
 
+// transientSQLStates are the SQLSTATEs of a failed statement that another
+// attempt of the same migration can get past with nobody changing the data or
+// the migration: each one names a conflict with another session, which ends
+// when that session's transaction does. Only these remove the revision row.
+// Any other failure keeps it, so the wrapper's retry stops on a dirty row and
+// an operator reads the error, as it did before #3139: a migration that fails
+// on the data or on its own SQL fails the same way on every attempt, and
+// rerunning it for the whole retry budget only holds its locks longer.
+//
+// Left out on purpose:
+//
+//   - 57014 query_canceled. Most of Inventario's migrations set
+//     `-- +ptah lock_timeout=3s` and `-- +ptah statement_timeout=30s`, so a wait
+//     for a lock ends as 55P03 long before the statement timeout. A statement
+//     that reaches the statement timeout ran for 30 seconds and runs that long
+//     again: rerun 60 times, five seconds apart, it outlasts the setup Job's
+//     activeDeadlineSeconds, and the killed attempt leaves its row pending.
+//   - Class 53, insufficient resources. It holds failures a retry repeats, such
+//     as 53200 out of shared memory for a migration that takes more locks than
+//     max_locks_per_transaction allows, and 53100 disk_full.
+//   - Class 08, connection exception. A connection lost during a statement
+//     reaches the migrator as a driver error with no SQLSTATE, and what the
+//     server did with the statement is not known.
+var transientSQLStates = map[string]struct{}{
+	// 40001 serialization_failure: a concurrent transaction changed rows this
+	// one read or wrote.
+	"40001": {},
+	// 40P01 deadlock_detected: PostgreSQL ended this transaction to break a
+	// deadlock with another session, such as a request of the release still
+	// serving (#2416).
+	"40P01": {},
+	// 55P03 lock_not_available: the migration's lock_timeout ran out while
+	// another session held a lock it needs, such as a long query or an open
+	// transaction of the release still serving.
+	"55P03": {},
+}
+
 // discardRolledBackFailure removes the revision row Ptah left for a migration
-// whose transaction failed and rolled back, and reports whether it removed one.
+// whose transaction failed on a transient error and rolled back, and reports
+// whether it removed one.
 // failure is what Ptah's apply just returned; the caller still holds the
 // migration lock.
 //
@@ -40,6 +79,9 @@ var errRevisionRowChanged = errx.NewSentinel("the revision row changed after it 
 //     *migrator.FailedMigrationError that names the migration. A failed
 //     COMMIT is not one, and can leave the outcome unknown; neither is a
 //     failure before the body started or after it finished.
+//   - The server failed the statement with a SQLSTATE in transientSQLStates,
+//     read from the *pgconn.PgError in the statement's error chain. A failure
+//     with no PgError keeps the row.
 //   - The body ran inside a transaction; see ranInATransaction. PostgreSQL
 //     keeps none of the schema changes or rows of a transaction that never
 //     reached COMMIT, and Ptah refuses a transactional body that commits on
@@ -63,7 +105,15 @@ func (m *Migrator) discardRolledBackFailure(
 	if !ok {
 		return false, nil
 	}
-	if _, ok := errors.AsType[*migrator.MigrationExecutionError](failure); !ok {
+	statementErr, ok := errors.AsType[*migrator.MigrationExecutionError](failure)
+	if !ok {
+		return false, nil
+	}
+	pgErr, ok := errors.AsType[*pgconn.PgError](statementErr.Err)
+	if !ok {
+		return false, nil
+	}
+	if _, transient := transientSQLStates[pgErr.Code]; !transient {
 		return false, nil
 	}
 
@@ -102,6 +152,7 @@ func (m *Migrator) discardRolledBackFailure(
 	m.logger.WarnContext(ctx, "removed the revision row of a migration whose transaction rolled back, so a retry applies it again",
 		"version", revision.Version,
 		"description", revision.Description,
+		"sqlstate", pgErr.Code,
 		"error", revision.Error,
 	)
 	return true, nil

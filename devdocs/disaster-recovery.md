@@ -203,14 +203,15 @@ dropdb inventario_drill
    already fixing.
 4. **Bring the app back.** `helm upgrade --install …` with the normal values.
    The migrate step brings an older backup's schema forward. A migration
-   that fails inside its transaction there rolls back, leaves no row, and is
-   retried. When the step stops without retrying, exit status 3 means a
-   migration recorded in the backup stopped partway, and 4 means the backup's
-   migration history does not match the release you deploy. A backup of a
-   database v0.4.0 or earlier migrated can also hold the dirty row of a
-   migration whose transaction rolled back; the chart README ("When a
-   migration fails") says how to tell and clear it. The error names the migration, and
-   `inventario db migrate up --help` lists the statuses.
+   that fails there on a deadlock or a lock timeout rolls back, leaves no
+   row, and is retried. When the step stops without retrying, exit status 3
+   means a migration failed and left its row, in the backup or on the
+   previous attempt, and 4 means the backup's migration history does not
+   match the release you deploy. The error names the migration, and
+   `inventario db migrate up --help` lists the statuses. The chart README
+   ("When a migration fails") says how to tell a row whose transaction
+   rolled back, which you can clear once its cause is fixed, from one that
+   stopped partway.
 5. **Run §4's four checks** against production. Especially (d).
 6. **Tell people what they lost.** Everything between the backup and the
    incident is gone, and the people who wrote it are the only ones who can
