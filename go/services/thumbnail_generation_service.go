@@ -196,21 +196,27 @@ func (s *ThumbnailGenerationService) ProcessThumbnailGeneration(ctx context.Cont
 		}
 	}()
 
-	// Update job status to processing
-	now := time.Now()
-	err = jobRegistry.UpdateJobStatus(ctx, job.ID, models.ThumbnailStatusProcessing, "")
+	// Claim the job. One write moves it to processing and records when the
+	// run started, and only while the job is still pending, so a run that
+	// read the job before another claimed it stops here. The job stays in
+	// processing until the run writes its outcome; ResetStaleProcessingJobs
+	// counts from the updated_at this write sets.
+	startedAt := models.DBTime(time.Now())
+	claimed, err := jobRegistry.ClaimPending(ctx, job.ID, startedAt)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to mark thumbnail generation job as processing", "job_id", jobID, "error", err)
 		return errxtrace.Wrap("failed to update job status to processing", err)
 	}
-
-	// Update processing started time
-	job.ProcessingStartedAt = &now
-	_, err = jobRegistry.Update(ctx, *job)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to update job processing started time", "job_id", jobID, "error", err)
-		// Continue anyway
+	if !claimed {
+		slog.DebugContext(ctx, "Skipping thumbnail job another run claimed", "job_id", jobID)
+		return nil
 	}
+	// The row now differs from the copy in what the claim wrote. Every later
+	// write of the run writes the whole row from this copy, so it must carry
+	// the claim too.
+	job.Status = models.ThumbnailStatusProcessing
+	job.ProcessingStartedAt = new(startedAt)
+	job.UpdatedAt = startedAt
 
 	slog.DebugContext(ctx, "Starting thumbnail generation", "job_id", jobID, "file_id", job.FileID, "user_id", job.UserID, "slot_id", slot.ID)
 
@@ -229,16 +235,12 @@ func (s *ThumbnailGenerationService) ProcessThumbnailGeneration(ctx context.Cont
 		return errxtrace.Wrap("failed to generate thumbnails", err)
 	}
 
-	// Mark job as completed
-	completedAt := time.Now()
-	job.ProcessingCompletedAt = &completedAt
+	// Mark the job completed: the status and the completion time in one
+	// write. The error of an earlier attempt no longer applies.
+	job.Status = models.ThumbnailStatusCompleted
+	job.ErrorMessage = ""
+	job.ProcessingCompletedAt = new(models.DBTime(time.Now()))
 	_, err = jobRegistry.Update(ctx, *job)
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to update job completion time", "job_id", jobID, "error", err)
-		// Continue anyway
-	}
-
-	err = jobRegistry.UpdateJobStatus(ctx, job.ID, models.ThumbnailStatusCompleted, "")
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to mark job as completed", "job_id", jobID, "error", err)
 		return errxtrace.Wrap("failed to mark job as completed", err)
@@ -302,7 +304,9 @@ func (s *ThumbnailGenerationService) CleanupExpiredSlots(ctx context.Context) er
 	return s.concurrencyService.CleanupExpiredSlots(ctx)
 }
 
-// markJobFailed marks a job as failed and increments attempt count
+// markJobFailed counts a failed attempt and writes it with the status that
+// follows in one write: pending while attempts are left, failed after the
+// last one. job is the run's copy of the row, current with the run's writes.
 func (s *ThumbnailGenerationService) markJobFailed(ctx context.Context, jobRegistry registry.ThumbnailGenerationJobRegistry, job *models.ThumbnailGenerationJob, errorMessage string) {
 	job.AttemptCount++
 	job.ErrorMessage = errorMessage
@@ -312,18 +316,12 @@ func (s *ThumbnailGenerationService) markJobFailed(ctx context.Context, jobRegis
 	if job.AttemptCount < job.MaxAttempts {
 		status = models.ThumbnailStatusPending // Allow retry
 	}
-
-	completedAt := time.Now()
-	job.ProcessingCompletedAt = &completedAt
+	job.Status = status
+	job.ProcessingCompletedAt = new(models.DBTime(time.Now()))
 
 	_, updateErr := jobRegistry.Update(ctx, *job)
 	if updateErr != nil {
 		slog.ErrorContext(ctx, "Failed to update job after failure", "job_id", job.ID, "error", updateErr)
-	}
-
-	statusErr := jobRegistry.UpdateJobStatus(ctx, job.ID, status, errorMessage)
-	if statusErr != nil {
-		slog.ErrorContext(ctx, "Failed to update job status after failure", "job_id", job.ID, "error", statusErr)
 	} else if status == models.ThumbnailStatusFailed {
 		metrics.RecordJobDeadLettered(string(models.WorkerTypeThumbnail))
 	}

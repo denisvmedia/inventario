@@ -173,6 +173,26 @@ func (r *ThumbnailGenerationJobRegistry) UpdateJobStatus(ctx context.Context, jo
 	return err
 }
 
+// ClaimPending moves a pending job to processing under the write lock, the
+// in-memory equivalent of the conditional UPDATE of the postgres registry;
+// see the interface doc.
+func (r *ThumbnailGenerationJobRegistry) ClaimPending(_ context.Context, id string, at time.Time) (bool, error) {
+	at = models.DBTime(at)
+
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	job, ok := r.items.Get(id)
+	if !ok || !r.isItemVisible(job) || job.Status != models.ThumbnailStatusPending {
+		return false, nil
+	}
+	job.Status = models.ThumbnailStatusProcessing
+	job.ProcessingStartedAt = new(at)
+	job.UpdatedAt = at
+
+	return true, nil
+}
+
 // DeleteByFileID removes every thumbnail generation job referencing the
 // given file. Idempotent: when no job references the file it is a no-op
 // and returns nil, mirroring the postgres parameterized DELETE.
