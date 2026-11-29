@@ -264,3 +264,44 @@ func TestThumbnailWorker_StopDoesNotWaitForABatchInFlight(t *testing.T) {
 	stopWithin(c, w, 2*time.Second)
 	c.Check(w.IsRunning(), qt.IsFalse)
 }
+
+// A job that a stopped or crashed process left in processing goes back to the
+// queue at the next cleanup once it is older than twice the per-job timeout;
+// RequestThumbnailGeneration would otherwise hand that job back forever.
+func TestThumbnailWorker_CleanupRequeuesAJobLeftInProcessing(t *testing.T) {
+	c := qt.New(t)
+
+	factorySet := memory.NewFactorySet()
+	jobs := factorySet.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
+	hourAgo := time.Now().Add(-time.Hour)
+	job, err := jobs.Create(c.Context(), models.ThumbnailGenerationJob{
+		FileID:      "file-1",
+		Status:      models.ThumbnailStatusProcessing,
+		MaxAttempts: 3,
+		CreatedAt:   hourAgo,
+		UpdatedAt:   hourAgo,
+	})
+	c.Assert(err, qt.IsNil)
+
+	config := services.ThumbnailGenerationConfig{MaxConcurrentPerUser: 2, RateLimitPerMinute: 50, SlotDuration: time.Minute}
+	w := services.NewThumbnailGenerationWorker(factorySet, "memory://", config,
+		services.WithThumbnailPollInterval(time.Hour),
+		services.WithThumbnailCleanupInterval(10*time.Millisecond),
+		services.WithDetachedThumbnailJobTimeout(time.Minute),
+	)
+	w.Start(c.Context())
+	defer stopWithin(c, w, 5*time.Second)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		got, err := jobs.Get(c.Context(), job.ID)
+		c.Assert(err, qt.IsNil)
+		if got.Status == models.ThumbnailStatusPending {
+			break
+		}
+		if time.Now().After(deadline) {
+			c.Fatalf("the job is still %s after 5s", got.Status)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

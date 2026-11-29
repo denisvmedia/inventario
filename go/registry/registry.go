@@ -2308,6 +2308,12 @@ type ThumbnailGenerationJobRegistry interface {
 	// CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 	CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error
 
+	// ResetStaleProcessingJobs moves the jobs whose status has been processing
+	// for longer than olderThan, by updated_at, back to pending and returns how
+	// many it moved. Such a job belongs to a process that exited while it ran
+	// the job; the next poll picks it up again. Service mode only.
+	ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error)
+
 	// DeleteByFileID removes every thumbnail generation job referencing the
 	// given file. Used by the file-deletion cleanup path to break the
 	// thumbnail_generation_jobs.file_id -> files(id) FK (NO ACTION) before

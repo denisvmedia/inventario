@@ -4,7 +4,14 @@
   the size of an export whose size could not be read after the archive was
   written, so the group's storage usage counts it. The `housekeeping` worker
   group of `inventario run workers` runs the file-size backfill that only
-  `inventario run all` ran before
+  `inventario run all` ran before. The backfill writes only the size, so an
+  edit made to a file while it runs is kept
+  ([#3117](https://github.com/denisvmedia/inventario/issues/3117)).
+- A thumbnail job that a stopped or crashed process left in progress no
+  longer blocks the file's thumbnails for good. The thumbnail worker's cleanup
+  (`--thumbnail-cleanup-interval`, 5 minutes by default) puts such a job back
+  in the queue once it has been in progress for twice
+  `--detached-thumbnail-job-timeout` (4 minutes by default)
   ([#3117](https://github.com/denisvmedia/inventario/issues/3117)).
 
 ### Operators
