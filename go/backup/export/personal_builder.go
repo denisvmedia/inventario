@@ -229,6 +229,12 @@ func (b *personalBuilder) plan(ctx context.Context) error {
 	b.profile.NotificationPreferences = []PersonalNotificationPreference{}
 	for _, m := range memberships {
 		group, err := b.fs.LocationGroupRegistry.Get(ctx, m.GroupID)
+		if errors.Is(err, registry.ErrNotFound) {
+			// The group purge removed the group after the memberships were
+			// listed: the group and the user's data in it are gone, and the
+			// membership went with them.
+			continue
+		}
 		if err != nil {
 			return errxtrace.Wrap("failed to get group", err, errx.Attrs("group_id", m.GroupID))
 		}
