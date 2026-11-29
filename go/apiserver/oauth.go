@@ -998,7 +998,7 @@ func (api *OAuthAPI) lookupProvider(name models.OAuthProvider) (oauthsvc.Provide
 
 // writeOAuthStateCookie writes the per-request signed-state cookie.
 func writeOAuthStateCookie(w http.ResponseWriter, r *http.Request, value string) {
-	secureCookie := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	secureCookie := requestIsTLS(r)
 	// #nosec G124 -- HttpOnly + SameSiteLax is required for cross-site OAuth redirect-back.
 	http.SetCookie(w, &http.Cookie{
 		Name:     oauthStateCookieName,
@@ -1017,7 +1017,7 @@ func writeOAuthStateCookie(w http.ResponseWriter, r *http.Request, value string)
 // clearOAuthStateCookie clears the state cookie so a stale value can't be
 // replayed across browser sessions.
 func clearOAuthStateCookie(w http.ResponseWriter, r *http.Request) {
-	secureCookie := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	secureCookie := requestIsTLS(r)
 	// #nosec G124 -- HttpOnly + SameSiteLax mirror writeOAuthStateCookie.
 	http.SetCookie(w, &http.Cookie{
 		Name:     oauthStateCookieName,

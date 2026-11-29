@@ -2,7 +2,6 @@ package apiserver
 
 import (
 	"net/http"
-	"strings"
 )
 
 // SecurityHeaders stamps the response headers a browser needs to be told
@@ -61,7 +60,9 @@ func SecurityHeaders() func(http.Handler) http.Handler {
 			// HSTS only over TLS. Browsers ignore it on a plain-HTTP origin,
 			// but sending it there would also pin `localhost` for developers
 			// who run the stack over HTTP, which is a long-lived annoyance for
-			// no benefit.
+			// no benefit. Behind a proxy that terminated TLS, requestIsTLS
+			// takes X-Forwarded-Proto from a trusted proxy only; see
+			// ClientIPMiddleware.
 			if requestIsTLS(r) {
 				h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 			}
@@ -69,10 +70,4 @@ func SecurityHeaders() func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
-}
-
-// requestIsTLS reports whether the request reached the server over HTTPS,
-// directly or through a proxy that terminated TLS.
-func requestIsTLS(r *http.Request) bool {
-	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }

@@ -174,7 +174,8 @@ All settings read from the `run` config section, i.e. the env var name is the
 > constants in `go/services/auth_rate_limiter.go`). The per-IP key is the
 > client address resolved through `--trusted-proxies`, so a forged
 > `X-Forwarded-For` from a peer that is not a trusted proxy can't move the
-> bucket; both checks fail open on a limiter-backend outage.
+> bucket, and an IPv6 client is keyed on its /64; both checks fail open on a
+> limiter-backend outage.
 
 > ⚠️ **Fail-loud on empty key.** Selecting a real provider (`anthropic` /
 > `openai`) with an empty API key makes the apiserver **fail to boot** — this is

@@ -465,24 +465,3 @@ func canonicalRedirectTarget(r *http.Request, resolver TenantResolver, tenantReg
 	}
 	return target.String(), true
 }
-
-// requestScheme reports the scheme the client used, reading
-// `X-Forwarded-Proto` when a proxy terminated TLS.
-func requestScheme(r *http.Request) string {
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
-	}
-	fwd := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")))
-	if fwd == "" {
-		return scheme
-	}
-	// Pick the first proto when the header lists multiple hops.
-	if i := strings.Index(fwd, ","); i >= 0 {
-		fwd = strings.TrimSpace(fwd[:i])
-	}
-	if fwd == "http" || fwd == "https" {
-		return fwd
-	}
-	return scheme
-}

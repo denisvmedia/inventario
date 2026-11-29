@@ -339,16 +339,24 @@ than one replica (set `persistence.enabled=false`).
   ```
 
 - [ ] ⚠️ Ensure the controller forwards `X-Forwarded-Proto: https` (Traefik, ingress-nginx,
-  GCE, and DO all do by default). Auth cookies are marked `Secure` based on `r.TLS` **or**
-  that header — without it, cookies over a TLS-terminating proxy would not get `Secure`.
+  GCE, and DO all do by default). Auth cookies are marked `Secure`, and responses carry
+  HSTS, based on `r.TLS` **or** that header — without it, cookies over a TLS-terminating
+  proxy would not get `Secure`. The app reads `X-Forwarded-Proto` and `X-Forwarded-Host`
+  only from the proxies in `app.trustedProxies` (next item), so **a list that is set must
+  cover the controller that terminates TLS**, or the cookies lose `Secure` and HSTS is not
+  sent. With the list empty, `X-Forwarded-Proto: https` from any peer still counts: it can
+  only add protections to the response to the request that carries it.
 - [ ] nginx only: add `nginx.ingress.kubernetes.io/proxy-body-size: "100m"` so large file
   uploads aren't rejected.
 - [ ] ⚠️ **Tell the app which proxy to trust** (`app.trustedProxies`). Behind the ingress,
   the TCP peer of every request is the ingress controller. The app keys every per-IP rate
-  limit on the client address and reads `X-Forwarded-For` / `X-Real-IP` only from the
-  peers in this list. Left empty, all users share one sign-in budget of 5 per 15 minutes
-  (successful sign-ins count, so the sixth person to sign in gets 429), and the audit log,
-  the session list and the sign-in history record the controller's address.
+  limit on the client address and reads `X-Forwarded-For` / `X-Real-IP`,
+  `X-Forwarded-Proto` and `X-Forwarded-Host` only from the peers in this list. Left empty,
+  all users share one sign-in budget of 5 per 15 minutes (successful sign-ins count, so
+  the sixth person to sign in gets 429), and the audit log, the session list and the
+  sign-in history record the controller's address. An IPv6 client is counted by its /64
+  network rather than its full address, because one subscriber usually holds a whole /64;
+  the records keep the full address.
 
   **k3s with Traefik** needs two changes. First, Traefik itself must see the client
   address. k3s ServiceLB rewrites the source address unless the Traefik Service has
@@ -432,9 +440,10 @@ than one replica (set `persistence.enabled=false`).
 
   - `kubectl -n <NAMESPACE> logs deploy/inventario | grep 'Forwarding headers ignored'`
     names each peer that sent forwarding headers without being in the list, in `ip`
-    (without the port; the first request of each peer, up to 16 peers per process). Any
-    pod that reaches the app and sends those headers lands here too, and a peer in the
-    list can name any client. Add an address, or its range, only after the `kubectl`
+    (without the port), and the headers it ignored, in `headers` (the first request of
+    each peer, up to 16 peers per process). Any pod that reaches the app and sends those
+    headers lands here too, and a peer in the list can name any client. Add an address,
+    or its range, only after the `kubectl`
     lookup above shows it is the ingress controller pod, or the node it runs on with
     `hostNetwork: true` (on GKE Ingress, an address in the Google Front End ranges above).
   - If the recorded address is the controller pod and no warning names it, the
@@ -1130,7 +1139,7 @@ every minute until it is replaced; that is expected.
 | --- | --- | --- |
 | Pods `ImagePullBackOff` | the chart's `appVersion` names a release that was never published | check `helm/inventario/Chart.yaml` against the GitHub releases, or pass `--set image.tag=vX.Y.Z` |
 | File upload fails with HTTP 501 / checksum error | R2 rejecting `aws-sdk-go-v2` default request checksums | Add the two `AWS_*_CHECKSUM_*=when_required` keys (§B4) |
-| Logged out immediately / cookies not `Secure` | ingress not forwarding `X-Forwarded-Proto: https` | enable the header on the controller (§B8) |
+| Logged out immediately / cookies not `Secure` | ingress not forwarding `X-Forwarded-Proto: https`, or `app.trustedProxies` set without the controller | enable the header on the controller; add the controller to the list (§B8) |
 | Sign-in answers 429 after a few people signed in; every session shows the same IP | `app.trustedProxies` empty or missing the ingress controller, or the controller sees a NAT address instead of the client's | set the list and the controller's `externalTrafficPolicy` (§B8) |
 | Log warns "in-memory … not suitable for multi-instance" | no Redis configured | enable `demo.redis` or set the five `secrets.*RedisUrl` (§B6) |
 | Verification / reset / invite mail never arrives | `email.provider` is still the `stub` that drops mail | set a real provider (§B5) |

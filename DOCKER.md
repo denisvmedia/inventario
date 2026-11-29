@@ -221,7 +221,7 @@ For production deployment, consider:
 
 1. **Use external PostgreSQL**: Set `INVENTARIO_DB_DSN` to point to your production database
 2. **Use cloud storage**: Set `INVENTARIO_RUN_UPLOAD_LOCATION` to S3, GCS, or Azure Blob
-3. **Enable HTTPS**: Use a reverse proxy like nginx or Traefik, and set `INVENTARIO_RUN_TRUSTED_PROXIES` to its address (or its Docker network's subnet); nginx must also send `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Otherwise every user shares the proxy's sign-in rate limit and the audit log records the proxy's address
+3. **Enable HTTPS**: Use a reverse proxy like nginx or Traefik, and set `INVENTARIO_RUN_TRUSTED_PROXIES` to its address (or its Docker network's subnet); nginx must also send `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` and `proxy_set_header X-Forwarded-Proto $scheme;`. Otherwise every user shares the proxy's sign-in rate limit and the audit log records the proxy's address. The server reads `X-Forwarded-Proto`, which decides the `Secure` cookie flag and HSTS, only from a listed proxy; with the list empty, any peer's `X-Forwarded-Proto: https` still counts
 4. **Set strong passwords**: Generate secure passwords for database access
 5. **Regular backups**: Implement automated database and file backups
 6. **Resource limits**: Add resource constraints to docker-compose.yaml

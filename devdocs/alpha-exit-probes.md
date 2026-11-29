@@ -52,7 +52,8 @@ counts every request to `/api/v1/auth/login`, including the ones that succeed.
 Registration and resending the verification email share a limit of 3 per hour,
 and token refresh one of 60 per 15 minutes. The address is the TCP peer of the
 connection, unless the peer is in `app.trustedProxies`: then it is the client
-the proxy names in `X-Forwarded-For`. Behind an ingress controller that is not
+the proxy names in `X-Forwarded-For`. An IPv6 client is counted by its /64, so
+run `--peek` from a network that is not in the same /64. Behind an ingress controller that is not
 in the list, the peer is the controller, so **every user and every probe draws
 on the same budget**. Set the list and check it as
 [PRODUCTION.md §B8](../PRODUCTION.md#b8-ingress--tls) describes before you run

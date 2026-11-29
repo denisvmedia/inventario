@@ -265,7 +265,7 @@ type Params struct {
 	TokenBlacklister        services.TokenBlacklister          // Token blacklist service (Redis or in-memory)
 	AuthRateLimiter         services.AuthRateLimiter           // Auth rate limiter (Redis or in-memory)
 	GlobalRateLimiter       services.GlobalRateLimiter         // Global API rate limiter (Redis or in-memory)
-	TrustedProxyNets        []*net.IPNet                       // Proxies whose X-Forwarded-For / X-Real-IP name the client (--trusted-proxies); see ClientIPMiddleware
+	TrustedProxyNets        []*net.IPNet                       // Proxies whose forwarding headers name the client, scheme and host (--trusted-proxies); see ClientIPMiddleware
 	CSRFService             csrf.Service                       // CSRF token service (Redis or in-memory)
 	CORSConfig              CORSConfig                         // CORS configuration for API routes
 	TenantResolver          TenantResolver                     // resolves host → tenant; nil = single-tenant (HostTenantResolver with no BaseDomain)

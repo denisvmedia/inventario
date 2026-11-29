@@ -67,7 +67,10 @@ The app keys every per-IP rate limit on the client address: sign-in (5 per
 verification email (3 per hour), token refresh (60 per 15 minutes), the public
 photo scan, the global limit on public routes (`app.globalRateLimit`) and the
 per-address limit on API tokens. The same address is the IP the audit log, the
-session list and the sign-in history record.
+session list and the sign-in history record. An IPv6 client is counted by its
+/64 network, because one subscriber usually holds a whole /64 and could
+otherwise take a fresh budget from every address in it; the records keep the
+full address.
 
 Behind an ingress the TCP peer of every request is the ingress controller. The
 app reads `X-Forwarded-For` and `X-Real-IP` only from the peers listed in
@@ -94,6 +97,16 @@ ranges, would also trust a `NodePort` or `LoadBalancer` Service that rewrites a
 public client's address to a private one, which would let anyone on the Internet
 choose their key.
 
+The list also decides whose `X-Forwarded-Proto` and `X-Forwarded-Host` the app
+reads. `X-Forwarded-Proto: https` marks the auth cookies `Secure` and turns on
+the HSTS header behind a proxy that terminated TLS, and both headers give the
+scheme and host of links the app builds from the request. Once the list is
+set, these headers count only from the peers in it, so **the list must cover
+the controller that terminates TLS**, or the cookies lose `Secure` and HSTS is
+not sent. With the list empty, `X-Forwarded-Proto: https` from any peer still
+counts, because it can only add protections to the response to the request
+that carries it; `X-Forwarded-Proto: http` and `X-Forwarded-Host` do not.
+
 **When you trust the pod CIDR, keep `service.type` at `ClusterIP`** (the
 default) and let traffic in only through the ingress. The chart renders a
 `NodePort` or `LoadBalancer` Service with the default
@@ -107,7 +120,8 @@ warn when `service.type` is not `ClusterIP` and a trusted list is set.
 To find the address to trust, look at the app log. The first request from each
 peer outside the list that carries forwarding headers is logged as
 `Forwarding headers ignored because the peer is not a trusted proxy`, with the
-peer's address, without the port, in `ip` (up to 16 peers per process). Any pod
+peer's address, without the port, in `ip` and the headers the app ignored in
+`headers` (up to 16 peers per process). Any pod
 that reaches the app and sends those headers is logged too, so before you add an
 address, confirm with `kubectl get pods -A -o wide | grep -wF <IP>` that it is
 the ingress controller pod, or its node with `hostNetwork: true`. To check the
@@ -515,6 +529,7 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 - Demo database seeding is skipped on upgrades even if `setupJob.initData.seedDatabase=true`.
 - Behind an ingress, set `app.trustedProxies` (see [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies)). Every per-IP rate limit, the audit log, the session list and the sign-in history use the address it resolves. Without it they all see the ingress controller, and the records no longer show an address that a client wrote into `X-Forwarded-For`. `app.globalRateTrustedProxies`, the older name, still works.
 - ⚠️ If you set `app.globalRateTrustedProxies` (or `INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES`) for v0.3.0, re-check it before upgrading. In v0.3.0 it affected only the global and API token limits; now it also decides the sign-in, refresh, registration and photo scan limits and the IP the audit log, sessions and sign-in history record. A wide list chosen for the global limit alone, such as `10.0.0.0/8` or `0.0.0.0/0`, lets any client inside it pick its sign-in rate-limit key and its recorded address. Narrow it to the ingress controller's range.
+- With `app.trustedProxies` set, the app reads `X-Forwarded-Proto` and `X-Forwarded-Host` only from the proxies in it. Make sure the list covers the controller that terminates TLS, or the auth cookies lose `Secure` and HSTS is not sent (see [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies)). An empty list keeps counting `X-Forwarded-Proto: https` from any peer.
 - **Worker roles consolidated (breaking values change)**: `run.workers.{thumbnails,exports,imports,restores,emails,tokenCleanup}` have been replaced by the four groups `run.workers.{archive,emails,housekeeping,media}`. Rename values before upgrading:
   - `run.workers.thumbnails` → `run.workers.media`
   - `run.workers.{exports,imports,restores}` → single `run.workers.archive`

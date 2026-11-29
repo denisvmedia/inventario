@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net"
@@ -90,12 +91,15 @@ func TrustsEveryPeer(nets []*net.IPNet) bool {
 	return false
 }
 
-// ClientIPMiddleware resolves the address of the client a request comes from
-// and stores it in the request context (appctx.WithClientIP). Every per-address
-// rate limit reads it from there, and so do the limiters' log lines, the audit
-// log and the IP recorded for sessions and sign-ins, so they all name the same
-// client. It belongs at the root of the router, ahead of everything that reads
-// the address.
+// ClientIPMiddleware decides once per request whether the TCP peer is a
+// trusted proxy, and resolves from that decision who the client is and how it
+// reached the server. The client address goes into the request context
+// (appctx.WithClientIP). Every per-address rate limit reads it from there, and
+// so do the limiters' log lines, the audit log and the IP recorded for sessions
+// and sign-ins, so they all name the same client. The scheme and host go into
+// the context too, where requestIsTLS, requestScheme and requestHost read them
+// for the Secure cookie flag, HSTS and links back to the server. It belongs at
+// the root of the router, ahead of everything that reads them.
 //
 // The client is the TCP peer unless the peer is in trustedProxyNets. For a
 // trusted peer, X-Forwarded-For is read right to left: each proxy appends the
@@ -107,22 +111,42 @@ func TrustsEveryPeer(nets []*net.IPNet) bool {
 // is not an address ends the walk at the peer, because nothing left of it can
 // be vouched for.
 //
+// The scheme and host are what the connection says (r.TLS, r.Host), unless the
+// peer is a trusted proxy: then the first entry of X-Forwarded-Proto and of
+// X-Forwarded-Host decides. One exception keeps installations that have not
+// set a trusted list working as they did: with an empty list,
+// X-Forwarded-Proto: https from any peer still counts as HTTPS. Such a claim
+// can only turn on the Secure cookie flag and HSTS for the response to the
+// request that made it, and make the links built for that request https; a
+// browser ignores HSTS and refuses a Secure cookie on a plain-HTTP connection.
+// X-Forwarded-Proto: http and X-Forwarded-Host stay ignored, so they cannot
+// downgrade a link or point it at another host.
+//
 // A peer outside trustedProxyNets keeps its own address whatever headers it
 // sends, so a client cannot choose its rate-limit key or the address the audit
 // log records. The first request from such a peer that carries forwarding
-// headers is logged with the peer's address in ip, once per peer and for up to
-// MaxLoggedIgnoredPeers peers per process, so an operator behind a proxy
-// learns which address to trust. Other pods can send forwarding headers too,
-// so a logged peer is not necessarily the proxy.
+// headers the server ignores is logged with the peer's address in ip and the
+// header names in headers, once per peer and for up to MaxLoggedIgnoredPeers
+// peers per process, so an operator behind a proxy learns which address to
+// trust. Other pods can send forwarding headers too, so a logged peer is not
+// necessarily the proxy.
 func ClientIPMiddleware(trustedProxyNets []*net.IPNet) func(http.Handler) http.Handler {
 	ignored := &ignoredPeerLog{}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip, headersIgnored := resolveClientIP(r, trustedProxyNets)
-			if headersIgnored {
-				ignored.warn(r, ip)
+			peer := remoteAddrIP(r)
+			trust := judgePeer(peer, trustedProxyNets)
+
+			ip := peer
+			if trust == peerTrusted {
+				ip = forwardedClientIP(r, peer, trustedProxyNets)
+			} else if headers := ignoredForwardingHeaders(r, trust); len(headers) > 0 {
+				ignored.warn(r, peer, headers)
 			}
-			next.ServeHTTP(w, r.WithContext(appctx.WithClientIP(r.Context(), ip)))
+
+			ctx := appctx.WithClientIP(r.Context(), ip)
+			ctx = context.WithValue(ctx, requestOriginCtxKey, resolveRequestOrigin(r, trust))
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
@@ -139,7 +163,7 @@ type ignoredPeerLog struct {
 }
 
 // warn logs the first ignored forwarding headers from peer.
-func (l *ignoredPeerLog) warn(r *http.Request, peer string) {
+func (l *ignoredPeerLog) warn(r *http.Request, peer string, headers []string) {
 	if l.count.Load() >= MaxLoggedIgnoredPeers {
 		return
 	}
@@ -153,7 +177,8 @@ func (l *ignoredPeerLog) warn(r *http.Request, peer string) {
 		"Forwarding headers ignored because the peer is not a trusted proxy; "+
 			"behind a reverse proxy or an ingress controller, add its address or range to --trusted-proxies "+
 			"(INVENTARIO_RUN_TRUSTED_PROXIES), or every client shares the proxy's rate limits",
-		"ip", peer)
+		"ip", peer,
+		"headers", strings.Join(headers, ","))
 }
 
 // clientIP returns the client address ClientIPMiddleware stored for r, or the
@@ -166,16 +191,32 @@ func clientIP(r *http.Request) string {
 	return remoteAddrIP(r)
 }
 
-// resolveClientIP implements the rules documented on ClientIPMiddleware. The
-// second result reports that the peer is not trusted and sent forwarding
-// headers anyway, which were ignored.
-func resolveClientIP(r *http.Request, trustedProxyNets []*net.IPNet) (string, bool) {
-	peer := remoteAddrIP(r)
-	if !isTrustedProxyIP(peer, trustedProxyNets) {
-		ignored := r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Real-IP") != ""
-		return peer, ignored
-	}
+// ipv6RateLimitMask is the network an IPv6 client is counted under.
+var ipv6RateLimitMask = net.CIDRMask(64, 128)
 
+// rateLimitKey returns the key the per-address rate limits count the client ip
+// under. An IPv4 client, an IPv4-mapped IPv6 one included, is counted by its
+// address. An IPv6 client is counted by its /64 network, written as
+// "2001:db8:1:2::/64": a subscriber usually holds a whole /64 and could
+// otherwise take a fresh budget from every address in it. A value that is not
+// an address is returned unchanged.
+//
+// Only the rate limits use this key. The audit log, the session list, the
+// sign-in history and the ip on log lines keep the address clientIP returns.
+func rateLimitKey(ip string) string {
+	parsed := net.ParseIP(ip)
+	if parsed == nil {
+		return ip
+	}
+	if v4 := parsed.To4(); v4 != nil {
+		return v4.String()
+	}
+	return (&net.IPNet{IP: parsed.Mask(ipv6RateLimitMask), Mask: ipv6RateLimitMask}).String()
+}
+
+// forwardedClientIP returns the client a trusted peer names, following the
+// rules documented on ClientIPMiddleware.
+func forwardedClientIP(r *http.Request, peer string, trustedProxyNets []*net.IPNet) string {
 	// Values, not Get: a proxy may add its own X-Forwarded-For line instead of
 	// extending the one it received, and the first line is the client's.
 	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
@@ -186,18 +227,162 @@ func resolveClientIP(r *http.Request, trustedProxyNets []*net.IPNet) (string, bo
 		}
 		ip := parseForwardedIP(hop)
 		if ip == nil {
-			return peer, false
+			return peer
 		}
 		if !ipInNets(ip, trustedProxyNets) {
-			return ip.String(), false
+			return ip.String()
 		}
 	}
 
 	if ip := parseForwardedIP(strings.TrimSpace(r.Header.Get("X-Real-IP"))); ip != nil {
-		return ip.String(), false
+		return ip.String()
 	}
 
-	return peer, false
+	return peer
+}
+
+// requestOriginCtxKey carries the requestOrigin ClientIPMiddleware resolved.
+const requestOriginCtxKey ctxValueKey = "requestOrigin"
+
+// requestOrigin is how the client reached the server.
+type requestOrigin struct {
+	// secure reports that the client's connection is HTTPS. It decides the
+	// Secure flag on cookies and the HSTS header.
+	secure bool
+	// scheme is "https" or "http", for links back to the server.
+	scheme string
+	// host is the host the client asked for, for links back to the server.
+	host string
+}
+
+// connectionOrigin is what the connection itself says, with every forwarding
+// header ignored.
+func connectionOrigin(r *http.Request) requestOrigin {
+	if r.TLS != nil {
+		return requestOrigin{secure: true, scheme: "https", host: r.Host}
+	}
+	return requestOrigin{scheme: "http", host: r.Host}
+}
+
+// peerTrust is ClientIPMiddleware's one decision about the TCP peer, which
+// every forwarding header is read against.
+type peerTrust int
+
+const (
+	// peerUntrusted: the peer is not in the trusted proxy list.
+	peerUntrusted peerTrust = iota
+	// peerNoList: the trusted proxy list is empty, so no peer is trusted,
+	// but X-Forwarded-Proto: https still counts (see ClientIPMiddleware).
+	peerNoList
+	// peerTrusted: the peer is in the trusted proxy list.
+	peerTrusted
+)
+
+// judgePeer decides whether peer is a trusted proxy.
+func judgePeer(peer string, trustedProxyNets []*net.IPNet) peerTrust {
+	switch {
+	case len(trustedProxyNets) == 0:
+		return peerNoList
+	case isTrustedProxyIP(peer, trustedProxyNets):
+		return peerTrusted
+	default:
+		return peerUntrusted
+	}
+}
+
+// honorsProto reports whether X-Forwarded-Proto proto, as forwardedProto
+// returns it, is acted on for a peer judged trust.
+func honorsProto(trust peerTrust, proto string) bool {
+	switch trust {
+	case peerTrusted:
+		return proto != ""
+	case peerNoList:
+		return proto == "https"
+	default:
+		return false
+	}
+}
+
+// resolveRequestOrigin implements the scheme and host rules documented on
+// ClientIPMiddleware.
+func resolveRequestOrigin(r *http.Request, trust peerTrust) requestOrigin {
+	origin := connectionOrigin(r)
+	if proto := forwardedProto(r); honorsProto(trust, proto) {
+		origin.scheme = proto
+		// A TLS connection stays secure even when a trusted proxy reports that
+		// the client used plain HTTP; only the links follow the proxy.
+		origin.secure = origin.secure || proto == "https"
+	}
+	if trust == peerTrusted {
+		if host := forwardedHost(r); host != "" {
+			origin.host = host
+		}
+	}
+	return origin
+}
+
+// forwardedProto returns the first X-Forwarded-Proto entry, lowercased, when
+// it is "http" or "https", and "" otherwise. A proxy chain lists the scheme the
+// client used first.
+func forwardedProto(r *http.Request) string {
+	proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+	proto = strings.ToLower(strings.TrimSpace(proto))
+	if proto == "http" || proto == "https" {
+		return proto
+	}
+	return ""
+}
+
+// forwardedHost returns the first X-Forwarded-Host entry, or "".
+func forwardedHost(r *http.Request) string {
+	host, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Host"), ",")
+	return strings.TrimSpace(host)
+}
+
+// ignoredForwardingHeaders names the forwarding headers that a peer judged
+// trust sent and ClientIPMiddleware does not act on.
+func ignoredForwardingHeaders(r *http.Request, trust peerTrust) []string {
+	if trust == peerTrusted {
+		return nil
+	}
+	var names []string
+	for _, name := range []string{"X-Forwarded-For", "X-Real-IP", "X-Forwarded-Host"} {
+		if r.Header.Get(name) != "" {
+			names = append(names, name)
+		}
+	}
+	if r.Header.Get("X-Forwarded-Proto") != "" && !honorsProto(trust, forwardedProto(r)) {
+		names = append(names, "X-Forwarded-Proto")
+	}
+	return names
+}
+
+// originOf returns the requestOrigin ClientIPMiddleware stored for r, or what
+// the connection says when r did not pass through it.
+func originOf(r *http.Request) requestOrigin {
+	if origin, ok := r.Context().Value(requestOriginCtxKey).(requestOrigin); ok {
+		return origin
+	}
+	return connectionOrigin(r)
+}
+
+// requestIsTLS reports whether the client reached the server over HTTPS,
+// directly or through a proxy that terminated TLS, as ClientIPMiddleware
+// resolved it. It decides the Secure flag on cookies and the HSTS header.
+func requestIsTLS(r *http.Request) bool {
+	return originOf(r).secure
+}
+
+// requestScheme reports the scheme the client used, "https" or "http", as
+// ClientIPMiddleware resolved it, for links back to the server.
+func requestScheme(r *http.Request) string {
+	return originOf(r).scheme
+}
+
+// requestHost reports the host the client asked for, as ClientIPMiddleware
+// resolved it, for links back to the server.
+func requestHost(r *http.Request) string {
+	return originOf(r).host
 }
 
 // parseForwardedIP reads one forwarding-header entry: a bare address, or an

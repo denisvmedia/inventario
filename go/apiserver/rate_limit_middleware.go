@@ -15,10 +15,12 @@ import (
 	"go.5x5.cz/inventario/services"
 )
 
-// The per-address limiters below key on clientIP(r): the client address
-// ClientIPMiddleware resolved at the root of the router, which honors
+// The per-address limiters below count rateLimitKey(clientIP(r)): the client
+// address ClientIPMiddleware resolved at the root of the router, which honors
 // X-Forwarded-For and X-Real-IP only from a configured trusted proxy, so a
-// forged header cannot move a bucket. The address they log is the same one.
+// forged header cannot move a bucket. An IPv6 client is counted by its /64, so
+// rotating addresses inside it does not reset the budget. The ip they log is
+// the full client address, the one the audit log records.
 
 // GlobalRateLimitMiddleware enforces API-wide per-IP rate limiting.
 // It sets X-RateLimit-* headers on all responses for observability.
@@ -31,7 +33,7 @@ func GlobalRateLimitMiddleware(limiter services.GlobalRateLimiter) func(http.Han
 			}
 
 			ip := clientIP(r)
-			res, err := limiter.Check(r.Context(), ip)
+			res, err := limiter.Check(r.Context(), rateLimitKey(ip))
 			if err != nil {
 				// Fail-open: do not make API unavailable due to limiter backend outages.
 				slog.ErrorContext(r.Context(), "Global rate limiter error", "error", err, "ip", ip)
@@ -67,7 +69,7 @@ func AuthLoginRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.Ha
 				return
 			}
 			ip := clientIP(r)
-			res, err := limiter.CheckLoginAttempt(r.Context(), ip)
+			res, err := limiter.CheckLoginAttempt(r.Context(), rateLimitKey(ip))
 			if err != nil {
 				// Fail-open: do not make auth unavailable due to limiter backend outages.
 				slog.ErrorContext(r.Context(), "Auth rate limiter error", "error", err, "ip", ip)
@@ -97,7 +99,7 @@ func AuthLoginRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.Ha
 // refresh budget (CheckRefreshAttempt) rather than the tight login budget:
 // /auth/refresh is hit periodically and concurrently by every open tab, so
 // the login limit would lock out honest multi-tab sessions. Keying is
-// clientIP, identical to AuthLoginRateLimitMiddleware. Fails open on
+// rateLimitKey(clientIP), identical to AuthLoginRateLimitMiddleware. Fails open on
 // a limiter backend error, consistent with the other limiters here; the real
 // theft defences are refresh-token rotation and reuse detection (#967 H2/H4).
 func AuthRefreshRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.Handler) http.Handler {
@@ -108,7 +110,7 @@ func AuthRefreshRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.
 				return
 			}
 			ip := clientIP(r)
-			res, err := limiter.CheckRefreshAttempt(r.Context(), ip)
+			res, err := limiter.CheckRefreshAttempt(r.Context(), rateLimitKey(ip))
 			if err != nil {
 				// Fail-open: do not make refresh unavailable due to limiter backend outages.
 				slog.ErrorContext(r.Context(), "Auth refresh rate limiter error", "error", err, "ip", ip)
@@ -142,7 +144,7 @@ func RegistrationRateLimitMiddleware(limiter services.AuthRateLimiter) func(http
 				return
 			}
 			ip := clientIP(r)
-			res, err := limiter.CheckRegistrationAttempt(r.Context(), ip)
+			res, err := limiter.CheckRegistrationAttempt(r.Context(), rateLimitKey(ip))
 			if err != nil {
 				slog.ErrorContext(r.Context(), "Registration rate limiter error", "error", err, "ip", ip)
 				next.ServeHTTP(w, r)
@@ -366,7 +368,8 @@ func MagicLinkRequestRateLimitMiddleware(limiter services.AuthRateLimiter) func(
 //     a botnet spreading requests across many IPs still hits one shared
 //     ceiling that bounds total vendor spend.
 //  2. A per-IP sliding window (CheckPublicScanAttempt), keyed on
-//     clientIP so a forged X-Forwarded-For can't move the bucket.
+//     rateLimitKey(clientIP) so a forged X-Forwarded-For can't move the
+//     bucket.
 //
 // On either rejection it returns 429 + Retry-After. Consistent with every
 // other limiter in this package, it fails open on a backend error: the
@@ -394,7 +397,7 @@ func PublicScanRateLimitMiddleware(limiter services.AuthRateLimiter) func(http.H
 
 			// 2) Per-IP sliding window, keyed on the resolved client address.
 			ip := clientIP(r)
-			res, err := limiter.CheckPublicScanAttempt(r.Context(), ip)
+			res, err := limiter.CheckPublicScanAttempt(r.Context(), rateLimitKey(ip))
 			if err != nil {
 				slog.ErrorContext(r.Context(), "Public-scan rate limiter error", "error", err, "ip", ip)
 				next.ServeHTTP(w, r)

@@ -44,8 +44,8 @@ type groupsAPI struct {
 	// publicBaseURL is the operator-configured external origin used to
 	// build the absolute /invite/{token} URL in the dispatched email.
 	// When empty, the handler falls back to the request's
-	// scheme + host (which honours X-Forwarded-* and so requires the
-	// deployment to terminate spoofable proxy headers upstream). Same
+	// scheme + host, which honor X-Forwarded-Proto and X-Forwarded-Host
+	// only from a trusted proxy (see ClientIPMiddleware). Same
 	// source-of-truth password-reset / verification emails use.
 	publicBaseURL string
 	// avatarService backs the member profile photo route (#1382). Nil leaves it
@@ -1041,9 +1041,11 @@ func (api *groupsAPI) resendInvite(w http.ResponseWriter, r *http.Request) {
 // recipient will receive in the invitation email. When the operator
 // has configured `params.PublicURL`, that origin is the canonical
 // source — same path password-reset / verification emails take. The
-// request-derived fallback (TLS + r.Host + X-Forwarded-*) only kicks
-// in when no PublicURL is set; deployments that haven't configured one
-// must terminate spoofable proxy headers upstream of this handler.
+// request-derived fallback only kicks in when no PublicURL is set. It
+// takes the scheme and host ClientIPMiddleware resolved: r.TLS and
+// r.Host, or X-Forwarded-Proto and X-Forwarded-Host when the peer is a
+// trusted proxy, so a client cannot point the emailed link at another
+// host by sending those headers itself.
 // Must be called on the request goroutine; *http.Request isn't safe
 // to share with the detached email-send goroutine.
 func (api *groupsAPI) buildInviteURL(r *http.Request, token string) string {
@@ -1060,15 +1062,7 @@ func (api *groupsAPI) buildInviteURL(r *http.Request, token string) string {
 		)
 	}
 
-	scheme := requestScheme(r)
-	host := r.Host
-	if fwdHost := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); fwdHost != "" {
-		if i := strings.Index(fwdHost, ","); i >= 0 {
-			fwdHost = strings.TrimSpace(fwdHost[:i])
-		}
-		host = fwdHost
-	}
-	return fmt.Sprintf("%s://%s/invite/%s", scheme, host, url.PathEscape(token))
+	return fmt.Sprintf("%s://%s/invite/%s", requestScheme(r), requestHost(r), url.PathEscape(token))
 }
 
 // sendInviteEmailBestEffort dispatches the group-invite email via the
