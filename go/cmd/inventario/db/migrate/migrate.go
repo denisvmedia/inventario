@@ -78,18 +78,18 @@ ROLLING BACK:
 
   That covers the previous release only. "migrate up" accepts a database two
   or more releases ahead just the same, since it cannot tell them apart, and
-  going back that far needs the backup taken before the upgrade restored
-  first. So does going back from a release whose migrations the previous
+  going back that far needs the backup taken before the first upgrade you
+  are reversing restored first. So does going back from a release whose migrations the previous
   release cannot run against, or that writes values the previous release
   does not know; such a release says so in the "### Operators" part of its
   CHANGELOG.md section. Read those notes before going back without a
   restore.
 
   v0.3.0 and earlier refuse a database that records a migration they have
-  no file for. Going back to one of them after a migration of the newer
-  release ran, fully or in part, needs the backup taken before the upgrade
-  restored first; an upgrade refused before any migration ran needs no
-  restore. Appendix D of PRODUCTION.md shows how to tell the two apart, and
+  no file for. Going back to one of them after a migration added since that
+  release ran, fully or in part, needs the backup taken before the first
+  upgrade you are reversing restored first; an upgrade refused before any
+  migration ran needs no restore. Appendix D of PRODUCTION.md shows how to tell the two apart, and
   how to run down migrations on a development database with the Ptah CLI.`,
 		Args: cobra.NoArgs, // Disallow unknown subcommands
 		RunE: func(cmd *cobra.Command, _ []string) error {

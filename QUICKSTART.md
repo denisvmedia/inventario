@@ -325,9 +325,9 @@ The `inventario` binary runs migrations forward only; `db migrate` has no
 `down` command. If an upgrade goes wrong, what going back needs depends on
 the release you go back to.
 
-**Going back to the first release after v0.3.0 or a later one** needs no
-restore, even after the migrations of the release you upgraded to ran. Go
-back to the previous release of the code and rebuild. Its
+**Going back one release, to the first release after v0.3.0 or a later
+one,** needs no restore, even after the migrations of the release you
+upgraded to ran. Go back to the previous release of the code and rebuild. Its
 `inventario-migrate` service finds the newer migrations, all newer than its
 own, logs a warning, applies nothing and succeeds, and the stack starts on the
 newer schema. This relies on the expand-contract rule: each release's
@@ -339,7 +339,7 @@ schema and the revision row by hand, or restore the backup you took before the
 upgrade (step 1 above).
 
 The rule has limits that `migrate up` cannot check, and each of them needs the
-restore of the backup taken before the upgrade:
+restore of the backup taken before the first upgrade you are reversing:
 
 - It covers one release back. Going back two releases or more is accepted with
   the same warning, since `migrate up` cannot tell one release from two, but
@@ -352,17 +352,18 @@ restore of the backup taken before the upgrade:
 - Rows the newer release wrote can hold values the previous release does not
   know, such as a new status. The Operators notes say so for those too.
 
-**Going back to v0.3.0 or earlier** depends on whether a migration of the
-release you upgraded to ran, fully or in part, because those releases refuse
-a database that records a migration they have no file for. An upgrade refused
-before any migration ran leaves the schema as it was, and so does a migration
-whose transaction rolled back.
+**Going back to v0.3.0 or earlier** depends on whether a migration added
+after the release you go back to ran, fully or in part, in the release you
+upgraded to or in any release between. Those releases refuse a database that
+records a migration they have no file for. An upgrade refused before any
+migration ran leaves the schema as it was, and so does a migration whose
+transaction rolled back.
 
-List the migrations the new release added. The number a file name starts
-with is its version:
+List the migrations added after the release you go back to, up to the
+release you run now. The number a file name starts with is its version:
 
 ```bash
-git diff --name-only --diff-filter=A <previous-tag> <new-tag> -- go/schema/migrations/_sqldata/
+git diff --name-only --diff-filter=A <target-tag> <current-tag> -- go/schema/migrations/_sqldata/
 ```
 
 Then look for those versions in the database:
@@ -371,16 +372,17 @@ Then look for those versions in the database:
 docker-compose exec postgres psql -U inventario inventario -c "SELECT version, description, state FROM schema_migrations WHERE version IN (<new-versions>);"
 ```
 
-- If there is no row, go back to the previous release of the code and
-  rebuild. Do not restore the backup: that would discard everything written
-  since you took it.
+- If there is no row, go back to that release of the code and rebuild. Do
+  not restore the backup: that would discard everything written since you
+  took it.
 - If there is a row, in any state, a migration ran: `applied` fully, any
-  other state in part. Restore the backup you took before the upgrade (step
-  1 above), then go back to the previous release. Going back without the
-  restore does not work: that release refuses a database that records a
-  migration it has no file for (`migration ... is recorded as applied and this
-  directory has no file for it`), so its `inventario-migrate` service fails
-  after its retries and the stack does not start.
+  other state in part. Restore the backup you took before the first upgrade
+  you are reversing (step 1 above), then go back to that release. Going back
+  without the restore does not work: that release refuses a database that
+  records a migration it has no file for (`migration ... is recorded as
+  applied and this directory has no file for it`), so its
+  `inventario-migrate` service fails after its retries and the stack does not
+  start.
 
 A down migration that drops a column or a table drops the data in it. To run
 down migrations on a development database, for example to test the

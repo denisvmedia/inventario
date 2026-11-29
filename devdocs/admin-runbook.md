@@ -246,9 +246,9 @@ features follows the procedure every release does:
   the next release migrated, and the previous release starts on the newer
   schema. That covers one release back, and not a release whose
   `### Operators` notes say going back needs the restore. Going back two
-  releases or more, from such a release, or to v0.3.0 or earlier, after a
-  migration of the bad release ran, needs the backup taken before the
-  upgrade restored first.
+  releases or more, from such a release, or to v0.3.0 or earlier, once a
+  migration added after the release you go back to ran, needs the backup
+  taken before the first upgrade you are reversing restored first.
   `PRODUCTION.md` Appendix D has the steps and shows how to tell whether a
   migration ran.
 - **A migration that stopped partway.** The migrator records it as dirty

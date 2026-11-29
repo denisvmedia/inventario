@@ -952,8 +952,11 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   installed, that no two tenants share a domain, and that no file still keeps its
   attachment in the columns of `files` that v0.3.0 moves it out of. Each failure names
   what to fix. It refuses what the real run refuses too: a migration left dirty, a gap
-  in the applied migrations, and an applied migration whose file changed or that the
-  image has no file for. It writes nothing and logs the statements it would run.
+  in the applied migrations, an applied migration whose file changed, and one the image
+  has no file for that is older than the image's newest migration. Applied migrations
+  the image has no file for that are all newer than its own, what a newer release
+  leaves, it accepts with a warning, as the real run does (Appendix D). It writes
+  nothing and logs the statements it would run.
 
 - [ ] The setup hook re-runs migrations idempotently. ⚠️ **Migrations must be
   backward-compatible** (expand-contract): during the rolling update, old-image pods
@@ -1132,8 +1135,9 @@ every minute until it is replaced; that is expected.
 
 ## Appendix D — Rollback
 
-What going back to the previous release needs depends on two things: which release you go
-back to, and whether a migration of the bad release ran, fully or in part.
+What going back needs depends on which release you go back to, how many releases back it
+is, and whether a migration added after it ran, fully or in part. "The first upgrade you
+are reversing" below is the upgrade from the release you go back to onto the next one.
 
 From the first release after v0.3.0 on, `inventario db migrate up` accepts a database a
 newer release migrated. When every migration of its own is applied, and every migration
@@ -1149,7 +1153,7 @@ The rule has limits, and `migrate up` checks none of them:
 - It covers the previous release only. `migrate up` accepts a database two or more
   releases ahead just the same, since it cannot tell one release back from two, but no
   rule keeps the older code working against that schema. Going back two releases or more
-  needs the restore of the backup taken before the first of those upgrades.
+  needs the restore of the backup taken before the first upgrade you are reversing.
 - A release can break the rule when keeping the previous release working costs too much.
   Its migrations then do something the previous release cannot run against: drop or
   rename a column or table the previous release still reads or writes, add a `NOT NULL`
@@ -1172,11 +1176,13 @@ is recorded as applied and this directory has no file for it`.
 A migration that ran leaves its row in `schema_migrations`. An upgrade refused before any
 migration ran (by a preflight check, such as the legacy file link check or a missing
 extension) leaves none, and neither does a migration whose transaction rolled back. To
-tell whether a migration of the bad release ran, list the migrations it added. The number
-a file name starts with is its version:
+tell whether a migration added after the release you go back to ran, list the migrations
+added between that release (`<TARGET_TAG>`) and the one you upgraded to last
+(`<CURRENT_TAG>`). Across several releases this covers each of them, not only the bad
+one. The number a file name starts with is its version:
 
 ```bash
-git diff --name-only --diff-filter=A <PREVIOUS_TAG> <BAD_TAG> -- go/schema/migrations/_sqldata/
+git diff --name-only --diff-filter=A <TARGET_TAG> <CURRENT_TAG> -- go/schema/migrations/_sqldata/
 ```
 
 Then look for those versions in the database, with the migration DSN:
@@ -1201,19 +1207,22 @@ have already tried to go back to v0.3.0 or earlier, its refusal names such a mig
   restore the backup taken before the upgrade.
 - [ ] ⚠️ **Going back two releases or more, or from a release whose Operators notes say
   going back needs the restore, once a migration of a release you leave ran.** Restore
-  the Postgres backup taken before the first of those upgrades, then deploy the release.
+  the Postgres backup taken before the first upgrade you are reversing, then deploy the
+  release.
   `inventario db migrate up` does not stop you: it accepts the database with the same
   warning.
-- [ ] **Going back to v0.3.0 or earlier, and no migration of the bad release ran** (no
-  row, or the release added none). Go back without a restore, as above.
-- [ ] ⚠️ **Going back to v0.3.0 or earlier after a migration of the bad release ran,
-  fully or in part.** Restore the Postgres backup taken before the upgrade, then deploy
-  the previous release. Going back without the restore does not work: the previous
-  release's `inventario db migrate up` refuses the database. A re-pinned `helm upgrade`
-  fails in the setup Job, and with `migrateInInitContainer=true` or in ArgoCD mode the
-  previous pods never become Ready. A plain `helm rollback` in Job mode runs no setup Job,
-  so it does start the previous pods, but every later `helm upgrade` that keeps the
-  previous image fails in the setup Job.
+- [ ] **Going back to v0.3.0 or earlier, and no migration added after it ran** (no row,
+  or the releases since added none). Go back without a restore, as above.
+- [ ] ⚠️ **Going back to v0.3.0 or earlier after a migration added after it ran, fully
+  or in part, in the bad release or in any release between.** Restore the Postgres
+  backup taken before the first upgrade you are reversing, then deploy the release you
+  go back to. An upgrade that ran no migration needs no undoing, so the backup taken
+  before the first upgrade that ran one of those migrations is enough. Going back
+  without the restore does not work: that release's `inventario db migrate up` refuses
+  the database. A re-pinned `helm upgrade` fails in the setup Job, and with
+  `migrateInInitContainer=true` or in ArgoCD mode its pods never become Ready. A plain
+  `helm rollback` in Job mode runs no setup Job, so it does start its pods, but every
+  later `helm upgrade` that keeps its image fails in the setup Job.
 - [ ] The schema is never rolled back in production. The embedded migrator does not
   downgrade, `inventario db migrate` has no `down` command, a down migration that drops
   a column drops the data in it, and the down migrations of a release ship only in that
