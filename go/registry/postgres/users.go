@@ -227,7 +227,7 @@ func (r *UserRegistry) GetByEmail(ctx context.Context, tenantID, email string) (
 	// Use Do to execute custom query logic
 	var user models.User
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE tenant_id = $1 AND email = $2`, r.tableNames.Users())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE tenant_id = $1 AND email = $2`, store.Columns[models.User](), r.tableNames.Users())
 		err := tx.GetContext(ctx, &user, query, tenantID, email)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -354,7 +354,7 @@ func adminUserListQueries(tables store.TableNames, tenantID string, opts registr
 		From(string(tables.GroupMemberships())+" AS m").
 		Where("m.member_user_id = u.id", "m.tenant_id = u.tenant_id")
 	pageSB = newSelect()
-	pageSB.Select("u.*", pageSB.BuilderAs(membershipCount, "_group_membership_count")).From(from)
+	pageSB.Select(store.AliasedColumns[models.User]("u"), pageSB.BuilderAs(membershipCount, "_group_membership_count")).From(from)
 	addWhere(pageSB, where)
 	primary := pageSB.OrderByAsc
 	if opts.SortDesc {

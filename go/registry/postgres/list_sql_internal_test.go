@@ -299,7 +299,7 @@ func TestAdminTenantListSQL(t *testing.T) {
 	pattern := "%widget%"
 	c.Check(count, qt.Equals, "SELECT COUNT(*) FROM tenants AS t WHERE (t.name ILIKE $1 OR t.slug ILIKE $2 OR t.domain ILIKE $3)")
 	c.Check(countArgs, qt.DeepEquals, []any{pattern, pattern, pattern})
-	c.Check(page, qt.Equals, "SELECT t.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.Tenant]("t")+", "+
 		"(SELECT COUNT(*) FROM users AS u WHERE u.tenant_id = t.id) AS _user_count, "+
 		"(SELECT COUNT(*) FROM location_groups AS g WHERE g.tenant_id = t.id) AS _group_count "+
 		"FROM tenants AS t WHERE (t.name ILIKE $1 OR t.slug ILIKE $2 OR t.domain ILIKE $3) "+
@@ -314,7 +314,7 @@ func TestAdminTenantListSQLDefaults(t *testing.T) {
 	_, pageSB := adminTenantListQueries(store.DefaultTableNames, registry.AdminTenantListOptions{SortField: "password"})
 	page, args := pageSB.Build()
 
-	c.Check(page, qt.Equals, "SELECT t.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.Tenant]("t")+", "+
 		"(SELECT COUNT(*) FROM users AS u WHERE u.tenant_id = t.id) AS _user_count, "+
 		"(SELECT COUNT(*) FROM location_groups AS g WHERE g.tenant_id = t.id) AS _group_count "+
 		"FROM tenants AS t ORDER BY t.name ASC, t.id ASC LIMIT $1 OFFSET $2")
@@ -336,7 +336,7 @@ func TestAdminUserListSQL(t *testing.T) {
 	const where = "WHERE u.tenant_id = $1 AND (u.email ILIKE $2 OR u.name ILIKE $3) AND u.is_active = $4"
 	c.Check(count, qt.Equals, "SELECT COUNT(*) FROM users AS u "+where)
 	c.Check(countArgs, qt.DeepEquals, []any{"tenant-1", "%ann%", "%ann%", true})
-	c.Check(page, qt.Equals, "SELECT u.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.User]("u")+", "+
 		"(SELECT COUNT(*) FROM group_memberships AS m WHERE m.member_user_id = u.id AND m.tenant_id = u.tenant_id) AS _group_membership_count "+
 		"FROM users AS u "+where+" ORDER BY u.name ASC, u.id ASC LIMIT $5 OFFSET $6")
 	c.Check(pageArgs, qt.DeepEquals, []any{"tenant-1", "%ann%", "%ann%", true, 50, 0})
@@ -369,7 +369,7 @@ func TestAdminGroupListSQL(t *testing.T) {
 	const where = "WHERE (g.name ILIKE $1 OR g.slug ILIKE $2) AND g.tenant_id = $3 AND g.status = $4"
 	c.Check(count, qt.Equals, "SELECT COUNT(*) FROM location_groups AS g "+where)
 	c.Check(countArgs, qt.DeepEquals, []any{"%garage%", "%garage%", "tenant-1", "active"})
-	c.Check(page, qt.Equals, "SELECT g.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.LocationGroup]("g")+", "+
 		"(SELECT COUNT(*) FROM group_memberships AS m WHERE m.group_id = g.id) AS _member_count, "+
 		"t.id AS _tenant_id, t.name AS _tenant_name, t.slug AS _tenant_slug "+
 		"FROM location_groups AS g LEFT JOIN tenants AS t ON t.id = g.tenant_id "+

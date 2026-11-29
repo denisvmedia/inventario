@@ -284,7 +284,7 @@ func (r *GroupInviteRegistry) ListUsedByGroup(ctx context.Context, groupID strin
 
 	var invites []*models.GroupInvite
 	tableName := r.tableNames.GroupInvites()
-	query := fmt.Sprintf("SELECT * FROM %s WHERE group_id = $1 AND used_by IS NOT NULL", tableName)
+	query := fmt.Sprintf("SELECT %s FROM %s WHERE group_id = $1 AND used_by IS NOT NULL", store.Columns[models.GroupInvite](), tableName)
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		rows, execErr := tx.QueryxContext(ctx, query, groupID)
 		if execErr != nil {

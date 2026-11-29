@@ -200,7 +200,7 @@ func (r *BackofficeRefreshTokenRegistry) GetByHash(ctx context.Context, tokenHas
 	var token models.BackofficeRefreshToken
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE token_hash = $1`, r.tableNames.BackofficeRefreshTokens())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE token_hash = $1`, store.Columns[models.BackofficeRefreshToken](), r.tableNames.BackofficeRefreshTokens())
 		err := tx.GetContext(ctx, &token, query, tokenHash)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -276,8 +276,9 @@ func (r *BackofficeRefreshTokenRegistry) ListActiveByBackofficeUserID(ctx contex
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE backoffice_user_id = $1 AND revoked_at IS NULL AND expires_at > $2 `+
+			`SELECT %s FROM %s WHERE backoffice_user_id = $1 AND revoked_at IS NULL AND expires_at > $2 `+
 				`ORDER BY last_used_at DESC NULLS LAST, created_at DESC`,
+			store.Columns[models.BackofficeRefreshToken](),
 			r.tableNames.BackofficeRefreshTokens(),
 		)
 		return tx.SelectContext(ctx, &tokens, query, backofficeUserID, time.Now())

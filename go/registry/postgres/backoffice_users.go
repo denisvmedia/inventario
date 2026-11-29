@@ -169,7 +169,8 @@ func (r *BackofficeUserRegistry) List(ctx context.Context) ([]*models.Backoffice
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s ORDER BY created_at, id`,
+			`SELECT %s FROM %s ORDER BY created_at, id`,
+			store.Columns[models.BackofficeUser](),
 			r.tableNames.BackofficeUsers(),
 		)
 		return tx.SelectContext(ctx, &users, query)

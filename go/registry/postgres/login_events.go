@@ -144,7 +144,8 @@ func (r *LoginEventRegistry) ListByUser(ctx context.Context, tenantID, userID st
 		// can't accidentally surface cross-tenant rows even if
 		// userID happens to match.
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE tenant_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT $3`,
+			`SELECT %s FROM %s WHERE tenant_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT $3`,
+			store.Columns[models.LoginEvent](),
 			r.tableNames.LoginEvents(),
 		)
 		return tx.SelectContext(ctx, &events, query, tenantID, userID, limit)
