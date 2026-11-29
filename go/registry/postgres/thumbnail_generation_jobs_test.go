@@ -283,8 +283,21 @@ func TestThumbnailGenerationService_Postgres_RunningJobReadsProcessing(t *testin
 	})
 	c.Cleanup(svc.Stop)
 
+	// A test that stops early still lets the run finish before the database
+	// goes away.
 	done := make(chan error, 1)
-	go func() { done <- svc.ProcessThumbnailGeneration(context.Background(), job.ID) }()
+	runExited := make(chan struct{})
+	go func() {
+		defer close(runExited)
+		done <- svc.ProcessThumbnailGeneration(context.Background(), job.ID)
+	}()
+	c.Cleanup(func() {
+		resume()
+		select {
+		case <-runExited:
+		case <-time.After(30 * time.Second):
+		}
+	})
 	select {
 	case <-files.paused:
 	case err := <-done:
