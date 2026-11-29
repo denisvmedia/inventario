@@ -63,16 +63,20 @@ in [the v0.4.0 release notes](.github/release-notes/v0.4.0.md).
   that is older than its newest migration. The dry run now makes the same
   checks and logs the statements it would run
   ([#3121](https://github.com/denisvmedia/inventario/issues/3121)).
-- Tenants and accounts created on PostgreSQL now record when they were
-  created, and a change to one records when it was last changed. Both
-  timestamps were stored as year 1, so `inventario tenants get`, `list` and
-  `delete` and `inventario users get`, `list` and `delete` printed
-  `0001-01-01 00:00:00`, and the back office, Settings and the profile page
-  showed no creation date. Nothing backfills the rows created before this
-  release: they keep `created_at` `0001-01-01 00:00:00`, and the same
-  `updated_at` until the row next changes. For such a row the commands print
-  `<unknown>` as the creation time, and `delete` leaves the line out
-  ([#3102](https://github.com/denisvmedia/inventario/issues/3102)).
+- Tenants, accounts, groups, invitations and tags created on PostgreSQL now
+  record when they were created, and a change to one records when it was last
+  changed. These timestamps were stored as year 1, so `inventario tenants
+  get`, `list` and `delete` and `inventario users get`, `list` and `delete`
+  printed `0001-01-01 00:00:00`, and the back office, Settings, the profile
+  page and the members page showed no creation date. A file restored from a
+  backup that has no creation time gets the time of the restore, and an
+  invitation archived when its group is purged records when it was archived.
+  Nothing backfills the rows created before this release: they keep
+  `created_at` `0001-01-01 00:00:00`, and the same `updated_at` until the row
+  next changes. For a tenant or user without a creation time the commands
+  print `<unknown>`, and `delete` leaves the line out
+  ([#3102](https://github.com/denisvmedia/inventario/issues/3102),
+  [#3120](https://github.com/denisvmedia/inventario/issues/3120)).
 - A thumbnail job that a stopped or crashed process left in progress no
   longer blocks the file's thumbnails for good. The thumbnail worker's cleanup
   (`--thumbnail-cleanup-interval`, 5 minutes by default) puts such a job back
