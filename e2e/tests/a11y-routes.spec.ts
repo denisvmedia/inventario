@@ -119,6 +119,8 @@ interface World {
   exportId: string;
   intakeId: string;
   inviteToken: string;
+  /** A saved view of the tenant admin; its row menu has a destructive item. */
+  savedViewName: string;
 }
 
 interface OperatorWorld {
@@ -146,10 +148,10 @@ type Undo = () => Promise<unknown>;
 
 /**
  * Finds the ids in the seeded default group of the tenant admin, and creates
- * the two things the seed does not have: a batch intake session (scanned by
- * the mock AI provider) and a pending invite. Each thing it creates adds its
- * deletion to `undo` at once, so a setup that fails halfway still leaves
- * nothing behind.
+ * the three things the seed does not have: a batch intake session (scanned by
+ * the mock AI provider), a pending invite and a saved view. Each thing it
+ * creates adds its deletion to `undo` at once, so a setup that fails halfway
+ * still leaves nothing behind.
  */
 async function discoverWorld(api: APIRequestContext, undo: Undo[]): Promise<World> {
   const me = await json<{ id: string; default_group_id: string }>(api, '/api/v1/auth/me');
@@ -236,6 +238,23 @@ async function discoverWorld(api: APIRequestContext, undo: Undo[]): Promise<Worl
   const inviteBody = (await invite.json()) as { data: { id: string; attributes: { token: string } } };
   undo.push(() => api.delete(`/api/v1/groups/${group.id}/invites/${inviteBody.data.id}`));
 
+  // Each worker makes its own view, so the name tells the rows apart. The
+  // query is the dashboard's "Lent out" suggestion: an owned view with any
+  // other query would hide the suggestions card from the dashboard scan.
+  const savedViewName = `a11y view ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const view = await api.post(`${base}/saved-views`, {
+    headers: { 'Content-Type': 'application/vnd.api+json' },
+    data: {
+      data: {
+        type: 'saved_views',
+        attributes: { name: savedViewName, query: 'include_inactive=false&sort=name&lent_out=true' },
+      },
+    },
+  });
+  expect(view.status(), `saved view → ${await view.text()}`).toBe(201);
+  const viewId = ((await view.json()) as { data: { id: string } }).data.id;
+  undo.push(() => api.delete(`${base}/saved-views/${viewId}`));
+
   return {
     slug,
     groupId: group.id,
@@ -247,6 +266,7 @@ async function discoverWorld(api: APIRequestContext, undo: Undo[]): Promise<Worl
     exportId: exportsList.data[0].id,
     intakeId,
     inviteToken: inviteBody.data.attributes.token,
+    savedViewName,
   };
 }
 
@@ -364,7 +384,14 @@ interface RouteCase {
   /** Visible once the page shows its data. */
   ready: (page: Page) => Locator;
   /** Steps after the page is ready, such as opening an overlay. */
-  then?: (page: Page) => Promise<void>;
+  then?: (page: Page, ids: Ids) => Promise<void>;
+  /**
+   * Scopes the scan to these selectors. An open menu marks the rest of the
+   * page aria-hidden, so a case that opens one scans inside the menu. axe
+   * fails when the selectors match nothing, so a selector can also hold the
+   * state under test.
+   */
+  include?: string[];
   /**
    * Axe rules turned off on this route, each with the open issues that keep
    * it off. A rule is never turned off without an issue, and never for every
@@ -558,6 +585,26 @@ const ROUTES: RouteCase[] = [
   },
   { route: '/g/:groupSlug/tags', plane: 'tenant', url: inGroup('/tags'), ready: testId('page-tags') },
   { route: '/g/:groupSlug/views', plane: 'tenant', url: inGroup('/views'), ready: testId('page-saved-views') },
+  // A focused destructive menu item draws red text on a red tint (#3132).
+  // The menu opens from the keyboard, so the pointer cannot move the focus.
+  // Radix marks the focused item data-highlighted; the scan covers only that
+  // item, so both themes fail if the focus has moved.
+  {
+    route: '/g/:groupSlug/views',
+    variant: 'focused destructive menu item',
+    plane: 'tenant',
+    url: inGroup('/views'),
+    ready: testId('page-saved-views'),
+    then: async (page, ids) => {
+      const row = page.getByTestId('saved-view-row').filter({ hasText: ids.savedViewName });
+      await row.getByTestId('saved-view-actions').focus();
+      await page.keyboard.press('Enter');
+      const item = page.getByRole('menu').getByTestId('saved-view-delete');
+      await item.focus();
+      await expect(item).toBeFocused();
+    },
+    include: ['[role="menu"][data-state="open"] [data-highlighted][data-variant="destructive"]'],
+  },
   { route: '/g/:groupSlug/sellers', plane: 'tenant', url: inGroup('/sellers'), ready: testId('page-sellers') },
   {
     route: '/g/:groupSlug/item-types',
@@ -819,12 +866,16 @@ test.describe('Accessibility of every route', () => {
               description: `https://github.com/denisvmedia/inventario/issues/${issue}`,
             });
           }
-          const axe: AxeAuditOptions = { disableRules: Object.keys(disabled), soft: true };
+          const axe: AxeAuditOptions = {
+            disableRules: Object.keys(disabled),
+            include: route.include,
+            soft: true,
+          };
 
           await page.emulateMedia({ colorScheme: 'light' });
           await page.goto(route.url(ids));
           await expect(route.ready(page)).toBeVisible({ timeout: 15_000 });
-          await route.then?.(page);
+          await route.then?.(page, ids);
           // Loading placeholders stand in for data until it arrives: the
           // Skeleton primitive, and regions that mark themselves busy.
           await expect(
