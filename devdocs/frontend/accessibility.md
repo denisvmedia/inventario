@@ -137,8 +137,8 @@ Hard rules:
   `DropdownMenuItem` highlights on `bg-accent`, and `text-destructive` on
   the accent is 3.65:1 in light mode and 1.14:1 in dark mode. The variant
   highlights on `bg-destructive/10` and colors the icon too. Select,
-  command, checkbox and radio items have no such variant, so they are
-  never red.
+  command, checkbox and radio items and sub-triggers have no such
+  variant, so they are never red.
 - **Don't fade active text.** `text-muted-foreground/80` falls under
   4.5:1 on the page; text that has to be read takes the full token.
   `primary-foreground` on `primary` keeps at least 70% opacity, since 60%

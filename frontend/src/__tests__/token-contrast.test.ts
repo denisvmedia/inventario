@@ -273,7 +273,9 @@ describe("chart colors as text", () => {
 // that the focused destructive menu item case above measures. Red text or a
 // red icon on the accent fails, so a red item takes that variant. The other
 // items (checkbox, radio, sub-trigger, select and command items) have no
-// such variant and are never red.
+// such variant and are never red. The scan reads the string literals inside
+// each item element; a class held in a constant or imported from another
+// file is not seen.
 describe("red menu items", () => {
   const ITEMS = new Set([
     "DropdownMenuItem",
@@ -285,13 +287,22 @@ describe("red menu items", () => {
   ])
 
   // A class whose utility, after any `hover:`-style variants and the `!`
-  // modifier, is text-destructive.
+  // modifier (leading or trailing), is text-destructive, with or without an
+  // opacity.
   const isRed = (classes: string) =>
     classes
       .split(/\s+/)
       .some((c) =>
-        /^text-destructive(\/\d+)?$/.test(c.replace(/^!|!$/g, "").split(":").pop() ?? "")
+        /^text-destructive(\/(\d+|\[[^\]]+\]|\([^)]+\)))?$/.test(
+          (c.split(":").pop() ?? "").replace(/^!|!$/g, "")
+        )
       )
+
+  // variant="destructive" or variant={"destructive"}.
+  const isDestructive = (init: ts.JsxAttributeValue | undefined) => {
+    const value = init && ts.isJsxExpression(init) ? init.expression : init
+    return value !== undefined && ts.isStringLiteralLike(value) && value.text === "destructive"
+  }
 
   // Any string in the element (its className, a cn() argument, a child's
   // class) that holds a red class.
@@ -317,9 +328,7 @@ describe("red menu items", () => {
           (p) =>
             ts.isJsxAttribute(p) &&
             p.name.getText(source) === "variant" &&
-            p.initializer !== undefined &&
-            ts.isStringLiteral(p.initializer) &&
-            p.initializer.text === "destructive"
+            isDestructive(p.initializer)
         )
         if (!destructive && hasRed(node)) {
           const line = source.getLineAndCharacterOfPosition(tag.getStart(source)).line + 1
@@ -339,10 +348,13 @@ describe("red menu items", () => {
     ['<DropdownMenuItem variant={kind} className="text-destructive" />', true],
     ['<SelectItem value="x" className="text-destructive/80">X</SelectItem>', true],
     ['<CommandItem className="data-[selected=true]:text-destructive!" />', true],
+    ['<DropdownMenuItem className="hover:!text-destructive" />', true],
+    ['<DropdownMenuItem className="text-destructive/[0.8]" />', true],
     ['<DropdownMenuItem variant="destructive" className="text-destructive" />', false],
+    ['<DropdownMenuItem variant={"destructive"} className="text-destructive" />', false],
     ['<DropdownMenuItem className="text-destructive-foreground" />', false],
     ['<p className="text-destructive">Failed</p>', false],
-  ])("flags %s: %s", (jsx, red) => {
+  ])("%s is flagged: %s", (jsx, red) => {
     expect(redItems("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(red)
   })
 
