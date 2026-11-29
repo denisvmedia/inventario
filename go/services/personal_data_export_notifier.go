@@ -29,8 +29,8 @@ const AccountSettingsPath = "/settings?section=account"
 // next tick. Most tenants are active, so a lost email is the likelier harm.
 //
 // The Account settings link is on the link base of the user's tenant
-// (TenantLinks): the tenant's own domain when it has one, the public URL
-// otherwise.
+// (TenantLinks): the tenant's own domain when it has one, its slug host under
+// the tenant base domain, the public URL otherwise.
 type PersonalDataExportNotifier struct {
 	email   EmailService
 	prefs   *notifications.Service

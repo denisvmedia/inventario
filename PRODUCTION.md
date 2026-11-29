@@ -496,17 +496,21 @@ weekly digest and the personal data export email.
   The server ignores the port when it resolves a subdomain, so the subdomains
   answer on the port `app.publicUrl` names. When `app.publicUrl` already serves
   the tenant it is used as it is: the default tenant keeps an `app.publicUrl` on
-  the base domain or on `www.<domain>`. A slug that gives no subdomain serving
-  the tenant keeps `app.publicUrl` and logs a warning: `www` on a tenant that is
-  not the default one, because `www.<domain>` serves the default tenant, and a
-  slug that is not a valid hostname label, such as one that starts or ends with
-  a hyphen.
+  the base domain or on `www.<domain>`. The catch-all tenant does not: an
+  `app.publicUrl` outside the base domain that reaches it only through the
+  catch-all still gives it links on its subdomain. A slug that gives no
+  subdomain serving the tenant keeps `app.publicUrl` and logs a warning: `www`
+  on a tenant that is not the default one, because `www.<domain>` serves the
+  default tenant, and a slug that is not a valid hostname label, such as one
+  that starts or ends with a hyphen.
 - Every other tenant gets its links on `app.publicUrl`.
 
 The link host comes from the tenant row, the base domain and `app.publicUrl`
 alone, never from the request, so a forged `Host` or `X-Forwarded-Host` cannot
 change it. With `app.publicUrl` empty no tenant domain or subdomain is used
-either. Clear a tenant's `domain`
+either. Links already sent keep the host they were built with, so after a slug
+change the open invites, password reset and sign-in links of that tenant still
+name the old subdomain. Clear a tenant's `domain`
 (`inventario tenants update <slug> --domain=`) before its DNS moves or lapses:
 sign-in, password reset and invite links carry tokens, and they keep going to
 that name for as long as the column holds it.

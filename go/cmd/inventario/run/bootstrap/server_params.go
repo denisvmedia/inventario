@@ -232,7 +232,7 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 	// the ready email through the same email service (#2177).
 	params.PersonalDataExports = export.NewPersonalDataExportService(factorySet, params.UploadLocation,
 		export.WithPersonalDataExportNotifier(services.NewPersonalDataExportNotifier(params.EmailService, factorySet.SettingsRegistryFactory, factorySet.TenantRegistry,
-			services.NewTenantLinks(params.PublicURL, configuredTenantBaseDomain(cfg), factorySet.TenantRegistry))))
+			newTenantLinks(cfg, factorySet.TenantRegistry))))
 
 	if err = wireCommodityScan(cfg, &params); err != nil {
 		slog.Error("Failed to wire commodity scan service", "error", err)

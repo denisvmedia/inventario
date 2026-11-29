@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"sync"
 
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
@@ -40,18 +41,18 @@ type GroupURLBuilder func(ctx context.Context, tenantID, groupSlug string) strin
 //     when it already serves the tenant: the default tenant on the base domain
 //     or on www, or the tenant's own slug host. A slug that makes no host
 //     serving the tenant (models.TenantSubdomainHost) falls back to the public
-//     URL, with a warning in the log.
+//     URL, with a warning in the log once per tenant.
 //   - The public URL, for every other tenant.
 //
 // The host comes only from stored data: the public URL and the tenant base
 // domain the operator configured, and the tenant row. tenants.domain is used
 // only when models.IsValidTenantDomain accepts it, which is the only shape
 // tenant resolution can match a request host against. Slug hosts follow
-// models.TenantSlugFromHost, the rule the request resolver applies, so a link
-// host resolves back to the tenant it was built for. Nothing here reads a
-// request, so neither the Host header nor a forwarding header can change a
-// link, and an email sent by a worker gets the same link as one sent while
-// serving a request.
+// models.TenantSlugFromHost, the rule the request resolver applies, so slug
+// resolution maps a link host back to the tenant it was built for. Nothing
+// here reads a request, so neither the Host header nor a forwarding header can
+// change a link, and an email sent by a worker gets the same link as one sent
+// while serving a request.
 //
 // Back-office links and the OAuth redirect URIs do not go through here: they
 // stay on the configured public address.
@@ -71,6 +72,9 @@ type TenantLinks struct {
 	// are off.
 	baseDomain string
 	tenants    registry.TenantRegistry
+	// slugWarned records the tenant ID and slug pairs whose slug gave no host,
+	// so the warning is logged once rather than for every link of every email.
+	slugWarned sync.Map
 }
 
 // defaultPorts are the ports a URL of each scheme leaves out.
@@ -128,8 +132,10 @@ func (l *TenantLinks) BaseFor(ctx context.Context, tenant *models.Tenant) string
 	if host, ok := models.TenantSubdomainHost(tenant, l.baseDomain); ok {
 		return l.scheme + "://" + host + l.slugHostPort
 	}
-	slog.WarnContext(ctx, "The tenant slug makes no host under the tenant base domain that serves the tenant; the email link uses the public URL",
-		"tenant_id", tenant.ID, "tenant_slug", tenant.Slug, "base_domain", l.baseDomain)
+	if _, warned := l.slugWarned.LoadOrStore(tenant.ID+"\x00"+tenant.Slug, struct{}{}); !warned {
+		slog.WarnContext(ctx, "The tenant slug makes no host under the tenant base domain that serves the tenant; its email links use the public URL",
+			"tenant_id", tenant.ID, "tenant_slug", tenant.Slug, "base_domain", l.baseDomain)
+	}
 	return l.publicURL
 }
 

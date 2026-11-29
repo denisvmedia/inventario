@@ -51,9 +51,10 @@ type PasswordResetParams struct {
 	AuditService          services.AuditLogger
 	RateLimiter           services.AuthRateLimiter
 	PublicBaseURL         string
-	// TenantRegistry reads the domain of the user's tenant: a tenant with its
-	// own domain gets the reset link on that domain (services.TenantLinks).
-	// Nil puts every link on PublicBaseURL.
+	// TenantRegistry reads the user's tenant: a tenant with its own domain
+	// gets the reset link on that domain, and with TenantBaseDomain a tenant
+	// without one gets it on its slug host (services.TenantLinks). Nil puts
+	// every link on PublicBaseURL.
 	TenantRegistry registry.TenantRegistry
 	// TenantBaseDomain is the base domain the tenant resolver maps
 	// <slug>.<base> under, "" when it maps none. A tenant without its own

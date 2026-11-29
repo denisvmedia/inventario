@@ -268,8 +268,9 @@ func TestPersonalDataExportNotifier_SendsWhenTheTenantCannotBeRead(t *testing.T)
 	c := qt.New(t)
 	env := newItemReminderEnv(c)
 	email := &recordingExportReadyEmail{}
+	tenants := tenantUnreadable{TenantRegistry: env.fs.TenantRegistry}
 	notifier := services.NewPersonalDataExportNotifier(email, env.fs.SettingsRegistryFactory,
-		tenantUnreadable{TenantRegistry: env.fs.TenantRegistry}, services.NewTenantLinks("https://inv.example", "", env.fs.TenantRegistry))
+		tenants, services.NewTenantLinks("https://inv.example", "", tenants))
 	export := &models.PersonalDataExport{ExpiresAt: time.Now().Add(time.Hour)}
 
 	c.Assert(notifier.PersonalDataExportReady(context.Background(), env.user, export), qt.IsNil)

@@ -1041,10 +1041,11 @@ func (api *groupsAPI) resendInvite(w http.ResponseWriter, r *http.Request) {
 // recipient will receive in the invitation email. When the operator
 // has configured `params.PublicURL`, the link goes on the link base of
 // the group's tenant (services.TenantLinks): that tenant's own domain
-// when it has one, the public URL otherwise — the same path
-// password-reset / verification emails take. The invite is accepted
-// only on a host that resolves the group's tenant, so a link to the
-// public URL would not work for a tenant served on its own domain. The
+// when it has one, its slug host under the tenant base domain, the public
+// URL otherwise — the same path password-reset / verification emails take.
+// The invite is accepted only on a host that resolves the group's tenant,
+// so a link to the public URL would not work for a tenant served on its
+// own domain or its slug host. The
 // request-derived fallback only kicks in when no PublicURL is set. It
 // takes the scheme and host ClientIPMiddleware resolved: r.TLS and
 // r.Host, or X-Forwarded-Proto and X-Forwarded-Host when the peer is a

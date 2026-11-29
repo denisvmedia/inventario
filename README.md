@@ -138,8 +138,8 @@ Complete CRUD (Create, Read, Update, Delete) operations for users and tenants:
 # Give a tenant its own domain. Point that name at the server and it resolves
 # this tenant; a lowercase hostname with no scheme and no port is required,
 # because it is matched against the request Host exactly. Links in the mail
-# sent for this tenant then point at this domain instead of --public-url. See
-# PRODUCTION.md, "Hostnames and tenants".
+# sent for this tenant then point at this domain. See PRODUCTION.md,
+# "Hostnames and tenants".
 ./inventario tenants update acme --domain=inventory.acme.com
 
 # Remove the tenant's domain

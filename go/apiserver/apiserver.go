@@ -289,7 +289,7 @@ type Params struct {
 	// (#2177). The run command passes the service the export worker builds
 	// them with; nil gets one without the ready email.
 	PersonalDataExports *export.PersonalDataExportService
-	PublicURL           string      // Public base URL used in transactional links; a tenant with its own domain gets its links there (services.TenantLinks)
+	PublicURL           string      // Public base URL used in transactional links; a tenant with its own domain, or with a slug host under the resolver's base domain, gets its links there (services.TenantLinks)
 	SupportEmail        string      // Destination for /api/v1/feedback submissions (issue #1387). Empty leaves the route mounted but it returns 503.
 	RedisPinger         RedisPinger // Optional Redis dependency check for /readyz
 

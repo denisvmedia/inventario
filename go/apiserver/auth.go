@@ -114,8 +114,9 @@ type AuthAPI struct {
 	// handlers live on AuthAPI so they can reuse the unexported session +
 	// MFA helpers (maybeIssueMFAChallenge, persistRefreshToken, …) directly.
 	magicLinkRegistry registry.MagicLinkTokenRegistry
-	// links gives the base of the /magic-link sign-in link: the deployment's
-	// public URL (Params.PublicURL), or the own domain of the user's tenant.
+	// links gives the base of the /magic-link sign-in link: the own domain of
+	// the user's tenant, its slug host under the tenant base domain, or the
+	// deployment's public URL (Params.PublicURL).
 	links *services.TenantLinks
 	// magicLinkLoginEnabled is the effective gate for the magic-link flow:
 	// true only when the feature flag is on AND the email provider is not
@@ -1029,8 +1030,9 @@ type AuthParams struct {
 
 	// MagicLinkRegistry stores passwordless sign-in tokens (the magic-link
 	// flow). PublicBaseURL builds the /magic-link link, on the own domain of
-	// the user's tenant when TenantRegistry says it has one
-	// (services.TenantLinks); MagicLinkLoginEnabled is the effective gate
+	// the user's tenant when TenantRegistry says it has one, or on its slug
+	// host under TenantBaseDomain (services.TenantLinks); MagicLinkLoginEnabled
+	// is the effective gate
 	// (feature flag AND non-stub email provider). When the gate is off the
 	// two magic-link routes return 404.
 	MagicLinkRegistry     registry.MagicLinkTokenRegistry

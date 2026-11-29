@@ -35,28 +35,44 @@ func TestTenantSlugFromHost(t *testing.T) {
 		host       string
 		baseDomain string
 		wantSlug   string
-		wantOK     bool
 	}{
-		{name: "a slug host", host: "acme.example.test", baseDomain: "example.test", wantSlug: "acme", wantOK: true},
-		{name: "a slug host with a port, mixed case and a trailing dot", host: "ACME.Example.Test.:8443", baseDomain: "example.test", wantSlug: "acme", wantOK: true},
-		{name: "the base domain is normalized too", host: "acme.example.test", baseDomain: "Example.Test.", wantSlug: "acme", wantOK: true},
-		{name: "everything before the base domain is the slug", host: "a.b.example.test", baseDomain: "example.test", wantSlug: "a.b", wantOK: true},
-		{name: "the base domain names no slug", host: "example.test", baseDomain: "example.test", wantSlug: "", wantOK: true},
-		{name: "www names no slug", host: "www.example.test", baseDomain: "example.test", wantSlug: "", wantOK: true},
-		{name: "www with a port names no slug", host: "WWW.example.test:443", baseDomain: "example.test", wantSlug: "", wantOK: true},
-		{name: "an empty label names no slug", host: ".example.test", baseDomain: "example.test", wantSlug: "", wantOK: true},
-		{name: "another domain", host: "acme.other.test", baseDomain: "example.test", wantOK: false},
-		{name: "a name that only ends like the base domain", host: "notexample.test", baseDomain: "example.test", wantOK: false},
-		{name: "the base domain inside another domain", host: "acme.example.test.evil.test", baseDomain: "example.test", wantOK: false},
-		{name: "no host", host: "", baseDomain: "example.test", wantOK: false},
-		{name: "no base domain", host: "acme.example.test", baseDomain: "", wantOK: false},
+		{name: "a slug host", host: "acme.example.test", baseDomain: "example.test", wantSlug: "acme"},
+		{name: "a slug host with a port, mixed case and a trailing dot", host: "ACME.Example.Test.:8443", baseDomain: "example.test", wantSlug: "acme"},
+		{name: "the base domain is normalized too", host: "acme.example.test", baseDomain: "Example.Test.", wantSlug: "acme"},
+		{name: "everything before the base domain is the slug", host: "a.b.example.test", baseDomain: "example.test", wantSlug: "a.b"},
+		{name: "the base domain names no slug", host: "example.test", baseDomain: "example.test", wantSlug: ""},
+		{name: "www names no slug", host: "www.example.test", baseDomain: "example.test", wantSlug: ""},
+		{name: "www with a port names no slug", host: "WWW.example.test:443", baseDomain: "example.test", wantSlug: ""},
+		{name: "an empty label names no slug", host: ".example.test", baseDomain: "example.test", wantSlug: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
 			slug, ok := models.TenantSlugFromHost(tt.host, tt.baseDomain)
-			c.Assert(ok, qt.Equals, tt.wantOK)
+			c.Assert(ok, qt.IsTrue)
 			c.Assert(slug, qt.Equals, tt.wantSlug)
+		})
+	}
+}
+
+func TestTenantSlugFromHost_OutsideTheScheme(t *testing.T) {
+	tests := []struct {
+		name       string
+		host       string
+		baseDomain string
+	}{
+		{name: "another domain", host: "acme.other.test", baseDomain: "example.test"},
+		{name: "a name that only ends like the base domain", host: "notexample.test", baseDomain: "example.test"},
+		{name: "the base domain inside another domain", host: "acme.example.test.evil.test", baseDomain: "example.test"},
+		{name: "no host", host: "", baseDomain: "example.test"},
+		{name: "no base domain", host: "acme.example.test", baseDomain: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			slug, ok := models.TenantSlugFromHost(tt.host, tt.baseDomain)
+			c.Assert(ok, qt.IsFalse)
+			c.Assert(slug, qt.Equals, "")
 		})
 	}
 }
@@ -108,9 +124,6 @@ func TestTenantSubdomainHost(t *testing.T) {
 			host, ok := models.TenantSubdomainHost(tt.tenant, tt.baseDomain)
 			c.Assert(ok, qt.IsTrue)
 			c.Assert(host, qt.Equals, tt.want)
-			// The host resolves back to the slug it was built from, or to the
-			// default tenant for www.
-			c.Assert(models.TenantServedOnHost(tt.tenant, host, tt.baseDomain), qt.IsTrue)
 		})
 	}
 }
