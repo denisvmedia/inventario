@@ -1103,23 +1103,39 @@ every minute until it is replaced; that is expected.
 
 ## Appendix D — Rollback
 
-Whether rolling the image back works depends on whether the bad release added a
-migration. This lists the migrations it added:
+Whether you can go back to the previous release without restoring the database depends
+on whether a migration of the bad release ran, fully or in part. A migration that ran
+leaves its row in `schema_migrations`. An upgrade refused before any migration ran (by a
+preflight check, such as the legacy file link check or a missing extension) leaves none,
+and neither does a migration whose transaction rolled back.
+
+List the migrations the bad release added. The number a file name starts with is its
+version:
 
 ```bash
 git diff --name-only --diff-filter=A <PREVIOUS_TAG> <BAD_TAG> -- go/schema/migrations/_sqldata/
 ```
 
-- [ ] **The bad release added no migration.** Roll the image back:
-  `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
+Then look for those versions in the database, with the migration DSN:
+
+```bash
+psql "$MIGRATOR_DSN" -c "SELECT version, description, state FROM schema_migrations WHERE version IN (<NEW_VERSIONS>)"
+```
+
+A row in any state means a migration ran: `applied` fully, any other state in part. If you
+have already tried to go back, the previous release's refusal names such a migration:
+`migration <version> is recorded as applied and this directory has no file for it`.
+
+- [ ] **No migration of the bad release ran** (no row, or the release added none). Go
+  back without a restore: `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
   (`helm history inventario -n <NAMESPACE>` to find it), or re-pin the previous image tag
-  and `helm upgrade`.
-- [ ] ⚠️ **The bad release added a migration.** Restore the Postgres backup taken before
-  the upgrade, then deploy the previous release. Rolling the image back without the
-  restore does not work: the previous release's `inventario db migrate up` refuses a
-  database that records a migration it has no file for (`migration ... is recorded as
-  applied and this directory has no file for it`). A re-pinned `helm upgrade` fails in
-  the setup Job, and with `migrateInInitContainer=true` or in ArgoCD mode the previous
+  and `helm upgrade`. Restoring the backup here would discard every write accepted since
+  it was taken.
+- [ ] ⚠️ **A migration of the bad release ran, fully or in part.** Restore the Postgres
+  backup taken before the upgrade, then deploy the previous release. Going back without
+  the restore does not work: the previous release's `inventario db migrate up` refuses a
+  database that records a migration it has no file for. A re-pinned `helm upgrade` fails
+  in the setup Job, and with `migrateInInitContainer=true` or in ArgoCD mode the previous
   pods never become Ready. A plain `helm rollback` in Job mode runs no setup Job, so it
   does start the previous pods, but every later `helm upgrade` that keeps the previous
   image fails in the setup Job.
@@ -1141,9 +1157,11 @@ git diff --name-only --diff-filter=A <PREVIOUS_TAG> <BAD_TAG> -- go/schema/migra
     --migrations-dir schema/migrations/_sqldata --target <version-to-keep>
   ```
 
-- [ ] The release that drops the legacy file link columns of `files` adds a migration, so
-  going back from it to v0.3.0 means restoring the backup taken before the upgrade, as
-  above.
+- [ ] Going back to v0.3.0 from the release that drops the legacy file link columns of
+  `files` follows the same rule. That release refuses to upgrade while files still keep
+  attachments in those columns (`files still have attachments in the legacy link
+  columns`). The refusal comes before any migration runs, so v0.3.0 needs no restore
+  then. Once the release's migrations have run, going back to v0.3.0 needs the restore.
 - [ ] ⚠️ Rolling the image back to v0.2.x after the upgrade has migrated is not
   supported: v0.2.x cannot read a table that gained a column, nor an item with an unknown
   price. Restore the Postgres backup taken before the upgrade instead.

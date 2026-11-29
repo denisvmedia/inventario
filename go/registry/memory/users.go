@@ -81,10 +81,10 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (*models.Us
 	stampCreated(&user.CreatedAt, &user.UpdatedAt)
 
 	r.lock.Lock()
-	r.items.Set(user.ID, &user)
+	r.items.Set(user.ID, new(user))
 	r.lock.Unlock()
 
-	return &user, nil
+	return new(user), nil
 }
 
 // Update replaces the users row, keeps its created_at and sets its updated_at

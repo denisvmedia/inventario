@@ -23,8 +23,10 @@
   ([#3113](https://github.com/denisvmedia/inventario/issues/3113)).
 - The rollback guidance in `QUICKSTART.md`, Appendix D of `PRODUCTION.md`
   and the Helm chart README said rolling the image back is safe or usually
-  enough. It is not when the bad release added a migration: the previous
-  release refuses a database that records a migration it has no file for, so
-  the compose `inventario-migrate` service, the Helm setup Job of a re-pinned
-  upgrade and the migrating init container all fail. The guides now say to
-  restore the backup taken before the upgrade in that case.
+  enough. It is not once a migration of the bad release has run, fully or in
+  part: the previous release refuses a database that records a migration it
+  has no file for, so the compose `inventario-migrate` service, the Helm
+  setup Job of a re-pinned upgrade and the migrating init container all
+  fail. The guides now show how to tell from `schema_migrations` whether a
+  migration ran, and say to restore the backup taken before the upgrade only
+  then. An upgrade refused before any migration ran needs no restore.
