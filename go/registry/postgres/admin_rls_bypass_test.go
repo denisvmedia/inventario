@@ -168,6 +168,22 @@ func TestAdminCrossTenantQueries_NonBypassAppRole(t *testing.T) {
 func newNonBypassAppFactory(c *qt.C, superuserDSN string) *registry.FactorySet {
 	c.Helper()
 
+	pool, err := pgxpool.New(c.Context(), nonBypassAppDSN(c, superuserDSN))
+	c.Assert(err, qt.IsNil)
+	c.Cleanup(pool.Close)
+
+	sqlDB := sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx")
+	c.Cleanup(func() { _ = sqlDB.Close() })
+
+	return postgres.NewFactorySet(sqlDB)
+}
+
+// nonBypassAppDSN creates or refreshes the login role newNonBypassAppFactory
+// describes and returns a DSN that connects as it to the database of
+// superuserDSN.
+func nonBypassAppDSN(c *qt.C, superuserDSN string) string {
+	c.Helper()
+
 	const (
 		appLoginRole = "inventario_app_test_login"
 		appLoginPass = "app_test_login_pw"
@@ -205,12 +221,5 @@ GRANT inventario_admin TO %[1]s;
 	c.Assert(err, qt.IsNil)
 	u.User = url.UserPassword(appLoginRole, appLoginPass)
 
-	pool, err := pgxpool.New(c.Context(), u.String())
-	c.Assert(err, qt.IsNil)
-	c.Cleanup(pool.Close)
-
-	sqlDB := sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx")
-	c.Cleanup(func() { _ = sqlDB.Close() })
-
-	return postgres.NewFactorySet(sqlDB)
+	return u.String()
 }
