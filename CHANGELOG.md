@@ -14,6 +14,128 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
+A summary of this release, with what to check before upgrading from v0.4.0,
+is in [the v0.4.1 release notes](.github/release-notes/v0.4.1.md).
+
+### Changed
+
+- **Download my data** leaves out a group that was deleted, also while the
+  server is still removing its contents: the copy no longer holds the group,
+  your notification choices in it or what you created there. The rest of the
+  app already treats such a group as gone
+  ([#3149](https://github.com/denisvmedia/inventario/issues/3149)).
+
+### Fixed
+
+- With `--tenant-base-domain` set, the links in the mail sent for a tenant
+  without its own domain point at the tenant's subdomain,
+  `<slug>.<base domain>`, with the scheme and the port of `--public-url`.
+  Before, they pointed at `--public-url`, which serves the default tenant
+  there, so a sign-in link or an invite was refused, and after a verification
+  or a password reset the sign-in page belonged to the wrong tenant. The
+  subdomain follows the rule the server resolves a request host with, and it
+  comes from the tenant's slug, never from the request. The default tenant
+  keeps a `--public-url` that names the base domain or `www`, and a slug that
+  makes no host serving the tenant, such as `www` on another tenant, keeps
+  `--public-url` and logs a warning
+  ([#3124](https://github.com/denisvmedia/inventario/issues/3124)).
+- In dark mode, a highlighted destructive menu item, such as Delete in a saved
+  view's menu, reaches the 4.5:1 text contrast of WCAG AA. Its red tint is now
+  10%, as in light mode; on the 20% tint it had in dark mode, the red label
+  reached 4.3:1
+  ([#3132](https://github.com/denisvmedia/inventario/issues/3132)).
+- A thumbnail job whose run takes longer than
+  `--detached-thumbnail-job-timeout` (2 minutes by default) now records the
+  failed attempt and frees its concurrency slot. Before, the job stayed in
+  progress, and once the cleanup put it back in the queue, the slot its run
+  never freed kept it from running again for up to an hour. On PostgreSQL that
+  slot held up the thumbnails of every other file too. A file whose thumbnails
+  always took too long was tried again about once an hour, forever, and never
+  showed as failed; now its job fails after three attempts and is listed with
+  the failed jobs. The cleanup that puts a job left in progress back in the
+  queue also frees the job's slot and counts the interrupted run as a failed
+  attempt, so a job that keeps stopping its process fails after three attempts
+  as well. A slot left behind by a run that ended any other way is removed once
+  it is twice `--detached-thumbnail-job-timeout` old (4 minutes by default)
+  instead of after an hour
+  ([#3134](https://github.com/denisvmedia/inventario/issues/3134)).
+- The red Sign out, Remove, Revoke and Delete menu items reach the 4.5:1 text
+  contrast of WCAG AA when highlighted. They drew their red label on the amber
+  highlight of the other menu items, at 3.65:1 in light mode and 1.14:1 in
+  dark mode; they now take the red tint of the other destructive menu items,
+  and their icons turn red too
+  ([#3141](https://github.com/denisvmedia/inventario/issues/3141)).
+- **Download my data** no longer fails when a group you belonged to is deleted
+  while your copy is being prepared. A deleted group stays until the server's
+  next cleanup, every 5 minutes by default; a copy prepared while that cleanup
+  removed the group or its files could show as **Failed**, and the daily limit
+  kept you from requesting another until the next day
+  ([#3149](https://github.com/denisvmedia/inventario/issues/3149)).
+
+### Operators
+
+- `inventario db migrate up` exits with status 4 when the database's
+  migration history does not match the release's migrations: the database
+  records newer migrations but lacks one of the release's, an applied
+  migration's file changed, an applied migration older than the release's
+  newest has no file in it, or a pending migration is older than the newest
+  applied one. These exited with status 1 before, so the compose
+  `inventario-migrate` service, the Helm setup Job and the `migrate` init
+  container retried them for about five minutes, although a retry gets the
+  same answer. They now stop at once, as they do on status 3 for a migration
+  left dirty. The `k8s/` manifests and the example compose stack, which
+  retried every failure 15 times, now stop on status 3 and 4 too. Status 1
+  still means a failure a retry can clear, such as an unreachable database
+  ([#3127](https://github.com/denisvmedia/inventario/issues/3127)).
+- A migration whose transaction fails on a conflict with another session (a
+  deadlock, a serialization failure, or a lock held past the migration's
+  `lock_timeout`) no longer leaves the database recorded as dirty. Its
+  transaction rolls back, and `inventario db migrate up` removes the
+  migration's row from `schema_migrations`, logs a warning that says so, and
+  exits with status 1, so the retry of the compose `inventario-migrate`
+  service, the Helm setup Job and the `migrate` init container runs the
+  migration again. Before, the row stayed in state `failed`, the retry
+  stopped with status 3, and an operator had to clear the row by hand. Every
+  other failure still stops for an operator as before: an error in the data
+  or the SQL, or a statement that reaches the migration's `statement_timeout`,
+  keeps its row, and the retry exits with status 3. So does any failure of a
+  migration that runs without a transaction. The chart README, "When a
+  migration fails", says how to clear the row of a migration whose
+  transaction rolled back once its cause is fixed
+  ([#3139](https://github.com/denisvmedia/inventario/issues/3139)).
+- A database transaction of a signed-in user or a group now sends the three
+  `SET` statements that set its row-level security context (the role, and
+  the tenant and user or group it serves) in one round trip instead of
+  three. Each such transaction makes two fewer round trips to PostgreSQL.
+  `inventario_db_queries_total` and `inventario_db_query_duration_seconds`
+  count two fewer queries with `operation="other"` per transaction
+  ([#3115](https://github.com/denisvmedia/inventario/issues/3115)).
+- The server keeps each database statement prepared on its connection again,
+  so a statement it has run before takes one round trip to PostgreSQL instead
+  of two, and PostgreSQL does not parse it again. This takes back the round
+  trip per statement that v0.4.0 added: `inventario_db_query_duration_seconds`
+  falls by about one round trip per statement once the new pods serve traffic.
+  PostgreSQL may also switch a prepared statement to a generic plan after five
+  runs. If a query gets slower after the upgrade,
+  `ALTER ROLE <user of INVENTARIO_DB_DSN> SET plan_cache_mode = force_custom_plan`
+  makes new connections plan each run again. Every query names the columns it
+  reads, so a migration that adds a column, or drops one the previous release
+  neither maps nor names, leaves the previous release's pods working during a
+  rolling upgrade. A migration that changes a column's type, length, precision
+  or collation still fails each of their prepared statements that reads the
+  column, once per connection
+  ([#3136](https://github.com/denisvmedia/inventario/issues/3136)).
+- `INVENTARIO_DB_DSN` must still reach PostgreSQL itself or a pooler in
+  session mode, now because a prepared statement exists only on the backend
+  that prepared it. Behind PgBouncer in transaction mode, a query fails with
+  `prepared statement "stmtcache_…" does not exist` when its transaction runs
+  on a backend that did not prepare it, unless PgBouncer 1.21 or later tracks
+  prepared statements (`max_prepared_statements` above 0, the default from
+  1.24 on). Inventario is not tested behind such a pooler
+  ([#3136](https://github.com/denisvmedia/inventario/issues/3136)).
+
 ## [0.4.0] - 2026-11-29
 
 A summary of this release, with what to do before upgrading from v0.3.x, is
@@ -2088,7 +2210,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/denisvmedia/inventario/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/denisvmedia/inventario/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/denisvmedia/inventario/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/denisvmedia/inventario/compare/v0.2.1...v0.2.2
