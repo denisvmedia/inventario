@@ -238,11 +238,18 @@ async function discoverWorld(api: APIRequestContext, undo: Undo[]): Promise<Worl
   const inviteBody = (await invite.json()) as { data: { id: string; attributes: { token: string } } };
   undo.push(() => api.delete(`/api/v1/groups/${group.id}/invites/${inviteBody.data.id}`));
 
-  // Each worker makes its own view, so the name tells the rows apart.
+  // Each worker makes its own view, so the name tells the rows apart. The
+  // query is the dashboard's "Lent out" suggestion: an owned view with any
+  // other query would hide the suggestions card from the dashboard scan.
   const savedViewName = `a11y view ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const view = await api.post(`${base}/saved-views`, {
     headers: { 'Content-Type': 'application/vnd.api+json' },
-    data: { data: { type: 'saved_views', attributes: { name: savedViewName, query: '' } } },
+    data: {
+      data: {
+        type: 'saved_views',
+        attributes: { name: savedViewName, query: 'include_inactive=false&sort=name&lent_out=true' },
+      },
+    },
   });
   expect(view.status(), `saved view → ${await view.text()}`).toBe(201);
   const viewId = ((await view.json()) as { data: { id: string } }).data.id;
@@ -380,7 +387,9 @@ interface RouteCase {
   then?: (page: Page, ids: Ids) => Promise<void>;
   /**
    * Scopes the scan to these selectors. An open menu marks the rest of the
-   * page aria-hidden, so a case that opens one scans the menu.
+   * page aria-hidden, so a case that opens one scans inside the menu. axe
+   * fails when the selectors match nothing, so a selector can also hold the
+   * state under test.
    */
   include?: string[];
   /**
@@ -578,6 +587,8 @@ const ROUTES: RouteCase[] = [
   { route: '/g/:groupSlug/views', plane: 'tenant', url: inGroup('/views'), ready: testId('page-saved-views') },
   // A focused destructive menu item draws red text on a red tint (#3132).
   // The menu opens from the keyboard, so the pointer cannot move the focus.
+  // Radix marks the focused item data-highlighted; the scan covers only that
+  // item, so both themes fail if the focus has moved.
   {
     route: '/g/:groupSlug/views',
     variant: 'focused destructive menu item',
@@ -592,7 +603,7 @@ const ROUTES: RouteCase[] = [
       await item.focus();
       await expect(item).toBeFocused();
     },
-    include: ['[role="menu"][data-state="open"]'],
+    include: ['[role="menu"][data-state="open"] [data-highlighted][data-variant="destructive"]'],
   },
   { route: '/g/:groupSlug/sellers', plane: 'tenant', url: inGroup('/sellers'), ready: testId('page-sellers') },
   {
