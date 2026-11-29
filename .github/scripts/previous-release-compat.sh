@@ -20,16 +20,25 @@
 # result. Starting the old binary against a database the new binary migrated
 # would cover only what a smoke test touches.
 #
-# Before that, this checkout's own binary bootstraps the database and applies
-# its migrations. That proves the chain applies with the binary that ships it,
-# and leaves the roles and extensions of the newer bootstrap in place for the
-# replay.
+# Before that, this checkout's own binary bootstraps a database and applies its
+# migrations, which proves the chain applies with the binary that ships it.
+# Every run gets a new database: dropping the tables leaves SQL functions
+# behind, and a chain replayed over another chain's functions can fail for
+# reasons that have nothing to do with the change.
 #
 # Failures already present at the base commit are not this change's: a merged
 # migration may break the previous release on purpose, declared in its
 # `### Operators` entry. When the run against the new schema fails, the failed
 # tests run again against the base commit's schema, and only the tests that
-# pass there count. Without --base every failure counts.
+# pass there count. One test that passed runs with them, so a base run that
+# fails as a whole does not pass every failure off as known. The failures left
+# then run once more against the new schema, and a test that passes the second
+# time is reported as unstable rather than counted. Without --base every
+# failure counts.
+#
+# The run also fails when it cannot vouch for the result: a package failed
+# outside a test, no test passed, or a test never reported (a panic in an
+# earlier test stops the rest of the package).
 #
 # Usage:
 #   POSTGRES_TEST_DSN=postgres://... previous-release-compat.sh \
@@ -41,10 +50,11 @@
 #   --workdir        where to put the previous release's tree; a temporary
 #                    directory, removed on exit, by default
 #
-# POSTGRES_TEST_DSN names a database the run may wipe, as
-# `go test ./registry/postgres/...` does, through a role that may create
-# extensions and roles. Needs git, go and jq. Writes a Markdown report to
-# $GITHUB_STEP_SUMMARY when it is set.
+# POSTGRES_TEST_DSN names a database the script connects to, through a role
+# that may create databases, roles and extensions. The script leaves that
+# database alone; it creates its own next to it, named after it with a
+# `_compat_` suffix, and drops them on exit. Needs git, go, jq and psql.
+# Writes a Markdown report to $GITHUB_STEP_SUMMARY when it is set.
 
 set -euo pipefail
 # sort and comm compare the test lists; they must agree on the order.
@@ -70,10 +80,12 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-dsn="${POSTGRES_TEST_DSN:?POSTGRES_TEST_DSN must name the database to test against}"
-for tool in git go jq; do
+dsn="${POSTGRES_TEST_DSN:?POSTGRES_TEST_DSN must name the database to connect to}"
+for tool in git go jq psql; do
   command -v "$tool" >/dev/null || die "$tool is required"
 done
+db_name="$(printf '%s' "$dsn" | sed -n -E 's#^[a-z]+://[^/]+/([^/?]+).*#\1#p')"
+[ -n "$db_name" ] || die "POSTGRES_TEST_DSN must name a database: postgres://user:pass@host:port/name"
 
 root="$(git rev-parse --show-toplevel)"
 migrations_rel="go/schema/migrations/_sqldata"
@@ -92,34 +104,61 @@ if [ -n "$base" ]; then
     die "base $base is not a commit here"
 fi
 
+created_dbs=""
+own_workdir=false
+# shellcheck disable=SC2329 # invoked by the EXIT trap
+cleanup() {
+  local name
+  for name in $created_dbs; do
+    psql "$dsn" -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS \"$name\" WITH (FORCE)" >/dev/null 2>&1 || true
+  done
+  if [ "$own_workdir" = true ]; then
+    rm -rf "$workdir"
+  fi
+}
+trap cleanup EXIT
+
 if [ -z "$workdir" ]; then
   workdir="$(mktemp -d)"
-  trap 'rm -rf "$workdir"' EXIT
+  own_workdir=true
 fi
 mkdir -p "$workdir"
 tree="$workdir/previous"
 rm -rf "$tree"
 mkdir -p "$tree"
 
+# fresh_database creates the empty database ${db_name}_compat_$1, dropping one
+# a previous run left, and sets fresh_dsn to its DSN. It sets a variable rather
+# than printing, so the name it records for the cleanup survives.
+fresh_database() {
+  local name="${db_name}_compat_$1"
+  psql "$dsn" -q -v ON_ERROR_STOP=1 -c 'SET client_min_messages = warning' \
+    -c "DROP DATABASE IF EXISTS \"$name\" WITH (FORCE)" \
+    -c "CREATE DATABASE \"$name\"" >/dev/null
+  created_dbs="$created_dbs $name"
+  fresh_dsn="$(printf '%s' "$dsn" | sed -E "s#^([a-z]+://[^/]+/)[^/?]+#\1$name#")"
+}
+
+# The registry tests bootstrap with the DSN's role for every role, so this
+# step does the same.
+db_user="$(psql "$dsn" -At -v ON_ERROR_STOP=1 -c 'SELECT current_user')"
+
 echo "::group::Apply this checkout's migrations with its own binary"
 (cd "$root/go" && go build -o "$workdir/inventario" ./cmd/inventario)
-# The registry tests bootstrap with the DSN's role for every role, so the
-# replay below runs as the same role whatever this step creates.
-db_user="$(printf '%s' "$dsn" | sed -E 's#^[a-z]+://([^:@/]+).*#\1#')"
-"$workdir/inventario" db bootstrap apply --db-dsn="$dsn" \
+fresh_database apply
+apply_dsn="$fresh_dsn"
+"$workdir/inventario" db bootstrap apply --db-dsn="$apply_dsn" \
   --username="$db_user" \
   --username-for-migrations="$db_user" \
   --username-for-background-worker="$db_user"
-# reset drops every table and runs `migrate up`, so a rerun against the same
-# database starts from an empty schema too.
-"$workdir/inventario" db reset --confirm --db-dsn="$dsn"
+"$workdir/inventario" db migrate up --db-dsn="$apply_dsn"
 echo "::endgroup::"
 
 echo "::group::Check out $previous"
 # The go module and the Go files of the frontend module, which go.mod replaces
 # with ../frontend. The rest of the frontend is not needed to build the tests.
 git -C "$root" archive "$previous" go | tar -x -C "$tree"
-frontend_module="$(git -C "$root" ls-tree --name-only "$previous" frontend/ |
+frontend_module="$(git -C "$root" ls-tree -r --name-only "$previous" frontend/ |
   grep -E '(\.go|/go\.mod|/go\.sum)$' || true)"
 if [ -n "$frontend_module" ]; then
   # One file name per word; the names have no spaces.
@@ -139,20 +178,37 @@ use_migrations() {
   cp -R "$1" "$tree/$migrations_rel"
 }
 
-# run_tests runs the previous release's registry tests, writing go test's JSON
-# events to $1. Further arguments go to go test. It returns go test's status.
-# The packages share one database, so they run one at a time. Vet is off: the
-# old code is not what this lints, and a newer toolchain's vet can flag it.
+# run_tests runs the previous release's registry tests against the database
+# $2 with the time limit $3, writing go test's JSON events to $1. Further
+# arguments go to go test. It returns go test's status. The packages share one
+# database, so they run one at a time. Vet is off: the old code is not what
+# this lints, and a newer toolchain's vet can flag it.
 run_tests() {
-  local out="$1"
-  shift
-  (cd "$tree/go" && go test -count=1 -json -p 1 -vet=off -timeout 20m "$@" ./registry/postgres/...) >"$out"
+  local out="$1" test_dsn="$2" limit="$3"
+  shift 3
+  (cd "$tree/go" && POSTGRES_TEST_DSN="$test_dsn" \
+    go test -count=1 -json -p 1 -vet=off -timeout "$limit" "$@" ./registry/postgres/...) >"$out"
+}
+
+# nonempty drops the empty lines an empty variable leaves in a list.
+nonempty() {
+  sed '/^$/d'
+}
+
+# lines prints the list in $1 one entry per line, without empty lines.
+lines() {
+  printf '%s\n' "$1" | nonempty
 }
 
 # failed_tests lists the tests that failed in the JSON events of $1, subtests
 # included, one per line.
 failed_tests() {
   jq -r 'select(.Action == "fail" and .Test != null) | .Test' "$1" | sort -u
+}
+
+# passed_top_level lists the top-level tests that passed in $1.
+passed_top_level() {
+  jq -r 'select(.Action == "pass" and .Test != null) | .Test' "$1" | grep -v / | sort -u || true
 }
 
 # package_failures lists the packages that failed in $1 without a failed test:
@@ -165,10 +221,22 @@ package_failures() {
   ' "$1"
 }
 
+# parents maps test names to their top-level tests. A failed subtest fails its
+# parent, so the parents name every failure.
+parents() {
+  nonempty | sed 's#/.*##' | sort -u
+}
+
+# run_pattern turns a list of top-level tests into a -run pattern.
+run_pattern() {
+  printf '^(%s)$' "$(nonempty | paste -s -d '|' -)"
+}
+
 # bullets turns lines into a Markdown list of code spans, the first 50.
 bullets() {
   local line count=0
   while read -r line; do
+    [ -n "$line" ] || continue
     count=$((count + 1))
     if [ "$count" -le 50 ]; then
       printf -- "- \`%s\`\n" "$line"
@@ -177,12 +245,6 @@ bullets() {
   if [ "$count" -gt 50 ]; then
     echo "- and $((count - 50)) more"
   fi
-}
-
-# top_level keeps the names of top-level tests from a list of test names. A
-# failed subtest fails its parent, so the parents name every failure.
-top_level() {
-  grep -v / || true
 }
 
 # test_output prints what the failed test $2 and its subtests wrote, from the
@@ -205,35 +267,70 @@ test_output() {
 }
 
 echo "::group::Run the $previous registry tests against this checkout's schema"
-head_events="$workdir/head.json"
 use_migrations "$root/$migrations_rel"
+expected="$( (cd "$tree/go" && go test -list . -vet=off ./registry/postgres/...) | grep '^Test' | sort -u || true)"
+head_events="$workdir/head.json"
 head_status=0
-run_tests "$head_events" || head_status=$?
+fresh_database head
+run_tests "$head_events" "$fresh_dsn" 15m || head_status=$?
 echo "::endgroup::"
 
 head_failed="$(failed_tests "$head_events")"
 broken_packages="$(package_failures "$head_events")"
-passed="$(jq -r 'select(.Action == "pass" and .Test != null) | .Test' "$head_events" | grep -c -v / || true)"
+head_passed="$(passed_top_level "$head_events")"
+passed="$(lines "$head_passed" | grep -c . || true)"
+reported="$(jq -r 'select((.Action == "pass" or .Action == "fail" or .Action == "skip") and .Test != null) | .Test' "$head_events" |
+  grep -v / | sort -u || true)"
+never_ran="$(comm -23 <(lines "$expected") <(lines "$reported"))"
 
 new_failed="$head_failed"
 known_failed=""
-if [ "$head_status" -ne 0 ] && [ -z "$broken_packages" ] && [ -n "$head_failed" ] && [ -n "$base" ]; then
+base_inconclusive=false
+if [ -n "$head_failed" ] && [ -z "$broken_packages" ] && [ -n "$base" ]; then
   echo "::group::Run the failed tests against the schema of $base"
   base_migrations="$workdir/base-migrations"
   rm -rf "$base_migrations"
   mkdir -p "$base_migrations"
   git -C "$root" archive "$base" "$migrations_rel" | tar -x -C "$base_migrations"
   use_migrations "$base_migrations/$migrations_rel"
-  top_level="$(printf '%s\n' "$head_failed" | top_level | paste -s -d '|' -)"
+  canary="$(lines "$head_passed" | sed -n 1p)"
   base_events="$workdir/base.json"
-  run_tests "$base_events" -run "^(${top_level})\$" || true
+  fresh_database base
+  run_tests "$base_events" "$fresh_dsn" 10m \
+    -run "$( { lines "$head_failed" | parents; lines "$canary"; } | run_pattern)" || true
   echo "::endgroup::"
-  known_failed="$(comm -12 <(printf '%s\n' "$head_failed") <(failed_tests "$base_events"))"
-  new_failed="$(comm -23 <(printf '%s\n' "$head_failed") <(printf '%s\n' "$known_failed"))"
+  base_passed="$(passed_top_level "$base_events")"
+  if [ -n "$canary" ] && [ -z "$(lines "$base_passed" | grep -F -x -- "$canary" || true)" ]; then
+    base_inconclusive=true
+  else
+    known_failed="$(comm -12 <(lines "$head_failed") <(failed_tests "$base_events"))"
+    new_failed="$(comm -23 <(lines "$head_failed") <(lines "$known_failed"))"
+  fi
 fi
+new_top="$(lines "$new_failed" | parents)"
+
+unstable=""
+if [ -n "$new_top" ] && [ -z "$broken_packages" ] && [ "$base_inconclusive" = false ]; then
+  echo "::group::Run the new failures against this checkout's schema again"
+  use_migrations "$root/$migrations_rel"
+  recheck_events="$workdir/recheck.json"
+  recheck_status=0
+  fresh_database recheck
+  run_tests "$recheck_events" "$fresh_dsn" 10m \
+    -run "$(lines "$new_top" | run_pattern)" || recheck_status=$?
+  echo "::endgroup::"
+  recheck_failed_top="$(failed_tests "$recheck_events" | parents)"
+  # A second run that failed as a whole says nothing about single tests.
+  if [ "$recheck_status" -eq 0 ] || [ -n "$recheck_failed_top" ]; then
+    unstable="$(comm -23 <(lines "$new_top") <(lines "$recheck_failed_top"))"
+    new_top="$(comm -12 <(lines "$new_top") <(lines "$recheck_failed_top"))"
+  fi
+fi
+known_top="$(comm -23 <(lines "$known_failed" | parents) <(lines "$new_top"))"
 
 verdict="passed"
-if [ -n "$broken_packages" ] || [ -n "$new_failed" ] ||
+if [ -n "$broken_packages" ] || [ -n "$new_top" ] || [ -n "$never_ran" ] ||
+  [ "$passed" -eq 0 ] || [ "$base_inconclusive" = true ] ||
   { [ "$head_status" -ne 0 ] && [ -z "$head_failed" ]; }; then
   verdict="failed"
 fi
@@ -242,23 +339,43 @@ fi
   echo "## Previous release compatibility: $previous"
   echo
   echo "The registry tests of $previous ran against the schema this change's migrations build: $passed top-level tests passed."
+  if [ "$passed" -eq 0 ]; then
+    echo
+    echo "No test passed, so the run proves nothing. The previous release may be unable to build its schema from this chain; the output of the first failed test says why."
+  fi
   if [ -n "$broken_packages" ]; then
     echo
     echo "These packages failed outside any test (build failure, panic, timeout); see the log:"
     echo
-    printf '%s\n' "$broken_packages" | bullets
+    lines "$broken_packages" | bullets
   fi
-  if [ -n "$new_failed" ]; then
+  if [ -n "$never_ran" ]; then
     echo
-    echo "Tests that fail against this change's schema$([ -n "$base" ] && echo ", and pass against the schema of the base commit"):"
+    echo "These tests never reported a result, usually because an earlier test panicked; see the log:"
     echo
-    printf '%s\n' "$new_failed" | top_level | bullets
+    lines "$never_ran" | bullets
   fi
-  if [ -n "$known_failed" ]; then
+  if [ "$base_inconclusive" = true ]; then
+    echo
+    echo "The run against the base commit's schema failed as a whole (\`$canary\`, which passed against this change's schema, did not pass there), so no failure could be checked against it; see the log."
+  fi
+  if [ -n "$new_top" ]; then
+    echo
+    echo "Tests that fail against this change's schema$([ -n "$base" ] && [ "$base_inconclusive" = false ] && echo ", and pass against the schema of the base commit"):"
+    echo
+    lines "$new_top" | bullets
+  fi
+  if [ -n "$unstable" ]; then
+    echo
+    echo "Tests that failed once against this change's schema and passed when run again, so not counted:"
+    echo
+    lines "$unstable" | bullets
+  fi
+  if [ -n "$known_top" ]; then
     echo
     echo "Tests that fail against the base commit's schema too, so not because of this change:"
     echo
-    printf '%s\n' "$known_failed" | top_level | bullets
+    lines "$known_top" | bullets
   fi
   if [ "$verdict" = "failed" ]; then
     echo
@@ -275,10 +392,15 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   cat "$workdir/report.md" >>"$GITHUB_STEP_SUMMARY"
 fi
 
-if [ -n "$new_failed" ]; then
-  # The first ten: one incompatible change usually fails many tests the same
-  # way.
-  printf '%s\n' "$new_failed" | top_level | sed -n 1,10p | while read -r test; do
+# The output of the first ten new failures, or of the first ten failures when
+# none could be checked: one incompatible change usually fails many tests the
+# same way.
+shown="$new_top"
+if [ -z "$shown" ]; then
+  shown="$(lines "$head_failed" | parents)"
+fi
+if [ "$verdict" = "failed" ] && [ -n "$shown" ]; then
+  lines "$shown" | sed -n 1,10p | while read -r test; do
     echo "::group::Output of $test"
     test_output "$head_events" "$test"
     echo "::endgroup::"

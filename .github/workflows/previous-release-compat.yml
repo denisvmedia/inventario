@@ -18,7 +18,10 @@ name: Previous Release Compatibility
 # then says so in an `### Operators` changelog entry, because going back needs
 # the backup restored, and carries the `breaks-previous-release` label. The
 # lane still runs and reports, and no longer fails; the label is the record
-# that somebody read the report and accepted it.
+# that somebody read the report and accepted it. Add the label before pushing
+# the entry: a run the label starts adds a check next to the failed one of the
+# same commit instead of replacing it, so the failure shows until the next
+# push.
 #
 # workflow_dispatch runs it on any branch, against the newest release or the
 # tag given. With no base commit to compare with, every failure counts.
@@ -39,8 +42,8 @@ on:
 
 concurrency:
   # A run for any other label skips every job. Its own group keeps it from
-  # cancelling a run that is testing, which would leave a skipped check that
-  # reads as green.
+  # cancelling a run that is testing, which would lose that run's result and
+  # leave a cancelled check in its place.
   group: >-
     ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
     ((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
@@ -81,14 +84,17 @@ jobs:
     name: Run the previous release against the new schema
     runs-on: ubuntu-latest
     needs: changes
-    # always(): on workflow_dispatch `changes` is skipped, and a skipped need
-    # skips this job too unless the condition says otherwise.
+    # On workflow_dispatch `changes` is skipped, and a skipped need skips this
+    # job too unless a status function says otherwise. !cancelled() rather
+    # than always(), so a superseded run still cancels this job.
     if: >-
-      always() &&
+      !cancelled() &&
       (github.event_name == 'workflow_dispatch' ||
       (needs.changes.result == 'success' &&
       (needs.changes.outputs.migrations == 'true' || needs.changes.outputs.ci == 'true')))
-    timeout-minutes: 30
+    # The full suite gets 15 minutes, the rerun against the base commit's
+    # schema and the second run of new failures 10 each.
+    timeout-minutes: 45
 
     services:
       postgres:
@@ -127,26 +133,6 @@ jobs:
           cache: true
           cache-dependency-path: go/go.sum
 
-      - name: Check that the label comes with an Operators entry
-        if: env.BREAKS_PREVIOUS_RELEASE == 'true'
-        env:
-          BASE: ${{ steps.base.outputs.sha || github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          # Operators learn that going back needs a restore from the release
-          # notes, so the label needs an entry there. Between the release pull
-          # request and the tag entries go into CHANGELOG.md, which counts too.
-          if ! git diff --quiet "$BASE" HEAD -- CHANGELOG.md; then
-            exit 0
-          fi
-          mapfile -t fragments < <(git diff --name-only --diff-filter=AM "$BASE" HEAD -- changelog.d/ |
-            grep -v '^changelog.d/README.md$' || true)
-          if [ "${#fragments[@]}" -gt 0 ] && grep -q '^### Operators$' "${fragments[@]}"; then
-            exit 0
-          fi
-          echo "::error::The breaks-previous-release label needs an '### Operators' entry in this pull request's changelog.d fragment that says going back to the previous release needs the backup restored."
-          exit 1
-
       - name: Run the previous release's registry tests against the new schema
         env:
           PREVIOUS: ${{ inputs.previous }}
@@ -164,3 +150,26 @@ jobs:
             args+=(--allow-failure)
           fi
           .github/scripts/previous-release-compat.sh "${args[@]}"
+
+      - name: Check that the label comes with an Operators entry
+        # After the tests, so the report is there whatever this step finds.
+        if: ${{ !cancelled() && env.BREAKS_PREVIOUS_RELEASE == 'true' }}
+        env:
+          BASE: ${{ steps.base.outputs.sha || github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Operators learn that going back needs a restore from the release
+          # notes, so the label needs an entry there. Between the release pull
+          # request and the tag entries go into CHANGELOG.md, so a line added
+          # under an `### Operators` heading there counts too.
+          if git diff -U100000 "$BASE" HEAD -- CHANGELOG.md |
+            awk '/^[ +]## /{sec=""} /^[ +]### /{sec=substr($0,2)} /^\+[^+#]/ && sec=="### Operators"{f=1} END{exit !f}'; then
+            exit 0
+          fi
+          mapfile -t fragments < <(git diff --name-only --diff-filter=AM "$BASE" HEAD -- changelog.d/ |
+            grep -v '^changelog.d/README.md$' || true)
+          if [ "${#fragments[@]}" -gt 0 ] && grep -q '^### Operators$' "${fragments[@]}"; then
+            exit 0
+          fi
+          echo "::error::The breaks-previous-release label needs an '### Operators' entry in this pull request's changelog.d fragment that says going back to the previous release needs the backup restored."
+          exit 1

@@ -9,7 +9,7 @@
   `inventario-migrate` service, the Helm setup Job and the `migrate` init
   container retried them for about five minutes, although a retry gets the
   same answer. They now stop at once, as they do on status 3 for a migration
-  left dirty, and so do the `k8s/` manifests and the example compose stack,
-  which retried every failure 15 times. Status 1 still means a failure a
-  retry can clear, such as an unreachable database
+  left dirty. The `k8s/` manifests and the example compose stack, which
+  retried every failure 15 times, now stop on status 3 and 4 too. Status 1
+  still means a failure a retry can clear, such as an unreachable database
   ([#3127](https://github.com/denisvmedia/inventario/issues/3127)).

@@ -283,7 +283,8 @@ Appendix D of [`PRODUCTION.md`](PRODUCTION.md) lists what counts. The
 Previous Release Compatibility check runs the previous release's registry
 tests against the schema a pull request's migrations build and fails when the
 migrations break one; a pull request that breaks the previous release on
-purpose carries that entry and the `breaks-previous-release` label.
+purpose carries that entry and the `breaks-previous-release` label, added
+before the push that carries the entry.
 
 Skip it for refactors, test-only changes, CI plumbing and dependency bumps —
 they are in the git history, and a changelog nobody can skim is a changelog

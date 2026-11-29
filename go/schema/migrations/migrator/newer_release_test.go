@@ -331,3 +331,25 @@ func TestMigrateUp_RefusesAnUnknownMigrationOlderThanThisBinary(t *testing.T) {
 		})
 	}
 }
+
+// A migration whose body fails, a deadlock against a concurrent ALTER TABLE
+// for example, is not a refusal of the history: the attempt that hits it is
+// neither dirty nor a history this binary cannot account for, so it keeps the
+// generic exit status.
+func TestMigrateUp_AFailingMigrationIsNotARefusalOfTheHistory(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	versions := embeddedVersions(c)
+	embedMax := versions[len(versions)-1]
+	dsn, _ := releaseDatabase(c, "failing_body", embedMax)
+	dir, ok := newerReleaseFS(c, nil).(fstest.MapFS)
+	c.Assert(ok, qt.IsTrue)
+	dir[fmt.Sprintf("%d_fails.up.sql", embedMax+100)] = &fstest.MapFile{Data: []byte("SELECT 1/0;\n")}
+	dir[fmt.Sprintf("%d_fails.down.sql", embedMax+100)] = &fstest.MapFile{Data: []byte("SELECT 1;\n")}
+
+	err := migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{})
+
+	c.Assert(err, qt.ErrorMatches, `(?s).*division by zero.*`)
+	c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrMigrationHistoryMismatch)
+	c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrDirtyMigration)
+}

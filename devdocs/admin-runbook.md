@@ -257,8 +257,9 @@ features follows the procedure every release does:
   again.
 - **A history the release cannot account for.** `inventario db migrate up`
   exits with status 4 when the database records newer migrations but lacks
-  one of the release's, an applied migration's file changed, or an applied
-  migration older than the release's newest has no file in it. The deploy
+  one of the release's, an applied migration's file changed, an applied
+  migration older than the release's newest has no file in it, or a pending
+  migration is older than the newest applied one. The deploy
   wrappers stop on it as on status 3, since a retry gets the same answer.
   Deploy the release whose migrations the database records, or restore the
   backup taken before the upgrade.
