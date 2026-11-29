@@ -77,8 +77,9 @@ and the records show the controller's address. Set the list:
 
 | Ingress | `app.trustedProxies` | Also needed |
 | --- | --- | --- |
-| k3s with its bundled Traefik | `"10.42.0.0/16"`, the default k3s cluster CIDR (your `--cluster-cidr` if you changed it; add the IPv6 cluster CIDR on a dual-stack cluster) | `externalTrafficPolicy: Local` on the Traefik Service, or Traefik sees ServiceLB's address instead of the client's. See `PRODUCTION.md` §B8 for the `HelmChartConfig`. |
-| ingress-nginx, the GCE ingress, any other controller | the cluster's pod CIDR, or the controller's node addresses when it runs with `hostNetwork: true` | The controller must see the client address itself: on a `LoadBalancer` Service that usually means `externalTrafficPolicy: Local` or the PROXY protocol, per the controller's documentation. |
+| k3s with its bundled Traefik | `"10.42.0.0/16"`, the default k3s cluster CIDR (your `--cluster-cidr` if you changed it; add the IPv6 cluster CIDR on a dual-stack cluster) | `externalTrafficPolicy: Local` on the Traefik Service, or Traefik sees ServiceLB's address instead of the client's. See `PRODUCTION.md` §B8 for the `HelmChartConfig`. On nodes behind NAT (a cloud VM whose public address is not on its interface), `node-external-ip` must not be set on any node, or `Local` does not preserve the client address. |
+| GKE Ingress (`gce`) with container-native load balancing, the GKE default on a VPC-native cluster without Shared VPC or GKE Network Policy | `"130.211.0.0/22,35.191.0.0/16,<INGRESS_ADDRESS>"`: the Google Front End ranges the requests come from, and the Ingress's own address (`ADDRESS` in `kubectl get ingress`) | Google appends `<client>,<load balancer address>` to `X-Forwarded-For`, so without the Ingress address in the list the app takes it for the client. With instance-group backends the requests pass a node port and kube-proxy first, so these values do not apply; turn on container-native load balancing. |
+| ingress-nginx and other in-cluster controllers | the cluster's pod CIDR, or the controller's node addresses when it runs with `hostNetwork: true` | The controller must see the client address itself: on a `LoadBalancer` Service that usually means `externalTrafficPolicy: Local` or the PROXY protocol, per the controller's documentation. |
 
 The app walks `X-Forwarded-For` from the right and takes the first address that
 is not in the list, so a value a client writes into the header itself is never
@@ -103,15 +104,24 @@ could then pick its rate-limit key and the address the audit log and the
 session list record, by sending its own `X-Forwarded-For`. The install notes
 warn when `service.type` is not `ClusterIP` and a trusted list is set.
 
-To find the address to trust, look at the app log. The first request that
-carries forwarding headers from a peer outside the list is logged once per
-process as `Forwarding headers ignored because the peer is not a trusted proxy`,
-with the peer in `remote_addr`. To check the setting works, run
+To find the address to trust, look at the app log. The first request from each
+peer outside the list that carries forwarding headers is logged as
+`Forwarding headers ignored because the peer is not a trusted proxy`, with the
+peer's address, without the port, in `ip` (up to 16 peers per process). Any pod
+that reaches the app and sends those headers is logged too, so before you add an
+address, confirm with `kubectl get pods -A -o wide | grep -wF <IP>` that it is
+the ingress controller pod, or its node with `hostNetwork: true`. To check the
+setting works, run
 `curl -s -o /dev/null -D - https://<host>/api/v1/currencies | grep -i x-ratelimit-remaining`
 twice from one network and once from another (a phone on mobile data will do):
 the first network counts down, and the second starts again from the top. Or sign
 in from two networks and compare the IPs on **Active sessions**; the app's
-`Login rate limit exceeded` log lines carry the client in `ip`.
+`Login rate limit exceeded` log lines carry the client in `ip`. When the
+recorded address is the controller pod and no warning names it, the controller
+is trusted but sends no `X-Forwarded-For` or `X-Real-IP`, or an entry that is
+not an IP address, and the app uses the peer without logging anything. When it
+is a node or the ServiceLB pod, the controller sees a NAT address; see
+`PRODUCTION.md` §B8.
 
 `app.globalRateTrustedProxies` is the older name of the same setting. Values
 written for v0.3.0 keep working; when both are set, the two lists are merged.

@@ -23,9 +23,10 @@
   `app.trustedProxies`) lists the reverse proxies whose `X-Forwarded-For` and
   `X-Real-IP` the server reads. The client address it resolves keys every
   per-address rate limit and is the IP the audit log, sessions and sign-in
-  history record. Behind an ingress, set it to the controller's pod CIDR:
-  `10.42.0.0/16` on k3s, where the Traefik Service also needs
-  `externalTrafficPolicy: Local`.
+  history record. Behind an in-cluster ingress controller, set it to the pod
+  CIDR: `10.42.0.0/16` on k3s, where the Traefik Service also needs
+  `externalTrafficPolicy: Local`. GKE Ingress needs the Google Front End
+  ranges and the Ingress's own address instead.
   [PRODUCTION.md §B8](PRODUCTION.md#b8-ingress--tls) has the steps and a
   check. Left empty, every user shares the controller's sign-in budget and the
   records show the controller's address. `--global-rate-trusted-proxies`,

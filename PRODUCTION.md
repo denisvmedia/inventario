@@ -370,7 +370,11 @@ than one replica (set `persistence.enabled=false`).
 
   With `Local`, ServiceLB answers only on nodes that run a Traefik pod. A single-node k3s
   always does; on several nodes, point DNS at the addresses
-  `kubectl -n kube-system get svc traefik` lists. Second, trust the pod network Traefik
+  `kubectl -n kube-system get svc traefik` lists. When the nodes sit behind NAT, as on a
+  cloud VM whose public address is not on its network interface, do not set
+  `node-external-ip` on any node: k3s documents that `externalTrafficPolicy: Local` does
+  not preserve the client address then. Check `/etc/rancher/k3s/config.yaml` and the
+  `k3s server` / `k3s agent` flags on every node. Second, trust the pod network Traefik
   runs in, the default k3s cluster CIDR (use your `--cluster-cidr` if you changed it, and
   add the IPv6 one on a dual-stack cluster):
 
@@ -379,11 +383,27 @@ than one replica (set `persistence.enabled=false`).
     trustedProxies: "10.42.0.0/16"
   ```
 
-  **Other ingress controllers** (ingress-nginx, GCE, DOKS): set `app.trustedProxies` to the
-  cluster's pod CIDR, or to the controller's node addresses when it runs with
-  `hostNetwork: true`. The controller must see the client address too: on a `LoadBalancer`
-  Service that usually means `externalTrafficPolicy: Local` or the PROXY protocol, as the
-  controller's documentation describes.
+  **ingress-nginx and other in-cluster controllers** (DOKS included): set
+  `app.trustedProxies` to the cluster's pod CIDR, or to the controller's node addresses
+  when it runs with `hostNetwork: true`. The controller must see the client address too:
+  on a `LoadBalancer` Service that usually means `externalTrafficPolicy: Local` or the
+  PROXY protocol, as the controller's documentation describes.
+
+  **GKE Ingress** (`className: gce`) with container-native load balancing, which GKE turns
+  on by itself for a VPC-native cluster without Shared VPC or GKE Network Policy: the app's
+  peers are Google Front Ends in `130.211.0.0/22` and `35.191.0.0/16`, and Google appends
+  `<client>,<load balancer address>` to `X-Forwarded-For`. Trust both ranges and the
+  Ingress's own address (the `ADDRESS` column of `kubectl -n <NAMESPACE> get ingress`),
+  or the app takes the load balancer address for the client:
+
+  ```yaml
+  app:
+    trustedProxies: "130.211.0.0/22,35.191.0.0/16,<INGRESS_ADDRESS>"
+  ```
+
+  With instance-group backends instead, requests reach the pod through a node port and
+  kube-proxy, so the peer is not a Google Front End and these values do not apply; turn on
+  container-native load balancing.
 
   The app walks `X-Forwarded-For` from the right and takes the first address not in the
   list, so an address a client writes into the header itself is never used, as long as
@@ -404,14 +424,27 @@ than one replica (set `persistence.enabled=false`).
   **Check it** once the app is up (§B9). Run
   `curl -s -o /dev/null -D - https://<DOMAIN>/api/v1/currencies | grep -i x-ratelimit-remaining`
   twice from one network and once from another (a phone on mobile data will do). The
-  second network must start again from the top. If both share one count:
+  second network must start again from the top. If both share one count, find the address
+  the app records instead of the client's: the IP on **Active sessions**, or `ip` on the
+  app's `Login rate limit exceeded` log lines. Then find out what owns it with
+  `kubectl get pods -A -o wide | grep -wF <IP>` (no match on a pod: compare it with
+  `kubectl get nodes -o wide`).
 
   - `kubectl -n <NAMESPACE> logs deploy/inventario | grep 'Forwarding headers ignored'`
-    prints the address of a proxy the app does not trust, in `remote_addr`. Add it, or its
-    range, to the list.
-  - If no such line appears, the controller itself sees a NAT address instead of the
-    client's: fix `externalTrafficPolicy` as above. The IPs on **Active sessions** and the
-    `ip` of the app's `Login rate limit exceeded` log lines show the same.
+    names each peer that sent forwarding headers without being in the list, in `ip`
+    (without the port; the first request of each peer, up to 16 peers per process). Any
+    pod that reaches the app and sends those headers lands here too, and a peer in the
+    list can name any client. Add an address, or its range, only after the `kubectl`
+    lookup above shows it is the ingress controller pod, or the node it runs on with
+    `hostNetwork: true` (on GKE Ingress, an address in the Google Front End ranges above).
+  - If the recorded address is the controller pod and no warning names it, the
+    controller is trusted but sent no `X-Forwarded-For` or `X-Real-IP`, or sent an entry
+    that is not an IP address (`unknown`, an obfuscated name). The app then uses the peer
+    and logs nothing. Fix the controller's forwarding-header settings;
+    `externalTrafficPolicy` does not change this.
+  - If the recorded address is a node, the ServiceLB pod or another address inside the
+    cluster, the controller itself sees a NAT address instead of the client's: fix
+    `externalTrafficPolicy` as above, and on k3s check `node-external-ip`.
 
 #### Hostnames and tenants
 

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"go.5x5.cz/inventario/appctx"
 )
@@ -65,16 +66,24 @@ func ParseTrustedProxyCIDRs(raw string) ([]*net.IPNet, error) {
 	return nets, nil
 }
 
-// TrustsEveryPeer reports whether nets contains 0.0.0.0/0 or ::/0. Such a
-// list lets every peer name any client in X-Forwarded-For, so any client can
-// pick its rate-limit key and the address the audit log records; the server
-// warns about it at startup.
+// TrustsEveryPeer reports whether nets contains a network that matches every
+// IPv4 or every IPv6 address: 0.0.0.0/0, ::/0, or the IPv4-mapped
+// ::ffff:0:0/96. Such a list lets every peer name any client in
+// X-Forwarded-For, so any client can pick its rate-limit key and the address
+// the audit log records; the server warns about it at startup.
 func TrustsEveryPeer(nets []*net.IPNet) bool {
 	for _, ipNet := range nets {
 		if ipNet == nil {
 			continue
 		}
-		if ones, bits := ipNet.Mask.Size(); bits > 0 && ones == 0 {
+		mask := ipNet.Mask
+		// net.IPNet.Contains matches an IPv4-mapped network against IPv4
+		// addresses with the last 32 bits of its mask, so ::ffff:0:0/96 covers
+		// all of IPv4 and ::ffff:0:0/120 covers a /24.
+		if len(mask) == net.IPv6len && ipNet.IP.To4() != nil {
+			mask = mask[net.IPv6len-net.IPv4len:]
+		}
+		if ones, bits := mask.Size(); bits > 0 && ones == 0 {
 			return true
 		}
 	}
@@ -100,26 +109,51 @@ func TrustsEveryPeer(nets []*net.IPNet) bool {
 //
 // A peer outside trustedProxyNets keeps its own address whatever headers it
 // sends, so a client cannot choose its rate-limit key or the address the audit
-// log records. The first such request that carries forwarding headers is
-// logged once per process, naming the peer, so an operator behind a proxy
-// learns which address to trust.
+// log records. The first request from such a peer that carries forwarding
+// headers is logged with the peer's address in ip, once per peer and for up to
+// MaxLoggedIgnoredPeers peers per process, so an operator behind a proxy
+// learns which address to trust. Other pods can send forwarding headers too,
+// so a logged peer is not necessarily the proxy.
 func ClientIPMiddleware(trustedProxyNets []*net.IPNet) func(http.Handler) http.Handler {
-	var warnOnce sync.Once
+	ignored := &ignoredPeerLog{}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ip, headersIgnored := resolveClientIP(r, trustedProxyNets)
 			if headersIgnored {
-				warnOnce.Do(func() {
-					slog.WarnContext(r.Context(),
-						"Forwarding headers ignored because the peer is not a trusted proxy; "+
-							"behind a reverse proxy or an ingress controller, add its address or range to --trusted-proxies "+
-							"(INVENTARIO_RUN_TRUSTED_PROXIES), or every client shares the proxy's rate limits",
-						"remote_addr", r.RemoteAddr)
-				})
+				ignored.warn(r, ip)
 			}
 			next.ServeHTTP(w, r.WithContext(appctx.WithClientIP(r.Context(), ip)))
 		})
 	}
+}
+
+// MaxLoggedIgnoredPeers is how many distinct peers ClientIPMiddleware names in
+// its "Forwarding headers ignored" warning before it stops logging, so a
+// server that clients reach directly cannot be made to log without bound.
+const MaxLoggedIgnoredPeers = 16
+
+// ignoredPeerLog remembers the peers ClientIPMiddleware has warned about.
+type ignoredPeerLog struct {
+	peers sync.Map // peer address -> struct{}
+	count atomic.Int32
+}
+
+// warn logs the first ignored forwarding headers from peer.
+func (l *ignoredPeerLog) warn(r *http.Request, peer string) {
+	if l.count.Load() >= MaxLoggedIgnoredPeers {
+		return
+	}
+	if _, seen := l.peers.LoadOrStore(peer, struct{}{}); seen {
+		return
+	}
+	if l.count.Add(1) > MaxLoggedIgnoredPeers {
+		return
+	}
+	slog.WarnContext(r.Context(),
+		"Forwarding headers ignored because the peer is not a trusted proxy; "+
+			"behind a reverse proxy or an ingress controller, add its address or range to --trusted-proxies "+
+			"(INVENTARIO_RUN_TRUSTED_PROXIES), or every client shares the proxy's rate limits",
+		"ip", peer)
 }
 
 // clientIP returns the client address ClientIPMiddleware stored for r, or the

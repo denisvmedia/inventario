@@ -536,9 +536,14 @@ app:
   #   k3s with its bundled Traefik: "10.42.0.0/16" (the default cluster CIDR;
   #     use your --cluster-cidr if you changed it), and give the Traefik Service
   #     externalTrafficPolicy: Local so Traefik itself sees the client address
-  #     (PRODUCTION.md §B8 has the HelmChartConfig).
-  #   any other ingress controller: the cluster's pod CIDR, or the controller's
-  #     node addresses when it runs with hostNetwork.
+  #     (PRODUCTION.md §B8 has the HelmChartConfig). On nodes behind NAT, do
+  #     not set node-external-ip on any node, or Local does not keep it.
+  #   GKE Ingress (gce) with container-native load balancing:
+  #     "130.211.0.0/22,35.191.0.0/16,<INGRESS_ADDRESS>", the Google Front End
+  #     ranges and the Ingress's own address, which Google appends to
+  #     X-Forwarded-For after the client.
+  #   ingress-nginx and other in-cluster controllers: the cluster's pod CIDR,
+  #     or the controller's node addresses when it runs with hostNetwork.
   #
   # Every peer in the list can name any client address, so list only networks
   # whose members you trust: a pod CIDR lets any pod in the cluster pick its
@@ -552,9 +557,10 @@ app:
   # the pod CIDR after source NAT, on k3s from the ServiceLB pod, 10.42.N.1
   # (cni0) or 10.42.N.0 (flannel.1), so any Internet client could pick its
   # rate-limit key and recorded address. The install notes warn about it. The
-  # first request with forwarding headers from a peer outside the list is
-  # logged once per process ("Forwarding headers ignored ..."), naming the
-  # peer in remote_addr. Check the result with
+  # first request with forwarding headers from each peer outside the list is
+  # logged ("Forwarding headers ignored ...", up to 16 peers per process),
+  # with the peer's address in ip. Other pods can trigger it too: confirm the
+  # address is the ingress controller before you add it. Check the result with
   # `curl -s -o /dev/null -D - https://<host>/api/v1/currencies | grep -i x-ratelimit-remaining`
   # from two networks: each should count down on its own.
   # Env: INVENTARIO_RUN_TRUSTED_PROXIES

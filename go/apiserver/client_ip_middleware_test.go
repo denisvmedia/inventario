@@ -202,6 +202,9 @@ func TestTrustsEveryPeer(t *testing.T) {
 		{name: "private ranges and a ULA", list: "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7", want: false},
 		{name: "every IPv4 address", list: "10.42.0.0/16, 0.0.0.0/0", want: true},
 		{name: "every IPv6 address", list: "::/0", want: true},
+		{name: "every IPv4 address, IPv4-mapped", list: "::ffff:0:0/96", want: true},
+		{name: "half of IPv4, IPv4-mapped", list: "::ffff:0:0/97", want: false},
+		{name: "an IPv4-mapped /24", list: "::ffff:10.0.0.0/120", want: false},
 		{name: "a single address", list: "10.0.0.2", want: false},
 	}
 
@@ -214,6 +217,46 @@ func TestTrustsEveryPeer(t *testing.T) {
 		})
 	}
 }
+
+func TestClientIPMiddleware_LogsEachIgnoredPeerOnce(t *testing.T) {
+	c := qt.New(t)
+	logs := captureLogs(c)
+	handler := apiserver.ClientIPMiddleware(trustedProxyNets())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	send := func(remoteAddr string) {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = remoteAddr
+		req.Header.Set("X-Forwarded-For", clientA)
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	send("192.0.2.7:4711")
+	send("192.0.2.7:4712")
+	send("192.0.2.8:4711")
+	send(trustedProxyPeer)
+
+	records := logs.records(c, ignoredHeadersMsg)
+	c.Assert(records, qt.HasLen, 2)
+	c.Assert(records[0]["ip"], qt.Equals, "192.0.2.7")
+	c.Assert(records[1]["ip"], qt.Equals, "192.0.2.8")
+}
+
+func TestClientIPMiddleware_StopsLoggingIgnoredPeersAtTheCap(t *testing.T) {
+	c := qt.New(t)
+	logs := captureLogs(c)
+	handler := apiserver.ClientIPMiddleware(trustedProxyNets())(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	for i := range apiserver.MaxLoggedIgnoredPeers + 3 {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = "192.0.2." + strconv.Itoa(i+1) + ":4711"
+		req.Header.Set("X-Real-IP", clientA)
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+	}
+
+	c.Assert(logs.records(c, ignoredHeadersMsg), qt.HasLen, apiserver.MaxLoggedIgnoredPeers)
+}
+
+const ignoredHeadersMsg = "Forwarding headers ignored because the peer is not a trusted proxy; " +
+	"behind a reverse proxy or an ingress controller, add its address or range to --trusted-proxies " +
+	"(INVENTARIO_RUN_TRUSTED_PROXIES), or every client shares the proxy's rate limits"
 
 // perAddressLimiters lists every middleware that keys a rate limit on the
 // client address, each with a fresh limiter and the budget it starts from.
