@@ -136,6 +136,20 @@ kubectl -n inventario-prod rollout status deployment/inventario --timeout=10m
 kubectl -n inventario-prod port-forward service/inventario 3333:3333
 ```
 
+To upgrade to a new release, replace the setup Job before you apply the new
+manifests. A Job's pod template cannot change, and a finished
+`inventario-setup` Job stays for 24 hours (`ttlSecondsAfterFinished`), so
+`kubectl apply` of a new image fails while the old Job exists. Let a running
+Job finish, read the logs of a failed one, then delete it:
+
+```sh
+kubectl -n inventario-prod wait --for=condition=complete job/inventario-setup --timeout=10m
+kubectl -n inventario-prod delete job inventario-setup --ignore-not-found
+kubectl apply -f k8s/prod/job-setup.yaml
+kubectl -n inventario-prod wait --for=condition=complete job/inventario-setup --timeout=10m
+kubectl apply -f k8s/prod/deployment.yaml
+```
+
 Notes:
 
 - `k8s/prod/ingress.yaml` is optional; omit it if traffic is terminated elsewhere.

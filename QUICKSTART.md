@@ -493,13 +493,18 @@ docker-compose exec postgres pg_dump -U inventario inventario > backup.sql
 # 2. Test upgrade in separate environment first
 # (use different port and database)
 
-# 3. Run migrations in separate container
+# 3. Check out the new release and build its image. The migrate service
+#    runs the same inventario:dev image and has no build step of its own.
+git fetch --tags && git checkout v0.4.0
+docker-compose build inventario
+
+# 4. Run migrations in separate container
 docker-compose run --rm inventario-migrate
 
-# 4. If successful, rebuild and restart main app
+# 5. If successful, restart main app on the new image
 docker-compose up -d --no-deps inventario
 
-# 5. Monitor logs for issues
+# 6. Monitor logs for issues
 docker-compose logs -f inventario
 ```
 

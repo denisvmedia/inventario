@@ -22,12 +22,14 @@ in [the v0.4.0 release notes](.github/release-notes/v0.4.0.md).
 ### Fixed
 
 - Behind an ingress or another reverse proxy, users no longer share one
-  sign-in budget. The per-address limits on sign-in (magic links and the back
+  sign-in budget once the trusted proxy list covers the proxy. The per-address
+  limits on sign-in (magic links and the back
   office included), token refresh, registration, resending the verification
   email and the public photo scan counted the proxy's address for every
   request, so the sixth sign-in within 15 minutes, by anyone, was refused with
   429. They now count the client address resolved through the trusted proxies,
-  as the global limit does; see Operators for the setting
+  as the global limit does. With the list empty they still count the proxy's
+  address; see Operators for the setting
   ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).
 - Links in the mail sent for a tenant with its own domain point at that domain
   instead of `--public-url`: email verification, password reset, sign-in
