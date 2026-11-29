@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -108,6 +109,17 @@ func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*mod
 		tenant.RegistrationMode = models.RegistrationModeClosed
 	}
 
+	// The store's Insert names every db-tagged column, so a zero CreatedAt
+	// would replace the column default with year 1. A caller that sets the
+	// timestamps keeps them.
+	now := time.Now().UTC()
+	if tenant.CreatedAt.IsZero() {
+		tenant.CreatedAt = now
+	}
+	if tenant.UpdatedAt.IsZero() {
+		tenant.UpdatedAt = now
+	}
+
 	// ID is now set automatically by NonRLSRepository.Create
 
 	reg := r.newSQLRegistry()
@@ -150,6 +162,7 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
 	}
+	tenant.UpdatedAt = time.Now().UTC()
 
 	reg := r.newSQLRegistry()
 

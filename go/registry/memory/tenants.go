@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -44,15 +45,22 @@ func (r *TenantRegistry) SetCountRegistries(u registry.UserRegistry, g registry.
 	r.groupRegistry = g
 }
 
-// Create wraps the base Create to default the registration mode to closed
-// and the plan_id to "unlimited", mirroring the DB-level defaults on the
-// tenants table.
+// Create wraps the base Create to default the registration mode to closed,
+// the plan_id to "unlimited" and the timestamps to now, mirroring the
+// postgres registry. Timestamps the caller set are kept.
 func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*models.Tenant, error) {
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
 	}
 	if tenant.PlanID == "" {
 		tenant.PlanID = models.PlanUnlimited.ID
+	}
+	now := time.Now().UTC()
+	if tenant.CreatedAt.IsZero() {
+		tenant.CreatedAt = now
+	}
+	if tenant.UpdatedAt.IsZero() {
+		tenant.UpdatedAt = now
 	}
 	if err := r.checkSlugFree(ctx, tenant); err != nil {
 		return nil, err
@@ -65,7 +73,8 @@ func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*mod
 
 // Update wraps the base Update to keep the registration mode + plan id
 // consistent with the schema: empty zero-values are normalised to the
-// DB defaults (closed / unlimited) before persisting.
+// DB defaults (closed / unlimited) before persisting. It sets updated_at to
+// now, as the postgres registry does.
 func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*models.Tenant, error) {
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
@@ -73,6 +82,7 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.PlanID == "" {
 		tenant.PlanID = models.PlanUnlimited.ID
 	}
+	tenant.UpdatedAt = time.Now().UTC()
 	if err := r.checkSlugFree(ctx, tenant); err != nil {
 		return nil, err
 	}

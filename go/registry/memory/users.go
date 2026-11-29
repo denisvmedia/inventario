@@ -97,9 +97,10 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (*models.Us
 	return &user, nil
 }
 
-// Update replaces the users row. Like postgres it refuses a write that names
-// another tenant than the row holds (registry.ErrUserTenantChanged): only
-// UserTenantMover moves a user between tenants.
+// Update replaces the users row and sets its updated_at to now. Like postgres
+// it refuses a write that names another tenant than the row holds
+// (registry.ErrUserTenantChanged): only UserTenantMover moves a user between
+// tenants.
 func (r *UserRegistry) Update(_ context.Context, user models.User) (*models.User, error) {
 	if user.GetID() == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
@@ -118,6 +119,7 @@ func (r *UserRegistry) Update(_ context.Context, user models.User) (*models.User
 	}
 	// The UUID is immutable, as in the base registry.
 	user.UUID = existing.UUID
+	user.UpdatedAt = time.Now().UTC()
 	r.items.Set(user.ID, new(user))
 	return new(user), nil
 }

@@ -72,6 +72,17 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (_ *models.
 		user.UUID = uuid.New().String()
 	}
 
+	// Insert names every db-tagged column, so a zero CreatedAt would replace
+	// the column default with year 1. A caller that sets the timestamps, such
+	// as a seed that backdates an account, keeps them.
+	now := time.Now().UTC()
+	if user.CreatedAt.IsZero() {
+		user.CreatedAt = now
+	}
+	if user.UpdatedAt.IsZero() {
+		user.UpdatedAt = now
+	}
+
 	// The legacy users.user_id self-FK was removed by issue #1289 Gap B —
 	// the row's own id column is authoritative, so nothing else to populate.
 
@@ -150,6 +161,7 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	if user.TenantID == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "TenantID"))
 	}
+	user.UpdatedAt = time.Now().UTC()
 
 	reg := r.newSQLRegistry()
 
