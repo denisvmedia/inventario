@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"ptah.run/dbschema"
 	"ptah.run/migration/migrationfile"
@@ -14,6 +15,10 @@ import (
 // revisionStateFailed is the state Ptah's native revision table records for a
 // migration whose up body failed. Ptah does not export it.
 const revisionStateFailed = "failed"
+
+// errRevisionRowChanged is returned when the revision row to remove no longer
+// matches what was read under the migration lock.
+var errRevisionRowChanged = errx.NewSentinel("the revision row changed after it was read")
 
 // discardRolledBackFailure removes the revision row Ptah left for a migration
 // whose transaction failed and rolled back, and reports whether it removed one.
@@ -31,12 +36,16 @@ const revisionStateFailed = "failed"
 // The row goes only when all of these hold:
 //
 //   - A statement of the body failed: failure is a
-//     *migrator.MigrationExecutionError. A failed COMMIT is not one, and can
-//     leave the outcome unknown.
+//     *migrator.MigrationExecutionError, inside the
+//     *migrator.FailedMigrationError that names the migration. A failed
+//     COMMIT is not one, and can leave the outcome unknown; neither is a
+//     failure before the body started or after it finished.
 //   - The body ran inside a transaction; see ranInATransaction. PostgreSQL
-//     keeps nothing of a transaction that never reached COMMIT, and Ptah
-//     refuses a transactional body that commits on its own before it runs.
-//   - The row is the only dirty one and records an up run that failed with no
+//     keeps none of the schema changes or rows of a transaction that never
+//     reached COMMIT, and Ptah refuses a transactional body that commits on
+//     its own before it runs.
+//   - The row is the only dirty one, belongs to the migration the failure
+//     names, and records an up run that failed at a named statement with no
 //     statement applied and an outcome Ptah knows. Ptah refuses to start over
 //     any dirty row, so a dirty row now is the one this run wrote.
 //
@@ -50,6 +59,10 @@ func (m *Migrator) discardRolledBackFailure(
 	ptahMigrator *migrator.Migrator,
 	failure error,
 ) (bool, error) {
+	failed, ok := errors.AsType[*migrator.FailedMigrationError](failure)
+	if !ok {
+		return false, nil
+	}
 	if _, ok := errors.AsType[*migrator.MigrationExecutionError](failure); !ok {
 		return false, nil
 	}
@@ -59,7 +72,7 @@ func (m *Migrator) discardRolledBackFailure(
 		return false, errxtrace.Wrap("failed to read schema_migrations after the failed migration", err)
 	}
 	revision, ok := soleDirtyRevision(revisions)
-	if !ok || !failedWithNothingApplied(revision) {
+	if !ok || revision.Version != failed.Version || !failedWithNothingApplied(revision) {
 		return false, nil
 	}
 	migration := migrationByVersion(ptahMigrator.MigrationProvider().Migrations(), revision.Version)
@@ -81,8 +94,8 @@ func (m *Migrator) discardRolledBackFailure(
 	}
 	if removed != 1 {
 		return false, errxtrace.Wrap(
-			fmt.Sprintf("failed to remove the revision row of migration %d", revision.Version),
-			fmt.Errorf("the row changed after it was read: %d rows matched", removed),
+			fmt.Sprintf("failed to remove the revision row of migration %d: %d rows matched", revision.Version, removed),
+			errRevisionRowChanged,
 		)
 	}
 
@@ -110,14 +123,16 @@ func soleDirtyRevision(revisions []migrator.MigrationRevision) (migrator.Migrati
 }
 
 // failedWithNothingApplied reports whether revision records an up run of a
-// migration body that failed with none of its statements applied, and says so
-// with certainty: a row whose statement outcome is unknown reads zero applied
-// statements too.
+// migration body that failed at a statement it names, with none of its
+// statements applied, and says so with certainty: a row whose statement outcome
+// is unknown reads zero applied statements too, and a failed COMMIT names no
+// statement.
 func failedWithNothingApplied(revision migrator.MigrationRevision) bool {
 	return revision.Direction == migrator.MigrationDirectionUp &&
 		revision.State == revisionStateFailed &&
 		revision.Applied == 0 &&
 		revision.Total > 0 &&
+		revision.ErrorStatement != "" &&
 		!revision.StatementOutcomeUnknown()
 }
 

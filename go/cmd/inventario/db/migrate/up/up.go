@@ -18,7 +18,8 @@ import (
 // need different fixes.
 const (
 	// ExitCodeDirtyMigration is returned when a previous attempt left a
-	// migration half-applied.
+	// migration's revision row unfinished, so nobody can tell how much of the
+	// migration applied.
 	ExitCodeDirtyMigration = 3
 	// ExitCodeMigrationHistoryMismatch is returned when the database's
 	// migration history does not match this binary's migrations.
@@ -40,11 +41,11 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 		Long: `Apply all pending database migrations to bring the schema up to date.
 
 Each migration runs in its own transaction, so if any migration fails,
-it will be rolled back and the migration process will stop. The failed
-migration's revision row is removed, so the next run applies it again. A
-migration whose file starts with "-- +ptah no_transaction" or
-"-- atlas:txmode none" runs without a transaction; when it fails, its
-revision row stays, recorded as dirty.
+it will be rolled back and the migration process will stop. When a
+statement of the migration failed, its revision row is removed as well,
+so the next run applies it again. A migration whose file starts with
+"-- +ptah no_transaction" or "-- atlas:txmode none" runs without a
+transaction; when it fails, its revision row stays, recorded as dirty.
 
 A database a newer release migrated is left as it is: when every migration
 of this binary is applied and the ones it does not have are all newer, up
@@ -59,12 +60,12 @@ Exit status:
   0  Every migration of this binary is applied, or a newer release
      migrated the database (see above).
   1  Any other failure, such as an unreachable database, a migration
-     lock held too long, or a migration that failed and rolled back. A
-     retry can succeed.
-  3  A migration is recorded as dirty: an earlier attempt stopped partway,
-     in a migration that runs without a transaction or with an outcome
-     nobody could record. Reconcile the schema and the revision row by
-     hand.
+     lock held too long, or a statement of a migration that failed inside
+     its transaction. A retry can succeed.
+  3  A migration is recorded as dirty: an earlier attempt left its row
+     unfinished, such as a migration without a transaction that stopped
+     partway, a failed commit, or a killed process. Reconcile the schema
+     and the revision row by hand.
   4  The database's migration history does not match this binary's
      migrations: it records newer migrations but lacks one of this
      binary's, an applied migration's file changed, an applied migration

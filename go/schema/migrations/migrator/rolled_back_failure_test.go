@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	qt "github.com/frankban/quicktest"
 
@@ -72,10 +73,14 @@ func TestMigrateUp_RetriesAMigrationWhoseTransactionRolledBack(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	_, err = holder.ExecContext(ctx, `LOCK TABLE retry_lock IN ACCESS EXCLUSIVE MODE`)
 	c.Assert(err, qt.IsNil)
+	// The migration's lock_timeout is what ends the wait; the deadline only
+	// keeps the test from hanging if it stopped doing so.
+	runCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	var logs bytes.Buffer
 	err = migrator.New(dsn, dir).
 		SetLogger(slog.New(slog.NewJSONHandler(&logs, nil))).
-		MigrateUp(ctx, migrator.Args{})
+		MigrateUp(runCtx, migrator.Args{})
+	cancel()
 	c.Assert(holder.Rollback(), qt.IsNil)
 
 	c.Assert(err, qt.ErrorMatches, `(?s).*lock timeout.*`)
@@ -156,6 +161,41 @@ func TestMigrateUp_KeepsAFailedMigrationWithoutATransactionDirty(t *testing.T) {
 					c.Assert(revisionRows(c, db), qt.DeepEquals, before)
 				})
 			}
+		})
+	}
+}
+
+// A migration whose statements all ran and whose COMMIT failed, here on a
+// deferred foreign key, keeps its row. A failed COMMIT names no statement, and
+// in general it can leave the outcome unknown: the server may have committed
+// before the answer was lost. So the next run refuses it, dry run included.
+func TestMigrateUp_KeepsAMigrationWhoseCommitFailedDirty(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	versions := embeddedVersions(c)
+	embedMax := versions[len(versions)-1]
+	dsn, db := releaseDatabase(c, "commit_failed", embedMax)
+	version := embedMax + 100
+	dir := probeMigrationDir(c, version, "CREATE TABLE retry_parent (id INTEGER PRIMARY KEY);\n"+
+		"CREATE TABLE retry_probe (parent_id INTEGER REFERENCES retry_parent (id) DEFERRABLE INITIALLY DEFERRED);\n"+
+		"INSERT INTO retry_probe VALUES (1);\n")
+
+	err := migrator.New(dsn, dir).MigrateUp(ctx, migrator.Args{})
+
+	c.Assert(err, qt.ErrorMatches, `(?s).*violates foreign key constraint.*`)
+	c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrDirtyMigration)
+	state, recorded := revisionState(c, db, version)
+	c.Assert(recorded, qt.IsTrue)
+	c.Assert(state, qt.Equals, "failed")
+	c.Assert(tableExists(c, db, "retry_probe"), qt.IsFalse)
+
+	before := revisionRows(c, db)
+	for _, run := range bothRuns {
+		c.Run(run.name, func(c *qt.C) {
+			err := migrator.New(dsn, dir).MigrateUp(ctx, run.args)
+
+			c.Assert(err, qt.ErrorIs, migrator.ErrDirtyMigration)
+			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
 		})
 	}
 }

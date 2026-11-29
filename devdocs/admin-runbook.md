@@ -255,12 +255,14 @@ features follows the procedure every release does:
   example, rolls the whole migration back. `inventario db migrate up` then
   removes the migration's row from `schema_migrations`, logs a warning that
   says so, and exits with status 1, so the deploy wrappers' next attempt
-  runs it again.
+  runs it again. An error in the migration itself fails every attempt, so
+  read the first attempt's error instead of waiting for the retries to run
+  out.
 - **A migration that stopped partway.** A migration that runs without a
-  transaction (`-- +ptah no_transaction` or `-- atlas:txmode none` in its
-  file), or a failure whose outcome is unknown, keeps its row: the migrator
-  records it as dirty and refuses to retry it, and `inventario db migrate up`
-  exits with status 3. Reconcile the schema and the revision row by hand
+  transaction (`-- +ptah no_transaction` or `-- atlas:txmode none` at the top
+  of its file), a failed commit, or a process killed in the middle of a
+  migration keeps its row: the migrator records it as dirty and refuses to
+  retry it, and `inventario db migrate up` exits with status 3. Reconcile the schema and the revision row by hand
   against the migration file (chart README, "When a migration fails"), then
   run `migrate up` again. v0.4.0 and earlier also leave a migration whose
   transaction rolled back dirty; the chart README says how to clear that row.

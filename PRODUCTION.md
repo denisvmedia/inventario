@@ -1005,14 +1005,21 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
 - [ ] A failed migration fails the setup Job, and `--wait --wait-for-jobs` fails with it,
   so the Deployment is never touched and the old release keeps serving. Read the Job logs,
   fix forward, re-run. Do not roll the schema back in production — see Appendix D.
-  A migration whose transaction fails, on a deadlock or a statement timeout for example,
-  rolls back and leaves the schema as it was: `migrate up` removes its row from
-  `schema_migrations`, logs a warning that says so, and exits with status 1, so the
-  Job's next attempt (`dbRetry.attempts`, `dbRetry.intervalSeconds`) runs it again. An
-  error in the migration itself fails every attempt, and the Job fails once the attempts
-  run out. A migration that runs without a
-  transaction (its file starts with `-- +ptah no_transaction` or `-- atlas:txmode none`)
-  keeps its row as dirty instead, and the next attempt stops with status 3.
+  A migration with a statement that fails inside its transaction, on a deadlock or a
+  statement timeout for example, rolls back and leaves the schema as it was: `migrate up`
+  removes its row from `schema_migrations`, logs a warning that says so, and exits with
+  status 1, so the Job's next attempt (`dbRetry.attempts`, `dbRetry.intervalSeconds`)
+  runs it again. A migration that runs without a transaction (its file starts with
+  `-- +ptah no_transaction` or `-- atlas:txmode none`) keeps its row as dirty instead,
+  and the next attempt stops with status 3.
+  An error in the migration itself, such as a unique index over duplicate rows, fails
+  every attempt, and each attempt runs the migration again and takes its locks while the
+  old release serves. The error of the first attempt in the Job logs is the one to read.
+  With the defaults (60 attempts, 5 seconds apart) the setup Job's
+  `setupJob.activeDeadlineSeconds` (900) ends the Job before the attempts run out once an
+  attempt takes longer than about ten seconds. The pod is then killed in the middle of an
+  attempt, the migration's row stays in state `pending`, and the next deploy stops with
+  status 3 until the row is reconciled by hand.
 - [ ] **Upgrade release by release.** Do not skip a release on the way to a later one: a
   release can finish moving data that the next one deletes. From v0.2.x, upgrade to
   v0.3.x first and follow "Upgrading from v0.2.x" below; from v0.3.x, follow
@@ -1297,8 +1304,12 @@ Then look for those versions in the database, with the migration DSN:
 psql "$MIGRATOR_DSN" -c "SELECT version, description, state FROM schema_migrations WHERE version IN (<NEW_VERSIONS>)"
 ```
 
-A row in any state means a migration ran: `applied` fully, any other state in part. If you
-have already tried to go back to v0.3.0 or earlier, its refusal names such a migration.
+A row in any state means a migration ran: `applied` fully, any other state in part. The
+exception is the `failed` row that v0.4.0 and earlier leave for a migration whose
+transaction rolled back: `applied` is 0, `error_stmt` names the statement that failed,
+and the migration's file has no `-- +ptah no_transaction` or `-- atlas:txmode none`
+directive. Nothing of that migration ran. If you have already tried to go back to v0.3.0
+or earlier, its refusal names a migration that ran.
 
 - [ ] **Going back one release, to v0.4.0 or a later one.** Go
   back without a restore, whether a migration of the bad release ran or not, unless the
