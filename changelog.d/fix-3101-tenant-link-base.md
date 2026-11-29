@@ -10,3 +10,11 @@
   request. A tenant without a domain, and so every single-tenant installation,
   keeps its links on `--public-url`
   ([#3101](https://github.com/denisvmedia/inventario/issues/3101)).
+
+### Security
+
+- A password-reset token is redeemed only through the tenant it was issued in.
+  Through another tenant's host it gets the answer an unknown token gets and
+  stays unused. Before, a leaked reset link worked through any host the
+  installation serves
+  ([#3123](https://github.com/denisvmedia/inventario/issues/3123)).

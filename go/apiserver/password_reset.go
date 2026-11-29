@@ -187,6 +187,16 @@ func (api *PasswordResetAPI) handleResetPassword(w http.ResponseWriter, r *http.
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
+	// Tenant guard: a token is redeemable only through the tenant it was
+	// issued in (mirrors the magic-link verify check). It runs before the
+	// expiry check and answers like an unknown token, so a request through
+	// another tenant's host learns nothing about the token. Nothing is
+	// consumed here.
+	if tenantID := TenantIDFromContext(r.Context()); tenantID == "" || pr.TenantID != tenantID {
+		slog.WarnContext(r.Context(), "Password reset: tenant mismatch", "user_id", pr.UserID)
+		http.Error(w, "Invalid or expired reset token", http.StatusBadRequest)
+		return
+	}
 	if pr.IsExpired() {
 		http.Error(w, "Reset token has expired. Please request a new one.", http.StatusBadRequest)
 		return
