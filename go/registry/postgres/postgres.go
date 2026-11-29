@@ -7,7 +7,6 @@ import (
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
@@ -254,16 +253,12 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 	}, doCleanup
 }
 
-// queryExecModeParam is the DSN parameter through which pgx lets the
-// connection string choose how statements are sent.
-const queryExecModeParam = "default_query_exec_mode"
-
 // ParsePoolConfig parses dsn into the configuration of the registries'
 // connection pool.
 //
-// Unless dsn sets default_query_exec_mode, the pool sends every statement in
-// pgx's describe-exec mode: the server describes the statement on each
-// execution, and no connection keeps a prepared statement. pgx's default
+// The pool sends every statement in pgx's describe-exec mode: the server
+// describes the statement on each execution, and no connection keeps a
+// prepared statement. pgx's default
 // keeps one per statement and connection, and a prepared `SELECT *` or
 // `RETURNING *` does not survive a migration that adds or drops a column of
 // its table. PostgreSQL refuses its next execution on each connection
@@ -277,30 +272,29 @@ const queryExecModeParam = "default_query_exec_mode"
 // statement. Inside a transaction the describe holds the table's lock, and the
 // change waits for the transaction to end.
 //
-// The cost is one more round trip for each statement that goes through the
-// extended protocol, and a plan per execution. BEGIN, SET LOCAL, COMMIT and
-// every other statement without arguments that returns no rows use the
-// simple protocol in either mode. pgx's exec and simple_protocol modes need
+// The cost is one more round trip per statement and a plan per execution.
+// Only a statement without arguments that goes through Exec skips the extra
+// round trip, because pgx sends it with the simple protocol in every mode:
+// BEGIN, SET LOCAL, COMMIT and other commands. Every query pays it, a query
+// without arguments too (FileRegistry.List, WorkerControlRegistry.List). The
+// two round trips also need one backend: a pooler that may switch backends
+// between them, such as PgBouncer in transaction mode, breaks the statements
+// that run outside a transaction. pgx's exec and simple_protocol modes need
 // no extra round trip, but they send arguments as text typed from the Go
-// value, and a driver.Valuer that returns JSON as []byte then reaches a
-// jsonb column as bytea, which PostgreSQL rejects.
+// value, and a driver.Valuer that returns JSON as []byte then reaches a jsonb
+// column as bytea, which PostgreSQL rejects.
 //
-// A DSN that sets default_query_exec_mode keeps its choice.
+// The mode replaces any default_query_exec_mode in dsn. That pgx parameter is
+// no setting operators can use: the same DSN reaches the migrator, whose
+// lib/pq connection hands it to the server as a startup parameter, and pg_dump
+// in the backup job, and the server and pg_dump both refuse it.
 func ParsePoolConfig(dsn string) (*pgxpool.Config, error) {
 	poolConfig, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to parse PostgreSQL connection string", err)
 	}
 
-	// pgx consumes the parameter while parsing, so read the DSN again to
-	// tell an explicit cache_statement from the default.
-	connConfig, err := pgconn.ParseConfig(dsn)
-	if err != nil {
-		return nil, errxtrace.Wrap("failed to parse PostgreSQL connection string", err)
-	}
-	if _, explicit := connConfig.RuntimeParams[queryExecModeParam]; !explicit {
-		poolConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeDescribeExec
-	}
+	poolConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeDescribeExec
 
 	return poolConfig, nil
 }

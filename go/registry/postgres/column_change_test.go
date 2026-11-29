@@ -4,13 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/jmoiron/sqlx"
 
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
@@ -24,8 +26,7 @@ import (
 // connections prepared before the migration (#3112). These tests run registry
 // calls through the pool NewPostgresRegistrySet builds, change the table from
 // another connection, and run the same calls again. The pool has one
-// connection, so the second call runs where the first one prepared its
-// statements.
+// connection, so the second call runs where the first one ran.
 
 // columnChangeProbe is the column the tests add to a table and drop again.
 const columnChangeProbe = "column_change_probe"
@@ -37,14 +38,14 @@ const sqlStateCachedPlanChanged = "0A000"
 
 type columnChangeFixture struct {
 	ctx        context.Context
-	factorySet *registry.FactorySet // built by NewPostgresRegistrySet
+	factorySet *registry.FactorySet // on a pool of one connection
 	set        *registry.Set        // the user and group registries of factorySet
 	owner      *pgxpool.Pool        // the shared test pool, connected as the schema owner
 }
 
-// newColumnChangeFixture builds the registries on a production pool with one
-// connection. dsnParams are added to the DSN.
-func newColumnChangeFixture(t *testing.T, dsnParams url.Values) columnChangeFixture {
+// newColumnChangeFixture builds the registries with newFactorySet, which gets
+// the DSN of the test database.
+func newColumnChangeFixture(t *testing.T, newFactorySet func(c *qt.C, dsn string) *registry.FactorySet) columnChangeFixture {
 	t.Helper()
 	c := qt.New(t)
 
@@ -59,23 +60,48 @@ func newColumnChangeFixture(t *testing.T, dsnParams url.Values) columnChangeFixt
 	c.Assert(err, qt.IsNil)
 	c.Assert(groups, qt.Not(qt.HasLen), 0)
 
-	u, err := url.Parse(dsn)
-	c.Assert(err, qt.IsNil)
-	query := u.Query()
-	query.Set("pool_max_conns", "1")
-	maps.Copy(query, dsnParams)
-	u.RawQuery = query.Encode()
-
-	newFactorySet, closeFactorySet := postgres.NewPostgresRegistrySet()
-	factorySet, err := newFactorySet(registry.Config(u.String()))
-	c.Assert(err, qt.IsNil)
-	t.Cleanup(func() { c.Check(closeFactorySet(), qt.IsNil) })
+	factorySet := newFactorySet(c, dsn)
 
 	ctx := appctx.WithGroup(appctx.WithUser(c.Context(), user), groups[0])
 	set, err := factorySet.CreateUserRegistrySet(ctx)
 	c.Assert(err, qt.IsNil)
 
 	return columnChangeFixture{ctx: ctx, factorySet: factorySet, set: set, owner: owner}
+}
+
+// productionFactorySet builds the registries the way the server does, through
+// NewPostgresRegistrySet, on a pool of one connection.
+func productionFactorySet(c *qt.C, dsn string) *registry.FactorySet {
+	c.Helper()
+	u, err := url.Parse(dsn)
+	c.Assert(err, qt.IsNil)
+	query := u.Query()
+	query.Set("pool_max_conns", "1")
+	u.RawQuery = query.Encode()
+
+	newFactorySet, closeFactorySet := postgres.NewPostgresRegistrySet()
+	factorySet, err := newFactorySet(registry.Config(u.String()))
+	c.Assert(err, qt.IsNil)
+	c.Cleanup(func() { c.Check(closeFactorySet(), qt.IsNil) })
+	return factorySet
+}
+
+// cacheStatementFactorySet builds the registries on a pool of one connection
+// in pgx's default mode, cache_statement, which keeps every statement
+// prepared on the connection.
+func cacheStatementFactorySet(c *qt.C, dsn string) *registry.FactorySet {
+	c.Helper()
+	config, err := postgres.ParsePoolConfig(dsn)
+	c.Assert(err, qt.IsNil)
+	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheStatement
+	config.MaxConns = 1
+
+	pool, err := pgxpool.NewWithConfig(c.Context(), config)
+	c.Assert(err, qt.IsNil)
+	c.Cleanup(pool.Close)
+	db := sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx")
+	c.Cleanup(func() { c.Check(db.Close(), qt.IsNil) })
+	return postgres.NewFactorySet(db)
 }
 
 // addProbe adds columnChangeProbe to table on the schema owner's connection,
@@ -166,7 +192,7 @@ func sqlState(err error) string {
 // when a migration dropped a column of files.
 func TestFileRegistry_ColumnChange_StatementsPreparedBeforeKeepWorking(t *testing.T) {
 	c := qt.New(t)
-	fx := newColumnChangeFixture(t, nil)
+	fx := newColumnChangeFixture(t, productionFactorySet)
 	fx.useFiles(c, "before")
 
 	fx.addProbe(c, "files")
@@ -178,7 +204,7 @@ func TestFileRegistry_ColumnChange_StatementsPreparedBeforeKeepWorking(t *testin
 
 func TestWorkerControlRegistry_ColumnChange_StatementsPreparedBeforeKeepWorking(t *testing.T) {
 	c := qt.New(t)
-	fx := newColumnChangeFixture(t, nil)
+	fx := newColumnChangeFixture(t, productionFactorySet)
 	fx.useWorkerControl(c, "before")
 
 	fx.addProbe(c, "worker_control")
@@ -188,13 +214,12 @@ func TestWorkerControlRegistry_ColumnChange_StatementsPreparedBeforeKeepWorking(
 	fx.useWorkerControl(c, "after drop")
 }
 
-// A DSN that sets default_query_exec_mode keeps its choice. With pgx's
-// cache_statement, a statement prepared before the change fails once on the
-// connection, and pgx prepares it again for the next call. This is the
-// failure the tests above guard against.
+// In pgx's default mode, cache_statement, a statement prepared before the
+// change fails once on the connection, and pgx prepares it again for the next
+// call. This is the failure the tests above guard against.
 func TestFileRegistry_ColumnChange_CacheStatementModeFailsOnce(t *testing.T) {
 	c := qt.New(t)
-	fx := newColumnChangeFixture(t, url.Values{"default_query_exec_mode": {"cache_statement"}})
+	fx := newColumnChangeFixture(t, cacheStatementFactorySet)
 	file := fx.createFile(c, "before")
 	_, err := fx.set.FileRegistry.Get(fx.ctx, file.ID)
 	c.Assert(err, qt.IsNil)
