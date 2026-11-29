@@ -427,8 +427,15 @@ services:
       # Mount source code for development testing
       - ./go:/app/go:ro
     working_dir: /app/go
-    # Run migrations
-    command: ["go", "run", ".", "migrate", "--db-dsn=postgres://${POSTGRES_TEST_USER:-inventario_test}:${POSTGRES_TEST_PASSWORD:-test_password}@postgres-test:5432/${POSTGRES_TEST_DB:-inventario_test}?sslmode=disable&pool_max_conns=5&pool_min_conns=1"]
+    # Create the roles and extensions the migrations need, then apply them,
+    # as the PostgreSQL CI lane does (.github/workflows/go-test-postgres.yml).
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        go run ./cmd/inventario db bootstrap apply --db-dsn="$$POSTGRES_TEST_DSN" --username=inventario --username-for-migrations=inventario_migrator
+        go run ./cmd/inventario db migrate up --db-dsn="$$POSTGRES_TEST_DSN"
     # Automatically remove container after stopping
     restart: "no"
 

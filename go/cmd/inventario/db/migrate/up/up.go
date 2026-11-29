@@ -34,9 +34,14 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 Each migration runs in its own transaction, so if any migration fails,
 it will be rolled back and the migration process will stop.
 
+A database a newer release migrated is left as it is: when every migration
+of this binary is applied and the ones it does not have are all newer, up
+logs a warning, applies nothing and succeeds. See ROLLING BACK in
+"inventario db migrate --help".
+
 Examples:
-  inventario migrate up                    # Apply all pending migrations
-  inventario migrate up --dry-run          # Preview what would be applied`,
+  inventario db migrate up                 # Apply all pending migrations
+  inventario db migrate up --dry-run       # Preview what would be applied`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return c.migrateUp(&c.config, dbConfig)
 		},

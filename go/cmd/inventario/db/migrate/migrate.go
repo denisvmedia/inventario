@@ -67,13 +67,20 @@ MIGRATION SAFETY:
 ROLLING BACK:
 
   There is no down command. In production, fix forward or go back to the
-  previous release. An older release refuses a database that records a
-  migration it has no file for, so once a migration of the newer release
-  has run, fully or in part, going back needs the backup taken before the
-  upgrade restored first. An upgrade refused before any migration ran needs
-  no restore. Appendix D of PRODUCTION.md shows how to tell the two apart,
-  and how to run down migrations on a development database with the Ptah
-  CLI.`,
+  previous release. "migrate up" accepts a database the next release
+  migrated: when every migration of its own is applied and the ones it does
+  not have are all newer, it logs a warning and applies nothing. So going
+  back to this release works even after the newer release's migrations ran,
+  because each release's migrations must keep working with the previous
+  release's code (expand-contract, Appendix C of PRODUCTION.md). A migration
+  of the newer release that stopped partway is still refused as dirty.
+
+  v0.3.0 and earlier refuse a database that records a migration they have
+  no file for. Going back to one of them after a migration of the newer
+  release ran, fully or in part, needs the backup taken before the upgrade
+  restored first; an upgrade refused before any migration ran needs no
+  restore. Appendix D of PRODUCTION.md shows how to tell the two apart, and
+  how to run down migrations on a development database with the Ptah CLI.`,
 		Args: cobra.NoArgs, // Disallow unknown subcommands
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()

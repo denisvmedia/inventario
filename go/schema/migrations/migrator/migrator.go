@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/go-extras/errx"
@@ -67,6 +69,13 @@ var ErrDuplicateTenantDomains = errx.NewSentinel("tenants share a domain")
 // it applies anything.
 var ErrLegacyFileLinksNotMoved = errx.NewSentinel("files still have attachments in the legacy link columns")
 
+// ErrMigrationGap is returned by MigrateUp when the database records
+// migrations newer than every migration this binary embeds, yet one of the
+// binary's own migrations is not applied. A release applies every migration
+// before its own, so no release leaves a database in this state, and an older
+// binary cannot tell what its schema holds.
+var ErrMigrationGap = errx.NewSentinel("the database records newer migrations but not every migration of this binary")
+
 // requiredExtensions are the extensions the migration chain cannot run without.
 // pg_trgm supplies gin_trgm_ops for the trigram indexes on commodities, files and tags.
 var requiredExtensions = []string{"pg_trgm"}
@@ -112,7 +121,13 @@ func (m *Migrator) SetLogger(logger *slog.Logger) *Migrator {
 	return &tmp
 }
 
-// MigrateUp applies migrations using embedded migrations or file-based migrations
+// MigrateUp applies the pending migrations of m's migration filesystem.
+//
+// A database a newer release migrated is accepted as it is: when every
+// migration the database records and this binary does not embed is newer than
+// the binary's newest, and every embedded migration is applied, MigrateUp logs
+// a warning and applies nothing. That is what lets an older release roll back
+// over a newer schema; see acceptNewerSchema.
 func (m *Migrator) MigrateUp(ctx context.Context, args Args) error {
 	dsn, err := m.connURL()
 	if err != nil {
@@ -134,6 +149,39 @@ func (m *Migrator) MigrateUp(ctx context.Context, args Args) error {
 	}
 	defer conn.Close()
 
+	if args.DryRun {
+		// On a dry-run connection Ptah writes nothing, its revision table
+		// included, and takes no lock.
+		conn.SchemaWriter().SetDryRun(true)
+	}
+
+	ptahMigrator, err := migrator.NewFSMigrator(conn, m.migFS)
+	if err != nil {
+		return errxtrace.Wrap("failed to create Ptah migrator", err)
+	}
+
+	// The lock covers everything from the first read of the revision table to
+	// the check after the apply, so a concurrent run of another release cannot
+	// change the history between the decision and the work. Ptah's own apply
+	// runs under the held lock and does not take it again.
+	return ptahMigrator.HoldMigrationLock(ctx, "migrate up", func(ctx context.Context) error {
+		return m.migrateUpLocked(ctx, conn, ptahMigrator, args)
+	})
+}
+
+// migrateUpLocked is MigrateUp once the migration lock is held.
+func (m *Migrator) migrateUpLocked(ctx context.Context, conn *dbschema.DatabaseConnection, ptahMigrator *migrator.Migrator, args Args) error {
+	embedded := ptahMigrator.MigrationProvider().Migrations()
+	newer, err := m.newerMigrationsApplied(ctx, embedded)
+	if err != nil {
+		return err
+	}
+	if len(newer) > 0 {
+		// Nothing is pending, so the checks below, which guard a pending
+		// migration, have nothing to guard.
+		return m.acceptNewerSchema(ctx, conn, embedded, newer)
+	}
+
 	// A missing extension is a setup problem. Reporting it here names the extension
 	// rather than failing later on whatever operator class it supplied.
 	if err := m.verifyExtensions(ctx); err != nil {
@@ -151,12 +199,6 @@ func (m *Migrator) MigrateUp(ctx context.Context, args Args) error {
 	// columns a pending migration drops. Stopping here keeps them.
 	if err := m.verifyLegacyFileLinksMoved(ctx); err != nil {
 		return err
-	}
-
-	// Create migrator
-	ptahMigrator, err := migrator.NewFSMigrator(conn, m.migFS)
-	if err != nil {
-		return errxtrace.Wrap("failed to create Ptah migrator", err)
 	}
 
 	// Use file-based migrations from the provided filesystem
@@ -210,6 +252,145 @@ func (m *Migrator) MigrateUp(ctx context.Context, args Args) error {
 
 	m.logger.InfoContext(ctx, "Migrations completed successfully")
 	return nil
+}
+
+// newerMigrationsApplied returns the migrations the database records as
+// applied that this binary does not embed, when the database is ahead of the
+// binary: each of them is newer than the binary's newest migration, every
+// embedded migration is applied, and no revision is unfinished.
+//
+// Any other history returns nil and goes on to Ptah, which refuses it there:
+// an unfinished revision as dirty, and an applied migration with no file that
+// is older than the binary's newest as a migration this directory cannot
+// account for. A database whose newer migrations sit above an embedded
+// migration that is not applied returns ErrMigrationGap.
+func (m *Migrator) newerMigrationsApplied(ctx context.Context, embedded []*migrator.Migration) ([]int64, error) {
+	if len(embedded) == 0 {
+		return nil, nil
+	}
+
+	db, err := m.open()
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to connect to database", err)
+	}
+	defer db.Close()
+
+	applied, unfinished, err := readRevisionStates(ctx, db)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to read schema_migrations", err)
+	}
+	if unfinished {
+		return nil, nil
+	}
+
+	held := make(map[int64]bool, len(embedded))
+	for _, migration := range embedded {
+		held[migration.Version] = true
+	}
+	embedMax := embedded[len(embedded)-1].Version
+
+	var newer []int64
+	for version := range applied {
+		if held[version] {
+			continue
+		}
+		if version < embedMax {
+			return nil, nil
+		}
+		newer = append(newer, version)
+	}
+	if len(newer) == 0 {
+		return nil, nil
+	}
+	slices.Sort(newer)
+
+	for _, migration := range embedded {
+		if applied[migration.Version] {
+			continue
+		}
+		m.logger.ErrorContext(ctx, "the database records newer migrations but not every migration of this binary",
+			"missing_version", migration.Version,
+			"newer_versions", joinVersions(newer),
+		)
+		return nil, errxtrace.ClassifyNew(
+			fmt.Sprintf("migration %d of this binary is not applied, yet the database records newer migrations "+
+				"this binary does not have (%s). No release leaves a database in this state, so this binary "+
+				"cannot tell what the schema holds: restore the backup taken before the upgrade, or reconcile "+
+				"schema_migrations with the schema by hand",
+				migration.Version, joinVersions(newer)),
+			ErrMigrationGap,
+		)
+	}
+	return newer, nil
+}
+
+// readRevisionStates returns the versions schema_migrations records as
+// applied, and whether any row is in another state: a migration Ptah started
+// and did not finish. A database without the table has neither.
+//
+// It reads the native layout with its own SELECT, as readAppliedVersion does,
+// so that the decision costs one query and writes nothing, the dry run
+// included; Ptah's reads initialize the revision table first.
+func readRevisionStates(ctx context.Context, db *sql.DB) (applied map[int64]bool, unfinished bool, err error) {
+	rows, err := db.QueryContext(ctx, `SELECT version, state FROM schema_migrations`)
+	if err != nil {
+		if isUndefinedTable(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	defer rows.Close()
+
+	applied = make(map[int64]bool)
+	for rows.Next() {
+		var version int64
+		var state string
+		if err := rows.Scan(&version, &state); err != nil {
+			return nil, false, err
+		}
+		if state == "applied" {
+			applied[version] = true
+		} else {
+			unfinished = true
+		}
+	}
+	return applied, unfinished, rows.Err()
+}
+
+// acceptNewerSchema checks what this binary can check of a database a newer
+// release migrated, and applies nothing.
+//
+// Each release's migrations keep working with the previous release's code
+// (expand-contract, PRODUCTION.md Appendix C), so the previous release runs
+// on the newer schema, and rolling the image back needs no restore. What this
+// binary can check is that the migrations it shares with the database are the
+// ones it carries, which Ptah does by comparing their checksums. Ptah would
+// also refuse the newer migrations for having no file here. That is the one
+// check left out, by giving Ptah the same migrations through a provider that
+// does not claim to be the whole history.
+func (m *Migrator) acceptNewerSchema(ctx context.Context, conn *dbschema.DatabaseConnection, embedded []*migrator.Migration, newer []int64) error {
+	shared := migrator.NewMigrator(conn, migrator.NewRegisteredMigrationProvider(embedded...))
+	if _, err := shared.VerifyAppliedChecksums(ctx); err != nil {
+		return errxtrace.Wrap("a newer release migrated this database, and a migration this binary shares with it "+
+			"does not match this binary's file", err)
+	}
+
+	m.logger.WarnContext(ctx, "schema_migrations records migrations newer than the binary's embedded migrations: "+
+		"a newer release migrated this database. Every migration of this binary is applied, so nothing is applied, "+
+		"and this release runs on the newer schema",
+		"newer_versions", joinVersions(newer),
+		"embedded_max_version", embedded[len(embedded)-1].Version,
+	)
+	return nil
+}
+
+// joinVersions lists migration versions for a message.
+func joinVersions(versions []int64) string {
+	parts := make([]string, len(versions))
+	for i, version := range versions {
+		parts[i] = strconv.FormatInt(version, 10)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // verifyExtensions reports the extensions in requiredExtensions that the target
@@ -502,9 +683,10 @@ func compareSchemaVersion(logger *slog.Logger, dbVersion, embedMax int64) error 
 			ErrSchemaLagsBinary,
 		)
 	case dbVersion > embedMax:
-		// DB ahead of binary is also worth flagging: it usually means an
-		// operator manually applied newer migrations or rolled the binary
-		// back. Not necessarily fatal, so warn rather than error.
+		// A newer release migrated the database and the binary was rolled
+		// back. Each release's migrations keep working with the previous
+		// release's code, so this binary serves the newer schema, as MigrateUp
+		// accepts it (acceptNewerSchema). Worth a warning, not a refusal.
 		logger.Warn("schema_migrations.version is ahead of the binary's embedded migrations",
 			"db_version", dbVersion,
 			"embedded_max_version", embedMax,
