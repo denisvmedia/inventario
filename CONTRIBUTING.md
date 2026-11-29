@@ -279,7 +279,11 @@ A change the previous release cannot run against needs an `### Operators`
 entry that says so, because going back to the previous release after it ran
 needs the backup restored: a migration that breaks the expand-contract rule,
 or new data the previous release cannot read, such as a new status value.
-Appendix D of [`PRODUCTION.md`](PRODUCTION.md) lists what counts.
+Appendix D of [`PRODUCTION.md`](PRODUCTION.md) lists what counts. The
+Previous Release Compatibility check runs the previous release's registry
+tests against the schema a pull request's migrations build and fails when the
+migrations break one; a pull request that breaks the previous release on
+purpose carries that entry and the `breaks-previous-release` label.
 
 Skip it for refactors, test-only changes, CI plumbing and dependency bumps —
 they are in the git history, and a changelog nobody can skim is a changelog

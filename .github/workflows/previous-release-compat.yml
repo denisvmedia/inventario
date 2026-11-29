@@ -1,0 +1,166 @@
+name: Previous Release Compatibility
+
+# Runs the previous release's PostgreSQL registry tests against the schema a
+# pull request's migrations build, and fails when the pull request makes one
+# of them fail.
+#
+# Each release's migrations must keep working with the previous release's
+# code (PRODUCTION.md, Appendix C). The old pods serve against the new schema
+# during a rolling upgrade, and the previous release's `migrate up` accepts a
+# database the next release migrated, so going back to it needs no restore.
+# `migration-plan.yml` catches a migration that removes something; a NOT NULL
+# column without a default, a new constraint or a changed row security policy
+# is not destructive and still breaks the old code. The script says how the old
+# tests meet the new schema and why a failure the base commit already has does
+# not count.
+#
+# Some migrations are meant to break the previous release. The pull request
+# then says so in an `### Operators` changelog entry, because going back needs
+# the backup restored, and carries the `breaks-previous-release` label. The
+# lane still runs and reports, and no longer fails; the label is the record
+# that somebody read the report and accepted it.
+#
+# workflow_dispatch runs it on any branch, against the newest release or the
+# tag given. With no base commit to compare with, every failure counts.
+
+on:
+  pull_request:
+    # `labeled` / `unlabeled` because the gate reads the
+    # `breaks-previous-release` label from the event payload; without them the
+    # check would describe the label as it was at the last push. The `changes`
+    # job ignores every other label.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Release tag whose tests run (default the newest vX.Y.Z tag)
+        required: false
+        type: string
+
+concurrency:
+  # A run for any other label skips every job. Its own group keeps it from
+  # cancelling a run that is testing, which would leave a skipped check that
+  # reads as green.
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{
+    ((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+    github.event.label.name != 'breaks-previous-release') && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'pull_request' &&
+      ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+      github.event.label.name == 'breaks-previous-release')
+    outputs:
+      migrations: ${{ steps.filter.outputs.go_migrations }}
+      ci: ${{ steps.filter.outputs.ci }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Find the commit the pull request merges into
+        id: base
+        uses: ./.github/actions/pr-merge-base
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        with:
+          filters: .github/filters.yml
+          # Diff with git: the pull request files API would spend the
+          # repository's hourly request budget (devdocs/ci/github-api-budget.md).
+          token: ''
+          base: ${{ steps.base.outputs.sha }}
+
+  compat:
+    name: Run the previous release against the new schema
+    runs-on: ubuntu-latest
+    needs: changes
+    # always(): on workflow_dispatch `changes` is skipped, and a skipped need
+    # skips this job too unless the condition says otherwise.
+    if: >-
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+      (needs.changes.result == 'success' &&
+      (needs.changes.outputs.migrations == 'true' || needs.changes.outputs.ci == 'true')))
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: inventario_compat
+          POSTGRES_USER: inventario_compat
+          POSTGRES_PASSWORD: compat_password
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    env:
+      POSTGRES_TEST_DSN: "postgres://inventario_compat:compat_password@localhost:5432/inventario_compat?sslmode=disable"
+      BREAKS_PREVIOUS_RELEASE: ${{ contains(github.event.pull_request.labels.*.name, 'breaks-previous-release') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The release tags, and the base commit's migrations to compare with.
+          fetch-depth: 0
+
+      - name: Find the commit the pull request merges into
+        id: base
+        uses: ./.github/actions/pr-merge-base
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go/go.mod
+          cache: true
+          cache-dependency-path: go/go.sum
+
+      - name: Check that the label comes with an Operators entry
+        if: env.BREAKS_PREVIOUS_RELEASE == 'true'
+        env:
+          BASE: ${{ steps.base.outputs.sha || github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Operators learn that going back needs a restore from the release
+          # notes, so the label needs an entry there. Between the release pull
+          # request and the tag entries go into CHANGELOG.md, which counts too.
+          if ! git diff --quiet "$BASE" HEAD -- CHANGELOG.md; then
+            exit 0
+          fi
+          mapfile -t fragments < <(git diff --name-only --diff-filter=AM "$BASE" HEAD -- changelog.d/ |
+            grep -v '^changelog.d/README.md$' || true)
+          if [ "${#fragments[@]}" -gt 0 ] && grep -q '^### Operators$' "${fragments[@]}"; then
+            exit 0
+          fi
+          echo "::error::The breaks-previous-release label needs an '### Operators' entry in this pull request's changelog.d fragment that says going back to the previous release needs the backup restored."
+          exit 1
+
+      - name: Run the previous release's registry tests against the new schema
+        env:
+          PREVIOUS: ${{ inputs.previous }}
+          BASE: ${{ steps.base.outputs.sha || github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$PREVIOUS" ]; then
+            args+=(--previous "$PREVIOUS")
+          fi
+          if [ -n "$BASE" ]; then
+            args+=(--base "$BASE")
+          fi
+          if [ "$BREAKS_PREVIOUS_RELEASE" = "true" ]; then
+            args+=(--allow-failure)
+          fi
+          .github/scripts/previous-release-compat.sh "${args[@]}"
