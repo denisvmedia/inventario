@@ -497,7 +497,6 @@ function CardShell({
   subtitle,
   icon,
   testId,
-  ariaLabel,
   recent,
   related,
 }: {
@@ -506,7 +505,6 @@ function CardShell({
   subtitle?: string
   icon: ReactNode
   testId: string
-  ariaLabel: string
   // Remembered when the card is opened, for the empty page and the empty
   // command palette.
   recent?: { groupSlug: string; entry: Omit<RecentEntry, "visitedAt" | "url"> }
@@ -538,7 +536,6 @@ function CardShell({
             "opacity-70 cursor-not-allowed"
           )}
           data-testid={testId}
-          aria-label={ariaLabel}
         >
           {inner}
         </div>
@@ -557,7 +554,6 @@ function CardShell({
           onClick={onOpen}
           className="block rounded-xl border border-border bg-card p-3 hover:bg-muted/40 transition-colors"
           data-testid={testId}
-          aria-label={ariaLabel}
         >
           {inner}
         </Link>
@@ -571,7 +567,6 @@ function CardShell({
         onClick={onOpen}
         className="min-w-0 flex-1 rounded-xl p-3"
         data-testid={testId}
-        aria-label={ariaLabel}
       >
         {inner}
       </Link>
@@ -615,7 +610,6 @@ function CommodityCard({
       subtitle={commoditySubtitle(t, resource.attributes, match, tagLabel, customFieldName)}
       icon={<Package className="size-4 text-muted-foreground" aria-hidden="true" />}
       testId={`result-commodity-${resource.id}`}
-      ariaLabel={t("search:resultCard.openItem")}
       recent={
         groupSlug ? { groupSlug, entry: { type: "commodity", id: resource.id, title } } : undefined
       }
@@ -640,7 +634,6 @@ function LocationCard({
       subtitle={subtitle}
       icon={<MapPin className="size-4 text-muted-foreground" aria-hidden="true" />}
       testId={`result-location-${resource.id}`}
-      ariaLabel={t("search:resultCard.openLocation")}
       recent={
         groupSlug ? { groupSlug, entry: { type: "location", id: resource.id, title } } : undefined
       }
@@ -673,7 +666,6 @@ function AreaCard({
       title={title}
       icon={<Box className="size-4 text-muted-foreground" aria-hidden="true" />}
       testId={`result-area-${resource.id}`}
-      ariaLabel={t("search:resultCard.openArea")}
       recent={
         groupSlug ? { groupSlug, entry: { type: "area", id: resource.id, title } } : undefined
       }
@@ -708,7 +700,6 @@ function TagCard({
       subtitle={isFileTag ? t("search:resultCard.fileTag") : t("search:resultCard.itemTag")}
       icon={<Tag className="size-4 text-muted-foreground" aria-hidden="true" />}
       testId={`result-tag-${resource.id}`}
-      ariaLabel={t("search:resultCard.openTag")}
       recent={groupSlug ? { groupSlug, entry: { type: "tag", id: resource.id, title } } : undefined}
       related={
         groupSlug
@@ -735,7 +726,6 @@ function FileCard({
   resource: SearchResource<FileAttrs>
   groupSlug: string | null
 }) {
-  const { t } = useTranslation()
   const title = resource.attributes.title ?? resource.id
   const subtitle = resource.attributes.path ?? undefined
   return (
@@ -745,7 +735,6 @@ function FileCard({
       subtitle={subtitle}
       icon={<FileText className="size-4 text-muted-foreground" aria-hidden="true" />}
       testId={`result-file-${resource.id}`}
-      ariaLabel={t("search:resultCard.openFile")}
       recent={
         groupSlug ? { groupSlug, entry: { type: "file", id: resource.id, title } } : undefined
       }

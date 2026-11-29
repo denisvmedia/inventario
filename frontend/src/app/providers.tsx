@@ -28,7 +28,11 @@ export function Providers({ children }: ProvidersProps) {
           <BrowserRouter>
             <AuthProvider>{children}</AuthProvider>
           </BrowserRouter>
-          {import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}
+          {/* The e2e stack turns the devtools off: their corner button
+              covers what a production build shows there. */}
+          {import.meta.env.DEV && import.meta.env.VITE_QUERY_DEVTOOLS !== "off" && (
+            <ReactQueryDevtools initialIsOpen={false} />
+          )}
         </QueryClientProvider>
       </DensityProvider>
     </ThemeProvider>

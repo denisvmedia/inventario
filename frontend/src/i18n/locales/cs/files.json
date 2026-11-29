@@ -123,8 +123,7 @@
     "errorDescription": "Soubory pro tuto entitu se nepodařilo načíst. Zkuste to za chvíli znovu.",
     "errorTitle": "Soubory se nepodařilo načíst",
     "title": "Soubory",
-    "attachExisting": "Připojit existující",
-    "attachExistingLabel": "Připojit existující soubor"
+    "attachExisting": "Připojit existující"
   },
   "list": {
     "columnCategory": "Kategorie",
@@ -136,7 +135,6 @@
     "footerTotal_many": "{{count}} souboru · {{size}} celkem",
     "footerTotal_other": "{{count}} souborů · {{size}} celkem",
     "nextPage": "Další stránka",
-    "openDetail": "Otevřít {{title}}",
     "previousPage": "Předchozí stránka",
     "selectAll": "Vybrat vše na této stránce",
     "selectFile": "Vybrat {{title}}",

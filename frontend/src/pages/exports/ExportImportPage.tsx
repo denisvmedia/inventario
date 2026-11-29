@@ -145,6 +145,7 @@ export function ExportImportPage() {
       <form onSubmit={onSubmit} className="flex flex-col gap-5" data-testid="import-form">
         <div className="flex flex-col gap-2">
           <Label htmlFor="import-file">{t("exports:importView.fileLabel")}</Label>
+          {/* Named by the hint it shows (WCAG 2.5.3, label in name). */}
           <div
             className="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed bg-muted/20 p-6 text-center text-sm text-muted-foreground hover:bg-muted/30"
             onClick={() => fileInputRef.current?.click()}
@@ -157,7 +158,6 @@ export function ExportImportPage() {
             role="button"
             tabIndex={0}
             data-testid="import-dropzone"
-            aria-label={t("exports:importView.fileLabel")}
           >
             <FileUp className="size-6" aria-hidden="true" />
             <span>{t("exports:importView.dropHint")}</span>

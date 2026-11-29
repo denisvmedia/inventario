@@ -728,15 +728,14 @@ function OfferPanel({
       </div>
 
       <div>
-        {/* The dropzone itself is a button-shaped surface; making it a
-            real <button> would forbid the nested <input type="file">
-            child markup React expects. Keep the role/keyboard handler
-            in lockstep so screen readers see it as an actionable
-            target. */}
+        {/* The empty dropzone is one button, named by the text it shows.
+            Once files are staged it holds its own buttons (remove, add
+            more), so it stops being a button itself: a button must not
+            contain other controls. A click anywhere still opens the
+            picker. */}
         <div
-          role="button"
-          tabIndex={0}
-          aria-label={t("commodities:form.step.ai.dropzone.primary")}
+          role={photos.length > 0 ? undefined : "button"}
+          tabIndex={photos.length > 0 ? undefined : 0}
           data-testid="commodity-form-ai-dropzone"
           className={cn(
             "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed py-6 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -746,6 +745,9 @@ function OfferPanel({
           )}
           onClick={pick}
           onKeyDown={(e) => {
+            // Keys pressed on the staged files' own buttons bubble up here;
+            // they belong to those buttons.
+            if (e.target !== e.currentTarget) return
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault()
               pick()
@@ -826,21 +828,25 @@ function OfferPanel({
               </p>
             </>
           )}
-          <input
-            id="ai-photo-input"
-            type="file"
-            multiple
-            accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif,application/pdf,.pdf"
-            className="sr-only"
-            data-testid="commodity-form-ai-file-input"
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? [])
-              e.target.value = ""
-              onAdd(files)
-            }}
-          />
         </div>
+        {/* Opened by the dropzone and the add button, which are the controls
+            people use; the input is kept out of the tab order and the
+            accessibility tree. */}
+        <input
+          id="ai-photo-input"
+          type="file"
+          multiple
+          accept="image/jpeg,image/jpg,image/png,image/webp,image/heic,image/heif,application/pdf,.pdf"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="commodity-form-ai-file-input"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? [])
+            e.target.value = ""
+            onAdd(files)
+          }}
+        />
         {stagingError ? (
           <p
             className="mt-2 text-center text-xs text-destructive"

@@ -370,3 +370,45 @@ describe("<AiScanStep /> file suggestions (#1626)", () => {
     )
   })
 })
+
+describe("<AiScanStep /> dropzone keyboard and names (#3098)", () => {
+  afterEach(() => {
+    __resetGroupContextForTests()
+  })
+
+  beforeEach(() => {
+    server.use(
+      http.get(apiUrl(`/currencies`), () => HttpResponse.json(["USD", "EUR", "GBP", "CZK"]))
+    )
+  })
+
+  it("is one button named by its text until files are staged", async () => {
+    const user = userEvent.setup()
+    renderStep()
+
+    const dropzone = await screen.findByTestId("commodity-form-ai-dropzone")
+    expect(dropzone).toHaveAttribute("role", "button")
+    expect(dropzone).toHaveAccessibleName(/^Drop photos or PDFs here or browse/)
+
+    await user.upload(screen.getByTestId("commodity-form-ai-file-input"), makeImage())
+    // The staged files bring their own buttons, so the zone is no button.
+    expect(dropzone).not.toHaveAttribute("role")
+    expect(dropzone).not.toHaveAttribute("tabindex")
+  })
+
+  it("Enter on a staged file's remove button removes it and does not open the picker", async () => {
+    const user = userEvent.setup()
+    renderStep()
+
+    const input = await screen.findByTestId("commodity-form-ai-file-input")
+    await user.upload(input, makeImage())
+    expect(screen.getAllByTestId("commodity-form-ai-thumb")).toHaveLength(1)
+
+    const openPicker = vi.spyOn(input, "click")
+    screen.getByRole("button", { name: "Remove" }).focus()
+    await user.keyboard("{Enter}")
+
+    expect(screen.queryAllByTestId("commodity-form-ai-thumb")).toHaveLength(0)
+    expect(openPicker).not.toHaveBeenCalled()
+  })
+})

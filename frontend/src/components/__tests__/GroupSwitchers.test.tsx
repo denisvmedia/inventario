@@ -91,7 +91,7 @@ describe("group switchers (#2910)", () => {
     const user = userEvent.setup()
     renderAt("/g/household", <GroupSelector />)
 
-    await user.click(await screen.findByRole("button", { name: "Switch group" }))
+    await user.click(await screen.findByRole("button", { name: /Switch group/ }))
     await user.click(await screen.findByRole("menuitem", { name: /Office/ }))
 
     await waitFor(() =>
@@ -107,7 +107,7 @@ describe("group switchers (#2910)", () => {
     const user = userEvent.setup()
     renderAt("/g/household", <GroupRoleCluster />)
 
-    await user.click(await screen.findByRole("button", { name: "Switch group" }))
+    await user.click(await screen.findByRole("button", { name: /Switch group/ }))
     await user.click(await screen.findByRole("menuitem", { name: /Office/ }))
 
     await waitFor(() =>
@@ -123,7 +123,7 @@ describe("group switchers (#2910)", () => {
     const user = userEvent.setup()
     const { unmount } = renderAt("/g/household", <GroupRoleCluster />)
 
-    await user.click(await screen.findByRole("button", { name: "Switch group" }))
+    await user.click(await screen.findByRole("button", { name: /Switch group/ }))
     await user.click(await screen.findByRole("menuitem", { name: /Office/ }))
     unmount()
 
@@ -135,7 +135,7 @@ describe("group switchers (#2910)", () => {
     const user = userEvent.setup()
     renderAt("/g/household", <GroupSelector />)
 
-    await user.click(await screen.findByRole("button", { name: "Switch group" }))
+    await user.click(await screen.findByRole("button", { name: /Switch group/ }))
     await user.click(await screen.findByRole("menuitem", { name: /Household/ }))
 
     // Longer than the save delay.

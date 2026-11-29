@@ -407,8 +407,7 @@
       "roleAdmin": "Администратор",
       "roleOwner": "Владелец",
       "roleUser": "Участник",
-      "roleViewer": "Наблюдатель",
-      "tileAria": "Открыть {{name}}"
+      "roleViewer": "Наблюдатель"
     },
     "heading": "Мой профиль",
     "memberSince": "Участник с {{date}}",

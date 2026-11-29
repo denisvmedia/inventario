@@ -109,7 +109,6 @@
   "entityPanel": {
     "attach": "Attach files",
     "attachExisting": "Attach existing",
-    "attachExistingLabel": "Attach an existing file",
     "description_one": "{{count}} file attached",
     "description_other": "{{count}} files attached",
     "dropHint": "Release to attach",
@@ -146,7 +145,6 @@
     "footerTotal_one": "{{count}} file · {{size}} total",
     "footerTotal_other": "{{count}} files · {{size}} total",
     "nextPage": "Next page",
-    "openDetail": "Open {{title}}",
     "previousPage": "Previous page",
     "selectAll": "Select all on this page",
     "selectFile": "Select {{title}}",

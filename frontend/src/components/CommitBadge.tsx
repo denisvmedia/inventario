@@ -23,6 +23,7 @@ export function CommitBadge() {
   return (
     <div
       aria-hidden="true"
+      data-testid="commit-badge"
       title={data?.version ? `${data.version} · ${commit}` : commit}
       className="pointer-events-none fixed right-2 bottom-1.5 z-40 hidden font-mono text-[10px] leading-none text-muted-foreground/50 select-none sm:block"
     >

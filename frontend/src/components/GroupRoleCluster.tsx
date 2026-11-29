@@ -48,9 +48,10 @@ export function GroupRoleCluster() {
     <div className="group-role-cluster flex items-center gap-1.5">
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
+          {/* Named by the group it shows, then the action: the name has to
+              contain the visible text (WCAG 2.5.3, label in name). */}
           <button
             type="button"
-            aria-label={t("common:shell.switchGroup")}
             className={cn(
               "group-selector__trigger inline-flex h-7 max-w-[14rem] items-center gap-1.5 rounded-md border",
               "border-border bg-background px-2 text-xs font-medium leading-none",
@@ -62,6 +63,7 @@ export function GroupRoleCluster() {
             <span className="group-selector__name truncate">
               {currentGroup?.name ?? t("common:shell.noActiveGroup")}
             </span>
+            <span className="sr-only">{t("common:shell.switchGroup")}</span>
             <ChevronsUpDown className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>

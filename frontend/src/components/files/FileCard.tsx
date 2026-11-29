@@ -180,18 +180,19 @@ export function FileCard({
           <Star className={cn("size-3.5", isExplicit ? "fill-current" : "")} aria-hidden="true" />
         </Button>
       ) : null}
+      {/* Named by the text it shows (WCAG 2.5.3, label in name). */}
       <button
         type="button"
         onClick={() => onOpen(file.id)}
-        aria-label={t("files:list.openDetail", { title, defaultValue: `Open ${title}` })}
         data-testid={`file-card-open-${file.id}`}
         className="flex flex-1 cursor-pointer flex-col text-left focus-visible:outline-none"
       >
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+          {/* The thumbnail is decorative: the title below names the button. */}
           {renderImage ? (
             <FadeInImage
               src={thumbUrl ?? signedUrl?.url}
-              alt={title}
+              alt=""
               loading="lazy"
               className="size-full object-cover"
             />

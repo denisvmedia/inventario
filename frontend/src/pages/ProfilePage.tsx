@@ -439,7 +439,6 @@ function GroupTile({ group, currentSlug }: GroupTileProps) {
       to={href}
       data-testid="profile-group-tile"
       data-group-slug={slug}
-      aria-label={t("settings:profile.groupsTab.tileAria", { name: group.name ?? "" })}
       className={`flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
         isActive ? "border-primary/40" : ""
       }`}

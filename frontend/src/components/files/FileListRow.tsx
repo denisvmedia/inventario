@@ -64,7 +64,6 @@ export function FileListRow({
   // mock's mimeIconAndColor (lines 152-157).
   const visual = getFileVisualMeta(file)
   const LeadingIcon = visual.icon
-  const openLabel = t("files:list.openDetail", { title, defaultValue: `Open ${title}` })
   // When no selection handler is wired, drop the checkbox column (and
   // its leading grid track) so the row collapses cleanly to 5 columns.
   const showCheckbox = !!onToggleSelect
@@ -74,7 +73,9 @@ export function FileListRow({
       {/* Desktop row (sm+). The Checkbox lives in column 1 OUTSIDE the
           activation button so axe doesn't see nested interactive
           elements; the button covers columns 2–6 which is everything
-          else (icon / Name+meta / Category badge / Uploaded / Size). */}
+          else (icon / Name+meta / Category badge / Uploaded / Size).
+          Both row buttons take their name from the text they show, so a
+          voice-control user can say what they see (WCAG 2.5.3). */}
       <div
         className={cn(
           "hidden items-center gap-4 px-4 transition-colors sm:grid",
@@ -98,7 +99,6 @@ export function FileListRow({
         <button
           type="button"
           onClick={() => onOpen(file.id)}
-          aria-label={openLabel}
           className={cn(
             "col-span-5 grid cursor-pointer grid-cols-subgrid items-center gap-4 py-3 text-left",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -170,7 +170,6 @@ export function FileListRow({
         <button
           type="button"
           onClick={() => onOpen(file.id)}
-          aria-label={openLabel}
           className={cn(
             "flex flex-1 cursor-pointer items-start gap-3 text-left",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -22,10 +22,11 @@ export function HeaderSearch() {
     <>
       <Tooltip>
         <TooltipTrigger asChild>
+          {/* Named by its visible text: an aria-label would drop the
+              "Search…" a voice-control user reads off the screen. */}
           <button
             type="button"
             onClick={(event) => setOpen(true, event.currentTarget)}
-            aria-label={label}
             aria-haspopup="dialog"
             aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
             {...commandPaletteTriggerProps}
