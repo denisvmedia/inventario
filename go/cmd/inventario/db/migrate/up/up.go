@@ -12,10 +12,18 @@ import (
 	"go.5x5.cz/inventario/schema/migrations/migrator"
 )
 
-// ExitCodeDirtyMigration is returned when a previous attempt left a migration
-// half-applied. It is distinct from the generic failure status so a retry
-// wrapper can stop instead of exhausting its budget on a decided outcome.
-const ExitCodeDirtyMigration = 3
+// The exit statuses of a refusal a retry cannot change. They are distinct from
+// the generic failure status so a retry wrapper can stop instead of exhausting
+// its budget on a decided outcome, and distinct from each other because they
+// need different fixes.
+const (
+	// ExitCodeDirtyMigration is returned when a previous attempt left a
+	// migration half-applied.
+	ExitCodeDirtyMigration = 3
+	// ExitCodeMigrationHistoryMismatch is returned when the database's
+	// migration history does not match this binary's migrations.
+	ExitCodeMigrationHistoryMismatch = 4
+)
 
 type Command struct {
 	command.Base
@@ -42,6 +50,21 @@ logs a warning, applies nothing and succeeds. See ROLLING BACK in
 A dry run makes the checks the real run makes before it applies anything,
 and refuses what they refuse. It writes nothing, the revision table
 included, and logs the statements it would run.
+
+Exit status:
+  0  Every migration of this binary is applied, or a newer release
+     migrated the database (see above).
+  1  Any other failure, such as an unreachable database or a migration
+     lock held too long. A retry can succeed.
+  3  A migration is recorded as dirty: an earlier attempt stopped partway.
+     Reconcile the schema and the revision row by hand.
+  4  The database's migration history does not match this binary's
+     migrations: it records newer migrations but lacks one of this
+     binary's, an applied migration's file changed, an applied migration
+     older than this binary's newest has no file here, or a pending
+     migration is older than the newest applied one. The error names the
+     migration.
+  A retry of 3 or 4 gets the same answer, so a deploy wrapper stops on them.
 
 Examples:
   inventario db migrate up                 # Apply all pending migrations
@@ -77,14 +100,22 @@ func (c *Command) migrateUp(cfg *Config, dbConfig *shared.DatabaseConfig) error 
 	migratorArgs := migrator.Args{
 		DryRun: dryRun,
 	}
-	err := migr.MigrateUp(context.Background(), migratorArgs)
-	if errors.Is(err, migrator.ErrDirtyMigration) {
-		// Hand the caller a status it can branch on. Deploy wrappers retry
-		// `migrate up` because most failures are transient — an unreachable
-		// database, a lock held by a concurrent rollout — but a dirty
-		// revision is decided, and retrying it only delays the point at
-		// which someone looks at the logs (#2416).
+	return WithRefusalExitCode(migr.MigrateUp(context.Background(), migratorArgs))
+}
+
+// WithRefusalExitCode gives an error of MigrateUp the exit status a retry
+// wrapper branches on. Deploy wrappers retry `migrate up` because most
+// failures are transient, such as an unreachable database or a lock held by a
+// concurrent rollout. A dirty revision (#2416) and a history this binary
+// cannot account for are decided, and retrying them only delays the point at
+// which someone reads the logs. Any other error keeps the generic status.
+func WithRefusalExitCode(err error) error {
+	switch {
+	case errors.Is(err, migrator.ErrDirtyMigration):
 		return command.WithExitCode(err, ExitCodeDirtyMigration)
+	case errors.Is(err, migrator.ErrMigrationHistoryMismatch):
+		return command.WithExitCode(err, ExitCodeMigrationHistoryMismatch)
+	default:
+		return err
 	}
-	return err
 }

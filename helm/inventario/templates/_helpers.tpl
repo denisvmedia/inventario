@@ -484,6 +484,15 @@ The caller is expected to render this list item under `initContainers:`.
           echo "Reconcile the schema and the revision row before retrying."
           exit "$status"
         fi
+        # Exit 4 means the database's migration history does not match this
+        # release's migrations: a gap below newer migrations, a changed
+        # file, or an applied migration with no file. That is as settled
+        # as a dirty one (#3127).
+        if [ "$status" -eq 4 ]; then
+          echo "Schema migrations stopped: the database's migration history does not match this release."
+          echo "The error above names the migration; see 'inventario db migrate up --help'."
+          exit "$status"
+        fi
         echo "Migration attempt $i/$attempts failed (exit $status), retrying in ${interval}s..."
         i=$((i + 1))
         sleep "$interval"

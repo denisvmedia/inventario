@@ -196,6 +196,7 @@ func TestMigrateUp_RefusesANewerDatabaseThatLacksAMigrationOfThisBinary(t *testi
 					err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
 
 					c.Assert(err, qt.ErrorIs, migrator.ErrMigrationGap)
+					c.Assert(err, qt.ErrorIs, migrator.ErrMigrationHistoryMismatch)
 					c.Assert(err, qt.ErrorMatches, fmt.Sprintf(
 						`migration %d of this binary is not applied, yet the database records newer migrations this binary does not have \(%s\)\..*`,
 						tt.missing, listVersions(newer)))
@@ -224,6 +225,7 @@ func TestMigrateUp_RefusesAGapWithoutNewerMigrations(t *testing.T) {
 
 			var outOfOrder *ptahmigrator.OutOfOrderError
 			c.Assert(err, qt.ErrorAs, &outOfOrder)
+			c.Assert(err, qt.ErrorIs, migrator.ErrMigrationHistoryMismatch)
 			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
 		})
 	}
@@ -245,6 +247,7 @@ func TestMigrateUp_RefusesANewerDatabaseWithAnUnfinishedMigration(t *testing.T) 
 			err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
 
 			c.Assert(err, qt.ErrorIs, migrator.ErrDirtyMigration)
+			c.Assert(err, qt.Not(qt.ErrorIs), migrator.ErrMigrationHistoryMismatch)
 			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
 		})
 	}
@@ -272,6 +275,34 @@ func TestMigrateUp_RefusesANewerDatabaseWithAChangedMigration(t *testing.T) {
 			var mismatch *ptahmigrator.ChecksumMismatchError
 			c.Assert(err, qt.ErrorAs, &mismatch)
 			c.Assert(mismatch.Version, qt.Equals, versions[len(versions)-1])
+			c.Assert(err, qt.ErrorIs, migrator.ErrMigrationHistoryMismatch)
+			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
+		})
+	}
+}
+
+// A changed migration on a database at this binary's own newest migration is
+// refused by Ptah's apply rather than by the check of a newer database, and is
+// classified the same way, dry run included.
+func TestMigrateUp_RefusesAChangedMigration(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	versions := embeddedVersions(c)
+	dsn, db := releaseDatabase(c, "changed_only", versions[len(versions)-1])
+	_, err := db.ExecContext(ctx,
+		`UPDATE schema_migrations SET checksum = (SELECT checksum FROM schema_migrations WHERE version = $1) WHERE version = $2`,
+		versions[0], versions[len(versions)-1])
+	c.Assert(err, qt.IsNil)
+	before := revisionRows(c, db)
+
+	for _, run := range bothRuns {
+		c.Run(run.name, func(c *qt.C) {
+			err := migrator.NewWithFallback(dsn, "").MigrateUp(ctx, run.args)
+
+			var mismatch *ptahmigrator.ChecksumMismatchError
+			c.Assert(err, qt.ErrorAs, &mismatch)
+			c.Assert(mismatch.Version, qt.Equals, versions[len(versions)-1])
+			c.Assert(err, qt.ErrorIs, migrator.ErrMigrationHistoryMismatch)
 			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
 		})
 	}
@@ -295,6 +326,7 @@ func TestMigrateUp_RefusesAnUnknownMigrationOlderThanThisBinary(t *testing.T) {
 			var missing *ptahmigrator.MissingMigrationError
 			c.Assert(err, qt.ErrorAs, &missing)
 			c.Assert(missing.Version, qt.Equals, embedMax-1)
+			c.Assert(err, qt.ErrorIs, migrator.ErrMigrationHistoryMismatch)
 			c.Assert(revisionRows(c, db), qt.DeepEquals, before)
 		})
 	}

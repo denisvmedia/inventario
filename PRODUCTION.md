@@ -951,9 +951,10 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   makes before it applies anything: that the extensions the migrations need are
   installed, that no two tenants share a domain, and that no file still keeps its
   attachment in the columns of `files` that v0.3.0 moves it out of. Each failure names
-  what to fix. It refuses what the real run refuses too: a migration left dirty, a gap
-  in the applied migrations, an applied migration whose file changed, and one the image
-  has no file for that is older than the image's newest migration. Applied migrations
+  what to fix. It refuses what the real run refuses too, with the same exit status: a
+  migration left dirty (3), and a gap in the applied migrations, an applied migration
+  whose file changed, and one the image has no file for that is older than the image's
+  newest migration (4). Applied migrations
   the image has no file for that are all newer than its own, what a newer release
   leaves, it accepts with a warning, as the real run does (Appendix D). It writes
   nothing and logs the statements it would run.
@@ -1336,6 +1337,8 @@ have already tried to go back to v0.3.0 or earlier, its refusal names such a mig
 | Mail arrives but lands in spam | SPF / DKIM / DMARC missing or misaligned for the `email.from` domain | [devdocs/email-deliverability.md](devdocs/email-deliverability.md) |
 | apiserver crashes on boot | `aivision.provider` real but API key empty | set the key, or `aivision.provider=none` (§B7) |
 | Setup Job hangs / sync wedged | image tag missing from registry | fix the tag; `setupJob.activeDeadlineSeconds` caps the hang |
+| `migrate` stops without retrying, exit status 3: "a migration is recorded as dirty" | a migration stopped partway, so nobody can tell what the schema holds | reconcile the schema and the revision row by hand (chart README, "When a migration fails"), or restore the backup taken before the upgrade |
+| `migrate` stops without retrying, exit status 4: "the database's migration history does not match this release" | the database records newer migrations but lacks one of the image's, an applied migration's file changed, or an applied migration older than the image's newest has no file in it; the error names it | deploy the release whose migrations the database records, or restore the backup taken before the upgrade (Appendix D) |
 | Emails never arrive | `email.provider=stub` (default) | set a real provider + `email.from` (§B5) |
 | Backend refuses to start: "verification/reset/invite emails would be silently dropped" | `email.provider=stub` while `app.publicUrl` is set (#2093) | set a real provider + `email.from` (§B5), or `email.allowStub=true` for eval-only |
 
