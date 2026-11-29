@@ -613,7 +613,8 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                 ) : null}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  className="gap-2 text-destructive focus:text-destructive dropdown-item--logout"
+                  variant="destructive"
+                  className="gap-2 dropdown-item--logout"
                   onSelect={async () => {
                     closeMobileSidebar()
                     await logout()

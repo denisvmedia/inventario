@@ -679,8 +679,8 @@ function AreaTile({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
+                variant="destructive"
                 onSelect={onDelete}
-                className="text-destructive focus:text-destructive"
                 data-testid="location-detail-area-delete"
               >
                 <Trash2 className="mr-2 size-4" aria-hidden="true" />

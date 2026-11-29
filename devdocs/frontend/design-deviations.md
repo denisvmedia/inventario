@@ -1741,6 +1741,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — the owner approved the `/10` fix for #3132 although the mock keeps `/20`
 - **Reversion plan**: The deviation goes away once `inventario-design` fixes the dark tint in its menu primitives (`denisvmedia/inventario-design#19`) and the mirror is synced; this entry is then resolved.
 
+#### 2026-11-29 — Red menu items take the destructive variant
+
+- **Issue/PR**: #3141 / PR _pending_; upstream `denisvmedia/inventario-design#21`
+- **Mock**: Sign out in [`design-mocks/src/components/AppSidebar.tsx`](../../design-mocks/src/components/AppSidebar.tsx) (L278), Revoke and Remove in [`MembersView.tsx`](../../design-mocks/src/views/MembersView.tsx) (L228, L400), Remove in [`admin/GroupDetailView.tsx`](../../design-mocks/src/views/admin/GroupDetailView.tsx) (L242) and the dropdown example of [`UIShowcaseView.tsx`](../../design-mocks/src/views/UIShowcaseView.tsx) (L854) are default `DropdownMenuItem`s with `className="text-destructive focus:text-destructive"`. Focused or hovered, such an item takes the default `focus:bg-accent` of [`dropdown-menu.tsx`](../../design-mocks/src/components/ui/dropdown-menu.tsx) (L77), so the red label sits on the amber accent. The icon has no color of its own and stays `text-muted-foreground`.
+- **Reality**: Sign out in `frontend/src/components/AppSidebar.tsx`, Remove in `components/admin/MembershipEditor.tsx`, Remove and Revoke in `pages/groups/MembersPage.tsx`, and Delete in the area menu of `pages/locations/LocationDetailPage.tsx` and the location card menu of `pages/locations/LocationsListPage.tsx` take `variant="destructive"` and drop the two color classes; Sign out keeps `gap-2` and the `dropdown-item--logout` hook that the e2e specs click. The label stays red, and focused the item sits on the variant's `bg-destructive/10` tint instead of the accent: 4.88:1 in light mode and 5.10:1 in dark mode (with the `/10` dark tint of the entry above), up from 3.65:1 and 1.14:1. The icon turns red, as the variant colors it. The two location menus are not in the mock; they copied the same classes.
+- **Why**: 3.65:1 and 1.14:1 are under the 4.5:1 that [accessibility.md](accessibility.md) asks for text; in dark mode a keyboard user can barely read the focused label. The primitive already has the variant for this, and the saved views menu uses it. `frontend/src/__tests__/token-contrast.test.ts` ("red menu items") parses every component and fails on a menu, select or command item that holds a `text-destructive` class without being a `variant="destructive"` `DropdownMenuItem`.
+- **Approved by**: user (explicit) — the owner approved the variant for #3141 although the mock keeps the classes
+- **Reversion plan**: The deviation goes away once `inventario-design` uses the variant on these items (`denisvmedia/inventario-design#21`) and the mirror is synced; this entry is then resolved.
+
 #### 2026-11-29 — Chart colors as text take a `-foreground` shade
 
 - **Issue/PR**: #3108 / PR _pending_
