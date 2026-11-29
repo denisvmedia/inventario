@@ -495,9 +495,13 @@ func timestampContractCallerSet(t *testing.T, row timestampedRow, newEnv func(t 
 			stored := row.read(c, env, created.id)
 			if row.hasCreatedAt {
 				checkSameTime(c, "created_at", stored.createdAt, want)
+				checkUTC(c, "created_at", stored.createdAt)
+				checkUTC(c, "returned created_at", created.times.createdAt)
 			}
 			if row.hasUpdatedAt {
 				checkSameTime(c, "updated_at", stored.updatedAt, want)
+				checkUTC(c, "updated_at", stored.updatedAt)
+				checkUTC(c, "returned updated_at", created.times.updatedAt)
 			}
 			checkReturned(c, created, stored)
 		})
@@ -577,6 +581,14 @@ func checkReturned(c *qt.C, got written, stored rowTimes) {
 func checkSameTime(c *qt.C, field string, got, want time.Time) {
 	c.Helper()
 	c.Check(got.Equal(want), qt.IsTrue, qt.Commentf("%s %s, want %s", field, got, want))
+}
+
+// checkUTC checks that got is in UTC. A timestamp column has no time zone,
+// so a registry converts a time to UTC before it stores it, and the stored
+// value reads back in UTC.
+func checkUTC(c *qt.C, field string, got time.Time) {
+	c.Helper()
+	c.Check(got.Location(), qt.Equals, time.UTC, qt.Commentf("%s %s", field, got))
 }
 
 // checkWithin checks that got lies between before and after, give or take
