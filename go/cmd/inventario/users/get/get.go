@@ -158,8 +158,8 @@ func (c *Command) outputTable(user *models.User, tenant *models.Tenant) error {
 	fmt.Fprintf(w, "Active\t%t\n", user.IsActive)
 	fmt.Fprintf(w, "Tenant\t%s (%s)\n", tenant.Name, tenant.Slug)
 	fmt.Fprintf(w, "Tenant ID\t%s\n", user.TenantID)
-	fmt.Fprintf(w, "Created\t%s\n", user.CreatedAt.Format("2006-01-02 15:04:05"))
-	fmt.Fprintf(w, "Updated\t%s\n", user.UpdatedAt.Format("2006-01-02 15:04:05"))
+	fmt.Fprintf(w, "Created\t%s\n", shared.FormatTime(user.CreatedAt, "2006-01-02 15:04:05"))
+	fmt.Fprintf(w, "Updated\t%s\n", shared.FormatTime(user.UpdatedAt, "2006-01-02 15:04:05"))
 
 	if user.LastLoginAt != nil {
 		fmt.Fprintf(w, "Last Login\t%s\n", user.LastLoginAt.Format("2006-01-02 15:04:05"))

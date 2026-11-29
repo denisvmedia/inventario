@@ -238,7 +238,7 @@ func (c *Command) outputTable(users []*models.User, totalCount int, cfg *Config,
 			user.Name,
 			user.IsActive,
 			tenantName,
-			user.CreatedAt.Format("2006-01-02 15:04"),
+			shared.FormatTime(user.CreatedAt, "2006-01-02 15:04"),
 		)
 	}
 

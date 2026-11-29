@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -44,9 +45,10 @@ func (r *TenantRegistry) SetCountRegistries(u registry.UserRegistry, g registry.
 	r.groupRegistry = g
 }
 
-// Create wraps the base Create to default the registration mode to closed
-// and the plan_id to "unlimited", mirroring the DB-level defaults on the
-// tenants table.
+// Create wraps the base Create to default the registration mode to closed,
+// the plan_id to "unlimited" and the timestamps to now, mirroring the
+// postgres registry. Timestamps the caller set are kept. It returns a copy:
+// the base Create returns the stored item itself.
 func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*models.Tenant, error) {
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
@@ -54,18 +56,25 @@ func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.PlanID == "" {
 		tenant.PlanID = models.PlanUnlimited.ID
 	}
+	stampCreated(&tenant.CreatedAt, &tenant.UpdatedAt)
 	if err := r.checkSlugFree(ctx, tenant); err != nil {
 		return nil, err
 	}
 	if err := r.checkDomainFree(ctx, tenant); err != nil {
 		return nil, err
 	}
-	return r.baseTenantRegistry.Create(ctx, tenant)
+	created, err := r.baseTenantRegistry.Create(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
+	return copyOut(created), nil
 }
 
 // Update wraps the base Update to keep the registration mode + plan id
 // consistent with the schema: empty zero-values are normalised to the
-// DB defaults (closed / unlimited) before persisting.
+// DB defaults (closed / unlimited) before persisting. Like the postgres
+// registry it keeps the stored created_at and sets updated_at to now. It
+// returns a copy, as Create does.
 func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*models.Tenant, error) {
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
@@ -73,13 +82,23 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.PlanID == "" {
 		tenant.PlanID = models.PlanUnlimited.ID
 	}
+	existing, err := r.baseTenantRegistry.Get(ctx, tenant.ID)
+	if err != nil {
+		return nil, err
+	}
+	tenant.CreatedAt = existing.CreatedAt
+	tenant.UpdatedAt = dbTime(time.Now())
 	if err := r.checkSlugFree(ctx, tenant); err != nil {
 		return nil, err
 	}
 	if err := r.checkDomainFree(ctx, tenant); err != nil {
 		return nil, err
 	}
-	return r.baseTenantRegistry.Update(ctx, tenant)
+	updated, err := r.baseTenantRegistry.Update(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
+	return copyOut(updated), nil
 }
 
 // checkSlugFree refuses a slug another tenant already has, as the unique

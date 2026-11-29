@@ -208,7 +208,7 @@ func (c *Command) outputTable(tenants []*models.Tenant, totalCount int, cfg *Con
 			domain,
 			tenant.Status,
 			tenant.RegistrationMode,
-			tenant.CreatedAt.Format("2006-01-02 15:04"),
+			shared.FormatTime(tenant.CreatedAt, "2006-01-02 15:04"),
 		)
 	}
 
