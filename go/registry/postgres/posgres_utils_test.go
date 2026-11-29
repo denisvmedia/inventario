@@ -214,8 +214,10 @@ func getOrCreatePool(dsn string) (*pgxpool.Pool, error) {
 		return pool, nil
 	}
 
-	// Create pool config with connection limits for testing
-	config, err := pgxpool.ParseConfig(dsn)
+	// The production parser, so the suite sends statements the way the
+	// application does, and a test that alters a table does not break the
+	// statements later tests run on this pool.
+	config, err := postgres.ParsePoolConfig(dsn)
 	if err != nil {
 		return nil, err
 	}

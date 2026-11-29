@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
@@ -32,7 +33,9 @@ func Register() (cleanup func() error) {
 // plain sqlx handle refuses such a row ("missing destination name"), so the
 // registries use an unsafe one, which skips a column the struct does not map.
 // Writes are not affected: every INSERT and UPDATE names its columns, so a
-// column added with a default keeps that default or its current value.
+// column added with a default keeps that default or its current value. A pool
+// that keeps statements prepared fails such a `SELECT *` once per connection
+// after the column appears; ParsePoolConfig builds one that does not.
 //
 // A column the struct means to map but names differently is not caught here
 // any more; models.TestPtahFieldNameIsTheDBTag guards that instead.
@@ -185,9 +188,9 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 		}
 
 		// Create a connection pool
-		poolConfig, err := pgxpool.ParseConfig(string(c))
+		poolConfig, err := ParsePoolConfig(string(c))
 		if err != nil {
-			return nil, errxtrace.Wrap("failed to parse PostgreSQL connection string", err)
+			return nil, err
 		}
 
 		// DB query metrics (#843): attach the pgx QueryTracer so every
@@ -248,6 +251,52 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 
 		return factorySet, nil
 	}, doCleanup
+}
+
+// ParsePoolConfig parses dsn into the configuration of the registries'
+// connection pool.
+//
+// The pool sends every statement in pgx's describe-exec mode: the server
+// describes the statement on each execution, and no connection keeps a
+// prepared statement. pgx's default
+// keeps one per statement and connection, and a prepared `SELECT *` or
+// `RETURNING *` does not survive a migration that adds or drops a column of
+// its table. PostgreSQL refuses its next execution on each connection
+// ("cached plan must not change result type", SQLSTATE 0A000), and inside a
+// transaction, where almost every registry statement runs, the error aborts
+// the whole transaction, so retrying the statement cannot help. During a
+// rolling upgrade the pods of the previous release run against the migrated
+// schema, so they would fail a request per such statement and connection.
+// Describe-exec leaves one narrow window: outside a transaction, a column
+// change that commits between the two round trips of a statement fails that
+// statement. Inside a transaction the describe holds the table's lock, and the
+// change waits for the transaction to end.
+//
+// The cost is one more round trip per statement and a plan per execution.
+// Only a statement without arguments that goes through Exec skips the extra
+// round trip, because pgx sends it with the simple protocol in every mode:
+// BEGIN, SET LOCAL, COMMIT and other commands. Every query pays it, a query
+// without arguments too (FileRegistry.List, WorkerControlRegistry.List). The
+// two round trips also need one backend: a pooler that may switch backends
+// between them, such as PgBouncer in transaction mode, breaks the statements
+// that run outside a transaction. pgx's exec and simple_protocol modes need
+// no extra round trip, but they send arguments as text typed from the Go
+// value, and a driver.Valuer that returns JSON as []byte then reaches a jsonb
+// column as bytea, which PostgreSQL rejects.
+//
+// The mode replaces any default_query_exec_mode in dsn. That pgx parameter is
+// no setting operators can use: the same DSN reaches the migrator, whose
+// lib/pq connection hands it to the server as a startup parameter, and pg_dump
+// in the backup job, and the server and pg_dump both refuse it.
+func ParsePoolConfig(dsn string) (*pgxpool.Config, error) {
+	poolConfig, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to parse PostgreSQL connection string", err)
+	}
+
+	poolConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeDescribeExec
+
+	return poolConfig, nil
 }
 
 // checkSchemaInited checks if the database schema is up-to-date using Ptah

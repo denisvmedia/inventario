@@ -215,6 +215,10 @@ persistence/HA) — never use it in production.
 - [ ] Record two DSNs for the Secret:
   - `INVENTARIO_DB_DSN` — app user: `postgres://inventario:…@<host>:5432/inventario?sslmode=require`
   - `MIGRATOR_DB_DSN` — migrator user (falls back to the app DSN if omitted).
+- [ ] Point `INVENTARIO_DB_DSN` at PostgreSQL itself, or at a pooler in session mode. The
+  app sends each query in two round trips, a describe and then the run, and both must
+  reach the same backend. A pooler that may switch backends between them, such as
+  PgBouncer in transaction mode, breaks the queries that run outside a transaction.
 - [ ] ⚠️ **The app user must not own the tables.** Tenant isolation is enforced in the
   database by row-level security, and PostgreSQL does not apply a table's policies to
   that table's owner. Point both DSNs at the same user and every tenant policy becomes
@@ -934,13 +938,18 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   migration drops or renames a column or table it uses, changes a column's type, adds a
   `NOT NULL` column without a default, or adds a constraint its writes break. Spread
   those across releases. Any migration that adds or drops a column of a table also
-  changes what `SELECT *` returns, and an old pod keeps such queries prepared on each of
-  its database connections. PostgreSQL refuses each of these prepared statements once
-  after the change (`cached plan must not change result type`, SQLSTATE 0A000), and the
-  driver prepares it again for the next request. So right after such a migration an old
-  pod can fail a few requests, at most once per statement and connection, and then
-  recovers; no stored data is lost. v0.2.x pods do not ignore unknown columns; see
-  "Upgrading from v0.2.x" below.
+  changes what `SELECT *` returns. A pod of a release after v0.3.0 survives that too: it
+  keeps no statement prepared on its database connections, and PostgreSQL describes each
+  statement against the current schema when it runs. One race remains: a statement that
+  runs outside a transaction fails when the migration commits between the describe and
+  the run, which are two round trips. That is rare, and it fails one request per race,
+  not one per connection. v0.3.0 and earlier pods keep such queries prepared on each
+  connection. PostgreSQL refuses each of these prepared statements once after the change
+  (`cached plan must not change result type`, SQLSTATE 0A000), and the driver prepares it
+  again for the next request. So right after such a migration a v0.3.0 pod can fail a
+  few requests, at most once per statement and connection, and then recovers; no stored
+  data is lost. v0.2.x pods do not ignore unknown columns; see "Upgrading from v0.2.x"
+  below.
 - [ ] A failed migration fails the setup Job, and `--wait --wait-for-jobs` fails with it,
   so the Deployment is never touched and the old release keeps serving. Read the Job logs,
   fix forward, re-run. Do not reach for `migrate down` in production — see Appendix D.
