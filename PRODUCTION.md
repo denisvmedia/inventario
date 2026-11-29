@@ -21,7 +21,7 @@ Placeholders you substitute (no angle brackets in the final command):
 
 | Placeholder | Meaning | Example |
 | --- | --- | --- |
-| `<VERSION>` | release tag you are cutting/deploying | `v0.3.0` |
+| `<VERSION>` | release tag you are cutting/deploying | `v0.4.0` |
 | `<DOMAIN>` | public hostname | `inventario.example.com` |
 | `<NAMESPACE>` | target namespace | `inventario` |
 | `<R2_ACCOUNT_ID>` | Cloudflare account id | `a1b2c3…` |
@@ -60,7 +60,7 @@ Fill these in before you start; they parameterize the rest of the runbook.
 
 | Decision | This runbook's worked example |
 | --- | --- |
-| Release version | `v0.3.0` |
+| Release version | `v0.4.0` |
 | Kubernetes distro | k3s (GKE / DOKS notes inline) |
 | PostgreSQL | **External** — managed or in-cluster operator (your choice; see §B3) |
 | Object storage | **Cloudflare R2** (S3-compatible) |
@@ -970,7 +970,7 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   migration drops or renames a column or table it uses, changes a column's type, adds a
   `NOT NULL` column without a default, or adds a constraint its writes break. Spread
   those across releases. Any migration that adds or drops a column of a table also
-  changes what `SELECT *` returns. A pod of a release after v0.3.0 survives that too: it
+  changes what `SELECT *` returns. A pod of v0.4.0 or later survives that too: it
   keeps no statement prepared on its database connections, and PostgreSQL describes each
   statement against the current schema when it runs. One race remains: a statement that
   runs outside a transaction fails when the migration commits between the describe and
@@ -987,7 +987,8 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   fix forward, re-run. Do not roll the schema back in production — see Appendix D.
 - [ ] **Upgrade release by release.** Do not skip a release on the way to a later one: a
   release can finish moving data that the next one deletes. From v0.2.x, upgrade to
-  v0.3.x first and follow "Upgrading from v0.2.x" below.
+  v0.3.x first and follow "Upgrading from v0.2.x" below; from v0.3.x, follow
+  "Upgrading from v0.3.x".
 - [ ] Watch the rollout and the Grafana dashboard for error-rate / latency regressions.
 
 ### Upgrading from v0.2.x
@@ -1049,11 +1050,11 @@ After `helm upgrade`:
   file's attachment in the `linked_entity_type`, `linked_entity_id` and
   `linked_entity_meta` columns of `files`. Every v0.3.x pod moves these to the new
   `file_links` table when it starts and logs `legacy file links moved` with the number of
-  files. The release after v0.3.0 drops the old columns, and its `migrate up` refuses to
-  run while a file still has a value in them (see "Upgrading from v0.3.0"). The move has
-  finished when this returns 0. Run it as the migration role (the `MIGRATOR_DB_DSN` user,
-  which owns the tables): the application role sees only the rows of its own tenant and
-  group, so it can return 0 while other tenants still have links to move.
+  files. v0.4.0 drops the old columns, and its `migrate up` refuses to run while a file
+  still has a value in them (see "Upgrading from v0.3.x"). The move has finished when this
+  returns 0. Run it as the migration role (the `MIGRATOR_DB_DSN` user, which owns the
+  tables): the application role sees only the rows of its own tenant and group, so it can
+  return 0 while other tenants still have links to move.
 
   ```sql
   SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';
@@ -1093,16 +1094,21 @@ After `helm upgrade`:
   Purge those logs or restrict who can read them. The Security part of the 0.3.0
   section in [CHANGELOG.md](CHANGELOG.md) lists the exact cases.
 
-### Upgrading from v0.3.0
+### Upgrading from v0.3.x
 
-The release after v0.3.0 drops the `linked_entity_type`, `linked_entity_id` and
-`linked_entity_meta` columns of `files`, with their indexes. v0.2.x kept each file's
-attachment in them, and v0.3.0 moves these attachments to the `file_links` table when it
-starts. Upgrade to this release only from a v0.3.0 that has finished the move; from
-v0.2.x, upgrade to v0.3.0 first ("Upgrading from v0.2.x" above).
+v0.4.0 follows v0.3.0. Its upgrade applies one migration, which drops the
+`linked_entity_type`, `linked_entity_id` and `linked_entity_meta` columns of `files`, with
+their indexes. v0.2.x kept each file's attachment in them, and v0.3.0 moves these
+attachments to the `file_links` table when it starts. Upgrade to v0.4.0 only from a
+v0.3.0 that has finished the move; from v0.2.x, upgrade to v0.3.0 first ("Upgrading from
+v0.2.x" above). The `### Operators` part of the 0.4.0 section in
+[CHANGELOG.md](CHANGELOG.md) has the details behind each step.
 
 Before `helm upgrade`:
 
+- [ ] **Take a database backup** (§B11) and keep it until the upgrade has settled. Once
+  the migration has run, going back to v0.3.0 needs it: v0.3.0's `migrate up` refuses a
+  database that records a migration it has no file for (Appendix D).
 - [ ] **Check that v0.3.0 has moved every file attachment.** Run this as the migration
   role (the `MIGRATOR_DB_DSN` user, which owns the tables and sees every row; the
   application role sees only its own tenant's rows). It must return 0:
@@ -1114,7 +1120,8 @@ Before `helm upgrade`:
   If it does not, let v0.3.0 run until it does. Each v0.3.0 pod runs the move when it
   starts, and retries it every minute after a failure (`legacy file link move failed` in
   its log). Only the count says the move is done: a pod that finds nothing to move logs
-  nothing.
+  nothing. `inventario db migrate up --dry-run` with the new image (see "Look at the
+  pending migrations" above) makes the same check.
 - [ ] **Know what a refusal looks like.** `inventario db migrate up` refuses to run while
   the query returns more than 0, the dry run included, and says how many files it found.
   It fails like any other migration (chart README, "When a migration fails"): the
@@ -1124,14 +1131,80 @@ Before `helm upgrade`:
   touched. With the migration in the pod (`migrateInInitContainer=true` or
   `argocdMode`), the new pod's init container fails, the rollout stalls at
   `progressDeadlineSeconds`, and the old pods keep serving.
+- [ ] **Set the trusted proxies.** Behind an ingress or another reverse proxy, set
+  `app.trustedProxies` (`--trusted-proxies`, `INVENTARIO_RUN_TRUSTED_PROXIES`) to the
+  proxy's addresses, for example `10.42.0.0/16` on k3s with Traefik; §B8 has the values
+  for each controller and a check. v0.4.0 reads `X-Forwarded-For`, `X-Real-IP`,
+  `X-Forwarded-Proto` and `X-Forwarded-Host` only from these peers, and the client
+  address it resolves keys every per-address rate limit and is the address the audit
+  log, the session list and the sign-in history record. Left empty, all users share the
+  controller's sign-in budget of 5 per 15 minutes, as on v0.3.0, and the records show the
+  controller's address where v0.3.0 recorded whatever a client wrote into
+  `X-Forwarded-For`. Only `X-Forwarded-Proto: https` is still read from any peer then.
+  A list that is set must cover the proxy that terminates TLS, or the auth cookies lose
+  `Secure` and HSTS is not sent. When it covers the pod CIDR, keep `service.type`
+  `ClusterIP`. Rate limits now count an IPv6 client by its /64 network, so devices on
+  one home or office network share them; the records keep the full address.
+- [ ] **Re-check `app.globalRateTrustedProxies`** (`--global-rate-trusted-proxies`,
+  `INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES`) if you set it for v0.3.0. It is the older
+  name of `app.trustedProxies`, and the two lists are merged. In v0.3.0 it decided only
+  the global and API token limits; it now decides the sign-in, refresh, registration and
+  photo scan limits and the recorded address too. A wide list chosen for the global
+  limit alone, such as `10.0.0.0/8` or `0.0.0.0/0`, lets any client inside it pick its
+  sign-in rate-limit key and its recorded address. Narrow it to the proxy's range.
+- [ ] **Connect to PostgreSQL directly or through a session-mode pooler.** v0.4.0 keeps
+  no statement prepared: PostgreSQL describes each statement and then runs it, in two
+  round trips that must reach the same backend. PgBouncer in transaction mode can switch
+  backends between them and breaks the statements that run outside a transaction. If
+  `secrets.dbDsn` (`INVENTARIO_DB_DSN`) goes through such a pooler, point it at
+  PostgreSQL or switch the pooler to session mode before the upgrade.
+- [ ] **Check the tenant domains.** Mail sent for a tenant with its own domain now links
+  to that domain, with the scheme of `app.publicUrl` (`--public-url`) and no port or
+  path: email verification, password reset, sign-in links, group invites, reminders,
+  the weekly digest and the data export email. A tenant without a domain keeps its links
+  on `app.publicUrl`, and without `app.publicUrl` no tenant domain is used.
+  `inventario tenants list` shows the domains. Each one must reach this installation
+  over the scheme of `app.publicUrl`, with a valid certificate for `https`. Fix or
+  remove a domain that does not, with `inventario tenants update <slug> --domain=<domain>`
+  (`--domain=` removes it).
+- [ ] **Scripts that call `inventario db migrate down`.** The command is removed. It never
+  ran a down migration: on v0.3.0 it always failed. What changes is that
+  `inventario db migrate` with a subcommand it does not have now fails, where v0.3.0
+  printed the help and exited 0.
 
 The rollout needs no scale to zero. v0.3.0 pods do not name the dropped columns in their
 writes, so they keep serving until they are replaced. Like any change to a table's columns,
 the drop makes PostgreSQL refuse each `files` query a v0.3.0 pod has prepared, once per
 database connection (see "Migrations must be backward-compatible" above): right after the
 migration each v0.3.0 pod can fail a few file requests, then recovers, and no stored data
-is lost. A v0.3.0 pod that starts after the migration logs `legacy file link move failed`
-every minute until it is replaced; that is expected.
+is lost. If those errors are not acceptable, scale the Deployments to zero first, as for
+v0.2.x. A v0.3.0 pod that starts after the migration logs `legacy file link move failed`
+every minute until it is replaced; that is expected. v0.4.0 pods neither run the move nor
+log `legacy file links moved`.
+
+After `helm upgrade`:
+
+- [ ] **Expect database latency to step up.** Most statements take one more round trip to
+  PostgreSQL, and PostgreSQL plans each one when it runs.
+  `inventario_db_query_duration_seconds` times both round trips, so it rises by about one
+  round trip per statement once the new pods serve traffic. Move latency alerts that sit
+  close to the v0.3.0 values.
+- [ ] **Shutdown closes the database connections.** At exit the server refuses new
+  statements and waits up to 5 seconds for the running ones and the open transactions.
+  Work still running then, such as the status write of an export, import or restore, or
+  a thumbnail job, may log `sql: database is closed`. A process that still has a
+  transaction open after 5 seconds exits anyway and logs
+  `Database connections still in use at exit; exiting without waiting for them`. A
+  tenant deletion started from the back office that a shutdown interrupts must be sent
+  again, as before. `run all` and `run workers` also
+  no longer wait up to 30 seconds for a batch of thumbnail jobs before they stop.
+- [ ] **Background repairs.** The `housekeeping` worker group of `inventario run workers`
+  now runs the file-size backfill that only `inventario run all` ran, so a deployment
+  with separate API and worker processes records the size of exports stored with size
+  0, and their groups' storage usage goes up. The thumbnail worker's cleanup puts
+  thumbnail jobs that a stopped or crashed process left in progress back in the queue,
+  once they have been in progress for twice `--detached-thumbnail-job-timeout`
+  (4 minutes by default).
 
 ## Appendix D — Rollback
 
@@ -1139,14 +1212,14 @@ What going back needs depends on which release you go back to, how many releases
 is, and whether a migration added after it ran, fully or in part. "The first upgrade you
 are reversing" below is the upgrade from the release you go back to onto the next one.
 
-From the first release after v0.3.0 on, `inventario db migrate up` accepts a database a
-newer release migrated. When every migration of its own is applied, and every migration
-the database records that it does not have is newer than all of its own, it logs a
-warning (`schema_migrations records migrations newer than the binary's embedded
-migrations`), applies nothing and exits 0. The setup Job and the `migrate` init container
-succeed, and the release runs on the newer schema. That is safe because of the
-expand-contract rule in Appendix C ("Migrations must be backward-compatible"): each
-release's migrations must keep working with the previous release's code.
+From v0.4.0 on, `inventario db migrate up` accepts a database a newer release migrated.
+When every migration of its own is applied, and every migration the database records that
+it does not have is newer than all of its own, it logs a warning (`schema_migrations
+records migrations newer than the binary's embedded migrations`), applies nothing and
+exits 0. The setup Job and the `migrate` init container succeed, and the release runs on
+the newer schema. That is safe because of the expand-contract rule in Appendix C
+("Migrations must be backward-compatible"): each release's migrations must keep working
+with the previous release's code.
 
 The rule has limits, and `migrate up` checks none of them:
 
@@ -1194,7 +1267,7 @@ psql "$MIGRATOR_DSN" -c "SELECT version, description, state FROM schema_migratio
 A row in any state means a migration ran: `applied` fully, any other state in part. If you
 have already tried to go back to v0.3.0 or earlier, its refusal names such a migration.
 
-- [ ] **Going back one release, to the first release after v0.3.0 or a later one.** Go
+- [ ] **Going back one release, to v0.4.0 or a later one.** Go
   back without a restore, whether a migration of the bad release ran or not, unless the
   bad release's Operators notes say that going back needs the restore:
   `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
@@ -1241,11 +1314,11 @@ have already tried to go back to v0.3.0 or earlier, its refusal names such a mig
     --migrations-dir schema/migrations/_sqldata --target <version-to-keep>
   ```
 
-- [ ] Going back to v0.3.0 from the release that drops the legacy file link columns of
-  `files` follows the v0.3.0 rule above. That release refuses to upgrade while files
+- [ ] Going back to v0.3.0 from v0.4.0, which drops the legacy file link columns of
+  `files`, follows the v0.3.0 rule above. v0.4.0 refuses to upgrade while files
   still keep attachments in those columns (`files still have attachments in the legacy
   link columns`). The refusal comes before any migration runs, so v0.3.0 needs no restore
-  then. Once the release's migrations have run, going back to v0.3.0 needs the restore.
+  then. Once v0.4.0's migration has run, going back to v0.3.0 needs the restore.
 - [ ] ⚠️ Rolling the image back to v0.2.x after the upgrade has migrated is not
   supported: v0.2.x cannot read a table that gained a column, nor an item with an unknown
   price. Restore the Postgres backup taken before the upgrade instead.

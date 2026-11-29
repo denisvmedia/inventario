@@ -14,6 +14,300 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+A summary of this release, with what to do before upgrading from v0.3.x, is
+in [the v0.4.0 release notes](.github/release-notes/v0.4.0.md).
+
+### Fixed
+
+- Behind an ingress or another reverse proxy, users no longer share one
+  sign-in budget once the trusted proxy list covers the proxy. The per-address
+  limits on sign-in (magic links and the back
+  office included), token refresh, registration, resending the verification
+  email and the public photo scan counted the proxy's address for every
+  request, so the sixth sign-in within 15 minutes, by anyone, was refused with
+  429. They now count the client address resolved through the trusted proxies,
+  as the global limit does. With the list empty they still count the proxy's
+  address; see Operators for the setting
+  ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).
+- Links in the mail sent for a tenant with its own domain point at that domain
+  instead of `--public-url`: email verification, password reset, sign-in
+  links, group invites, reminders, the weekly digest and the personal data
+  export email. The public URL serves another tenant or none, so a sign-in link
+  or an invite was refused there, and after a verification or a password reset
+  the sign-in page belonged to the wrong tenant. The link takes the scheme of
+  `--public-url` and its host from the tenant's stored domain, never from the
+  request. A tenant without a domain, and so every single-tenant installation,
+  keeps its links on `--public-url`
+  ([#3101](https://github.com/denisvmedia/inventario/issues/3101)).
+- Going back to the previous release after an upgrade that changed the
+  database left Inventario down: the migration step of the previous release
+  refused the newer database, so its stack or its pods never started. Going
+  back to this release from the next one works; going back to v0.3.0 still
+  needs the restore, as Operators says
+  ([#3121](https://github.com/denisvmedia/inventario/issues/3121)).
+- During a rolling upgrade, a pod of this release no longer fails a request
+  per query and database connection when a later release's migration adds a
+  column, or drops one the pod does not use. Pods kept each query prepared on
+  each connection, and PostgreSQL refuses a prepared `SELECT *` once after its
+  table's columns change (`cached plan must not change result type`), so an
+  old pod failed requests until each query was prepared again. The server now
+  keeps no statement prepared, and PostgreSQL describes each one when it runs.
+  A query outside a transaction can still fail in the rare case that the
+  migration commits between the describe and the run. v0.3.0 pods still fail
+  once per query and connection during the upgrade to this release, as
+  `PRODUCTION.md` (Appendix C, "Upgrading from v0.3.x") says
+  ([#3112](https://github.com/denisvmedia/inventario/issues/3112)).
+- `inventario db migrate up --dry-run` passed a database the real run
+  refuses: a migration left dirty, a gap in the applied migrations, an
+  applied migration whose file changed, and one the binary has no file for
+  that is older than its newest migration. The dry run now makes the same
+  checks and logs the statements it would run
+  ([#3121](https://github.com/denisvmedia/inventario/issues/3121)).
+- Tenants, accounts, groups, invitations and tags created on PostgreSQL now
+  record when they were created, and a change to one records when it was last
+  changed. These timestamps were stored as year 1, so `inventario tenants
+  get`, `list` and `delete` and `inventario users get`, `list` and `delete`
+  printed `0001-01-01 00:00:00`, and the back office, Settings, the profile
+  page and the members page showed no creation date. A file restored from a
+  backup that has no creation time gets the time of the restore, and an
+  invitation archived when its group is purged records when it was archived.
+  Nothing backfills the rows created before this release: they keep
+  `created_at` `0001-01-01 00:00:00`, and the same `updated_at` until the row
+  next changes. For a tenant or user without a creation time the commands
+  print `<unknown>`, and `delete` leaves the line out
+  ([#3102](https://github.com/denisvmedia/inventario/issues/3102),
+  [#3120](https://github.com/denisvmedia/inventario/issues/3120)).
+- A thumbnail job that a stopped or crashed process left in progress no
+  longer blocks the file's thumbnails for good. The thumbnail worker's cleanup
+  (`--thumbnail-cleanup-interval`, 5 minutes by default) puts such a job back
+  in the queue once it has been in progress for twice
+  `--detached-thumbnail-job-timeout` (4 minutes by default)
+  ([#3117](https://github.com/denisvmedia/inventario/issues/3117)).
+- A server that runs as separate API and worker processes now also records
+  the size of an export whose size could not be read after the archive was
+  written, so the group's storage usage counts it. The `housekeeping` worker
+  group of `inventario run workers` runs the file-size backfill that only
+  `inventario run all` ran before. The backfill writes only the size, so an
+  edit made to a file while it runs is kept
+  ([#3117](https://github.com/denisvmedia/inventario/issues/3117)).
+- Status, tag, file category and error colors reach the 4.5:1 text contrast
+  of WCAG AA in light and dark mode. The warranty and export status badges,
+  the dashboard's warranty figures, tag chips, the category chips and icons
+  on the Files page, the User role badge, error text and the danger zone
+  were too light to read on their tinted backgrounds in light mode, and some
+  of them in dark mode too. In light mode these colors are now darker, and
+  the warranty health bars and tag color dots with them
+  ([#3106](https://github.com/denisvmedia/inventario/issues/3106),
+  [#3107](https://github.com/denisvmedia/inventario/issues/3107),
+  [#3108](https://github.com/denisvmedia/inventario/issues/3108),
+  [#3109](https://github.com/denisvmedia/inventario/issues/3109)).
+- The Generated and Total Items labels of the insurance report, the address
+  on a location page and the note of a seller are no longer faded below a
+  readable contrast
+  ([#3110](https://github.com/denisvmedia/inventario/issues/3110)).
+- Screen readers and voice control get the name you see on screen for the
+  group switchers, the top bar's search field, file cards and file rows,
+  search results, the group tiles on your profile, the group icon picker,
+  **Attach existing** on a location or area, and the drop zones for a backup
+  file and for item photos. These controls carried a different, hidden name,
+  so saying the visible text did not reach them. The storage usage bar, the
+  insurance report's item and location pickers and the back office's member
+  role pickers have a name now, and the report's photo size buttons read as
+  toggle buttons
+  ([#3098](https://github.com/denisvmedia/inventario/issues/3098)).
+- On the new item form, Enter on a staged photo's remove button removes the
+  photo instead of opening the file picker, and the hidden file input is no
+  longer a stop for the Tab key
+  ([#3098](https://github.com/denisvmedia/inventario/issues/3098)).
+
+### Security
+
+- `X-Forwarded-Proto` and `X-Forwarded-Host` are read only from a trusted
+  proxy, by the same rule as `X-Forwarded-For`. Any client could send them
+  before: `X-Forwarded-Proto` decided the `Secure` flag of the auth cookies,
+  the HSTS header and the scheme of the links the server builds, and
+  `X-Forwarded-Host` the host of the invite link emailed when `--public-url`
+  is not set. With the trusted proxy list empty, `X-Forwarded-Proto: https`
+  from any peer still counts, so an installation behind a TLS-terminating
+  proxy that has not set the list keeps its `Secure` cookies and HSTS. Such a
+  claim can only add protections to the response to the request that carries
+  it ([#3103](https://github.com/denisvmedia/inventario/issues/3103)).
+- A password-reset token is redeemed only through the tenant it was issued in.
+  Through another tenant's host it gets the answer an unknown token gets and
+  stays unused. Before, a leaked reset link worked through any host the
+  installation serves
+  ([#3123](https://github.com/denisvmedia/inventario/issues/3123)).
+- The per-address rate limits on sign-in, token refresh, registration,
+  resending the verification email, the public photo scan, the global limit
+  and API tokens count an IPv6 client by its /64 network instead of its full
+  address. A client with native IPv6 usually holds a whole /64 and could take
+  a fresh sign-in budget from every address in it. Devices that share a /64,
+  usually one home or office, now share these limits, as devices behind one
+  IPv4 address already do. IPv4 clients, IPv4-mapped IPv6 addresses included,
+  are counted by address as before, and the address the audit log, the
+  session list and the sign-in history record does not change
+  ([#3104](https://github.com/denisvmedia/inventario/issues/3104)).
+- The audit log, the session list and the sign-in history no longer record an
+  address that a client writes into `X-Forwarded-For` or `X-Real-IP`. They
+  record the client address the rate limits use: the TCP peer, or the client a
+  trusted proxy names
+  ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).
+
+### Operators
+
+- Upgrade to this release only from v0.3.0, after it has moved every file
+  attachment. This release drops the `linked_entity_type`,
+  `linked_entity_id` and `linked_entity_meta` columns of `files`, with their
+  indexes; v0.3.0 moves the attachments v0.2.x kept there to `file_links`
+  when it starts. The move has finished when
+  `SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> ''`
+  returns 0. Until it does, `inventario db migrate up`, the dry run
+  included, stops before it applies anything and says how many files still
+  have a value there, so a database that skipped v0.3.0 keeps its
+  attachments: upgrade it to v0.3.0 first. The pods of this release no longer
+  run the move or log `legacy file links moved`. The upgrade from v0.3.0 needs
+  no scale to zero, because v0.3.0 pods do not name the dropped columns in
+  their writes. Right after the migration, each v0.3.0 pod can still fail a
+  few file requests, once per database connection, because PostgreSQL
+  refuses the `files` queries it had prepared before the columns changed;
+  it then recovers, and no stored data is lost. `PRODUCTION.md` (Appendix C,
+  "Upgrading from v0.3.x") has the steps
+  ([#2898](https://github.com/denisvmedia/inventario/issues/2898)).
+- `--trusted-proxies` (`INVENTARIO_RUN_TRUSTED_PROXIES`, Helm
+  `app.trustedProxies`) lists the reverse proxies whose `X-Forwarded-For`,
+  `X-Real-IP`, `X-Forwarded-Proto` and `X-Forwarded-Host` the server reads.
+  The client address it resolves keys every per-address rate limit and is the
+  IP the audit log, sessions and sign-in history record. Behind an in-cluster
+  ingress controller, set it to the pod CIDR: `10.42.0.0/16` on k3s, where the
+  Traefik Service also needs `externalTrafficPolicy: Local`. GKE Ingress needs
+  the Google Front End ranges and the Ingress's own address instead.
+  [PRODUCTION.md §B8](PRODUCTION.md#b8-ingress--tls) has the steps and a
+  check. Left empty, every user shares the controller's sign-in budget, the
+  records show the controller's address, and of these headers only
+  `X-Forwarded-Proto: https` is read, from any peer.
+  `--global-rate-trusted-proxies`,
+  `INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES` and
+  `app.globalRateTrustedProxies` keep working as the older name of the same
+  setting; when both names are set, their lists are merged
+  ([#3100](https://github.com/denisvmedia/inventario/issues/3100),
+  [#3103](https://github.com/denisvmedia/inventario/issues/3103)).
+- When the trusted proxy list is set, make sure it covers the proxy or ingress
+  controller that terminates TLS. The server now ignores `X-Forwarded-Proto`
+  from a peer outside the list, so behind an unlisted proxy the auth cookies
+  lose `Secure` and HSTS is not sent. The `Forwarding headers ignored` warning
+  names such a peer in `ip` and the headers it ignored in `headers`.
+  [PRODUCTION.md §B8](PRODUCTION.md#b8-ingress--tls) has the details
+  ([#3103](https://github.com/denisvmedia/inventario/issues/3103)).
+- If you set `--global-rate-trusted-proxies`,
+  `INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES` or
+  `app.globalRateTrustedProxies` for v0.3.0, re-check the list before
+  upgrading. In v0.3.0 it affected only the global and API token limits; it now
+  also decides the sign-in, refresh, registration and photo scan limits and the
+  IP the audit log, sessions and sign-in history record. A wide list chosen for
+  the global limit alone, such as `10.0.0.0/8` or `0.0.0.0/0`, lets any client
+  inside it pick its sign-in rate-limit key and its recorded address. The
+  server logs a warning at startup when the list contains `0.0.0.0/0` or
+  `::/0` ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).
+- When the trusted proxy list covers the pod CIDR, keep the app Service
+  `ClusterIP` (Helm `service.type`, the default) and let traffic in only
+  through the ingress. A `NodePort` or `LoadBalancer` Service delivers Internet
+  traffic from inside the pod CIDR after source NAT, so any client could pick
+  its key and recorded address through `X-Forwarded-For`. The Helm install
+  notes warn about this combination
+  ([#3100](https://github.com/denisvmedia/inventario/issues/3100)).
+- The server keeps no statement prepared, so PostgreSQL describes each
+  statement and then runs it, and both round trips must reach the same
+  backend. A pooler that may switch backends between them, such as PgBouncer in
+  transaction mode, breaks the statements that run outside a transaction;
+  point `INVENTARIO_DB_DSN` at PostgreSQL itself or at a pooler in session
+  mode ([#3112](https://github.com/denisvmedia/inventario/issues/3112)).
+- Most database statements now take one more round trip to PostgreSQL, and
+  PostgreSQL plans each one when it runs instead of reusing a prepared plan.
+  BEGIN, SET and COMMIT do not change. Against a local test database this
+  added about 0.12 ms to reading one file and 0.2 ms to listing a page of 50
+  files; across a network, add the round-trip time once more per statement.
+  `inventario_db_query_duration_seconds` times both round trips, so it steps
+  up by about one round trip per statement once the new pods serve traffic;
+  expect that when you watch latency during the rollout
+  ([#3112](https://github.com/denisvmedia/inventario/issues/3112)).
+- `inventario db migrate up` accepts a database a newer release migrated. When
+  every migration of its own is applied, and every migration the database
+  records that it does not have is newer than all of its own, it logs a
+  warning (`schema_migrations records migrations newer than the binary's
+  embedded migrations`), applies nothing and exits 0. Going back to this
+  release from the next one therefore works without a restore, even after that
+  release's migrations ran, in the compose `inventario-migrate` service, the
+  Helm setup Job and the `migrate` init container alike. That relies on the
+  expand-contract rule: each release's migrations must keep working with the
+  previous release's code (Appendix C of `PRODUCTION.md`). The rule covers the
+  previous release only. `migrate up` accepts a database two or more releases
+  ahead just the same, since it cannot tell them apart, and going back that
+  far needs the backup taken before the first upgrade you are reversing
+  restored. So does going back from a release whose migrations the previous
+  release cannot run against, or that writes values the previous release does
+  not know; such a release says so in its `### Operators` notes, so read them
+  before going back without a restore. `migrate up` still refuses a database
+  that records newer migrations but lacks one of its own, a migration left
+  dirty (a newer release's migration that stopped partway included, with exit
+  status 3), an applied migration whose file changed, and one it has no file
+  for that is older than its newest migration
+  ([#3121](https://github.com/denisvmedia/inventario/issues/3121)).
+- Going back from this release to v0.3.0 needs the backup taken before the
+  upgrade restored once this release's migration has run, fully or in part.
+  v0.3.0 and earlier refuse a database that records a migration they have no
+  file for, so the compose `inventario-migrate` service, the Helm setup Job
+  of a re-pinned upgrade and the migrating init container all fail. The same
+  holds for going back to v0.3.0 or earlier from a later release, with the
+  backup taken before the first upgrade you are reversing. An upgrade refused
+  before any migration ran, by the legacy file link check for example, needs
+  no restore. The rollback guidance of v0.3.0 in `QUICKSTART.md`, Appendix D
+  of `PRODUCTION.md` and the Helm chart README called rolling the image back
+  safe or usually enough. These guides now show how to tell from
+  `schema_migrations` whether a migration ran, and the `inventario db migrate`
+  help describes these cases
+  ([#3113](https://github.com/denisvmedia/inventario/issues/3113),
+  [#3121](https://github.com/denisvmedia/inventario/issues/3121)).
+- `inventario db migrate down` is removed. It never ran a down migration; it
+  returned an error that said the integration was not implemented. A
+  subcommand that `inventario db migrate` does not have, `down` included, now
+  fails instead of printing the help and exiting with status 0. To roll a
+  release back in production, fix forward or go back to the previous
+  release; Appendix D of `PRODUCTION.md` names the cases that need the
+  restore. On a development database, run the down migrations with the Ptah
+  CLI, as Appendix D shows
+  ([#3113](https://github.com/denisvmedia/inventario/issues/3113)).
+- When `inventario` exits normally, the server after a shutdown signal or any
+  CLI command after its work, it now closes its PostgreSQL connections instead
+  of leaving them to the operating system. The close refuses new statements at
+  once and waits up to 5 seconds for the statements already running and the
+  transactions still open. Work still running at exit, such as the status
+  write of an export, import or restore, a thumbnail job or a tenant deletion
+  started from the back office, may log `sql: database is closed`; a tenant
+  deletion must then be sent again, as before. When a transaction is still
+  open after 5 seconds, the process exits anyway and logs this warning:
+  `Database connections still in use at exit; exiting without waiting for them`
+  ([#3117](https://github.com/denisvmedia/inventario/issues/3117)).
+- `inventario run all` and `inventario run workers` no longer wait up to 30
+  seconds for a batch of thumbnail jobs before they shut down. The jobs still
+  running end with the process
+  ([#3117](https://github.com/denisvmedia/inventario/issues/3117)).
+- The six private-alpha exit probes have a runbook,
+  [devdocs/alpha-exit-probes.md](https://github.com/denisvmedia/inventario/blob/master/devdocs/alpha-exit-probes.md),
+  and scripts in `probes/` that run them against a live instance and end
+  with a PASS or FAIL line carrying the measured numbers: the sign-in rate
+  limit, a backup restored and diffed against the live database, a Playwright
+  subset, the alert rules and their delivery, photo-scan latency, and a tenant
+  onboarded from `inventario tenants create` to its deletion
+  ([#2458](https://github.com/denisvmedia/inventario/issues/2458)).
+- The restore drill in `devdocs/disaster-recovery.md` runs
+  `inventario db bootstrap apply` before the restore, since a fresh server
+  lacks the roles the row security policies name, and deploys the scratch
+  copy with the API only, no ingress and stub email, so it sends no mail to
+  real users and purges no files from the shared object store
+  ([#2458](https://github.com/denisvmedia/inventario/issues/2458)).
+
 ## [0.3.0] - 2026-11-28
 
 A summary of this release, with what to do before upgrading from v0.2.x, is
@@ -1794,7 +2088,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/denisvmedia/inventario/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/denisvmedia/inventario/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/denisvmedia/inventario/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/denisvmedia/inventario/compare/v0.2.0...v0.2.1
