@@ -719,7 +719,8 @@ func TestCommodityRegistry_Count_HappyPath(t *testing.T) {
 
 // distinctCommodity returns an item whose columns hold values no other column
 // of the row holds, so a read that scans a column into the wrong field cannot
-// come back equal to the stored row.
+// come back equal to the stored row. The seller and cover file stay unset
+// (each needs a row of its own), and Create clears the acquisition pair.
 func distinctCommodity(c *qt.C, name, areaID string) models.Commodity {
 	c.Helper()
 	manual, err := models.URLParse("https://example.com/manuals/" + name)
@@ -741,7 +742,10 @@ func distinctCommodity(c *qt.C, name, areaID string) models.Commodity {
 		ExtraSerialNumbers:     []string{"extra-serial-1", "extra-serial-2"},
 		PartNumbers:            []string{"part-1", "part-2"},
 		Tags:                   []string{"workshop", "power-tools"},
-		Status:                 models.CommodityStatusInUse,
+		Status:                 models.CommodityStatusSold,
+		StatusDate:             models.ToPDate("2024-10-11"),
+		StatusNote:             "status note of " + name,
+		SalePrice:              new(decimal.RequireFromString("120.75")),
 		PurchaseDate:           models.ToPDate("2023-04-05"),
 		RegisteredDate:         models.ToPDate("2023-04-06"),
 		LastModifiedDate:       models.ToPDate("2023-04-07"),
@@ -767,8 +771,10 @@ func createDistinctCommodity(c *qt.C, set *registry.Set, seed models.Commodity) 
 	c.Assert(stored.ShortName, qt.Equals, seed.ShortName)
 	c.Assert(stored.Brand, qt.Equals, seed.Brand)
 	c.Assert(stored.Model, qt.Equals, seed.Model)
+	c.Assert(stored.Type, qt.Equals, seed.Type)
 	c.Assert(stored.AreaID, qt.DeepEquals, seed.AreaID)
 	c.Assert(stored.Count, qt.Equals, seed.Count)
+	c.Assert(stored.OriginalPriceCurrency, qt.Equals, seed.OriginalPriceCurrency)
 	c.Assert(stored.OriginalPrice.String(), qt.Equals, seed.OriginalPrice.String())
 	c.Assert(stored.ConvertedOriginalPrice.String(), qt.Equals, seed.ConvertedOriginalPrice.String())
 	c.Assert(stored.CurrentPrice.String(), qt.Equals, seed.CurrentPrice.String())
@@ -776,7 +782,13 @@ func createDistinctCommodity(c *qt.C, set *registry.Set, seed models.Commodity) 
 	c.Assert(stored.ExtraSerialNumbers, qt.DeepEquals, seed.ExtraSerialNumbers)
 	c.Assert(stored.PartNumbers, qt.DeepEquals, seed.PartNumbers)
 	c.Assert(stored.Tags, qt.DeepEquals, seed.Tags)
+	c.Assert(stored.Status, qt.Equals, seed.Status)
+	c.Assert(stored.StatusDate, qt.DeepEquals, seed.StatusDate)
+	c.Assert(stored.StatusNote, qt.Equals, seed.StatusNote)
+	c.Assert(stored.SalePrice.String(), qt.Equals, seed.SalePrice.String())
 	c.Assert(stored.PurchaseDate, qt.DeepEquals, seed.PurchaseDate)
+	c.Assert(stored.RegisteredDate, qt.DeepEquals, seed.RegisteredDate)
+	c.Assert(stored.LastModifiedDate, qt.DeepEquals, seed.LastModifiedDate)
 	c.Assert(stored.URLs, qt.HasLen, 1)
 	c.Assert(stored.URLs[0].String(), qt.Equals, seed.URLs[0].String())
 	c.Assert(stored.Comments, qt.Equals, seed.Comments)

@@ -32,7 +32,7 @@ type fileScope struct {
 //	photo-front      A         image     2048  01-01    commodity item-1 images
 //	photo-back       A         image     0     01-02    commodity item-1 images, location loc-9 images
 //	receipt          A         document  512   01-03    commodity item-1 invoices
-//	photo-side       A         image     0     01-04    commodity item-2 images
+//	photo-side       A         image     0     01-04    commodity item-2 images, location item-1 images
 //	photo-trashed    A         image     4096  01-05    commodity item-1 images                 on its own, 02-01
 //	manual-trashed   A         document  0     01-06                                            on its own, 02-03
 //	photo-with-item  A         image     100   01-07                                            with item-1, 02-05
@@ -94,7 +94,7 @@ func newFileListFixture(t *testing.T) fileListFixture {
 		{scope: fx.a, title: "receipt", typ: models.FileTypeDocument, category: models.FileCategoryDocuments, size: 512, day: 3,
 			links: []models.FileLink{link("commodity", "item-1", "invoices")}},
 		{scope: fx.a, title: "photo-side", typ: models.FileTypeImage, category: models.FileCategoryImages, size: 0, day: 4,
-			links: []models.FileLink{link("commodity", "item-2", "images")}},
+			links: []models.FileLink{link("commodity", "item-2", "images"), link("location", "item-1", "images")}},
 		{scope: fx.a, title: "photo-trashed", typ: models.FileTypeImage, category: models.FileCategoryImages, size: 4096, day: 5,
 			links: []models.FileLink{link("commodity", "item-1", "images")}},
 		{scope: fx.a, title: "manual-trashed", typ: models.FileTypeDocument, category: models.FileCategoryDocuments, size: 0, day: 6},
@@ -255,8 +255,8 @@ func TestFileRegistry_ListByTenant(t *testing.T) {
 
 // TestFileRegistry_ListByLinkedEntityAndMeta lists the group's live files
 // linked to one entity under one meta, newest first. A link under another
-// meta or to another entity, a trashed file and another group's file are left
-// out. Every file must equal the stored row field by field, all of its links
+// meta or to another entity (a location that shares the item's id included),
+// a trashed file and another group's file are left out. Every file must equal the stored row field by field, all of its links
 // included.
 func TestFileRegistry_ListByLinkedEntityAndMeta(t *testing.T) {
 	fx := newFileListFixture(t)
@@ -272,6 +272,7 @@ func TestFileRegistry_ListByLinkedEntityAndMeta(t *testing.T) {
 		{name: "item invoices", entityType: "commodity", entityID: "item-1", meta: "invoices", want: fx.pick("receipt")},
 		{name: "other item", entityType: "commodity", entityID: "item-2", meta: "images", want: fx.pick("photo-side")},
 		{name: "location", entityType: "location", entityID: "loc-9", meta: "images", want: fx.pick("photo-back")},
+		{name: "location under the item's id", entityType: "location", entityID: "item-1", meta: "images", want: fx.pick("photo-side")},
 		{name: "meta no link has", entityType: "commodity", entityID: "item-1", meta: "manuals", want: fx.pick()},
 	}
 	for _, tc := range testCases {
