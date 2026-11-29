@@ -64,7 +64,7 @@ func (r *UserMFASecretRegistry) Create(ctx context.Context, mfa models.UserMFASe
 	reg := r.newSQLRegistry()
 	if err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		txReg := store.NewTxRegistry[models.UserMFASecret](tx, r.tableNames.UserMFASecrets())
-		return txReg.Insert(ctx, mfa)
+		return txReg.Insert(ctx, &mfa)
 	}); err != nil {
 		return nil, errxtrace.Wrap("failed to insert user_mfa_secret", err)
 	}
@@ -106,7 +106,7 @@ func (r *UserMFASecretRegistry) Update(ctx context.Context, mfa models.UserMFASe
 	}
 	mfa.UpdatedAt = time.Now()
 	reg := r.newSQLRegistry()
-	if err := reg.Update(ctx, mfa, nil); err != nil {
+	if err := reg.Update(ctx, &mfa, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update user_mfa_secret", err)
 	}
 	return &mfa, nil

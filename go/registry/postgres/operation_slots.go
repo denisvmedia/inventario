@@ -92,7 +92,7 @@ func (r *OperationSlotRegistry) List(ctx context.Context) ([]*models.OperationSl
 // Update updates an operation slot
 func (r *OperationSlotRegistry) Update(ctx context.Context, slot models.OperationSlot) (*models.OperationSlot, error) {
 	reg := r.newSQLRegistry()
-	err := reg.Update(ctx, slot, nil)
+	err := reg.Update(ctx, &slot, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update operation slot", err)
 	}

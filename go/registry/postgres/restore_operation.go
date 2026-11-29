@@ -229,7 +229,7 @@ func (r *RestoreOperationRegistry) Update(ctx context.Context, operation models.
 
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, operation, nil)
+	err := reg.Update(ctx, &operation, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update restore operation", err)
 	}

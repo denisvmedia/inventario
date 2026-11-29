@@ -119,7 +119,7 @@ func (r *CommodityReminderRegistry) Create(ctx context.Context, reminder models.
 
 func (r *CommodityReminderRegistry) Update(ctx context.Context, reminder models.CommodityReminder) (*models.CommodityReminder, error) {
 	reminder.UpdatedAt = time.Now()
-	if err := r.newSQLRegistry().Update(ctx, reminder, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &reminder, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update commodity reminder", err)
 	}
 	return &reminder, nil

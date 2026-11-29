@@ -157,7 +157,7 @@ func (r *IntakeRegistry) Create(ctx context.Context, session models.IntakeSessio
 // other state.
 func (r *IntakeRegistry) Update(ctx context.Context, session models.IntakeSession) (*models.IntakeSession, error) {
 	session.UpdatedAt = time.Now().UTC()
-	if err := r.newSQLRegistry().Update(ctx, session, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &session, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update intake session", err)
 	}
 	return &session, nil
@@ -912,7 +912,7 @@ func (r *IntakeRegistry) insertCandidates(ctx context.Context, tx *sqlx.Tx, sour
 		candidate.ErrorCode = ""
 		candidate.CreatedAt = now
 		candidate.UpdatedAt = now
-		if err := insert.Insert(ctx, candidate); err != nil {
+		if err := insert.Insert(ctx, &candidate); err != nil {
 			return errxtrace.Wrap("failed to insert intake candidate", err)
 		}
 	}
@@ -949,7 +949,7 @@ func (r *IntakeRegistry) insertSource(ctx context.Context, tx *sqlx.Tx, files *F
 			source.Warnings = models.ValuerSlice[models.IntakeWarning](input.Delivered.Warnings)
 		}
 	}
-	if err := store.NewTxRegistry[models.IntakeSource](tx, r.tableNames.IntakeSources()).Insert(ctx, source); err != nil {
+	if err := store.NewTxRegistry[models.IntakeSource](tx, r.tableNames.IntakeSources()).Insert(ctx, &source); err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolationCode {
 			return errxtrace.Classify(registry.ErrAlreadyExists,

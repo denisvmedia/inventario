@@ -69,7 +69,7 @@ func (r *LoginEventRegistry) Create(ctx context.Context, event models.LoginEvent
 	reg := r.newSQLRegistry()
 	if err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		txReg := store.NewTxRegistry[models.LoginEvent](tx, r.tableNames.LoginEvents())
-		return txReg.Insert(ctx, event)
+		return txReg.Insert(ctx, &event)
 	}); err != nil {
 		return nil, errxtrace.Wrap("failed to insert login event", err)
 	}

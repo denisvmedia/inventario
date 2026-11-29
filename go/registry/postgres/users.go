@@ -72,10 +72,6 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (_ *models.
 		user.UUID = uuid.New().String()
 	}
 
-	// A caller that sets the timestamps, such as a seed that backdates an
-	// account, keeps them.
-	stampCreated(&user.CreatedAt, &user.UpdatedAt)
-
 	// The legacy users.user_id self-FK was removed by issue #1289 Gap B —
 	// the row's own id column is authoritative, so nothing else to populate.
 
@@ -92,8 +88,9 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (_ *models.
 		return nil, errxtrace.Wrap("failed to check for existing user", err)
 	}
 
-	// Insert the user
-	err = txReg.Insert(ctx, user)
+	// Insert the user. Insert stamps the timestamps; a caller that sets them,
+	// such as a seed that backdates an account, keeps them.
+	err = txReg.Insert(ctx, &user)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to insert user", err)
 	}
@@ -154,7 +151,6 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	if user.TenantID == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "TenantID"))
 	}
-	user.UpdatedAt = dbTime(time.Now())
 
 	reg := r.newSQLRegistry()
 
@@ -165,12 +161,10 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	// NO KEY UPDATE waits for a move in progress (the mover holds FOR UPDATE)
 	// without blocking the FOR KEY SHARE that inserts referencing the user take.
 	//
-	// created_at comes from the stored row: a caller that built the user
-	// without reading it would otherwise write year 1 over it. Nothing changes
-	// created_at after the insert, so the store's read before the lock is as
-	// good as a read under it.
-	keep := func(stored, next *models.User) { next.CreatedAt = stored.CreatedAt }
-	err := reg.UpdateKeeping(ctx, &user, keep, func(ctx context.Context, tx *sqlx.Tx) error {
+	// The store keeps the stored created_at and sets updated_at to now.
+	// Nothing changes created_at after the insert, so the store's read before
+	// the lock is as good as a read under it.
+	err := reg.Update(ctx, &user, func(ctx context.Context, tx *sqlx.Tx) error {
 		var storedTenantID string
 		query := fmt.Sprintf("SELECT tenant_id FROM %s WHERE id = $1 FOR NO KEY UPDATE", r.tableNames.Users())
 		if err := tx.QueryRowContext(ctx, query, user.ID).Scan(&storedTenantID); err != nil {

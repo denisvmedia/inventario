@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -31,6 +32,9 @@ func NewRegistry[T any, P registry.PIDable[T]]() *Registry[T, P] {
 	}
 }
 
+// Create stores item under a new id. A row with timestamps gets them from
+// StampCreated, as the postgres store does on insert (see
+// models.CreateStamper). It returns a copy of the stored row.
 func (r *Registry[T, P]) Create(ctx context.Context, item T) (P, error) {
 	// If userID is set, use CreateWithUser to ensure user context is applied
 	if r.userID != "" {
@@ -46,12 +50,13 @@ func (r *Registry[T, P]) Create(ctx context.Context, item T) (P, error) {
 			uuidable.SetUUID(uuid.New().String())
 		}
 	}
+	stampCreated(iitem, time.Now())
 
 	r.lock.Lock()
 	r.items.Set(iitem.GetID(), iitem)
 	r.lock.Unlock()
 
-	return iitem, nil
+	return copyOut(&item), nil
 }
 
 // copyOut returns a copy of a stored item for a caller, so a change the
@@ -106,6 +111,9 @@ func (r *Registry[_, P]) List(_ context.Context) ([]P, error) {
 	return items, nil
 }
 
+// Update replaces the stored row with the same id. It keeps the stored UUID,
+// group and creator, maintains the timestamps as the postgres store does (see
+// models.UpdateStamper), and returns a copy of the stored row.
 func (r *Registry[T, P]) Update(ctx context.Context, item T) (P, error) {
 	iitem := P(&item)
 
@@ -145,9 +153,10 @@ func (r *Registry[T, P]) Update(ctx context.Context, item T) (P, error) {
 			createdByAware.SetCreatedByUserID(existingCreatedBy.GetCreatedByUserID())
 		}
 	}
+	stampUpdated(iitem, existingItem, time.Now())
 
 	r.items.Set(iitem.GetID(), iitem)
-	return &item, nil
+	return copyOut(&item), nil
 }
 
 func (r *Registry[_, P]) Delete(_ context.Context, id string) error {
@@ -269,7 +278,8 @@ func (r *Registry[T, P]) WithUserContext(ctx context.Context, userID string, fn 
 	return fn(ctx)
 }
 
-// CreateWithUser creates an entity with user context
+// CreateWithUser creates an entity with user context. Like Create it stamps
+// the timestamps and returns a copy of the stored row.
 func (r *Registry[T, P]) CreateWithUser(ctx context.Context, item T) (P, error) {
 	// Use registry's userID if available, otherwise extract from context
 	userID := r.userID
@@ -315,12 +325,13 @@ func (r *Registry[T, P]) CreateWithUser(ctx context.Context, item T) (P, error) 
 			uuidable.SetUUID(uuid.New().String())
 		}
 	}
+	stampCreated(iitem, time.Now())
 
 	r.lock.Lock()
 	r.items.Set(iitem.GetID(), iitem)
 	r.lock.Unlock()
 
-	return iitem, nil
+	return copyOut(&item), nil
 }
 
 // GetWithUser gets an entity with user context and validates ownership
@@ -386,7 +397,8 @@ func (r *Registry[_, P]) ListWithUser(ctx context.Context) ([]P, error) {
 	return filteredItems, nil
 }
 
-// UpdateWithUser updates an entity with user context
+// UpdateWithUser updates an entity with user context. Like Update it
+// maintains the timestamps and returns a copy of the stored row.
 func (r *Registry[T, P]) UpdateWithUser(ctx context.Context, item T) (P, error) {
 	// Use registry's userID if available, otherwise extract from context
 	userID := r.userID
@@ -439,9 +451,10 @@ func (r *Registry[T, P]) UpdateWithUser(ctx context.Context, item T) (P, error) 
 			createdByAware.SetCreatedByUserID(existingCreatedBy.GetCreatedByUserID())
 		}
 	}
+	stampUpdated(iitem, existingItem, time.Now())
 
 	r.items.Set(iitem.GetID(), iitem)
-	return &item, nil
+	return copyOut(&item), nil
 }
 
 // DeleteWithUser deletes an entity with user context

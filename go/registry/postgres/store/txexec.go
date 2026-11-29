@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"iter"
 	"strings"
+	"time"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	sqlb "github.com/huandu/go-sqlbuilder"
@@ -169,12 +170,17 @@ func (r *TxExecutor[T]) ClaimByStatus(ctx context.Context, id, from, to string) 
 	return affected == 1, nil
 }
 
-func (r *TxExecutor[T]) Insert(ctx context.Context, entity any) error {
+// Insert writes entity as a new row. A row with timestamps gets them from
+// StampCreated first (see models.CreateStamper), so on success entity holds
+// the row as written.
+func (r *TxExecutor[T]) Insert(ctx context.Context, entity *T) error {
+	stampCreated(entity, time.Now())
+
 	var fields []string
 	var placeholders []string
 	params := make(map[string]any)
 
-	err := typekit.ExtractDBFields(entity, &fields, &placeholders, params)
+	err := typekit.ExtractDBFields(*entity, &fields, &placeholders, params)
 	if err != nil {
 		return errxtrace.Wrap("failed to extract fields", err)
 	}
@@ -196,6 +202,9 @@ func (r *TxExecutor[T]) Insert(ctx context.Context, entity any) error {
 	return nil
 }
 
+// UpdateByField writes entity over the rows that match field. It writes the
+// timestamps entity carries and maintains none: the repositories' Update
+// methods call StampUpdated first (see models.UpdateStamper).
 func (r *TxExecutor[T]) UpdateByField(ctx context.Context, field FieldValue, entity any) error {
 	var fields []string
 	var placeholders []string

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -144,7 +145,7 @@ func (r *RLSRepository[T, P]) Create(ctx context.Context, entity T, checkerFn fu
 	}
 
 	txreg := NewTxRegistry[T](tx, r.table)
-	err = txreg.Insert(ctx, entity)
+	err = txreg.Insert(ctx, &entity)
 	if err != nil {
 		return zero, errxtrace.Wrap("failed to insert entity", err)
 	}
@@ -152,7 +153,10 @@ func (r *RLSRepository[T, P]) Create(ctx context.Context, entity T, checkerFn fu
 	return entity, nil
 }
 
-func (r *RLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn func(context.Context, *sqlx.Tx, T) error) (err error) {
+// Update writes entity over the stored row with the same id. It keeps the
+// stored UUID and maintains the timestamps (see models.UpdateStamper); on
+// success entity holds the row as written.
+func (r *RLSRepository[T, P]) Update(ctx context.Context, entity *T, checkerFn func(context.Context, *sqlx.Tx, T) error) (err error) {
 	tx, err := r.beginTx(ctx)
 	if err != nil {
 		return errxtrace.Wrap("failed to begin transaction", err)
@@ -164,13 +168,13 @@ func (r *RLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn fu
 	// Only set user/tenant IDs for user registries, not service registries.
 	// UserID is propagated via a runtime assertion (see Create).
 	if !r.service {
-		if ua, ok := any(P(&entity)).(userAware); ok {
+		if ua, ok := any(P(entity)).(userAware); ok {
 			ua.SetUserID(r.userID)
 		}
-		P(&entity).SetTenantID(r.tenantID)
+		P(entity).SetTenantID(r.tenantID)
 	}
 
-	field := Pair("id", P(&entity).GetID())
+	field := Pair("id", P(entity).GetID())
 
 	// check if entity exists
 	var dbEntity T
@@ -182,11 +186,12 @@ func (r *RLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn fu
 	// Always overwrite the incoming UUID with the value from the database record.
 	// Callers must not change an entity's immutable UUID; a non-empty caller-supplied
 	// UUID would silently corrupt the unique constraint or break export/restore stability.
-	if uuidable, ok := any(P(&entity)).(models.UUIDable); ok {
+	if uuidable, ok := any(P(entity)).(models.UUIDable); ok {
 		if dbUuidable, ok := any(P(&dbEntity)).(models.UUIDable); ok {
 			uuidable.SetUUID(dbUuidable.GetUUID())
 		}
 	}
+	stampUpdated(entity, &dbEntity, time.Now())
 
 	if checkerFn != nil {
 		err = checkerFn(ctx, tx, dbEntity)
@@ -196,7 +201,7 @@ func (r *RLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn fu
 	}
 
 	txreg := NewTxRegistry[T](tx, r.table)
-	err = txreg.UpdateByField(ctx, field, entity)
+	err = txreg.UpdateByField(ctx, field, *entity)
 	if err != nil {
 		return errxtrace.Wrap("failed to update entity", err)
 	}

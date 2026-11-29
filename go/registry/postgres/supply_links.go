@@ -124,7 +124,7 @@ func (r *SupplyLinkRegistry) Create(ctx context.Context, link models.SupplyLink)
 
 func (r *SupplyLinkRegistry) Update(ctx context.Context, link models.SupplyLink) (*models.SupplyLink, error) {
 	link.UpdatedAt = time.Now()
-	if err := r.newSQLRegistry().Update(ctx, link, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &link, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update supply link", err)
 	}
 	return &link, nil

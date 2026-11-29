@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -232,7 +233,7 @@ func (r *RLSGroupRepository[T, P]) CreateWithHooks(
 	}
 
 	txreg := NewTxRegistry[T](tx, r.table)
-	err = txreg.Insert(ctx, entity)
+	err = txreg.Insert(ctx, &entity)
 	if err != nil {
 		return zero, errxtrace.Wrap("failed to insert entity", err)
 	}
@@ -247,7 +248,10 @@ func (r *RLSGroupRepository[T, P]) CreateWithHooks(
 	return entity, nil
 }
 
-func (r *RLSGroupRepository[T, P]) Update(ctx context.Context, entity T, checkerFn func(context.Context, *sqlx.Tx, T) error) error {
+// Update writes entity over the stored row with the same id. It keeps the
+// stored UUID and created_by_user_id and maintains the timestamps (see
+// models.UpdateStamper); on success entity holds the row as written.
+func (r *RLSGroupRepository[T, P]) Update(ctx context.Context, entity *T, checkerFn func(context.Context, *sqlx.Tx, T) error) error {
 	var prepareFn func(context.Context, *sqlx.Tx, T, P) error
 	if checkerFn != nil {
 		prepareFn = func(ctx context.Context, tx *sqlx.Tx, dbEntity T, _ P) error { return checkerFn(ctx, tx, dbEntity) }
@@ -259,7 +263,7 @@ func (r *RLSGroupRepository[T, P]) Update(ctx context.Context, entity T, checker
 // inside the update transaction before the UPDATE, receives the stored row and
 // a pointer to the row about to be written, and can carry a server-managed
 // column over from the database.
-func (r *RLSGroupRepository[T, P]) UpdateWithPrepare(ctx context.Context, entity T, prepareFn func(context.Context, *sqlx.Tx, T, P) error) error {
+func (r *RLSGroupRepository[T, P]) UpdateWithPrepare(ctx context.Context, entity *T, prepareFn func(context.Context, *sqlx.Tx, T, P) error) error {
 	return r.UpdateWithHooks(ctx, entity, prepareFn, nil)
 }
 
@@ -267,7 +271,7 @@ func (r *RLSGroupRepository[T, P]) UpdateWithPrepare(ctx context.Context, entity
 // in the same transaction after the UPDATE and receives the stored row as it
 // was before and the row written.
 func (r *RLSGroupRepository[T, P]) UpdateWithHooks(
-	ctx context.Context, entity T, prepareFn, afterFn func(context.Context, *sqlx.Tx, T, P) error,
+	ctx context.Context, entity *T, prepareFn, afterFn func(context.Context, *sqlx.Tx, T, P) error,
 ) (err error) {
 	tx, err := r.beginTx(ctx)
 	if err != nil {
@@ -278,11 +282,11 @@ func (r *RLSGroupRepository[T, P]) UpdateWithHooks(
 	}()
 
 	if !r.service {
-		P(&entity).SetTenantID(r.tenantID)
-		P(&entity).SetGroupID(r.groupID)
+		P(entity).SetTenantID(r.tenantID)
+		P(entity).SetGroupID(r.groupID)
 	}
 
-	field := Pair("id", P(&entity).GetID())
+	field := Pair("id", P(entity).GetID())
 
 	var dbEntity T
 	err = NewTxRegistry[T](tx, r.table).ScanOneByField(ctx, field, &dbEntity)
@@ -290,7 +294,7 @@ func (r *RLSGroupRepository[T, P]) UpdateWithHooks(
 		return errxtrace.Wrap("failed to scan entity", err)
 	}
 
-	if uuidable, ok := any(P(&entity)).(models.UUIDable); ok {
+	if uuidable, ok := any(P(entity)).(models.UUIDable); ok {
 		if dbUuidable, ok := any(P(&dbEntity)).(models.UUIDable); ok {
 			uuidable.SetUUID(dbUuidable.GetUUID())
 		}
@@ -300,23 +304,24 @@ func (r *RLSGroupRepository[T, P]) UpdateWithHooks(
 	// Preserve the existing DB value so a caller can't accidentally clear or
 	// change it via Update (which would break the NOT NULL + FK invariant and
 	// lose provenance information).
-	P(&entity).SetCreatedByUserID(P(&dbEntity).GetCreatedByUserID())
+	P(entity).SetCreatedByUserID(P(&dbEntity).GetCreatedByUserID())
+	stampUpdated(entity, &dbEntity, time.Now())
 
 	if prepareFn != nil {
-		err = prepareFn(ctx, tx, dbEntity, P(&entity))
+		err = prepareFn(ctx, tx, dbEntity, P(entity))
 		if err != nil {
 			return errxtrace.Wrap("failed to call checker function", err, errx.Attrs("entity_type", r.table))
 		}
 	}
 
 	txreg := NewTxRegistry[T](tx, r.table)
-	err = txreg.UpdateByField(ctx, field, entity)
+	err = txreg.UpdateByField(ctx, field, *entity)
 	if err != nil {
 		return errxtrace.Wrap("failed to update entity", err)
 	}
 
 	if afterFn != nil {
-		err = afterFn(ctx, tx, dbEntity, P(&entity))
+		err = afterFn(ctx, tx, dbEntity, P(entity))
 		if err != nil {
 			return errxtrace.Wrap("failed to call after-update function", err, errx.Attrs("entity_type", r.table))
 		}

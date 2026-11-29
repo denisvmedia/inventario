@@ -125,7 +125,7 @@ func (r *OAuthIdentityRegistry) Update(ctx context.Context, oi models.OAuthIdent
 	if oi.GetID() == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
-	if err := r.newRepo().Update(ctx, oi, nil); err != nil {
+	if err := r.newRepo().Update(ctx, &oi, nil); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "OAuthIdentity", "entity_id", oi.GetID()))
 		}

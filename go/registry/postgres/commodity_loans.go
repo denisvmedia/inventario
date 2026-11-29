@@ -138,7 +138,7 @@ func (r *CommodityLoanRegistry) Create(ctx context.Context, loan models.Commodit
 
 func (r *CommodityLoanRegistry) Update(ctx context.Context, loan models.CommodityLoan) (*models.CommodityLoan, error) {
 	loan.UpdatedAt = time.Now()
-	if err := r.newSQLRegistry().Update(ctx, loan, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &loan, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update commodity loan", err)
 	}
 	return &loan, nil

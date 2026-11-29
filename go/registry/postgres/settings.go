@@ -163,7 +163,7 @@ func (r *SettingsRegistry) Save(ctx context.Context, settings models.SettingsObj
 
 			if isNotFound {
 				// Insert new setting
-				err = txReg.Insert(ctx, sv)
+				err = txReg.Insert(ctx, &sv)
 				if err != nil {
 					return errxtrace.Wrap("failed to insert setting", err)
 				}
@@ -216,7 +216,7 @@ func (r *SettingsRegistry) Patch(ctx context.Context, settingName string, settin
 
 		if isNotFound {
 			// Insert new setting
-			err = txReg.Insert(ctx, sv)
+			err = txReg.Insert(ctx, &sv)
 			if err != nil {
 				return errxtrace.Wrap("failed to insert setting", err)
 			}

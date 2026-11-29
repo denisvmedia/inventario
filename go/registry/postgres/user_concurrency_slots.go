@@ -131,7 +131,7 @@ func (r *UserConcurrencySlotRegistry) Create(ctx context.Context, slot models.Us
 func (r *UserConcurrencySlotRegistry) Update(ctx context.Context, slot models.UserConcurrencySlot) (*models.UserConcurrencySlot, error) {
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, slot, nil)
+	err := reg.Update(ctx, &slot, nil)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to update user concurrency slot", err)
 	}
@@ -215,7 +215,7 @@ func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, j
 
 		// Use the RLS repository to create the slot (it will set user/tenant context)
 		txReg := store.NewTxRegistry[models.UserConcurrencySlot](tx, r.tableNames.UserConcurrencySlots())
-		err = txReg.Insert(ctx, slot)
+		err = txReg.Insert(ctx, &slot)
 		if err != nil {
 			return errxtrace.Wrap("failed to create concurrency slot", err)
 		}

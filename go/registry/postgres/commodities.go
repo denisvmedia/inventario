@@ -952,7 +952,7 @@ func (r *CommodityRegistry) Update(ctx context.Context, commodity models.Commodi
 
 	reg := r.newSQLRegistry()
 
-	err := reg.UpdateWithHooks(ctx, commodity, func(ctx context.Context, tx *sqlx.Tx, stored models.Commodity, row *models.Commodity) error {
+	err := reg.UpdateWithHooks(ctx, &commodity, func(ctx context.Context, tx *sqlx.Tx, stored models.Commodity, row *models.Commodity) error {
 		// The tag locks come before the item's row lock, the order a tag
 		// rename or delete takes them in (see ensureTagRowsInTx). Taking
 		// the row first deadlocks against a rename that holds the slug and

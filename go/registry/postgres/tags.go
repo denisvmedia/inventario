@@ -168,7 +168,7 @@ func (r *TagRegistry) Create(ctx context.Context, tag models.Tag) (*models.Tag, 
 }
 
 func (r *TagRegistry) Update(ctx context.Context, tag models.Tag) (*models.Tag, error) {
-	if err := r.newSQLRegistry().Update(ctx, tag, nil); err != nil {
+	if err := r.newSQLRegistry().Update(ctx, &tag, nil); err != nil {
 		return nil, errxtrace.Wrap("failed to update tag", err)
 	}
 	return &tag, nil
