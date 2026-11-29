@@ -107,10 +107,20 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
 - `text-foreground` on `bg-background` — body text.
 - `text-muted-foreground` on `bg-card` — secondary text. Verified at
   light + dark.
-- `text-destructive` on `bg-card` — error text.
+- `text-destructive` on `bg-card`, on `bg-destructive/5` and on
+  `bg-destructive/10` — error text, the danger zone, failed chips.
+- `text-status-*` on `bg-status-*/10` — warranty and other status badges.
+- `text-tag-*` on `bg-tag-*/10` and `/15` — tag chips.
+- `text-chart-N-foreground` on `bg-chart-N/10` — file categories, the
+  User role badge. A chart color itself is a fill and never text.
 - `text-item-status-*` on `bg-item-status-*/10` — item status pills.
-  `src/__tests__/item-status-contrast.test.ts` measures each status in
-  both modes, over the card and the page background.
+
+`src/__tests__/token-contrast.test.ts` and
+`src/__tests__/item-status-contrast.test.ts` measure these pairs in both
+modes, over the card and the page background, and fail on a `text-chart-N`
+class without `-foreground`. The axe sweep in
+`e2e/tests/a11y-routes.spec.ts` runs `color-contrast` on every route in
+both themes.
 
 Hard rules:
 
@@ -122,9 +132,10 @@ Hard rules:
     <span className="text-sm">{t("…success")}</span>
   </div>
   ```
-- **Don't drop opacity below ~0.6 for active text.**
-  `text-muted-foreground/70` reads as decorative; below that you've
-  failed contrast in dark mode.
+- **Don't fade active text.** `text-muted-foreground/80` falls under
+  4.5:1 on the page; text that has to be read takes the full token.
+  `primary-foreground` on `primary` keeps at least 70% opacity, since 60%
+  fails in dark mode.
 - **Tokens, not raw colors.** A new contrast pair is a token PR —
   update both `:root` and `.dark`. See
   [styles-and-tokens.md](styles-and-tokens.md).

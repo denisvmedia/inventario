@@ -17,10 +17,9 @@
  *
  * Browsers: the spec runs on Chromium and WebKit, and skips Firefox. axe reads
  * colors from the styles the engine computes, so contrast is the rule that
- * differs by engine: on the item edit form Chromium fails the selected tag
- * chips and WebKit does not flag them. Each engine resolves the OKLCH tokens
- * itself, and WebKit is what Safari users get, so the sweep keeps both rather
- * than trusting one engine's numbers.
+ * can differ by engine. Each engine resolves the OKLCH tokens itself, and
+ * WebKit is what Safari users get, so the sweep keeps both rather than
+ * trusting one engine's numbers.
  * Firefox is left out because `axeAudit` skips the scan there
  * (microsoft/playwright#43967): the run would open every page and check
  * nothing. With one worker, as CI runs it, the spec takes about 3.6 minutes
@@ -375,22 +374,6 @@ interface RouteCase {
   disabledRules?: Record<string, number[]>;
 }
 
-// Color tokens that fail color-contrast. A fix changes how the mock looks, so
-// it is a design change made in its own pull request; until then the rule is
-// off on the routes that use the token.
-/** status-* tokens: https://github.com/denisvmedia/inventario/issues/3106 */
-const STATUS_TOKENS = 3106;
-/** tag-* chip colors: https://github.com/denisvmedia/inventario/issues/3107 */
-const TAG_CHIPS = 3107;
-/** chart-1 and chart-3 as text: https://github.com/denisvmedia/inventario/issues/3108 */
-const CHART_TEXT = 3108;
-/** destructive on its tint: https://github.com/denisvmedia/inventario/issues/3109 */
-const DESTRUCTIVE_TINT = 3109;
-/** faded secondary text: https://github.com/denisvmedia/inventario/issues/3110 */
-const FADED_TEXT = 3110;
-
-const contrast = (...issues: number[]) => ({ 'color-contrast': issues });
-
 const testId = (id: string) => (page: Page) => page.getByTestId(id);
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -448,13 +431,7 @@ const ROUTES: RouteCase[] = [
 
   // Signed in, outside a group.
   { route: '/no-group', plane: 'tenant', url: () => '/no-group', ready: testId('no-group-view') },
-  {
-    route: '/profile',
-    plane: 'tenant',
-    url: () => '/profile',
-    ready: testId('profile-page'),
-    disabledRules: contrast(STATUS_TOKENS),
-  },
+  { route: '/profile', plane: 'tenant', url: () => '/profile', ready: testId('profile-page') },
   { route: '/profile/edit', plane: 'tenant', url: () => '/profile/edit', ready: testId('profile-photo-section') },
   { route: '/profile/sessions', plane: 'tenant', url: () => '/profile/sessions', ready: testId('sessions-list') },
   { route: '/profile/api-tokens', plane: 'tenant', url: () => '/profile/api-tokens', ready: testId('api-tokens-page') },
@@ -463,7 +440,6 @@ const ROUTES: RouteCase[] = [
     plane: 'tenant',
     url: () => '/profile/login-history',
     ready: testId('login-history-list'),
-    disabledRules: contrast(STATUS_TOKENS),
   },
   ...SETTINGS_SECTIONS.map(
     (section): RouteCase => ({
@@ -472,7 +448,6 @@ const ROUTES: RouteCase[] = [
       plane: 'tenant',
       url: () => `/settings?section=${section}`,
       ready: testId(`section-${section}`),
-      disabledRules: section === 'account' ? contrast(DESTRUCTIVE_TINT) : undefined,
     }),
   ),
   { route: '/groups/new', plane: 'tenant', url: () => '/groups/new', ready: testId('create-group-page') },
@@ -483,19 +458,12 @@ const ROUTES: RouteCase[] = [
       plane: 'tenant',
       url: (ids) => `/groups/${encodeURIComponent(ids.groupId)}/settings?section=${section}`,
       ready: testId(`group-section-${section}`),
-      disabledRules: section === 'management' ? contrast(DESTRUCTIVE_TINT) : undefined,
     }),
   ),
   { route: '/whats-new', plane: 'tenant', url: () => '/whats-new', ready: testId('whats-new-page') },
 
   // Inside the seeded group.
-  {
-    route: '/g/:groupSlug',
-    plane: 'tenant',
-    url: inGroup(''),
-    ready: testId('page-dashboard'),
-    disabledRules: contrast(STATUS_TOKENS),
-  },
+  { route: '/g/:groupSlug', plane: 'tenant', url: inGroup(''), ready: testId('page-dashboard') },
   { route: '/g/:groupSlug/locations', plane: 'tenant', url: inGroup('/locations'), ready: testId('page-locations') },
   { route: '/g/:groupSlug/locations/new', plane: 'tenant', url: inGroup('/locations/new'), ready: dialog },
   {
@@ -503,50 +471,38 @@ const ROUTES: RouteCase[] = [
     plane: 'tenant',
     url: (ids) => inGroup(`/locations/${ids.locationId}`)(ids),
     ready: testId('page-location-detail'),
-    disabledRules: contrast(CHART_TEXT, FADED_TEXT),
   },
   {
     route: '/g/:groupSlug/locations/:id/edit',
     plane: 'tenant',
     url: (ids) => inGroup(`/locations/${ids.locationId}/edit`)(ids),
     ready: dialog,
-    disabledRules: contrast(CHART_TEXT, FADED_TEXT),
   },
   {
     route: '/g/:groupSlug/areas/:id',
     plane: 'tenant',
     url: (ids) => inGroup(`/areas/${ids.areaId}`)(ids),
     ready: testId('page-area-detail'),
-    disabledRules: contrast(STATUS_TOKENS),
   },
   {
     route: '/g/:groupSlug/areas/:id/edit',
     plane: 'tenant',
     url: (ids) => inGroup(`/areas/${ids.areaId}/edit`)(ids),
     ready: dialog,
-    disabledRules: contrast(STATUS_TOKENS),
   },
   {
     route: '/g/:groupSlug/commodities',
     plane: 'tenant',
     url: inGroup('/commodities'),
     ready: (page) => page.getByTestId('commodity-card').first(),
-    disabledRules: contrast(TAG_CHIPS),
   },
   // The dialog opens over the item list, whose tag chips are scanned too.
-  {
-    route: '/g/:groupSlug/commodities/new',
-    plane: 'tenant',
-    url: inGroup('/commodities/new'),
-    ready: dialog,
-    disabledRules: contrast(TAG_CHIPS),
-  },
+  { route: '/g/:groupSlug/commodities/new', plane: 'tenant', url: inGroup('/commodities/new'), ready: dialog },
   {
     route: '/g/:groupSlug/commodities/:id',
     plane: 'tenant',
     url: (ids) => inGroup(`/commodities/${ids.commodityId}`)(ids),
     ready: testId('page-commodity-detail'),
-    disabledRules: contrast(STATUS_TOKENS, TAG_CHIPS),
   },
   // The same route opened from the list mounts the detail as a sheet.
   {
@@ -559,7 +515,6 @@ const ROUTES: RouteCase[] = [
       await page.getByTestId('commodity-card-link').first().click();
       await expect(page.getByTestId('sheet-commodity-detail')).toBeVisible();
     },
-    disabledRules: contrast(STATUS_TOKENS, TAG_CHIPS),
   },
   {
     route: '/g/:groupSlug/commodities/:id/edit',
@@ -568,7 +523,6 @@ const ROUTES: RouteCase[] = [
     // A direct visit renders the edit form as a page; over the list it is
     // the same form in the item sheet.
     ready: testId('commodity-edit-form'),
-    disabledRules: contrast(TAG_CHIPS),
   },
   {
     route: '/g/:groupSlug/commodities/:id/print',
@@ -588,20 +542,13 @@ const ROUTES: RouteCase[] = [
     url: (ids) => inGroup(`/labels?item=${ids.commodityId}`)(ids),
     ready: testId('page-labels'),
   },
-  {
-    route: '/g/:groupSlug/files',
-    plane: 'tenant',
-    url: inGroup('/files'),
-    ready: testId('page-files'),
-    disabledRules: contrast(STATUS_TOKENS, CHART_TEXT),
-  },
+  { route: '/g/:groupSlug/files', plane: 'tenant', url: inGroup('/files'), ready: testId('page-files') },
   // The viewer opens over the file list, which is scanned too.
   {
     route: '/g/:groupSlug/files/:id',
     plane: 'tenant',
     url: (ids) => inGroup(`/files/${ids.imageFileId}`)(ids),
     ready: dialog,
-    disabledRules: contrast(STATUS_TOKENS, CHART_TEXT),
   },
   {
     route: '/g/:groupSlug/files/:id/edit',
@@ -632,20 +579,8 @@ const ROUTES: RouteCase[] = [
     url: inGroup('/in-service'),
     ready: testId('page-in-service'),
   },
-  {
-    route: '/g/:groupSlug/members',
-    plane: 'tenant',
-    url: inGroup('/members'),
-    ready: testId('members-page'),
-    disabledRules: contrast(CHART_TEXT),
-  },
-  {
-    route: '/g/:groupSlug/exports',
-    plane: 'tenant',
-    url: inGroup('/exports'),
-    ready: testId('page-exports'),
-    disabledRules: contrast(DESTRUCTIVE_TINT),
-  },
+  { route: '/g/:groupSlug/members', plane: 'tenant', url: inGroup('/members'), ready: testId('members-page') },
+  { route: '/g/:groupSlug/exports', plane: 'tenant', url: inGroup('/exports'), ready: testId('page-exports') },
   {
     route: '/g/:groupSlug/exports/new',
     plane: 'tenant',
@@ -663,14 +598,12 @@ const ROUTES: RouteCase[] = [
     plane: 'tenant',
     url: (ids) => inGroup(`/exports/${ids.exportId}`)(ids),
     ready: testId('page-export-detail'),
-    disabledRules: contrast(STATUS_TOKENS, DESTRUCTIVE_TINT),
   },
   {
     route: '/g/:groupSlug/exports/:id/restore',
     plane: 'tenant',
     url: (ids) => inGroup(`/exports/${ids.exportId}/restore`)(ids),
     ready: testId('page-export-restore'),
-    disabledRules: contrast(STATUS_TOKENS, DESTRUCTIVE_TINT),
   },
   {
     route: '/g/:groupSlug/search',
@@ -678,13 +611,7 @@ const ROUTES: RouteCase[] = [
     url: inGroup('/search?q=photo'),
     ready: testId('search-page'),
   },
-  {
-    route: '/g/:groupSlug/warranties',
-    plane: 'tenant',
-    url: inGroup('/warranties'),
-    ready: testId('page-warranties'),
-    disabledRules: contrast(STATUS_TOKENS),
-  },
+  { route: '/g/:groupSlug/warranties', plane: 'tenant', url: inGroup('/warranties'), ready: testId('page-warranties') },
   {
     route: '/g/:groupSlug/maintenance',
     plane: 'tenant',
@@ -699,45 +626,29 @@ const ROUTES: RouteCase[] = [
     plane: 'tenant',
     url: inGroup('/reports/insurance'),
     ready: testId('page-insurance-report'),
-    disabledRules: contrast(STATUS_TOKENS, FADED_TEXT),
   },
 
   // The back office.
   { route: '/backoffice/me', plane: 'backoffice', url: () => '/backoffice/me', ready: testId('backoffice-me-card') },
-  {
-    route: '/admin/tenants',
-    plane: 'backoffice',
-    url: () => '/admin/tenants',
-    ready: testId('admin-tenants-page'),
-    disabledRules: contrast(STATUS_TOKENS),
-  },
+  { route: '/admin/tenants', plane: 'backoffice', url: () => '/admin/tenants', ready: testId('admin-tenants-page') },
   {
     route: '/admin/tenants/:tenantId',
     plane: 'backoffice',
     url: (ids) => `/admin/tenants/${ids.operator!.tenantId}`,
     ready: testId('admin-tenant-detail-page'),
-    disabledRules: contrast(STATUS_TOKENS),
   },
   {
     route: '/admin/users/:userId',
     plane: 'backoffice',
     url: (ids) => `/admin/users/${ids.userId}`,
     ready: testId('admin-user-detail-page'),
-    disabledRules: contrast(STATUS_TOKENS, CHART_TEXT),
   },
-  {
-    route: '/admin/groups',
-    plane: 'backoffice',
-    url: () => '/admin/groups',
-    ready: testId('admin-groups-page'),
-    disabledRules: contrast(STATUS_TOKENS),
-  },
+  { route: '/admin/groups', plane: 'backoffice', url: () => '/admin/groups', ready: testId('admin-groups-page') },
   {
     route: '/admin/groups/:groupId',
     plane: 'backoffice',
     url: (ids) => `/admin/groups/${ids.groupId}`,
     ready: testId('admin-group-detail-page'),
-    disabledRules: contrast(STATUS_TOKENS),
   },
   {
     route: '/admin/failed-jobs',

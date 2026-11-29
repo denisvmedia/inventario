@@ -860,6 +860,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Tags
 
+#### 2026-11-29 — Tag colors reach 4.5:1 on their tint
+
+- **Issue/PR**: #3107 / PR _pending_
+- **Mock**: The mock's `TagPill` draws a tag as `text-chart-N` or `text-status-*` on a `/15` tint (`MOCK_TAGS` in [`design-mocks/src/data/mock.ts`](../../design-mocks/src/data/mock.ts), L466–L486). The app colors tags with its six `--tag-*` tokens, which follow models.TagColor and have no counterpart in the mock.
+- **Reality**: Light `--tag-amber` goes from `oklch(0.55 0.15 80)` to `oklch(0.505 0.104 80)`, `--tag-green` from `oklch(0.55 0.15 145)` to `oklch(0.485 0.15 145)`, `--tag-blue` from `oklch(0.55 0.15 240)` to `oklch(0.495 0.113 240)`, `--tag-orange` from `oklch(0.6 0.18 50)` to `oklch(0.51 0.134 50)` and `--tag-red` from `oklch(0.55 0.2 25)` to `oklch(0.515 0.2 25)`. `--tag-muted` and the dark values stay. On the `/15` tint over the page the label goes from 3.88 to 4.63 (amber), 3.61 to 4.61 (green), 3.65 to 4.64 (blue), 3.32 to 4.66 (orange) and 4.07 to 4.62 (red); dark mode stays at 5.41 or more. The color dot of `TagBadge` and the swatches of `TagColorPicker` use the same tokens and are darker in light mode. Amber and orange move closer, from 0.104 to 0.068 apart in OKLab, and still differ in hue (80 and 50).
+- **Why**: `TagBadge` draws the label on a `/10` tint and `TagPill` on a `/15` one; on the `/15` tint the light colors reached 3.3:1 to 4.1:1, under 4.5:1. The chroma drops to the sRGB boundary where the darker color would leave it. `frontend/src/__tests__/token-contrast.test.ts` measures each color on both tints in both modes.
+- **Approved by**: user (explicit) — the owner approved fixing #3106 to #3110 although the fix departs from the mock
+- **Reversion plan**: Permanent while the tag palette is the app's own; if `inventario-design` adopts tag tokens, use its values once they reach 4.5:1.
+
 #### 2026-11-25 — Tags page: tag names link to the filtered list
 
 - **Issue/PR**: #2792 / PR (pending)
@@ -1705,6 +1714,33 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Cross-cutting (theme, density, a11y, performance)
 
+#### 2026-11-29 — Status colors reach 4.5:1 as text
+
+- **Issue/PR**: #3106 / PR _pending_
+- **Mock**: `--status-active`, `--status-expiring`, `--status-expired` and `--status-none` in [`design-mocks/src/index.css`](../../design-mocks/src/index.css) (L114–L117, `.dark` L164–L167). `WARRANTY_STATUS_CONFIG` in [`design-mocks/src/data/mock.ts`](../../design-mocks/src/data/mock.ts) (L583–L586) draws them as text on a `/10` tint of the same color; the dashboard's warranty breakdown draws them as bars.
+- **Reality**: `frontend/src/index.css` sets light `--status-active` from `oklch(0.72 0.17 145)` to `oklch(0.475 0.149 145)`, `--status-expiring` from `oklch(0.78 0.18 75)` to `oklch(0.525 0.11 75)`, `--status-expired` from `oklch(0.65 0.22 25)` to `oklch(0.535 0.217 25)` and `--status-none` from `oklch(0.6 0 0)` to `oklch(0.52 0 0)`. In dark mode `--status-active` goes from `oklch(0.62 0.17 145)` to `oklch(0.65 0.17 145)`, `--status-expired` from `oklch(0.62 0.22 25)` to `oklch(0.65 0.22 25)` and `--status-none` from `oklch(0.5 0 0)` to `oklch(0.63 0 0)`; `--status-expiring` keeps the mock's value. The hue stays, and the chroma drops only where the darker color would leave sRGB. Text on its own tint over the page, the worst case, goes in light mode from 1.99 to 4.68 (active), 1.83 to 4.61 (expiring), 3.03 to 4.63 (expired) and 3.39 to 4.64 (none); in dark mode from 4.23 to 4.64 (active), 4.14 to 4.62 (expired) and 2.82 to 4.64 (none), with expiring at 6.24. The same tokens fill the Warranty health bars, the admin status dots and the maintenance dot. Against the `bg-muted` track the bars go from 1.74–3.36 to 4.68–5.33 in light mode and from 2.63–6.23 to 4.40–6.23 in dark mode.
+- **Why**: The status colors are text in 67 places (warranty, export, file and admin badges, the dashboard and warranty stats) and a fill in a few. As text they reached 1.8:1 to 4.0:1 in light mode, under the 4.5:1 that [accessibility.md](accessibility.md) asks for text. A separate text token would give every badge two colors to keep in step, and the darker fill also clears the 3:1 a bar needs. `frontend/src/__tests__/token-contrast.test.ts` measures each status on the card, the page, a popover and its tint in both modes, and keeps the four at least 0.08 apart in OKLab.
+- **Approved by**: user (explicit) — the owner approved fixing #3106 to #3110 although the fix departs from the mock
+- **Reversion plan**: Bring these values into `inventario-design`'s `src/index.css`; this entry is then resolved.
+
+#### 2026-11-29 — Destructive red reaches 4.5:1 on its tint
+
+- **Issue/PR**: #3109 / PR _pending_
+- **Mock**: `--destructive: oklch(0.577 0.245 27.325)` in [`design-mocks/src/index.css`](../../design-mocks/src/index.css) (L106). [`BackupView.tsx`](../../design-mocks/src/views/BackupView.tsx) draws the failed chip as `text-destructive` on `bg-destructive/10` (L140) and the error line as `text-destructive` (L340).
+- **Reality**: Light `--destructive` is `oklch(0.532 0.217 27.325)` in `frontend/src/index.css`; dark keeps the mock's `oklch(0.704 0.191 22.216)`. In light mode the red goes from 4.76 to 5.86 on the card, from 4.56 to 5.61 on the page, from 4.18 to 5.13 on the danger zone's `/5` tint, from 3.83 to 4.68 on a `/10` tint over the page, and from 4.52 to 5.39 as the description of a destructive `Alert` (the red at 90%). White text on a destructive button or badge goes from 4.76 to 5.86. In dark mode the same surfaces stay at 5.10 or more.
+- **Why**: The red is error text, danger-zone text, failed chips and destructive menu items; on its own tint it fell to 3.8:1. The chroma drops to the sRGB boundary at the new lightness, so the measured color is the one every display shows.
+- **Approved by**: user (explicit) — the owner approved fixing #3106 to #3110 although the fix departs from the mock
+- **Reversion plan**: Bring the value into `inventario-design`'s `src/index.css`; this entry is then resolved.
+
+#### 2026-11-29 — Chart colors as text take a `-foreground` shade
+
+- **Issue/PR**: #3108 / PR _pending_
+- **Mock**: The mock draws chart colors as text: the file category tiles and file icons of [`FileBrowserView.tsx`](../../design-mocks/src/views/FileBrowserView.tsx) (L79–L95, L119, L156, L162–L164), the `#tag` labels of `FILE_TAGS` in [`mock.ts`](../../design-mocks/src/data/mock.ts) (L466–L470), and the User role badge `bg-chart-3/10 text-chart-3` of [`MembersView.tsx`](../../design-mocks/src/views/MembersView.tsx) (L61).
+- **Reality**: `frontend/src/index.css` adds `--chart-1-foreground` to `--chart-4-foreground` (registered as `--color-chart-N-foreground`); `--chart-1` to `--chart-5` keep the mock's values, so the `bg-chart-N/10` tints do not change. Light values: chart-1 `oklch(0.535 0.112 75)` for the mock's `oklch(0.7 0.16 75)`, chart-2 `oklch(0.515 0.14 145)` for `oklch(0.65 0.14 145)`, chart-3 `oklch(0.485 0.088 220)` for `oklch(0.6 0.14 220)`, chart-4 `oklch(0.515 0.127 55)` for `oklch(0.75 0.18 55)`. Dark values: chart-1 `oklch(0.75 0.158 75)` and chart-4 `oklch(0.72 0.178 55)` (the mock's colors pulled into sRGB), chart-2 the mock's `oklch(0.62 0.17 145)`, chart-3 `oklch(0.655 0.119 220)` for `oklch(0.6 0.15 220)`. The file category tiles, `#tag` labels and file icons in `frontend/src/features/files/constants.ts`, the User role badge in `RoleBadge.tsx` and the tag icon and file chip of `CommodityFormDialog.tsx` use the `-foreground` shade. On their own `/10` tint over the card the labels go in light mode from 2.49 to 4.80 (chart-1), 2.77 to 4.80 (chart-2), 3.23 to 5.52 (chart-3) and 2.18 to 5.40 (chart-4), and in dark mode from 4.63 to 5.42 (chart-3); dark chart-1, chart-2 and chart-4 stay at 6.86, 4.82 and 6.08. The category badge of a file card without a thumbnail goes from 1.87 to 4.65 (chart-4) and 2.85 to 4.64 (chart-3) in light mode. That badge sits on the card's fallback tile, which `FileCard.tsx` draws straight on the card, as the mock does; `bg-muted` stays under the preview only while a thumbnail loads.
+- **Why**: A chart color is a fill for data. As text it reached 1.9:1 to 3.6:1 in light mode, under 4.5:1. Darker chart colors would wash every tint and chart darker; a text shade fixes the labels and leaves the fills. `frontend/src/__tests__/token-contrast.test.ts` measures each label on the surfaces it sits on, and fails on any `text-chart-N` in `src/` without `-foreground`.
+- **Approved by**: user (explicit) — the owner approved fixing #3106 to #3110 although the fix departs from the mock
+- **Reversion plan**: Add the four `-foreground` tokens to `inventario-design` and use them where it draws a chart color as text; this entry is then resolved.
+
 #### 2026-11-27 — Delete triggers: one red outline or ghost trigger, with the label and size of their neighbors
 
 - **Issue/PR**: #2914
@@ -1872,6 +1908,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws tenant actions; otherwise permanent.
 
 ### Reports
+
+#### 2026-11-29 — Insurance report header labels at 70%
+
+- **Issue/PR**: #3110 / PR _pending_
+- **Mock**: [`InsuranceReportView.tsx`](../../design-mocks/src/views/InsuranceReportView.tsx) draws the Generated label and the item count of the report header with `opacity-60` on the primary band (L111, L249, L251).
+- **Reality**: `frontend/src/features/reports/components/ItemReport.tsx` and `LocationReport.tsx` draw the Generated and Total Items labels with `opacity-70`. `primary-foreground` at that opacity on `primary` goes from 4.34 to 5.90 in dark mode and from 6.26 to 8.00 in light mode. Under the same issue the location address on the location page and the seller note in the sellers list lose their `/80` fade (`text-muted-foreground`): the address goes from 3.73 to 5.77 on the page in light mode and from 4.22 to 6.03 in dark mode, the note from 3.84 to 6.03 on the card in light mode and from 4.05 to 5.65 in dark mode. Neither is drawn in the mock, so that part has no mock to diverge from.
+- **Why**: At 60% the labels reached 4.34:1 in dark mode, under the 4.5:1 for text; 70% clears it with a margin. `frontend/src/__tests__/token-contrast.test.ts` measures the labels and muted text in both modes.
+- **Approved by**: user (explicit) — the owner approved fixing #3106 to #3110 although the fix departs from the mock
+- **Reversion plan**: Use `opacity-70` in `inventario-design`'s report header; this entry is then resolved.
 
 #### 2026-05-30 — Insurance report (#1370)
 

@@ -82,11 +82,11 @@ export function LocationReport({
             {groupName ? <p className="mt-1 text-sm opacity-70">{groupName}</p> : null}
           </div>
           <div className="shrink-0 text-right">
-            <div className="mb-1 text-xs uppercase tracking-widest opacity-60">
+            <div className="mb-1 text-xs uppercase tracking-widest opacity-70">
               {t("reports:insurance.generated")}
             </div>
             <div className="text-sm font-medium">{generatedDate}</div>
-            <div className="mt-1 text-xs opacity-60">
+            <div className="mt-1 text-xs opacity-70">
               {t("reports:insurance.cards.totalItems")}: {totals.count}
             </div>
           </div>

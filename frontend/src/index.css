@@ -32,6 +32,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-1-foreground: var(--chart-1-foreground);
+  --color-chart-2-foreground: var(--chart-2-foreground);
+  --color-chart-3-foreground: var(--chart-3-foreground);
+  --color-chart-4-foreground: var(--chart-4-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -75,7 +79,11 @@
 
 /*
   Theme tokens — copied 1:1 from denisvmedia/inventario-design (the canonical
-  visual contract). Update both repos in lockstep; do not drift here.
+  visual contract). Update both repos in lockstep; do not drift here. The
+  exceptions are logged in devdocs/frontend/design-deviations.md: the
+  `item-status-*` palette, the `status-*`, `tag-*` and `destructive` values
+  and the `chart-*-foreground` text shades (#3106 to #3109), which reach
+  4.5:1 as text; src/__tests__/token-contrast.test.ts measures them.
 */
 
 :root {
@@ -102,17 +110,23 @@
   --accent: oklch(0.85 0.12 75);
   --accent-foreground: oklch(0.22 0.04 60);
 
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.532 0.217 27.325);
   --destructive-foreground: oklch(0.985 0 0);
 
   --border: oklch(0.9 0.008 70);
   --input: oklch(0.9 0.008 70);
   --ring: oklch(0.65 0.08 75);
 
-  --status-active: oklch(0.72 0.17 145);
-  --status-expiring: oklch(0.78 0.18 75);
-  --status-expired: oklch(0.65 0.22 25);
-  --status-none: oklch(0.6 0 0);
+  /*
+    Status colors: warranty, export, file and admin badges, as text on
+    the card, on the page and on a `/10` tint of the same color, and as
+    the Warranty health bar and status dots. Each one reaches 4.5:1 as
+    text on those surfaces (#3106).
+  */
+  --status-active: oklch(0.475 0.149 145);
+  --status-expiring: oklch(0.525 0.11 75);
+  --status-expired: oklch(0.535 0.217 25);
+  --status-none: oklch(0.52 0 0);
 
   /*
     Item status palette (#2926) — the label of a status pill, on a `/10`
@@ -138,13 +152,14 @@
     via Tailwind utilities (`text-tag-amber`, `bg-tag-amber/15`,
     `border-tag-amber/30`) so the same OKLCH lightness/chroma works for
     both filled and outline rendering. .dark overrides nudge lightness
-    up so the same pill stays readable on the dark canvas.
+    up so the same pill stays readable on the dark canvas. The label
+    reaches 4.5:1 on its `/10` and `/15` tint in both modes (#3107).
   */
-  --tag-amber: oklch(0.55 0.15 80);
-  --tag-green: oklch(0.55 0.15 145);
-  --tag-blue: oklch(0.55 0.15 240);
-  --tag-orange: oklch(0.6 0.18 50);
-  --tag-red: oklch(0.55 0.2 25);
+  --tag-amber: oklch(0.505 0.104 80);
+  --tag-green: oklch(0.485 0.15 145);
+  --tag-blue: oklch(0.495 0.113 240);
+  --tag-orange: oklch(0.51 0.134 50);
+  --tag-red: oklch(0.515 0.2 25);
   --tag-muted: oklch(0.5 0.018 60);
 
   --chart-1: oklch(0.7 0.16 75);
@@ -152,6 +167,18 @@
   --chart-3: oklch(0.6 0.14 220);
   --chart-4: oklch(0.75 0.18 55);
   --chart-5: oklch(0.62 0.18 25);
+
+  /*
+    The text shade of a chart color (#3108): labels and icons that take a
+    chart hue, such as the file categories and tags and the User role
+    badge, on the card, on the page and on a `/10` tint of the chart
+    color. The chart color itself stays the fill and the tint; it is too
+    light to read as text.
+  */
+  --chart-1-foreground: oklch(0.535 0.112 75);
+  --chart-2-foreground: oklch(0.515 0.14 145);
+  --chart-3-foreground: oklch(0.485 0.088 220);
+  --chart-4-foreground: oklch(0.515 0.127 55);
 
   --sidebar: oklch(0.97 0.006 70);
   --sidebar-foreground: oklch(0.18 0.012 60);
@@ -192,10 +219,10 @@
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.72 0.1 75);
 
-  --status-active: oklch(0.62 0.17 145);
+  --status-active: oklch(0.65 0.17 145);
   --status-expiring: oklch(0.72 0.18 75);
-  --status-expired: oklch(0.62 0.22 25);
-  --status-none: oklch(0.5 0 0);
+  --status-expired: oklch(0.65 0.22 25);
+  --status-none: oklch(0.63 0 0);
 
   --item-status-in-use: oklch(0.76 0.15 150);
   --item-status-sold: oklch(0.76 0.11 205);
@@ -217,6 +244,11 @@
   --chart-3: oklch(0.6 0.15 220);
   --chart-4: oklch(0.72 0.18 55);
   --chart-5: oklch(0.65 0.18 25);
+
+  --chart-1-foreground: oklch(0.75 0.158 75);
+  --chart-2-foreground: oklch(0.62 0.17 145);
+  --chart-3-foreground: oklch(0.655 0.119 220);
+  --chart-4-foreground: oklch(0.72 0.178 55);
 
   --sidebar: oklch(0.195 0.012 55);
   --sidebar-foreground: oklch(0.96 0.006 70);

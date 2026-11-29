@@ -56,10 +56,10 @@ Hard rules:
 - **No `hsl()` wrappers.** The token holds raw OKLCH; we never wrap it.
   This is a deliberate break from the legacy shadcn template.
 - **No `#hex` anywhere** — not in CSS, not in `style={}`, not in inline
-  SVG fills. Use the token (`fill-current`, `text-chart-1`, …).
+  SVG fills. Use the token (`fill-current`, `text-chart-1-foreground`, …).
 - **No Tailwind named colors.** `text-amber-500`, `bg-green-100` are
-  bans on sight — use the domain token (`text-status-expiring`) or chart
-  color (`text-chart-1`).
+  bans on sight — use the domain token (`text-status-expiring`) or the
+  text shade of a chart color (`text-chart-1-foreground`).
 
 ## Dark mode
 
@@ -122,13 +122,14 @@ the domain token over a generic chart or status color:
 
 | Token | Light value | Use |
 | --- | --- | --- |
-| `--status-active` | `oklch(0.72 0.17 145)` | Green — in use / valid warranty |
-| `--status-expiring` | `oklch(0.78 0.18 75)` | Amber — within 60 days |
-| `--status-expired` | `oklch(0.65 0.22 25)` | Red — past due |
-| `--status-none` | `oklch(0.6 0 0)` | Gray — no warranty |
+| `--status-active` | `oklch(0.475 0.149 145)` | Green — in use / valid warranty; text-safe on its `/10` tint |
+| `--status-expiring` | `oklch(0.525 0.11 75)` | Amber — within 60 days; text-safe on its `/10` tint |
+| `--status-expired` | `oklch(0.535 0.217 25)` | Red — past due; text-safe on its `/10` tint |
+| `--status-none` | `oklch(0.52 0 0)` | Gray — no warranty; text-safe on its `/10` tint |
 | `--item-status-in-use` … `--item-status-stolen` | `oklch(0.48–0.52 …)` | Item status pills and Change Status buttons, one hue per status (`COMMODITY_STATUS_TONES`); text-safe on their `/10` tint |
-| `--chart-1` … `--chart-5` | warm amber → red | Data viz, tag pills |
-| `--tag-amber` … `--tag-muted` | tag-only palette | Tag pills (closed enum, not chart colors) |
+| `--chart-1` … `--chart-5` | warm amber → red | Data viz fills and `bg-chart-N/10` tints; never text |
+| `--chart-1-foreground` … `--chart-4-foreground` | `oklch(0.485–0.535 …)` | Text and icons in a chart hue, such as file categories and the User role badge; text-safe on the chart color's `/10` tint |
+| `--tag-amber` … `--tag-muted` | tag-only palette | Tag pills (closed enum, not chart colors); text-safe on their `/10` and `/15` tint |
 | `--sidebar` etc. | warm off-white | Sidebar surface — distinct from page bg |
 
 Resolve the domain via `commodityKeys`-style config maps; never inline
@@ -198,7 +199,7 @@ probably want a heavier border or a `border-border/60` subtle outline.
 | Do | Don't |
 | --- | --- |
 | `text-status-active` | `text-green-500` |
-| `bg-chart-1/15 text-chart-1` | `bg-amber-100 text-amber-700` |
+| `bg-chart-1/10 text-chart-1-foreground` | `bg-amber-100 text-amber-700`, or `text-chart-1` |
 | `text-destructive` | `text-red-500` |
 | Add a token in `index.css` (both modes) | Hardcode `oklch(...)` in a component |
 | `cn(base, conditional)` | `` `${base} ${cond ? "…" : ""}` `` |
