@@ -59,6 +59,21 @@ declines to store them over what looks like plain HTTP, and the next request
 arrives unauthenticated. Operators: enable the header on your ingress
 controller or reverse proxy.
 
+### Sign-in refuses me with a rate-limit message after one or two tries
+
+Sign-in allows 5 attempts per 15 minutes from one address, and successful
+sign-ins count. When the server has not been told which proxy sits in front of
+it, it sees every request as coming from the proxy, so all users share those 5
+attempts and a few people signing in close together use them up for everyone.
+**Active sessions** then shows the same IP address on every device. Wait 15
+minutes and sign in again.
+
+Operators: set `app.trustedProxies` in the Helm chart, or
+`INVENTARIO_RUN_TRUSTED_PROXIES`, to the address range of your ingress
+controller or reverse proxy. The
+[production guide](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md#b8-ingress--tls)
+says what to set for k3s and other ingress controllers, and how to check it.
+
 ### I was signed out and sign-in says my Inventario site is suspended
 
 The sign-in page says "The Inventario site this account belongs to is

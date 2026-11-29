@@ -123,7 +123,7 @@ func newAPITokenComponents(
 		return nil, nil
 	}
 	svc := services.NewAPITokenService(params.FactorySet.APITokenRegistry, params.FactorySet.UserRegistry, groupService)
-	return svc, NewAPITokenAuthenticator(svc, audit, limiter, params.GlobalRateTrustedProxyNets)
+	return svc, NewAPITokenAuthenticator(svc, audit, limiter)
 }
 
 // emailServiceOrStub returns svc, or the stub email service when none is
@@ -253,22 +253,22 @@ type Params struct {
 	// TrashRetention is how long a deleted item or file stays in Trash; the
 	// Trash list derives each entry's expiry from it. Zero means
 	// services.DefaultTrashRetention.
-	TrashRetention             time.Duration
-	DebugInfo                  *debug.Info
-	StartTime                  time.Time
-	LoanReminderDueSoonDays    int                                // --loan-reminder-due-soon-days, reported by /system (#2805)
-	JWTSecret                  []byte                             // JWT secret for user authentication
-	FileSigningKey             []byte                             // File signing key for secure file URLs
-	BackupSigner               *backupsign.Signer                 // Ed25519 signer for .inb backup archives (#534)
-	FileURLExpiration          time.Duration                      // File URL expiration duration
-	ThumbnailConfig            services.ThumbnailGenerationConfig // Thumbnail generation configuration
-	TokenBlacklister           services.TokenBlacklister          // Token blacklist service (Redis or in-memory)
-	AuthRateLimiter            services.AuthRateLimiter           // Auth rate limiter (Redis or in-memory)
-	GlobalRateLimiter          services.GlobalRateLimiter         // Global API rate limiter (Redis or in-memory)
-	GlobalRateTrustedProxyNets []*net.IPNet                       // Trusted proxies for extracting real client IP in global limiter
-	CSRFService                csrf.Service                       // CSRF token service (Redis or in-memory)
-	CORSConfig                 CORSConfig                         // CORS configuration for API routes
-	TenantResolver             TenantResolver                     // resolves host → tenant; nil = single-tenant (HostTenantResolver with no BaseDomain)
+	TrashRetention          time.Duration
+	DebugInfo               *debug.Info
+	StartTime               time.Time
+	LoanReminderDueSoonDays int                                // --loan-reminder-due-soon-days, reported by /system (#2805)
+	JWTSecret               []byte                             // JWT secret for user authentication
+	FileSigningKey          []byte                             // File signing key for secure file URLs
+	BackupSigner            *backupsign.Signer                 // Ed25519 signer for .inb backup archives (#534)
+	FileURLExpiration       time.Duration                      // File URL expiration duration
+	ThumbnailConfig         services.ThumbnailGenerationConfig // Thumbnail generation configuration
+	TokenBlacklister        services.TokenBlacklister          // Token blacklist service (Redis or in-memory)
+	AuthRateLimiter         services.AuthRateLimiter           // Auth rate limiter (Redis or in-memory)
+	GlobalRateLimiter       services.GlobalRateLimiter         // Global API rate limiter (Redis or in-memory)
+	TrustedProxyNets        []*net.IPNet                       // Proxies whose X-Forwarded-For / X-Real-IP name the client (--trusted-proxies); see ClientIPMiddleware
+	CSRFService             csrf.Service                       // CSRF token service (Redis or in-memory)
+	CORSConfig              CORSConfig                         // CORS configuration for API routes
+	TenantResolver          TenantResolver                     // resolves host → tenant; nil = single-tenant (HostTenantResolver with no BaseDomain)
 	// CatchAllTenantSlug names the tenant to serve when the Host resolves to
 	// nothing — outside the base domain, or a slug no tenant carries (#1035).
 	// Empty disables it and both cases answer as they did before. Wired from
@@ -542,6 +542,9 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 	// response carries X-Request-ID, including a CORS preflight, a request
 	// the tenant-header guards refuse and a failed authentication.
 	r.Use(RequestIDMiddleware())
+	// Second, so that every rate limit, log line and audit row below reads the
+	// same client address: the TCP peer, or the client a trusted proxy names.
+	r.Use(ClientIPMiddleware(params.TrustedProxyNets))
 	// CORS middleware — strict and explicit origin-based policy.
 	r.Use(NewCORSMiddleware(params.CORSConfig).Handler)
 
@@ -767,7 +770,7 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 		// Unauthenticated public routes: apply the global per-IP rate limit as a
 		// defence-in-depth layer on top of their dedicated rate limiters.
 		r.Group(func(r chi.Router) {
-			r.Use(GlobalRateLimitMiddleware(globalRateLimiter, params.GlobalRateTrustedProxyNets))
+			r.Use(GlobalRateLimitMiddleware(globalRateLimiter))
 			r.Group(Registration(RegistrationParams{
 				UserRegistry:            params.FactorySet.UserRegistry,
 				VerificationRegistry:    params.FactorySet.EmailVerificationRegistry,

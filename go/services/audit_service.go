@@ -7,7 +7,6 @@ import (
 	"maps"
 	"net"
 	"net/http"
-	"strings"
 	"unicode/utf8"
 
 	"go.5x5.cz/inventario/appctx"
@@ -371,19 +370,17 @@ func requestIDFromRequest(r *http.Request) *string {
 	return new(id)
 }
 
-// clientIPFromRequest extracts the real client IP from the request, respecting
-// common proxy headers. Duplicated here to keep the services package self-contained.
+// clientIPFromRequest returns the client address the HTTP edge resolved for r
+// (apiserver.ClientIPMiddleware, which trusts forwarding headers only from a
+// configured trusted proxy), so the audit row names the same client the rate
+// limits counted. A request that did not pass through it records the TCP peer;
+// proxy headers are never read here, because a client can write any of them.
 func clientIPFromRequest(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		// Take the first (original client) IP from the comma-separated list and trim whitespace.
-		parts := strings.SplitN(xff, ",", 2)
-		return strings.TrimSpace(parts[0])
+	if ip := appctx.ClientIPFromContext(r.Context()); ip != "" {
+		return ip
 	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
-		return xri
-	}
-	// Fall back to RemoteAddr; strip the port using net.SplitHostPort so that
-	// IPv6 addresses (with brackets) and host:port pairs are both handled correctly.
+	// Strip the port using net.SplitHostPort so that IPv6 addresses (with
+	// brackets) and host:port pairs are both handled correctly.
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		return host
 	}

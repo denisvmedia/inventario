@@ -95,6 +95,33 @@ func TestConfigSetDefaults_GlobalRateLimitDisabledPreservesZero(t *testing.T) {
 	c.Assert(cfg.GlobalRateWindow, qt.Equals, "1h")
 }
 
+// --global-rate-trusted-proxies is the older name of --trusted-proxies, and
+// v0.3.0 installations set it, so both are read and their lists merged.
+func TestConfigTrustedProxyList(t *testing.T) {
+	tests := []struct {
+		name   string
+		cfg    bootstrap.Config
+		expect string
+	}{
+		{name: "neither set", cfg: bootstrap.Config{}, expect: ""},
+		{name: "only the new name", cfg: bootstrap.Config{TrustedProxies: "10.42.0.0/16"}, expect: "10.42.0.0/16"},
+		{name: "only the older name", cfg: bootstrap.Config{GlobalRateTrustedProxies: "10.0.0.0/8"}, expect: "10.0.0.0/8"},
+		{
+			name:   "both are merged",
+			cfg:    bootstrap.Config{TrustedProxies: "10.42.0.0/16", GlobalRateTrustedProxies: "192.168.1.1"},
+			expect: "10.42.0.0/16,192.168.1.1",
+		},
+		{name: "a blank value is skipped", cfg: bootstrap.Config{TrustedProxies: "  ", GlobalRateTrustedProxies: "10.0.0.0/8"}, expect: "10.0.0.0/8"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			c.Assert(tt.cfg.TrustedProxyList(), qt.Equals, tt.expect)
+		})
+	}
+}
+
 func TestConfigSetDefaults_WorkerTunablesAppliedFromDefaults(t *testing.T) {
 	c := qt.New(t)
 

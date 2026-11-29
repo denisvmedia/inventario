@@ -59,8 +59,8 @@ func TestAuditService_LogAuth_FieldPopulation(t *testing.T) {
 	errMsg := "invalid credentials"
 
 	req := httptest.NewRequest("GET", "/", nil)
+	req = req.WithContext(appctx.WithClientIP(req.Context(), "9.8.7.6"))
 	req.Header.Set("User-Agent", "Mozilla/5.0")
-	req.Header.Set("X-Real-IP", "9.8.7.6")
 
 	svc.LogAuth(ctx, services.AuthEvent{
 		Action:   "login",
@@ -162,7 +162,7 @@ func TestAuditService_LogAdmin_PersistsActorSubjectAndImpersonation(t *testing.T
 	subjectID := "bob"
 
 	req := httptest.NewRequest("POST", "/api/v1/admin/grant", nil)
-	req.Header.Set("X-Real-IP", "10.0.0.5")
+	req = req.WithContext(appctx.WithClientIP(req.Context(), "10.0.0.5"))
 	req.Header.Set("User-Agent", "inventario-admin/1.0")
 
 	svc.LogAdmin(ctx, services.AdminEvent{
@@ -251,52 +251,54 @@ func TestAuditService_LogAdmin_FailureRecordsErrorMessage(t *testing.T) {
 }
 
 func TestAuditService_LogAuth_IPExtraction(t *testing.T) {
-	// Table-driven tests for clientIPFromRequest, exercised indirectly through LogAuth.
+	// Table-driven tests for clientIPFromRequest, exercised indirectly through
+	// LogAuth. The address comes from the request context, where the HTTP edge
+	// stores the client it resolved through the trusted proxies; proxy headers
+	// are never read here, so a client cannot write its own address into the row.
 	tests := []struct {
 		name   string
-		setup  func(req *http.Request)
+		setup  func(req *http.Request) *http.Request
 		wantIP string
 	}{
 		{
-			name: "X-Forwarded-For single IP",
-			setup: func(req *http.Request) {
+			name: "client address resolved at the HTTP edge",
+			setup: func(req *http.Request) *http.Request {
+				req.RemoteAddr = "10.0.0.2:41000"
+				return req.WithContext(appctx.WithClientIP(req.Context(), "203.0.113.10"))
+			},
+			wantIP: "203.0.113.10",
+		},
+		{
+			name: "X-Forwarded-For is ignored",
+			setup: func(req *http.Request) *http.Request {
+				req.RemoteAddr = "198.51.100.9:1234"
 				req.Header.Set("X-Forwarded-For", "1.2.3.4")
+				return req
 			},
-			wantIP: "1.2.3.4",
+			wantIP: "198.51.100.9",
 		},
 		{
-			name: "X-Forwarded-For multiple IPs takes first and trims whitespace",
-			setup: func(req *http.Request) {
-				req.Header.Set("X-Forwarded-For", " 10.0.0.1 , 172.16.0.1, 192.168.1.1")
-			},
-			wantIP: "10.0.0.1",
-		},
-		{
-			name: "X-Real-IP used when no X-Forwarded-For",
-			setup: func(req *http.Request) {
+			name: "X-Real-IP is ignored",
+			setup: func(req *http.Request) *http.Request {
+				req.RemoteAddr = "198.51.100.9:1234"
 				req.Header.Set("X-Real-IP", "5.6.7.8")
+				return req
 			},
-			wantIP: "5.6.7.8",
-		},
-		{
-			name: "X-Forwarded-For takes precedence over X-Real-IP",
-			setup: func(req *http.Request) {
-				req.Header.Set("X-Forwarded-For", "11.22.33.44")
-				req.Header.Set("X-Real-IP", "99.99.99.99")
-			},
-			wantIP: "11.22.33.44",
+			wantIP: "198.51.100.9",
 		},
 		{
 			name: "RemoteAddr with port strips port",
-			setup: func(req *http.Request) {
+			setup: func(req *http.Request) *http.Request {
 				req.RemoteAddr = "192.168.1.100:54321"
+				return req
 			},
 			wantIP: "192.168.1.100",
 		},
 		{
 			name: "RemoteAddr IPv6 with port strips brackets and port",
-			setup: func(req *http.Request) {
+			setup: func(req *http.Request) *http.Request {
 				req.RemoteAddr = "[::1]:12345"
+				return req
 			},
 			wantIP: "::1",
 		},
@@ -310,8 +312,7 @@ func TestAuditService_LogAuth_IPExtraction(t *testing.T) {
 			reg := memory.NewAuditLogRegistry()
 			svc := services.NewAuditService(reg)
 
-			req := httptest.NewRequest("GET", "/", nil)
-			tt.setup(req)
+			req := tt.setup(httptest.NewRequest("GET", "/", nil))
 
 			svc.LogAuth(ctx, services.AuthEvent{Action: "login", Success: true, Request: req})
 

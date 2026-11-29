@@ -171,9 +171,10 @@ All settings read from the `run` config section, i.e. the env var name is the
 > spend caps (shared with the authenticated path), and
 > `PublicScanRateLimitMiddleware` — a small per-IP sliding window plus a single
 > deployment-wide daily cap (defaults `3/hour` per IP and `200/day` global,
-> constants in `go/services/auth_rate_limiter.go`). The per-IP key is
-> `RemoteAddr`-only so a forged `X-Forwarded-For` can't move the bucket; both
-> checks fail open on a limiter-backend outage.
+> constants in `go/services/auth_rate_limiter.go`). The per-IP key is the
+> client address resolved through `--trusted-proxies`, so a forged
+> `X-Forwarded-For` from a peer that is not a trusted proxy can't move the
+> bucket; both checks fail open on a limiter-backend outage.
 
 > ⚠️ **Fail-loud on empty key.** Selecting a real provider (`anthropic` /
 > `openai`) with an empty API key makes the apiserver **fail to boot** — this is

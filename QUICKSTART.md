@@ -506,7 +506,7 @@ For production deployment:
 - ✅ Generate secure random values for `JWT_SECRET` and `FILE_SIGNING_KEY`
 - ✅ Use strong passwords for database users
 - ✅ Change default admin credentials
-- ✅ Use HTTPS with a reverse proxy (nginx, Traefik, Caddy)
+- ✅ Use HTTPS with a reverse proxy (nginx, Traefik, Caddy), and set `INVENTARIO_RUN_TRUSTED_PROXIES` to its address so rate limits see each client rather than the proxy
 - ✅ Restrict PostgreSQL port (remove `ports:` from postgres service)
 - ✅ Enable firewall rules
 - ✅ Regular backups of `.docker/postgresql/` and `.docker/inventario/uploads/`

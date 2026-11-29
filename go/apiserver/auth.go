@@ -2031,25 +2031,6 @@ func clearRefreshCookie(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// getClientIP extracts the real client IP from the request, respecting
-// common proxy headers.
-func getClientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		// Take the first (original client) IP.
-		parts := strings.SplitN(xff, ",", 2)
-		return strings.TrimSpace(parts[0])
-	}
-	if xri := r.Header.Get("X-Real-IP"); xri != "" {
-		return xri
-	}
-	// Fall back to RemoteAddr. Use net.SplitHostPort to correctly handle
-	// both IPv4 ("1.2.3.4:port") and IPv6 ("[::1]:port") addresses.
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
-	}
-	return r.RemoteAddr
-}
-
 // truncateIP returns a privacy-preserving form of ip per issue #1378's
 // "default = truncated /24 for IPv4, /56 for IPv6" policy. Returns the
 // input unchanged when it can't be parsed (e.g. local proxy header
@@ -2070,8 +2051,8 @@ func truncateIP(ip string) string {
 	return (&net.IPNet{IP: parsed.Mask(net.CIDRMask(56, 128)), Mask: net.CIDRMask(56, 128)}).String()
 }
 
-// clientIPTruncated combines getClientIP and truncateIP — the only form
+// clientIPTruncated combines clientIP and truncateIP — the only form
 // we want to persist to refresh_tokens or login_events.
 func clientIPTruncated(r *http.Request) string {
-	return truncateIP(getClientIP(r))
+	return truncateIP(clientIP(r))
 }

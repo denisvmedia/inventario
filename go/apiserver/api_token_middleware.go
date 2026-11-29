@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"time"
 
@@ -50,10 +49,9 @@ var (
 // refuse them everywhere else, so a new route is closed to tokens until it is
 // deliberately opened.
 type APITokenAuthenticator struct {
-	service          *services.APITokenService
-	audit            services.AuditLogger
-	limiter          services.GlobalRateLimiter
-	trustedProxyNets []*net.IPNet
+	service *services.APITokenService
+	audit   services.AuditLogger
+	limiter services.GlobalRateLimiter
 }
 
 // NewAPITokenAuthenticator wires the authenticator. limiter may be nil, which
@@ -62,13 +60,11 @@ func NewAPITokenAuthenticator(
 	service *services.APITokenService,
 	audit services.AuditLogger,
 	limiter services.GlobalRateLimiter,
-	trustedProxyNets []*net.IPNet,
 ) *APITokenAuthenticator {
 	return &APITokenAuthenticator{
-		service:          service,
-		audit:            audit,
-		limiter:          limiter,
-		trustedProxyNets: trustedProxyNets,
+		service: service,
+		audit:   audit,
+		limiter: limiter,
 	}
 }
 
@@ -109,7 +105,7 @@ func SessionOrAPITokenMiddleware(
 }
 
 func (a *APITokenAuthenticator) serve(w http.ResponseWriter, r *http.Request, credential string, next http.Handler) {
-	ip := clientIPForGlobalRateLimit(r, a.trustedProxyNets)
+	ip := clientIP(r)
 
 	// The per-address budget is the same one unauthenticated requests draw
 	// from, and it is checked before the token is looked up, so guessing

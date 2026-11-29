@@ -6,6 +6,8 @@
 package bootstrap
 
 import (
+	"strings"
+
 	"go.5x5.cz/inventario/internal/defaults"
 )
 
@@ -100,6 +102,7 @@ type Config struct {
 	GlobalRateLimit               int    `yaml:"global_rate_limit" env:"GLOBAL_RATE_LIMIT" env-default:"1000"`
 	GlobalRateWindow              string `yaml:"global_rate_window" env:"GLOBAL_RATE_WINDOW" env-default:"1h"`
 	GlobalRateLimitDisabled       bool   `yaml:"global_rate_limit_disabled" env:"GLOBAL_RATE_LIMIT_DISABLED" env-default:"false"`
+	TrustedProxies                string `yaml:"trusted_proxies" env:"TRUSTED_PROXIES" env-default:""`
 	GlobalRateTrustedProxies      string `yaml:"global_rate_trusted_proxies" env:"GLOBAL_RATE_TRUSTED_PROXIES" env-default:""`
 	CSRFRedisURL                  string `yaml:"csrf_redis_url" env:"CSRF_REDIS_URL" env-default:""`
 	AllowedOrigins                string `yaml:"allowed_origins" env:"ALLOWED_ORIGINS" env-default:""`
@@ -410,6 +413,23 @@ func (c *Config) SetDefaults() {
 		// limit"; only the zero/omitted case defaults.
 		c.MaxUploadBytes = 1 << 30
 	}
+}
+
+// TrustedProxyList returns the reverse proxies (CIDRs or IPs) whose
+// X-Forwarded-For and X-Real-IP name the client, as one comma-separated list.
+// The resolved address keys every per-address rate limit and is the IP the
+// audit log, sessions and sign-in history record. GlobalRateTrustedProxies is
+// the older name of TrustedProxies: an installation that set it keeps working,
+// and one that sets both trusts every proxy either names;
+// apiserver.ParseTrustedProxyCIDRs drops the duplicates.
+func (c *Config) TrustedProxyList() string {
+	lists := make([]string, 0, 2)
+	for _, list := range []string{c.TrustedProxies, c.GlobalRateTrustedProxies} {
+		if strings.TrimSpace(list) != "" {
+			lists = append(lists, list)
+		}
+	}
+	return strings.Join(lists, ",")
 }
 
 // setWorkerDefaults applies defaults to background worker tunables (concurrency

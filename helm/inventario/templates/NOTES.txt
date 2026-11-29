@@ -13,6 +13,28 @@ kubectl port-forward svc/{{ include "inventario.fullname" . }} 3333:{{ .Values.s
 Then open: http://localhost:3333
 {{- end }}
 
+{{- if and .Values.ingress.enabled (not .Values.app.trustedProxies) (not .Values.app.globalRateTrustedProxies) }}
+
+⚠️  The ingress is enabled but app.trustedProxies is empty.
+The app then sees every request as coming from the ingress controller, so all
+users share one sign-in budget (5 per 15 minutes) and the audit log records the
+controller's address. Set app.trustedProxies to the controller's pod CIDR
+("10.42.0.0/16" on k3s), unless the runtime Secret already sets
+INVENTARIO_RUN_TRUSTED_PROXIES. The comment on app.trustedProxies in values.yaml
+says what to set and how to check it.
+{{- end }}
+
+{{- if and (ne .Values.service.type "ClusterIP") (or .Values.app.trustedProxies .Values.app.globalRateTrustedProxies) }}
+
+⚠️  service.type is {{ .Values.service.type }} while a trusted proxy list is set.
+A {{ .Values.service.type }} Service delivers Internet traffic after source NAT,
+often from inside the pod CIDR (on k3s: the ServiceLB pod, 10.42.N.1 or
+10.42.N.0). If the trusted list covers that address, any Internet client can
+pick the address the rate limits key on and the audit log records, by sending
+its own X-Forwarded-For. Keep service.type=ClusterIP and let traffic in only
+through the ingress, or make sure the list covers no such address.
+{{- end }}
+
 {{- if .Values.setupJob.enabled }}
 
 Admin credentials:

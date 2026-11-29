@@ -343,6 +343,108 @@ than one replica (set `persistence.enabled=false`).
   that header — without it, cookies over a TLS-terminating proxy would not get `Secure`.
 - [ ] nginx only: add `nginx.ingress.kubernetes.io/proxy-body-size: "100m"` so large file
   uploads aren't rejected.
+- [ ] ⚠️ **Tell the app which proxy to trust** (`app.trustedProxies`). Behind the ingress,
+  the TCP peer of every request is the ingress controller. The app keys every per-IP rate
+  limit on the client address and reads `X-Forwarded-For` / `X-Real-IP` only from the
+  peers in this list. Left empty, all users share one sign-in budget of 5 per 15 minutes
+  (successful sign-ins count, so the sixth person to sign in gets 429), and the audit log,
+  the session list and the sign-in history record the controller's address.
+
+  **k3s with Traefik** needs two changes. First, Traefik itself must see the client
+  address. k3s ServiceLB rewrites the source address unless the Traefik Service has
+  `externalTrafficPolicy: Local`:
+
+  ```yaml
+  # traefik-config.yaml — apply with: kubectl apply -f traefik-config.yaml
+  apiVersion: helm.cattle.io/v1
+  kind: HelmChartConfig
+  metadata:
+    name: traefik
+    namespace: kube-system
+  spec:
+    valuesContent: |-
+      service:
+        spec:
+          externalTrafficPolicy: Local
+  ```
+
+  With `Local`, ServiceLB answers only on nodes that run a Traefik pod. A single-node k3s
+  always does; on several nodes, point DNS at the addresses
+  `kubectl -n kube-system get svc traefik` lists. When the nodes sit behind NAT, as on a
+  cloud VM whose public address is not on its network interface, do not set
+  `node-external-ip` on any node: k3s documents that `externalTrafficPolicy: Local` does
+  not preserve the client address then. Check `/etc/rancher/k3s/config.yaml` and the
+  `k3s server` / `k3s agent` flags on every node. Second, trust the pod network Traefik
+  runs in, the default k3s cluster CIDR (use your `--cluster-cidr` if you changed it, and
+  add the IPv6 one on a dual-stack cluster):
+
+  ```yaml
+  app:
+    trustedProxies: "10.42.0.0/16"
+  ```
+
+  **ingress-nginx and other in-cluster controllers** (DOKS included): set
+  `app.trustedProxies` to the cluster's pod CIDR, or to the controller's node addresses
+  when it runs with `hostNetwork: true`. The controller must see the client address too:
+  on a `LoadBalancer` Service that usually means `externalTrafficPolicy: Local` or the
+  PROXY protocol, as the controller's documentation describes.
+
+  **GKE Ingress** (`className: gce`) with container-native load balancing, which GKE turns
+  on by itself for a VPC-native cluster without Shared VPC or GKE Network Policy: the app's
+  peers are Google Front Ends in `130.211.0.0/22` and `35.191.0.0/16`, and Google appends
+  `<client>,<load balancer address>` to `X-Forwarded-For`. Trust both ranges and the
+  Ingress's own address (the `ADDRESS` column of `kubectl -n <NAMESPACE> get ingress`),
+  or the app takes the load balancer address for the client:
+
+  ```yaml
+  app:
+    trustedProxies: "130.211.0.0/22,35.191.0.0/16,<INGRESS_ADDRESS>"
+  ```
+
+  With instance-group backends instead, requests reach the pod through a node port and
+  kube-proxy, so the peer is not a Google Front End and these values do not apply; turn on
+  container-native load balancing.
+
+  The app walks `X-Forwarded-For` from the right and takes the first address not in the
+  list, so an address a client writes into the header itself is never used, as long as
+  each listed proxy appends the address it received the request from (every ingress
+  controller does). Every peer in the list can name any client, though: with a pod CIDR,
+  any pod in the cluster that reaches the app directly can pick its own rate-limit key
+  and the address the audit log records. That is why the chart has no default here.
+
+  ⚠️ **When you trust the pod CIDR, keep the app Service `ClusterIP`** (the chart
+  default, `service.type`) and let traffic in only through the ingress. A `NodePort` or
+  `LoadBalancer` app Service uses `externalTrafficPolicy: Cluster`, and it delivers
+  Internet traffic from inside the pod CIDR after source NAT: on k3s with flannel, from
+  the ServiceLB pod, from `10.42.N.1` (`cni0`) or from `10.42.N.0` (`flannel.1`). Any
+  Internet client could then pick its rate-limit key and the address the audit log and
+  the session list record, by sending its own `X-Forwarded-For`. The install notes warn
+  when `service.type` is not `ClusterIP` and a trusted list is set.
+
+  **Check it** once the app is up (§B9). Run
+  `curl -s -o /dev/null -D - https://<DOMAIN>/api/v1/currencies | grep -i x-ratelimit-remaining`
+  twice from one network and once from another (a phone on mobile data will do). The
+  second network must start again from the top. If both share one count, find the address
+  the app records instead of the client's: the IP on **Active sessions**, or `ip` on the
+  app's `Login rate limit exceeded` log lines. Then find out what owns it with
+  `kubectl get pods -A -o wide | grep -wF <IP>` (no match on a pod: compare it with
+  `kubectl get nodes -o wide`).
+
+  - `kubectl -n <NAMESPACE> logs deploy/inventario | grep 'Forwarding headers ignored'`
+    names each peer that sent forwarding headers without being in the list, in `ip`
+    (without the port; the first request of each peer, up to 16 peers per process). Any
+    pod that reaches the app and sends those headers lands here too, and a peer in the
+    list can name any client. Add an address, or its range, only after the `kubectl`
+    lookup above shows it is the ingress controller pod, or the node it runs on with
+    `hostNetwork: true` (on GKE Ingress, an address in the Google Front End ranges above).
+  - If the recorded address is the controller pod and no warning names it, the
+    controller is trusted but sent no `X-Forwarded-For` or `X-Real-IP`, or sent an entry
+    that is not an IP address (`unknown`, an obfuscated name). The app then uses the peer
+    and logs nothing. Fix the controller's forwarding-header settings;
+    `externalTrafficPolicy` does not change this.
+  - If the recorded address is a node, the ServiceLB pod or another address inside the
+    cluster, the controller itself sees a NAT address instead of the client's: fix
+    `externalTrafficPolicy` as above, and on k3s check `node-external-ip`.
 
 #### Hostnames and tenants
 
@@ -676,6 +778,7 @@ Before inviting users to a private alpha, also run the six exit probes in
 list and print measured results.
 
 - [ ] Register or log in; create an item.
+- [ ] Confirm two networks get separate rate-limit counts (the check at the end of §B8).
 - [ ] Upload a file/photo → confirm it lands in R2 (and renders back).
 - [ ] Run an AI scan (Anthropic) on the add-item form.
 - [ ] Trigger a password reset → confirm the email arrives via SMTP2GO.
@@ -705,6 +808,8 @@ app:
   publicUrl: "https://inventario.example.com"
   uploadLocation: "s3://inventario-prod?prefix=uploads/&region=auto&endpoint=https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com"
   allowedOrigins: ""           # SPA is same-origin; leave empty to deny cross-origin
+  trustedProxies: "10.42.0.0/16" # k3s pod network, where Traefik runs; keep service.type
+                               # ClusterIP (the default) with it, see §B8
   enableApiDocs: false         # keep /swagger off in prod (chart default; shown for clarity)
 
 email:
@@ -959,6 +1064,7 @@ After `helm upgrade`:
 | Pods `ImagePullBackOff` | the chart's `appVersion` names a release that was never published | check `helm/inventario/Chart.yaml` against the GitHub releases, or pass `--set image.tag=vX.Y.Z` |
 | File upload fails with HTTP 501 / checksum error | R2 rejecting `aws-sdk-go-v2` default request checksums | Add the two `AWS_*_CHECKSUM_*=when_required` keys (§B4) |
 | Logged out immediately / cookies not `Secure` | ingress not forwarding `X-Forwarded-Proto: https` | enable the header on the controller (§B8) |
+| Sign-in answers 429 after a few people signed in; every session shows the same IP | `app.trustedProxies` empty or missing the ingress controller, or the controller sees a NAT address instead of the client's | set the list and the controller's `externalTrafficPolicy` (§B8) |
 | Log warns "in-memory … not suitable for multi-instance" | no Redis configured | enable `demo.redis` or set the five `secrets.*RedisUrl` (§B6) |
 | Verification / reset / invite mail never arrives | `email.provider` is still the `stub` that drops mail | set a real provider (§B5) |
 | Mail arrives but lands in spam | SPF / DKIM / DMARC missing or misaligned for the `email.from` domain | [devdocs/email-deliverability.md](devdocs/email-deliverability.md) |
