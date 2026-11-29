@@ -226,13 +226,13 @@ func (r *IntakeRegistry) CreateSession(ctx context.Context, session models.Intak
 			INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, origin, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			ON CONFLICT (group_id, client_key) DO NOTHING
-			RETURNING *`, r.tableNames.IntakeSessions())
+			RETURNING %s`, r.tableNames.IntakeSessions(), store.Columns[models.IntakeSession]())
 		err := tx.QueryRowxContext(ctx, insert,
 			session.ID, session.UUID, session.TenantID, session.GroupID, session.CreatedByUserID,
 			session.ClientKey, string(session.Origin), session.CreatedAt, session.UpdatedAt,
 		).StructScan(&stored)
 		if errors.Is(err, sql.ErrNoRows) {
-			existing := fmt.Sprintf(`SELECT * FROM %s WHERE group_id = $1 AND client_key = $2`, r.tableNames.IntakeSessions())
+			existing := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND client_key = $2`, store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions())
 			if err := tx.QueryRowxContext(ctx, existing, r.groupID, session.ClientKey).StructScan(&stored); err != nil {
 				return errxtrace.Wrap("failed to read existing intake session", err)
 			}
@@ -290,7 +290,7 @@ func (r *IntakeRegistry) ListSessions(ctx context.Context, offset, limit int) ([
 		if err := tx.GetContext(ctx, &total, count); err != nil {
 			return errxtrace.Wrap("failed to count intake sessions", err)
 		}
-		query := fmt.Sprintf(`SELECT * FROM %s ORDER BY created_at DESC, id DESC OFFSET $1 LIMIT $2`, r.tableNames.IntakeSessions())
+		query := fmt.Sprintf(`SELECT %s FROM %s ORDER BY created_at DESC, id DESC OFFSET $1 LIMIT $2`, store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions())
 		return selectInto(ctx, tx, &sessions, query, max(offset, 0), max(limit, 0))
 	})
 	if err != nil {
@@ -305,11 +305,12 @@ func (r *IntakeRegistry) ListOpenSessions(ctx context.Context) ([]*models.Intake
 	}
 	sessions := []*models.IntakeSession{}
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT s.* FROM %s s
+		query := fmt.Sprintf(`SELECT %s FROM %s s
 			WHERE EXISTS (SELECT 1 FROM %s src WHERE src.session_id = s.id AND src.status IN ($1, $2, $3))
 			   OR EXISTS (SELECT 1 FROM %s c WHERE c.session_id = s.id
 			              AND (c.outcome = $4 OR (c.selected AND c.outcome = $5)))
 			ORDER BY s.created_at DESC, s.id DESC`,
+			store.AliasedColumns[models.IntakeSession]("s"),
 			r.tableNames.IntakeSessions(), r.tableNames.IntakeSources(), r.tableNames.IntakeCandidates())
 		return selectInto(ctx, tx, &sessions, query,
 			string(models.IntakeSourcePending), string(models.IntakeSourceScanning), string(models.IntakeSourceFailed),
@@ -344,7 +345,7 @@ func (r *IntakeRegistry) ListSources(ctx context.Context, sessionIDs ...string) 
 		return sources, nil
 	}
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE session_id = ANY($1) ORDER BY session_id, sort_order, id`, r.tableNames.IntakeSources())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE session_id = ANY($1) ORDER BY session_id, sort_order, id`, store.Columns[models.IntakeSource](), r.tableNames.IntakeSources())
 		return selectInto(ctx, tx, &sources, query, sessionIDs)
 	})
 	if err != nil {
@@ -380,8 +381,8 @@ func (r *IntakeRegistry) GetSourceByExternalID(ctx context.Context, system, inst
 	var source models.IntakeSource
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT * FROM %s
-			WHERE group_id = $1 AND external_system = $2 AND external_instance = $3 AND external_document_id = $4`, r.tableNames.IntakeSources())
+			SELECT %s FROM %s
+			WHERE group_id = $1 AND external_system = $2 AND external_instance = $3 AND external_document_id = $4`, store.Columns[models.IntakeSource](), r.tableNames.IntakeSources())
 		err := tx.QueryRowxContext(ctx, query, r.groupID, system, instance, documentID).StructScan(&source)
 		if errors.Is(err, sql.ErrNoRows) {
 			return intakeNotFound("intake_source", documentID)
@@ -401,10 +402,11 @@ func (r *IntakeRegistry) ListCandidates(ctx context.Context, sessionIDs ...strin
 	}
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT c.* FROM %s c
+			SELECT %s FROM %s c
 			JOIN %s s ON s.id = c.source_id
 			WHERE c.session_id = ANY($1)
 			ORDER BY c.session_id, s.sort_order, c.sort_order, c.id`,
+			store.AliasedColumns[models.IntakeCandidate]("c"),
 			r.tableNames.IntakeCandidates(), r.tableNames.IntakeSources())
 		return selectInto(ctx, tx, &candidates, query, sessionIDs)
 	})
@@ -428,7 +430,7 @@ func (r *IntakeRegistry) GetCandidate(ctx context.Context, id string) (*models.I
 // lockCandidate reads the candidate and holds its row lock until tx ends.
 func (r *IntakeRegistry) lockCandidate(ctx context.Context, tx *sqlx.Tx, id string) (*models.IntakeCandidate, error) {
 	var candidate models.IntakeCandidate
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.IntakeCandidates())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.IntakeCandidate](), r.tableNames.IntakeCandidates())
 	if err := tx.QueryRowxContext(ctx, query, id).StructScan(&candidate); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, intakeNotFound("intake_candidate", id)
@@ -472,7 +474,7 @@ func (r *IntakeRegistry) ReviewCandidate(ctx context.Context, id string, review 
 		update := fmt.Sprintf(`
 			UPDATE %s SET selected = $1, accepted_fields = $2, accepted_custom_fields = $3, quantity = $4, outcome = $5, updated_at = $6
 			WHERE id = $7
-			RETURNING *`, r.tableNames.IntakeCandidates())
+			RETURNING %s`, r.tableNames.IntakeCandidates(), store.Columns[models.IntakeCandidate]())
 		return tx.QueryRowxContext(ctx, update,
 			candidate.Selected, candidate.AcceptedFields, candidate.AcceptedCustomFields, candidate.Quantity, string(candidate.Outcome), time.Now().UTC(), id,
 		).StructScan(&updated)
@@ -497,7 +499,7 @@ func (r *IntakeRegistry) SetCandidateOutcome(ctx context.Context, id string, out
 		update := fmt.Sprintf(`
 			UPDATE %s SET outcome = $1, draft_id = $2, error_code = $3, updated_at = $4
 			WHERE id = $5
-			RETURNING *`, r.tableNames.IntakeCandidates())
+			RETURNING %s`, r.tableNames.IntakeCandidates(), store.Columns[models.IntakeCandidate]())
 		err := tx.QueryRowxContext(ctx, update, string(outcome), storedDraftID, storedError, time.Now().UTC(), id).StructScan(&updated)
 		if errors.Is(err, sql.ErrNoRows) {
 			return intakeNotFound("intake_candidate", id)
@@ -575,7 +577,7 @@ func (r *IntakeRegistry) ResumeSession(ctx context.Context, sessionID string, no
 // lockSource reads the source and holds its row lock until tx ends.
 func (r *IntakeRegistry) lockSource(ctx context.Context, tx *sqlx.Tx, id string) (*models.IntakeSource, error) {
 	var source models.IntakeSource
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.IntakeSources())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.IntakeSource](), r.tableNames.IntakeSources())
 	if err := tx.QueryRowxContext(ctx, query, id).StructScan(&source); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, intakeNotFound("intake_source", id)
@@ -622,7 +624,7 @@ func (r *IntakeRegistry) RescanSource(ctx context.Context, id string, now time.T
 			UPDATE %s SET status = $1, retry_base = attempts, next_attempt_at = $2, claimed_at = NULL,
 				wait_reason = '', error_code = '', warnings = '[]'::jsonb, scanned_at = NULL, discarded_at = NULL, updated_at = $2
 			WHERE id = $3
-			RETURNING *`, r.tableNames.IntakeSources())
+			RETURNING %s`, r.tableNames.IntakeSources(), store.Columns[models.IntakeSource]())
 		return tx.QueryRowxContext(ctx, update, string(models.IntakeSourcePending), now.UTC(), id).StructScan(&updated)
 	})
 	if err != nil {
@@ -703,7 +705,7 @@ func (r *IntakeRegistry) ClaimNextSource(ctx context.Context, now time.Time) (*m
 				FOR UPDATE SKIP LOCKED
 				LIMIT 1
 			)
-			RETURNING *`, r.tableNames.IntakeSources())
+			RETURNING %[2]s`, r.tableNames.IntakeSources(), store.Columns[models.IntakeSource]())
 		err := tx.QueryRowxContext(ctx, query, string(models.IntakeSourceScanning), now.UTC(), string(models.IntakeSourcePending)).StructScan(&claimed)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -819,7 +821,8 @@ func (r *IntakeRegistry) updateScannedFiles(ctx context.Context, tx *sqlx.Tx, so
 	updates = slices.SortedFunc(slices.Values(updates), func(a, b registry.IntakeFileUpdate) int {
 		return strings.Compare(a.FileID, b.FileID)
 	})
-	lock := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 AND tenant_id = $2 AND group_id = $3 AND %s FOR UPDATE`,
+	lock := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 AND tenant_id = $2 AND group_id = $3 AND %s FOR UPDATE`,
+		store.Columns[models.FileEntity](),
 		r.tableNames.Files(), liveRow)
 	write := fmt.Sprintf(`UPDATE %s SET title = $1, tags = $2, updated_at = $3 WHERE id = $4`, r.tableNames.Files())
 	for _, u := range updates {

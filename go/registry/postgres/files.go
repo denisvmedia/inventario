@@ -90,7 +90,7 @@ func (r *FileRegistry) List(ctx context.Context) ([]*models.FileEntity, error) {
 
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE %s`, r.tableNames.Files(), liveRow)
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE %s`, store.Columns[models.FileEntity](), r.tableNames.Files(), liveRow)
 		var err error
 		files, err = r.queryFiles(ctx, tx, query)
 		return err
@@ -215,7 +215,7 @@ func (r *FileRegistry) getInState(ctx context.Context, id, state string) (*model
 	var files []*models.FileEntity
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 AND %s LIMIT 1`, r.tableNames.Files(), state)
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 AND %s LIMIT 1`, store.Columns[models.FileEntity](), r.tableNames.Files(), state)
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, id)
 		return err
@@ -235,7 +235,7 @@ func (r *FileRegistry) ListByType(ctx context.Context, fileType models.FileType)
 
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE type = $1 AND %s`, r.tableNames.Files(), liveRow)
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE type = $1 AND %s`, store.Columns[models.FileEntity](), r.tableNames.Files(), liveRow)
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, fileType)
 		return err
@@ -252,12 +252,12 @@ func (r *FileRegistry) ListByLinkedEntity(ctx context.Context, entityType, entit
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT f.* FROM %s f
+			SELECT %s FROM %s f
 			WHERE f.deleted_at IS NULL AND EXISTS (
 				SELECT 1 FROM %s l
 				WHERE l.file_id = f.id AND l.entity_type = $1 AND l.entity_id = $2
 			)
-			ORDER BY f.created_at DESC, f.id DESC`, r.tableNames.Files(), r.tableNames.FileLinks())
+			ORDER BY f.created_at DESC, f.id DESC`, store.AliasedColumns[models.FileEntity]("f"), r.tableNames.Files(), r.tableNames.FileLinks())
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, entityType, entityID)
 		return err
@@ -326,9 +326,9 @@ func (r *FileRegistry) ListByGroup(ctx context.Context, tenantID, groupID string
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE tenant_id = $1 AND group_id = $2
-			ORDER BY created_at DESC`, r.tableNames.Files())
+			ORDER BY created_at DESC`, store.Columns[models.FileEntity](), r.tableNames.Files())
 
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, tenantID, groupID)
@@ -348,7 +348,7 @@ func (r *FileRegistry) ListByTenant(ctx context.Context, tenantID string) ([]*mo
 	var files []*models.FileEntity
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE tenant_id = $1 ORDER BY created_at DESC`, r.tableNames.Files())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE tenant_id = $1 ORDER BY created_at DESC`, store.Columns[models.FileEntity](), r.tableNames.Files())
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, tenantID)
 		return err
@@ -365,12 +365,12 @@ func (r *FileRegistry) ListByLinkedEntityAndMeta(ctx context.Context, entityType
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT f.* FROM %s f
+			SELECT %s FROM %s f
 			WHERE f.deleted_at IS NULL AND EXISTS (
 				SELECT 1 FROM %s l
 				WHERE l.file_id = f.id AND l.entity_type = $1 AND l.entity_id = $2 AND l.meta = $3
 			)
-			ORDER BY f.created_at DESC, f.id DESC`, r.tableNames.Files(), r.tableNames.FileLinks())
+			ORDER BY f.created_at DESC, f.id DESC`, store.AliasedColumns[models.FileEntity]("f"), r.tableNames.Files(), r.tableNames.FileLinks())
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, entityType, entityID, meta)
 		return err
@@ -390,7 +390,7 @@ func (r *FileRegistry) GetMany(ctx context.Context, ids []string) ([]*models.Fil
 	var files []*models.FileEntity
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE id = ANY($1) AND %s`, r.tableNames.Files(), liveRow)
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = ANY($1) AND %s`, store.Columns[models.FileEntity](), r.tableNames.Files(), liveRow)
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, ids)
 		return err
@@ -468,7 +468,7 @@ func (r *FileRegistry) FirstPhotos(ctx context.Context, commodityIDs []string) (
 		}
 
 		// A file moved to Trash after the pick above is not a cover any more.
-		files, err := r.queryFiles(ctx, tx, fmt.Sprintf(`SELECT * FROM %s WHERE id = ANY($1) AND %s`, r.tableNames.Files(), liveRow), fileIDs)
+		files, err := r.queryFiles(ctx, tx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = ANY($1) AND %s`, store.Columns[models.FileEntity](), r.tableNames.Files(), liveRow), fileIDs)
 		if err != nil {
 			return err
 		}
@@ -551,7 +551,7 @@ func (r *FileRegistry) Search(ctx context.Context, query string, fileType *model
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		sb := orderFilesNewestFirst(newSelect().
-			Select("*").
+			Select(store.Columns[models.FileEntity]()).
 			From(string(r.tableNames.Files())))
 		addWhere(sb, fileWhere(r.tableNames, query, fileType, fileCategory, tags, linkedEntityType, linkedEntityID))
 		sqlQuery, args := sb.Build()
@@ -586,7 +586,7 @@ func (r *FileRegistry) ListPaginated(ctx context.Context, offset, limit int, fil
 		}
 
 		dataSB := orderFilesNewestFirst(newSelect().
-			Select("*").
+			Select(store.Columns[models.FileEntity]()).
 			From(string(r.tableNames.Files())))
 		addWhere(dataSB, where)
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
@@ -672,10 +672,10 @@ func (r *FileRegistry) ListPendingSizeBackfill(ctx context.Context, limit int) (
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE size_bytes = 0
 			ORDER BY created_at ASC
-			LIMIT $1`, r.tableNames.Files())
+			LIMIT $1`, store.Columns[models.FileEntity](), r.tableNames.Files())
 		rows, err := tx.QueryxContext(ctx, query, limit)
 		if err != nil {
 			return errxtrace.Wrap("failed to list pending size-backfill files", err)
@@ -771,7 +771,7 @@ func orphanCandidatesQuery(tables store.TableNames, olderThan time.Time, after r
 		return fmt.Sprintf("(l.entity_type = '%s' AND EXISTS (SELECT 1 FROM %s %s WHERE %s.id = l.entity_id))", linkType, table, alias, alias)
 	}
 
-	sb := newSelect().Select("f.*").From(string(tables.Files()) + " f")
+	sb := newSelect().Select(store.AliasedColumns[models.FileEntity]("f")).From(string(tables.Files()) + " f")
 	sb.Where(
 		// A trashed file belongs to the Trash purge, not to this GC.
 		"f.deleted_at IS NULL",
@@ -974,7 +974,7 @@ func (r *FileRegistry) ListTrashed(ctx context.Context, offset, limit int) ([]*m
 		if err != nil {
 			return err
 		}
-		sb := newSelect().Select("*").From(string(r.tableNames.Files()))
+		sb := newSelect().Select(store.Columns[models.FileEntity]()).From(string(r.tableNames.Files()))
 		sb.Where(where).OrderByDesc("deleted_at").OrderByDesc("id")
 		query, args := paginate(sb, offset, limit).Build()
 		files, err = r.queryFiles(ctx, tx, query, args...)
@@ -992,12 +992,12 @@ func (r *FileRegistry) ListTrashedLinkedTo(ctx context.Context, entityType, enti
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT f.* FROM %s f
+			SELECT %s FROM %s f
 			WHERE f.deleted_at IS NOT NULL AND EXISTS (
 				SELECT 1 FROM %s l
 				WHERE l.file_id = f.id AND l.entity_type = $1 AND l.entity_id = $2
 			)
-			ORDER BY f.created_at DESC, f.id DESC`, r.tableNames.Files(), r.tableNames.FileLinks())
+			ORDER BY f.created_at DESC, f.id DESC`, store.AliasedColumns[models.FileEntity]("f"), r.tableNames.Files(), r.tableNames.FileLinks())
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, entityType, entityID)
 		return err
@@ -1052,10 +1052,10 @@ func (r *FileRegistry) ListTrashedBefore(ctx context.Context, cutoff time.Time, 
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT f.* FROM %s f
+			SELECT %s FROM %s f
 			WHERE f.deleted_at IS NOT NULL AND f.deleted_at < $1 AND f.deleted_with_commodity_id IS NULL
 			ORDER BY f.deleted_at ASC, f.id ASC
-			LIMIT $2`, r.tableNames.Files())
+			LIMIT $2`, store.AliasedColumns[models.FileEntity]("f"), r.tableNames.Files())
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, cutoff.UTC(), limit)
 		return err
@@ -1076,13 +1076,13 @@ func (r *FileRegistry) ListStrandedTrashed(ctx context.Context, limit int) ([]*m
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT f.* FROM %s f
+			SELECT %s FROM %s f
 			WHERE f.deleted_at IS NOT NULL AND f.deleted_with_commodity_id IS NOT NULL
 				AND NOT EXISTS (
 					SELECT 1 FROM %s c
 					WHERE c.id = f.deleted_with_commodity_id AND c.deleted_at IS NOT NULL)
 			ORDER BY f.deleted_at ASC, f.id ASC
-			LIMIT $1`, r.tableNames.Files(), r.tableNames.Commodities())
+			LIMIT $1`, store.AliasedColumns[models.FileEntity]("f"), r.tableNames.Files(), r.tableNames.Commodities())
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, limit)
 		return err

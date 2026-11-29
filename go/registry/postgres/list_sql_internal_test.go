@@ -426,7 +426,7 @@ func TestOrphanCandidatesSQL(t *testing.T) {
 	// A candidate has at least one link and no link that keeps it: one of a
 	// type outside the allowlist, one with an empty entity id, one younger than
 	// the cutoff, or one whose entity still exists.
-	head := "SELECT f.* FROM files f WHERE f.deleted_at IS NULL AND f.created_at < $1 AND f.updated_at < $2 AND "
+	head := "SELECT " + store.AliasedColumns[models.FileEntity]("f") + " FROM files f WHERE f.deleted_at IS NULL AND f.created_at < $1 AND f.updated_at < $2 AND "
 	links := func(cutoff string) string {
 		return "EXISTS (SELECT 1 FROM file_links l WHERE l.file_id = f.id) " +
 			"AND NOT EXISTS (SELECT 1 FROM file_links l WHERE l.file_id = f.id AND (" +
