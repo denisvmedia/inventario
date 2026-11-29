@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -116,24 +117,170 @@ func TestTenantLinks_BaseFor(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
-			links := services.NewTenantLinks(tt.publicURL, nil)
+			links := services.NewTenantLinks(tt.publicURL, "", nil)
 			tenant := &models.Tenant{Slug: "acme", Domain: tt.domain, Status: models.TenantStatusActive}
-			c.Assert(links.BaseFor(tenant), qt.Equals, tt.want)
+			c.Assert(links.BaseFor(context.Background(), tenant), qt.Equals, tt.want)
+		})
+	}
+}
+
+// With a tenant base domain, a tenant without its own domain is served on its
+// slug host, and the public URL serves the default tenant or none.
+func TestTenantLinks_BaseForSlugHost(t *testing.T) {
+	tests := []struct {
+		name       string
+		publicURL  string
+		baseDomain string
+		tenant     models.Tenant
+		want       string
+	}{
+		{
+			name:       "a tenant without a domain gets its slug host",
+			publicURL:  "https://inventario.test",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "https://acme.inventario.test",
+		},
+		{
+			name:       "the slug host keeps the port of the public URL",
+			publicURL:  "https://inventario.test:8443",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "https://acme.inventario.test:8443",
+		},
+		{
+			name:       "the default port of the scheme is left out",
+			publicURL:  "https://inventario.test:443",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "https://acme.inventario.test",
+		},
+		{
+			name:       "the scheme follows the public URL, and the path stays with it",
+			publicURL:  "HTTP://inventario.test:3333/inventario",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "http://acme.inventario.test:3333",
+		},
+		{
+			name:       "a public URL outside the base domain",
+			publicURL:  "https://app.example.org",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "https://acme.inventario.test",
+		},
+		{
+			name:       "the base domain is normalized",
+			publicURL:  "https://inventario.test",
+			baseDomain: "Inventario.Test.",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "https://acme.inventario.test",
+		},
+		{
+			name:       "its own domain wins over the slug host",
+			publicURL:  "https://inventario.test",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme", Domain: new("inventory.acme.test")},
+			want:       "https://inventory.acme.test",
+		},
+		{
+			name:       "a stored domain that is not served gives way to the slug host",
+			publicURL:  "https://inventario.test",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme", Domain: new("Inventory.Acme.test")},
+			want:       "https://acme.inventario.test",
+		},
+		{
+			name:       "the public URL already serves its slug host",
+			publicURL:  "https://acme.inventario.test:8443/x",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "https://acme.inventario.test:8443/x",
+		},
+		{
+			name:       "the default tenant keeps a public URL on the base domain",
+			publicURL:  "https://inventario.test:8443",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "main", IsDefault: true},
+			want:       "https://inventario.test:8443",
+		},
+		{
+			name:       "the default tenant keeps a public URL on www",
+			publicURL:  "https://www.inventario.test",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "main", IsDefault: true},
+			want:       "https://www.inventario.test",
+		},
+		{
+			name:       "the default tenant gets its slug host when the public URL names another slug",
+			publicURL:  "https://app.inventario.test",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "main", IsDefault: true},
+			want:       "https://main.inventario.test",
+		},
+		{
+			name:       "the default tenant with the slug www is served on www",
+			publicURL:  "https://app.inventario.test",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "www", IsDefault: true},
+			want:       "https://www.inventario.test",
+		},
+		{
+			name:       "no tenant base domain: the public URL",
+			publicURL:  "https://inventario.test",
+			baseDomain: "",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "https://inventario.test",
+		},
+		{
+			name:       "no public URL: no link base",
+			publicURL:  "",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "",
+		},
+		{
+			name:       "a public URL that is not http(s) turns slug hosts off",
+			publicURL:  "ftp://inventario.test",
+			baseDomain: "inventario.test",
+			tenant:     models.Tenant{Slug: "acme"},
+			want:       "ftp://inventario.test",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			links := services.NewTenantLinks(tt.publicURL, tt.baseDomain, nil)
+			tt.tenant.Status = models.TenantStatusActive
+			c.Assert(links.BaseFor(context.Background(), &tt.tenant), qt.Equals, tt.want)
+		})
+	}
+}
+
+// A slug that makes no host serving the tenant keeps the public URL: a link
+// to such a host would reach the default tenant or nothing.
+func TestTenantLinks_BaseForSlugWithoutAHost(t *testing.T) {
+	for _, slug := range []string{"www", "Acme", "-acme", "acme-", "a.b", "acme/evil", strings.Repeat("a", 64)} {
+		t.Run(slug, func(t *testing.T) {
+			c := qt.New(t)
+			links := services.NewTenantLinks("https://inventario.test:8443", "inventario.test", nil)
+			tenant := &models.Tenant{Slug: slug, Status: models.TenantStatusActive}
+			c.Assert(links.BaseFor(context.Background(), tenant), qt.Equals, "https://inventario.test:8443")
 		})
 	}
 }
 
 func TestTenantLinks_BaseForNoTenant(t *testing.T) {
 	c := qt.New(t)
-	links := services.NewTenantLinks("https://inventario.example.com", nil)
-	c.Assert(links.BaseFor(nil), qt.Equals, "https://inventario.example.com")
+	links := services.NewTenantLinks("https://inventario.example.com", "", nil)
+	c.Assert(links.BaseFor(context.Background(), nil), qt.Equals, "https://inventario.example.com")
 }
 
 func TestTenantLinks_NilResolverGivesNoBase(t *testing.T) {
 	c := qt.New(t)
 	var links *services.TenantLinks
 	c.Assert(links.PublicURL(), qt.Equals, "")
-	c.Assert(links.BaseFor(&models.Tenant{Domain: new("inventory.acme.test")}), qt.Equals, "")
+	c.Assert(links.BaseFor(context.Background(), &models.Tenant{Domain: new("inventory.acme.test")}), qt.Equals, "")
 	c.Assert(links.Base(context.Background(), "tenant-1"), qt.Equals, "")
 	c.Assert(links.CommodityURL(context.Background(), "tenant-1", "slug", "item"), qt.Equals, "")
 }
@@ -183,21 +330,37 @@ func TestTenantLinks_Base(t *testing.T) {
 			})
 			c.Assert(err, qt.IsNil)
 
-			links := services.NewTenantLinks("https://inventario.example.com", fs.TenantRegistry)
+			links := services.NewTenantLinks("https://inventario.example.com", "", fs.TenantRegistry)
 			c.Assert(links.Base(context.Background(), tt.tenantID(created)), qt.Equals, tt.want)
 		})
 	}
 }
 
+// A worker reads the tenant from the registry and gets its slug host too.
+func TestTenantLinks_BaseSlugHost(t *testing.T) {
+	c := qt.New(t)
+	fs := memory.NewFactorySet()
+	created, err := fs.TenantRegistry.Create(context.Background(), models.Tenant{
+		Name:   "Acme",
+		Slug:   "acme",
+		Status: models.TenantStatusActive,
+	})
+	c.Assert(err, qt.IsNil)
+
+	links := services.NewTenantLinks("https://inventario.example.com", "inventario.example.com", fs.TenantRegistry)
+	c.Assert(links.Base(context.Background(), created.ID), qt.Equals, "https://acme.inventario.example.com")
+	c.Assert(links.Base(context.Background(), "no-such-tenant"), qt.Equals, "https://inventario.example.com")
+}
+
 func TestTenantLinks_BaseWhenTheTenantCannotBeRead(t *testing.T) {
 	c := qt.New(t)
-	links := services.NewTenantLinks("https://inventario.example.com", tenantUnreadable{})
+	links := services.NewTenantLinks("https://inventario.example.com", "", tenantUnreadable{})
 	c.Assert(links.Base(context.Background(), "tenant-1"), qt.Equals, "https://inventario.example.com")
 }
 
 func TestTenantLinks_BaseWithoutARegistry(t *testing.T) {
 	c := qt.New(t)
-	links := services.NewTenantLinks("https://inventario.example.com", nil)
+	links := services.NewTenantLinks("https://inventario.example.com", "", nil)
 	c.Assert(links.Base(context.Background(), "tenant-1"), qt.Equals, "https://inventario.example.com")
 }
 
@@ -205,7 +368,7 @@ func TestTenantLinks_BaseWithoutARegistry(t *testing.T) {
 // bare hostname must not become a link host.
 func TestTenantLinks_BaseIgnoresAStoredDomainThatIsNotAHostname(t *testing.T) {
 	c := qt.New(t)
-	links := services.NewTenantLinks("https://inventario.example.com", storedTenant{
+	links := services.NewTenantLinks("https://inventario.example.com", "", storedTenant{
 		tenant: &models.Tenant{Slug: "acme", Domain: new("evil.test/inventory.acme.test"), Status: models.TenantStatusActive},
 	})
 	c.Assert(links.Base(context.Background(), "tenant-1"), qt.Equals, "https://inventario.example.com")
@@ -253,14 +416,16 @@ func TestTenantLinks_PageURLs(t *testing.T) {
 		},
 	}
 	tenants := []struct {
-		name      string
-		publicURL string
-		domain    *string
-		wantBase  string
+		name       string
+		publicURL  string
+		baseDomain string
+		domain     *string
+		wantBase   string
 	}{
 		{name: "own domain", publicURL: "https://inventario.example.com", domain: new("inventory.acme.test"), wantBase: "https://inventory.acme.test"},
 		{name: "no domain", publicURL: "https://inventario.example.com", wantBase: "https://inventario.example.com"},
 		{name: "public URL with a trailing slash", publicURL: "https://inventario.example.com/", wantBase: "https://inventario.example.com"},
+		{name: "slug host", publicURL: "https://inventario.example.com/", baseDomain: "inventario.example.com", wantBase: "https://acme.inventario.example.com"},
 	}
 	for _, page := range pages {
 		for _, tenant := range tenants {
@@ -275,20 +440,20 @@ func TestTenantLinks_PageURLs(t *testing.T) {
 				})
 				c.Assert(err, qt.IsNil)
 
-				links := services.NewTenantLinks(tenant.publicURL, fs.TenantRegistry)
+				links := services.NewTenantLinks(tenant.publicURL, tenant.baseDomain, fs.TenantRegistry)
 				c.Assert(page.build(links, created.ID), qt.Equals, tenant.wantBase+page.path)
 			})
 		}
 		t.Run(page.name+"/no public URL", func(t *testing.T) {
 			c := qt.New(t)
-			c.Assert(page.build(services.NewTenantLinks("", nil), "tenant-1"), qt.Equals, "")
+			c.Assert(page.build(services.NewTenantLinks("", "", nil), "tenant-1"), qt.Equals, "")
 		})
 	}
 }
 
 func TestTenantLinks_PageURLsNeedASlug(t *testing.T) {
 	c := qt.New(t)
-	links := services.NewTenantLinks("https://inventario.example.com", nil)
+	links := services.NewTenantLinks("https://inventario.example.com", "", nil)
 	ctx := context.Background()
 	c.Assert(links.CommodityURL(ctx, "tenant-1", "", "item-1"), qt.Equals, "")
 	c.Assert(links.CommodityURL(ctx, "tenant-1", "grp", ""), qt.Equals, "")

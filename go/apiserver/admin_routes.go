@@ -10,6 +10,7 @@ import (
 
 	"go.5x5.cz/inventario/csrf"
 	"go.5x5.cz/inventario/debug"
+	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/services"
 	adminservice "go.5x5.cz/inventario/services/admin"
@@ -203,7 +204,7 @@ func Admin(params AdminParams) func(r chi.Router) {
 		factorySet:   params.FactorySet,
 		auditService: params.AuditService,
 		service:      tenantService,
-		baseDomain:   normalizeHost(params.TenantBaseDomain),
+		baseDomain:   models.NormalizeTenantHost(params.TenantBaseDomain),
 	}
 	usersAPI := &adminUsersAPI{
 		factorySet:   params.FactorySet,

@@ -497,7 +497,7 @@ func (api *adminTenantsAPI) checkDomainOutsideBase(domain *string) error {
 	if api.baseDomain == "" || domain == nil || *domain == "" {
 		return nil
 	}
-	host := normalizeHost(*domain)
+	host := models.NormalizeTenantHost(*domain)
 	if host == api.baseDomain || strings.HasSuffix(host, "."+api.baseDomain) {
 		return errxtrace.Classify(ErrTenantDomainReserved, errx.Attrs("domain", *domain, "base_domain", api.baseDomain))
 	}
@@ -630,7 +630,7 @@ func (api *adminTenantsAPI) movesOffRequestHost(r *http.Request, tenant *models.
 	if api.baseDomain == "" {
 		return false
 	}
-	byDomain := tenant.Domain != nil && normalizeHost(*tenant.Domain) == normalizeHost(r.Host)
+	byDomain := tenant.Domain != nil && models.NormalizeTenantHost(*tenant.Domain) == models.NormalizeTenantHost(r.Host)
 	if byDomain {
 		return update.Domain != nil
 	}

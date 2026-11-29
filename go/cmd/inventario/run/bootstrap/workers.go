@@ -326,8 +326,8 @@ func StartOrphanFileGCWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config)
 // StartWarrantyReminderWorker wires and starts the warranty reminder
 // worker (#1367). Mirrors the group-purge wiring: takes the configured
 // interval from rs.WorkerDurations and builds the deep-link block in the
-// email template from the public URL in cfg and the tenant's own domain
-// (tenantLinks). The async email service comes from rs.EmailLifecycle
+// email template from the public URL in cfg, the tenant's own domain and the
+// tenant base domain (tenantLinks). The async email service comes from rs.EmailLifecycle
 // (already started by StartEmailLifecycle in the housekeeping group).
 func StartWarrantyReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config) func() {
 	urlBuilder := tenantLinks(rs, cfg).CommodityURL
@@ -616,12 +616,19 @@ func (a *currencyMigrationProcessorAdapter) WriteSweepFailureAuditLog(ctx contex
 	return a.inner.WriteSweepFailureAuditLog(ctx, op)
 }
 
-// tenantLinks returns the link base resolver of the worker emails: the
-// public URL in cfg, or the tenant's own domain for a tenant that has one.
-// Its builders return "" when no public URL is configured, and the email
-// templates then leave the link out rather than print a relative URL.
+// tenantLinks returns the link base resolver of the worker emails.
 func tenantLinks(rs *RuntimeSetup, cfg *Config) *services.TenantLinks {
-	return services.NewTenantLinks(cfg.PublicURL, rs.FactorySet.TenantRegistry)
+	return newTenantLinks(cfg, rs.FactorySet.TenantRegistry)
+}
+
+// newTenantLinks returns the link base resolver of the emails sent outside a
+// request handler (the workers and the personal data export notifier): the
+// public URL in cfg, the tenant's own domain for a tenant that has one, or the
+// tenant's slug host under the tenant base domain when one is configured. Its
+// builders return "" when no public URL is configured, and the email
+// templates then leave the link out rather than print a relative URL.
+func newTenantLinks(cfg *Config, tenants registry.TenantRegistry) *services.TenantLinks {
+	return services.NewTenantLinks(cfg.PublicURL, configuredTenantBaseDomain(cfg), tenants)
 }
 
 // assetNumberBackfillRetryInterval spaces the retries of a failed asset

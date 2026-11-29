@@ -19,18 +19,27 @@ import (
 	csrfinmemory "go.5x5.cz/inventario/csrf/inmemory"
 	"go.5x5.cz/inventario/jsonapi"
 	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/registry/memory"
 	"go.5x5.cz/inventario/services"
 )
 
 // The links in mail sent on behalf of a tenant go to the host that serves the
-// tenant: its own domain when it has one, --public-url otherwise. The host
+// tenant: its own domain when it has one, its slug host under
+// --tenant-base-domain when that is set, --public-url otherwise. The host
 // comes from the tenant row, never from the request, so these drive the full
-// router with the request arriving on the tenant's domain, on the public host
+// router with the request arriving on the tenant's host, on the public host
 // and on a crafted host that a trusted proxy vouches for.
 
 const (
 	tenantLinksPublicURL = "https://app.example.com"
 	tenantLinksDomain    = "inventory.acme.test"
+
+	// In subdomain mode the public URL is the base domain, which serves the
+	// default tenant, on a port the slug hosts share.
+	slugLinksPublicURL  = "https://inventario.test:8443"
+	slugLinksBaseDomain = "inventario.test"
+	slugLinksTenantBase = "https://acme.inventario.test:8443"
 )
 
 // emailLinkRecorder hands the link of every link-bearing account email to
@@ -81,42 +90,89 @@ type linkRequestOrigin struct {
 }
 
 type tenantLinkEnv struct {
-	c       *qt.C
-	handler http.Handler
-	csrf    csrf.Service
-	user    *models.User
-	group   *models.LocationGroup
-	emails  *emailLinkRecorder
+	c        *qt.C
+	handler  http.Handler
+	csrf     csrf.Service
+	user     *models.User
+	group    *models.LocationGroup
+	emails   *emailLinkRecorder
+	resolver apiserver.TenantResolver
+	tenants  registry.TenantRegistry
 }
 
-// newTenantLinkEnv is a full API server whose default tenant has the given
-// domain (nil for none) and open registration. 10.0.0.0/8 is the trusted proxy
-// range, so X-Forwarded-Host from trustedProxyPeer is honored by
-// ClientIPMiddleware.
+// newTenantLinkEnv is a full API server in single-tenant mode whose default
+// tenant has the given domain (nil for none).
 func newTenantLinkEnv(c *qt.C, domain *string) *tenantLinkEnv {
+	c.Helper()
+	return newTenantLinkEnvFor(c, tenantLinksPublicURL, &apiserver.HostTenantResolver{}, func(tenant *models.Tenant) {
+		tenant.Domain = domain
+	})
+}
+
+// newSlugTenantLinkEnv is a full API server in subdomain mode. The user's
+// tenant, acme, has no domain of its own and is reached as
+// acme.inventario.test; another tenant is the default one, served on the base
+// domain the public URL names.
+func newSlugTenantLinkEnv(c *qt.C) *tenantLinkEnv {
+	c.Helper()
+	env := newTenantLinkEnvFor(c, slugLinksPublicURL, &apiserver.HostTenantResolver{BaseDomain: slugLinksBaseDomain}, func(tenant *models.Tenant) {
+		tenant.Slug = "acme"
+		tenant.IsDefault = false
+	})
+	must.Must(env.tenants.Create(context.Background(), models.Tenant{
+		Name:      "Main",
+		Slug:      "main",
+		Status:    models.TenantStatusActive,
+		IsDefault: true,
+	}))
+	return env
+}
+
+// newTenantLinkEnvFor is a full API server on publicURL that resolves tenants
+// with resolver. update edits the user's tenant, which has open registration.
+// 10.0.0.0/8 is the trusted proxy range, so X-Forwarded-Host from
+// trustedProxyPeer is honored by ClientIPMiddleware.
+func newTenantLinkEnvFor(c *qt.C, publicURL string, resolver apiserver.TenantResolver, update func(*models.Tenant)) *tenantLinkEnv {
 	c.Helper()
 	params, user, group := newParams()
 	csrfSvc := csrfinmemory.New()
 	params.CSRFService = csrfSvc
-	params.PublicURL = tenantLinksPublicURL
+	params.PublicURL = publicURL
+	params.TenantResolver = resolver
 	params.MagicLinkLoginEnabled = true
 	params.TrustedProxyNets = trustedProxyNets()
 	emails := &emailLinkRecorder{StubEmailService: services.NewStubEmailService(), links: make(chan string, 2)}
 	params.EmailService = emails
 
 	tenant := must.Must(params.FactorySet.TenantRegistry.Get(context.Background(), user.TenantID))
-	tenant.Domain = domain
 	tenant.RegistrationMode = models.RegistrationModeOpen
+	update(tenant)
 	must.Must(params.FactorySet.TenantRegistry.Update(context.Background(), *tenant))
 
 	return &tenantLinkEnv{
-		c:       c,
-		handler: apiserver.APIServer(params, &mockRestoreWorker{}),
-		csrf:    csrfSvc,
-		user:    user,
-		group:   group,
-		emails:  emails,
+		c:        c,
+		handler:  apiserver.APIServer(params, &mockRestoreWorker{}),
+		csrf:     csrfSvc,
+		user:     user,
+		group:    group,
+		emails:   emails,
+		resolver: resolver,
+		tenants:  params.FactorySet.TenantRegistry,
 	}
+}
+
+// tenantServedOn returns the ID of the tenant that the server's tenant
+// resolution (PublicTenantMiddleware with the server's resolver and tenant
+// registry) serves on host, or "" when it serves none.
+func tenantServedOn(resolver apiserver.TenantResolver, tenants registry.TenantRegistry, host string) string {
+	var served string
+	handler := apiserver.PublicTenantMiddleware(resolver, tenants, "")(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		served = apiserver.TenantIDFromContext(r.Context())
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Host = host
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	return served
 }
 
 // do sends an unauthenticated JSON request from origin.
@@ -286,6 +342,129 @@ func TestAPIServer_EmailLinksUseTheTenantsHost(t *testing.T) {
 				c.Assert(err, qt.IsNil)
 				c.Assert(link.Scheme+"://"+link.Host, qt.Equals, tt.wantBase, qt.Commentf("link %s", got))
 				c.Assert(link.Path, qt.Equals, wantPath, qt.Commentf("link %s", got))
+			})
+		}
+	}
+}
+
+// A tenant reached by its slug host under the base domain gets its links on
+// that host, and the link host resolves back to the tenant through the
+// server's tenant resolution. On the public URL the links would reach the
+// default tenant, where the magic link and the invite fail the tenant check.
+func TestAPIServer_EmailLinksOfASlugTenantResolveBackToIt(t *testing.T) {
+	origins := []struct {
+		name   string
+		origin linkRequestOrigin
+	}{
+		{
+			name:   "asked on its slug host",
+			origin: linkRequestOrigin{host: "acme.inventario.test:8443", peer: untrustedOriginPeer},
+		},
+		{
+			// A trusted proxy forwards another tenant's host; no link may
+			// follow it.
+			name: "asked on its slug host with a forwarded host of another tenant",
+			origin: linkRequestOrigin{
+				host: "acme.inventario.test",
+				peer: trustedProxyPeer,
+				header: http.Header{
+					"X-Forwarded-Host":  {"main.inventario.test"},
+					"X-Forwarded-Proto": {"http"},
+				},
+			},
+		},
+	}
+	for _, flow := range tenantLinkFlows {
+		for _, tt := range origins {
+			t.Run(flow.name+"/"+tt.name, func(t *testing.T) {
+				c := qt.New(t)
+				env := newSlugTenantLinkEnv(c)
+
+				got, wantPath := flow.send(env, tt.origin)
+				link, err := url.Parse(got)
+				c.Assert(err, qt.IsNil)
+				c.Assert(link.Scheme+"://"+link.Host, qt.Equals, slugLinksTenantBase, qt.Commentf("link %s", got))
+				c.Assert(link.Path, qt.Equals, wantPath, qt.Commentf("link %s", got))
+				c.Assert(tenantServedOn(env.resolver, env.tenants, link.Host), qt.Equals, env.user.TenantID, qt.Commentf("link %s", got))
+			})
+		}
+	}
+}
+
+// In subdomain mode the default tenant is served on the base domain, so its
+// links stay on a public URL that names the base domain.
+func TestAPIServer_EmailLinksOfTheDefaultTenantInSubdomainMode(t *testing.T) {
+	for _, flow := range tenantLinkFlows {
+		t.Run(flow.name, func(t *testing.T) {
+			c := qt.New(t)
+			env := newTenantLinkEnvFor(c, slugLinksPublicURL, &apiserver.HostTenantResolver{BaseDomain: slugLinksBaseDomain}, func(*models.Tenant) {})
+
+			got, wantPath := flow.send(env, linkRequestOrigin{host: "inventario.test:8443", peer: untrustedOriginPeer})
+			link, err := url.Parse(got)
+			c.Assert(err, qt.IsNil)
+			c.Assert(link.Scheme+"://"+link.Host, qt.Equals, slugLinksPublicURL, qt.Commentf("link %s", got))
+			c.Assert(link.Path, qt.Equals, wantPath, qt.Commentf("link %s", got))
+			c.Assert(tenantServedOn(env.resolver, env.tenants, link.Host), qt.Equals, env.user.TenantID, qt.Commentf("link %s", got))
+		})
+	}
+}
+
+// The worker emails (reminders, the weekly digest, the storage quota warning,
+// the personal data export email) take their links from these builders. In
+// subdomain mode every one of them resolves back to the tenant it was built
+// for.
+func TestTenantLinks_WorkerLinksResolveBackToTheTenant(t *testing.T) {
+	builders := []struct {
+		name  string
+		build func(l *services.TenantLinks, tenantID string) string
+	}{
+		{name: "item", build: func(l *services.TenantLinks, id string) string {
+			return l.CommodityURL(context.Background(), id, "grp", "item-1")
+		}},
+		{name: "group", build: func(l *services.TenantLinks, id string) string {
+			return l.GroupURL(context.Background(), id, "grp")
+		}},
+		{name: "group files", build: func(l *services.TenantLinks, id string) string {
+			return l.GroupFilesURL(context.Background(), id, "grp")
+		}},
+		{name: "group settings", build: func(l *services.TenantLinks, id string) string {
+			return l.GroupSettingsURL(context.Background(), id, "grp")
+		}},
+		{name: "group notification settings", build: func(l *services.TenantLinks, id string) string {
+			return l.GroupNotificationSettingsURL(context.Background(), id, "grp")
+		}},
+		{name: "account settings", build: func(l *services.TenantLinks, id string) string {
+			return l.Base(context.Background(), id) + services.AccountSettingsPath
+		}},
+	}
+	tenants := []struct {
+		name     string
+		tenant   models.Tenant
+		wantBase string
+	}{
+		{name: "a slug tenant", tenant: models.Tenant{Name: "Acme", Slug: "acme"}, wantBase: slugLinksTenantBase},
+		{name: "the default tenant", tenant: models.Tenant{Name: "Main", Slug: "main", IsDefault: true}, wantBase: slugLinksPublicURL},
+	}
+	for _, builder := range builders {
+		for _, tt := range tenants {
+			t.Run(builder.name+"/"+tt.name, func(t *testing.T) {
+				c := qt.New(t)
+				fs := memory.NewFactorySet()
+				tt.tenant.Status = models.TenantStatusActive
+				created := must.Must(fs.TenantRegistry.Create(context.Background(), tt.tenant))
+				// The other tenant of the two, so that each host has a
+				// tenant it could wrongly resolve to.
+				must.Must(fs.TenantRegistry.Create(context.Background(), models.Tenant{
+					Name: "Other", Slug: "other", Status: models.TenantStatusActive, IsDefault: !tt.tenant.IsDefault,
+				}))
+				resolver := &apiserver.HostTenantResolver{BaseDomain: slugLinksBaseDomain}
+				links := services.NewTenantLinks(slugLinksPublicURL, slugLinksBaseDomain, fs.TenantRegistry)
+
+				got := builder.build(links, created.ID)
+				link, err := url.Parse(got)
+				c.Assert(err, qt.IsNil)
+				c.Assert(link.Scheme+"://"+link.Host, qt.Equals, tt.wantBase, qt.Commentf("link %s", got))
+				c.Assert(tenantServedOn(resolver, fs.TenantRegistry, link.Host), qt.Equals, created.ID, qt.Commentf("link %s", got))
 			})
 		}
 	}

@@ -139,7 +139,7 @@ http://* | https://*) link_origin=$(url_origin "$link") ;;
 *) link_origin=$tenant_url ;;
 esac
 if [ "$(url_host "$link_origin")" != "$host" ]; then
-	log "the link points at $(url_host "$link_origin") (the instance's public URL), not the tenant host $host"
+	log "the link points at $(url_host "$link_origin"), not the tenant host $host"
 fi
 summary_add "link_host=$(url_host "$link_origin")"
 api_request GET "$link_origin/api/v1/verify-email?token=$token"

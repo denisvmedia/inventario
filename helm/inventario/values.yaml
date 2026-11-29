@@ -499,7 +499,9 @@ app:
   # Public base URL used in transactional email links (required for non-stub email providers)
   # Example: https://inventario.example.com
   # A tenant with its own domain gets its email links on that domain instead,
-  # with the scheme of this URL and no port or path.
+  # with the scheme of this URL and no port or path. With a tenant base domain,
+  # a tenant without one gets them on its subdomain, with the scheme and the
+  # port of this URL.
   # Env: INVENTARIO_RUN_PUBLIC_URL
   publicUrl: ""
 

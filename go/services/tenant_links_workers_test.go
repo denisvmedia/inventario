@@ -46,7 +46,7 @@ func TestWarrantyReminderService_LinksOnTheTenantsLinkBase(t *testing.T) {
 			c := qt.New(t)
 			env := newSectionReminderEnv(c, &expires)
 			setTenantDomain(c, env.fs, env.group.TenantID, tt.domain)
-			links := services.NewTenantLinks(workerLinksPublicURL, env.fs.TenantRegistry)
+			links := services.NewTenantLinks(workerLinksPublicURL, "", env.fs.TenantRegistry)
 			email := &recordingEmailService{}
 			svc := services.NewWarrantyReminderService(env.fs, email, links.CommodityURL)
 
@@ -74,7 +74,7 @@ func TestMaintenanceReminderService_LinksOnTheTenantsLinkBase(t *testing.T) {
 			})
 			c.Assert(err, qt.IsNil)
 			setTenantDomain(c, env.fs, env.group.TenantID, tt.domain)
-			links := services.NewTenantLinks(workerLinksPublicURL, env.fs.TenantRegistry)
+			links := services.NewTenantLinks(workerLinksPublicURL, "", env.fs.TenantRegistry)
 			email := &recordingMaintenanceEmailService{}
 			svc := services.NewMaintenanceReminderService(env.fs, email, links.CommodityURL)
 
@@ -102,7 +102,7 @@ func TestLoanReminderService_LinksOnTheTenantsLinkBase(t *testing.T) {
 			})
 			c.Assert(err, qt.IsNil)
 			setTenantDomain(c, env.fs, env.group.TenantID, tt.domain)
-			links := services.NewTenantLinks(workerLinksPublicURL, env.fs.TenantRegistry)
+			links := services.NewTenantLinks(workerLinksPublicURL, "", env.fs.TenantRegistry)
 			email := &recordingLoanEmailService{}
 			svc := services.NewLoanReminderService(env.fs, email, links.CommodityURL)
 
@@ -126,7 +126,7 @@ func TestItemReminderService_LinksOnTheTenantsLinkBase(t *testing.T) {
 				RemindDaysBefore: models.ValuerSlice[int]{30},
 			})
 			setTenantDomain(c, env.fs, env.group.TenantID, tt.domain)
-			links := services.NewTenantLinks(workerLinksPublicURL, env.fs.TenantRegistry)
+			links := services.NewTenantLinks(workerLinksPublicURL, "", env.fs.TenantRegistry)
 			email := newRecordingItemReminderEmail()
 			svc := services.NewItemReminderService(env.fs, email, links.CommodityURL)
 
@@ -146,7 +146,7 @@ func TestStorageQuotaReminderService_LinksOnTheTenantsLinkBase(t *testing.T) {
 			f := newStorageQuotaFixture(c)
 			f.addFileBytes(c, 95)
 			setTenantDomain(c, f.factorySet, f.tenantID, tt.domain)
-			links := services.NewTenantLinks(workerLinksPublicURL, f.factorySet.TenantRegistry)
+			links := services.NewTenantLinks(workerLinksPublicURL, "", f.factorySet.TenantRegistry)
 			email := &recordingStorageQuotaEmailService{}
 			svc := services.NewStorageQuotaReminderService(f.factorySet, email, links.GroupFilesURL, links.GroupSettingsURL).
 				WithQuotaBytesFor(func(string) int64 { return f.testQuotaBytes })
@@ -171,7 +171,7 @@ func TestWeeklyDigestService_LinksOnTheTenantsLinkBase(t *testing.T) {
 			drill := f.addCommodity(c, household, "Drill", &soon)
 			f.addEvent(c, household, drill.ID, models.CommodityEventKindCreated, f.window.Start.Add(time.Hour))
 			setTenantDomain(c, f.factorySet, f.tenantID, tt.domain)
-			links := services.NewTenantLinks(workerLinksPublicURL, f.factorySet.TenantRegistry)
+			links := services.NewTenantLinks(workerLinksPublicURL, "", f.factorySet.TenantRegistry)
 			email := &recordingDigestEmailService{}
 			svc := services.NewWeeklyDigestService(f.factorySet, email,
 				links.GroupURL, links.GroupNotificationSettingsURL, links.CommodityURL)
@@ -216,7 +216,8 @@ func TestPersonalDataExportNotifier_LinksOnTheTenantsLinkBase(t *testing.T) {
 			env := newItemReminderEnv(c)
 			setTenantDomain(c, env.fs, env.user.TenantID, tt.domain)
 			email := &exportReadyURLRecorder{}
-			notifier := services.NewPersonalDataExportNotifier(email, env.fs.SettingsRegistryFactory, env.fs.TenantRegistry, workerLinksPublicURL)
+			notifier := services.NewPersonalDataExportNotifier(email, env.fs.SettingsRegistryFactory, env.fs.TenantRegistry,
+				services.NewTenantLinks(workerLinksPublicURL, "", env.fs.TenantRegistry))
 			export := &models.PersonalDataExport{ExpiresAt: time.Now().Add(time.Hour)}
 
 			c.Assert(notifier.PersonalDataExportReady(context.Background(), env.user, export), qt.IsNil)

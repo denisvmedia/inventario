@@ -1,12 +1,15 @@
 package bootstrap_test
 
 import (
+	"context"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
 
 	"go.5x5.cz/inventario/apiserver"
 	"go.5x5.cz/inventario/cmd/inventario/run/bootstrap"
+	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry/memory"
 )
 
 // #1036: subdomain-per-tenant resolution is opt-in. Left unset the server stays
@@ -41,6 +44,38 @@ func TestWireTenantBaseDomain(t *testing.T) {
 			resolver, ok := params.TenantResolver.(*apiserver.HostTenantResolver)
 			c.Assert(ok, qt.IsTrue, qt.Commentf("got %T", params.TenantResolver))
 			c.Assert(resolver.BaseDomain, qt.Equals, tc.want)
+		})
+	}
+}
+
+// The worker emails and the personal data export email take their links from
+// the base domain in cfg, the same value the request resolver is given: a
+// tenant without its own domain gets its slug host, and without a base domain
+// the public URL (#3124).
+func TestNewTenantLinks(t *testing.T) {
+	tests := []struct {
+		name       string
+		baseDomain string
+		want       string
+	}{
+		{name: "a base domain gives the slug host", baseDomain: "inventario.test", want: "https://acme.inventario.test"},
+		{name: "the base domain is trimmed and lowercased", baseDomain: "  Inventario.TEST  ", want: "https://acme.inventario.test"},
+		{name: "no base domain gives the public URL", baseDomain: "", want: "https://inventario.test"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			fs := memory.NewFactorySet()
+			tenant, err := fs.TenantRegistry.Create(context.Background(), models.Tenant{
+				Name:   "Acme",
+				Slug:   "acme",
+				Status: models.TenantStatusActive,
+			})
+			c.Assert(err, qt.IsNil)
+
+			cfg := &bootstrap.Config{PublicURL: "https://inventario.test", TenantBaseDomain: tt.baseDomain}
+			links := bootstrap.NewTenantLinks(cfg, fs.TenantRegistry)
+			c.Assert(links.Base(context.Background(), tenant.ID), qt.Equals, tt.want)
 		})
 	}
 }

@@ -28,8 +28,9 @@ type RegistrationAPI struct {
 	auditService         services.AuditLogger
 	rateLimiter          services.AuthRateLimiter
 	groupService         *services.GroupService
-	// links gives the base of the verification link: the public URL, or
-	// the own domain of the user's tenant.
+	// links gives the base of the verification link: the own domain of the
+	// user's tenant, its slug host under the tenant base domain, or the
+	// public URL.
 	links *services.TenantLinks
 	// emailPrefs reads the recipient's UI language for the verification and
 	// welcome emails. Nil sends them in English.
@@ -55,10 +56,15 @@ type RegistrationParams struct {
 	// PublicBaseURL, when set, is used to build absolute verification links.
 	// Example: https://inventario.example.com
 	PublicBaseURL string
-	// TenantRegistry reads the domain of the new user's tenant: a tenant with
-	// its own domain gets the verification link on that domain
-	// (services.TenantLinks). Nil puts every link on PublicBaseURL.
+	// TenantRegistry reads the new user's tenant: a tenant with its own domain
+	// gets the verification link on that domain, and with TenantBaseDomain a
+	// tenant without one gets it on its slug host (services.TenantLinks). Nil
+	// puts every link on PublicBaseURL.
 	TenantRegistry registry.TenantRegistry
+	// TenantBaseDomain is the base domain the tenant resolver maps
+	// <slug>.<base> under, "" when it maps none. A tenant without its own
+	// domain gets the verification link on its slug host under it.
+	TenantBaseDomain string
 	// SettingsRegistryFactory stores the UI language a new account registers
 	// in as its language setting and reads it back, so the verification and
 	// welcome emails go out in it. Nil sends them in English.
@@ -100,7 +106,7 @@ func Registration(params RegistrationParams) func(r chi.Router) {
 		auditService:         params.AuditService,
 		rateLimiter:          params.RateLimiter,
 		groupService:         params.GroupService,
-		links:                services.NewTenantLinks(params.PublicBaseURL, params.TenantRegistry),
+		links:                services.NewTenantLinks(params.PublicBaseURL, params.TenantBaseDomain, params.TenantRegistry),
 		emailPrefs:           newAccountEmailPrefs(params.SettingsRegistryFactory),
 		settings:             params.SettingsRegistryFactory,
 	}

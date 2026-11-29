@@ -278,7 +278,8 @@ than one replica (set `persistence.enabled=false`).
     in SMTP2GO).
   - `app.publicUrl=https://<DOMAIN>` so links inside emails resolve. A tenant with
     its own domain gets its links on that domain instead, with the scheme of
-    `app.publicUrl` ([Hostnames and tenants](#hostnames-and-tenants)).
+    `app.publicUrl`, and with a base domain a tenant without one gets them on its
+    subdomain ([Hostnames and tenants](#hostnames-and-tenants)).
   - API key → Secret key `INVENTARIO_RUN_SMTP2GO_API_KEY` (Helm `secrets.smtp2goApiKey`).
 - [ ] (Optional) `email.replyTo`. Leave `email.logUrls=false` in production (tokens in
   logs).
@@ -483,16 +484,33 @@ increasing order of setup:
   domain, keeping the path and query; the API keeps answering on both, so a
   client already pointed at the slug host is unaffected.
 
-Links in the mail sent for a tenant with its own domain point at that domain:
+Links in the mail sent for a tenant point at the host that serves the tenant:
 verification, password reset and sign-in links, group invites, reminders, the
-weekly digest and the personal data export email. They take the scheme of
-`app.publicUrl` and nothing else from it: no port and no path, the same host
-the 302 above sends a browser to. Every other tenant gets its links on
-`app.publicUrl`, and that includes a tenant reached only by its subdomain under
-the base domain. The link host comes from the tenant's `domain` column and
-`app.publicUrl` alone, never from the request, so a forged `Host` or
-`X-Forwarded-Host` cannot change it. With `app.publicUrl` empty no tenant domain
-is used either. Clear a tenant's `domain`
+weekly digest and the personal data export email.
+
+- A tenant with its own domain gets that domain. The link takes the scheme of
+  `app.publicUrl` and nothing else from it: no port and no path, the same host
+  the 302 above sends a browser to.
+- With a base domain, a tenant without its own domain gets its subdomain,
+  `acme.<domain>`, with the scheme and the port of `app.publicUrl` and no path.
+  The server ignores the port when it resolves a subdomain, so the subdomains
+  answer on the port `app.publicUrl` names. When `app.publicUrl` already serves
+  the tenant it is used as it is: the default tenant keeps an `app.publicUrl` on
+  the base domain or on `www.<domain>`. The catch-all tenant does not: an
+  `app.publicUrl` outside the base domain that reaches it only through the
+  catch-all still gives it links on its subdomain. A slug that gives no
+  subdomain serving the tenant keeps `app.publicUrl` and logs a warning: `www`
+  on a tenant that is not the default one, because `www.<domain>` serves the
+  default tenant, and a slug that is not a valid hostname label, such as one
+  that starts or ends with a hyphen.
+- Every other tenant gets its links on `app.publicUrl`.
+
+The link host comes from the tenant row, the base domain and `app.publicUrl`
+alone, never from the request, so a forged `Host` or `X-Forwarded-Host` cannot
+change it. With `app.publicUrl` empty no tenant domain or subdomain is used
+either. Links already sent keep the host they were built with, so after a slug
+change the open invites, password reset and sign-in links of that tenant still
+name the old subdomain. Clear a tenant's `domain`
 (`inventario tenants update <slug> --domain=`) before its DNS moves or lapses:
 sign-in, password reset and invite links carry tokens, and they keep going to
 that name for as long as the column holds it.
@@ -1161,8 +1179,11 @@ Before `helm upgrade`:
 - [ ] **Check the tenant domains.** Mail sent for a tenant with its own domain now links
   to that domain, with the scheme of `app.publicUrl` (`--public-url`) and no port or
   path: email verification, password reset, sign-in links, group invites, reminders,
-  the weekly digest and the data export email. A tenant without a domain keeps its links
-  on `app.publicUrl`, and without `app.publicUrl` no tenant domain is used.
+  the weekly digest and the data export email. With `INVENTARIO_RUN_TENANT_BASE_DOMAIN`
+  set, a tenant without a domain now links to its subdomain, with the scheme and port of
+  `app.publicUrl`; the wildcard host and certificate that the subdomains need already
+  cover it. Any other tenant without a domain keeps its links on `app.publicUrl`, and
+  without `app.publicUrl` no tenant domain or subdomain is used.
   `inventario tenants list` shows the domains. Each one must reach this installation
   over the scheme of `app.publicUrl`, with a valid certificate for `https`. Fix or
   remove a domain that does not, with `inventario tenants update <slug> --domain=<domain>`

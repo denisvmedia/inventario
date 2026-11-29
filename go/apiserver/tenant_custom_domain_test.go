@@ -417,7 +417,7 @@ func (h hostileDomainRegistry) GetBySlug(context.Context, string) (*models.Tenan
 	}, nil
 }
 
-// This is the case that makes the assembly matter. normalizeHost lowercases and
+// This is the case that makes the assembly matter. NormalizeTenantHost lowercases and
 // strips a port and a trailing dot; it does not remove a slash, so a stored
 // "evil.test/x" concatenated into a URL string is a redirect to evil.test.
 // Going through url.URL escapes it into the host component instead, and the

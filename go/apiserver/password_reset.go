@@ -51,10 +51,15 @@ type PasswordResetParams struct {
 	AuditService          services.AuditLogger
 	RateLimiter           services.AuthRateLimiter
 	PublicBaseURL         string
-	// TenantRegistry reads the domain of the user's tenant: a tenant with its
-	// own domain gets the reset link on that domain (services.TenantLinks).
-	// Nil puts every link on PublicBaseURL.
+	// TenantRegistry reads the user's tenant: a tenant with its own domain
+	// gets the reset link on that domain, and with TenantBaseDomain a tenant
+	// without one gets it on its slug host (services.TenantLinks). Nil puts
+	// every link on PublicBaseURL.
 	TenantRegistry registry.TenantRegistry
+	// TenantBaseDomain is the base domain the tenant resolver maps
+	// <slug>.<base> under, "" when it maps none. A tenant without its own
+	// domain gets the reset link on its slug host under it.
+	TenantBaseDomain string
 	// APITokenService revokes the user's personal API tokens on a reset
 	// (#2808). Nil skips that step.
 	APITokenService *services.APITokenService
@@ -84,7 +89,7 @@ func PasswordReset(params PasswordResetParams) func(r chi.Router) {
 		emailService:          params.EmailService,
 		auditService:          params.AuditService,
 		rateLimiter:           params.RateLimiter,
-		links:                 services.NewTenantLinks(params.PublicBaseURL, params.TenantRegistry),
+		links:                 services.NewTenantLinks(params.PublicBaseURL, params.TenantBaseDomain, params.TenantRegistry),
 		apiTokens:             params.APITokenService,
 		emailPrefs:            newAccountEmailPrefs(params.SettingsRegistryFactory),
 	}

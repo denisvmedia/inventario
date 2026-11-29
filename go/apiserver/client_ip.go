@@ -342,7 +342,8 @@ func forwardedProto(r *http.Request) string {
 // consumer is the invite link fallback, which reaches nothing but the stub
 // email provider (see buildInviteURL). A new consumer that sends delivered
 // email or builds an absolute URL must take its base from
-// services.TenantLinks instead: --public-url, or the tenant's stored domain.
+// services.TenantLinks instead: --public-url, the tenant's stored domain, or
+// its slug host under --tenant-base-domain.
 func forwardedHost(r *http.Request) string {
 	host, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Host"), ",")
 	return strings.TrimSpace(host)
