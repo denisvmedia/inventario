@@ -26,10 +26,10 @@ import (
 	"go.5x5.cz/inventario/registry"
 )
 
-// personalBuilder collects one user's data across the groups they belong to
-// and writes it as a personal data export. Like the group backup it plans
-// everything first, metadata only, so the manifest with its statistics is the
-// first member, and then streams the file bytes from blob storage.
+// personalBuilder collects one user's data across the active groups they
+// belong to and writes it as a personal data export. Like the group backup it
+// plans everything first, metadata only, so the manifest with its statistics
+// is the first member, and then streams the file bytes from blob storage.
 //
 // A row belongs to the user when they created it (created_by_user_id), or,
 // for rows that carry no author, when it is theirs (user_id). Rows other
@@ -237,6 +237,12 @@ func (b *personalBuilder) plan(ctx context.Context) error {
 		}
 		if err != nil {
 			return errxtrace.Wrap("failed to get group", err, errx.Attrs("group_id", m.GroupID))
+		}
+		if group.Status != models.LocationGroupStatusActive {
+			// A deleted group waits for the purge as pending_deletion. The
+			// app treats it as gone, so the copy leaves it out: its
+			// membership, its notification choices and the user's data in it.
+			continue
 		}
 		b.profile.Memberships = append(b.profile.Memberships, PersonalMembership{
 			GroupID:   group.UUID,

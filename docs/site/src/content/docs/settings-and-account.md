@@ -133,6 +133,12 @@ The copy has:
   supply links, open [drafts of new items](../items/#drafts-of-a-new-item),
   saved views, and the history entries you made.
 
+A group that was [deleted](../groups-and-sharing/#delete-a-group) is not in
+the copy, also while the server is still removing its contents: not the
+group, your notification choices in it, or what you created there. A copy
+holds what was there when it was prepared, so to keep your data from a group,
+wait until your copy is **Ready** before the group is deleted.
+
 A file in the Trash is included, also one that went there together with its
 item, and so are the loans, maintenance schedules and service records of an
 item in the Trash.
