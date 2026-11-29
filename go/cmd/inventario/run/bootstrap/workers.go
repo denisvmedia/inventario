@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
@@ -326,12 +325,12 @@ func StartOrphanFileGCWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config)
 
 // StartWarrantyReminderWorker wires and starts the warranty reminder
 // worker (#1367). Mirrors the group-purge wiring: takes the configured
-// interval from rs.WorkerDurations and pulls the public URL from cfg
-// for the deep-link block in the email template. The async email
-// service comes from rs.EmailLifecycle (already started by
-// StartEmailLifecycle in the housekeeping group).
+// interval from rs.WorkerDurations and builds the deep-link block in the
+// email template from the public URL in cfg and the tenant's own domain
+// (tenantLinks). The async email service comes from rs.EmailLifecycle
+// (already started by StartEmailLifecycle in the housekeeping group).
 func StartWarrantyReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config) func() {
-	urlBuilder := buildCommodityURLBuilder(cfg.PublicURL)
+	urlBuilder := tenantLinks(rs, cfg).CommodityURL
 	// Per-user notification preferences gate the per-recipient email
 	// fan-out (see notifications.IsEnabled). Wired here so the worker
 	// respects the warranty_expiry / channel.email toggles users flip
@@ -355,14 +354,14 @@ func StartWarrantyReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Con
 
 // StartLoanReminderWorker wires and starts the loan reminder worker
 // (#1509). Mirrors the warranty / storage-quota wiring: takes the
-// configured interval from rs.WorkerDurations and pulls the public URL
-// from cfg for the deep-link block in the email template. The async
-// email service comes from rs.EmailLifecycle (already started by
+// configured interval from rs.WorkerDurations and builds the deep-link
+// block in the email template through tenantLinks. The async email
+// service comes from rs.EmailLifecycle (already started by
 // StartEmailLifecycle in the housekeeping group). Per-user notification
 // preferences gate the per-recipient send via notifications.IsEnabled
 // against notifications.CategoryLoanReminder.
 func StartLoanReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config) func() {
-	urlBuilder := buildCommodityURLBuilder(cfg.PublicURL)
+	urlBuilder := tenantLinks(rs, cfg).CommodityURL
 	prefs := notifications.NewService(rs.FactorySet.SettingsRegistryFactory)
 	prefs.SetGroupPrefs(rs.FactorySet.GroupNotificationPrefRegistry)
 	service := services.NewLoanReminderService(rs.FactorySet, rs.EmailLifecycle.Service, urlBuilder).
@@ -381,13 +380,13 @@ func StartLoanReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config)
 
 // StartStorageQuotaReminderWorker wires and starts the storage quota
 // warning worker (#1585). Uses the configured interval from
-// rs.WorkerDurations and pulls the public URL from cfg for the two
-// deep-link blocks in the email template. The async email service
-// comes from rs.EmailLifecycle (already started by
-// StartEmailLifecycle in the housekeeping group).
+// rs.WorkerDurations and builds the two deep-link blocks in the email
+// template through tenantLinks. The async email service comes from
+// rs.EmailLifecycle (already started by StartEmailLifecycle in the
+// housekeeping group).
 func StartStorageQuotaReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config) func() {
-	filesURL, settingsURL := buildStorageQuotaURLBuilders(cfg.PublicURL)
-	service := services.NewStorageQuotaReminderService(rs.FactorySet, rs.EmailLifecycle.Service, filesURL, settingsURL)
+	links := tenantLinks(rs, cfg)
+	service := services.NewStorageQuotaReminderService(rs.FactorySet, rs.EmailLifecycle.Service, links.GroupFilesURL, links.GroupSettingsURL)
 	opts := []services.StorageQuotaReminderOption{
 		services.WithStorageQuotaReminderInterval(rs.WorkerDurations.StorageQuotaReminderInterval),
 	}
@@ -407,15 +406,15 @@ func StartStorageQuotaReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg 
 // Per-group notification preferences gate each group's contribution against
 // notifications.CategoryWeeklyDigest.
 func StartWeeklyDigestWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config) func() {
-	appURL, settingsURL := buildWeeklyDigestURLBuilders(cfg.PublicURL)
+	links := tenantLinks(rs, cfg)
 	prefs := notifications.NewService(rs.FactorySet.SettingsRegistryFactory)
 	prefs.SetGroupPrefs(rs.FactorySet.GroupNotificationPrefRegistry)
 	service := services.NewWeeklyDigestService(
 		rs.FactorySet,
 		rs.EmailLifecycle.Service,
-		appURL,
-		settingsURL,
-		buildCommodityURLBuilder(cfg.PublicURL),
+		links.GroupURL,
+		links.GroupNotificationSettingsURL,
+		links.CommodityURL,
 	).WithPreferences(prefs)
 
 	opts := []services.WeeklyDigestOption{
@@ -428,29 +427,6 @@ func StartWeeklyDigestWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config)
 	worker := services.NewWeeklyDigestWorker(service, opts...)
 	worker.Start(ctx)
 	return worker.Stop
-}
-
-// buildWeeklyDigestURLBuilders returns the "open the app" and "notification
-// settings" link builders for the digest email. Both return empty when no
-// public URL is configured, and the template then drops the link.
-func buildWeeklyDigestURLBuilders(publicURL string) (appURLBuilder, settingsURLBuilder func(string) string) {
-	publicURL = strings.TrimRight(strings.TrimSpace(publicURL), "/")
-	if publicURL == "" {
-		return nil, nil
-	}
-	appURLBuilder = func(groupSlug string) string {
-		if groupSlug == "" {
-			return ""
-		}
-		return publicURL + "/g/" + groupSlug
-	}
-	settingsURLBuilder = func(groupSlug string) string {
-		if groupSlug == "" {
-			return ""
-		}
-		return publicURL + "/g/" + groupSlug + "/settings/notifications"
-	}
-	return appURLBuilder, settingsURLBuilder
 }
 
 // StartBusinessMetricsWorker wires and starts the installation-wide
@@ -543,7 +519,7 @@ func systemStatsToBusinessStats(s registry.SystemStats) metrics.BusinessStats {
 // the same notifications.Service so per-user / per-group opt-out
 // toggles are honoured.
 func StartMaintenanceReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config) func() {
-	urlBuilder := buildCommodityURLBuilder(cfg.PublicURL)
+	urlBuilder := tenantLinks(rs, cfg).CommodityURL
 	prefs := notifications.NewService(rs.FactorySet.SettingsRegistryFactory)
 	prefs.SetGroupPrefs(rs.FactorySet.GroupNotificationPrefRegistry)
 	service := services.NewMaintenanceReminderService(rs.FactorySet, rs.EmailLifecycle.Service, urlBuilder).WithPreferences(prefs)
@@ -562,7 +538,7 @@ func StartMaintenanceReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *
 // (#2805), with the same notifications.Service as the other reminder
 // workers so per-user and per-group toggles apply.
 func StartItemReminderWorker(ctx context.Context, rs *RuntimeSetup, cfg *Config) func() {
-	urlBuilder := buildCommodityURLBuilder(cfg.PublicURL)
+	urlBuilder := tenantLinks(rs, cfg).CommodityURL
 	prefs := notifications.NewService(rs.FactorySet.SettingsRegistryFactory)
 	prefs.SetGroupPrefs(rs.FactorySet.GroupNotificationPrefRegistry)
 	service := services.NewItemReminderService(rs.FactorySet, rs.EmailLifecycle.Service, urlBuilder).WithPreferences(prefs)
@@ -640,46 +616,12 @@ func (a *currencyMigrationProcessorAdapter) WriteSweepFailureAuditLog(ctx contex
 	return a.inner.WriteSweepFailureAuditLog(ctx, op)
 }
 
-// buildCommodityURLBuilder returns the per-commodity URL builder
-// passed to WarrantyReminderService. Returns nil when no PublicURL is
-// configured — the email template suppresses the link block in that
-// case rather than printing a relative URL.
-func buildCommodityURLBuilder(publicURL string) func(string, string) string {
-	publicURL = strings.TrimRight(strings.TrimSpace(publicURL), "/")
-	if publicURL == "" {
-		return nil
-	}
-	return func(groupSlug, commodityID string) string {
-		if groupSlug == "" || commodityID == "" {
-			return ""
-		}
-		return publicURL + "/g/" + groupSlug + "/commodities/" + commodityID
-	}
-}
-
-// buildStorageQuotaURLBuilders returns the per-group files URL +
-// settings URL builders passed to StorageQuotaReminderService.
-// Returns (nil, nil) when no PublicURL is configured — the email
-// template suppresses each link block in that case rather than
-// printing a relative URL.
-func buildStorageQuotaURLBuilders(publicURL string) (filesURLBuilder, settingsURLBuilder func(string) string) {
-	publicURL = strings.TrimRight(strings.TrimSpace(publicURL), "/")
-	if publicURL == "" {
-		return nil, nil
-	}
-	filesURLBuilder = func(groupSlug string) string {
-		if groupSlug == "" {
-			return ""
-		}
-		return publicURL + "/g/" + groupSlug + "/files"
-	}
-	settingsURLBuilder = func(groupSlug string) string {
-		if groupSlug == "" {
-			return ""
-		}
-		return publicURL + "/g/" + groupSlug + "/settings"
-	}
-	return filesURLBuilder, settingsURLBuilder
+// tenantLinks returns the link base resolver of the worker emails: the
+// public URL in cfg, or the tenant's own domain for a tenant that has one.
+// Its builders return "" when no public URL is configured, and the email
+// templates then leave the link out rather than print a relative URL.
+func tenantLinks(rs *RuntimeSetup, cfg *Config) *services.TenantLinks {
+	return services.NewTenantLinks(cfg.PublicURL, rs.FactorySet.TenantRegistry)
 }
 
 // assetNumberBackfillRetryInterval spaces the retries of a failed asset

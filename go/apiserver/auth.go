@@ -114,9 +114,9 @@ type AuthAPI struct {
 	// handlers live on AuthAPI so they can reuse the unexported session +
 	// MFA helpers (maybeIssueMFAChallenge, persistRefreshToken, …) directly.
 	magicLinkRegistry registry.MagicLinkTokenRegistry
-	// publicBaseURL is the deployment's public base URL used to build the
-	// /magic-link sign-in link. Sourced from Params.PublicURL.
-	publicBaseURL string
+	// links gives the base of the /magic-link sign-in link: the deployment's
+	// public URL (Params.PublicURL), or the own domain of the user's tenant.
+	links *services.TenantLinks
 	// magicLinkLoginEnabled is the effective gate for the magic-link flow:
 	// true only when the feature flag is on AND the email provider is not
 	// the stub. When false, both magic-link routes return 404.
@@ -1028,9 +1028,11 @@ type AuthParams struct {
 	OAuthIdentityRegistry registry.OAuthIdentityRegistry
 
 	// MagicLinkRegistry stores passwordless sign-in tokens (the magic-link
-	// flow). PublicBaseURL builds the /magic-link link; MagicLinkLoginEnabled
-	// is the effective gate (feature flag AND non-stub email provider). When
-	// the gate is off the two magic-link routes return 404.
+	// flow). PublicBaseURL builds the /magic-link link, on the own domain of
+	// the user's tenant when TenantRegistry says it has one
+	// (services.TenantLinks); MagicLinkLoginEnabled is the effective gate
+	// (feature flag AND non-stub email provider). When the gate is off the
+	// two magic-link routes return 404.
 	MagicLinkRegistry     registry.MagicLinkTokenRegistry
 	PublicBaseURL         string
 	MagicLinkLoginEnabled bool
@@ -1071,7 +1073,7 @@ func Auth(params AuthParams) func(r chi.Router) {
 		mfaService:               params.MFAService,
 		jwtSecret:                params.JWTSecret,
 		magicLinkRegistry:        params.MagicLinkRegistry,
-		publicBaseURL:            strings.TrimSpace(params.PublicBaseURL),
+		links:                    services.NewTenantLinks(params.PublicBaseURL, params.TenantRegistry),
 		magicLinkLoginEnabled:    params.MagicLinkLoginEnabled,
 		userPurger:               params.UserPurger,
 		accountDeletionService:   params.AccountDeletionService,

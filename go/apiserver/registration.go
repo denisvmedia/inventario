@@ -28,7 +28,9 @@ type RegistrationAPI struct {
 	auditService         services.AuditLogger
 	rateLimiter          services.AuthRateLimiter
 	groupService         *services.GroupService
-	publicBaseURL        string
+	// links gives the base of the verification link: the public URL, or
+	// the own domain of the user's tenant.
+	links *services.TenantLinks
 	// emailPrefs reads the recipient's UI language for the verification and
 	// welcome emails. Nil sends them in English.
 	emailPrefs *notifications.Service
@@ -53,6 +55,10 @@ type RegistrationParams struct {
 	// PublicBaseURL, when set, is used to build absolute verification links.
 	// Example: https://inventario.example.com
 	PublicBaseURL string
+	// TenantRegistry reads the domain of the new user's tenant: a tenant with
+	// its own domain gets the verification link on that domain
+	// (services.TenantLinks). Nil puts every link on PublicBaseURL.
+	TenantRegistry registry.TenantRegistry
 	// SettingsRegistryFactory stores the UI language a new account registers
 	// in as its language setting and reads it back, so the verification and
 	// welcome emails go out in it. Nil sends them in English.
@@ -94,7 +100,7 @@ func Registration(params RegistrationParams) func(r chi.Router) {
 		auditService:         params.AuditService,
 		rateLimiter:          params.RateLimiter,
 		groupService:         params.GroupService,
-		publicBaseURL:        strings.TrimSpace(params.PublicBaseURL),
+		links:                services.NewTenantLinks(params.PublicBaseURL, params.TenantRegistry),
 		emailPrefs:           newAccountEmailPrefs(params.SettingsRegistryFactory),
 		settings:             params.SettingsRegistryFactory,
 	}
@@ -519,10 +525,10 @@ func (api *RegistrationAPI) sendVerification(r *http.Request, user *models.User)
 
 	verificationQuery := url.Values{"token": {token}}
 	verificationURL := "/verify-email?" + verificationQuery.Encode()
-	if api.publicBaseURL == "" {
+	if base := api.links.Base(r.Context(), user.TenantID); base == "" {
 		slog.WarnContext(r.Context(), "Public base URL is not configured; using relative verification URL", "user_id", user.ID)
 	} else {
-		verificationURL, err = buildPublicURL(api.publicBaseURL, "/verify-email", verificationQuery)
+		verificationURL, err = buildPublicURL(base, "/verify-email", verificationQuery)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "Failed to build verification URL", "user_id", user.ID, "error", err)
 			return

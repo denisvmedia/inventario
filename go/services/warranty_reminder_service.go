@@ -31,10 +31,9 @@ type WarrantyReminderService struct {
 	factorySet *registry.FactorySet
 	emailSvc   EmailService
 	// commodityURLBuilder builds the deep-link printed in the reminder
-	// email. Optional — when nil, the email omits the link block. The
-	// signature takes (groupSlug, commodityID) so a non-default base
-	// URL can be wired in via the bootstrap layer.
-	commodityURLBuilder func(groupSlug, commodityID string) string
+	// email, on the link base of the group's tenant. Optional — when
+	// nil, the email omits the link block.
+	commodityURLBuilder CommodityURLBuilder
 	// prefs is the per-user notification preferences service. Optional
 	// — when nil, the IsEnabled check is skipped (legacy / test
 	// behaviour: every resolved recipient receives the reminder). Set
@@ -45,7 +44,7 @@ type WarrantyReminderService struct {
 // NewWarrantyReminderService constructs the service. emailSvc may be
 // nil in tests that only assert the idempotency-row side; in production
 // callers always pass a non-nil EmailService.
-func NewWarrantyReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder func(groupSlug, commodityID string) string) *WarrantyReminderService {
+func NewWarrantyReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder CommodityURLBuilder) *WarrantyReminderService {
 	return &WarrantyReminderService{
 		factorySet:          factorySet,
 		emailSvc:            emailSvc,
@@ -576,5 +575,5 @@ func (s *WarrantyReminderService) buildCommodityURL(ctx context.Context, c *mode
 	if err != nil || group == nil {
 		return ""
 	}
-	return s.commodityURLBuilder(group.Slug, c.ID)
+	return s.commodityURLBuilder(ctx, group.TenantID, group.Slug, c.ID)
 }

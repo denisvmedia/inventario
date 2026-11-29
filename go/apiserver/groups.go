@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/render"
@@ -41,13 +40,14 @@ type groupsAPI struct {
 	// invite-info / accept-invite public paths working without wiring
 	// EmailService through every test factory.
 	emailService services.EmailService
-	// publicBaseURL is the operator-configured external origin used to
-	// build the absolute /invite/{token} URL in the dispatched email.
-	// When empty, the handler falls back to the request's
-	// scheme + host, which honor X-Forwarded-Proto and X-Forwarded-Host
-	// only from a trusted proxy (see ClientIPMiddleware). Same
-	// source-of-truth password-reset / verification emails use.
-	publicBaseURL string
+	// links gives the base of the absolute /invite/{token} URL in the
+	// dispatched email: the operator-configured public URL, or the own
+	// domain of the group's tenant. The same source password-reset and
+	// verification emails use. With no public URL configured, the
+	// handler falls back to the request's scheme + host, which honor
+	// X-Forwarded-Proto and X-Forwarded-Host only from a trusted proxy
+	// (see ClientIPMiddleware).
+	links *services.TenantLinks
 	// avatarService backs the member profile photo route (#1382). Nil leaves it
 	// unmounted, so a test that does not care about avatars needs no wiring.
 	avatarService *services.AvatarService
@@ -316,7 +316,7 @@ func Groups(params Params, groupService *services.GroupService, auditService ser
 		groupService:       groupService,
 		auditService:       auditService,
 		emailService:       params.EmailService,
-		publicBaseURL:      strings.TrimSpace(params.PublicURL),
+		links:              services.NewTenantLinks(params.PublicURL, tenantRegistryOf(params.FactorySet)),
 		avatarService:      services.NewAvatarService(params.FactorySet, params.UploadLocation),
 		fileSigningService: services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration),
 		factorySet:         params.FactorySet,
@@ -972,10 +972,10 @@ func (api *groupsAPI) createInvite(w http.ResponseWriter, r *http.Request) {
 	// pattern used by password-reset / verification flows. Admins
 	// can still copy the token URL from the response and share it
 	// out-of-band if delivery is suspect. Build the absolute URL on
-	// the request goroutine so the email points at the same origin
-	// the admin is currently using.
+	// the request goroutine: the request-derived fallback in
+	// buildInviteURL reads *http.Request.
 	if email != nil && api.emailService != nil {
-		inviteURL := api.buildInviteURL(r, invite.Token)
+		inviteURL := api.buildInviteURL(r, group, invite.Token)
 		go api.sendInviteEmailBestEffort(r.Context(), invite, group, user, *email, inviteURL)
 	}
 
@@ -1026,7 +1026,7 @@ func (api *groupsAPI) resendInvite(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if invite.InviteeEmail != nil && api.emailService != nil {
-		inviteURL := api.buildInviteURL(r, invite.Token)
+		inviteURL := api.buildInviteURL(r, group, invite.Token)
 		go api.sendInviteEmailBestEffort(r.Context(), invite, group, user, *invite.InviteeEmail, inviteURL)
 	}
 
@@ -1039,8 +1039,12 @@ func (api *groupsAPI) resendInvite(w http.ResponseWriter, r *http.Request) {
 
 // buildInviteURL constructs the absolute /invite/{token} URL the
 // recipient will receive in the invitation email. When the operator
-// has configured `params.PublicURL`, that origin is the canonical
-// source — same path password-reset / verification emails take. The
+// has configured `params.PublicURL`, the link goes on the link base of
+// the group's tenant (services.TenantLinks): that tenant's own domain
+// when it has one, the public URL otherwise — the same path
+// password-reset / verification emails take. The invite is accepted
+// only on a host that resolves the group's tenant, so a link to the
+// public URL would not work for a tenant served on its own domain. The
 // request-derived fallback only kicks in when no PublicURL is set. It
 // takes the scheme and host ClientIPMiddleware resolved: r.TLS and
 // r.Host, or X-Forwarded-Proto and X-Forwarded-Host when the peer is a
@@ -1052,21 +1056,30 @@ func (api *groupsAPI) resendInvite(w http.ResponseWriter, r *http.Request) {
 // from the request reaches the stub provider and is never delivered.
 // Must be called on the request goroutine; *http.Request isn't safe
 // to share with the detached email-send goroutine.
-func (api *groupsAPI) buildInviteURL(r *http.Request, token string) string {
-	if api.publicBaseURL != "" {
-		built, err := buildPublicURL(api.publicBaseURL, "/invite/"+url.PathEscape(token), nil)
+func (api *groupsAPI) buildInviteURL(r *http.Request, group *models.LocationGroup, token string) string {
+	if base := api.links.Base(r.Context(), group.TenantID); base != "" {
+		built, err := buildPublicURL(base, "/invite/"+url.PathEscape(token), nil)
 		if err == nil {
 			return built
 		}
 		// Fall through to the request-derived path so a bad operator
 		// config doesn't break the feature outright.
 		slog.WarnContext(r.Context(), "Falling back to request-derived invite URL due to invalid public_url",
-			"public_url", api.publicBaseURL,
+			"public_url", base,
 			"error", err,
 		)
 	}
 
 	return fmt.Sprintf("%s://%s/invite/%s", requestScheme(r), requestHost(r), url.PathEscape(token))
+}
+
+// tenantRegistryOf returns the tenant registry of fs, or nil when there is no
+// factory set.
+func tenantRegistryOf(fs *registry.FactorySet) registry.TenantRegistry {
+	if fs == nil {
+		return nil
+	}
+	return fs.TenantRegistry
 }
 
 // sendInviteEmailBestEffort dispatches the group-invite email via the

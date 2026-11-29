@@ -275,10 +275,10 @@ func (api *AuthAPI) sendMagicLink(r *http.Request, user *models.User) {
 
 	signInQuery := url.Values{"token": {token}}
 	signInURL := "/magic-link?" + signInQuery.Encode()
-	if api.publicBaseURL == "" {
+	if base := api.links.Base(r.Context(), user.TenantID); base == "" {
 		slog.WarnContext(r.Context(), "Public base URL is not configured; using relative magic-link URL", "user_id", user.ID)
 	} else {
-		signInURL, err = buildPublicURL(api.publicBaseURL, "/magic-link", signInQuery)
+		signInURL, err = buildPublicURL(base, "/magic-link", signInQuery)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "Failed to build magic-link URL", "user_id", user.ID, "error", err)
 			return

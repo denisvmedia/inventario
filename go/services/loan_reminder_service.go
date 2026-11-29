@@ -46,9 +46,9 @@ type LoanReminderService struct {
 	factorySet *registry.FactorySet
 	emailSvc   EmailService
 	// commodityURLBuilder builds the deep-link printed in the reminder
-	// email (loan tab on a commodity). Optional — when nil, the email
-	// suppresses the link block.
-	commodityURLBuilder func(groupSlug, commodityID string) string
+	// email (loan tab on a commodity), on the link base of the group's
+	// tenant. Optional — when nil, the email suppresses the link block.
+	commodityURLBuilder CommodityURLBuilder
 	// prefs is the per-user notification preferences service. Optional
 	// — when nil, every recipient is treated as opted-in (test path).
 	prefs *notifications.Service
@@ -60,7 +60,7 @@ type LoanReminderService struct {
 // NewLoanReminderService constructs the service. emailSvc may be nil in
 // tests that only assert the flag-flip / event-emission side; production
 // callers always pass a non-nil EmailService.
-func NewLoanReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder func(groupSlug, commodityID string) string) *LoanReminderService {
+func NewLoanReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder CommodityURLBuilder) *LoanReminderService {
 	return &LoanReminderService{
 		factorySet:          factorySet,
 		emailSvc:            emailSvc,
@@ -469,8 +469,8 @@ func (s *LoanReminderService) lookupCommodity(ctx context.Context, commodityID s
 }
 
 // buildCommodityURL composes the deep-link printed in the reminder email.
-// Falls back to "" if the resolver is unset (no PublicURL configured)
-// OR the loan's group can't be resolved.
+// Falls back to "" if the builder is unset OR the loan's group can't be
+// resolved.
 func (s *LoanReminderService) buildCommodityURL(ctx context.Context, l *models.CommodityLoan) string {
 	if s.commodityURLBuilder == nil {
 		return ""
@@ -482,7 +482,7 @@ func (s *LoanReminderService) buildCommodityURL(ctx context.Context, l *models.C
 	if err != nil || group == nil {
 		return ""
 	}
-	return s.commodityURLBuilder(group.Slug, l.CommodityID)
+	return s.commodityURLBuilder(ctx, group.TenantID, group.Slug, l.CommodityID)
 }
 
 // prefsForSweep returns a per-sweep preferences cache when the service

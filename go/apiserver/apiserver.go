@@ -289,7 +289,7 @@ type Params struct {
 	// (#2177). The run command passes the service the export worker builds
 	// them with; nil gets one without the ready email.
 	PersonalDataExports *export.PersonalDataExportService
-	PublicURL           string      // Public base URL used in transactional links
+	PublicURL           string      // Public base URL used in transactional links; a tenant with its own domain gets its links there (services.TenantLinks)
 	SupportEmail        string      // Destination for /api/v1/feedback submissions (issue #1387). Empty leaves the route mounted but it returns 503.
 	RedisPinger         RedisPinger // Optional Redis dependency check for /readyz
 
@@ -779,6 +779,7 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 				RateLimiter:             rateLimiter,
 				GroupService:            groupService,
 				PublicBaseURL:           params.PublicURL,
+				TenantRegistry:          params.FactorySet.TenantRegistry,
 				SettingsRegistryFactory: params.FactorySet.SettingsRegistryFactory,
 			}))
 			r.Group(PasswordReset(PasswordResetParams{
@@ -790,6 +791,7 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 				AuditService:            auditSvc,
 				RateLimiter:             rateLimiter,
 				PublicBaseURL:           params.PublicURL,
+				TenantRegistry:          params.FactorySet.TenantRegistry,
 				APITokenService:         apiTokenSvc,
 				SettingsRegistryFactory: params.FactorySet.SettingsRegistryFactory,
 			}))

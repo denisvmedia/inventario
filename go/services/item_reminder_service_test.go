@@ -115,7 +115,7 @@ func (e *itemReminderEnv) addReminder(c *qt.C, r models.CommodityReminder) *mode
 	return created
 }
 
-func urlBuilder(slug, id string) string {
+func urlBuilder(_ context.Context, _, slug, id string) string {
 	return "https://inv.example/g/" + slug + "/commodities/" + id
 }
 
@@ -170,7 +170,7 @@ func TestItemReminderService_SendsOncePerLeadTime(t *testing.T) {
 		commodityName: "Dishwasher",
 		title:         "Return window ends",
 		dueDate:       string(dateOffset(now, 10)),
-		url:           urlBuilder("home-slug", env.commodity.ID),
+		url:           urlBuilder(context.Background(), "", "home-slug", env.commodity.ID),
 		daysLeft:      10,
 	})
 

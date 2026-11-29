@@ -40,12 +40,13 @@ type WeeklyDigestService struct {
 	emailSvc   EmailService
 	prefs      *notifications.Service
 
-	// URL builders for the links in the email. Both optional: the template drops
-	// the matching block when the builder is nil or returns empty, which is what
-	// a deployment with no public URL configured gets.
-	appURLBuilder       func(groupSlug string) string
-	settingsURLBuilder  func(groupSlug string) string
-	commodityURLBuilder func(groupSlug, commodityID string) string
+	// URL builders for the links in the email, on the link base of the group's
+	// tenant. All optional: the template drops the matching block when the
+	// builder is nil or returns empty, which is what a deployment with no public
+	// URL configured gets.
+	appURLBuilder       GroupURLBuilder
+	settingsURLBuilder  GroupURLBuilder
+	commodityURLBuilder CommodityURLBuilder
 }
 
 // NewWeeklyDigestService constructs the service. emailSvc may be nil in tests
@@ -53,9 +54,9 @@ type WeeklyDigestService struct {
 func NewWeeklyDigestService(
 	factorySet *registry.FactorySet,
 	emailSvc EmailService,
-	appURLBuilder func(groupSlug string) string,
-	settingsURLBuilder func(groupSlug string) string,
-	commodityURLBuilder func(groupSlug, commodityID string) string,
+	appURLBuilder GroupURLBuilder,
+	settingsURLBuilder GroupURLBuilder,
+	commodityURLBuilder CommodityURLBuilder,
 ) *WeeklyDigestService {
 	return &WeeklyDigestService{
 		factorySet:          factorySet,
@@ -295,15 +296,15 @@ type digestDraft struct {
 	user     *models.User
 	groups   []WeeklyDigestGroupCounts
 	upcoming []WeeklyDigestUpcoming
-	// firstSlug is the group whose settings page the unsubscribe link points at:
-	// the toggle is per group, and the first group in the digest is the one the
-	// reader will recognise.
-	firstSlug string
+	// firstGroup is the group whose settings page the unsubscribe link points
+	// at: the toggle is per group, and the first group in the digest is the one
+	// the reader will recognise.
+	firstGroup *models.LocationGroup
 }
 
 func (d *digestDraft) add(group *models.LocationGroup, a groupActivity) {
-	if d.firstSlug == "" {
-		d.firstSlug = group.Slug
+	if d.firstGroup == nil && group.Slug != "" {
+		d.firstGroup = group
 	}
 	counts := a.counts
 	counts.GroupName = group.Name
@@ -384,8 +385,8 @@ func (s *WeeklyDigestService) deliver(ctx context.Context, draft *digestDraft, w
 			WeekEnd:     window.End.AddDate(0, 0, -1).Format(time.DateOnly),
 			Groups:      draft.groups,
 			Upcoming:    upcoming,
-			URL:         buildDigestURL(s.appURLBuilder, draft.firstSlug),
-			SettingsURL: buildDigestURL(s.settingsURLBuilder, draft.firstSlug),
+			URL:         buildGroupURL(ctx, s.appURLBuilder, draft.firstGroup),
+			SettingsURL: buildGroupURL(ctx, s.settingsURLBuilder, draft.firstGroup),
 		})
 	if err != nil {
 		// Release this user's claim so the next tick can try again. Leaving it
@@ -397,11 +398,4 @@ func (s *WeeklyDigestService) deliver(ctx context.Context, draft *digestDraft, w
 		return digestNothingToSay, errxtrace.Wrap("weekly digest: send email", err)
 	}
 	return digestSent, nil
-}
-
-func buildDigestURL(builder func(string) string, slug string) string {
-	if builder == nil || slug == "" {
-		return ""
-	}
-	return builder(slug)
 }

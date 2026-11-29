@@ -32,15 +32,16 @@ import (
 type ItemReminderService struct {
 	factorySet *registry.FactorySet
 	emailSvc   EmailService
-	// commodityURLBuilder builds the item link printed in the email.
-	// Optional; when nil the email has no link.
-	commodityURLBuilder func(groupSlug, commodityID string) string
+	// commodityURLBuilder builds the item link printed in the email, on
+	// the link base of the group's tenant. Optional; when nil the email
+	// has no link.
+	commodityURLBuilder CommodityURLBuilder
 	// prefs gates each recipient on their notification toggles. Optional;
 	// when nil every recipient is treated as opted in.
 	prefs *notifications.Service
 }
 
-func NewItemReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder func(groupSlug, commodityID string) string) *ItemReminderService {
+func NewItemReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder CommodityURLBuilder) *ItemReminderService {
 	return &ItemReminderService{
 		factorySet:          factorySet,
 		emailSvc:            emailSvc,
@@ -284,5 +285,5 @@ func (s *ItemReminderService) buildCommodityURL(ctx context.Context, st *sweepSt
 	if slug == "" {
 		return ""
 	}
-	return s.commodityURLBuilder(slug, c.ID)
+	return s.commodityURLBuilder(ctx, c.TenantID, slug, c.ID)
 }
