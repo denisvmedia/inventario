@@ -355,7 +355,7 @@ function MemberRow({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
+                variant="destructive"
                 onClick={() => onRemove(member)}
                 disabled={anyMutationPending}
                 data-testid="admin-group-member-remove"

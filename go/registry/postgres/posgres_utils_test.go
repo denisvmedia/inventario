@@ -337,6 +337,30 @@ func setupTestRegistrySet(t *testing.T) (*registry.Set, func()) {
 	return userAwareRegistrySet, func() {}
 }
 
+// testFactorySet returns a factory set on the suite's shared pool, for tests
+// that need a service-mode registry next to the user-scoped set.
+func testFactorySet(t *testing.T) *registry.FactorySet {
+	t.Helper()
+	pool, err := getOrCreatePool(skipIfNoPostgreSQL(t))
+	qt.New(t).Assert(err, qt.IsNil)
+	return createRegistrySetFromPool(pool)
+}
+
+// newSecondGroupSet creates another active group in user's tenant and returns
+// a registry set scoped to it, for tests that check one group's rows stay out
+// of another group's reads.
+func newSecondGroupSet(t *testing.T, user *models.User) (set *registry.Set, groupID string) {
+	t.Helper()
+	c := qt.New(t)
+
+	pool, err := getOrCreatePool(skipIfNoPostgreSQL(t))
+	c.Assert(err, qt.IsNil)
+	groupID = mustCreateActiveGroup(c, context.Background(), createRegistrySetFromPool(pool), user.TenantID, user.ID)
+	dbx := sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx")
+
+	return postgres.NewRegistrySetWithUserAndGroupID(dbx, user.ID, user.TenantID, groupID), groupID
+}
+
 // setupTestTenantAndUser creates the test tenant and user that the tests expect
 // Returns the created tenant ID and user ID for use in creating user-aware registry sets
 func setupTestTenantAndUser(c *qt.C, registrySet *registry.Set) (tenantID, userID string) {

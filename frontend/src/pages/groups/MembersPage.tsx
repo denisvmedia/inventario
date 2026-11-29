@@ -515,7 +515,7 @@ function MemberRowView({
             })}
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
+              variant="destructive"
               disabled={disableMutation || removeMutation.isPending}
               onSelect={(e) => {
                 e.preventDefault()
@@ -696,7 +696,7 @@ function PendingInvitesSection({
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        className="text-destructive focus:text-destructive"
+                        variant="destructive"
                         onSelect={(e) => {
                           e.preventDefault()
                           void handleRevoke(inv)

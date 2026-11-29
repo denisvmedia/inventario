@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join, relative } from "node:path"
 
+import ts from "typescript"
 import { describe, expect, it } from "vitest"
 
 import { ROLE_BADGE_CLASS } from "@/components/RoleBadge"
@@ -260,21 +261,131 @@ describe("tuned token values", () => {
   )
 })
 
+// The source files of the app, tests left out.
+const SRC = join(__dirname, "..")
+const SOURCES = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter(
+  (f) => /\.(ts|tsx)$/.test(f) && !/(^|\/)(__tests__|test)\//.test(f) && !/\.test\.tsx?$/.test(f)
+)
+
 // A chart color is a fill. Drawn as text it reaches 1.9:1 to 2.9:1 in light
 // mode, so text and icons take its `-foreground` shade.
 describe("chart colors as text", () => {
-  const src = join(__dirname, "..")
-  const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
-    (f) => /\.(ts|tsx)$/.test(f) && !/(^|\/)(__tests__|test)\//.test(f) && !/\.test\.tsx?$/.test(f)
-  )
-
   it("no component draws text in a chart fill color", () => {
-    const offenders = files.flatMap((f) => {
-      const code = readFileSync(join(src, f), "utf8")
+    const offenders = SOURCES.flatMap((f) => {
+      const code = readFileSync(join(SRC, f), "utf8")
       return [...code.matchAll(/\btext-chart-[1-5](?![\w-])/g)].map(
-        (m) => `${relative(src, join(src, f))}: ${m[0]}`
+        (m) => `${relative(SRC, join(SRC, f))}: ${m[0]}`
       )
     })
     expect(offenders).toEqual([])
+  })
+})
+
+// #3141: a highlighted menu item sits on the accent, unless it is a
+// DropdownMenuItem with variant="destructive", which sits on a red tint
+// that the focused destructive menu item case above measures. Red text or a
+// red icon on the accent fails, so a red item takes that variant. The other
+// items (checkbox, radio, sub-trigger, select and command items) have no
+// such variant and are never red. The scan reads the string literals inside
+// each item element; a class held in a constant or imported from another
+// file is not seen.
+describe("red menu items", () => {
+  const ITEMS = new Set([
+    "DropdownMenuItem",
+    "DropdownMenuCheckboxItem",
+    "DropdownMenuRadioItem",
+    "DropdownMenuSubTrigger",
+    "SelectItem",
+    "CommandItem",
+  ])
+
+  // A class whose utility, after any `hover:`-style variants and the `!`
+  // modifier (leading or trailing), is text-destructive, with or without an
+  // opacity.
+  const isRed = (classes: string) =>
+    classes
+      .split(/\s+/)
+      .some((c) =>
+        /^text-destructive(\/(\d+|\[[^\]]+\]|\([^)]+\)))?$/.test(
+          (c.split(":").pop() ?? "").replace(/^!|!$/g, "")
+        )
+      )
+
+  // variant="destructive" or variant={"destructive"}.
+  const isDestructive = (init: ts.JsxAttributeValue | undefined) => {
+    const value = init && ts.isJsxExpression(init) ? init.expression : init
+    return value !== undefined && ts.isStringLiteralLike(value) && value.text === "destructive"
+  }
+
+  // Any string in the element (its className, a cn() argument, a child's
+  // class) that holds a red class.
+  function hasRed(node: ts.Node): boolean {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      if (isRed(node.text)) return true
+    }
+    return ts.forEachChild(node, hasRed) ?? false
+  }
+
+  function redItems(file: string, code: string): string[] {
+    const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const found: string[] = []
+    const visit = (node: ts.Node) => {
+      const tag = ts.isJsxElement(node)
+        ? node.openingElement
+        : ts.isJsxSelfClosingElement(node)
+          ? node
+          : undefined
+      const name = tag?.tagName.getText(source)
+      if (tag && name && ITEMS.has(name)) {
+        const destructive = tag.attributes.properties.some(
+          (p) =>
+            ts.isJsxAttribute(p) &&
+            p.name.getText(source) === "variant" &&
+            isDestructive(p.initializer)
+        )
+        if (!destructive && hasRed(node)) {
+          const line = source.getLineAndCharacterOfPosition(tag.getStart(source)).line + 1
+          found.push(`${file}:${line}: <${name}>`)
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    return found
+  }
+
+  it.each([
+    ['<DropdownMenuItem className="gap-2 text-destructive focus:text-destructive" />', true],
+    ['<DropdownMenuItem className={cn("gap-2", danger && "focus:text-destructive")} />', true],
+    ['<DropdownMenuItem><Trash2 className="text-destructive" />Delete</DropdownMenuItem>', true],
+    ['<DropdownMenuItem variant={kind} className="text-destructive" />', true],
+    ['<SelectItem value="x" className="text-destructive/80">X</SelectItem>', true],
+    ['<CommandItem className="data-[selected=true]:text-destructive!" />', true],
+    ['<DropdownMenuItem className="hover:!text-destructive" />', true],
+    ['<DropdownMenuItem className="text-destructive/[0.8]" />', true],
+    ['<DropdownMenuItem variant="destructive" className="text-destructive" />', false],
+    ['<DropdownMenuItem variant={"destructive"} className="text-destructive" />', false],
+    ['<DropdownMenuItem className="text-destructive-foreground" />', false],
+    ['<p className="text-destructive">Failed</p>', false],
+  ])("%s is flagged: %s", (jsx, red) => {
+    expect(redItems("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(red)
+  })
+
+  it("a red menu item takes the destructive variant", () => {
+    const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
+      const code = readFileSync(join(SRC, f), "utf8")
+      return code.includes("text-destructive") ? redItems(f, code) : []
+    })
+    const onAccent = MODES.map((mode) => {
+      const ratio = measure(mode, {
+        text: "destructive",
+        on: [
+          ["popover", 1],
+          ["accent", 1],
+        ],
+      })
+      return `${mode} ${ratio.toFixed(2)}:1`
+    })
+    expect(offenders, `destructive on the accent: ${onAccent.join(", ")}`).toEqual([])
   })
 })

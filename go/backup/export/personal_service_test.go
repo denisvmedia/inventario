@@ -581,6 +581,71 @@ func TestPersonalDataExport_FileDeletedDuringTheBuildIsListedAsMissing(t *testin
 	}
 }
 
+// purgeAfterListing runs purge right after it lists a user's memberships,
+// which is the group purge finishing between the build listing the
+// memberships and reading their groups.
+type purgeAfterListing struct {
+	registry.GroupMembershipRegistry
+	purge func()
+}
+
+func (r purgeAfterListing) ListByUser(ctx context.Context, tenantID, userID string) ([]*models.GroupMembership, error) {
+	memberships, err := r.GroupMembershipRegistry.ListByUser(ctx, tenantID, userID)
+	r.purge()
+	return memberships, err
+}
+
+// A group the purge removes while the build runs is left out of the archive
+// instead of failing it: the group and the user's data in it are gone.
+func TestPersonalDataExport_GroupPurgedDuringTheBuildIsLeftOut(t *testing.T) {
+	c := qt.New(t)
+	f := newPersonalFixture(c)
+	deleted, err := f.fs.LocationGroupRegistry.Create(f.ctx, models.LocationGroup{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: personalTenant},
+		Slug:                "deleted-group-slug-0000000000",
+		Name:                "Old flat",
+		Status:              models.LocationGroupStatusPendingDeletion,
+		CreatedBy:           f.alice.ID,
+		GroupCurrency:       "USD",
+	})
+	c.Assert(err, qt.IsNil)
+	_, err = f.fs.GroupMembershipRegistry.Create(f.ctx, models.GroupMembership{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: personalTenant},
+		GroupID:             deleted.ID,
+		MemberUserID:        f.alice.ID,
+		Role:                models.GroupRoleOwner,
+		JoinedAt:            time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC),
+	})
+	c.Assert(err, qt.IsNil)
+
+	var once sync.Once
+	f.fs.GroupMembershipRegistry = purgeAfterListing{
+		GroupMembershipRegistry: f.fs.GroupMembershipRegistry,
+		purge: func() {
+			once.Do(func() { c.Assert(f.fs.LocationGroupRegistry.Delete(f.ctx, deleted.ID), qt.IsNil) })
+		},
+	}
+	svc := export.NewPersonalDataExportService(f.fs, f.uploadLocation)
+
+	e, _, members := buildExport(c, f, svc, f.alice)
+	c.Assert(e.Status, qt.Equals, models.PersonalDataExportStatusCompleted)
+	c.Assert(e.ErrorMessage, qt.Equals, "")
+	c.Assert(e.GroupCount, qt.Equals, 1)
+
+	var manifest export.PersonalManifest
+	c.Assert(json.Unmarshal(members[export.PersonalManifestName], &manifest), qt.IsNil)
+	c.Assert(manifest.Groups, qt.HasLen, 1)
+	c.Assert(manifest.Groups[0].ID, qt.Equals, f.group.UUID)
+
+	var profile export.PersonalProfile
+	c.Assert(json.Unmarshal(members[export.PersonalProfileName], &profile), qt.IsNil)
+	c.Assert(profile.Memberships, qt.HasLen, 1)
+	c.Assert(profile.Memberships[0].GroupName, qt.Equals, "Family home")
+	for name := range members {
+		c.Assert(name, qt.Not(qt.Contains), deleted.UUID)
+	}
+}
+
 // A build stopped by the worker shutting down goes back to the queue instead
 // of failing, and the next build finishes it.
 func TestPersonalDataExport_InterruptedBuildIsQueuedAgain(t *testing.T) {
