@@ -239,7 +239,8 @@ func TestPersonalDataExportNotifier_SkipsTenantThatIsNotActive(t *testing.T) {
 			env := newItemReminderEnv(c)
 			setTenantStatus(c, env.fs, env.user.TenantID, status)
 			email := &recordingExportReadyEmail{}
-			notifier := services.NewPersonalDataExportNotifier(email, env.fs.SettingsRegistryFactory, env.fs.TenantRegistry, "https://inv.example")
+			notifier := services.NewPersonalDataExportNotifier(email, env.fs.SettingsRegistryFactory, env.fs.TenantRegistry,
+				services.NewTenantLinks("https://inv.example", "", env.fs.TenantRegistry))
 			export := &models.PersonalDataExport{ExpiresAt: time.Now().Add(time.Hour)}
 
 			c.Assert(notifier.PersonalDataExportReady(context.Background(), env.user, export), qt.IsNil)
@@ -268,7 +269,7 @@ func TestPersonalDataExportNotifier_SendsWhenTheTenantCannotBeRead(t *testing.T)
 	env := newItemReminderEnv(c)
 	email := &recordingExportReadyEmail{}
 	notifier := services.NewPersonalDataExportNotifier(email, env.fs.SettingsRegistryFactory,
-		tenantUnreadable{TenantRegistry: env.fs.TenantRegistry}, "https://inv.example")
+		tenantUnreadable{TenantRegistry: env.fs.TenantRegistry}, services.NewTenantLinks("https://inv.example", "", env.fs.TenantRegistry))
 	export := &models.PersonalDataExport{ExpiresAt: time.Now().Add(time.Hour)}
 
 	c.Assert(notifier.PersonalDataExportReady(context.Background(), env.user, export), qt.IsNil)

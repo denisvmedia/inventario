@@ -213,40 +213,23 @@ type HostTenantResolver struct {
 
 // ResolveTenant returns the tenant slug derived from the request host.
 // An empty string signals single-tenant mode (the caller should pick the one tenant).
+//
+// The slug rule is models.TenantSlugFromHost, which services.TenantLinks also
+// builds email link hosts against.
 func (h *HostTenantResolver) ResolveTenant(r *http.Request) (string, error) {
 	if h.BaseDomain == "" {
 		return "", nil // single-tenant: middleware picks the one tenant from the registry
 	}
 
-	host := normalizeHost(r.Host)
-
-	if !strings.HasSuffix(host, "."+h.BaseDomain) {
-		// In multi-tenant mode every request must come from a known subdomain.
-		// Allow the root domain itself (e.g. a landing page) but reject arbitrary
-		// hosts to prevent the default-tenant fallback from serving the wrong tenant.
-		if host == h.BaseDomain {
-			return "", nil
-		}
-		return "", fmt.Errorf("host %q does not belong to domain %q", host, h.BaseDomain)
+	// In multi-tenant mode every request must come from a known subdomain. The
+	// root domain itself (e.g. a landing page) and www name no slug and get the
+	// default tenant; any other host is refused, so that the default-tenant
+	// fallback cannot serve the wrong tenant.
+	slug, ok := models.TenantSlugFromHost(r.Host, h.BaseDomain)
+	if !ok {
+		return "", fmt.Errorf("host %q does not belong to domain %q", models.NormalizeTenantHost(r.Host), h.BaseDomain)
 	}
-
-	subdomain := strings.TrimSuffix(host, "."+h.BaseDomain)
-	if subdomain == "" || subdomain == "www" {
-		return "", nil
-	}
-
-	return subdomain, nil
-}
-
-// normalizeHost reduces a Host header to the name a tenant is keyed by:
-// lowercase, no port, no trailing dot. All three are legal in a Host header
-// and none of them changes which host is meant, so comparing without
-// normalizing rejects requests that should have resolved.
-func normalizeHost(host string) string {
-	if idx := strings.Index(host, ":"); idx != -1 {
-		host = host[:idx]
-	}
-	return strings.ToLower(strings.TrimSuffix(host, "."))
+	return slug, nil
 }
 
 // tenantBaseDomain returns the base domain under which the resolver maps
@@ -255,9 +238,9 @@ func normalizeHost(host string) string {
 func tenantBaseDomain(resolver TenantResolver) string {
 	switch res := resolver.(type) {
 	case *HostTenantResolver:
-		return normalizeHost(res.BaseDomain)
+		return models.NormalizeTenantHost(res.BaseDomain)
 	case *SubdomainTenantResolver:
-		return normalizeHost(res.BaseDomain)
+		return models.NormalizeTenantHost(res.BaseDomain)
 	case *TestHeaderTenantResolver:
 		return tenantBaseDomain(res.Inner)
 	default:
@@ -359,7 +342,7 @@ func tenantByRequestSlug(w http.ResponseWriter, r *http.Request, resolver Tenant
 // ok reports that the caller is done; tenant is nil when the response has
 // already been written.
 func tenantByRequestDomain(w http.ResponseWriter, r *http.Request, tenantRegistry registry.TenantRegistry) (tenant *models.Tenant, ok bool) {
-	host := normalizeHost(r.Host)
+	host := models.NormalizeTenantHost(r.Host)
 	if host == "" {
 		return nil, false
 	}
@@ -440,11 +423,11 @@ func canonicalRedirectTarget(r *http.Request, resolver TenantResolver, tenantReg
 		return "", false
 	}
 
-	canonical := normalizeHost(*tenant.Domain)
-	if canonical == normalizeHost(r.Host) {
+	canonical := models.NormalizeTenantHost(*tenant.Domain)
+	if canonical == models.NormalizeTenantHost(r.Host) {
 		return "", false
 	}
-	// normalizeHost lowercases and drops a port and a trailing dot; it does not
+	// NormalizeTenantHost lowercases and drops a port and a trailing dot; it does not
 	// make a hostname out of something that is not one. A stored value carrying
 	// a slash, a userinfo marker or a query would put a different origin in the
 	// Location header, so a row that is not a hostname redirects nowhere.

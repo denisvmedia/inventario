@@ -231,7 +231,8 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 	// One service for the API and the export worker, so the worker sends
 	// the ready email through the same email service (#2177).
 	params.PersonalDataExports = export.NewPersonalDataExportService(factorySet, params.UploadLocation,
-		export.WithPersonalDataExportNotifier(services.NewPersonalDataExportNotifier(params.EmailService, factorySet.SettingsRegistryFactory, factorySet.TenantRegistry, params.PublicURL)))
+		export.WithPersonalDataExportNotifier(services.NewPersonalDataExportNotifier(params.EmailService, factorySet.SettingsRegistryFactory, factorySet.TenantRegistry,
+			services.NewTenantLinks(params.PublicURL, configuredTenantBaseDomain(cfg), factorySet.TenantRegistry))))
 
 	if err = wireCommodityScan(cfg, &params); err != nil {
 		slog.Error("Failed to wire commodity scan service", "error", err)
@@ -416,13 +417,20 @@ func maybeWireTestTenantHeader(cfg *Config, params *apiserver.Params) {
 // all. What the base domain adds is the slug-per-subdomain scheme, and with it
 // the redirect from a slug host to a tenant's own domain (#1036).
 func wireTenantBaseDomain(cfg *Config, params *apiserver.Params) {
-	domain := strings.ToLower(strings.TrimSpace(cfg.TenantBaseDomain))
+	domain := configuredTenantBaseDomain(cfg)
 	if domain == "" {
 		return
 	}
 	slog.Info("Multi-tenant host resolution enabled — subdomains name tenants",
 		"base_domain", domain)
 	params.TenantResolver = &apiserver.HostTenantResolver{BaseDomain: domain}
+}
+
+// configuredTenantBaseDomain returns the tenant base domain in cfg as the
+// request resolver and the email links take it: trimmed and lowercased, ""
+// when it is not set.
+func configuredTenantBaseDomain(cfg *Config) string {
+	return strings.ToLower(strings.TrimSpace(cfg.TenantBaseDomain))
 }
 
 // wireCatchAllTenant carries cfg.TenantCatchAllSlug into the server params and

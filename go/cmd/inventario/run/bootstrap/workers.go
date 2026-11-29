@@ -617,11 +617,12 @@ func (a *currencyMigrationProcessorAdapter) WriteSweepFailureAuditLog(ctx contex
 }
 
 // tenantLinks returns the link base resolver of the worker emails: the
-// public URL in cfg, or the tenant's own domain for a tenant that has one.
+// public URL in cfg, the tenant's own domain for a tenant that has one, or the
+// tenant's slug host under the tenant base domain when one is configured.
 // Its builders return "" when no public URL is configured, and the email
 // templates then leave the link out rather than print a relative URL.
 func tenantLinks(rs *RuntimeSetup, cfg *Config) *services.TenantLinks {
-	return services.NewTenantLinks(cfg.PublicURL, rs.FactorySet.TenantRegistry)
+	return services.NewTenantLinks(cfg.PublicURL, configuredTenantBaseDomain(cfg), rs.FactorySet.TenantRegistry)
 }
 
 // assetNumberBackfillRetryInterval spaces the retries of a failed asset

@@ -316,7 +316,7 @@ func Groups(params Params, groupService *services.GroupService, auditService ser
 		groupService:       groupService,
 		auditService:       auditService,
 		emailService:       params.EmailService,
-		links:              services.NewTenantLinks(params.PublicURL, tenantRegistryOf(params.FactorySet)),
+		links:              services.NewTenantLinks(params.PublicURL, tenantBaseDomain(params.TenantResolver), tenantRegistryOf(params.FactorySet)),
 		avatarService:      services.NewAvatarService(params.FactorySet, params.UploadLocation),
 		fileSigningService: services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration),
 		factorySet:         params.FactorySet,

@@ -1036,6 +1036,10 @@ type AuthParams struct {
 	MagicLinkRegistry     registry.MagicLinkTokenRegistry
 	PublicBaseURL         string
 	MagicLinkLoginEnabled bool
+	// TenantBaseDomain is the base domain the tenant resolver maps
+	// <slug>.<base> under, "" when it maps none. A tenant without its own
+	// domain gets the magic link on its slug host under it.
+	TenantBaseDomain string
 
 	// UserPurger + AccountDeletionService back self-service account deletion
 	// (DELETE /auth/me, #2147). Both must be set together; leaving them nil
@@ -1073,7 +1077,7 @@ func Auth(params AuthParams) func(r chi.Router) {
 		mfaService:               params.MFAService,
 		jwtSecret:                params.JWTSecret,
 		magicLinkRegistry:        params.MagicLinkRegistry,
-		links:                    services.NewTenantLinks(params.PublicBaseURL, params.TenantRegistry),
+		links:                    services.NewTenantLinks(params.PublicBaseURL, params.TenantBaseDomain, params.TenantRegistry),
 		magicLinkLoginEnabled:    params.MagicLinkLoginEnabled,
 		userPurger:               params.UserPurger,
 		accountDeletionService:   params.AccountDeletionService,

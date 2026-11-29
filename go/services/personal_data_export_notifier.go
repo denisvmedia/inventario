@@ -40,9 +40,10 @@ type PersonalDataExportNotifier struct {
 
 // NewPersonalDataExportNotifier returns a notifier sending through email,
 // checking the user's tenant in tenants and linking Account settings on the
-// link base TenantLinks gives for publicURL and the user's tenant.
-func NewPersonalDataExportNotifier(email EmailService, settings registry.SettingsRegistryFactory, tenants registry.TenantRegistry, publicURL string) *PersonalDataExportNotifier {
-	n := &PersonalDataExportNotifier{email: email, tenants: tenants, links: NewTenantLinks(publicURL, tenants)}
+// link base links gives for the user's tenant. Nil links give no base, the
+// same as an empty public URL.
+func NewPersonalDataExportNotifier(email EmailService, settings registry.SettingsRegistryFactory, tenants registry.TenantRegistry, links *TenantLinks) *PersonalDataExportNotifier {
+	n := &PersonalDataExportNotifier{email: email, tenants: tenants, links: links}
 	if settings != nil {
 		n.prefs = notifications.NewService(settings)
 	}

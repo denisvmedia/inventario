@@ -136,7 +136,9 @@ export INVENTARIO_DB_DSN="postgres://inventario:your_secure_password@localhost:5
 export INVENTARIO_RUN_ADDR=":3333"
 export INVENTARIO_RUN_UPLOAD_LOCATION="file:///var/lib/inventario/uploads?create_dir=1"
 # Used in email links. A tenant with its own domain gets its links on that
-# domain instead, with the scheme of this URL and no port or path.
+# domain instead, with the scheme of this URL and no port or path. With
+# INVENTARIO_RUN_TENANT_BASE_DOMAIN set, a tenant without one gets them on its
+# subdomain, with the scheme and the port of this URL.
 export INVENTARIO_RUN_PUBLIC_URL="https://inventario.example.com"
 
 # Tenant of last resort. The server resolves the tenant from the request Host;

@@ -724,6 +724,7 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 			OAuthIdentityRegistry:    params.FactorySet.OAuthIdentityRegistry,
 			MagicLinkRegistry:        params.FactorySet.MagicLinkTokenRegistry,
 			PublicBaseURL:            params.PublicURL,
+			TenantBaseDomain:         tenantBaseDomain(tenantResolver),
 			MagicLinkLoginEnabled:    params.MagicLinkLoginEnabled,
 			UserPurger:               params.FactorySet.UserPurger,
 			AccountDeletionService:   accountDeletionSvc,
@@ -779,6 +780,7 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 				RateLimiter:             rateLimiter,
 				GroupService:            groupService,
 				PublicBaseURL:           params.PublicURL,
+				TenantBaseDomain:        tenantBaseDomain(tenantResolver),
 				TenantRegistry:          params.FactorySet.TenantRegistry,
 				SettingsRegistryFactory: params.FactorySet.SettingsRegistryFactory,
 			}))
@@ -791,6 +793,7 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 				AuditService:            auditSvc,
 				RateLimiter:             rateLimiter,
 				PublicBaseURL:           params.PublicURL,
+				TenantBaseDomain:        tenantBaseDomain(tenantResolver),
 				TenantRegistry:          params.FactorySet.TenantRegistry,
 				APITokenService:         apiTokenSvc,
 				SettingsRegistryFactory: params.FactorySet.SettingsRegistryFactory,

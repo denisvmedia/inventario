@@ -59,6 +59,10 @@ type RegistrationParams struct {
 	// its own domain gets the verification link on that domain
 	// (services.TenantLinks). Nil puts every link on PublicBaseURL.
 	TenantRegistry registry.TenantRegistry
+	// TenantBaseDomain is the base domain the tenant resolver maps
+	// <slug>.<base> under, "" when it maps none. A tenant without its own
+	// domain gets the verification link on its slug host under it.
+	TenantBaseDomain string
 	// SettingsRegistryFactory stores the UI language a new account registers
 	// in as its language setting and reads it back, so the verification and
 	// welcome emails go out in it. Nil sends them in English.
@@ -100,7 +104,7 @@ func Registration(params RegistrationParams) func(r chi.Router) {
 		auditService:         params.AuditService,
 		rateLimiter:          params.RateLimiter,
 		groupService:         params.GroupService,
-		links:                services.NewTenantLinks(params.PublicBaseURL, params.TenantRegistry),
+		links:                services.NewTenantLinks(params.PublicBaseURL, params.TenantBaseDomain, params.TenantRegistry),
 		emailPrefs:           newAccountEmailPrefs(params.SettingsRegistryFactory),
 		settings:             params.SettingsRegistryFactory,
 	}
