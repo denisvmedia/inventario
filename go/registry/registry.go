@@ -2305,6 +2305,15 @@ type ThumbnailGenerationJobRegistry interface {
 	// UpdateJobStatus updates the status of a thumbnail generation job
 	UpdateJobStatus(ctx context.Context, jobID string, status models.ThumbnailGenerationStatus, errorMessage string) error
 
+	// ClaimPending moves a job from pending to processing and reports whether
+	// this caller is the one that moved it. The condition lives in the write,
+	// so two runs racing for the same job get one true and one false. The one
+	// write also sets processing_started_at and updated_at to at, converted
+	// with models.DBTime; it changes no other column. A run writes nothing
+	// else until it finishes, so ResetStaleProcessingJobs measures the run
+	// from this updated_at.
+	ClaimPending(ctx context.Context, id string, at time.Time) (bool, error)
+
 	// CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 	CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error
 

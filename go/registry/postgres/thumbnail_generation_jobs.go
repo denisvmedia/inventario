@@ -270,6 +270,32 @@ func (r *ThumbnailGenerationJobRegistry) UpdateJobStatus(ctx context.Context, jo
 	return err
 }
 
+// ClaimPending moves a pending job to processing; see the interface doc.
+func (r *ThumbnailGenerationJobRegistry) ClaimPending(ctx context.Context, id string, at time.Time) (bool, error) {
+	at = models.DBTime(at)
+
+	var claimed bool
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`
+			UPDATE %s
+			SET status = $1, processing_started_at = $2, updated_at = $2
+			WHERE id = $3 AND status = $4`, r.tableNames.ThumbnailGenerationJobs())
+
+		res, err := tx.ExecContext(ctx, query, models.ThumbnailStatusProcessing, at, id, models.ThumbnailStatusPending)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		claimed = n == 1
+		return err
+	})
+	if err != nil {
+		return false, errxtrace.Wrap("failed to claim pending thumbnail generation job", err, errx.Attrs("job_id", id))
+	}
+
+	return claimed, nil
+}
+
 // CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 func (r *ThumbnailGenerationJobRegistry) CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error {
 	reg := r.newSQLRegistry()
