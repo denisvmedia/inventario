@@ -905,7 +905,9 @@ After `helm upgrade`:
   `file_links` table when it starts and logs `legacy file links moved` with the number of
   files. The release after v0.3.0 drops the old columns, and its `migrate up` refuses to
   run while a file still has a value in them (see "Upgrading from v0.3.0"). The move has
-  finished when this returns 0:
+  finished when this returns 0. Run it as the migration role (the `MIGRATOR_DB_DSN` user,
+  which owns the tables): the application role sees only the rows of its own tenant and
+  group, so it can return 0 while other tenants still have links to move.
 
   ```sql
   SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';
@@ -955,7 +957,9 @@ v0.2.x, upgrade to v0.3.0 first ("Upgrading from v0.2.x" above).
 
 Before `helm upgrade`:
 
-- [ ] **Check that v0.3.0 has moved every file attachment.** This must return 0:
+- [ ] **Check that v0.3.0 has moved every file attachment.** Run this as the migration
+  role (the `MIGRATOR_DB_DSN` user, which owns the tables and sees every row; the
+  application role sees only its own tenant's rows). It must return 0:
 
   ```sql
   SELECT count(*) FROM files WHERE COALESCE(linked_entity_type, '') <> '';
