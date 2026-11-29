@@ -305,7 +305,7 @@ For advanced use cases, you can run migrations manually:
 #### List Migrations
 
 ```bash
-# See the available migrations and which have been applied
+# See the migration files this binary embeds
 docker-compose exec inventario inventario db migrate list
 ```
 
@@ -319,26 +319,43 @@ docker-compose exec inventario inventario db migrate up
 docker-compose exec inventario inventario db migrate up --dry-run
 ```
 
-#### Rollback Migrations
+#### Rolling Back
 
-`down` takes a target version (the migration version to roll back to) as a positional argument.
+The `inventario` binary runs migrations forward only; `db migrate` has no
+`down` command. If an upgrade goes wrong, what you do depends on whether a
+migration of the release you upgraded to ran, fully or in part. An upgrade
+refused before any migration ran leaves the schema as it was, and so does a
+migration whose transaction rolled back.
+
+List the migrations the new release added. The number a file name starts
+with is its version:
 
 ```bash
-# Roll back to a specific migration version (find versions with `db migrate list`)
-docker-compose exec inventario inventario db migrate down <target-version>
-
-# Preview rollback without executing
-docker-compose exec inventario inventario db migrate down <target-version> --dry-run
-
-# Skip the confirmation prompt (dangerous!)
-docker-compose exec inventario inventario db migrate down <target-version> --confirm
-
-# List migrations after rollback
-docker-compose exec inventario inventario db migrate list
+git diff --name-only --diff-filter=A <previous-tag> <new-tag> -- go/schema/migrations/_sqldata/
 ```
 
-> **Warning:** Down migrations can cause data loss. Always back up your database
-> before rolling back in production.
+Then look for those versions in the database:
+
+```bash
+docker-compose exec postgres psql -U inventario inventario -c "SELECT version, description, state FROM schema_migrations WHERE version IN (<new-versions>);"
+```
+
+- If there is no row, go back to the previous release of the code and
+  rebuild. Do not restore the backup: that would discard everything written
+  since you took it.
+- If there is a row, in any state, a migration ran: `applied` fully, any
+  other state in part. Restore the backup you took before the upgrade (step
+  1 above), then go back to the previous release. Going back without the
+  restore does not work: the previous release refuses a database that
+  records a migration it has no file for (`migration ... is recorded as
+  applied and this directory has no file for it`), so its
+  `inventario-migrate` service fails after its retries and the stack does
+  not start.
+
+A down migration that drops a column or a table drops the data in it. To run
+down migrations on a development database, for example to test the
+`.down.sql` of a migration you wrote, use the Ptah CLI from a checkout of the
+release that applied them, as Appendix D of PRODUCTION.md shows.
 
 ### Migration Troubleshooting
 

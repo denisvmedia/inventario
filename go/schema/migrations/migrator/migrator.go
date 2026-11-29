@@ -513,11 +513,6 @@ func compareSchemaVersion(logger *slog.Logger, dbVersion, embedMax int64) error 
 	return nil
 }
 
-// MigrateDown is not supported with Ptah's file-based migrations
-func (m *Migrator) MigrateDown(ctx context.Context, targetVersion int, dryRun bool, confirm bool) error {
-	return fmt.Errorf("rollback migrations are supported by Ptah, but integration is not implemented yet")
-}
-
 // ResetDatabase drops all tables and recreates the schema from scratch
 func (m *Migrator) ResetDatabase(ctx context.Context, args Args, confirm bool) error {
 	if args.DryRun {

@@ -83,6 +83,8 @@ func (c *Command) registerFlags() {
 
 // deleteTenant handles the tenant deletion process
 func (c *Command) deleteTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idOrSlug string) error {
+	out := c.Cmd().OutOrStdout()
+
 	// Validate database configuration
 	if err := dbConfig.Validate(); err != nil {
 		return fmt.Errorf("database configuration error: %w", err)
@@ -98,15 +100,15 @@ func (c *Command) deleteTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idO
 		return fmt.Errorf("tenant ID or slug is required")
 	}
 
-	fmt.Println("=== DELETE TENANT ===")
-	fmt.Printf("Database: %s\n", shared.RedactDSN(dbConfig.DBDSN))
-	fmt.Printf("Target: %s\n", idOrSlug)
+	fmt.Fprintln(out, "=== DELETE TENANT ===")
+	fmt.Fprintf(out, "Database: %s\n", shared.RedactDSN(dbConfig.DBDSN))
+	fmt.Fprintf(out, "Target: %s\n", idOrSlug)
 	if cfg.DryRun {
-		fmt.Println("Mode: DRY RUN (no changes will be made)")
+		fmt.Fprintln(out, "Mode: DRY RUN (no changes will be made)")
 	} else {
-		fmt.Println("Mode: LIVE DELETION")
+		fmt.Fprintln(out, "Mode: LIVE DELETION")
 	}
-	fmt.Println()
+	fmt.Fprintln(out)
 
 	// Create admin service
 	adminService, err := admin.NewService(dbConfig)
@@ -115,7 +117,7 @@ func (c *Command) deleteTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idO
 	}
 	defer func() {
 		if closeErr := adminService.Close(); closeErr != nil {
-			fmt.Printf("Warning: failed to close admin service: %v\n", closeErr)
+			fmt.Fprintf(out, "Warning: failed to close admin service: %v\n", closeErr)
 		}
 	}()
 
@@ -143,27 +145,29 @@ func (c *Command) deleteTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idO
 	}
 
 	// Show tenant and impact information
-	fmt.Printf("Found tenant: %s (%s)\n", tenant.Name, tenant.Slug)
-	fmt.Printf("Created: %s\n", tenant.CreatedAt.Format("2006-01-02 15:04:05"))
-	if tenant.Domain != nil && *tenant.Domain != "" {
-		fmt.Printf("Domain: %s\n", *tenant.Domain)
+	fmt.Fprintf(out, "Found tenant: %s (%s)\n", tenant.Name, tenant.Slug)
+	if !tenant.CreatedAt.IsZero() {
+		fmt.Fprintf(out, "Created: %s\n", tenant.CreatedAt.Format("2006-01-02 15:04:05"))
 	}
-	fmt.Printf("Status: %s\n\n", tenant.Status)
+	if tenant.Domain != nil && *tenant.Domain != "" {
+		fmt.Fprintf(out, "Domain: %s\n", *tenant.Domain)
+	}
+	fmt.Fprintf(out, "Status: %s\n\n", tenant.Status)
 
-	fmt.Println("DELETION IMPACT:")
-	fmt.Printf("  • Users: %d will be deleted\n", userCount)
-	fmt.Printf("  • All tenant data will be permanently removed\n")
-	fmt.Printf("  • This operation cannot be undone\n\n")
+	fmt.Fprintln(out, "DELETION IMPACT:")
+	fmt.Fprintf(out, "  • Users: %d will be deleted\n", userCount)
+	fmt.Fprintf(out, "  • All tenant data will be permanently removed\n")
+	fmt.Fprintf(out, "  • This operation cannot be undone\n\n")
 
 	if cfg.DryRun {
-		fmt.Println("💡 This is a dry run. To perform the actual deletion, run the command without --dry-run")
+		fmt.Fprintln(out, "💡 This is a dry run. To perform the actual deletion, run the command without --dry-run")
 		return nil
 	}
 
 	// Confirmation prompt (unless forced)
 	if !cfg.Force {
 		if !c.confirmDeletion(tenant) {
-			fmt.Println("Deletion cancelled.")
+			fmt.Fprintln(out, "Deletion cancelled.")
 			return nil
 		}
 	}
@@ -174,27 +178,30 @@ func (c *Command) deleteTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idO
 		return fmt.Errorf("failed to delete tenant: %w", err)
 	}
 
-	fmt.Println("✅ Tenant deleted successfully!")
-	fmt.Printf("Deleted tenant: %s (%s)\n", tenant.Name, tenant.Slug)
-	fmt.Printf("Deleted %d associated users\n", userCount)
+	fmt.Fprintln(out, "✅ Tenant deleted successfully!")
+	fmt.Fprintf(out, "Deleted tenant: %s (%s)\n", tenant.Name, tenant.Slug)
+	fmt.Fprintf(out, "Deleted %d associated users\n", userCount)
 
 	return nil
 }
 
 // confirmDeletion prompts for deletion confirmation
 func (c *Command) confirmDeletion(tenant *models.Tenant) bool {
-	fmt.Printf("⚠️  Are you sure you want to delete tenant '%s' (%s)? [y/N]: ", tenant.Name, tenant.Slug)
+	out := c.Cmd().OutOrStdout()
+	in := c.Cmd().InOrStdin()
+
+	fmt.Fprintf(out, "⚠️  Are you sure you want to delete tenant '%s' (%s)? [y/N]: ", tenant.Name, tenant.Slug)
 
 	var response string
-	fmt.Scanln(&response)
+	fmt.Fscanln(in, &response)
 
 	response = strings.ToLower(strings.TrimSpace(response))
 	if response == "y" || response == "yes" {
 		// Double confirmation for safety
-		fmt.Printf("⚠️  This will permanently delete ALL data for this tenant. Type '%s' to confirm: ", tenant.Slug)
+		fmt.Fprintf(out, "⚠️  This will permanently delete ALL data for this tenant. Type '%s' to confirm: ", tenant.Slug)
 
 		var confirmation string
-		fmt.Scanln(&confirmation)
+		fmt.Fscanln(in, &confirmation)
 
 		return admin.ConfirmTenantDeletion(tenant, confirmation) == nil
 	}

@@ -136,31 +136,33 @@ func (c *Command) deleteUser(cfg *Config, dbConfig *shared.DatabaseConfig, idOrE
 	}
 
 	// Show user information
-	fmt.Printf("Found user: %s (%s)\n", user.Name, user.Email)
-	fmt.Printf("Active: %t\n", user.IsActive)
-	fmt.Printf("Tenant: %s (%s)\n", tenant.Name, tenant.Slug)
-	fmt.Printf("Created: %s\n", user.CreatedAt.Format("2006-01-02 15:04:05"))
-	if user.LastLoginAt != nil {
-		fmt.Printf("Last Login: %s\n", user.LastLoginAt.Format("2006-01-02 15:04:05"))
-	} else {
-		fmt.Println("Last Login: <never>")
+	fmt.Fprintf(out, "Found user: %s (%s)\n", user.Name, user.Email)
+	fmt.Fprintf(out, "Active: %t\n", user.IsActive)
+	fmt.Fprintf(out, "Tenant: %s (%s)\n", tenant.Name, tenant.Slug)
+	if !user.CreatedAt.IsZero() {
+		fmt.Fprintf(out, "Created: %s\n", user.CreatedAt.Format("2006-01-02 15:04:05"))
 	}
-	fmt.Println()
+	if user.LastLoginAt != nil {
+		fmt.Fprintf(out, "Last Login: %s\n", user.LastLoginAt.Format("2006-01-02 15:04:05"))
+	} else {
+		fmt.Fprintln(out, "Last Login: <never>")
+	}
+	fmt.Fprintln(out)
 
-	fmt.Println("DELETION IMPACT:")
-	fmt.Printf("  • User account will be permanently removed\n")
-	fmt.Printf("  • All user data will be deleted\n")
-	fmt.Printf("  • This operation cannot be undone\n\n")
+	fmt.Fprintln(out, "DELETION IMPACT:")
+	fmt.Fprintf(out, "  • User account will be permanently removed\n")
+	fmt.Fprintf(out, "  • All user data will be deleted\n")
+	fmt.Fprintf(out, "  • This operation cannot be undone\n\n")
 
 	if cfg.DryRun {
-		fmt.Println("💡 This is a dry run. To perform the actual deletion, run the command without --dry-run")
+		fmt.Fprintln(out, "💡 This is a dry run. To perform the actual deletion, run the command without --dry-run")
 		return nil
 	}
 
 	// Confirmation prompt (unless forced)
 	if !cfg.Force {
 		if !c.confirmDeletion(user) {
-			fmt.Println("Deletion cancelled.")
+			fmt.Fprintln(out, "Deletion cancelled.")
 			return nil
 		}
 	}
@@ -176,26 +178,29 @@ func (c *Command) deleteUser(cfg *Config, dbConfig *shared.DatabaseConfig, idOrE
 		return fmt.Errorf("failed to delete user: %w", err)
 	}
 
-	fmt.Println("✅ User deleted successfully!")
-	fmt.Printf("Deleted user: %s (%s)\n", user.Name, user.Email)
+	fmt.Fprintln(out, "✅ User deleted successfully!")
+	fmt.Fprintf(out, "Deleted user: %s (%s)\n", user.Name, user.Email)
 
 	return nil
 }
 
 // confirmDeletion prompts for deletion confirmation
 func (c *Command) confirmDeletion(user *models.User) bool {
-	fmt.Printf("⚠️  Are you sure you want to delete user '%s' (%s)? [y/N]: ", user.Name, user.Email)
+	out := c.Cmd().OutOrStdout()
+	in := c.Cmd().InOrStdin()
+
+	fmt.Fprintf(out, "⚠️  Are you sure you want to delete user '%s' (%s)? [y/N]: ", user.Name, user.Email)
 
 	var response string
-	fmt.Scanln(&response)
+	fmt.Fscanln(in, &response)
 
 	response = strings.ToLower(strings.TrimSpace(response))
 	if response == "y" || response == "yes" {
 		// Double confirmation for safety
-		fmt.Printf("⚠️  This will permanently delete the user account. Type '%s' to confirm: ", user.Email)
+		fmt.Fprintf(out, "⚠️  This will permanently delete the user account. Type '%s' to confirm: ", user.Email)
 
 		var confirmation string
-		fmt.Scanln(&confirmation)
+		fmt.Fscanln(in, &confirmation)
 
 		return confirmation == user.Email
 	}

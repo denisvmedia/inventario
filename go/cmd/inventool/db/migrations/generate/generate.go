@@ -133,8 +133,8 @@ func (c *Command) migrateGenerate(cfg *Config, dbConfig *shared.DatabaseConfig, 
 	fmt.Printf("🎉 Migration files created for: %s\n", migrationName)
 	fmt.Printf("Next steps:\n")
 	fmt.Printf("  1. Review the generated migration files\n")
-	fmt.Printf("  2. Run 'inventario migrate up' to apply the migration\n")
-	fmt.Printf("  3. Test rollback with 'inventario migrate down %d' if needed\n", files.Files[len(files.Files)-1].Version)
+	fmt.Printf("  2. Run 'inventario db migrate up' to apply the migration\n")
+	fmt.Printf("  3. To test the down migration, run it on a development database with the Ptah CLI (PRODUCTION.md, Appendix D)\n")
 
 	return nil
 }
