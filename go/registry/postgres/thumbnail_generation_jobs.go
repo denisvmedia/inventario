@@ -162,10 +162,10 @@ func (r *ThumbnailGenerationJobRegistry) GetJobByFileID(ctx context.Context, fil
 	// Get the most recent job for this file
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE file_id = $1
 			ORDER BY created_at DESC, id DESC
-			LIMIT 1`, r.tableNames.ThumbnailGenerationJobs())
+			LIMIT 1`, store.Columns[models.ThumbnailGenerationJob](), r.tableNames.ThumbnailGenerationJobs())
 
 		err := tx.GetContext(ctx, &job, query, fileID)
 		if err != nil {
@@ -225,10 +225,10 @@ func (r *ThumbnailGenerationJobRegistry) GetPendingJobs(ctx context.Context, lim
 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE status = $1
 			ORDER BY created_at ASC
-			LIMIT $2`, r.tableNames.ThumbnailGenerationJobs())
+			LIMIT $2`, store.Columns[models.ThumbnailGenerationJob](), r.tableNames.ThumbnailGenerationJobs())
 
 		err := tx.SelectContext(ctx, &jobs, query, models.ThumbnailStatusPending, limit)
 		if err != nil {

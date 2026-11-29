@@ -164,7 +164,8 @@ func (r *OAuthIdentityRegistry) GetByProviderSubject(ctx context.Context, provid
 	}
 	var oi models.OAuthIdentity
 	query := fmt.Sprintf(
-		`SELECT * FROM %s WHERE provider = $1 AND provider_user_id = $2 LIMIT 1`,
+		`SELECT %s FROM %s WHERE provider = $1 AND provider_user_id = $2 LIMIT 1`,
+		store.Columns[models.OAuthIdentity](),
 		r.tableNames.UserOAuthIdentities(),
 	)
 	if err := r.dbx.GetContext(ctx, &oi, query, string(provider), providerUserID); err != nil {
@@ -182,7 +183,8 @@ func (r *OAuthIdentityRegistry) ListByUser(ctx context.Context, tenantID, userID
 		return nil, nil
 	}
 	query := fmt.Sprintf(
-		`SELECT * FROM %s WHERE tenant_id = $1 AND user_id = $2 ORDER BY provider ASC`,
+		`SELECT %s FROM %s WHERE tenant_id = $1 AND user_id = $2 ORDER BY provider ASC`,
+		store.Columns[models.OAuthIdentity](),
 		r.tableNames.UserOAuthIdentities(),
 	)
 	var rows []*models.OAuthIdentity
@@ -205,7 +207,8 @@ func (r *OAuthIdentityRegistry) GetByUserAndProvider(ctx context.Context, tenant
 	}
 	var oi models.OAuthIdentity
 	query := fmt.Sprintf(
-		`SELECT * FROM %s WHERE tenant_id = $1 AND user_id = $2 AND provider = $3 LIMIT 1`,
+		`SELECT %s FROM %s WHERE tenant_id = $1 AND user_id = $2 AND provider = $3 LIMIT 1`,
+		store.Columns[models.OAuthIdentity](),
 		r.tableNames.UserOAuthIdentities(),
 	)
 	if err := r.dbx.GetContext(ctx, &oi, query, tenantID, userID, string(provider)); err != nil {

@@ -349,7 +349,7 @@ func adminTenantListQueries(tables store.TableNames, opts registry.AdminTenantLi
 	groupCount := newSelect().Select("COUNT(*)").From(string(tables.LocationGroups()) + " AS g").Where("g.tenant_id = t.id")
 	pageSB = newSelect()
 	pageSB.Select(
-		"t.*",
+		store.AliasedColumns[models.Tenant]("t"),
 		pageSB.BuilderAs(userCount, "_user_count"),
 		pageSB.BuilderAs(groupCount, "_group_count"),
 	).From(from)
@@ -385,11 +385,12 @@ func (r *TenantRegistry) GetAdmin(ctx context.Context, tenantID string) (*regist
 	)
 	err := store.DoAsAdmin(ctx, r.dbx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT t.*,
+			SELECT %s,
 				(SELECT COUNT(*) FROM %s AS u WHERE u.tenant_id = t.id) AS _user_count,
 				(SELECT COUNT(*) FROM %s AS g WHERE g.tenant_id = t.id) AS _group_count
 			FROM %s AS t
 			WHERE t.id = $1`,
+			store.AliasedColumns[models.Tenant]("t"),
 			usersTable, groupsTable, tenantsTable,
 		)
 		var row struct {

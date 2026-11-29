@@ -156,7 +156,7 @@ func TestPendingLoanRemindersSQL(t *testing.T) {
 			kind: registry.LoanReminderKindOverdue,
 			want: sqlCase{
 				name: "overdue",
-				sql: "SELECT * FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
+				sql: "SELECT " + store.Columns[models.CommodityLoan]() + " FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
 					"EXISTS (SELECT 1 FROM commodities tc WHERE tc.id = commodity_loans.commodity_id AND tc.deleted_at IS NULL) AND " +
 					"due_back_at < $1 AND reminder_sent_overdue = false ORDER BY due_back_at ASC, id ASC",
 				args: []any{"2026-05-10"},
@@ -166,7 +166,7 @@ func TestPendingLoanRemindersSQL(t *testing.T) {
 			kind: registry.LoanReminderKindDueSoon,
 			want: sqlCase{
 				name: "due soon",
-				sql: "SELECT * FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
+				sql: "SELECT " + store.Columns[models.CommodityLoan]() + " FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND " +
 					"EXISTS (SELECT 1 FROM commodities tc WHERE tc.id = commodity_loans.commodity_id AND tc.deleted_at IS NULL) AND " +
 					"due_back_at >= $1 AND due_back_at <= $2 AND reminder_sent_due_soon = false ORDER BY due_back_at ASC, id ASC",
 				args: []any{"2026-05-10", "2026-05-13"},
@@ -299,7 +299,7 @@ func TestAdminTenantListSQL(t *testing.T) {
 	pattern := "%widget%"
 	c.Check(count, qt.Equals, "SELECT COUNT(*) FROM tenants AS t WHERE (t.name ILIKE $1 OR t.slug ILIKE $2 OR t.domain ILIKE $3)")
 	c.Check(countArgs, qt.DeepEquals, []any{pattern, pattern, pattern})
-	c.Check(page, qt.Equals, "SELECT t.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.Tenant]("t")+", "+
 		"(SELECT COUNT(*) FROM users AS u WHERE u.tenant_id = t.id) AS _user_count, "+
 		"(SELECT COUNT(*) FROM location_groups AS g WHERE g.tenant_id = t.id) AS _group_count "+
 		"FROM tenants AS t WHERE (t.name ILIKE $1 OR t.slug ILIKE $2 OR t.domain ILIKE $3) "+
@@ -314,7 +314,7 @@ func TestAdminTenantListSQLDefaults(t *testing.T) {
 	_, pageSB := adminTenantListQueries(store.DefaultTableNames, registry.AdminTenantListOptions{SortField: "password"})
 	page, args := pageSB.Build()
 
-	c.Check(page, qt.Equals, "SELECT t.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.Tenant]("t")+", "+
 		"(SELECT COUNT(*) FROM users AS u WHERE u.tenant_id = t.id) AS _user_count, "+
 		"(SELECT COUNT(*) FROM location_groups AS g WHERE g.tenant_id = t.id) AS _group_count "+
 		"FROM tenants AS t ORDER BY t.name ASC, t.id ASC LIMIT $1 OFFSET $2")
@@ -336,7 +336,7 @@ func TestAdminUserListSQL(t *testing.T) {
 	const where = "WHERE u.tenant_id = $1 AND (u.email ILIKE $2 OR u.name ILIKE $3) AND u.is_active = $4"
 	c.Check(count, qt.Equals, "SELECT COUNT(*) FROM users AS u "+where)
 	c.Check(countArgs, qt.DeepEquals, []any{"tenant-1", "%ann%", "%ann%", true})
-	c.Check(page, qt.Equals, "SELECT u.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.User]("u")+", "+
 		"(SELECT COUNT(*) FROM group_memberships AS m WHERE m.member_user_id = u.id AND m.tenant_id = u.tenant_id) AS _group_membership_count "+
 		"FROM users AS u "+where+" ORDER BY u.name ASC, u.id ASC LIMIT $5 OFFSET $6")
 	c.Check(pageArgs, qt.DeepEquals, []any{"tenant-1", "%ann%", "%ann%", true, 50, 0})
@@ -369,7 +369,7 @@ func TestAdminGroupListSQL(t *testing.T) {
 	const where = "WHERE (g.name ILIKE $1 OR g.slug ILIKE $2) AND g.tenant_id = $3 AND g.status = $4"
 	c.Check(count, qt.Equals, "SELECT COUNT(*) FROM location_groups AS g "+where)
 	c.Check(countArgs, qt.DeepEquals, []any{"%garage%", "%garage%", "tenant-1", "active"})
-	c.Check(page, qt.Equals, "SELECT g.*, "+
+	c.Check(page, qt.Equals, "SELECT "+store.AliasedColumns[models.LocationGroup]("g")+", "+
 		"(SELECT COUNT(*) FROM group_memberships AS m WHERE m.group_id = g.id) AS _member_count, "+
 		"t.id AS _tenant_id, t.name AS _tenant_name, t.slug AS _tenant_slug "+
 		"FROM location_groups AS g LEFT JOIN tenants AS t ON t.id = g.tenant_id "+
@@ -426,7 +426,7 @@ func TestOrphanCandidatesSQL(t *testing.T) {
 	// A candidate has at least one link and no link that keeps it: one of a
 	// type outside the allowlist, one with an empty entity id, one younger than
 	// the cutoff, or one whose entity still exists.
-	head := "SELECT f.* FROM files f WHERE f.deleted_at IS NULL AND f.created_at < $1 AND f.updated_at < $2 AND "
+	head := "SELECT " + store.AliasedColumns[models.FileEntity]("f") + " FROM files f WHERE f.deleted_at IS NULL AND f.created_at < $1 AND f.updated_at < $2 AND "
 	links := func(cutoff string) string {
 		return "EXISTS (SELECT 1 FROM file_links l WHERE l.file_id = f.id) " +
 			"AND NOT EXISTS (SELECT 1 FROM file_links l WHERE l.file_id = f.id AND (" +

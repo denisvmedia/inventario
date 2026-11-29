@@ -74,7 +74,8 @@ func (r *PersonalDataExportRegistry) CreateUnlessRequestedSince(ctx context.Cont
 		}
 		var latest models.PersonalDataExport
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE user_id = $1 AND created_at > $2 ORDER BY created_at DESC, id LIMIT 1`,
+			`SELECT %s FROM %s WHERE user_id = $1 AND created_at > $2 ORDER BY created_at DESC, id LIMIT 1`,
+			store.Columns[models.PersonalDataExport](),
 			r.tableNames.PersonalDataExports(),
 		)
 		switch err := tx.GetContext(ctx, &latest, query, export.UserID, since); {
@@ -99,7 +100,7 @@ func (r *PersonalDataExportRegistry) Get(ctx context.Context, id string) (*model
 	if id == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
-	return r.getOne(ctx, fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, r.tableNames.PersonalDataExports()), id)
+	return r.getOne(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.PersonalDataExport](), r.tableNames.PersonalDataExports()), id)
 }
 
 func (r *PersonalDataExportRegistry) GetByUser(ctx context.Context, userID, id string) (*models.PersonalDataExport, error) {
@@ -109,7 +110,7 @@ func (r *PersonalDataExportRegistry) GetByUser(ctx context.Context, userID, id s
 	if id == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
-	return r.getOne(ctx, fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 AND user_id = $2`, r.tableNames.PersonalDataExports()), id, userID)
+	return r.getOne(ctx, fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 AND user_id = $2`, store.Columns[models.PersonalDataExport](), r.tableNames.PersonalDataExports()), id, userID)
 }
 
 func (r *PersonalDataExportRegistry) getOne(ctx context.Context, query string, args ...any) (*models.PersonalDataExport, error) {
@@ -134,14 +135,16 @@ func (r *PersonalDataExportRegistry) ListByUserID(ctx context.Context, userID st
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
 	}
 	return r.list(ctx, fmt.Sprintf(
-		`SELECT * FROM %s WHERE user_id = $1 ORDER BY created_at DESC, id`,
+		`SELECT %s FROM %s WHERE user_id = $1 ORDER BY created_at DESC, id`,
+		store.Columns[models.PersonalDataExport](),
 		r.tableNames.PersonalDataExports(),
 	), userID)
 }
 
 func (r *PersonalDataExportRegistry) ListPending(ctx context.Context) ([]*models.PersonalDataExport, error) {
 	return r.list(ctx, fmt.Sprintf(
-		`SELECT * FROM %s WHERE status = $1 ORDER BY created_at, id`,
+		`SELECT %s FROM %s WHERE status = $1 ORDER BY created_at, id`,
+		store.Columns[models.PersonalDataExport](),
 		r.tableNames.PersonalDataExports(),
 	), string(models.PersonalDataExportStatusPending))
 }
@@ -151,7 +154,8 @@ func (r *PersonalDataExportRegistry) ListExpired(ctx context.Context, now time.T
 		limit = 100
 	}
 	return r.list(ctx, fmt.Sprintf(
-		`SELECT * FROM %s WHERE expires_at <= $1 ORDER BY expires_at, id LIMIT $2`,
+		`SELECT %s FROM %s WHERE expires_at <= $1 ORDER BY expires_at, id LIMIT $2`,
+		store.Columns[models.PersonalDataExport](),
 		r.tableNames.PersonalDataExports(),
 	), now, limit)
 }
@@ -239,7 +243,7 @@ func (r *PersonalDataExportRegistry) Update(ctx context.Context, export models.P
 		query := fmt.Sprintf(`UPDATE %s SET
 			status = $1, blob_key = $2, size_bytes = $3, group_count = $4, item_count = $5,
 			file_count = $6, error_message = $7, completed_at = $8, expires_at = $9, started_at = $10
-			WHERE id = $11 RETURNING *`, r.tableNames.PersonalDataExports())
+			WHERE id = $11 RETURNING %s`, r.tableNames.PersonalDataExports(), store.Columns[models.PersonalDataExport]())
 		err := tx.GetContext(ctx, &stored, query,
 			string(export.Status), export.BlobKey, export.SizeBytes, export.GroupCount, export.ItemCount,
 			export.FileCount, export.ErrorMessage, export.CompletedAt, export.ExpiresAt, export.StartedAt, export.ID)

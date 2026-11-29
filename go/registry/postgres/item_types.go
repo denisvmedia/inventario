@@ -131,7 +131,7 @@ func (r *ItemTypeRegistry) List(ctx context.Context) ([]*models.ItemType, error)
 				return err
 			}
 		}
-		rows, err := tx.QueryxContext(ctx, fmt.Sprintf(`SELECT * FROM %s`, r.tableNames.ItemTypes()))
+		rows, err := tx.QueryxContext(ctx, fmt.Sprintf(`SELECT %s FROM %s`, store.Columns[models.ItemType](), r.tableNames.ItemTypes()))
 		if err != nil {
 			return errxtrace.Wrap("failed to list item types", err)
 		}
@@ -297,7 +297,7 @@ func (r *ItemTypeRegistry) DeleteReassigning(ctx context.Context, id, reassignTo
 func lockItemTypeForDelete(ctx context.Context, tx *sqlx.Tx, tables store.TableNames, id string) (*models.ItemType, error) {
 	types := tables.ItemTypes()
 	var src models.ItemType
-	if err := scanOne(ctx, tx, &src, fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, types), id); err != nil {
+	if err := scanOne(ctx, tx, &src, fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.ItemType](), types), id); err != nil {
 		return nil, errxtrace.Wrap("failed to get item type", err, errx.Attrs("item_type_id", id))
 	}
 	if err := lockGroupItemTypes(ctx, tx, src.GroupID); err != nil {
@@ -308,7 +308,7 @@ func lockItemTypeForDelete(ctx context.Context, tx *sqlx.Tx, tables store.TableN
 	if err := lockDraftsOfTypeInTx(ctx, tx, tables.CommodityDrafts(), src.GroupID, src.Slug); err != nil {
 		return nil, err
 	}
-	if err := scanOne(ctx, tx, &src, fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, types), id); err != nil {
+	if err := scanOne(ctx, tx, &src, fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.ItemType](), types), id); err != nil {
 		return nil, errxtrace.Wrap("failed to lock item type", err, errx.Attrs("item_type_id", id))
 	}
 	var count int
@@ -331,7 +331,7 @@ func lockReassignTarget(
 		return nil, nil
 	}
 	var t models.ItemType
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 AND group_id = $2 FOR SHARE`, types)
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 AND group_id = $2 FOR SHARE`, store.Columns[models.ItemType](), types)
 	err := scanOne(ctx, tx, &t, query, reassignTo, src.GroupID)
 	if errors.Is(err, registry.ErrNotFound) || t.ID == src.ID {
 		return nil, errxtrace.Classify(registry.ErrInvalidInput, errx.Attrs("reassign_to", reassignTo))

@@ -133,7 +133,8 @@ func (r *CommodityReminderRegistry) ListByCommodity(ctx context.Context, commodi
 	var reminders []*models.CommodityReminder
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE commodity_id = $1 ORDER BY due_on ASC, title ASC`,
+			`SELECT %s FROM %s WHERE commodity_id = $1 ORDER BY due_on ASC, title ASC`,
+			store.Columns[models.CommodityReminder](),
 			r.tableNames.CommodityReminders())
 		rows, err := tx.QueryxContext(ctx, query, commodityID)
 		if err != nil {

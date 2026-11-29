@@ -332,7 +332,7 @@ func adminGroupListQueries(tables store.TableNames, opts registry.AdminGroupList
 		Where("m.group_id = g.id")
 	pageSB = newSelect()
 	pageSB.Select(
-		"g.*",
+		store.AliasedColumns[models.LocationGroup]("g"),
 		pageSB.BuilderAs(memberCount, "_member_count"),
 		"t.id AS _tenant_id", "t.name AS _tenant_name", "t.slug AS _tenant_slug",
 	).
@@ -397,12 +397,13 @@ func (r *LocationGroupRegistry) loadAdminGroupDetailTx(ctx context.Context, tx *
 	// is still returned; the tenant columns scan NULL and Tenant is nil.
 	// ErrNotFound stays reserved for a genuinely absent group row.
 	query := fmt.Sprintf(`
-		SELECT g.*,
+		SELECT %s,
 			(SELECT COUNT(*) FROM %s AS m WHERE m.group_id = g.id) AS _member_count,
 			t.id AS _tenant_id, t.name AS _tenant_name, t.slug AS _tenant_slug
 		FROM %s AS g
 		LEFT JOIN %s AS t ON t.id = g.tenant_id
 		WHERE g.id = $1`,
+		store.AliasedColumns[models.LocationGroup]("g"),
 		membershipsTable, groupsTable, tenantsTable,
 	)
 	var row struct {
@@ -609,7 +610,7 @@ func (r *LocationGroupRegistry) SetCurrencyMigrationID(ctx context.Context, grou
 }
 
 // updateActiveGroup runs `UPDATE ... SET <set> WHERE id = ? AND status =
-// 'active' RETURNING *` as one statement and returns the stored group. set
+// 'active' RETURNING <columns>` as one statement and returns the stored group. set
 // refers to args as $1..$n. A write that queues behind another one on the
 // row re-checks the status against the row that one left, so it cannot bring
 // back a group whose deletion committed meanwhile. When no active row
@@ -623,7 +624,7 @@ func (r *LocationGroupRegistry) updateActiveGroup(ctx context.Context, groupID, 
 	)
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		n := len(args)
-		update := fmt.Sprintf(`UPDATE %s SET %s WHERE id = $%d AND status = $%d RETURNING *`, groupsTable, set, n+1, n+2)
+		update := fmt.Sprintf(`UPDATE %s SET %s WHERE id = $%d AND status = $%d RETURNING %s`, groupsTable, set, n+1, n+2, store.Columns[models.LocationGroup]())
 		err := tx.GetContext(ctx, &group, update, slices.Concat(args, []any{groupID, string(models.LocationGroupStatusActive)})...)
 		if err == nil {
 			applied = true
@@ -632,7 +633,7 @@ func (r *LocationGroupRegistry) updateActiveGroup(ctx context.Context, groupID, 
 		if !errors.Is(err, sql.ErrNoRows) {
 			return errxtrace.Wrap("failed to "+what, err)
 		}
-		err = tx.GetContext(ctx, &group, fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, groupsTable), groupID)
+		err = tx.GetContext(ctx, &group, fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.LocationGroup](), groupsTable), groupID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "LocationGroup", "entity_id", groupID))
 		}

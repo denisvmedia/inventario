@@ -145,7 +145,7 @@ func (r *UserMFASecretRegistry) GetByUser(ctx context.Context, tenantID, userID 
 	var row models.UserMFASecret
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE tenant_id = $1 AND user_id = $2`, r.tableNames.UserMFASecrets())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE tenant_id = $1 AND user_id = $2`, store.Columns[models.UserMFASecret](), r.tableNames.UserMFASecrets())
 		if err := tx.GetContext(ctx, &row, query, tenantID, userID); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "UserMFASecret"))
@@ -190,7 +190,8 @@ func (r *UserMFASecretRegistry) ConsumeBackupCodeAtomic(
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		var row models.UserMFASecret
 		selQuery := fmt.Sprintf(
-			`SELECT * FROM %s WHERE tenant_id = $1 AND user_id = $2 FOR UPDATE`,
+			`SELECT %s FROM %s WHERE tenant_id = $1 AND user_id = $2 FOR UPDATE`,
+			store.Columns[models.UserMFASecret](),
 			r.tableNames.UserMFASecrets(),
 		)
 		if err := tx.GetContext(ctx, &row, selQuery, tenantID, userID); err != nil {

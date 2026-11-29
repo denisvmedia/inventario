@@ -226,7 +226,7 @@ func (r *CommodityRegistry) GetByName(ctx context.Context, name string) (*models
 	reg := r.newSQLRegistry()
 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf("SELECT * FROM %s WHERE name = $1 AND %s LIMIT 1", r.tableNames.Commodities(), liveRow)
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE name = $1 AND %s LIMIT 1", store.Columns[models.Commodity](), r.tableNames.Commodities(), liveRow)
 		if err := scanOne(ctx, tx, &commodity, query, name); err != nil {
 			return err
 		}
@@ -247,7 +247,7 @@ func (r *CommodityRegistry) List(ctx context.Context) ([]*models.Commodity, erro
 	// Query the database for all commodities ordered by purchase date descending (most recent first).
 	// NULL purchase dates are sorted last.
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf("SELECT * FROM %s WHERE %s ORDER BY purchase_date DESC NULLS LAST", r.tableNames.Commodities(), liveRow)
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY purchase_date DESC NULLS LAST", store.Columns[models.Commodity](), r.tableNames.Commodities(), liveRow)
 		rows, err := tx.QueryxContext(ctx, query)
 		if err != nil {
 			return errxtrace.Wrap("failed to list commodities", err)
@@ -289,7 +289,8 @@ func (r *CommodityRegistry) GetMany(ctx context.Context, ids []string) ([]*model
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE id = ANY($1) AND %s`,
+			`SELECT %s FROM %s WHERE id = ANY($1) AND %s`,
+			store.Columns[models.Commodity](),
 			r.tableNames.Commodities(), liveRow,
 		)
 		rows, qerr := tx.QueryxContext(ctx, query, ids)
@@ -352,7 +353,8 @@ func (r *CommodityRegistry) ListByGroup(ctx context.Context, tenantID, groupID s
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE tenant_id = $1 AND group_id = $2 ORDER BY id ASC`,
+			`SELECT %s FROM %s WHERE tenant_id = $1 AND group_id = $2 ORDER BY id ASC`,
+			store.Columns[models.Commodity](),
 			r.tableNames.Commodities(),
 		)
 		rows, qerr := tx.QueryxContext(ctx, query, tenantID, groupID)
@@ -407,7 +409,7 @@ func (r *CommodityRegistry) ListPaginated(ctx context.Context, offset, limit int
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		dataSB := newSelect().
-			Select("*", totalCountColumn).
+			Select(store.Columns[models.Commodity](), totalCountColumn).
 			From(string(r.tableNames.Commodities()))
 		addWhere(dataSB, where)
 		applyCommodityOrder(dataSB, opts, r.whereTables())
@@ -1099,7 +1101,7 @@ func (r *CommodityRegistry) get(ctx context.Context, id string) (*models.Commodi
 	reg := r.newSQLRegistry()
 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf("SELECT * FROM %s WHERE id = $1 AND %s LIMIT 1", r.tableNames.Commodities(), liveRow)
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE id = $1 AND %s LIMIT 1", store.Columns[models.Commodity](), r.tableNames.Commodities(), liveRow)
 		if err := scanOne(ctx, tx, &commodity, query, id); err != nil {
 			return err
 		}
@@ -1172,7 +1174,7 @@ func (r *CommodityRegistry) GetTrashed(ctx context.Context, id string) (*models.
 	var commodity models.Commodity
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf("SELECT * FROM %s WHERE id = $1 AND %s LIMIT 1", r.tableNames.Commodities(), trashedRow)
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE id = $1 AND %s LIMIT 1", store.Columns[models.Commodity](), r.tableNames.Commodities(), trashedRow)
 		if err := scanOne(ctx, tx, &commodity, query, id); err != nil {
 			return err
 		}
@@ -1191,7 +1193,7 @@ func (r *CommodityRegistry) ListTrashed(ctx context.Context, offset, limit int) 
 	var total int
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		dataSB := newSelect().Select("*", totalCountColumn).From(string(r.tableNames.Commodities()))
+		dataSB := newSelect().Select(store.Columns[models.Commodity](), totalCountColumn).From(string(r.tableNames.Commodities()))
 		dataSB.Where(trashedRow).OrderByDesc("deleted_at").OrderByDesc("id")
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
 		rows, err := scanAll[commodityPage](ctx, tx, dataQuery, dataArgs...)
@@ -1230,7 +1232,8 @@ func (r *CommodityRegistry) ListTrashedBefore(ctx context.Context, cutoff time.T
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE %s AND deleted_at < $1 ORDER BY deleted_at ASC, id ASC LIMIT $2`,
+			`SELECT %s FROM %s WHERE %s AND deleted_at < $1 ORDER BY deleted_at ASC, id ASC LIMIT $2`,
+			store.Columns[models.Commodity](),
 			r.tableNames.Commodities(), trashedRow)
 		var err error
 		commodities, err = scanAll[models.Commodity](ctx, tx, query, cutoff.UTC(), limit)
@@ -1253,8 +1256,8 @@ func (r *CommodityRegistry) Trash(ctx context.Context, id, deletedBy string, at 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
 			`UPDATE %s SET deleted_at = $2, deleted_by = $3, deleted_from_area_id = area_id
-			 WHERE id = $1 AND %s RETURNING *`,
-			r.tableNames.Commodities(), liveRow)
+			 WHERE id = $1 AND %s RETURNING %s`,
+			r.tableNames.Commodities(), liveRow, store.Columns[models.Commodity]())
 		if err := scanOne(ctx, tx, &commodity, query, id, at.UTC(), deletedBy); err != nil {
 			return err
 		}
@@ -1276,7 +1279,7 @@ func (r *CommodityRegistry) SetDraft(ctx context.Context, id string, draft bool,
 		if err := lockLiveRow(ctx, tx, table, "commodity", id); err != nil {
 			return err
 		}
-		if err := scanOne(ctx, tx, &locked, fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, table), id); err != nil {
+		if err := scanOne(ctx, tx, &locked, fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.Commodity](), table), id); err != nil {
 			return err
 		}
 		if err := loadCustomFieldValuesInTx(ctx, tx, r.tableNames, &locked); err != nil {
@@ -1317,8 +1320,8 @@ func (r *CommodityRegistry) Restore(ctx context.Context, id string) (*models.Com
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
 			`UPDATE %s SET deleted_at = NULL, deleted_by = NULL, deleted_from_area_id = NULL
-			 WHERE id = $1 AND %s RETURNING *`,
-			r.tableNames.Commodities(), trashedRow)
+			 WHERE id = $1 AND %s RETURNING %s`,
+			r.tableNames.Commodities(), trashedRow, store.Columns[models.Commodity]())
 		if err := scanOne(ctx, tx, &commodity, query, id); err != nil {
 			return err
 		}

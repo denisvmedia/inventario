@@ -226,7 +226,8 @@ func (r *SavedViewRegistry) List(ctx context.Context) ([]*models.SavedView, erro
 	cond, args := r.visibility(1)
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE %s ORDER BY sort_order ASC, lower(name) ASC, id ASC`,
+			`SELECT %s FROM %s WHERE %s ORDER BY sort_order ASC, lower(name) ASC, id ASC`,
+			store.Columns[models.SavedView](),
 			r.tableNames.SavedViews(), cond)
 		return tx.SelectContext(ctx, &views, query, args...)
 	})
@@ -282,7 +283,7 @@ func (r *SavedViewRegistry) UpdateFunc(
 			return err
 		}
 		var existing models.SavedView
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 AND %s FOR UPDATE`, r.tableNames.SavedViews(), cond)
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 AND %s FOR UPDATE`, store.Columns[models.SavedView](), r.tableNames.SavedViews(), cond)
 		if err := tx.GetContext(ctx, &existing, query, append([]any{id}, args...)...); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return registry.ErrNotFound
@@ -347,8 +348,8 @@ func (r *SavedViewRegistry) upsertPlacement(
 		   show_in_sidebar = COALESCE($6, %[1]s.show_in_sidebar),
 		   show_on_dashboard = COALESCE($7, %[1]s.show_on_dashboard),
 		   updated_at = $8
-		 RETURNING *`,
-		r.tableNames.SavedViewPlacements())
+		 RETURNING %[2]s`,
+		r.tableNames.SavedViewPlacements(), store.Columns[models.SavedViewPlacement]())
 	err := tx.QueryRowxContext(ctx, query,
 		uuid.New().String(), r.tenantID, r.groupID, viewID, r.createdByUserID,
 		patch.ShowInSidebar, patch.ShowOnDashboard, now,
@@ -366,8 +367,9 @@ func (r *SavedViewRegistry) Placements(ctx context.Context) (map[string]models.S
 	var rows []models.SavedViewPlacement
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT p.* FROM %s p JOIN %s v ON v.id = p.saved_view_id
+			`SELECT %s FROM %s p JOIN %s v ON v.id = p.saved_view_id
 			 WHERE p.user_id = $1 AND (v.shared OR v.created_by_user_id = $1)`,
+			store.AliasedColumns[models.SavedViewPlacement]("p"),
 			r.tableNames.SavedViewPlacements(), r.tableNames.SavedViews())
 		return tx.SelectContext(ctx, &rows, query, r.createdByUserID)
 	})

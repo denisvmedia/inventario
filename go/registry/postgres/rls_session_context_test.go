@@ -64,6 +64,7 @@ func newSessionContextDB(c *qt.C, dsn string, tracer pgx.QueryTracer) *sqlx.DB {
 	c.Assert(err, qt.IsNil)
 	config.MaxConns = 1
 	config.ConnConfig.Tracer = tracer
+	guardPool(config)
 
 	pool, err := pgxpool.NewWithConfig(c.Context(), config)
 	c.Assert(err, qt.IsNil)

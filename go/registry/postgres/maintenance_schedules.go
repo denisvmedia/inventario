@@ -95,7 +95,7 @@ func (r *MaintenanceScheduleRegistry) List(ctx context.Context) ([]*models.Maint
 	var out []*models.MaintenanceSchedule
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		table := string(r.tableNames.MaintenanceSchedules())
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE %s`, table,
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE %s`, store.Columns[models.MaintenanceSchedule](), table,
 			liveCommodityOf(string(r.tableNames.Commodities()), table, "commodity_id"))
 		var err error
 		out, err = scanAll[models.MaintenanceSchedule](ctx, tx, query)
@@ -152,7 +152,8 @@ func (r *MaintenanceScheduleRegistry) ListByCommodity(ctx context.Context, commo
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE commodity_id = $1 ORDER BY next_due_at ASC, title ASC`,
+			`SELECT %s FROM %s WHERE commodity_id = $1 ORDER BY next_due_at ASC, title ASC`,
+			store.Columns[models.MaintenanceSchedule](),
 			r.tableNames.MaintenanceSchedules())
 		rows, err := tx.QueryxContext(ctx, query, commodityID)
 		if err != nil {
@@ -191,7 +192,7 @@ func (r *MaintenanceScheduleRegistry) ListPaginated(ctx context.Context, offset,
 			return errxtrace.Wrap("failed to count maintenance schedules", err)
 		}
 
-		dataSB := newSelect().Select("*").From(table)
+		dataSB := newSelect().Select(store.Columns[models.MaintenanceSchedule]()).From(table)
 		addWhere(dataSB, where).Where(live).OrderByAsc("next_due_at").OrderByAsc("title")
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
 		rows, err := tx.QueryxContext(ctx, dataQuery, dataArgs...)

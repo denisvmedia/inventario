@@ -51,7 +51,8 @@ func NewWorkerControlRegistryWithTableNames(dbx *sqlx.DB, tableNames store.Table
 // "no row" as not-paused.
 func (r *WorkerControlRegistry) List(ctx context.Context) ([]*models.WorkerControl, error) {
 	query := fmt.Sprintf(
-		`SELECT * FROM %s ORDER BY worker_type`,
+		`SELECT %s FROM %s ORDER BY worker_type`,
+		store.Columns[models.WorkerControl](),
 		r.tableNames.WorkerControl(),
 	)
 	rows, err := r.dbx.QueryxContext(ctx, query)
@@ -111,10 +112,11 @@ func (r *WorkerControlRegistry) Pause(ctx context.Context, workerType, pausedBy,
 		   reason = excluded.reason,
 		   paused_at = CASE WHEN %s.paused THEN %s.paused_at ELSE now() END,
 		   updated_at = now()
-		 RETURNING *`,
+		 RETURNING %s`,
 		r.tableNames.WorkerControl(),
 		r.tableNames.WorkerControl(),
 		r.tableNames.WorkerControl(),
+		store.Columns[models.WorkerControl](),
 	)
 
 	var wc models.WorkerControl
@@ -146,8 +148,9 @@ func (r *WorkerControlRegistry) Resume(ctx context.Context, workerType string) (
 		   reason = NULL,
 		   updated_at = now()
 		 WHERE worker_type = $1
-		 RETURNING *`,
+		 RETURNING %s`,
 		r.tableNames.WorkerControl(),
+		store.Columns[models.WorkerControl](),
 	)
 
 	var wc models.WorkerControl

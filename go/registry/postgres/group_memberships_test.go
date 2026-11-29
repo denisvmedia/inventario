@@ -182,7 +182,7 @@ func TestGroupMembershipRegistry_DeleteWithMemberInvariants(t *testing.T) {
 
 // #1652: postgres-side coverage for the new invariant-checked role
 // update. Catches regressions in the hand-written `UPDATE ...
-// RETURNING *` scan, the advisory-lock key (must match
+// RETURNING` scan, the advisory-lock key (must match
 // DeleteWithMemberInvariants), and the sentinel propagation.
 func TestGroupMembershipRegistry_UpdateRoleWithMemberInvariants(t *testing.T) {
 	registrySet, cleanup := setupTestRegistrySet(t)

@@ -121,7 +121,7 @@ func (r *CustomFieldRegistry) getBy(ctx context.Context, column, value string) (
 		if err := readOneSnapshot(ctx, tx); err != nil {
 			return err
 		}
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE %s = $1 LIMIT 1`, r.tableNames.CustomFieldDefinitions(), column)
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE %s = $1 LIMIT 1`, store.Columns[models.CustomFieldDefinition](), r.tableNames.CustomFieldDefinitions(), column)
 		if err := scanOne(ctx, tx, &d, query, value); err != nil {
 			return err
 		}
@@ -142,7 +142,7 @@ func (r *CustomFieldRegistry) List(ctx context.Context) ([]*models.CustomFieldDe
 			return err
 		}
 		var err error
-		query := fmt.Sprintf(`SELECT * FROM %s ORDER BY name_key, id`, r.tableNames.CustomFieldDefinitions())
+		query := fmt.Sprintf(`SELECT %s FROM %s ORDER BY name_key, id`, store.Columns[models.CustomFieldDefinition](), r.tableNames.CustomFieldDefinitions())
 		if defs, err = scanAll[models.CustomFieldDefinition](ctx, tx, query); err != nil {
 			return errxtrace.Wrap("failed to list custom fields", err)
 		}
@@ -212,7 +212,7 @@ func (r *CustomFieldRegistry) Update(ctx context.Context, def models.CustomField
 	var updated models.CustomFieldDefinition
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		var stored models.CustomFieldDefinition
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.CustomFieldDefinitions())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.CustomFieldDefinition](), r.tableNames.CustomFieldDefinitions())
 		if err := scanOne(ctx, tx, &stored, query, def.ID); err != nil {
 			return errxtrace.Wrap("failed to lock custom field", err, errx.Attrs("custom_field_id", def.ID))
 		}
@@ -267,7 +267,7 @@ func (r *CustomFieldRegistry) AddTemplates(ctx context.Context, id string, itemT
 	added := 0
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		var stored models.CustomFieldDefinition
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.CustomFieldDefinitions())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.CustomFieldDefinition](), r.tableNames.CustomFieldDefinitions())
 		if err := scanOne(ctx, tx, &stored, query, id); err != nil {
 			return errxtrace.Wrap("failed to lock custom field", err, errx.Attrs("custom_field_id", id))
 		}
@@ -353,7 +353,7 @@ func (r *CustomFieldRegistry) deleteField(ctx context.Context, id string, expect
 	used := 0
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		var stored models.CustomFieldDefinition
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, r.tableNames.CustomFieldDefinitions())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.CustomFieldDefinition](), r.tableNames.CustomFieldDefinitions())
 		if err := scanOne(ctx, tx, &stored, query, id); err != nil {
 			return errxtrace.Wrap("failed to get custom field", err, errx.Attrs("custom_field_id", id))
 		}
@@ -361,7 +361,7 @@ func (r *CustomFieldRegistry) deleteField(ctx context.Context, id string, expect
 		if err := lockDraftsWithFieldInTx(ctx, tx, drafts, stored.GroupID, id); err != nil {
 			return err
 		}
-		query = fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.CustomFieldDefinitions())
+		query = fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR UPDATE`, store.Columns[models.CustomFieldDefinition](), r.tableNames.CustomFieldDefinitions())
 		if err := scanOne(ctx, tx, &stored, query, id); err != nil {
 			return errxtrace.Wrap("failed to lock custom field", err, errx.Attrs("custom_field_id", id))
 		}
@@ -537,7 +537,7 @@ func (r *CustomFieldRegistry) loadTemplatesInTx(ctx context.Context, tx *sqlx.Tx
 		ids = append(ids, d.ID)
 		d.Templates = []models.CustomFieldTemplate{}
 	}
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE field_id = ANY($1) ORDER BY field_id, item_type_id`, r.tableNames.ItemTypeCustomFields())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE field_id = ANY($1) ORDER BY field_id, item_type_id`, store.Columns[models.ItemTypeCustomField](), r.tableNames.ItemTypeCustomFields())
 	rows, err := scanAll[models.ItemTypeCustomField](ctx, tx, query, ids)
 	if err != nil {
 		return errxtrace.Wrap("failed to read custom field templates", err)

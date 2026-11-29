@@ -96,7 +96,7 @@ func (r *CommodityLoanRegistry) List(ctx context.Context) ([]*models.CommodityLo
 	var out []*models.CommodityLoan
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		table := string(r.tableNames.CommodityLoans())
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE %s`, table,
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE %s`, store.Columns[models.CommodityLoan](), table,
 			liveCommodityOf(string(r.tableNames.Commodities()), table, "commodity_id"))
 		var err error
 		out, err = scanAll[models.CommodityLoan](ctx, tx, query)
@@ -153,7 +153,8 @@ func (r *CommodityLoanRegistry) ListByCommodity(ctx context.Context, commodityID
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE commodity_id = $1 ORDER BY lent_at DESC, created_at DESC`,
+			`SELECT %s FROM %s WHERE commodity_id = $1 ORDER BY lent_at DESC, created_at DESC`,
+			store.Columns[models.CommodityLoan](),
 			r.tableNames.CommodityLoans())
 		rows, err := tx.QueryxContext(ctx, query, commodityID)
 		if err != nil {
@@ -185,7 +186,8 @@ func (r *CommodityLoanRegistry) GetOpenForCommodity(ctx context.Context, commodi
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE commodity_id = $1 AND returned_at IS NULL ORDER BY lent_at DESC LIMIT 1`,
+			`SELECT %s FROM %s WHERE commodity_id = $1 AND returned_at IS NULL ORDER BY lent_at DESC LIMIT 1`,
+			store.Columns[models.CommodityLoan](),
 			r.tableNames.CommodityLoans())
 		err := tx.GetContext(ctx, &loan, query, commodityID)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -227,7 +229,7 @@ func (r *CommodityLoanRegistry) ListPaginated(ctx context.Context, offset, limit
 			return errxtrace.Wrap("failed to count commodity loans", err)
 		}
 
-		dataSB := newSelect().Select("*").From(table)
+		dataSB := newSelect().Select(store.Columns[models.CommodityLoan]()).From(table)
 		addWhere(dataSB, where).Where(live).OrderByDesc("lent_at").OrderByDesc("created_at")
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
 		rows, err := tx.QueryxContext(ctx, dataQuery, dataArgs...)
@@ -326,7 +328,7 @@ func (r *CommodityLoanRegistry) ListPendingReminders(ctx context.Context, kind r
 // nothing while the item is in Trash.
 func pendingLoanRemindersQuery(table, commoditiesTable string, kind registry.LoanReminderKind, now time.Time, dueSoonDays int) (string, []any, error) {
 	today := now.UTC().Format("2006-01-02")
-	sb := newSelect().Select("*").From(table)
+	sb := newSelect().Select(store.Columns[models.CommodityLoan]()).From(table)
 	sb.Where("returned_at IS NULL", "due_back_at IS NOT NULL", liveCommodityOf(commoditiesTable, table, "commodity_id"))
 	switch kind {
 	case registry.LoanReminderKindOverdue:

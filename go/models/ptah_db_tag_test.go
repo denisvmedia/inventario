@@ -22,11 +22,10 @@ var ptahFieldName = regexp.MustCompile(`^//\s*ptah:schema:field\s+.*?\bname="([^
 // annotation names a column other than the field's `db` tag.
 //
 // The annotation decides the column the migrations create; the tag decides the
-// column sqlx reads into the field. The PostgreSQL registries skip a column no
-// field maps, so that a binary keeps working against a schema with columns
-// added by a newer release. A field whose tag differs from its annotation would
-// therefore read as its zero value instead of failing, and this test is where
-// that mismatch fails.
+// column the PostgreSQL registries name in their SELECT, INSERT and UPDATE
+// statements. A field whose tag differs from its annotation names a column
+// that does not exist, so every statement that reads or writes the struct
+// fails. This test catches the mismatch without a database.
 func TestPtahFieldNameIsTheDBTag(t *testing.T) {
 	c := qt.New(t)
 

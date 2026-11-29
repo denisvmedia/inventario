@@ -670,7 +670,7 @@ func (r *GroupMembershipRegistry) UpdateRoleWithMemberInvariants(ctx context.Con
 			}
 		}
 
-		upd := fmt.Sprintf(`UPDATE %s SET role = $1 WHERE id = $2 RETURNING *`, r.tableNames.GroupMemberships())
+		upd := fmt.Sprintf(`UPDATE %s SET role = $1 WHERE id = $2 RETURNING %s`, r.tableNames.GroupMemberships(), store.Columns[models.GroupMembership]())
 		if scanErr := tx.QueryRowxContext(ctx, upd, string(newRole), membershipID).StructScan(&updated); scanErr != nil {
 			if errors.Is(scanErr, sql.ErrNoRows) {
 				return errxtrace.Classify(registry.ErrNotFound, errx.Attrs(

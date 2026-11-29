@@ -152,7 +152,7 @@ func (r *RefreshTokenRegistry) GetByTokenHash(ctx context.Context, tokenHash str
 	var token models.RefreshToken
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE token_hash = $1`, r.tableNames.RefreshTokens())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE token_hash = $1`, store.Columns[models.RefreshToken](), r.tableNames.RefreshTokens())
 		err := tx.GetContext(ctx, &token, query, tokenHash)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -202,8 +202,9 @@ func (r *RefreshTokenRegistry) ListActiveByUserID(ctx context.Context, userID st
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2 `+
+			`SELECT %s FROM %s WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2 `+
 				`ORDER BY last_used_at DESC NULLS LAST, created_at DESC`,
+			store.Columns[models.RefreshToken](),
 			r.tableNames.RefreshTokens(),
 		)
 		return tx.SelectContext(ctx, &tokens, query, userID, time.Now())

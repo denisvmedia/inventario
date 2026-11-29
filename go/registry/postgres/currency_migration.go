@@ -256,7 +256,8 @@ func (r *CurrencyMigrationRegistry) LatestForGroup(ctx context.Context, groupID 
 	var op models.CurrencyMigration
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE group_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+			`SELECT %s FROM %s WHERE group_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+			store.Columns[models.CurrencyMigration](),
 			r.tableNames.CurrencyMigrations(),
 		)
 		row := tx.QueryRowxContext(ctx, query, groupID)
@@ -282,9 +283,10 @@ func (r *CurrencyMigrationRegistry) InFlightForGroup(ctx context.Context, groupI
 	found := false
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s
+			`SELECT %s FROM %s
 			   WHERE group_id = $1 AND status IN ('pending', 'running')
 			   ORDER BY created_at DESC LIMIT 1`,
+			store.Columns[models.CurrencyMigration](),
 			r.tableNames.CurrencyMigrations(),
 		)
 		row := tx.QueryRowxContext(ctx, query, groupID)
@@ -424,7 +426,8 @@ func (r *CurrencyMigrationRegistry) ListAuditRows(ctx context.Context, migration
 	}
 	err := auditReg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE migration_id = $1 ORDER BY created_at ASC, id ASC`,
+			`SELECT %s FROM %s WHERE migration_id = $1 ORDER BY created_at ASC, id ASC`,
+			store.Columns[models.CurrencyMigrationAuditRow](),
 			r.tableNames.CurrencyMigrationAudit(),
 		)
 		results, err := tx.QueryxContext(ctx, query, migrationID)
@@ -523,7 +526,7 @@ func (r *CurrencyMigrationRegistry) ClaimNextPending(ctx context.Context) (*mode
 			return err
 		}
 
-		fetchQuery := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1`, r.tableNames.CurrencyMigrations())
+		fetchQuery := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1`, store.Columns[models.CurrencyMigration](), r.tableNames.CurrencyMigrations())
 		if err := tx.QueryRowxContext(ctx, fetchQuery, pickedID).StructScan(&op); err != nil {
 			return err
 		}
@@ -557,8 +560,9 @@ func (r *CurrencyMigrationRegistry) SweepStuckRunning(ctx context.Context, now t
 			        completed_at = $2,
 			        error_message = COALESCE(NULLIF(error_message, ''), 'worker crashed or stalled')
 			  WHERE status = 'running' AND started_at IS NOT NULL AND started_at < $1
-			  RETURNING *`,
+			  RETURNING %s`,
 			r.tableNames.CurrencyMigrations(),
+			store.Columns[models.CurrencyMigration](),
 		)
 		rows, err := tx.QueryxContext(ctx, updateQuery, cutoff, now.UTC())
 		if err != nil {

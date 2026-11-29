@@ -151,7 +151,7 @@ func applyCustomFieldValuesInTx(ctx context.Context, tx *sqlx.Tx, tables store.T
 // lockCustomFieldsInTx returns the fields of the group among ids, keyed by
 // ID, locked FOR SHARE.
 func lockCustomFieldsInTx(ctx context.Context, tx *sqlx.Tx, tables store.TableNames, groupID string, ids []string) (map[string]*models.CustomFieldDefinition, error) {
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE group_id = $1 AND id = ANY($2) ORDER BY id FOR SHARE`, tables.CustomFieldDefinitions())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND id = ANY($2) ORDER BY id FOR SHARE`, store.Columns[models.CustomFieldDefinition](), tables.CustomFieldDefinitions())
 	rows, err := scanAll[models.CustomFieldDefinition](ctx, tx, query, groupID, ids)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to lock custom fields", err)

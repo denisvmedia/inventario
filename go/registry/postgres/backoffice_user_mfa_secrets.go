@@ -60,7 +60,8 @@ func (r *BackofficeUserMFASecretRegistry) Get(ctx context.Context, backofficeUse
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE backoffice_user_id = $1`,
+			`SELECT %s FROM %s WHERE backoffice_user_id = $1`,
+			store.Columns[models.BackofficeUserMFASecret](),
 			r.tableNames.BackofficeUserMFASecrets(),
 		)
 		if err := tx.GetContext(ctx, &row, query, backofficeUserID); err != nil {
@@ -199,7 +200,8 @@ func (r *BackofficeUserMFASecretRegistry) ConsumeBackupCodeAtomic(
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		var row models.BackofficeUserMFASecret
 		selQuery := fmt.Sprintf(
-			`SELECT * FROM %s WHERE backoffice_user_id = $1 FOR UPDATE`,
+			`SELECT %s FROM %s WHERE backoffice_user_id = $1 FOR UPDATE`,
+			store.Columns[models.BackofficeUserMFASecret](),
 			r.tableNames.BackofficeUserMFASecrets(),
 		)
 		if err := tx.GetContext(ctx, &row, selQuery, backofficeUserID); err != nil {

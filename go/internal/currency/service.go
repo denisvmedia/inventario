@@ -403,7 +403,8 @@ func ValidateRate(rate decimal.Decimal) error {
 
 func (s *ConversionService) listGroupCommodities(ctx context.Context, tx *sqlx.Tx, tenantID, groupID string) ([]*models.Commodity, error) {
 	query := fmt.Sprintf(
-		`SELECT * FROM %s WHERE tenant_id = $1 AND group_id = $2 ORDER BY id ASC`,
+		`SELECT %s FROM %s WHERE tenant_id = $1 AND group_id = $2 ORDER BY id ASC`,
+		store.Columns[models.Commodity](),
 		s.tableNames.Commodities(),
 	)
 	rows, err := tx.QueryxContext(ctx, query, tenantID, groupID)

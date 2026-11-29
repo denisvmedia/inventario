@@ -190,7 +190,7 @@ func (r *IntakeDocumentRegistry) CreateOrGet(ctx context.Context, doc models.Int
 				payload_hash, file_id, session_id, draft_id, commodity_id, created_at, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 			ON CONFLICT (group_id, external_system, external_instance, external_document_id) DO NOTHING
-			RETURNING *`, r.tableNames.IntakeDocuments())
+			RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 		err := tx.QueryRowxContext(ctx, insert,
 			doc.ID, doc.UUID, doc.TenantID, doc.GroupID, doc.CreatedByUserID,
 			doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID, doc.SourceName, doc.SourceURL,
@@ -216,8 +216,9 @@ func (r *IntakeDocumentRegistry) CreateOrGet(ctx context.Context, doc models.Int
 // group only.
 func (r *IntakeDocumentRegistry) scanByExternalID(ctx context.Context, tx *sqlx.Tx, out *models.IntakeDocument, system, instance, documentID string) error {
 	query := fmt.Sprintf(`
-		SELECT * FROM %s
+		SELECT %s FROM %s
 		WHERE group_id = $1 AND external_system = $2 AND external_instance = $3 AND external_document_id = $4`,
+		store.Columns[models.IntakeDocument](),
 		r.tableNames.IntakeDocuments())
 	err := tx.QueryRowxContext(ctx, query, r.groupID, system, instance, documentID).StructScan(out)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -275,7 +276,7 @@ func (r *IntakeDocumentRegistry) RecordProgress(ctx context.Context, id string, 
 						OR (commodity_id IS NULL AND $4::text IS NOT NULL)
 					THEN $6 ELSE updated_at END
 			WHERE id = $7 AND group_id = $8
-			RETURNING *`, r.tableNames.IntakeDocuments())
+			RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 		err := tx.QueryRowxContext(ctx, query,
 			progress.FileID, progress.SessionID, progress.DraftID, progress.CommodityID, promotedItem, time.Now().UTC(), id, r.groupID,
 		).StructScan(&doc)
@@ -309,7 +310,8 @@ func (r *IntakeDocumentRegistry) listBy(ctx context.Context, column string, ids 
 		return docs, nil
 	}
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE group_id = $1 AND %s = ANY($2) ORDER BY created_at, id`,
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND %s = ANY($2) ORDER BY created_at, id`,
+			store.Columns[models.IntakeDocument](),
 			r.tableNames.IntakeDocuments(), column)
 		return selectInto(ctx, tx, &docs, query, r.groupID, ids)
 	})

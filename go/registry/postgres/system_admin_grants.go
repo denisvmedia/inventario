@@ -244,7 +244,8 @@ func (r *SystemAdminGrantRegistry) List(ctx context.Context) ([]*models.SystemAd
 	var grants []*models.SystemAdminGrant
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s ORDER BY granted_at ASC, user_id ASC`,
+			`SELECT %s FROM %s ORDER BY granted_at ASC, user_id ASC`,
+			store.Columns[models.SystemAdminGrant](),
 			r.tableNames.SystemAdminGrants(),
 		)
 		rows, err := tx.QueryxContext(ctx, query)

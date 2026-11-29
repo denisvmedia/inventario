@@ -226,6 +226,10 @@ func getOrCreatePool(dsn string) (*pgxpool.Pool, error) {
 	config.MaxConns = 10 // Increased from 2 to 10
 	config.MinConns = 2  // Increased from 1 to 2
 
+	// Every statement the suite runs on this pool is checked for a wildcard
+	// select list; see selectListGuard.
+	config.ConnConfig.Tracer = sharedSelectListGuard
+
 	pool, err := pgxpool.NewWithConfig(context.Background(), config)
 	if err != nil {
 		return nil, err
@@ -259,6 +263,7 @@ func skipIfNoPostgreSQL(t *testing.T) string {
 	t.Helper()
 
 	dsn := pgtest.DSN(t)
+	sharedSelectListGuard.watch(t)
 
 	u, err := url.Parse(dsn)
 	if err != nil {

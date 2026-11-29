@@ -20,7 +20,7 @@ where to start, not what to read in full.
 | Model and schema | `go/models/seller.go` | `//ptah:schema:table`, `field`, `index` and `rls:*` annotations are the source of the migrations. |
 | Registry interface | `go/registry/registry.go` | `type SellerRegistry interface`; factory interfaces and `FactorySet` in `go/registry/factories.go`. |
 | Memory registry | `go/registry/memory/sellers.go` | Wired into the factory set in `go/registry/memory/memory.go`. |
-| Postgres registry | `go/registry/postgres/sellers.go` | Wired in `go/registry/postgres/postgres.go`. |
+| Postgres registry | `go/registry/postgres/sellers.go` | Wired in `go/registry/postgres/postgres.go`. A hand-written query that reads rows into a struct names its columns with `store.Columns[T]()`, or `store.AliasedColumns[T]("x")` in a join (`store/columns.go`); `select_list_guard_test.go` refuses wildcard select lists and `Prepare*` calls. |
 | Shared registry contract | `go/registry/registrytest/sellers.go` | `RunSellerContract`, called by `go/registry/memory/sellers_test.go` and `go/registry/postgres/sellers_test.go`, so both backends pass the same cases. |
 | Service | `go/services/commodity_loan_service.go` | Struct built from `*registry.FactorySet`, methods take `ctx` first. |
 | Background worker | `go/services/trash_purge_worker.go` | Options pattern (`With...`), `Start`/`Stop` around a ticker loop, one `Sweep` per tick. |

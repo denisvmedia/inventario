@@ -106,7 +106,7 @@ func (r *APITokenRegistry) GetByTokenHash(ctx context.Context, tokenHash string)
 	var token models.APIToken
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE token_hash = $1`, r.tableNames.APITokens())
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE token_hash = $1`, store.Columns[models.APIToken](), r.tableNames.APITokens())
 		if err := tx.GetContext(ctx, &token, query, tokenHash); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "APIToken"))
@@ -130,7 +130,8 @@ func (r *APITokenRegistry) ListByUserID(ctx context.Context, userID string) ([]*
 	reg := r.newSQLRegistry()
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(
-			`SELECT * FROM %s WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC, id`,
+			`SELECT %s FROM %s WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC, id`,
+			store.Columns[models.APIToken](),
 			r.tableNames.APITokens(),
 		)
 		return tx.SelectContext(ctx, &tokens, query, userID)
@@ -175,8 +176,9 @@ func (r *APITokenRegistry) RevokeByID(ctx context.Context, userID, id string) (*
 		// COALESCE keeps the first revocation time on a repeated revoke, so
 		// the call is idempotent and still returns the stored row.
 		query := fmt.Sprintf(
-			`UPDATE %s SET revoked_at = COALESCE(revoked_at, $1) WHERE id = $2 AND user_id = $3 RETURNING *`,
+			`UPDATE %s SET revoked_at = COALESCE(revoked_at, $1) WHERE id = $2 AND user_id = $3 RETURNING %s`,
 			r.tableNames.APITokens(),
+			store.Columns[models.APIToken](),
 		)
 		if err := tx.GetContext(ctx, &token, query, time.Now(), id, userID); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {

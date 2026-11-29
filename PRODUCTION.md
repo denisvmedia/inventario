@@ -987,9 +987,9 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   An old pod keeps working when the migration adds a table, an index, or a
   column that is nullable or has a default: it ignores columns it does not know, and its
   inserts name their columns, so the database fills in the default. It fails when the
-  migration drops or renames a column or table it uses, changes a column's type, adds a
-  `NOT NULL` column without a default, or adds a constraint its writes break. Spread
-  those across releases. Any migration that adds or drops a column of a table also
+  migration drops or renames a table it uses or a column its models map, changes a
+  column's type, adds a `NOT NULL` column without a default, or adds a constraint its
+  writes break. Spread those across releases. Any migration that adds or drops a column of a table also
   changes what `SELECT *` returns. A pod of v0.4.0 or later survives that too: it
   keeps no statement prepared on its database connections, and PostgreSQL describes each
   statement against the current schema when it runs. One race remains: a statement that

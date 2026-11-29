@@ -29,7 +29,7 @@ func NewTxRegistry[T any](tx *sqlx.Tx, table TableName) *TxExecutor[T] {
 
 func (r *TxExecutor[T]) Scan(ctx context.Context) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
-		query := fmt.Sprintf("SELECT * FROM %s", r.table)
+		query := fmt.Sprintf("SELECT %s FROM %s", Columns[T](), r.table)
 
 		rows, err := r.tx.QueryxContext(ctx, query)
 		if err != nil {
@@ -57,7 +57,7 @@ func (r *TxExecutor[T]) Scan(ctx context.Context) iter.Seq2[T, error] {
 
 func (r *TxExecutor[T]) ScanByField(ctx context.Context, field FieldValue) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
-		query := fmt.Sprintf("SELECT * FROM %s WHERE %s = $1", r.table, field.Field)
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE %s = $1", Columns[T](), r.table, field.Field)
 
 		rows, err := r.tx.QueryxContext(ctx, query, field.Value)
 		if err != nil {
@@ -96,7 +96,7 @@ func (r *TxExecutor[T]) ScanByFieldIn(ctx context.Context, field string, values 
 			return
 		}
 
-		query, args, err := sqlx.In(fmt.Sprintf("SELECT * FROM %s WHERE %s IN (?)", r.table, field), values)
+		query, args, err := sqlx.In(fmt.Sprintf("SELECT %s FROM %s WHERE %s IN (?)", Columns[T](), r.table, field), values)
 		if err != nil {
 			var zero T
 			yield(zero, err)
@@ -238,7 +238,7 @@ func (r *TxExecutor[T]) UpdateByField(ctx context.Context, field FieldValue, ent
 }
 
 func (r *TxExecutor[T]) ScanOneByField(ctx context.Context, field FieldValue, entity *T) error {
-	query := fmt.Sprintf("SELECT * FROM %s WHERE %s = $1 LIMIT 1", r.table, field.Field)
+	query := fmt.Sprintf("SELECT %s FROM %s WHERE %s = $1 LIMIT 1", Columns[T](), r.table, field.Field)
 
 	rows, err := r.tx.QueryxContext(ctx, query, field.Value)
 	if err != nil {
@@ -277,7 +277,7 @@ func (r *TxExecutor[T]) ScanOneByFields(ctx context.Context, field []FieldValue,
 		return errxtrace.Wrap("ScanOneByFields needs at least one field", registry.ErrInvalidInput)
 	}
 
-	sb := sqlb.PostgreSQL.NewSelectBuilder().Select("*").From(string(r.table))
+	sb := sqlb.PostgreSQL.NewSelectBuilder().Select(Columns[T]()).From(string(r.table))
 	for _, f := range field {
 		sb.Where(sb.Equal(f.Field, f.Value))
 	}

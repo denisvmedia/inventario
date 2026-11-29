@@ -2,13 +2,13 @@ package postgres_test
 
 import (
 	"context"
-	"database/sql"
 	"sync"
 	"testing"
 	"time"
 
 	qt "github.com/frankban/quicktest"
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
 	"go.5x5.cz/inventario/models"
@@ -34,10 +34,16 @@ func TestWeeklyDigestSendRegistry_ClaimIsExclusive(t *testing.T) {
 	c.Assert(users, qt.Not(qt.HasLen), 0)
 	user := users[0]
 
-	db, err := sql.Open("pgx", dsn)
+	const racers = 8
+	config, err := pgxpool.ParseConfig(dsn)
 	c.Assert(err, qt.IsNil)
-	t.Cleanup(func() { _ = db.Close() })
-	reg := postgres.NewWeeklyDigestSendRegistry(sqlx.NewDb(db, "pgx"))
+	guardPool(config)
+	// One connection per racer, so the claims really run at once.
+	config.MaxConns = racers
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	c.Assert(err, qt.IsNil)
+	t.Cleanup(pool.Close)
+	reg := postgres.NewWeeklyDigestSendRegistry(sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx"))
 
 	week := time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)
 	claim := func() (bool, error) {
@@ -51,7 +57,6 @@ func TestWeeklyDigestSendRegistry_ClaimIsExclusive(t *testing.T) {
 	}
 
 	c.Run("only one of several concurrent claims wins", func(c *qt.C) {
-		const racers = 8
 		var (
 			wg  sync.WaitGroup
 			mu  sync.Mutex

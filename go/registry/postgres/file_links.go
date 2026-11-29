@@ -40,7 +40,7 @@ func (r *FileRegistry) loadLinks(ctx context.Context, tx *sqlx.Tx, files []*mode
 		byID[f.ID] = append(byID[f.ID], f)
 	}
 
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE file_id = ANY($1) ORDER BY created_at, id`, r.tableNames.FileLinks())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE file_id = ANY($1) ORDER BY created_at, id`, store.Columns[models.FileLink](), r.tableNames.FileLinks())
 	rows, err := tx.QueryxContext(ctx, query, ids)
 	if err != nil {
 		return errxtrace.Wrap("failed to load file links", err)
@@ -99,7 +99,7 @@ func (r *FileRegistry) insertLink(ctx context.Context, tx *sqlx.Tx, file *models
 		INSERT INTO %s (%s)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (file_id, entity_type, entity_id) DO NOTHING
-		RETURNING *`, r.tableNames.FileLinks(), fileLinkColumns)
+		RETURNING %s`, r.tableNames.FileLinks(), fileLinkColumns, store.Columns[models.FileLink]())
 
 	var stored models.FileLink
 	err := tx.QueryRowxContext(ctx, insert,
@@ -113,7 +113,7 @@ func (r *FileRegistry) insertLink(ctx context.Context, tx *sqlx.Tx, file *models
 		return nil, false, errxtrace.Wrap("failed to insert file link", err)
 	}
 
-	existing := fmt.Sprintf(`SELECT * FROM %s WHERE file_id = $1 AND entity_type = $2 AND entity_id = $3`, r.tableNames.FileLinks())
+	existing := fmt.Sprintf(`SELECT %s FROM %s WHERE file_id = $1 AND entity_type = $2 AND entity_id = $3`, store.Columns[models.FileLink](), r.tableNames.FileLinks())
 	if err := tx.QueryRowxContext(ctx, existing, file.ID, link.EntityType, link.EntityID).StructScan(&stored); err != nil {
 		return nil, false, errxtrace.Wrap("failed to read existing file link", err)
 	}
@@ -125,7 +125,7 @@ func (r *FileRegistry) insertLink(ctx context.Context, tx *sqlx.Tx, file *models
 // it is being written.
 func (r *FileRegistry) lockFileForShare(ctx context.Context, tx *sqlx.Tx, fileID string) (*models.FileEntity, error) {
 	var file models.FileEntity
-	query := fmt.Sprintf(`SELECT * FROM %s WHERE id = $1 FOR SHARE`, r.tableNames.Files())
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE id = $1 FOR SHARE`, store.Columns[models.FileEntity](), r.tableNames.Files())
 	if err := tx.QueryRowxContext(ctx, query, fileID).StructScan(&file); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "file", "entity_id", fileID))
@@ -182,7 +182,7 @@ func (r *FileRegistry) addLink(ctx context.Context, link models.FileLink, inStat
 func (r *FileRegistry) RemoveLink(ctx context.Context, fileID, linkID string) (*models.FileLink, error) {
 	var removed models.FileLink
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`DELETE FROM %s WHERE id = $1 AND file_id = $2 RETURNING *`, r.tableNames.FileLinks())
+		query := fmt.Sprintf(`DELETE FROM %s WHERE id = $1 AND file_id = $2 RETURNING %s`, r.tableNames.FileLinks(), store.Columns[models.FileLink]())
 		err := tx.QueryRowxContext(ctx, query, linkID, fileID).StructScan(&removed)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "file_link", "entity_id", linkID))
@@ -271,7 +271,7 @@ func (r *FileRegistry) ListByChecksum(ctx context.Context, sha256 string) ([]*mo
 	}
 	var files []*models.FileEntity
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT * FROM %s WHERE sha256 = $1 AND %s ORDER BY created_at DESC, id DESC`, r.tableNames.Files(), liveRow)
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE sha256 = $1 AND %s ORDER BY created_at DESC, id DESC`, store.Columns[models.FileEntity](), r.tableNames.Files(), liveRow)
 		var err error
 		files, err = r.queryFiles(ctx, tx, query, sha256)
 		return err
@@ -291,10 +291,10 @@ func (r *FileRegistry) ListPendingChecksum(ctx context.Context, afterID string, 
 	var files []*models.FileEntity
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE sha256 = '' AND original_path <> '' AND id > $1
 			ORDER BY id
-			LIMIT $2`, r.tableNames.Files())
+			LIMIT $2`, store.Columns[models.FileEntity](), r.tableNames.Files())
 		rows, err := tx.QueryxContext(ctx, query, afterID, limit)
 		if err != nil {
 			return err
@@ -337,10 +337,10 @@ func (r *FileRegistry) ListPendingThumbnailOrientation(ctx context.Context, afte
 	var files []*models.FileEntity
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
 		query := fmt.Sprintf(`
-			SELECT * FROM %s
+			SELECT %s FROM %s
 			WHERE NOT thumbnails_oriented AND mime_type = 'image/jpeg' AND original_path <> '' AND id > $1
 			ORDER BY id
-			LIMIT $2`, r.tableNames.Files())
+			LIMIT $2`, store.Columns[models.FileEntity](), r.tableNames.Files())
 		rows, err := tx.QueryxContext(ctx, query, afterID, limit)
 		if err != nil {
 			return err

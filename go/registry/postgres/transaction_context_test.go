@@ -29,6 +29,7 @@ func TestTransactionBegin_PoolExhausted_StopsWaitingWhenContextEnds(t *testing.T
 
 	config, err := pgxpool.ParseConfig(dsn)
 	c.Assert(err, qt.IsNil)
+	guardPool(config)
 	config.MaxConns = 1
 	config.MinConns = 0
 	pool, err := pgxpool.NewWithConfig(c.Context(), config)

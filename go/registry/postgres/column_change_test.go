@@ -2,14 +2,12 @@ package postgres_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
@@ -20,21 +18,17 @@ import (
 	"go.5x5.cz/inventario/registry/postgres"
 )
 
-// A migration that adds or drops a column changes what `SELECT *` and
-// `RETURNING *` return. During a rolling upgrade the pods of the previous
-// release keep their database connections, and with them whatever those
-// connections prepared before the migration (#3112). These tests run registry
-// calls through the pool NewPostgresRegistrySet builds, change the table from
+// A migration that adds or drops a column changes what a statement selecting
+// `*` or returning `*` returns. During a rolling upgrade the pods of the
+// previous release keep their database connections, and with them whatever
+// those connections prepared before the migration (#3112). The registries
+// name the columns they read (#3136), so such a migration does not change
+// their results. These tests run registry calls, change the table from
 // another connection, and run the same calls again. The pool has one
 // connection, so the second call runs where the first one ran.
 
 // columnChangeProbe is the column the tests add to a table and drop again.
 const columnChangeProbe = "column_change_probe"
-
-// sqlStateCachedPlanChanged is what PostgreSQL answers when a prepared
-// statement's result columns changed: "cached plan must not change result
-// type".
-const sqlStateCachedPlanChanged = "0A000"
 
 type columnChangeFixture struct {
 	ctx        context.Context
@@ -94,6 +88,7 @@ func cacheStatementFactorySet(c *qt.C, dsn string) *registry.FactorySet {
 	config, err := postgres.ParsePoolConfig(dsn)
 	c.Assert(err, qt.IsNil)
 	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheStatement
+	guardPool(config)
 	config.MaxConns = 1
 
 	pool, err := pgxpool.NewWithConfig(c.Context(), config)
@@ -178,16 +173,6 @@ func (fx columnChangeFixture) useWorkerControl(c *qt.C, reason string) {
 	c.Assert(controls[0].Reason, qt.DeepEquals, new(reason))
 }
 
-// sqlState returns the SQLSTATE of the PostgreSQL error in err's chain, or ""
-// when there is none.
-func sqlState(err error) string {
-	pgErr, ok := errors.AsType[*pgconn.PgError](err)
-	if !ok {
-		return ""
-	}
-	return pgErr.Code
-}
-
 // File reads, lists and uploads are the requests that failed on the old pods
 // when a migration dropped a column of files.
 func TestFileRegistry_ColumnChange_StatementsPreparedBeforeKeepWorking(t *testing.T) {
@@ -214,25 +199,32 @@ func TestWorkerControlRegistry_ColumnChange_StatementsPreparedBeforeKeepWorking(
 	fx.useWorkerControl(c, "after drop")
 }
 
-// In pgx's default mode, cache_statement, a statement prepared before the
-// change fails once on the connection, and pgx prepares it again for the next
-// call. This is the failure the tests above guard against.
-func TestFileRegistry_ColumnChange_CacheStatementModeFailsOnce(t *testing.T) {
+// In pgx's default mode, cache_statement, the connection keeps every
+// statement prepared, and PostgreSQL refuses the next execution of a prepared
+// statement whose result columns changed ("cached plan must not change result
+// type", SQLSTATE 0A000). The column the migration adds or drops is none the
+// registry's statements name, so their results stay the same and they keep
+// working in this mode too.
+func TestFileRegistry_ColumnChange_CacheStatementModeKeepsWorking(t *testing.T) {
 	c := qt.New(t)
 	fx := newColumnChangeFixture(t, cacheStatementFactorySet)
-	file := fx.createFile(c, "before")
-	_, err := fx.set.FileRegistry.Get(fx.ctx, file.ID)
-	c.Assert(err, qt.IsNil)
+	fx.useFiles(c, "before")
 
 	fx.addProbe(c, "files")
-	_, err = fx.set.FileRegistry.Get(fx.ctx, file.ID)
-	c.Assert(sqlState(err), qt.Equals, sqlStateCachedPlanChanged, qt.Commentf("error: %v", err))
-	_, err = fx.set.FileRegistry.Get(fx.ctx, file.ID)
-	c.Assert(err, qt.IsNil)
+	fx.useFiles(c, "after-add")
 
 	fx.dropProbe(c, "files")
-	_, err = fx.set.FileRegistry.Get(fx.ctx, file.ID)
-	c.Assert(sqlState(err), qt.Equals, sqlStateCachedPlanChanged, qt.Commentf("error: %v", err))
-	_, err = fx.set.FileRegistry.Get(fx.ctx, file.ID)
-	c.Assert(err, qt.IsNil)
+	fx.useFiles(c, "after-drop")
+}
+
+func TestWorkerControlRegistry_ColumnChange_CacheStatementModeKeepsWorking(t *testing.T) {
+	c := qt.New(t)
+	fx := newColumnChangeFixture(t, cacheStatementFactorySet)
+	fx.useWorkerControl(c, "before")
+
+	fx.addProbe(c, "worker_control")
+	fx.useWorkerControl(c, "after add")
+
+	fx.dropProbe(c, "worker_control")
+	fx.useWorkerControl(c, "after drop")
 }
