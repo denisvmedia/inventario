@@ -13,7 +13,6 @@ import (
 	"go.5x5.cz/inventario/cmd/internal/command"
 	"go.5x5.cz/inventario/cmd/inventario/run/bootstrap"
 	"go.5x5.cz/inventario/cmd/inventario/shared"
-	"go.5x5.cz/inventario/services"
 )
 
 type Command struct {
@@ -159,11 +158,10 @@ func (c *Command) run() error {
 	stopThumbnailOrientationBackfill := bootstrap.StartThumbnailOrientationBackfill(ctx, rs, c.cfg)
 	defer stopThumbnailOrientationBackfill()
 
-	// One-shot backfill of files.size_bytes for rows that pre-date #1388.
-	// Runs in a goroutine so a slow bucket walk can't delay readiness;
-	// errors are swallowed (logged at debug) so a partial blob outage
-	// can't block startup.
-	go services.BackfillFileSizes(ctx, rs.FactorySet, rs.Params.UploadLocation)
+	// Records the size of the files whose size is still 0, such as an export
+	// whose size probe failed.
+	stopFileSizeBackfill := bootstrap.StartFileSizeBackfill(ctx, rs, c.cfg)
+	defer stopFileSizeBackfill()
 
 	srv, errCh := bootstrap.StartAPIServer(c.cfg, rs, restoreWorker)
 	probeSrv, probeErrCh := bootstrap.StartProbes(c.cfg, rs)

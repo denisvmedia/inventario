@@ -209,6 +209,28 @@ func TestFileRegistry_Postgres_Links(t *testing.T) {
 		c.Assert(pgLinkKeys(updated), qt.DeepEquals, []string{"commodity/lamp/images"})
 	})
 
+	t.Run("set size writes only the size of a file that has none", func(t *testing.T) {
+		c := qt.New(t)
+		fx := newFileLinkPGFixture(t)
+		reg := fx.set.FileRegistry
+		svc := fx.factorySet.FileRegistryFactory.CreateServiceRegistry()
+
+		file := fx.file(c, "unsized", 0, pgCommodityLink("lamp", "images"))
+		edit := *file
+		edit.Title = "Renamed"
+		_, err := reg.Update(fx.ctx, edit)
+		c.Assert(err, qt.IsNil)
+
+		c.Assert(svc.SetSize(fx.ctx, file.ID, 42), qt.IsNil)
+		c.Assert(svc.SetSize(fx.ctx, file.ID, 7), qt.IsNil)
+
+		got, err := reg.Get(fx.ctx, file.ID)
+		c.Assert(err, qt.IsNil)
+		c.Assert(got.Title, qt.Equals, "Renamed")
+		c.Assert(got.SizeBytes, qt.Equals, int64(42))
+		c.Assert(pgLinkKeys(got), qt.DeepEquals, []string{"commodity/lamp/images"})
+	})
+
 	t.Run("the thumbnail orientation pass lists unmarked JPEG files and an edit keeps the mark", func(t *testing.T) {
 		c := qt.New(t)
 		fx := newFileLinkPGFixture(t)

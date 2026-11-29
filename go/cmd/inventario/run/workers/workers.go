@@ -176,6 +176,7 @@ func (c *Command) run() error {
 			bootstrap.StartRegisteredDateBackfill,
 			bootstrap.StartItemTypeBackfill,
 			bootstrap.StartFileChecksumBackfill,
+			bootstrap.StartFileSizeBackfill,
 		}},
 	}
 

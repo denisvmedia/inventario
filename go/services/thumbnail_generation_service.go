@@ -284,6 +284,19 @@ func (s *ThumbnailGenerationService) CleanupCompletedJobs(ctx context.Context, o
 	return nil
 }
 
+// ResetStaleProcessingJobs moves the jobs left in processing for longer than
+// olderThan back to pending and returns how many it moved.
+func (s *ThumbnailGenerationService) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error) {
+	jobRegistry := s.factorySet.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
+
+	reset, err := jobRegistry.ResetStaleProcessingJobs(ctx, olderThan)
+	if err != nil {
+		return 0, errxtrace.Wrap("failed to reset stale thumbnail jobs", err)
+	}
+
+	return reset, nil
+}
+
 // CleanupExpiredSlots removes expired concurrency slots
 func (s *ThumbnailGenerationService) CleanupExpiredSlots(ctx context.Context) error {
 	return s.concurrencyService.CleanupExpiredSlots(ctx)

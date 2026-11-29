@@ -696,6 +696,19 @@ func (r *FileRegistry) ListPendingSizeBackfill(ctx context.Context, limit int) (
 	return files, nil
 }
 
+// SetSize stores a file's size when it has none; see the interface doc.
+func (r *FileRegistry) SetSize(ctx context.Context, id string, sizeBytes int64) error {
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`UPDATE %s SET size_bytes = $1 WHERE id = $2 AND size_bytes = 0`, r.tableNames.Files())
+		_, err := tx.ExecContext(ctx, query, sizeBytes, id)
+		return err
+	})
+	if err != nil {
+		return errxtrace.Wrap("failed to set file size", err)
+	}
+	return nil
+}
+
 // ListOrphanCandidates returns up to limit file rows whose every link points
 // at an entity that no longer exists (#2237). Discovery half of the orphan-file
 // GC; see the interface doc in registry.FileRegistry for the full contract.

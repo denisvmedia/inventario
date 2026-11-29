@@ -87,6 +87,10 @@ func (s *stubFileRegistry) ListPendingSizeBackfill(context.Context, int) ([]*mod
 	panic("not implemented")
 }
 
+func (s *stubFileRegistry) SetSize(context.Context, string, int64) error {
+	panic("not implemented")
+}
+
 func (s *stubFileRegistry) ListOrphanCandidates(context.Context, time.Time, registry.OrphanCandidateCursor, int) ([]*models.FileEntity, error) {
 	panic("not implemented")
 }
