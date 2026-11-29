@@ -492,7 +492,10 @@ the 302 above sends a browser to. Every other tenant gets its links on
 the base domain. The link host comes from the tenant's `domain` column and
 `app.publicUrl` alone, never from the request, so a forged `Host` or
 `X-Forwarded-Host` cannot change it. With `app.publicUrl` empty no tenant domain
-is used either.
+is used either. Clear a tenant's `domain`
+(`inventario tenants update <slug> --domain=`) before its DNS moves or lapses:
+sign-in, password reset and invite links carry tokens, and they keep going to
+that name for as long as the column holds it.
 
 The `domain` column is matched against the request host exactly, so it must be a
 lowercase hostname with no scheme and no port — `inventory.acme.com`, not
