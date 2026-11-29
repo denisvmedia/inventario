@@ -186,7 +186,7 @@ dropdb inventario_drill
 | Situation | Action |
 | --- | --- |
 | Bad release, no schema change | Roll the image back. Do not restore. |
-| Bad release with a migration | Roll the image back first — if you followed expand-contract the old image runs against the new schema. A v0.2.x image does not: it cannot read a table that gained a column. Restore only if that fails. |
+| Bad release with a migration | Roll the image back to the previous release, if it is a release after v0.3.0, without a restore: its `migrate up` applies nothing over the newer schema, and expand-contract keeps the previous image working against it. That covers the previous release only, and not a release whose `### Operators` notes say going back needs the restore; a migration of the bad release that stopped partway is refused as dirty by every release. Those cases need the restore of the backup taken before the first upgrade you are reversing or, for the dirty one, a fix by hand. v0.3.0 and earlier refuse a database that records a migration they have no file for, so going back to one of them after a migration added since that release ran, in the bad release or any release between, needs the restore (`PRODUCTION.md`, Appendix D). A v0.2.x image cannot read a table that gained a column either way. |
 | Accidental deletion by a user | Restore a scratch copy, extract what was lost, put it back. Do **not** restore over production — you would undo everyone else's work since the backup. |
 | Database lost or corrupted | Full restore, below. |
 | Cluster lost | Velero restore of the namespace, then the database restore, then §4's verification. |

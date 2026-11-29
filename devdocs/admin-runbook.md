@@ -228,75 +228,34 @@ subject (`user_id`) and the operator (`impersonated_by`).
 
 ---
 
-## 6. Rolling deploy / rollback — system_admin_grants migration (#1784)
+## 6. Rolling deploy and rollback
 
-The platform-admin privilege moved from `users.is_system_admin` to the
-dedicated `system_admin_grants` table in #1784. The migration ships as
-three sequenced steps with strict ordering rules around the application
-binary.
+`system_admin_grants` is part of the initial schema
+(`1789480900_initial_schema`), so a deploy or a rollback of the admin
+features follows the procedure every release does:
 
-### Forward-apply order
-
-1. **Migration A** — schema-add: `CREATE TABLE system_admin_grants`
-   (timestamp `1779553130_add_system_admin_grants`). Pure DDL; no app
-   change required.
-2. **Migration B** — data backfill: copies every
-   `users.is_system_admin = true` row into `system_admin_grants` using
-   `INSERT ... ON CONFLICT (user_id) DO NOTHING` (timestamp
-   `1779553140_backfill_system_admin_grants`). Idempotent — safe to
-   re-run.
-3. **Application binary** — deploy the new (grants-reading) build.
-   `RequireSystemAdmin` and every admin handler now consult
-   `SystemAdminGrantRegistry.Exists` instead of the struct field.
-4. **Migration C** — schema-drop: removes `users.is_system_admin`
-   plus its partial index (timestamp
-   `1779553150_drop_users_is_system_admin`).
-
-**Critical ordering**: the new app binary MUST be in place BEFORE
-migration C runs. If C lands first, every old-binary instance still
-reads `user.IsSystemAdmin` as the zero-value `false` and 403s every
-admin user until the rolling deploy completes. A safe rollout pulls
-all old replicas before applying C.
-
-### Recovery from a partial migrator run
-
-- **Stops between A and B**: the grants table exists but is empty; the
-  old binary keeps working off `users.is_system_admin`. Re-run
-  `inventario db migrate up` — the backfill's `ON CONFLICT (user_id)
-  DO NOTHING` makes the second pass a no-op for rows that already
-  copied. Safe to retry indefinitely.
-- **Stops between B and C**: both columns and the grants table are
-  populated. Either roll forward (deploy the new binary, apply C) or
-  roll back via the down migrations in reverse — there is no
-  consistency drift here because the new binary writes to grants AND
-  the old binary reads `is_system_admin`. The two sources stay in
-  lock-step until C runs.
-
-### Rollback (production safety)
-
-Rollback order is the reverse of forward, with one binary constraint:
-
-1. Apply migration **C-down** — re-adds `users.is_system_admin` with
-   default `false` and re-creates the partial index. The column is
-   empty; admins read as false on EVERY request until B-down runs.
-2. Apply migration **B-down** — re-sets `users.is_system_admin = true`
-   for every user with a current `system_admin_grants` row. The
-   WHERE clause skips rows that already read true so `updated_at`
-   churn is bounded to the rows the rollback actually had to change.
-   The grants table itself is NOT dropped; its lifecycle belongs to
-   the schema-add migration (A-down).
-3. Only AFTER B-down completes is it safe to roll back the
-   application binary to a pre-#1784 build. The old binary's
-   `RequireSystemAdmin` reads `user.IsSystemAdmin`; rolling it back
-   between C-down and B-down would 403 every admin user.
-4. (Optional) Apply migration **A-down** to drop the grants table.
-   Only do this if you intend to abandon #1784 entirely — leaving the
-   table dormant costs nothing and makes a future re-forward
-   trivial.
-
-The data-backfill exception (per AGENTS.md) was granted for this
-migration set on issue #1784; the SQL was reviewed alongside the
-schema migrations.
+- **Rolling deploy.** Each release's migrations keep working with the
+  previous release's code (expand-contract, `PRODUCTION.md` Appendix C),
+  so old pods keep serving while the migration runs and the new pods roll
+  out. A change that drops or renames something the previous release uses
+  waits for a later release.
+- **Rollback.** Production never runs down migrations: `inventario db
+  migrate` has no `down` command, and a down migration that drops a column
+  drops the data in it. Roll the image back instead. From the first release
+  after v0.3.0 on, `inventario db migrate up` applies nothing to a database
+  the next release migrated, and the previous release starts on the newer
+  schema. That covers one release back, and not a release whose
+  `### Operators` notes say going back needs the restore. Going back two
+  releases or more, from such a release, or to v0.3.0 or earlier, once a
+  migration added after the release you go back to ran, needs the backup
+  taken before the first upgrade you are reversing restored first.
+  `PRODUCTION.md` Appendix D has the steps and shows how to tell whether a
+  migration ran.
+- **A migration that stopped partway.** The migrator records it as dirty
+  and refuses to retry it: `inventario db migrate up` exits with status 3.
+  Reconcile the schema and the revision row by hand against the migration
+  file (chart README, "When a migration fails"), then run `migrate up`
+  again.
 
 ---
 

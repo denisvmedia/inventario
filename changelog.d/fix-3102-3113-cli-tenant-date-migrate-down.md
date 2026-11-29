@@ -17,16 +17,18 @@
   returned an error that said the integration was not implemented. A
   subcommand that `inventario db migrate` does not have, `down` included, now
   fails instead of printing the help and exiting with status 0. To roll a
-  release back, follow Appendix D of `PRODUCTION.md`: in production, fix
-  forward or restore the backup taken before the upgrade; on a development
-  database, run the down migrations with the Ptah CLI
+  release back in production, fix forward or go back to the previous
+  release; Appendix D of `PRODUCTION.md` names the cases that need the
+  restore. On a development database, run the down migrations with the Ptah
+  CLI, as Appendix D shows
   ([#3113](https://github.com/denisvmedia/inventario/issues/3113)).
 - The rollback guidance in `QUICKSTART.md`, Appendix D of `PRODUCTION.md`
   and the Helm chart README said rolling the image back is safe or usually
-  enough. It is not once a migration of the bad release has run, fully or in
-  part: the previous release refuses a database that records a migration it
-  has no file for, so the compose `inventario-migrate` service, the Helm
-  setup Job of a re-pinned upgrade and the migrating init container all
-  fail. The guides now show how to tell from `schema_migrations` whether a
-  migration ran, and say to restore the backup taken before the upgrade only
-  then. An upgrade refused before any migration ran needs no restore.
+  enough. Going back to v0.3.0 or earlier is not, once a migration of the bad
+  release has run, fully or in part: those releases refuse a database that
+  records a migration they have no file for, so the compose
+  `inventario-migrate` service, the Helm setup Job of a re-pinned upgrade and
+  the migrating init container all fail. The guides now show how to tell
+  from `schema_migrations` whether a migration ran, and say to restore the
+  backup taken before the upgrade only then. An upgrade refused before any
+  migration ran needs no restore.

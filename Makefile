@@ -303,7 +303,7 @@ docker-test-clean:
 .PHONY: docker-test-migrate
 docker-test-migrate:
 	@echo "Running database migrations in Docker..."
-	docker-compose --profile test run --rm inventario-migrate
+	docker-compose --profile test run --rm inventario-test-migrate
 
 .PHONY: docker-test-go
 docker-test-go:
