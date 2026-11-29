@@ -391,8 +391,8 @@ var timestampedRows = []timestampedRow{
 			return env.Set.UserConcurrencySlotRegistry.Update(env.Ctx, s)
 		},
 	}.build(),
-	// operation_slots.created_at has no column default, so the schema guard
-	// does not ask for it; the registry writes it the same way.
+	// operation_slots.created_at has no column default but is NOT NULL, so
+	// it is stamped the same way.
 	rowCase[models.OperationSlot, *models.OperationSlot]{
 		table: "operation_slots",
 		times: func(s *models.OperationSlot) (*time.Time, *time.Time) { return &s.CreatedAt, nil },

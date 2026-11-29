@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -61,12 +62,20 @@ func (r *Registry[T, P]) Create(ctx context.Context, item T) (P, error) {
 
 // copyOut returns a copy of a stored item for a caller, so a change the
 // caller makes does not reach the store. A struct copy is enough for most
-// items, but a commodity's custom field values are a map of byte slices,
-// which a struct copy would share with the store.
+// items, but a struct copy would share with the store a commodity's custom
+// field values, a map of byte slices, and a file's blob metadata, tags and
+// links.
 func copyOut[T any](item *T) *T {
 	cp := *item
-	if c, ok := any(&cp).(*models.Commodity); ok {
+	switch c := any(&cp).(type) {
+	case *models.Commodity:
 		c.CustomFields = c.CustomFields.Clone()
+	case *models.FileEntity:
+		if c.File != nil {
+			c.File = new(*c.File)
+		}
+		c.Tags = slices.Clone(c.Tags)
+		c.Links = slices.Clone(c.Links)
 	}
 	return &cp
 }

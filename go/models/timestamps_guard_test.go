@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -19,16 +20,20 @@ import (
 
 // The postgres store's insert names every db-tagged column, so a column
 // default never fires for a row written through it. A created_at or
-// updated_at column that defaults to CURRENT_TIMESTAMP gets its value from
-// the model's StampCreated and StampUpdated methods (see
-// models.CreateStamper), which the store and the memory base registry call;
-// a model without them stores 0001-01-01 (#3120).
+// updated_at column that defaults to the current time, or that is NOT NULL
+// with no default, gets its value from the model's StampCreated and
+// StampUpdated methods (see models.CreateStamper), which the store and the
+// memory base registry call; a model without them stores 0001-01-01 (#3120).
 var stampedColumns = []string{"created_at", "updated_at"}
 
-// writerSetColumns are the other columns that default to CURRENT_TIMESTAMP,
+// nowDefault matches a column default that is the current time.
+var nowDefault = regexp.MustCompile(`(?i)^\s*(now|current_timestamp|localtimestamp|transaction_timestamp|statement_timestamp|clock_timestamp)\s*(\(\s*\d*\s*\))?\s*$`)
+
+// writerSetColumns are the other columns that default to the current time,
 // each with what sets it, since the default does not.
 var writerSetColumns = map[string]string{
 	"audit_logs.timestamp":             "AuditLogRegistry.Create",
+	"commodity_events.occurred_at":     "CommodityEventService, LoanReminderService and the currency migration processor",
 	"commodity_reminder_sends.sent_at": "CommodityReminderSendRegistry.CreateOnce",
 	"exports.created_date":             "ExportRegistry.Create",
 	"group_invites_audit.archived_at":  "NewGroupInviteAuditFromInvite",
@@ -54,7 +59,7 @@ func TestTimestampDefaultsAreSetInGo(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	files := parseModelFiles(c, ".")
 
-	stamped, others := timestampDefaults(*db)
+	stamped, others := timestampColumns(*db)
 	c.Assert(stamped, qt.Not(qt.HasLen), 0)
 
 	c.Check(missingStampers(stamped, files), qt.DeepEquals, []string(nil))
@@ -89,11 +94,33 @@ type Gadget struct {
 	UpdatedAt time.Time
 	//ptah:schema:field name="seen_at" type="TIMESTAMP" not_null="true" default_expr="CURRENT_TIMESTAMP"
 	SeenAt time.Time
+	//ptah:schema:field name="checked_at" type="TIMESTAMPTZ" not_null="true" default_expr="NOW()"
+	CheckedAt time.Time
 }
 
 func (g *Gadget) StampCreated(now time.Time) { g.CreatedAt = now }
 
 func (g Gadget) StampUpdated(now time.Time, stored *Widget) { g.UpdatedAt = now }
+
+//ptah:schema:table name="gizmos"
+type Gizmo struct {
+	//ptah:schema:field name="id" type="TEXT" primary="true"
+	ID string
+	//ptah:schema:field name="created_at" type="TIMESTAMP" not_null="true"
+	CreatedAt time.Time
+	//ptah:schema:field name="updated_at" type="TIMESTAMPTZ" not_null="true" default_expr="now()"
+	UpdatedAt time.Time
+}
+
+//ptah:schema:table name="gears"
+type Gear struct {
+	//ptah:schema:field name="id" type="TEXT" primary="true"
+	ID string
+	//ptah:schema:field name="created_at" type="TIMESTAMP"
+	CreatedAt *time.Time
+	//ptah:schema:field name="updated_at" type="TIMESTAMP" not_null="true" default_expr="'2020-01-01'"
+	UpdatedAt time.Time
+}
 `
 	annotations, err := builtin.Annotations()
 	c.Assert(err, qt.IsNil)
@@ -102,30 +129,48 @@ func (g Gadget) StampUpdated(now time.Time, stored *Widget) { g.UpdatedAt = now 
 	file, err := parser.ParseFile(token.NewFileSet(), "fixture.go", source, parser.SkipObjectResolution)
 	c.Assert(err, qt.IsNil)
 
-	stamped, others := timestampDefaults(db)
+	stamped, others := timestampColumns(db)
 
 	c.Check(missingStampers(stamped, []*ast.File{file}), qt.DeepEquals, []string{
 		"gadgets (Gadget): StampCreated does not set UpdatedAt",
 		"gadgets (Gadget): StampUpdated must be func (*Gadget) StampUpdated(time.Time, *Gadget)",
+		"gizmos (Gizmo): StampCreated must be func (*Gizmo) StampCreated(time.Time)",
+		"gizmos (Gizmo): StampUpdated must be func (*Gizmo) StampUpdated(time.Time, *Gizmo)",
 		"widgets (Widget): StampCreated must be func (*Widget) StampCreated(time.Time)",
 		"widgets (Widget): StampUpdated must be func (*Widget) StampUpdated(time.Time, *Widget)",
 	})
 	c.Check(unlistedDefaults(others, map[string]string{"gone.column": "nothing"}), qt.DeepEquals, []string{
-		"gadgets.seen_at defaults to CURRENT_TIMESTAMP, which never fires: set it where the row is written and list it in writerSetColumns",
+		"gadgets.checked_at defaults to the current time, which never fires: set it where the row is written and list it in writerSetColumns",
+		"gadgets.seen_at defaults to the current time, which never fires: set it where the row is written and list it in writerSetColumns",
 		"gone.column is listed in writerSetColumns but defaults to nothing",
 	})
 }
 
-// stampedTable is a table whose created_at or updated_at defaults to
-// CURRENT_TIMESTAMP, with the struct fields of those columns.
+func TestNowDefault(t *testing.T) {
+	for _, expr := range []string{"CURRENT_TIMESTAMP", "current_timestamp(3)", "now()", "NOW()", "now", "LOCALTIMESTAMP", "localtimestamp (6)", "clock_timestamp()"} {
+		t.Run(expr, func(t *testing.T) {
+			c := qt.New(t)
+			c.Assert(nowDefault.MatchString(expr), qt.IsTrue)
+		})
+	}
+	for _, expr := range []string{"", "'2020-01-01'", "now() + interval '1 day'", "CURRENT_DATE", "gen_random_uuid()"} {
+		t.Run("not "+expr, func(t *testing.T) {
+			c := qt.New(t)
+			c.Assert(nowDefault.MatchString(expr), qt.IsFalse)
+		})
+	}
+}
+
+// stampedTable is a table with a created_at or updated_at column that needs
+// stamping, with the struct fields of those columns.
 type stampedTable struct {
 	table, structName string
 	fields            []string
 }
 
-// timestampDefaults splits the columns that default to CURRENT_TIMESTAMP into
-// the stamped tables and the other columns, named table.column.
-func timestampDefaults(db schemamodel.Database) (stamped []stampedTable, others []string) {
+// timestampColumns returns the stamped tables, and the other columns that
+// default to the current time, named table.column.
+func timestampColumns(db schemamodel.Database) (stamped []stampedTable, others []string) {
 	tableOf := make(map[string]string, len(db.Tables))
 	for _, table := range db.Tables {
 		tableOf[table.StructName] = table.Name
@@ -133,10 +178,15 @@ func timestampDefaults(db schemamodel.Database) (stamped []stampedTable, others 
 	byStruct := map[string]*stampedTable{}
 	for _, field := range db.Fields {
 		table, ok := tableOf[field.StructName]
-		if !ok || !strings.EqualFold(field.DefaultExpr, "CURRENT_TIMESTAMP") {
+		if !ok {
 			continue
 		}
-		if !slices.Contains(stampedColumns, field.Name) {
+		isStamped := slices.Contains(stampedColumns, field.Name)
+		required := isStamped && !field.Nullable && field.DefaultExpr == "" && !field.DefaultSet
+		if !nowDefault.MatchString(field.DefaultExpr) && !required {
+			continue
+		}
+		if !isStamped {
 			others = append(others, table+"."+field.Name)
 			continue
 		}
@@ -197,14 +247,14 @@ func missingStampers(stamped []stampedTable, files []*ast.File) []string {
 	return problems
 }
 
-// unlistedDefaults returns a line for each other CURRENT_TIMESTAMP column
+// unlistedDefaults returns a line for each other current-time column
 // missing from listed, and for each listed column that no longer has the
 // default.
 func unlistedDefaults(others []string, listed map[string]string) []string {
 	var problems []string
 	for _, column := range others {
 		if _, ok := listed[column]; !ok {
-			problems = append(problems, column+" defaults to CURRENT_TIMESTAMP, which never fires: set it where the row is written and list it in writerSetColumns")
+			problems = append(problems, column+" defaults to the current time, which never fires: set it where the row is written and list it in writerSetColumns")
 		}
 	}
 	stale := make([]string, 0, len(listed))

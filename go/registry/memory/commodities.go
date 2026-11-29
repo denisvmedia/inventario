@@ -221,9 +221,7 @@ func (r *CommodityRegistry) Create(ctx context.Context, commodity models.Commodi
 		_ = r.areaRegistry.AddCommodity(ctx, *newCommodity.AreaID, newCommodity.GetID())
 	}
 
-	// The base registry returns the stored pointer; hand out a copy so a
-	// caller's change does not reach the store without Update.
-	return copyOut(newCommodity), nil
+	return newCommodity, nil
 }
 
 // lockItemType checks that slug names an item type of groupID and holds the
