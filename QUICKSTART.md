@@ -322,13 +322,20 @@ docker-compose exec inventario inventario db migrate up --dry-run
 #### Rolling Back
 
 The `inventario` binary runs migrations forward only; `db migrate` has no
-`down` command. If an upgrade goes wrong:
+`down` command. If an upgrade goes wrong, what you do depends on whether the
+release you upgraded to added a migration. This lists the migrations it added:
 
-- Go back to the previous release of the code and rebuild. Migrations are
-  meant to keep the previous release working on the new schema, so this is
-  usually enough; Appendix D of [PRODUCTION.md](PRODUCTION.md) lists the
-  exceptions.
-- If it is not, restore the backup you took before the upgrade (step 1 above).
+```bash
+git diff --name-only --diff-filter=A <previous-tag> <new-tag> -- go/schema/migrations/_sqldata/
+```
+
+- If it added none, go back to the previous release of the code and rebuild.
+- If it added one, restore the backup you took before the upgrade (step 1
+  above), then go back to the previous release. Going back without the
+  restore does not work: the previous release refuses a database that records
+  a migration it has no file for (`migration ... is recorded as applied and
+  this directory has no file for it`), so its `inventario-migrate` service
+  fails after its retries and the stack does not start.
 
 A down migration that drops a column or a table drops the data in it. To run
 down migrations on a development database, for example to test the

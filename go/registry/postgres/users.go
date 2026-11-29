@@ -72,16 +72,9 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (_ *models.
 		user.UUID = uuid.New().String()
 	}
 
-	// Insert names every db-tagged column, so a zero CreatedAt would replace
-	// the column default with year 1. A caller that sets the timestamps, such
-	// as a seed that backdates an account, keeps them.
-	now := time.Now().UTC()
-	if user.CreatedAt.IsZero() {
-		user.CreatedAt = now
-	}
-	if user.UpdatedAt.IsZero() {
-		user.UpdatedAt = now
-	}
+	// A caller that sets the timestamps, such as a seed that backdates an
+	// account, keeps them.
+	stampCreated(&user.CreatedAt, &user.UpdatedAt)
 
 	// The legacy users.user_id self-FK was removed by issue #1289 Gap B —
 	// the row's own id column is authoritative, so nothing else to populate.
@@ -161,7 +154,7 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	if user.TenantID == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "TenantID"))
 	}
-	user.UpdatedAt = time.Now().UTC()
+	user.UpdatedAt = dbTime(time.Now())
 
 	reg := r.newSQLRegistry()
 
@@ -171,7 +164,13 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	// built from a copy read before a move, and would put the user back. FOR
 	// NO KEY UPDATE waits for a move in progress (the mover holds FOR UPDATE)
 	// without blocking the FOR KEY SHARE that inserts referencing the user take.
-	err := reg.Update(ctx, user, func(ctx context.Context, tx *sqlx.Tx) error {
+	//
+	// created_at comes from the stored row: a caller that built the user
+	// without reading it would otherwise write year 1 over it. Nothing changes
+	// created_at after the insert, so the store's read before the lock is as
+	// good as a read under it.
+	keep := func(stored, next *models.User) { next.CreatedAt = stored.CreatedAt }
+	err := reg.UpdateKeeping(ctx, &user, keep, func(ctx context.Context, tx *sqlx.Tx) error {
 		var storedTenantID string
 		query := fmt.Sprintf("SELECT tenant_id FROM %s WHERE id = $1 FOR NO KEY UPDATE", r.tableNames.Users())
 		if err := tx.QueryRowContext(ctx, query, user.ID).Scan(&storedTenantID); err != nil {

@@ -50,13 +50,57 @@ func seedUser(c *qt.C) (*registry.FactorySet, *models.User) {
 	return fs, user
 }
 
-// seedUserWithoutCreationTime seeds testEmail with a created_at that holds
-// the zero time, as a row does when it records no creation time.
+// usersWithoutCreationTime returns every user with a zero created_at, as a
+// row that records no creation time reads. It covers the reads the admin
+// service makes for the user commands; a read it misses shows the stored
+// time, and the test that expects none fails.
+type usersWithoutCreationTime struct {
+	registry.UserRegistry
+}
+
+func withoutCreationTime(user *models.User) *models.User {
+	read := new(*user)
+	read.CreatedAt = time.Time{}
+	return read
+}
+
+func allWithoutCreationTime(stored []*models.User) []*models.User {
+	read := make([]*models.User, 0, len(stored))
+	for _, user := range stored {
+		read = append(read, withoutCreationTime(user))
+	}
+	return read
+}
+
+func (r usersWithoutCreationTime) Get(ctx context.Context, id string) (*models.User, error) {
+	user, err := r.UserRegistry.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return withoutCreationTime(user), nil
+}
+
+func (r usersWithoutCreationTime) List(ctx context.Context) ([]*models.User, error) {
+	stored, err := r.UserRegistry.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return allWithoutCreationTime(stored), nil
+}
+
+func (r usersWithoutCreationTime) ListByTenant(ctx context.Context, tenantID string) ([]*models.User, error) {
+	stored, err := r.UserRegistry.ListByTenant(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	return allWithoutCreationTime(stored), nil
+}
+
+// seedUserWithoutCreationTime seeds testEmail and reads it back with a zero
+// created_at, as a row reads when it records no creation time.
 func seedUserWithoutCreationTime(c *qt.C) {
-	fs, user := seedUser(c)
-	user.CreatedAt = time.Time{}
-	_, err := fs.UserRegistry.Update(context.Background(), *user)
-	c.Assert(err, qt.IsNil)
+	fs, _ := seedUser(c)
+	fs.UserRegistry = usersWithoutCreationTime{fs.UserRegistry}
 }
 
 func runUsers(c *qt.C, args ...string) string {

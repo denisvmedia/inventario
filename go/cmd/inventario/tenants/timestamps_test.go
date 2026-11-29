@@ -38,13 +38,53 @@ func seedTenant(c *qt.C) (*registry.FactorySet, *models.Tenant) {
 	return fs, tenant
 }
 
-// seedTenantWithoutCreationTime seeds "acme" with a created_at that holds the
-// zero time, as a row does when it records no creation time.
+// tenantsWithoutCreationTime returns every tenant with a zero created_at, as
+// a row that records no creation time reads. It covers the reads the admin
+// service makes for the tenant commands; a read it misses shows the stored
+// time, and the test that expects none fails.
+type tenantsWithoutCreationTime struct {
+	registry.TenantRegistry
+}
+
+func withoutCreationTime(tenant *models.Tenant) *models.Tenant {
+	read := new(*tenant)
+	read.CreatedAt = time.Time{}
+	return read
+}
+
+func (r tenantsWithoutCreationTime) Get(ctx context.Context, id string) (*models.Tenant, error) {
+	tenant, err := r.TenantRegistry.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return withoutCreationTime(tenant), nil
+}
+
+func (r tenantsWithoutCreationTime) GetBySlug(ctx context.Context, slug string) (*models.Tenant, error) {
+	tenant, err := r.TenantRegistry.GetBySlug(ctx, slug)
+	if err != nil {
+		return nil, err
+	}
+	return withoutCreationTime(tenant), nil
+}
+
+func (r tenantsWithoutCreationTime) List(ctx context.Context) ([]*models.Tenant, error) {
+	stored, err := r.TenantRegistry.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	read := make([]*models.Tenant, 0, len(stored))
+	for _, tenant := range stored {
+		read = append(read, withoutCreationTime(tenant))
+	}
+	return read, nil
+}
+
+// seedTenantWithoutCreationTime seeds "acme" and reads it back with a zero
+// created_at, as a row reads when it records no creation time.
 func seedTenantWithoutCreationTime(c *qt.C) {
-	fs, tenant := seedTenant(c)
-	tenant.CreatedAt = time.Time{}
-	_, err := fs.TenantRegistry.Update(context.Background(), *tenant)
-	c.Assert(err, qt.IsNil)
+	fs, _ := seedTenant(c)
+	fs.TenantRegistry = tenantsWithoutCreationTime{fs.TenantRegistry}
 }
 
 func runTenants(c *qt.C, args ...string) string {

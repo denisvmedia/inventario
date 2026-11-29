@@ -109,16 +109,7 @@ func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*mod
 		tenant.RegistrationMode = models.RegistrationModeClosed
 	}
 
-	// The store's Insert names every db-tagged column, so a zero CreatedAt
-	// would replace the column default with year 1. A caller that sets the
-	// timestamps keeps them.
-	now := time.Now().UTC()
-	if tenant.CreatedAt.IsZero() {
-		tenant.CreatedAt = now
-	}
-	if tenant.UpdatedAt.IsZero() {
-		tenant.UpdatedAt = now
-	}
+	stampCreated(&tenant.CreatedAt, &tenant.UpdatedAt)
 
 	// ID is now set automatically by NonRLSRepository.Create
 
@@ -162,11 +153,14 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
 	}
-	tenant.UpdatedAt = time.Now().UTC()
+	tenant.UpdatedAt = dbTime(time.Now())
 
 	reg := r.newSQLRegistry()
 
-	err := reg.Update(ctx, tenant, func(ctx context.Context, tx *sqlx.Tx) error {
+	// created_at comes from the stored row: a caller that built the tenant
+	// without reading it would otherwise write year 1 over it.
+	keep := func(stored, next *models.Tenant) { next.CreatedAt = stored.CreatedAt }
+	err := reg.UpdateKeeping(ctx, &tenant, keep, func(ctx context.Context, tx *sqlx.Tx) error {
 		// The unique index on slug would refuse a taken slug too, with an
 		// error that names the index; this gives the same sentinel Create
 		// returns.

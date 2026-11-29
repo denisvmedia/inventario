@@ -21,7 +21,7 @@ type AccountTimestampEnv struct {
 	Users   registry.UserRegistry
 }
 
-// timestampSlack covers PostgreSQL storing a TIMESTAMP to the microsecond
+// timestampSlack covers a TIMESTAMP column storing a time to the microsecond
 // while the Go clock reads nanoseconds.
 const timestampSlack = time.Millisecond
 
@@ -33,78 +33,95 @@ func nextAccountName(prefix string) string {
 	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixNano(), accountSeq.Add(1))
 }
 
-// timestampedAccount drives one registry of the contract: create writes a row
-// with the given created_at (the zero time leaves it to the registry), read
-// returns the stored timestamps, and update rewrites the row.
-type timestampedAccount struct {
-	name   string
-	create func(c *qt.C, env AccountTimestampEnv, createdAt time.Time) string
-	read   func(c *qt.C, env AccountTimestampEnv, id string) (createdAt, updatedAt time.Time)
-	update func(c *qt.C, env AccountTimestampEnv, id string)
+// accountTimes are the created_at and updated_at of a row.
+type accountTimes struct {
+	createdAt, updatedAt time.Time
 }
 
-func createTimestampTenant(c *qt.C, env AccountTimestampEnv, createdAt time.Time) string {
+// timestampedAccount drives one registry of the contract.
+type timestampedAccount struct {
+	name string
+	// create writes a row with the given timestamps, where a zero one is
+	// left to the registry, and returns its ID and the timestamps Create
+	// returned.
+	create func(c *qt.C, env AccountTimestampEnv, set accountTimes) (string, accountTimes)
+	// read returns the stored timestamps.
+	read func(c *qt.C, env AccountTimestampEnv, id string) accountTimes
+	// update renames the row from a copy whose created_at is cleared, as a
+	// caller that never read it would send, and returns the timestamps
+	// Update returned.
+	update func(c *qt.C, env AccountTimestampEnv, id string) accountTimes
+}
+
+func createTimestampTenant(c *qt.C, env AccountTimestampEnv, set accountTimes) (string, accountTimes) {
 	slug := nextAccountName("timestamps")
 	tenant, err := env.Tenants.Create(env.Ctx, models.Tenant{
 		Name:      "Timestamps " + slug,
 		Slug:      slug,
 		Status:    models.TenantStatusActive,
-		CreatedAt: createdAt,
+		CreatedAt: set.createdAt,
+		UpdatedAt: set.updatedAt,
 	})
 	c.Assert(err, qt.IsNil)
-	return tenant.ID
+	return tenant.ID, accountTimes{tenant.CreatedAt, tenant.UpdatedAt}
 }
 
 var timestampedAccounts = []timestampedAccount{
 	{
 		name:   "tenant",
 		create: createTimestampTenant,
-		read: func(c *qt.C, env AccountTimestampEnv, id string) (time.Time, time.Time) {
+		read: func(c *qt.C, env AccountTimestampEnv, id string) accountTimes {
 			tenant, err := env.Tenants.Get(env.Ctx, id)
 			c.Assert(err, qt.IsNil)
-			return tenant.CreatedAt, tenant.UpdatedAt
+			return accountTimes{tenant.CreatedAt, tenant.UpdatedAt}
 		},
-		update: func(c *qt.C, env AccountTimestampEnv, id string) {
+		update: func(c *qt.C, env AccountTimestampEnv, id string) accountTimes {
 			tenant, err := env.Tenants.Get(env.Ctx, id)
 			c.Assert(err, qt.IsNil)
 			tenant.Name += " renamed"
-			_, err = env.Tenants.Update(env.Ctx, *tenant)
+			tenant.CreatedAt = time.Time{}
+			updated, err := env.Tenants.Update(env.Ctx, *tenant)
 			c.Assert(err, qt.IsNil)
+			return accountTimes{updated.CreatedAt, updated.UpdatedAt}
 		},
 	},
 	{
 		name: "user",
-		create: func(c *qt.C, env AccountTimestampEnv, createdAt time.Time) string {
-			tenantID := createTimestampTenant(c, env, time.Time{})
+		create: func(c *qt.C, env AccountTimestampEnv, set accountTimes) (string, accountTimes) {
+			tenantID, _ := createTimestampTenant(c, env, accountTimes{})
 			user, err := env.Users.Create(env.Ctx, models.User{
 				TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantID},
 				Email:               nextAccountName("timestamps") + "@example.com",
 				Name:                "Timestamps",
 				IsActive:            true,
-				CreatedAt:           createdAt,
+				CreatedAt:           set.createdAt,
+				UpdatedAt:           set.updatedAt,
 			})
 			c.Assert(err, qt.IsNil)
-			return user.ID
+			return user.ID, accountTimes{user.CreatedAt, user.UpdatedAt}
 		},
-		read: func(c *qt.C, env AccountTimestampEnv, id string) (time.Time, time.Time) {
+		read: func(c *qt.C, env AccountTimestampEnv, id string) accountTimes {
 			user, err := env.Users.Get(env.Ctx, id)
 			c.Assert(err, qt.IsNil)
-			return user.CreatedAt, user.UpdatedAt
+			return accountTimes{user.CreatedAt, user.UpdatedAt}
 		},
-		update: func(c *qt.C, env AccountTimestampEnv, id string) {
+		update: func(c *qt.C, env AccountTimestampEnv, id string) accountTimes {
 			user, err := env.Users.Get(env.Ctx, id)
 			c.Assert(err, qt.IsNil)
 			user.Name += " renamed"
-			_, err = env.Users.Update(env.Ctx, *user)
+			user.CreatedAt = time.Time{}
+			updated, err := env.Users.Update(env.Ctx, *user)
 			c.Assert(err, qt.IsNil)
+			return accountTimes{updated.CreatedAt, updated.UpdatedAt}
 		},
 	},
 }
 
 // RunAccountTimestampContract checks that the tenant and user registries keep
 // created_at and updated_at: Create records the time of the write unless the
-// caller set one, and Update moves updated_at to the time of the write and
-// keeps created_at.
+// caller set one, stores a time in UTC to the microsecond and returns what it
+// stored, and Update keeps the stored created_at and moves updated_at to the
+// time of the write.
 func RunAccountTimestampContract(t *testing.T, newEnv func(t *testing.T) AccountTimestampEnv) {
 	t.Helper()
 
@@ -114,40 +131,62 @@ func RunAccountTimestampContract(t *testing.T, newEnv func(t *testing.T) Account
 			env := newEnv(t)
 
 			before := time.Now()
-			id := account.create(c, env, time.Time{})
+			id, returned := account.create(c, env, accountTimes{})
 			after := time.Now()
 
-			createdAt, updatedAt := account.read(c, env, id)
-			checkWithin(c, "created_at", createdAt, before, after)
-			c.Check(updatedAt.Equal(createdAt), qt.IsTrue, qt.Commentf("updated_at %s, created_at %s", updatedAt, createdAt))
+			stored := account.read(c, env, id)
+			checkWithin(c, "created_at", stored.createdAt, before, after)
+			checkSameTime(c, "updated_at", stored.updatedAt, stored.createdAt)
+			checkSameTime(c, "returned created_at", returned.createdAt, stored.createdAt)
+			checkSameTime(c, "returned updated_at", returned.updatedAt, stored.updatedAt)
 		})
 
-		t.Run(account.name+" create keeps a created_at the caller set", func(t *testing.T) {
+		t.Run(account.name+" create keeps the timestamps the caller set", func(t *testing.T) {
+			sets := []struct {
+				name string
+				at   time.Time
+			}{
+				{name: "in UTC", at: time.Date(2020, time.March, 4, 5, 6, 7, 0, time.UTC)},
+				{name: "in another zone, to the nanosecond", at: time.Date(2020, time.March, 4, 7, 6, 7, 123456789, time.FixedZone("UTC+2", 2*60*60))},
+			}
+			for _, set := range sets {
+				t.Run(set.name, func(t *testing.T) {
+					c := qt.New(t)
+					env := newEnv(t)
+					want := set.at.Truncate(time.Microsecond)
+
+					id, returned := account.create(c, env, accountTimes{set.at, set.at})
+
+					stored := account.read(c, env, id)
+					checkSameTime(c, "created_at", stored.createdAt, want)
+					checkSameTime(c, "updated_at", stored.updatedAt, want)
+					checkSameTime(c, "returned created_at", returned.createdAt, stored.createdAt)
+				})
+			}
+		})
+
+		t.Run(account.name+" update keeps created_at and moves updated_at", func(t *testing.T) {
 			c := qt.New(t)
 			env := newEnv(t)
 			set := time.Date(2020, time.March, 4, 5, 6, 7, 0, time.UTC)
-
-			id := account.create(c, env, set)
-
-			createdAt, _ := account.read(c, env, id)
-			c.Check(createdAt.Equal(set), qt.IsTrue, qt.Commentf("created_at %s", createdAt))
-		})
-
-		t.Run(account.name+" update moves updated_at and keeps created_at", func(t *testing.T) {
-			c := qt.New(t)
-			env := newEnv(t)
-			set := time.Date(2020, time.March, 4, 5, 6, 7, 0, time.UTC)
-			id := account.create(c, env, set)
+			id, _ := account.create(c, env, accountTimes{set, set})
 
 			before := time.Now()
-			account.update(c, env, id)
+			returned := account.update(c, env, id)
 			after := time.Now()
 
-			createdAt, updatedAt := account.read(c, env, id)
-			c.Check(createdAt.Equal(set), qt.IsTrue, qt.Commentf("created_at %s", createdAt))
-			checkWithin(c, "updated_at", updatedAt, before, after)
+			stored := account.read(c, env, id)
+			checkSameTime(c, "created_at", stored.createdAt, set)
+			checkWithin(c, "updated_at", stored.updatedAt, before, after)
+			checkSameTime(c, "returned created_at", returned.createdAt, set)
 		})
 	}
+}
+
+// checkSameTime checks that got is the instant want is.
+func checkSameTime(c *qt.C, field string, got, want time.Time) {
+	c.Helper()
+	c.Check(got.Equal(want), qt.IsTrue, qt.Commentf("%s %s, want %s", field, got, want))
 }
 
 // checkWithin checks that got lies between before and after, give or take

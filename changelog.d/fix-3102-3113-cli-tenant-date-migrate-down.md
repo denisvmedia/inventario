@@ -5,9 +5,10 @@
   timestamps were stored as year 1, so `inventario tenants get`, `list` and
   `delete` and `inventario users get`, `list` and `delete` printed
   `0001-01-01 00:00:00`, and the back office, Settings and the profile page
-  showed no creation date. Tenants and accounts created before this release
-  still have no creation time: the commands print `<unknown>` for it, and
-  `delete` leaves the line out
+  showed no creation date. Nothing backfills the rows created before this
+  release: they keep `created_at` `0001-01-01 00:00:00`, and the same
+  `updated_at` until the row next changes. For such a row the commands print
+  `<unknown>` as the creation time, and `delete` leaves the line out
   ([#3102](https://github.com/denisvmedia/inventario/issues/3102)).
 
 ### Operators
@@ -20,3 +21,10 @@
   forward or restore the backup taken before the upgrade; on a development
   database, run the down migrations with the Ptah CLI
   ([#3113](https://github.com/denisvmedia/inventario/issues/3113)).
+- The rollback guidance in `QUICKSTART.md`, Appendix D of `PRODUCTION.md`
+  and the Helm chart README said rolling the image back is safe or usually
+  enough. It is not when the bad release added a migration: the previous
+  release refuses a database that records a migration it has no file for, so
+  the compose `inventario-migrate` service, the Helm setup Job of a re-pinned
+  upgrade and the migrating init container all fail. The guides now say to
+  restore the backup taken before the upgrade in that case.

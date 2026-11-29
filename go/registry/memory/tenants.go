@@ -55,13 +55,7 @@ func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.PlanID == "" {
 		tenant.PlanID = models.PlanUnlimited.ID
 	}
-	now := time.Now().UTC()
-	if tenant.CreatedAt.IsZero() {
-		tenant.CreatedAt = now
-	}
-	if tenant.UpdatedAt.IsZero() {
-		tenant.UpdatedAt = now
-	}
+	stampCreated(&tenant.CreatedAt, &tenant.UpdatedAt)
 	if err := r.checkSlugFree(ctx, tenant); err != nil {
 		return nil, err
 	}
@@ -73,8 +67,8 @@ func (r *TenantRegistry) Create(ctx context.Context, tenant models.Tenant) (*mod
 
 // Update wraps the base Update to keep the registration mode + plan id
 // consistent with the schema: empty zero-values are normalised to the
-// DB defaults (closed / unlimited) before persisting. It sets updated_at to
-// now, as the postgres registry does.
+// DB defaults (closed / unlimited) before persisting. Like the postgres
+// registry it keeps the stored created_at and sets updated_at to now.
 func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*models.Tenant, error) {
 	if tenant.RegistrationMode == "" {
 		tenant.RegistrationMode = models.RegistrationModeClosed
@@ -82,7 +76,12 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	if tenant.PlanID == "" {
 		tenant.PlanID = models.PlanUnlimited.ID
 	}
-	tenant.UpdatedAt = time.Now().UTC()
+	existing, err := r.baseTenantRegistry.Get(ctx, tenant.ID)
+	if err != nil {
+		return nil, err
+	}
+	tenant.CreatedAt = existing.CreatedAt
+	tenant.UpdatedAt = dbTime(time.Now())
 	if err := r.checkSlugFree(ctx, tenant); err != nil {
 		return nil, err
 	}

@@ -33,19 +33,19 @@ Other database types are no longer supported in this version.
 USAGE EXAMPLES:
 
   Apply all pending migrations:
-    inventario migrate up
+    inventario db migrate up
 
   List available migration files:
-    inventario migrate list
+    inventario db migrate list
 
   Check that the schema is up to date with this binary:
-    inventario migrate verify
+    inventario db migrate verify
 
   Preview migrations without applying:
-    inventario migrate up --dry-run
+    inventario db migrate up --dry-run
 
   Setup initial dataset with tenant/user structure:
-    inventario migrate data --dry-run
+    inventario db migrate data --dry-run
 
 CONFIGURATION:
 
@@ -67,8 +67,11 @@ MIGRATION SAFETY:
 ROLLING BACK:
 
   There is no down command. In production, fix forward or restore the
-  backup taken before the upgrade. To run down migrations on a development
-  database, use the Ptah CLI as PRODUCTION.md (Appendix D) shows.`,
+  backup taken before the upgrade. An older release refuses a database that
+  records a migration it has no file for, so going back to the release
+  before one that added a migration needs that restore. To run down
+  migrations on a development database, use the Ptah CLI as PRODUCTION.md
+  (Appendix D) shows.`,
 		Args: cobra.NoArgs, // Disallow unknown subcommands
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()

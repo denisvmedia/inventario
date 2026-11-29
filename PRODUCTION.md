@@ -1103,34 +1103,47 @@ every minute until it is replaced; that is expected.
 
 ## Appendix D — Rollback
 
-- [ ] Fast path: `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
+Whether rolling the image back works depends on whether the bad release added a
+migration. This lists the migrations it added:
+
+```bash
+git diff --name-only --diff-filter=A <PREVIOUS_TAG> <BAD_TAG> -- go/schema/migrations/_sqldata/
+```
+
+- [ ] **The bad release added no migration.** Roll the image back:
+  `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
   (`helm history inventario -n <NAMESPACE>` to find it), or re-pin the previous image tag
   and `helm upgrade`.
-- [ ] ⚠️ Rolling the **image** back is safe; rolling a **schema** back is not automatic.
-  If the bad release included a migration, apply a forward fix or restore from a Postgres
-  backup — the embedded migrator does not auto-downgrade, and `inventario db migrate`
-  has no `down` command. The down migrations of a release ship only in that release, so
-  the image you roll back to could not run them anyway. To run them on a development
-  database, use the Ptah CLI at the version `go/go.mod` pins, from a checkout of the
-  release you roll back from and with the migration DSN. Without `--confirm` it lists
-  the migrations it would revert and asks first; with `--dry-run` it shows them and
-  changes nothing:
+- [ ] ⚠️ **The bad release added a migration.** Restore the Postgres backup taken before
+  the upgrade, then deploy the previous release. Rolling the image back without the
+  restore does not work: the previous release's `inventario db migrate up` refuses a
+  database that records a migration it has no file for (`migration ... is recorded as
+  applied and this directory has no file for it`). A re-pinned `helm upgrade` fails in
+  the setup Job, and with `migrateInInitContainer=true` or in ArgoCD mode the previous
+  pods never become Ready. A plain `helm rollback` in Job mode runs no setup Job, so it
+  does start the previous pods, but every later `helm upgrade` that keeps the previous
+  image fails in the setup Job.
+- [ ] The schema is never rolled back in production. The embedded migrator does not
+  downgrade, `inventario db migrate` has no `down` command, a down migration that drops
+  a column drops the data in it, and the down migrations of a release ship only in that
+  release, so the image you roll back to could not run them anyway. To run them on a
+  development database, use the Ptah CLI at the version `go/go.mod` pins, from a
+  checkout of the release that applied them and with the migration DSN. Run it with
+  `--dry-run` first, which shows the migrations it would revert and changes nothing,
+  then without it, which lists them again and asks before it reverts them:
 
   ```bash
   cd go
-  go run "ptah.run/cmd/ptah@$(go list -m -f '{{.Version}}' ptah.run)" migrations down \
-    --db-url "$MIGRATOR_DSN" --migrations-dir schema/migrations/_sqldata \
-    --target <version-to-keep> --confirm
+  ptah="ptah.run/cmd/ptah@$(go list -m -f '{{.Version}}' ptah.run)"
+  go run "$ptah" migrations down --db-url "$MIGRATOR_DSN" \
+    --migrations-dir schema/migrations/_sqldata --target <version-to-keep> --dry-run
+  go run "$ptah" migrations down --db-url "$MIGRATOR_DSN" \
+    --migrations-dir schema/migrations/_sqldata --target <version-to-keep>
   ```
 
-  In production a down migration that drops a column drops the data in it, and if you
-  followed expand-contract the old image runs against the new schema anyway, so rolling
-  the image back is usually enough on its own.
-- [ ] Rolling the image back to v0.3.0 after the release that drops the legacy file link
-  columns of `files` works without a schema rollback: v0.3.0 does not need those columns.
-  Its startup move does, so each v0.3.0 pod logs `legacy file link move failed` every
-  minute until it is replaced by a newer release, or until the down migration of
-  `drop_legacy_file_link_columns` adds the columns back, empty.
+- [ ] The release that drops the legacy file link columns of `files` adds a migration, so
+  going back from it to v0.3.0 means restoring the backup taken before the upgrade, as
+  above.
 - [ ] ⚠️ Rolling the image back to v0.2.x after the upgrade has migrated is not
   supported: v0.2.x cannot read a table that gained a column, nor an item with an unknown
   price. Restore the Postgres backup taken before the upgrade instead.

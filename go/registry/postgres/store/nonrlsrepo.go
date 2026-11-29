@@ -151,6 +151,20 @@ func (r *NonRLSRepository[T, P]) Create(ctx context.Context, entity T, checkerFn
 
 // Update updates an entity with transaction support
 func (r *NonRLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn func(context.Context, *sqlx.Tx) error) (err error) {
+	return r.UpdateKeeping(ctx, &entity, nil, checkerFn)
+}
+
+// UpdateKeeping is Update for a row with columns the caller may not change.
+// keep runs inside the transaction, after the stored row is read and before
+// the checker and the write, and copies those columns from stored onto
+// entity. A nil keep keeps only the UUID, as Update does. On success entity
+// holds the row as written.
+func (r *NonRLSRepository[T, P]) UpdateKeeping(
+	ctx context.Context,
+	entity *T,
+	keep func(stored, entity *T),
+	checkerFn func(context.Context, *sqlx.Tx) error,
+) (err error) {
 	tx, err := r.dbx.BeginTxx(ctx, nil)
 	if err != nil {
 		return errxtrace.Wrap("failed to begin transaction", err)
@@ -159,7 +173,7 @@ func (r *NonRLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn
 		err = errors.Join(err, RollbackOrCommit(tx, err))
 	}()
 
-	field := Pair("id", P(&entity).GetID())
+	field := Pair("id", P(entity).GetID())
 
 	// check if entity exists
 	var dbEntity T
@@ -171,10 +185,13 @@ func (r *NonRLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn
 	// Always overwrite the incoming UUID with the value from the database record.
 	// UUID is immutable after creation; callers must not be able to change it,
 	// whether they supply a non-empty value or an empty one.
-	if uuidable, ok := any(P(&entity)).(models.UUIDable); ok {
+	if uuidable, ok := any(P(entity)).(models.UUIDable); ok {
 		if dbUuidable, ok := any(P(&dbEntity)).(models.UUIDable); ok {
 			uuidable.SetUUID(dbUuidable.GetUUID())
 		}
+	}
+	if keep != nil {
+		keep(&dbEntity, entity)
 	}
 
 	if checkerFn != nil {
@@ -185,7 +202,7 @@ func (r *NonRLSRepository[T, P]) Update(ctx context.Context, entity T, checkerFn
 	}
 
 	txreg := NewTxRegistry[T](tx, r.table)
-	err = txreg.UpdateByField(ctx, field, entity)
+	err = txreg.UpdateByField(ctx, field, *entity)
 	if err != nil {
 		return errxtrace.Wrap("failed to update entity", err)
 	}

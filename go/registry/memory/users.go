@@ -75,20 +75,10 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (*models.Us
 	// The legacy users.user_id self-FK was removed by issue #1289 Gap B — the
 	// row's own id column is authoritative, so nothing else to populate here.
 
-	// Mirror the postgres `default_expr="CURRENT_TIMESTAMP"` on the
-	// created_at / updated_at columns — without this, callers that
-	// create users via the in-memory backend (dev mode, unit tests,
-	// the seed against memory://) get the Go zero time, which renders
-	// as "Member since January 1, 1" on /profile. Only stamp when the
-	// caller hasn't supplied a value so tests that pin a specific
-	// timestamp keep their override.
-	now := time.Now().UTC()
-	if user.CreatedAt.IsZero() {
-		user.CreatedAt = now
-	}
-	if user.UpdatedAt.IsZero() {
-		user.UpdatedAt = now
-	}
+	// A zero created_at or updated_at becomes now, as in the postgres
+	// registry; a caller that sets them, such as a test that pins a time,
+	// keeps them.
+	stampCreated(&user.CreatedAt, &user.UpdatedAt)
 
 	r.lock.Lock()
 	r.items.Set(user.ID, &user)
@@ -97,10 +87,10 @@ func (r *UserRegistry) Create(ctx context.Context, user models.User) (*models.Us
 	return &user, nil
 }
 
-// Update replaces the users row and sets its updated_at to now. Like postgres
-// it refuses a write that names another tenant than the row holds
-// (registry.ErrUserTenantChanged): only UserTenantMover moves a user between
-// tenants.
+// Update replaces the users row, keeps its created_at and sets its updated_at
+// to now. Like postgres it refuses a write that names another tenant than the
+// row holds (registry.ErrUserTenantChanged): only UserTenantMover moves a user
+// between tenants.
 func (r *UserRegistry) Update(_ context.Context, user models.User) (*models.User, error) {
 	if user.GetID() == "" {
 		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
@@ -119,7 +109,8 @@ func (r *UserRegistry) Update(_ context.Context, user models.User) (*models.User
 	}
 	// The UUID is immutable, as in the base registry.
 	user.UUID = existing.UUID
-	user.UpdatedAt = time.Now().UTC()
+	user.CreatedAt = existing.CreatedAt
+	user.UpdatedAt = dbTime(time.Now())
 	r.items.Set(user.ID, new(user))
 	return new(user), nil
 }
