@@ -42,11 +42,10 @@ type StorageQuotaReminderService struct {
 	quotaBytesFor func(groupID string) int64
 
 	// urlBuilders compose the deep links printed in the reminder
-	// email. Both are optional — when nil, the template suppresses the
-	// matching link block. publicURL ownership lives in the bootstrap
-	// layer, like the warranty reminder.
-	filesURLBuilder    func(groupSlug string) string
-	settingsURLBuilder func(groupSlug string) string
+	// email, on the link base of the group's tenant. Both are optional —
+	// when nil, the template suppresses the matching link block.
+	filesURLBuilder    GroupURLBuilder
+	settingsURLBuilder GroupURLBuilder
 }
 
 // NewStorageQuotaReminderService constructs the service. emailSvc may
@@ -55,8 +54,8 @@ type StorageQuotaReminderService struct {
 func NewStorageQuotaReminderService(
 	factorySet *registry.FactorySet,
 	emailSvc EmailService,
-	filesURLBuilder func(groupSlug string) string,
-	settingsURLBuilder func(groupSlug string) string,
+	filesURLBuilder GroupURLBuilder,
+	settingsURLBuilder GroupURLBuilder,
 ) *StorageQuotaReminderService {
 	return &StorageQuotaReminderService{
 		factorySet:         factorySet,
@@ -349,8 +348,8 @@ func (s *StorageQuotaReminderService) processCrossed(
 		return false, nil
 	}
 
-	filesURL := s.buildFilesURL(g.Slug)
-	settingsURL := s.buildSettingsURL(g.Slug)
+	filesURL := buildGroupURL(ctx, s.filesURLBuilder, g)
+	settingsURL := buildGroupURL(ctx, s.settingsURLBuilder, g)
 	usagePercent := int(float64(usedBytes) * 100 / float64(quotaBytes))
 	usedHuman := formatBytes(usedBytes)
 	quotaHuman := formatBytes(quotaBytes)
@@ -480,18 +479,13 @@ func (s *StorageQuotaReminderService) quotaBytes(groupID string) int64 {
 	return DefaultGroupStorageQuotaBytes
 }
 
-func (s *StorageQuotaReminderService) buildFilesURL(slug string) string {
-	if s.filesURLBuilder == nil || slug == "" {
+// buildGroupURL returns the link builder gives for group, or "" when there is
+// no builder or the group has no slug.
+func buildGroupURL(ctx context.Context, builder GroupURLBuilder, group *models.LocationGroup) string {
+	if builder == nil || group == nil || group.Slug == "" {
 		return ""
 	}
-	return s.filesURLBuilder(slug)
-}
-
-func (s *StorageQuotaReminderService) buildSettingsURL(slug string) string {
-	if s.settingsURLBuilder == nil || slug == "" {
-		return ""
-	}
-	return s.settingsURLBuilder(slug)
+	return builder(ctx, group.TenantID, group.Slug)
 }
 
 // formatBytes renders a byte count as a short human-readable string

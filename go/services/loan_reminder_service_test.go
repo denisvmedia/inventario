@@ -185,7 +185,7 @@ func TestLoanReminderService_RemindOnce_TickClock(t *testing.T) {
 	c.Assert(loan.IsOpen(), qt.IsTrue)
 
 	emailSvc := &recordingLoanEmailService{}
-	svc := services.NewLoanReminderService(factorySet, emailSvc, func(slug, id string) string {
+	svc := services.NewLoanReminderService(factorySet, emailSvc, func(_ context.Context, _, slug, id string) string {
 		return "https://example.test/g/" + slug + "/commodities/" + id
 	})
 

@@ -209,8 +209,8 @@ func (f *storageQuotaFixture) newService(emailSvc services.EmailService) *servic
 	return services.NewStorageQuotaReminderService(
 		f.factorySet,
 		emailSvc,
-		func(slug string) string { return "https://example.test/g/" + slug + "/files" },
-		func(slug string) string { return "https://example.test/g/" + slug + "/settings" },
+		func(_ context.Context, _, slug string) string { return "https://example.test/g/" + slug + "/files" },
+		func(_ context.Context, _, slug string) string { return "https://example.test/g/" + slug + "/settings" },
 	).WithQuotaBytesFor(func(_ string) int64 { return f.testQuotaBytes })
 }
 

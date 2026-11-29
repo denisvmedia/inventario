@@ -474,7 +474,7 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 | `service.type` | `ClusterIP` | Change for NodePort/LoadBalancer exposure. |
 | `ingress.enabled` | `false` | Enable public ingress routing. |
 | `ingress.hosts` / `ingress.tls` | example host / empty | Set your real hostname and TLS secret(s). |
-| `app.publicUrl` | `""` | Set the public base URL for email links and external access. |
+| `app.publicUrl` | `""` | Set the public base URL for email links and external access. A tenant with its own domain gets its email links on that domain, with the scheme of this URL and no port or path; see [PRODUCTION.md, "Hostnames and tenants"](../../PRODUCTION.md#hostnames-and-tenants). |
 | `app.trustedProxies` | `""` | Set behind an ingress or another reverse proxy, to the proxy's pod CIDR or addresses (`"10.42.0.0/16"` on k3s). Empty → every user shares the proxy's rate limits. See [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies). |
 | `app.globalRateTrustedProxies` | `""` | Older name of `app.trustedProxies`; both lists are merged. |
 | `app.uploadLocation` | `file:///app/uploads?create_dir=1` | Use shared object storage for HA or external blob storage. |

@@ -312,11 +312,12 @@ deletes the tenant with `inventario tenants delete`, which also deletes the
 user. `--keep` leaves the tenant, closes its registration and removes its
 domain instead. None of it uses `psql`.
 
-The verification link points at the instance's public URL (`app.publicUrl`),
-not at the tenant's host. Verifying works from there, but the page then offers
-to sign in on the public URL, which serves another tenant. A new user has to be
-told their tenant's address. The script logs the link's host so the run records
-it.
+The verification link points at the tenant's domain, with the scheme of the
+instance's public URL (`app.publicUrl`). On a base-domain instance, where the
+tenant gets no domain, it points at the public URL instead: verifying works
+from there, but the page then offers to sign in on the public URL, which serves
+another tenant, so a new user has to be told their tenant's address. The script
+logs the link's host so the run records it.
 
 **Pass when** the result line is PASS. Remove the DNS name and the ingress host
 afterwards.
@@ -438,8 +439,9 @@ The probes follow the code. The issue text says otherwise in these places:
   receiver within 2 minutes.
 - **AI.** The seeded photos are room scenes, not items.
 - **Onboarding.** `inventario tenants create` sends no email; the link comes
-  from registration, points at the public URL, and the new tenant needs its own
-  host.
+  from registration, and the new tenant needs its own host. The link points at
+  that host only when the tenant has a domain; a tenant reached by its
+  subdomain under the base domain gets a link to the public URL.
 
 ## Recording the results
 

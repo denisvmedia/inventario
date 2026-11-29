@@ -32,8 +32,10 @@ type PasswordResetAPI struct {
 	emailService          services.EmailService
 	auditService          services.AuditLogger
 	rateLimiter           services.AuthRateLimiter
-	publicBaseURL         string
-	apiTokens             *services.APITokenService
+	// links gives the base of the reset link: the public URL, or the own
+	// domain of the user's tenant.
+	links     *services.TenantLinks
+	apiTokens *services.APITokenService
 	// emailPrefs reads the recipient's UI language for the reset and
 	// password-changed emails. Nil sends them in English.
 	emailPrefs *notifications.Service
@@ -49,6 +51,10 @@ type PasswordResetParams struct {
 	AuditService          services.AuditLogger
 	RateLimiter           services.AuthRateLimiter
 	PublicBaseURL         string
+	// TenantRegistry reads the domain of the user's tenant: a tenant with its
+	// own domain gets the reset link on that domain (services.TenantLinks).
+	// Nil puts every link on PublicBaseURL.
+	TenantRegistry registry.TenantRegistry
 	// APITokenService revokes the user's personal API tokens on a reset
 	// (#2808). Nil skips that step.
 	APITokenService *services.APITokenService
@@ -78,7 +84,7 @@ func PasswordReset(params PasswordResetParams) func(r chi.Router) {
 		emailService:          params.EmailService,
 		auditService:          params.AuditService,
 		rateLimiter:           params.RateLimiter,
-		publicBaseURL:         strings.TrimSpace(params.PublicBaseURL),
+		links:                 services.NewTenantLinks(params.PublicBaseURL, params.TenantRegistry),
 		apiTokens:             params.APITokenService,
 		emailPrefs:            newAccountEmailPrefs(params.SettingsRegistryFactory),
 	}
@@ -262,10 +268,10 @@ func (api *PasswordResetAPI) sendPasswordReset(r *http.Request, user *models.Use
 
 	resetQuery := url.Values{"token": {token}}
 	resetURL := "/reset-password?" + resetQuery.Encode()
-	if api.publicBaseURL == "" {
+	if base := api.links.Base(r.Context(), user.TenantID); base == "" {
 		slog.WarnContext(r.Context(), "Public base URL is not configured; using relative password reset URL", "user_id", user.ID)
 	} else {
-		resetURL, err = buildPublicURL(api.publicBaseURL, "/reset-password", resetQuery)
+		resetURL, err = buildPublicURL(base, "/reset-password", resetQuery)
 		if err != nil {
 			slog.ErrorContext(r.Context(), "Failed to build password reset URL", "user_id", user.ID, "error", err)
 			return

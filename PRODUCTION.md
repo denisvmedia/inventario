@@ -276,7 +276,9 @@ than one replica (set `persistence.enabled=false`).
   - `email.provider=smtp2go`.
   - `email.from=<verified sender>` (must be a non-empty address on a domain you verified
     in SMTP2GO).
-  - `app.publicUrl=https://<DOMAIN>` so links inside emails resolve.
+  - `app.publicUrl=https://<DOMAIN>` so links inside emails resolve. A tenant with
+    its own domain gets its links on that domain instead, with the scheme of
+    `app.publicUrl` ([Hostnames and tenants](#hostnames-and-tenants)).
   - API key → Secret key `INVENTARIO_RUN_SMTP2GO_API_KEY` (Helm `secrets.smtp2goApiKey`).
 - [ ] (Optional) `email.replyTo`. Leave `email.logUrls=false` in production (tokens in
   logs).
@@ -480,6 +482,17 @@ increasing order of setup:
   request arriving on the slug host is answered with a 302 to the tenant's own
   domain, keeping the path and query; the API keeps answering on both, so a
   client already pointed at the slug host is unaffected.
+
+Links in the mail sent for a tenant with its own domain point at that domain:
+verification, password reset and sign-in links, group invites, reminders, the
+weekly digest and the personal data export email. They take the scheme of
+`app.publicUrl` and nothing else from it: no port and no path, the same host
+the 302 above sends a browser to. Every other tenant gets its links on
+`app.publicUrl`, and that includes a tenant reached only by its subdomain under
+the base domain. The link host comes from the tenant's `domain` column and
+`app.publicUrl` alone, never from the request, so a forged `Host` or
+`X-Forwarded-Host` cannot change it. With `app.publicUrl` empty no tenant domain
+is used either.
 
 The `domain` column is matched against the request host exactly, so it must be a
 lowercase hostname with no scheme and no port — `inventory.acme.com`, not
