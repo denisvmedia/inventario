@@ -16,7 +16,7 @@ var (
 	ErrCreatedByUserIDRequired = errors.New("created_by_user_id is required")
 
 	// ErrInvalidSessionValue is returned for a tenant, user or group ID that
-	// contains a backslash or a NUL byte. Such an ID never begins a
-	// transaction; see quoteSessionValue.
+	// contains a backslash or a NUL byte. Such a value never reaches
+	// PostgreSQL, and no transaction begins; see quoteSessionValue.
 	ErrInvalidSessionValue = errx.NewSentinel("session context value contains a backslash or a NUL byte")
 )

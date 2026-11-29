@@ -19,8 +19,9 @@ import (
 )
 
 // Every user and group transaction starts by switching to inventario_app and
-// setting the tenant and the user or the group that the RLS policies read
-// (#3115). These tests pin what that setup leaves in the transaction, what it
+// setting the tenant and the user or the group that the RLS policies read, and
+// a background-worker transaction in a group sets its tenant and group the same
+// way (#3115). These tests pin what that setup leaves in the transaction, what it
 // sends to PostgreSQL, and that the policies keep tenants and groups apart
 // with it.
 
@@ -117,12 +118,12 @@ func TestRLSSessionContext_HoldsExactlyTheValuesOfItsTransaction(t *testing.T) {
 		{name: "non-ASCII", tenantID: "tenant-ü", id: "группа-✓"},
 	}
 
-	// The user transaction and then the group transaction run on the one
-	// connection of the pool, so each also shows that the settings of the
-	// transaction before it are gone.
+	// The user, the group and the background-worker transaction run one after
+	// the other on the one connection of the pool, so each also shows that the
+	// settings of the transaction before it are gone.
 	for _, tt := range tests {
 		c.Run(tt.name, func(c *qt.C) {
-			var inUserTx, inGroupTx sessionContext
+			var inUserTx, inGroupTx, inWorkerTx sessionContext
 			err := userTx(c.Context(), db, tt.tenantID, tt.id, func(ctx context.Context, tx *sqlx.Tx) (err error) {
 				inUserTx, err = readSessionContext(ctx, tx)
 				return err
@@ -133,9 +134,15 @@ func TestRLSSessionContext_HoldsExactlyTheValuesOfItsTransaction(t *testing.T) {
 				return err
 			})
 			c.Assert(err, qt.IsNil)
+			err = store.DoAsBackgroundWorkerInGroup(c.Context(), db, tt.tenantID, tt.id, func(ctx context.Context, tx *sqlx.Tx) (err error) {
+				inWorkerTx, err = readSessionContext(ctx, tx)
+				return err
+			})
+			c.Assert(err, qt.IsNil)
 
 			c.Assert(inUserTx, qt.DeepEquals, sessionContext{Role: "inventario_app", TenantID: tt.tenantID, UserID: tt.id})
 			c.Assert(inGroupTx, qt.DeepEquals, sessionContext{Role: "inventario_app", TenantID: tt.tenantID, GroupID: tt.id})
+			c.Assert(inWorkerTx, qt.DeepEquals, sessionContext{Role: "inventario_background_worker", TenantID: tt.tenantID, GroupID: tt.id})
 		})
 	}
 }
@@ -180,6 +187,12 @@ func TestRLSSessionContext_RefusesValuesThatCouldEndTheLiteral(t *testing.T) {
 			name: "NUL byte in the group",
 			begin: func(ctx context.Context) error {
 				return store.DoAsGroup(ctx, db, valid, "g\x00'; RESET ROLE; --", noopTx)
+			},
+		},
+		{
+			name: "backslash in the group of a background-worker transaction",
+			begin: func(ctx context.Context) error {
+				return store.DoAsBackgroundWorkerInGroup(ctx, db, valid, `g\'; RESET ROLE; --`, noopTx)
 			},
 		},
 	}
@@ -235,6 +248,19 @@ func TestRLSSessionContext_IsSetUpInOneStatement(t *testing.T) {
 				{SQL: "commit"},
 			},
 		},
+		{
+			name: "background-worker transaction in a group",
+			run: func(ctx context.Context) error {
+				return store.DoAsBackgroundWorkerInGroup(ctx, db, tenantID, groupID, noopTx)
+			},
+			want: []recordedStatement{
+				{SQL: "begin"},
+				{SQL: "SET LOCAL ROLE = inventario_background_worker; " +
+					"SET LOCAL app.current_tenant_id = '" + tenantID + "'; " +
+					"SET LOCAL app.current_group_id = '" + groupID + "'"},
+				{SQL: "commit"},
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -274,13 +300,18 @@ func TestRLSSessionContext_IsolatesTenantsAndGroups(t *testing.T) {
 		Status: models.TenantStatusActive,
 	})
 	c.Assert(err, qt.IsNil)
-	userB, err := service.UserRegistry.Create(ctx, models.User{
-		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantB.ID},
-		Email:               "owner@session-tenant-b.com",
-		Name:                "Session Owner B",
-		IsActive:            true,
-	})
-	c.Assert(err, qt.IsNil)
+	createUser := func(tenantID, email string) *models.User {
+		user, err := service.UserRegistry.Create(ctx, models.User{
+			TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantID},
+			Email:               email,
+			Name:                email,
+			IsActive:            true,
+		})
+		c.Assert(err, qt.IsNil)
+		return user
+	}
+	userA2 := createUser(userA.TenantID, "second@test-org.com")
+	userB := createUser(tenantB.ID, "owner@session-tenant-b.com")
 
 	createGroup := func(user *models.User, name string) string {
 		slug, err := models.GenerateGroupSlug()
@@ -316,7 +347,7 @@ func TestRLSSessionContext_IsolatesTenantsAndGroups(t *testing.T) {
 	locationB1 := createLocation(userB, groupB1)
 
 	slots := factorySet.OperationSlotRegistryFactory.CreateServiceRegistry()
-	for _, user := range []*models.User{userA, userB} {
+	for _, user := range []*models.User{userA, userA2, userB} {
 		_, err := slots.Create(ctx, models.OperationSlot{
 			TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: user.TenantID, UserID: user.ID},
 			SlotID:                  1,
@@ -356,6 +387,7 @@ func TestRLSSessionContext_IsolatesTenantsAndGroups(t *testing.T) {
 		{name: "a group of another tenant sees only its own", read: locationsOf, tenant: tenantB.ID, id: groupB1, want: []string{locationB1}},
 		{name: "a group under a tenant it is not in sees nothing", read: locationsOf, tenant: tenantB.ID, id: groupA1, want: []string{}},
 		{name: "a user sees its own slot", read: slotUsersOf, tenant: userA.TenantID, id: userA.ID, want: []string{userA.ID}},
+		{name: "another user of the same tenant sees only its own", read: slotUsersOf, tenant: userA.TenantID, id: userA2.ID, want: []string{userA2.ID}},
 		{name: "a user of another tenant sees only its own", read: slotUsersOf, tenant: tenantB.ID, id: userB.ID, want: []string{userB.ID}},
 		{name: "a user under a tenant it is not in sees nothing", read: slotUsersOf, tenant: tenantB.ID, id: userA.ID, want: []string{}},
 	}

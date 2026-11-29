@@ -109,15 +109,10 @@ func (p *CurrencyMigrationProcessor) ProcessRunningMigration(ctx context.Context
 
 	startedAt := time.Now()
 
-	err := store.DoAsBackgroundWorker(ctx, p.dbx, func(ctx context.Context, tx *sqlx.Tx) error {
-		// Set tenant + group context so any application-role read inside
-		// the tx (e.g. a future RLS-enabled join) is scoped correctly.
-		// The worker role bypasses RLS but we keep the GUCs in sync so
-		// helper functions (get_current_group_id) see the right value.
-		if err := store.SetTenantAndGroupContext(ctx, tx, op.TenantID, op.GroupID); err != nil {
-			return errxtrace.Wrap("failed to set the session context of the currency migration", err)
-		}
-
+	// The tenant and group of the session are set so helper functions
+	// such as get_current_group_id() see the migration's group. The worker
+	// role's policies still allow every row.
+	err := store.DoAsBackgroundWorkerInGroup(ctx, p.dbx, op.TenantID, op.GroupID, func(ctx context.Context, tx *sqlx.Tx) error {
 		// pg_advisory_xact_lock serialises this group's TX2 with any
 		// concurrent worker process that picks up the same row by
 		// mistake (FOR UPDATE SKIP LOCKED in TX1 already prevents the
