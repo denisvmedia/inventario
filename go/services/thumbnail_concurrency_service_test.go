@@ -108,5 +108,5 @@ func TestThumbnailConcurrency_ExpiredSlotsAreReclaimed(t *testing.T) {
 	_, err = svc.AcquireSlot(ctx, "user-1", "job-2")
 	c.Assert(err, qt.IsNil, qt.Commentf("an expired slot still counted against the limit"))
 
-	c.Assert(svc.CleanupExpiredSlots(ctx), qt.IsNil)
+	c.Assert(svc.CleanupExpiredSlots(ctx, time.Hour), qt.IsNil)
 }

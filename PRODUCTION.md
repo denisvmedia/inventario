@@ -1224,10 +1224,12 @@ After `helm upgrade`:
 - [ ] **Background repairs.** The `housekeeping` worker group of `inventario run workers`
   now runs the file-size backfill that only `inventario run all` ran, so a deployment
   with separate API and worker processes records the size of exports stored with size
-  0, and their groups' storage usage goes up. The thumbnail worker's cleanup puts
-  thumbnail jobs that a stopped or crashed process left in progress back in the queue,
-  once they have been in progress for twice `--detached-thumbnail-job-timeout`
-  (4 minutes by default).
+  0, and their groups' storage usage goes up. The thumbnail worker's cleanup settles
+  thumbnail jobs that a stopped or crashed process left in progress, once they have been
+  in progress for twice `--detached-thumbnail-job-timeout` (4 minutes by default): it
+  frees the job's concurrency slot, counts the run as a failed attempt and puts the job
+  back in the queue, or fails it after its third attempt. A run that reaches the timeout
+  records its failed attempt and frees its slot itself.
 
 ## Appendix D — Rollback
 

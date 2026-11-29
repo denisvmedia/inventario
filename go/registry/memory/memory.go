@@ -66,6 +66,10 @@ func NewFactorySet() *registry.FactorySet {
 	// rename's mutex.
 	tagFactory.SetSavedViewFactory(savedViewFactory)
 
+	// The stale thumbnail job reset deletes the jobs' concurrency slots in
+	// the same sweep; postgres does it in the same statement.
+	thumbnailGenerationJobFactory.SetConcurrencySlotFactory(userConcurrencySlotFactory)
+
 	fs := &registry.FactorySet{}
 	fs.LocationRegistryFactory = locationFactory
 	fs.AreaRegistryFactory = areaFactory

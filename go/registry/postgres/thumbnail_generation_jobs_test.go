@@ -40,43 +40,72 @@ func TestThumbnailGenerationJobRegistry_GetJobByFileID_NotFound(t *testing.T) {
 	c.Assert(job, qt.IsNil)
 }
 
-// A job left in processing past the bound goes back to pending; a job that
-// entered processing recently, and a job in any other status, stay as they are.
+// A job left in processing past the bound counts a failed attempt: it goes
+// back to pending, or fails when that was its last attempt, and the same
+// statement deletes its concurrency slot (#3134). A job that entered
+// processing recently, and a job in any other status, keep their row and
+// their slot.
 func TestThumbnailGenerationJobRegistry_ResetStaleProcessingJobs(t *testing.T) {
 	c := qt.New(t)
 	fx := newFileLinkPGFixture(t)
 	reg := fx.set.ThumbnailGenerationJobRegistry
 	svc := fx.factorySet.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
+	slots := fx.factorySet.UserConcurrencySlotRegistryFactory.CreateServiceRegistry()
 
 	hourAgo := time.Now().Add(-time.Hour)
-	create := func(name string, status models.ThumbnailGenerationStatus, updatedAt time.Time) string {
+	create := func(name string, status models.ThumbnailGenerationStatus, attempts int, updatedAt time.Time) string {
 		file := fx.file(c, name, 1)
 		job, err := reg.Create(fx.ctx, models.ThumbnailGenerationJob{
-			FileID:      file.ID,
-			Status:      status,
-			MaxAttempts: 3,
-			CreatedAt:   updatedAt,
-			UpdatedAt:   updatedAt,
+			FileID:       file.ID,
+			Status:       status,
+			AttemptCount: attempts,
+			MaxAttempts:  3,
+			CreatedAt:    updatedAt,
+			UpdatedAt:    updatedAt,
 		})
+		c.Assert(err, qt.IsNil)
+		_, err = fx.set.UserConcurrencySlotRegistry.Create(fx.ctx, models.UserConcurrencySlot{JobID: job.ID, Status: models.SlotStatusActive})
 		c.Assert(err, qt.IsNil)
 		return job.ID
 	}
-	stale := create("stale", models.ThumbnailStatusProcessing, hourAgo)
-	running := create("running", models.ThumbnailStatusProcessing, time.Now())
-	failed := create("failed", models.ThumbnailStatusFailed, hourAgo)
+	stale := create("stale", models.ThumbnailStatusProcessing, 0, hourAgo)
+	lastAttempt := create("last-attempt", models.ThumbnailStatusProcessing, 2, hourAgo)
+	running := create("running", models.ThumbnailStatusProcessing, 0, time.Now())
+	failed := create("failed", models.ThumbnailStatusFailed, 3, hourAgo)
 
-	reset, err := svc.ResetStaleProcessingJobs(fx.ctx, 10*time.Minute)
+	out, err := svc.ResetStaleProcessingJobs(fx.ctx, 10*time.Minute, "the run stopped")
 	c.Assert(err, qt.IsNil)
-	c.Assert(reset, qt.Equals, 1)
+	c.Assert(out, qt.Equals, registry.StalledJobs{Requeued: 1, Failed: 1})
 
-	for id, want := range map[string]models.ThumbnailGenerationStatus{
-		stale:   models.ThumbnailStatusPending,
-		running: models.ThumbnailStatusProcessing,
-		failed:  models.ThumbnailStatusFailed,
+	held, err := slots.GetUserSlots(fx.ctx, fx.user.ID)
+	c.Assert(err, qt.IsNil)
+	slotJobs := map[string]bool{}
+	for _, slot := range held {
+		slotJobs[slot.JobID] = true
+	}
+
+	for _, tc := range []struct {
+		name     string
+		id       string
+		status   models.ThumbnailGenerationStatus
+		attempts int
+		settled  bool
+	}{
+		{"stale", stale, models.ThumbnailStatusPending, 1, true},
+		{"last attempt", lastAttempt, models.ThumbnailStatusFailed, 3, true},
+		{"running", running, models.ThumbnailStatusProcessing, 0, false},
+		{"failed", failed, models.ThumbnailStatusFailed, 3, false},
 	} {
-		job, err := svc.Get(fx.ctx, id)
-		c.Assert(err, qt.IsNil)
-		c.Assert(job.Status, qt.Equals, want, qt.Commentf("job of file %s", job.FileID))
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			job, err := svc.Get(fx.ctx, tc.id)
+			c.Assert(err, qt.IsNil)
+			c.Assert(job.Status, qt.Equals, tc.status)
+			c.Assert(job.AttemptCount, qt.Equals, tc.attempts)
+			c.Assert(job.ErrorMessage == "the run stopped", qt.Equals, tc.settled)
+			c.Assert(job.ProcessingCompletedAt != nil, qt.Equals, tc.settled)
+			c.Assert(slotJobs[tc.id], qt.Equals, !tc.settled, qt.Commentf("slot kept"))
+		})
 	}
 }
 
@@ -208,9 +237,9 @@ func TestThumbnailGenerationJobRegistry_ResetCountsFromTheClaim(t *testing.T) {
 	running := claim("claim-running", time.Now())
 	stale := claim("claim-stale", time.Now().Add(-time.Hour))
 
-	reset, err := svc.ResetStaleProcessingJobs(fx.ctx, 10*time.Minute)
+	out, err := svc.ResetStaleProcessingJobs(fx.ctx, 10*time.Minute, "the run stopped")
 	c.Assert(err, qt.IsNil)
-	c.Assert(reset, qt.Equals, 1)
+	c.Assert(out, qt.Equals, registry.StalledJobs{Requeued: 1})
 
 	for id, want := range map[string]models.ThumbnailGenerationStatus{
 		running: models.ThumbnailStatusProcessing,

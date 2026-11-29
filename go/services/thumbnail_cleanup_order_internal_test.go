@@ -1,7 +1,12 @@
 package services
 
+// White-box: performCleanup and thumbnailStaleAfter are unexported, and the
+// order and the age bounds of the cleanup steps cannot be observed through
+// the exported API.
+
 import (
 	"context"
+	"maps"
 	"sync"
 	"testing"
 	"time"
@@ -17,14 +22,31 @@ import (
 // performCleanup deletes expired concurrency slots BEFORE it deletes completed
 // jobs (#2122 F5).
 type cleanupOrderRecorder struct {
-	mu    sync.Mutex
-	order []string
+	mu     sync.Mutex
+	order  []string
+	bounds map[string]time.Duration
 }
 
 func (r *cleanupOrderRecorder) record(step string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.order = append(r.order, step)
+}
+
+// bound records the age bound a cleanup step got.
+func (r *cleanupOrderRecorder) bound(step string, olderThan time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.bounds == nil {
+		r.bounds = make(map[string]time.Duration)
+	}
+	r.bounds[step] = olderThan
+}
+
+func (r *cleanupOrderRecorder) boundsSnapshot() map[string]time.Duration {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return maps.Clone(r.bounds)
 }
 
 func (r *cleanupOrderRecorder) snapshot() []string {
@@ -43,9 +65,10 @@ type recordingSlotRegistry struct {
 	rec *cleanupOrderRecorder
 }
 
-func (r *recordingSlotRegistry) CleanupExpiredSlots(ctx context.Context) error {
+func (r *recordingSlotRegistry) CleanupExpiredSlots(ctx context.Context, olderThan time.Duration) error {
 	r.rec.record("slots")
-	return r.UserConcurrencySlotRegistry.CleanupExpiredSlots(ctx)
+	r.rec.bound("slots", olderThan)
+	return r.UserConcurrencySlotRegistry.CleanupExpiredSlots(ctx, olderThan)
 }
 
 // recordingSlotFactory decorates a UserConcurrencySlotRegistryFactory so every
@@ -82,6 +105,11 @@ type recordingJobRegistry struct {
 func (r *recordingJobRegistry) CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error {
 	r.rec.record("jobs")
 	return r.ThumbnailGenerationJobRegistry.CleanupCompletedJobs(ctx, olderThan)
+}
+
+func (r *recordingJobRegistry) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration, errorMessage string) (registry.StalledJobs, error) {
+	r.rec.bound("reset", olderThan)
+	return r.ThumbnailGenerationJobRegistry.ResetStaleProcessingJobs(ctx, olderThan, errorMessage)
 }
 
 // recordingJobFactory decorates a ThumbnailGenerationJobRegistryFactory so
@@ -138,6 +166,50 @@ func TestThumbnailWorker_PerformCleanupOrder(t *testing.T) {
 	worker.performCleanup(context.Background())
 
 	c.Assert(rec.snapshot(), qt.DeepEquals, []string{"slots", "jobs"})
+}
+
+// performCleanup gives the slot cleanup and the stale-job reset the same
+// bound, thumbnailStaleAfter of the run timeout: 4 minutes for the default
+// 2-minute timeout (#3134).
+func TestThumbnailWorker_PerformCleanupBounds(t *testing.T) {
+	c := qt.New(t)
+	rec := &cleanupOrderRecorder{}
+	factorySet := memory.NewFactorySet()
+	factorySet.UserConcurrencySlotRegistryFactory = &recordingSlotFactory{inner: factorySet.UserConcurrencySlotRegistryFactory, rec: rec}
+	factorySet.ThumbnailGenerationJobRegistryFactory = &recordingJobFactory{inner: factorySet.ThumbnailGenerationJobRegistryFactory, rec: rec}
+	worker := NewThumbnailGenerationWorker(factorySet, "memory://", ThumbnailGenerationConfig{
+		MaxConcurrentPerUser: 5,
+		RateLimitPerMinute:   50,
+		SlotDuration:         5 * time.Minute,
+	})
+
+	worker.performCleanup(context.Background())
+
+	c.Assert(rec.boundsSnapshot(), qt.DeepEquals, map[string]time.Duration{
+		"slots": 4 * time.Minute,
+		"reset": 4 * time.Minute,
+	})
+}
+
+// thumbnailStaleAfter is twice the run timeout, but never less than a minute
+// past the end of the run's closing writes.
+func TestThumbnailStaleAfter(t *testing.T) {
+	tests := []struct {
+		timeout time.Duration
+		want    time.Duration
+	}{
+		{timeout: 2 * time.Minute, want: 4 * time.Minute},
+		{timeout: 10 * time.Minute, want: 20 * time.Minute},
+		{timeout: 70 * time.Second, want: 140 * time.Second},
+		{timeout: 30 * time.Second, want: 100 * time.Second},
+		{timeout: 5 * time.Second, want: 75 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.timeout.String(), func(t *testing.T) {
+			c := qt.New(t)
+			c.Assert(thumbnailStaleAfter(tt.timeout), qt.Equals, tt.want)
+		})
+	}
 }
 
 var (

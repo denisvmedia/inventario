@@ -62,11 +62,11 @@ func (s *ThumbnailConcurrencyService) GetUserSlots(ctx context.Context, userID s
 	return slots, nil
 }
 
-// CleanupExpiredSlots removes expired slots
-func (s *ThumbnailConcurrencyService) CleanupExpiredSlots(ctx context.Context) error {
+// CleanupExpiredSlots removes the slots created more than olderThan ago.
+func (s *ThumbnailConcurrencyService) CleanupExpiredSlots(ctx context.Context, olderThan time.Duration) error {
 	slotRegistry := s.factorySet.UserConcurrencySlotRegistryFactory.CreateServiceRegistry()
 
-	err := slotRegistry.CleanupExpiredSlots(ctx)
+	err := slotRegistry.CleanupExpiredSlots(ctx, olderThan)
 	if err != nil {
 		return errxtrace.Wrap("failed to cleanup expired slots", err)
 	}

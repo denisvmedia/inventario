@@ -19,17 +19,26 @@ type baseThumbnailGenerationJobRegistry = Registry[models.ThumbnailGenerationJob
 
 type ThumbnailGenerationJobRegistry struct {
 	*baseThumbnailGenerationJobRegistry
+	slots *UserConcurrencySlotRegistryFactory
 }
 
 // ThumbnailGenerationJobRegistryFactory creates ThumbnailGenerationJobRegistry instances with proper context
 type ThumbnailGenerationJobRegistryFactory struct {
 	baseThumbnailGenerationJobRegistry *Registry[models.ThumbnailGenerationJob, *models.ThumbnailGenerationJob]
+	slots                              *UserConcurrencySlotRegistryFactory
 }
 
 func NewThumbnailGenerationJobRegistryFactory() *ThumbnailGenerationJobRegistryFactory {
 	return &ThumbnailGenerationJobRegistryFactory{
 		baseThumbnailGenerationJobRegistry: NewRegistry[models.ThumbnailGenerationJob, *models.ThumbnailGenerationJob](),
 	}
+}
+
+// SetConcurrencySlotFactory gives the registries the slot store whose rows
+// ResetStaleProcessingJobs deletes, as the postgres statement does. Without
+// it the reset leaves the slots alone.
+func (f *ThumbnailGenerationJobRegistryFactory) SetConcurrencySlotFactory(slots *UserConcurrencySlotRegistryFactory) {
+	f.slots = slots
 }
 
 func (f *ThumbnailGenerationJobRegistryFactory) CreateUserRegistry(ctx context.Context) (registry.ThumbnailGenerationJobRegistry, error) {
@@ -47,6 +56,7 @@ func (f *ThumbnailGenerationJobRegistryFactory) CreateUserRegistry(ctx context.C
 
 	return &ThumbnailGenerationJobRegistry{
 		baseThumbnailGenerationJobRegistry: userRegistry,
+		slots:                              f.slots,
 	}, nil
 }
 
@@ -68,6 +78,7 @@ func (f *ThumbnailGenerationJobRegistryFactory) CreateServiceRegistry() registry
 
 	return &ThumbnailGenerationJobRegistry{
 		baseThumbnailGenerationJobRegistry: serviceRegistry,
+		slots:                              f.slots,
 	}
 }
 
@@ -214,29 +225,44 @@ func (r *ThumbnailGenerationJobRegistry) DeleteByFileID(ctx context.Context, fil
 	return nil
 }
 
-// ResetStaleProcessingJobs mirrors the postgres method.
-func (r *ThumbnailGenerationJobRegistry) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error) {
-	jobs, err := r.List(ctx)
-	if err != nil {
-		return 0, err
+// ResetStaleProcessingJobs mirrors the postgres method. It holds the slot
+// mutex and the job lock for the whole sweep, the in-memory equivalent of
+// the single statement.
+func (r *ThumbnailGenerationJobRegistry) ResetStaleProcessingJobs(_ context.Context, olderThan time.Duration, errorMessage string) (registry.StalledJobs, error) {
+	if r.slots != nil {
+		r.slots.slotMutex.Lock()
+		defer r.slots.slotMutex.Unlock()
 	}
+	r.lock.Lock()
+	defer r.lock.Unlock()
 
-	now := time.Now()
+	now := models.DBTime(time.Now())
 	cutoff := now.Add(-olderThan)
-	reset := 0
-	for _, job := range jobs {
-		if job.Status != models.ThumbnailStatusProcessing || !job.UpdatedAt.Before(cutoff) {
+	var out registry.StalledJobs
+	var settled []string
+	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
+		job := pair.Value
+		if !r.isItemVisible(job) || job.Status != models.ThumbnailStatusProcessing || !job.UpdatedAt.Before(cutoff) {
 			continue
 		}
-		job.Status = models.ThumbnailStatusPending
+		job.AttemptCount++
+		job.ErrorMessage = errorMessage
+		job.ProcessingCompletedAt = new(now)
 		job.UpdatedAt = now
-		if _, err := r.Update(ctx, *job); err != nil {
-			return reset, errxtrace.Wrap("failed to reset stale thumbnail generation job", err, errx.Attrs("job_id", job.ID))
+		if job.AttemptCount >= job.MaxAttempts {
+			job.Status = models.ThumbnailStatusFailed
+			out.Failed++
+		} else {
+			job.Status = models.ThumbnailStatusPending
+			out.Requeued++
 		}
-		reset++
+		settled = append(settled, job.ID)
+	}
+	if r.slots != nil {
+		r.slots.deleteByJobIDsLocked(settled)
 	}
 
-	return reset, nil
+	return out, nil
 }
 
 // CleanupCompletedJobs removes completed/failed jobs older than the specified duration

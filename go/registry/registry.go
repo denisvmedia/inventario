@@ -2317,11 +2317,15 @@ type ThumbnailGenerationJobRegistry interface {
 	// CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 	CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error
 
-	// ResetStaleProcessingJobs moves the jobs whose status has been processing
-	// for longer than olderThan, by updated_at, back to pending and returns how
-	// many it moved. Such a job belongs to a process that exited while it ran
-	// the job; the next poll picks it up again. Service mode only.
-	ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error)
+	// ResetStaleProcessingJobs settles the jobs whose status has been
+	// processing for longer than olderThan, by updated_at. Such a job has no
+	// run left to finish it: the process exited, or the run could not record
+	// its outcome. The run counts as a failed attempt. A job that has used
+	// its last attempt fails, the others go back to pending for the next poll;
+	// both get errorMessage and a processing_completed_at of now. The same
+	// write deletes the concurrency slots of every job it settles, so a slot
+	// the run never released does not block the next run. Service mode only.
+	ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration, errorMessage string) (StalledJobs, error)
 
 	// DeleteByFileID removes every thumbnail generation job referencing the
 	// given file. Used by the file-deletion cleanup path to break the
@@ -2343,8 +2347,10 @@ type UserConcurrencySlotRegistry interface {
 	// GetUserSlots returns all slots for a user
 	GetUserSlots(ctx context.Context, userID string) ([]*models.UserConcurrencySlot, error)
 
-	// CleanupExpiredSlots removes expired slots
-	CleanupExpiredSlots(ctx context.Context) error
+	// CleanupExpiredSlots removes the slots created more than olderThan ago.
+	// A run holds its slot for as long as it runs, so a slot older than the
+	// longest run belongs to a run that ended without releasing it.
+	CleanupExpiredSlots(ctx context.Context, olderThan time.Duration) error
 
 	// DeleteByJobID removes every concurrency slot referencing the given
 	// thumbnail generation job. Used by the thumbnail-cleanup path to break
