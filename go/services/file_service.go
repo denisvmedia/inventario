@@ -98,6 +98,11 @@ func (s *FileService) GenerateThumbnails(ctx context.Context, file *models.FileE
 	// Generate thumbnails for each size. Scaling fits the longer side, so
 	// turning the small result gives the same picture as turning the photo.
 	for sizeName, maxSize := range s.thumbnailSizes {
+		// Decoding and resizing do not watch ctx, so a run past its deadline
+		// stops here instead of resizing for nothing.
+		if err := ctx.Err(); err != nil {
+			return errxtrace.Wrap("thumbnail generation stopped", err)
+		}
 		thumbnailPath := s.getThumbnailPath(file.TenantID, file.ID, sizeName)
 		thumbnail := imageprocessor.Orient(s.imageProcessor.CreateThumbnail(img, maxSize), orientation)
 		if err := writeThumbnail(ctx, b, thumbnailPath, thumbnail); err != nil {

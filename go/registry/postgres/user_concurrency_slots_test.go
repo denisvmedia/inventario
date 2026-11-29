@@ -31,8 +31,10 @@ func TestUserConcurrencySlotRegistry_CleanupExpiredSlots(t *testing.T) {
 		c.Assert(err, qt.IsNil)
 		return job.ID
 	}
-	create("slot-old", time.Now().Add(-time.Hour))
-	newJob := create("slot-new", time.Now())
+	// The old slot is past the bound by minutes, not hours, so a cleanup that
+	// keeps a longer cutoff of its own keeps the slot and fails the test.
+	create("slot-old", models.DBTime(time.Now().Add(-20*time.Minute)))
+	newJob := create("slot-new", models.DBTime(time.Now()))
 
 	c.Assert(slots.CleanupExpiredSlots(fx.ctx, 10*time.Minute), qt.IsNil)
 

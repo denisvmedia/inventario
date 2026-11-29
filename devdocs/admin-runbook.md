@@ -593,7 +593,7 @@ uses.
 | `export` | `exports` (`type <> 'imported'`) | the export run returns an error, or its worker stops during its third run | yes: runs again from the start |
 | `import` | `exports` (`type = 'imported'`) | the upload cannot be read or validated, or its worker stops during its third run | yes: reads the uploaded file again |
 | `restore` | `restore_operations` | the restore run returns an error, or its worker stops while it runs | no: it may have written part of the backup; start a new restore |
-| `thumbnail` | `thumbnail_generation_jobs` | the last of its attempts fails | yes: gets a fresh set of attempts |
+| `thumbnail` | `thumbnail_generation_jobs` | the last of its attempts fails, or its worker stops during its third run | yes: gets a fresh set of attempts |
 | `intake` | `intake_sources` | the scan fails for good, or the sweep gives up on it | yes: due at once, with its attempt count kept |
 | `currency-migration` | `currency_migrations` | the recovery sweep finds it stuck | no: the rate was confirmed for that moment; start a new migration |
 | `personal-data-export` | `personal_data_exports` | the build returns an error, or its worker stops during its third build | yes: builds the copy again from the start |
@@ -653,6 +653,19 @@ days while the copy waits for the worker; when the build finishes, the
 copy is kept 7 days from then, like any other. A retry is not a new
 request: the user's daily limit still counts from the request they made,
 so it neither uses up nor resets their next request.
+
+A thumbnail job has no heartbeat; its run has a deadline instead,
+`--detached-thumbnail-job-timeout` (2 minutes by default). A run that
+reaches it records a failed attempt and frees its concurrency slot itself.
+A job still in progress twice that long after it was claimed (4 minutes by
+default, and never less than the timeout plus 70 seconds) belongs to a run
+that ended without recording its end, because its worker stopped. The
+thumbnail worker's cleanup, every 5 minutes, counts that run as a failed
+attempt with "the worker stopped before the thumbnail job finished", frees
+the job's slot and puts the job back in the queue. A job whose worker stops
+during its third run fails for good, is listed here and counts once in
+`inventario_jobs_dead_lettered_total`. The same cleanup removes any
+concurrency slot older than that bound.
 
 Only the newest thumbnail job of a file counts. While that job is failed and
 nobody has retried or discarded it, viewing the file starts no new job, so a

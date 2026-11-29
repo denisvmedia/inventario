@@ -327,12 +327,12 @@ func (w *ThumbnailGenerationWorker) processPendingJobs(ctx context.Context) {
 // way round let an orphan slot still reference a completed job and block its
 // deletion.
 func (w *ThumbnailGenerationWorker) performCleanup(ctx context.Context) {
-	// A job's context ends detachedJobTimeout after its run starts, and the
-	// writes that end the run take a few seconds at most (see
-	// thumbnailFinishTimeout). A slot, or a job still in processing, older
-	// than twice the timeout has no run left: the process exited, or the run
-	// could not record its end.
-	staleAfter := 2 * w.detachedJobTimeout
+	// A run's context ends detachedJobTimeout after the run starts, before it
+	// takes its slot and claims its job, and its closing writes fail
+	// thumbnailFinishTimeout after that. A slot, or a job still in
+	// processing, older than thumbnailStaleAfter has no run that can still
+	// write: the process exited, or the run could not record its end.
+	staleAfter := thumbnailStaleAfter(w.detachedJobTimeout)
 
 	// Cleanup expired concurrency slots first to free the FK referencing
 	// completed jobs. These are slots whose run ended without releasing

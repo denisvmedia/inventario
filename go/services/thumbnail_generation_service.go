@@ -22,15 +22,33 @@ const StalledThumbnailJobError = "the worker stopped before the thumbnail job fi
 // thumbnailFinishTimeout bounds the writes that end a run: its outcome and
 // the release of its concurrency slot. They run under a context of their
 // own, so a run cut off by its deadline (--detached-thumbnail-job-timeout)
-// still records the failed attempt and frees its slot. It is far below the
-// margin the stale-job reset leaves after the deadline.
+// still records the failed attempt and frees its slot. The window counts
+// from the run's deadline, not from the write. Decoding and resizing do not
+// watch the context, so a run can overrun its deadline; one that overran it
+// by more than the window may find its job settled by the stale-job reset
+// and claimed by another run, and its writes would land on that run's claim
+// and slot. They fail instead.
 const thumbnailFinishTimeout = 10 * time.Second
 
 // finishContext returns the context for the writes that end a run; see
-// thumbnailFinishTimeout. It keeps the values of ctx but not its deadline or
-// cancellation.
+// thumbnailFinishTimeout. It keeps the values of ctx but not its
+// cancellation, and ends thumbnailFinishTimeout after the deadline of ctx,
+// or after now when ctx has none.
 func finishContext(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), thumbnailFinishTimeout)
+	base := context.WithoutCancel(ctx)
+	if deadline, ok := ctx.Deadline(); ok {
+		return context.WithDeadline(base, deadline.Add(thumbnailFinishTimeout))
+	}
+	return context.WithTimeout(base, thumbnailFinishTimeout)
+}
+
+// thumbnailStaleAfter is how long a job may stay in processing, and a
+// concurrency slot may exist, before the cleanup takes its run for gone:
+// twice the run timeout, and at least a minute past the end of the run's
+// closing writes (thumbnailFinishTimeout), so the cleanup never settles a job
+// whose run may still record its outcome.
+func thumbnailStaleAfter(jobTimeout time.Duration) time.Duration {
+	return max(2*jobTimeout, jobTimeout+thumbnailFinishTimeout+time.Minute)
 }
 
 // ThumbnailGenerationService manages thumbnail generation jobs and coordination
@@ -312,8 +330,8 @@ func (s *ThumbnailGenerationService) CleanupCompletedJobs(ctx context.Context, o
 
 // ResetStaleProcessingJobs settles the jobs left in processing for longer
 // than olderThan and frees their concurrency slots: each counts a failed
-// attempt, and goes back to pending or, after its last attempt, fails with
-// StalledThumbnailJobError. The jobs that failed count as dead-lettered.
+// attempt, gets StalledThumbnailJobError, and goes back to pending or, after
+// its last attempt, fails. The jobs that failed count as dead-lettered.
 func (s *ThumbnailGenerationService) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (registry.StalledJobs, error) {
 	jobRegistry := s.factorySet.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
 

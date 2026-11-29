@@ -74,9 +74,23 @@ func (r slowFileRegistry) Get(ctx context.Context, id string) (*models.FileEntit
 	return r.FileRegistry.Get(context.WithoutCancel(ctx), id)
 }
 
+// gatedFileRegistry holds the file read until release is closed, then fails
+// it with the reader's context error: a run that ends when the test says so.
+type gatedFileRegistry struct {
+	registry.FileRegistry
+	reading chan struct{}
+	release chan struct{}
+}
+
+func (r gatedFileRegistry) Get(ctx context.Context, _ string) (*models.FileEntity, error) {
+	close(r.reading)
+	<-r.release
+	return nil, ctx.Err()
+}
+
 type slowFileFactory struct {
 	registry.FileRegistryFactory
-	files slowFileRegistry
+	files registry.FileRegistry
 }
 
 func (f slowFileFactory) CreateServiceRegistry() registry.FileRegistry {
@@ -93,6 +107,20 @@ func (f *thumbnailFixture) slowRuns(fail bool) {
 	}
 	f.fs.ThumbnailGenerationJobRegistryFactory = ctxBoundJobFactory{ThumbnailGenerationJobRegistryFactory: f.fs.ThumbnailGenerationJobRegistryFactory}
 	f.fs.UserConcurrencySlotRegistryFactory = ctxBoundSlotFactory{UserConcurrencySlotRegistryFactory: f.fs.UserConcurrencySlotRegistryFactory}
+}
+
+// gatedRuns is slowRuns with a file read that ends when the test closes the
+// returned registry's release channel. It serves one read.
+func (f *thumbnailFixture) gatedRuns() gatedFileRegistry {
+	files := f.fs.FileRegistryFactory
+	f.slowRuns(true)
+	gate := gatedFileRegistry{
+		FileRegistry: files.CreateServiceRegistry(),
+		reading:      make(chan struct{}),
+		release:      make(chan struct{}),
+	}
+	f.fs.FileRegistryFactory = slowFileFactory{FileRegistryFactory: files, files: gate}
+	return gate
 }
 
 // runPastDeadline runs the job under a deadline that the slow file read
@@ -211,6 +239,45 @@ func TestThumbnailGenerationService_ResetFreesTheDeadRunsSlot(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Assert(got.Status, qt.Equals, models.ThumbnailStatusCompleted)
 	c.Assert(got.AttemptCount, qt.Equals, 1)
+}
+
+// A run that ends long after its deadline, by when the stale-job reset may
+// have settled its job and another run claimed it, writes nothing: the job
+// keeps the newer run's claim and the newer run keeps its slot (#3134).
+func TestThumbnailGenerationService_RunLongPastItsDeadlineLeavesTheNextRunAlone(t *testing.T) {
+	c := qt.New(t)
+	f := newThumbnailFixture(c)
+	ctx := context.Background()
+	jobs := f.fs.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
+	job := must.Must(f.service.RequestThumbnailGeneration(f.reqCtx, f.document(c).ID))
+	gate := f.gatedRuns()
+
+	// The run's deadline passed a minute ago, longer than its closing writes
+	// may take. The memory registries it uses before the file read ignore
+	// the context, so it still takes a slot and claims the job.
+	runCtx, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Minute))
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- f.service.ProcessThumbnailGeneration(runCtx, job.ID) }()
+	<-gate.reading
+
+	// The cleanup settles the job and frees its slot; the next run takes a
+	// slot and claims the job.
+	out, err := f.service.ResetStaleProcessingJobs(ctx, -time.Minute)
+	c.Assert(err, qt.IsNil)
+	c.Assert(out, qt.Equals, registry.StalledJobs{Requeued: 1})
+	f.deadRun(c, job, time.Now())
+	claimed := must.Must(jobs.Get(ctx, job.ID))
+
+	close(gate.release)
+	c.Assert(<-done, qt.ErrorIs, context.DeadlineExceeded)
+
+	got, err := jobs.Get(ctx, job.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(got, qt.DeepEquals, claimed)
+	slots, err := f.fs.UserConcurrencySlotRegistryFactory.CreateServiceRegistry().GetUserSlots(ctx, job.UserID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(slots, qt.HasLen, 1)
 }
 
 // A dead run on the job's last attempt fails the job for good, and the
