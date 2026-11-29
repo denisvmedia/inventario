@@ -20668,9 +20668,10 @@ export type components = {
             sha256?: string;
             /**
              * @description SizeBytes is the byte size of the stored blob, captured at upload time
-             *     and used by the per-group storage-usage aggregation (#1388). Defaults
-             *     to 0 for rows that pre-date the column; a backfill walks the bucket
-             *     and updates them best-effort on first boot.
+             *     and used by the per-group storage-usage aggregation (#1388). It is 0
+             *     for rows that pre-date the column and for an export whose size probe
+             *     failed; a backfill at startup walks the bucket and updates them
+             *     best-effort.
              */
             size_bytes?: number;
             /** @description Tags are optional tags for categorization and search */

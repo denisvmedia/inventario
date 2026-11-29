@@ -18,9 +18,10 @@ import (
 // enough that each round-trip carries useful work.
 const storageBackfillBatchSize = 200
 
-// BackfillFileSizes walks every file row whose size_bytes is still 0
-// (legacy rows that pre-date the column added in #1388) and updates
-// them with the byte size reported by the upload bucket. The function
+// BackfillFileSizes walks every file row whose size_bytes is still 0 and
+// updates it with the byte size reported by the upload bucket. Such rows
+// pre-date the column added in #1388, or belong to an export whose size
+// probe failed after the archive was written. The function
 // is idempotent: a second invocation is a no-op once every row has
 // been measured.
 //
@@ -136,8 +137,9 @@ func backfillBatch(ctx context.Context, fileReg backfillFileRegistry, bucket *bl
 			continue
 		}
 
-		file.SizeBytes = attrs.Size
-		if _, updErr := fileReg.Update(ctx, *file); updErr != nil {
+		// Only size_bytes is written, so a title or link edit made since the
+		// batch was listed is kept.
+		if updErr := fileReg.SetSize(ctx, file.ID, attrs.Size); updErr != nil {
 			slog.DebugContext(ctx, "storage backfill: update failed",
 				"file_id", file.ID, "error", updErr.Error())
 			res.failed++
@@ -152,9 +154,9 @@ func backfillBatch(ctx context.Context, fileReg backfillFileRegistry, bucket *bl
 }
 
 // backfillFileRegistry narrows the registry surface backfillBatch
-// touches — only Update on a service-mode FileRegistry. Stated as a
+// touches — only SetSize on a service-mode FileRegistry. Stated as a
 // local interface so the helper is trivially mockable in tests
 // without dragging in the whole registry.FileRegistry contract.
 type backfillFileRegistry interface {
-	Update(ctx context.Context, file models.FileEntity) (*models.FileEntity, error)
+	SetSize(ctx context.Context, id string, sizeBytes int64) error
 }

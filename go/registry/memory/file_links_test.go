@@ -171,6 +171,29 @@ func TestFileRegistry_Memory_Links(t *testing.T) {
 		c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 	})
 
+	t.Run("set size writes only the size of a file that has none", func(t *testing.T) {
+		c := qt.New(t)
+		ctx := fileLinkTestContext(c, "group-sizes")
+		reg := factory.MustCreateUserRegistry(ctx)
+		svc := factory.CreateServiceRegistry()
+
+		file, err := reg.Create(ctx, newLinkTestFile("unsized", 0, commodityLink("lamp", "images")))
+		c.Assert(err, qt.IsNil)
+		edit := *file
+		edit.Title = "Renamed"
+		_, err = reg.Update(ctx, edit)
+		c.Assert(err, qt.IsNil)
+
+		c.Assert(svc.SetSize(ctx, file.ID, 42), qt.IsNil)
+		c.Assert(svc.SetSize(ctx, file.ID, 7), qt.IsNil)
+
+		got, err := reg.Get(ctx, file.ID)
+		c.Assert(err, qt.IsNil)
+		c.Assert(got.Title, qt.Equals, "Renamed")
+		c.Assert(got.SizeBytes, qt.Equals, int64(42))
+		c.Assert(linkKeys(got), qt.DeepEquals, []string{"commodity/lamp/images"})
+	})
+
 	t.Run("update keeps links and checksum", func(t *testing.T) {
 		c := qt.New(t)
 		ctx := fileLinkTestContext(c, "group-1")

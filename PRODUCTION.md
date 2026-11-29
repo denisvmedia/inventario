@@ -951,13 +951,20 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   makes before it applies anything: that the extensions the migrations need are
   installed, that no two tenants share a domain, and that no file still keeps its
   attachment in the columns of `files` that v0.3.0 moves it out of. Each failure names
-  what to fix.
+  what to fix. It refuses what the real run refuses too: a migration left dirty, a gap
+  in the applied migrations, an applied migration whose file changed, and one the image
+  has no file for that is older than the image's newest migration. Applied migrations
+  the image has no file for that are all newer than its own, what a newer release
+  leaves, it accepts with a warning, as the real run does (Appendix D). It writes
+  nothing and logs the statements it would run.
 
 - [ ] The setup hook re-runs migrations idempotently. ⚠️ **Migrations must be
   backward-compatible** (expand-contract): during the rolling update, old-image pods
   serve traffic against the newly migrated schema. This holds in `argocdMode` too — it
   shortens the window, it does not remove it. See the chart README, "Database
-  migrations". An old pod keeps working when the migration adds a table, an index, or a
+  migrations". The same rule is what lets you go back to the previous release after the
+  migrations ran (Appendix D).
+  An old pod keeps working when the migration adds a table, an index, or a
   column that is nullable or has a default: it ignores columns it does not know, and its
   inserts name their columns, so the database fills in the default. It fails when the
   migration drops or renames a column or table it uses, changes a column's type, adds a
@@ -1128,17 +1135,54 @@ every minute until it is replaced; that is expected.
 
 ## Appendix D — Rollback
 
-Whether you can go back to the previous release without restoring the database depends
-on whether a migration of the bad release ran, fully or in part. A migration that ran
-leaves its row in `schema_migrations`. An upgrade refused before any migration ran (by a
-preflight check, such as the legacy file link check or a missing extension) leaves none,
-and neither does a migration whose transaction rolled back.
+What going back needs depends on which release you go back to, how many releases back it
+is, and whether a migration added after it ran, fully or in part. "The first upgrade you
+are reversing" below is the upgrade from the release you go back to onto the next one.
 
-List the migrations the bad release added. The number a file name starts with is its
-version:
+From the first release after v0.3.0 on, `inventario db migrate up` accepts a database a
+newer release migrated. When every migration of its own is applied, and every migration
+the database records that it does not have is newer than all of its own, it logs a
+warning (`schema_migrations records migrations newer than the binary's embedded
+migrations`), applies nothing and exits 0. The setup Job and the `migrate` init container
+succeed, and the release runs on the newer schema. That is safe because of the
+expand-contract rule in Appendix C ("Migrations must be backward-compatible"): each
+release's migrations must keep working with the previous release's code.
+
+The rule has limits, and `migrate up` checks none of them:
+
+- It covers the previous release only. `migrate up` accepts a database two or more
+  releases ahead just the same, since it cannot tell one release back from two, but no
+  rule keeps the older code working against that schema. Going back two releases or more
+  needs the restore of the backup taken before the first upgrade you are reversing.
+- A release can break the rule when keeping the previous release working costs too much.
+  Its migrations then do something the previous release cannot run against: drop or
+  rename a column or table the previous release still reads or writes, add a `NOT NULL`
+  column without a default, add a `CHECK`, foreign key or unique constraint the previous
+  release's writes can break, or change a row security policy or SQL function the
+  previous release relies on. A drop of something the previous release no longer uses
+  does not count. Such a release says so in the `### Operators` part of its section in
+  [CHANGELOG.md](CHANGELOG.md), and going back from it after its migrations ran needs the
+  restore. Read the Operators notes of the release you are leaving before you go back
+  without a restore.
+- It covers the schema, not the data. Rows the newer release wrote can hold values the
+  previous release does not know, such as a new status or type, and the previous release
+  can fail on those rows or show them wrongly. A release that writes such values says so
+  in its Operators notes too.
+
+v0.3.0 and earlier do not accept such a database. Their `inventario db migrate up`
+refuses a database that records a migration they have no file for: `migration <version>
+is recorded as applied and this directory has no file for it`.
+
+A migration that ran leaves its row in `schema_migrations`. An upgrade refused before any
+migration ran (by a preflight check, such as the legacy file link check or a missing
+extension) leaves none, and neither does a migration whose transaction rolled back. To
+tell whether a migration added after the release you go back to ran, list the migrations
+added between that release (`<TARGET_TAG>`) and the one you upgraded to last
+(`<CURRENT_TAG>`). Across several releases this covers each of them, not only the bad
+one. The number a file name starts with is its version:
 
 ```bash
-git diff --name-only --diff-filter=A <PREVIOUS_TAG> <BAD_TAG> -- go/schema/migrations/_sqldata/
+git diff --name-only --diff-filter=A <TARGET_TAG> <CURRENT_TAG> -- go/schema/migrations/_sqldata/
 ```
 
 Then look for those versions in the database, with the migration DSN:
@@ -1148,22 +1192,37 @@ psql "$MIGRATOR_DSN" -c "SELECT version, description, state FROM schema_migratio
 ```
 
 A row in any state means a migration ran: `applied` fully, any other state in part. If you
-have already tried to go back, the previous release's refusal names such a migration:
-`migration <version> is recorded as applied and this directory has no file for it`.
+have already tried to go back to v0.3.0 or earlier, its refusal names such a migration.
 
-- [ ] **No migration of the bad release ran** (no row, or the release added none). Go
-  back without a restore: `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
+- [ ] **Going back one release, to the first release after v0.3.0 or a later one.** Go
+  back without a restore, whether a migration of the bad release ran or not, unless the
+  bad release's Operators notes say that going back needs the restore:
+  `helm rollback inventario <PREVIOUS_REVISION> -n <NAMESPACE>`
   (`helm history inventario -n <NAMESPACE>` to find it), or re-pin the previous image tag
   and `helm upgrade`. Restoring the backup here would discard every write accepted since
-  it was taken.
-- [ ] ⚠️ **A migration of the bad release ran, fully or in part.** Restore the Postgres
-  backup taken before the upgrade, then deploy the previous release. Going back without
-  the restore does not work: the previous release's `inventario db migrate up` refuses a
-  database that records a migration it has no file for. A re-pinned `helm upgrade` fails
-  in the setup Job, and with `migrateInInitContainer=true` or in ArgoCD mode the previous
-  pods never become Ready. A plain `helm rollback` in Job mode runs no setup Job, so it
-  does start the previous pods, but every later `helm upgrade` that keeps the previous
-  image fails in the setup Job.
+  it was taken. The exception is a migration of the bad release that stopped partway, a
+  row in a state other than `applied`: every release refuses that database as dirty, the
+  previous one included, and `inventario db migrate up` exits with status 3. Reconcile
+  the schema and the revision row by hand (chart README, "When a migration fails"), or
+  restore the backup taken before the upgrade.
+- [ ] ⚠️ **Going back two releases or more, or from a release whose Operators notes say
+  going back needs the restore, once a migration of a release you leave ran.** Restore
+  the Postgres backup taken before the first upgrade you are reversing, then deploy the
+  release.
+  `inventario db migrate up` does not stop you: it accepts the database with the same
+  warning.
+- [ ] **Going back to v0.3.0 or earlier, and no migration added after it ran** (no row,
+  or the releases since added none). Go back without a restore, as above.
+- [ ] ⚠️ **Going back to v0.3.0 or earlier after a migration added after it ran, fully
+  or in part, in the bad release or in any release between.** Restore the Postgres
+  backup taken before the first upgrade you are reversing, then deploy the release you
+  go back to. An upgrade that ran no migration needs no undoing, so the backup taken
+  before the first upgrade that ran one of those migrations is enough. Going back
+  without the restore does not work: that release's `inventario db migrate up` refuses
+  the database. A re-pinned `helm upgrade` fails in the setup Job, and with
+  `migrateInInitContainer=true` or in ArgoCD mode its pods never become Ready. A plain
+  `helm rollback` in Job mode runs no setup Job, so it does start its pods, but every
+  later `helm upgrade` that keeps its image fails in the setup Job.
 - [ ] The schema is never rolled back in production. The embedded migrator does not
   downgrade, `inventario db migrate` has no `down` command, a down migration that drops
   a column drops the data in it, and the down migrations of a release ship only in that
@@ -1183,9 +1242,9 @@ have already tried to go back, the previous release's refusal names such a migra
   ```
 
 - [ ] Going back to v0.3.0 from the release that drops the legacy file link columns of
-  `files` follows the same rule. That release refuses to upgrade while files still keep
-  attachments in those columns (`files still have attachments in the legacy link
-  columns`). The refusal comes before any migration runs, so v0.3.0 needs no restore
+  `files` follows the v0.3.0 rule above. That release refuses to upgrade while files
+  still keep attachments in those columns (`files still have attachments in the legacy
+  link columns`). The refusal comes before any migration runs, so v0.3.0 needs no restore
   then. Once the release's migrations have run, going back to v0.3.0 needs the restore.
 - [ ] ⚠️ Rolling the image back to v0.2.x after the upgrade has migrated is not
   supported: v0.2.x cannot read a table that gained a column, nor an item with an unknown

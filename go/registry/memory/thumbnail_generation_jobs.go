@@ -194,6 +194,31 @@ func (r *ThumbnailGenerationJobRegistry) DeleteByFileID(ctx context.Context, fil
 	return nil
 }
 
+// ResetStaleProcessingJobs mirrors the postgres method.
+func (r *ThumbnailGenerationJobRegistry) ResetStaleProcessingJobs(ctx context.Context, olderThan time.Duration) (int, error) {
+	jobs, err := r.List(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	now := time.Now()
+	cutoff := now.Add(-olderThan)
+	reset := 0
+	for _, job := range jobs {
+		if job.Status != models.ThumbnailStatusProcessing || !job.UpdatedAt.Before(cutoff) {
+			continue
+		}
+		job.Status = models.ThumbnailStatusPending
+		job.UpdatedAt = now
+		if _, err := r.Update(ctx, *job); err != nil {
+			return reset, errxtrace.Wrap("failed to reset stale thumbnail generation job", err, errx.Attrs("job_id", job.ID))
+		}
+		reset++
+	}
+
+	return reset, nil
+}
+
 // CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 func (r *ThumbnailGenerationJobRegistry) CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error {
 	jobs, err := r.List(ctx)

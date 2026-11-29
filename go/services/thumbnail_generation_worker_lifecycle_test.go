@@ -9,6 +9,7 @@ import (
 	qt "github.com/frankban/quicktest"
 
 	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/memory"
 	"go.5x5.cz/inventario/services"
 )
@@ -196,4 +197,111 @@ func TestThumbnailWorker_GetStatsReportsJobCountsAndSlots(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Assert(stats["job_counts"], qt.IsNotNil)
 	c.Check(stats["active_slots"], qt.Equals, 0)
+}
+
+// blockingJobRegistry hands out one pending job and blocks the job's Get until
+// release is closed, so the batch stays in flight for as long as a test needs.
+type blockingJobRegistry struct {
+	registry.ThumbnailGenerationJobRegistry
+	started     chan struct{}
+	startedOnce sync.Once
+	release     chan struct{}
+}
+
+func (r *blockingJobRegistry) GetPendingJobs(context.Context, int) ([]*models.ThumbnailGenerationJob, error) {
+	job := &models.ThumbnailGenerationJob{Status: models.ThumbnailStatusPending}
+	job.ID = "blocking-job"
+	return []*models.ThumbnailGenerationJob{job}, nil
+}
+
+func (r *blockingJobRegistry) Get(context.Context, string) (*models.ThumbnailGenerationJob, error) {
+	r.startedOnce.Do(func() { close(r.started) })
+	<-r.release
+	// Not pending, so the job ends without touching anything else.
+	return &models.ThumbnailGenerationJob{Status: models.ThumbnailStatusCompleted}, nil
+}
+
+type blockingJobFactory struct {
+	registry.ThumbnailGenerationJobRegistryFactory
+	jobs *blockingJobRegistry
+}
+
+func (f blockingJobFactory) CreateServiceRegistry() registry.ThumbnailGenerationJobRegistry {
+	return f.jobs
+}
+
+// Stop returns while a batch is in flight instead of waiting for the batch
+// timeout. In `run all` and `run workers` the worker's context is canceled
+// only after every Stop has returned, so a Stop that waited for the batch held
+// up the whole shutdown.
+func TestThumbnailWorker_StopDoesNotWaitForABatchInFlight(t *testing.T) {
+	c := qt.New(t)
+
+	jobs := &blockingJobRegistry{started: make(chan struct{}), release: make(chan struct{})}
+	c.Cleanup(func() { close(jobs.release) })
+	factorySet := memory.NewFactorySet()
+	factorySet.ThumbnailGenerationJobRegistryFactory = blockingJobFactory{
+		ThumbnailGenerationJobRegistryFactory: factorySet.ThumbnailGenerationJobRegistryFactory,
+		jobs:                                  jobs,
+	}
+	config := services.ThumbnailGenerationConfig{
+		MaxConcurrentPerUser: 2,
+		RateLimitPerMinute:   50,
+		SlotDuration:         time.Minute,
+	}
+	w := services.NewThumbnailGenerationWorker(factorySet, "memory://", config,
+		services.WithThumbnailPollInterval(2*time.Millisecond),
+		services.WithThumbnailJobBatchTimeout(time.Hour),
+	)
+	w.Start(context.Background())
+
+	select {
+	case <-jobs.started:
+	case <-time.After(5 * time.Second):
+		c.Fatal("the worker never started a job")
+	}
+
+	stopWithin(c, w, 2*time.Second)
+	c.Check(w.IsRunning(), qt.IsFalse)
+}
+
+// A job that a stopped or crashed process left in processing goes back to the
+// queue at the next cleanup once it is older than twice the per-job timeout;
+// RequestThumbnailGeneration would otherwise hand that job back forever.
+func TestThumbnailWorker_CleanupRequeuesAJobLeftInProcessing(t *testing.T) {
+	c := qt.New(t)
+
+	factorySet := memory.NewFactorySet()
+	jobs := factorySet.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
+	hourAgo := time.Now().Add(-time.Hour)
+	job, err := jobs.Create(c.Context(), models.ThumbnailGenerationJob{
+		FileID:      "file-1",
+		Status:      models.ThumbnailStatusProcessing,
+		MaxAttempts: 3,
+		CreatedAt:   hourAgo,
+		UpdatedAt:   hourAgo,
+	})
+	c.Assert(err, qt.IsNil)
+
+	config := services.ThumbnailGenerationConfig{MaxConcurrentPerUser: 2, RateLimitPerMinute: 50, SlotDuration: time.Minute}
+	w := services.NewThumbnailGenerationWorker(factorySet, "memory://", config,
+		services.WithThumbnailPollInterval(time.Hour),
+		services.WithThumbnailCleanupInterval(10*time.Millisecond),
+		services.WithDetachedThumbnailJobTimeout(time.Minute),
+	)
+	w.Start(c.Context())
+	defer stopWithin(c, w, 5*time.Second)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		got, err := jobs.Get(c.Context(), job.ID)
+		c.Assert(err, qt.IsNil)
+		if got.Status == models.ThumbnailStatusPending {
+			break
+		}
+		if time.Now().After(deadline) {
+			c.Fatalf("the job is still %s after 5s", got.Status)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
