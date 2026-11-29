@@ -811,3 +811,19 @@ func StartFileChecksumBackfill(ctx context.Context, rs *RuntimeSetup, _ *Config)
 		wg.Wait()
 	}
 }
+
+// StartFileSizeBackfill records, in the background, the size of the files
+// whose size is still 0 (see services.BackfillFileSizes) and returns a stop
+// function that cancels the pass and waits for it to return. A slow bucket
+// walk does not delay readiness, and a blob error is logged, not fatal.
+func StartFileSizeBackfill(ctx context.Context, rs *RuntimeSetup, _ *Config) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		services.BackfillFileSizes(ctx, rs.FactorySet, rs.Params.UploadLocation)
+	})
+	return func() {
+		cancel()
+		wg.Wait()
+	}
+}

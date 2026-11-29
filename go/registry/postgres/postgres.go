@@ -2,6 +2,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/go-extras/errx"
@@ -174,10 +177,36 @@ func NewRegistrySetWithUserAndGroupID(dbx *sqlx.DB, userID, tenantID, groupID st
 	return s
 }
 
+// NewPostgresRegistrySet returns a function that opens a connection pool for a
+// DSN and builds the registries on it, and a cleanup function that closes
+// every pool the first function opened.
+//
+// The registry-set function may be called more than once, and from several
+// goroutines; each call opens a pool of its own. The cleanup closes them all,
+// the newest first, and returns their errors joined. It blocks until every
+// connection the pools handed out is released: pgxpool.Pool.Close waits for
+// them, so a process that must exit within a deadline bounds the call.
+// Calling cleanup again closes only the pools opened since the previous call.
 func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factorySet *registry.FactorySet, err error), cleanup func() error) {
-	var doCleanup = func() error { return nil }
+	var (
+		mu      sync.Mutex
+		closers []func() error
+	)
 
-	return func(c registry.Config) (factorySet *registry.FactorySet, err error) {
+	cleanup = func() error {
+		mu.Lock()
+		pending := closers
+		closers = nil
+		mu.Unlock()
+
+		errs := make([]error, 0, len(pending))
+		for _, closePool := range slices.Backward(pending) {
+			errs = append(errs, closePool())
+		}
+		return errors.Join(errs...)
+	}
+
+	registrySetFunc = func(c registry.Config) (factorySet *registry.FactorySet, err error) {
 		parsed, err := c.Parse()
 		if err != nil {
 			return nil, errxtrace.Wrap("failed to parse config DSN", err)
@@ -221,11 +250,13 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 
 		// Test the connection
 		if err := pool.Ping(context.Background()); err != nil {
+			pool.Close()
 			return nil, errxtrace.Wrap("failed to connect to PostgreSQL", err)
 		}
 
 		// Initialize the database schema
 		if err := checkSchemaInited(pool); err != nil {
+			pool.Close()
 			return nil, errxtrace.Wrap("failed to initialize database schema", err)
 		}
 
@@ -242,15 +273,22 @@ func NewPostgresRegistrySet() (registrySetFunc func(c registry.Config) (factoryS
 		// Create PostgreSQL factory set
 		factorySet = NewFactorySet(sqlxDB)
 
-		doCleanup = func() error {
+		// The sql.DB keeps no idle connections (stdlib.OpenDBFromPool), so
+		// closing it first only refuses new statements; pool.Close then waits
+		// for the statements already running.
+		mu.Lock()
+		closers = append(closers, func() error {
 			unregisterPoolCollector()
 			err := sqlxDB.Close()
 			pool.Close()
 			return err
-		}
+		})
+		mu.Unlock()
 
 		return factorySet, nil
-	}, doCleanup
+	}
+
+	return registrySetFunc, cleanup
 }
 
 // ParsePoolConfig parses dsn into the configuration of the registries'

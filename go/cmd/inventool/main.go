@@ -55,11 +55,6 @@ func main() {
 	shared.SetConfigFile(configPath())
 
 	cleanup := registerDBBackends()
-	defer func() {
-		err := cleanup()
-		if err != nil {
-			panic(err)
-		}
-	}()
+	defer shared.CloseDBBackends(cleanup)
 	Execute()
 }
