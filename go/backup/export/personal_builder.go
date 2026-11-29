@@ -26,10 +26,10 @@ import (
 	"go.5x5.cz/inventario/registry"
 )
 
-// personalBuilder collects one user's data across the groups they belong to
-// and writes it as a personal data export. Like the group backup it plans
-// everything first, metadata only, so the manifest with its statistics is the
-// first member, and then streams the file bytes from blob storage.
+// personalBuilder collects one user's data across the active groups they
+// belong to and writes it as a personal data export. Like the group backup it
+// plans everything first, metadata only, so the manifest with its statistics
+// is the first member, and then streams the file bytes from blob storage.
 //
 // A row belongs to the user when they created it (created_by_user_id), or,
 // for rows that carry no author, when it is theirs (user_id). Rows other
