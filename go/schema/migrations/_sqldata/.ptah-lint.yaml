@@ -45,11 +45,13 @@ rules:
   # it, and drop the old column in a later release.
   #
   # The workflow runs lint without --dev-url, so the rule reads only the SQL
-  # and reports every such clause. Given a dev database, Ptah reports a
-  # widening or a collation change as rewrite/in-place-column-change, at info
-  # severity, instead of this rule, and the gate would let it through. The
-  # workflow's fixture step (../testdata/column_type_change) lints one of each
-  # change and fails when the policy stops refusing any of them.
+  # and reports every statement that has such a clause. Given a dev database,
+  # Ptah replaces this rule's finding with rewrite/alter-column-type (a
+  # warning) or rewrite/in-place-column-change (info) for every type change it
+  # can judge, a widening, a collation change and INT to BIGINT alike, and the
+  # gate would let them through. The workflow's fixture step
+  # (../testdata/column_type_change) lints one of each change and fails when
+  # the policy stops refusing any of them.
   #
   # Down files are left out: a rolling upgrade runs only up migrations, and
   # the down of an accepted type change changes the type back.
@@ -58,7 +60,8 @@ rules:
   # `exclude` naming its up file, one migration per entry, with the reason,
   # as for destructive/drop-column above. Its pull request also carries the
   # `breaks-previous-release` label and an `### Operators` changelog entry
-  # that says what the previous release's pods do during the upgrade.
+  # that says what the previous release's pods do during the upgrade and
+  # whether going back needs the backup restored (a widening does not).
   data-dependent/alter-column-type:
     severity: error
     exclude:

@@ -8,12 +8,12 @@ name: Migrations Lint
 # 66 immutable migrations nobody can act on. The rule policy lives in
 # `_sqldata/.ptah-lint.yaml`, which `lint` loads from the directory itself.
 #
-# The policy refuses an in-place column type change, a longer VARCHAR or a new
-# collation included, because the previous release's prepared statements fail
-# on it during a rolling upgrade (#3153). A second step lints fixtures of those
+# The policy refuses an in-place column type change, including a longer
+# VARCHAR or a new collation, because the previous release's prepared
+# statements can fail on it during a rolling upgrade (#3153). A second step lints fixtures of those
 # changes with the same policy, so a Ptah upgrade that stops reporting one of
 # them fails here. Do not add --dev-url to either step: given a dev database,
-# Ptah reports a widening or a collation change at info severity only.
+# Ptah reports every type change it can judge below error severity.
 #
 # Lint also verifies `ptah.sum` before it analyzes anything, so this job
 # doubles as the integrity gate: a migration added or edited by hand without
@@ -94,9 +94,11 @@ jobs:
 
       # The policy refuses a column type change through
       # data-dependent/alter-column-type, a rule about values a change can
-      # truncate, and a longer VARCHAR truncates none. The fixtures are the
-      # changes the policy exists for. Each up file must be refused at error
-      # severity and no down file may be, or the step fails.
+      # truncate, and a longer VARCHAR truncates none. The fixtures create a
+      # table and then make the changes the policy exists for. Each up file
+      # that alters the table must be refused at error severity and no other
+      # file may be, or the step fails. `go run` exits 1 whatever the program
+      # exited with, so the report decides, not the exit status.
       - name: Check that the policy refuses column type changes
         if: ${{ !cancelled() }}
         working-directory: go
@@ -106,17 +108,17 @@ jobs:
         run: |
           set -euo pipefail
           report="$RUNNER_TEMP/column-type-change.json"
-          status=0
           go run "ptah.run/cmd/ptah@${PTAH_VERSION}" migrations lint \
             --dir "$FIXTURES" \
             --config ./schema/migrations/_sqldata/.ptah-lint.yaml \
-            --format json >"$report" || status=$?
-          want="$(find "$FIXTURES" -name '*.up.sql' -exec basename {} \; | sort)"
-          got="$(jq -r '.findings[]
+            --format json >"$report" || true
+          want="$(grep -l 'ALTER TABLE' "$FIXTURES"/*.up.sql | xargs -n1 basename | sort)"
+          got="$(jq -r '(.findings // [])[]
             | select(.rule == "data-dependent/alter-column-type" and .severity == "error")
             | .file | split("/") | last' "$report" | sort)"
-          if [ "$status" -ne 1 ] || [ "$got" != "$want" ]; then
-            echo "::error::The lint policy no longer refuses exactly the up files in $FIXTURES (lint exit $status)."
-            printf 'expected:\n%s\nrefused:\n%s\n' "$want" "$got"
+          if [ -z "$want" ] || [ "$got" != "$want" ]; then
+            echo "::error::The lint policy no longer refuses exactly the type changes in $FIXTURES."
+            printf 'expected:\n%s\nrefused:\n%s\nreport:\n' "$want" "$got"
+            cat "$report"
             exit 1
           fi
