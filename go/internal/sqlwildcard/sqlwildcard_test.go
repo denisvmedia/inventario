@@ -22,6 +22,10 @@ func TestFind_ReportsWildcards(t *testing.T) {
 		{name: "star before another column", sql: "SELECT *, COUNT(*) OVER() AS total_count FROM areas", want: []string{"SELECT *"}},
 		{name: "star after another column", sql: "SELECT id, * FROM areas", want: []string{", *"}},
 		{name: "distinct star", sql: "SELECT DISTINCT * FROM tags", want: []string{"DISTINCT *"}},
+		{name: "distinct on star", sql: "SELECT DISTINCT ON (l.entity_id, lower(f.title)) * FROM files f", want: []string{"DISTINCT ON (...) *"}},
+		{name: "table query", sql: "TABLE files", want: []string{"TABLE"}},
+		{name: "table subquery", sql: "SELECT id FROM (table files) AS f", want: []string{"TABLE"}},
+		{name: "table after union", sql: "SELECT * FROM a UNION ALL TABLE b", want: []string{"SELECT *", "TABLE"}},
 		{name: "subquery star", sql: "SELECT id FROM (SELECT * FROM files) AS f", want: []string{"SELECT *"}},
 		{name: "exists with star", sql: "SELECT EXISTS (SELECT * FROM files WHERE id = $1)", want: []string{"SELECT *"}},
 		{name: "star across lines", sql: "SELECT\n\t\t*\n\tFROM files", want: []string{"SELECT *"}},
@@ -60,6 +64,11 @@ func TestFind_AllowsStarsThatAreNotSelectLists(t *testing.T) {
 		{name: "quoted identifier", sql: `SELECT "SELECT *" FROM t`},
 		{name: "named columns", sql: "SELECT id, tenant_id, name FROM areas RETURNING id, name"},
 		{name: "placeholder before a star", sql: "SELECT id FROM t WHERE size > $1 * 1024"},
+		{name: "distinct on with named columns", sql: "SELECT DISTINCT ON (l.entity_id) f.id, f.title FROM files f"},
+		{name: "parenthesized product", sql: "SELECT (a + b) * 2, count(*) * (c) FROM t"},
+		{name: "table in ddl", sql: "CREATE TABLE t (id int); ALTER TABLE t ADD c int; LOCK TABLE t"},
+		{name: "table as a word", sql: "table"},
+		{name: "quoted table", sql: `SELECT "table" FROM t`},
 	}
 
 	for _, tt := range tests {

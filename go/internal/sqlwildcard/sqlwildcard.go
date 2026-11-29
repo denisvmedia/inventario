@@ -1,5 +1,6 @@
 // Package sqlwildcard finds wildcard select lists in SQL text: `SELECT *`,
-// `RETURNING *`, `alias.*` and `*` as an item of a list.
+// `RETURNING *`, `DISTINCT ON (...) *`, `alias.*`, `*` as an item of a list,
+// and `TABLE name`, which stands for `SELECT * FROM name`.
 //
 // The PostgreSQL registries name the columns they read (see
 // registry/postgres/store.Columns), and their tests use Find to refuse a
@@ -12,7 +13,8 @@
 // dollar-quoted strings and comments, and it allows a `*` that is not a list
 // item: `count(*)` and multiplication. It does not parse SQL, so it also
 // accepts a fragment of a statement, such as one string literal of the code
-// that builds it.
+// that builds it. It errs toward reporting: `count(t.*)`, `to_jsonb(t.*)` and
+// any text that starts with `*` are reported too, so write those another way.
 package sqlwildcard
 
 import (
@@ -21,11 +23,13 @@ import (
 
 // Wildcard is one wildcard Find reports.
 type Wildcard struct {
-	// Offset is the byte offset of the `*` in the text.
+	// Offset is the byte offset of the `*` in the text, or of the TABLE
+	// keyword of a TABLE query.
 	Offset int
 	// Text is the `*` with the token that makes it a wildcard, such as
-	// "SELECT *", "RETURNING *", ", *" or "f.*". A `*` at the start of the
-	// text is reported as "*".
+	// "SELECT *", "RETURNING *", "DISTINCT ON (...) *", ", *" or "f.*". A `*`
+	// at the start of the text is reported as "*", and a TABLE query as
+	// "TABLE".
 	Text string
 }
 
@@ -59,14 +63,49 @@ func Find(sql string) []Wildcard {
 
 	var found []Wildcard
 	for i, tok := range tokens {
-		if tok.kind != tokenPunct || tok.text != "*" {
-			continue
-		}
-		if text, ok := wildcardText(tokens, i); ok {
-			found = append(found, Wildcard{Offset: tok.start, Text: text})
+		switch {
+		case tok.kind == tokenPunct && tok.text == "*":
+			if text, ok := wildcardText(tokens, i); ok {
+				found = append(found, Wildcard{Offset: tok.start, Text: text})
+			}
+		case isTableQuery(tokens, i):
+			found = append(found, Wildcard{Offset: tok.start, Text: "TABLE"})
 		}
 	}
 	return found
+}
+
+// queryStarters are the tokens after which a query can begin: a TABLE there is
+// a TABLE query, not part of CREATE TABLE, LOCK TABLE and the like.
+var queryStarters = map[string]bool{
+	";":         true,
+	"(":         true,
+	"UNION":     true,
+	"INTERSECT": true,
+	"EXCEPT":    true,
+	"ALL":       true,
+	"DISTINCT":  true,
+}
+
+// isTableQuery reports whether tokens[i] is the TABLE keyword of a TABLE
+// query: unquoted, where a query begins, and followed by a name. TABLE is a
+// reserved word, so an unquoted one is always the keyword.
+func isTableQuery(tokens []token, i int) bool {
+	tok := tokens[i]
+	if tok.kind != tokenWord || !strings.EqualFold(tok.text, "TABLE") {
+		return false
+	}
+	if i+1 >= len(tokens) || tokens[i+1].kind != tokenWord {
+		return false
+	}
+	if i == 0 {
+		return true
+	}
+	prev := tokens[i-1]
+	if prev.kind == tokenWord && isQuoted(prev.text) {
+		return false
+	}
+	return queryStarters[strings.ToUpper(prev.text)]
 }
 
 // wildcardText decides whether the `*` at tokens[i] is a wildcard, from the
@@ -88,10 +127,37 @@ func wildcardText(tokens []token, i int) (string, bool) {
 		return ", *", true
 	case prev.kind == tokenWord && keywordsBeforeList[strings.ToUpper(prev.text)] && !isQuoted(prev.text):
 		return strings.ToUpper(prev.text) + " *", true
+	case prev.kind == tokenPunct && prev.text == ")" && followsDistinctOn(tokens, i-1):
+		return "DISTINCT ON (...) *", true
 	default:
 		// count(*), a * b, (a) * b, $1 * 2
 		return "", false
 	}
+}
+
+// followsDistinctOn reports whether the ")" at tokens[closing] closes the
+// expression list of DISTINCT ON.
+func followsDistinctOn(tokens []token, closing int) bool {
+	depth := 0
+	for j := closing; j >= 0; j-- {
+		if tokens[j].kind != tokenPunct {
+			continue
+		}
+		switch tokens[j].text {
+		case ")":
+			depth++
+		case "(":
+			depth--
+			if depth == 0 {
+				return j >= 2 && isKeyword(tokens[j-1], "ON") && isKeyword(tokens[j-2], "DISTINCT")
+			}
+		}
+	}
+	return false
+}
+
+func isKeyword(tok token, keyword string) bool {
+	return tok.kind == tokenWord && strings.EqualFold(tok.text, keyword)
 }
 
 func isQuoted(word string) bool {

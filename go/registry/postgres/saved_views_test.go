@@ -122,6 +122,7 @@ func TestTagService_Postgres_RenameRewritesViewsWithoutASecondConnection(t *test
 
 			cfg, err := pgxpool.ParseConfig(skipIfNoPostgreSQL(t))
 			c.Assert(err, qt.IsNil)
+			guardPool(cfg)
 			cfg.MaxConns = tc.conns
 			cfg.MinConns = 0
 			pool, err := pgxpool.NewWithConfig(context.Background(), cfg)

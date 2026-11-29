@@ -17,6 +17,7 @@ import (
 
 	qt "github.com/frankban/quicktest"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/multitracer"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"go.5x5.cz/inventario/internal/sqlwildcard"
@@ -28,13 +29,21 @@ import (
 // or drops a column changes its result, and a connection that prepared it
 // before the migration fails its next execution (#3112, #3136). Two guards
 // keep wildcards out. TestRegistrySource_NamesSelectedColumns reads the
-// source; selectListGuard watches the statements the suite runs, which covers
-// SQL built at run time, for the code paths the suite reaches.
+// source. selectListGuard watches the statements the suite runs on pgx pools
+// that carry it (the shared pool, and every pool a test builds through
+// guardPool), which covers SQL built at run time, for the code paths those
+// tests reach. thumbnail_generation_jobs_test.go reaches the registry through
+// lib/pq, which the guard cannot watch.
 
 // registrySQLDirs are the directories whose code runs SQL on the registry's
-// connections: the registry itself, and the currency conversion the
-// currency-migration worker runs inside the registry's transaction.
-var registrySQLDirs = []string{".", filepath.Join("..", "..", "internal", "currency")}
+// connections: the registry itself, the registry's internal packages, and the
+// currency conversion the currency-migration worker runs inside the
+// registry's transaction.
+var registrySQLDirs = []string{
+	".",
+	filepath.Join("..", "internal"),
+	filepath.Join("..", "..", "internal", "currency"),
+}
 
 // TestRegistrySource_NamesSelectedColumns fails on a wildcard select list in a
 // string literal of the registry's source, and on a call that prepares a
@@ -148,8 +157,14 @@ func scanFile(fset *token.FileSet, file *ast.File) []string {
 				return true
 			}
 			pos := fset.Position(n.Pos())
+			raw := strings.HasPrefix(n.Value, "`")
 			for _, w := range sqlwildcard.Find(text) {
-				line := pos.Line + strings.Count(text[:w.Offset], "\n")
+				// Only a raw string spans source lines; a \n escape in an
+				// interpreted one does not.
+				line := pos.Line
+				if raw {
+					line += strings.Count(text[:w.Offset], "\n")
+				}
 				findings = append(findings, fmt.Sprintf("%s:%d: %s", filepath.ToSlash(pos.Filename), line, w.Text))
 			}
 		case *ast.CallExpr:
@@ -228,6 +243,16 @@ func (g *selectListGuard) watch(t testing.TB) {
 			g.watchers = slices.Delete(g.watchers, i, i+1)
 		}
 	})
+}
+
+// guardPool makes sharedSelectListGuard watch the statements of a pool a test
+// builds for itself, next to any tracer the config already has.
+func guardPool(config *pgxpool.Config) {
+	if config.ConnConfig.Tracer == nil {
+		config.ConnConfig.Tracer = sharedSelectListGuard
+		return
+	}
+	config.ConnConfig.Tracer = multitracer.New(config.ConnConfig.Tracer, sharedSelectListGuard)
 }
 
 // strayReports returns the reports no test was watching for.

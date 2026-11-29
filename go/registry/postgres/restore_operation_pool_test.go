@@ -113,6 +113,7 @@ func singleConnectionRegistrySet(c *qt.C, dsn string, user *models.User) *regist
 
 	config, err := pgxpool.ParseConfig(dsn)
 	c.Assert(err, qt.IsNil)
+	guardPool(config)
 	config.MaxConns = 1
 	config.MinConns = 1
 

@@ -263,9 +263,12 @@ func extractDBFields(t reflect.Type, v reflect.Value, fields, placeholders *[]st
 			continue
 		}
 		// `dbwrite:"false"` marks a column that SELECT reads back but no
-		// INSERT or UPDATE may name: a column the database computes (a
-		// generated column, which PostgreSQL refuses to have written), or
-		// a legacy column the code must keep working without.
+		// INSERT or UPDATE may name: a column the database computes, such
+		// as a generated column, which PostgreSQL refuses to have written.
+		// It does not retire a column. Every SELECT names the column of
+		// every tagged field (see DBColumns), so a column being dropped
+		// loses its field, or becomes `db:"-"`, one release before the
+		// migration that drops it.
 		if field.Tag.Get("dbwrite") == "false" {
 			continue
 		}
@@ -297,6 +300,10 @@ func ExtractDBFields(entity any, fields, placeholders *[]string, params map[stri
 // back. An embedded pointer is followed whatever its value, because the
 // scanner allocates it. A field tagged `db:"-"` maps no column, and a column
 // two fields map is named once, at its first position.
+//
+// Every column it returns must exist: a statement that names a dropped column
+// fails. A column is therefore retired by removing its field, or tagging it
+// `db:"-"`, one release before the migration that drops it.
 //
 // It returns nil when t is not a struct or a pointer to one.
 func DBColumns(t reflect.Type) []string {

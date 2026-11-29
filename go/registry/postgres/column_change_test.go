@@ -88,7 +88,7 @@ func cacheStatementFactorySet(c *qt.C, dsn string) *registry.FactorySet {
 	config, err := postgres.ParsePoolConfig(dsn)
 	c.Assert(err, qt.IsNil)
 	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeCacheStatement
-	config.ConnConfig.Tracer = sharedSelectListGuard
+	guardPool(config)
 	config.MaxConns = 1
 
 	pool, err := pgxpool.NewWithConfig(c.Context(), config)

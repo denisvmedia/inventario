@@ -19,20 +19,26 @@ import (
 // scanned into, so a field added to a model is read back without anyone
 // editing the queries.
 
-// columnCache holds the column names of each struct type, as typekit.DBColumns
-// returns them.
-var columnCache sync.Map // map[reflect.Type][]string
+// columnList is the select list of one struct type, rendered once.
+type columnList struct {
+	names  []string
+	joined string
+}
 
-func columnsOf[T any]() []string {
+// columnCache holds the columnList of each struct type.
+var columnCache sync.Map // map[reflect.Type]columnList
+
+func columnsOf[T any]() columnList {
 	t := reflect.TypeFor[T]()
 	if cached, ok := columnCache.Load(t); ok {
-		if columns, ok := cached.([]string); ok {
-			return columns
+		if list, ok := cached.(columnList); ok {
+			return list
 		}
 	}
-	columns := typekit.DBColumns(t)
-	columnCache.Store(t, columns)
-	return columns
+	names := typekit.DBColumns(t)
+	list := columnList{names: names, joined: strings.Join(names, ", ")}
+	columnCache.Store(t, list)
+	return list
 }
 
 // Columns returns the select list for scanning rows into T: the column of
@@ -43,14 +49,14 @@ func columnsOf[T any]() []string {
 // value, a column of a joined table) appends those after the list, and the
 // struct it scans into has a field for each.
 func Columns[T any]() string {
-	return strings.Join(columnsOf[T](), ", ")
+	return columnsOf[T]().joined
 }
 
 // AliasedColumns is Columns with every column qualified by alias, for a query
 // that joins the table of T to others under that alias. The columns keep
 // their names in the result, so the rows scan into T as Columns' do.
 func AliasedColumns[T any](alias string) string {
-	columns := columnsOf[T]()
+	columns := columnsOf[T]().names
 	qualified := make([]string, len(columns))
 	for i, column := range columns {
 		qualified[i] = alias + "." + column

@@ -158,9 +158,8 @@ func (r *BackofficeUserRegistry) GetByEmail(ctx context.Context, email string) (
 // handful of platform operators), so no pagination is needed yet.
 //
 // Implemented as a direct sqlx.SelectContext rather than via
-// NonRLSRepository.Scan because Scan issues an un-ordered
-// `SELECT * FROM ...` and Postgres does not guarantee insertion order
-// without an explicit ORDER BY. Returning `[]*BackofficeUser` directly
+// NonRLSRepository.Scan because Scan issues a SELECT with no ORDER BY,
+// and Postgres does not guarantee insertion order without one. Returning `[]*BackofficeUser` directly
 // from SelectContext also avoids the for-range-yields-shared-value
 // aliasing trap (Scan's iterator yielded the same address per
 // iteration, so appending `&user` produced N pointers to the last row).

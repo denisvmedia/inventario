@@ -71,6 +71,7 @@ func TestFirstPhotos_Postgres_LeavesOutAPhotoTrashedAfterThePick(t *testing.T) {
 	config, err := pgxpool.ParseConfig(skipIfNoPostgreSQL(t))
 	c.Assert(err, qt.IsNil)
 	config.ConnConfig.Tracer = tracer
+	guardPool(config)
 	config.MaxConns = 2
 	pool, err := pgxpool.NewWithConfig(context.Background(), config)
 	c.Assert(err, qt.IsNil)
