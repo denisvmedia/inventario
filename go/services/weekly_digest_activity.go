@@ -209,7 +209,7 @@ func (s *WeeklyDigestService) commodityURL(ctx context.Context, c *models.Commod
 	if err != nil || group == nil || group.Slug == "" {
 		return ""
 	}
-	return s.commodityURLBuilder(group.Slug, c.ID)
+	return s.commodityURLBuilder(ctx, group.TenantID, group.Slug, c.ID)
 }
 
 func truncateToDayUTC(t time.Time) time.Time {

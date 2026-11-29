@@ -34,14 +34,15 @@ type MaintenanceReminderService struct {
 	factorySet *registry.FactorySet
 	emailSvc   EmailService
 	// commodityURLBuilder builds the deep-link printed in the reminder
-	// email. Optional — when nil, the email omits the link block.
-	commodityURLBuilder func(groupSlug, commodityID string) string
+	// email, on the link base of the group's tenant. Optional — when
+	// nil, the email omits the link block.
+	commodityURLBuilder CommodityURLBuilder
 	// prefs is the per-user notification preferences service. Optional
 	// — when nil, the opt-out check is skipped (legacy / test path).
 	prefs *notifications.Service
 }
 
-func NewMaintenanceReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder func(groupSlug, commodityID string) string) *MaintenanceReminderService {
+func NewMaintenanceReminderService(factorySet *registry.FactorySet, emailSvc EmailService, urlBuilder CommodityURLBuilder) *MaintenanceReminderService {
 	return &MaintenanceReminderService{
 		factorySet:          factorySet,
 		emailSvc:            emailSvc,
@@ -577,5 +578,5 @@ func (s *MaintenanceReminderService) buildCommodityURL(ctx context.Context, c *m
 	if err != nil || group == nil {
 		return ""
 	}
-	return s.commodityURLBuilder(group.Slug, c.ID)
+	return s.commodityURLBuilder(ctx, group.TenantID, group.Slug, c.ID)
 }

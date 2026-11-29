@@ -27,18 +27,22 @@ const AccountSettingsPath = "/settings?section=account"
 // A tenant lookup that fails sends the email anyway. The email goes out once
 // and nothing retries it, while the reminder sweeps can retry a row on the
 // next tick. Most tenants are active, so a lost email is the likelier harm.
+//
+// The Account settings link is on the link base of the user's tenant
+// (TenantLinks): the tenant's own domain when it has one, the public URL
+// otherwise.
 type PersonalDataExportNotifier struct {
-	email     EmailService
-	prefs     *notifications.Service
-	tenants   registry.TenantRegistry
-	publicURL string
+	email   EmailService
+	prefs   *notifications.Service
+	tenants registry.TenantRegistry
+	links   *TenantLinks
 }
 
 // NewPersonalDataExportNotifier returns a notifier sending through email,
-// checking the user's tenant in tenants and linking Account settings under
-// publicURL.
+// checking the user's tenant in tenants and linking Account settings on the
+// link base TenantLinks gives for publicURL and the user's tenant.
 func NewPersonalDataExportNotifier(email EmailService, settings registry.SettingsRegistryFactory, tenants registry.TenantRegistry, publicURL string) *PersonalDataExportNotifier {
-	n := &PersonalDataExportNotifier{email: email, tenants: tenants, publicURL: strings.TrimRight(publicURL, "/")}
+	n := &PersonalDataExportNotifier{email: email, tenants: tenants, links: NewTenantLinks(publicURL, tenants)}
 	if settings != nil {
 		n.prefs = notifications.NewService(settings)
 	}
@@ -64,5 +68,6 @@ func (n *PersonalDataExportNotifier) PersonalDataExportReady(ctx context.Context
 	if n.prefs != nil {
 		ctx = appctx.WithEmailLanguage(ctx, n.prefs.Language(ctx, user))
 	}
-	return n.email.SendPersonalDataExportReadyEmail(ctx, user.Email, user.Name, n.publicURL+AccountSettingsPath, export.ExpiresAt)
+	settingsURL := strings.TrimRight(n.links.Base(ctx, user.TenantID), "/") + AccountSettingsPath
+	return n.email.SendPersonalDataExportReadyEmail(ctx, user.Email, user.Name, settingsURL, export.ExpiresAt)
 }

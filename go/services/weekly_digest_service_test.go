@@ -194,9 +194,13 @@ func (f *digestFixture) addFile(c *qt.C, group *models.LocationGroup, at time.Ti
 
 func (f *digestFixture) newService(email services.EmailService) *services.WeeklyDigestService {
 	return services.NewWeeklyDigestService(f.factorySet, email,
-		func(slug string) string { return "https://app.test/g/" + slug },
-		func(slug string) string { return "https://app.test/g/" + slug + "/settings/notifications" },
-		func(slug, id string) string { return "https://app.test/g/" + slug + "/items/" + id },
+		func(_ context.Context, _, slug string) string { return "https://app.test/g/" + slug },
+		func(_ context.Context, _, slug string) string {
+			return "https://app.test/g/" + slug + "/settings/notifications"
+		},
+		func(_ context.Context, _, slug, id string) string {
+			return "https://app.test/g/" + slug + "/items/" + id
+		},
 	)
 }
 

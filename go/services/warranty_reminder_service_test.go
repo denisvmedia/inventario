@@ -192,7 +192,7 @@ func TestWarrantyReminderService_RemindOnce_TickClock(t *testing.T) {
 	c.Assert(out.Status, qt.Equals, models.CommodityStatusInUse)
 
 	emailSvc := &recordingEmailService{}
-	svc := services.NewWarrantyReminderService(factorySet, emailSvc, func(slug, id string) string {
+	svc := services.NewWarrantyReminderService(factorySet, emailSvc, func(_ context.Context, _, slug, id string) string {
 		return "https://example.test/g/" + slug + "/commodities/" + id
 	})
 
