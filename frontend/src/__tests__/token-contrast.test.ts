@@ -67,6 +67,18 @@ function split(classes: string): { text: string; bg?: Layer } {
   return { text: textToken(text), bg: bg ? bgLayer(bg) : undefined }
 }
 
+// Every `focus:bg-destructive/NN` class in src/components/ui. A class with a
+// `dark:` variant applies in dark mode; one without applies in both modes
+// unless a `dark:` class overrides it, so it is measured in both.
+const UI = join(__dirname, "..", "components", "ui")
+const FOCUS_TINTS = readdirSync(UI)
+  .filter((f) => f.endsWith(".tsx"))
+  .flatMap((f) =>
+    [...readFileSync(join(UI, f), "utf8").matchAll(/(\S*?)focus:(bg-destructive\/\d+)/g)].map(
+      (m) => ({ dark: m[1].split(":").includes("dark"), bg: m[2] })
+    )
+  )
+
 function expectAll(mode: Mode, cases: Case[]) {
   for (const c of cases) {
     expect(measure(mode, c), `${c.text} on ${label(c.on)}`).toBeGreaterThanOrEqual(MIN)
@@ -104,24 +116,25 @@ describe.each(MODES)("%s mode", (mode) => {
   })
 
   // #3109: error text, the danger zone (/5), failed and destructive chips
-  // (/10), a focused destructive menu item (/10), and the description of
-  // a destructive Alert, which is destructive at 90%.
+  // (/10), and the description of a destructive Alert, which is destructive
+  // at 90%.
   it("destructive reaches 4.5:1 on the page and on its tint", () => {
     const tints = onTint(["destructive", 1], [0.05, 0.1])
     expectAll(mode, [
-      ...[
-        ...PAGE,
-        ...tints,
-        [
-          ["popover", 1],
-          ["destructive", 0.1],
-        ] as const,
-      ].map((on) => ({
-        text: "destructive",
-        on,
-      })),
+      ...[...PAGE, ...tints].map((on) => ({ text: "destructive", on })),
       ...PAGE.map((on) => ({ text: "destructive", alpha: 0.9, on })),
     ])
+  })
+
+  // #3132: a focused destructive menu item, red text on a red tint over the
+  // popover, with the tints the ui primitives give it in this mode.
+  it("a focused destructive menu item reaches 4.5:1 on its tint", () => {
+    const tints = FOCUS_TINTS.filter((t) => mode === "dark" || !t.dark)
+    expect(tints.length).toBeGreaterThan(0)
+    expectAll(
+      mode,
+      tints.map((t) => ({ text: "destructive", on: [["popover", 1], bgLayer(t.bg)] as const }))
+    )
   })
 
   // #3108: the category chip on the file list, the selected category tile

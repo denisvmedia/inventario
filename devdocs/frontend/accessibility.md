@@ -109,6 +109,8 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
   light + dark.
 - `text-destructive` on `bg-card`, on `bg-destructive/5` and on
   `bg-destructive/10` — error text, the danger zone, failed chips.
+- `text-destructive` on `bg-popover` under `bg-destructive/10` — a focused
+  destructive menu item, in both modes; a stronger dark tint fails.
 - `text-status-*` on `bg-status-*/10` — warranty and other status badges.
 - `text-tag-*` on `bg-tag-*/10` and `/15` — tag chips.
 - `text-chart-N-foreground` on `bg-chart-N/10` — file categories, the
@@ -120,7 +122,7 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
 modes, over the card and the page background, and fail on a `text-chart-N`
 class without `-foreground`. The axe sweep in
 `e2e/tests/a11y-routes.spec.ts` runs `color-contrast` on every route in
-both themes.
+both themes, and on a focused destructive menu item.
 
 Hard rules:
 

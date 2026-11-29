@@ -1732,6 +1732,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — the owner approved fixing #3106 to #3110 although the fix departs from the mock
 - **Reversion plan**: Bring the value into `inventario-design`'s `src/index.css`; this entry is then resolved.
 
+#### 2026-11-29 — Focused destructive menu item keeps the `/10` tint in dark mode
+
+- **Issue/PR**: #3132 / PR _pending_; upstream `denisvmedia/inventario-design#19`
+- **Mock**: `DropdownMenuItem` in [`design-mocks/src/components/ui/dropdown-menu.tsx`](../../design-mocks/src/components/ui/dropdown-menu.tsx) (L77) draws a focused `variant="destructive"` item as `text-destructive` on `focus:bg-destructive/10`, and on `dark:data-[variant=destructive]:focus:bg-destructive/20` in dark mode. `context-menu.tsx` (L129) and `menubar.tsx` (L104) do the same.
+- **Reality**: `frontend/src/components/ui/dropdown-menu.tsx` drops the `dark:data-[variant=destructive]:focus:bg-destructive/20` class, so the focused item takes the `/10` tint in both modes. In dark mode the red label on the popover goes from 4.31 to 5.10; light mode stays at 4.88. The frontend has no context menu or menubar primitive, and no other primitive in `src/components/ui` tints a focused item with destructive.
+- **Why**: 4.31 is under the 4.5:1 that [accessibility.md](accessibility.md) asks for text. The other fix, a lighter dark `--destructive`, would change every destructive surface in dark mode for one state. `frontend/src/__tests__/token-contrast.test.ts` reads every `focus:bg-destructive/NN` class from the ui primitives and measures the red on that tint over the popover in the modes the class applies to; the `/g/:groupSlug/views` case "focused destructive menu item" of `e2e/tests/a11y-routes.spec.ts` focuses Delete in a saved view's menu and scans the focused item with axe in both themes.
+- **Approved by**: user (explicit) — the owner approved the `/10` fix for #3132 although the mock keeps `/20`
+- **Reversion plan**: The deviation goes away once `inventario-design` fixes the dark tint in its menu primitives (`denisvmedia/inventario-design#19`) and the mirror is synced; this entry is then resolved.
+
 #### 2026-11-29 — Chart colors as text take a `-foreground` shade
 
 - **Issue/PR**: #3108 / PR _pending_
