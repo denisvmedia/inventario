@@ -1002,6 +1002,12 @@ If your Postgres roles are created out-of-band, also add `SETUP_SUPERUSER_DSN` (
   few requests, at most once per statement and connection, and then recovers; no stored
   data is lost. v0.2.x pods do not ignore unknown columns; see "Upgrading from v0.2.x"
   below.
+  The repository's `Migrations Lint` check refuses an in-place column type change, a
+  longer `VARCHAR(n)`, a new `NUMERIC(p,s)` precision and a new collation included; a
+  migration that needs one gets an exception in
+  `go/schema/migrations/_sqldata/.ptah-lint.yaml` only together with the
+  `breaks-previous-release` label and an `### Operators` changelog entry, so the release
+  notes say when an upgrade carries one.
 - [ ] A failed migration fails the setup Job, and `--wait --wait-for-jobs` fails with it,
   so the Deployment is never touched and the old release keeps serving. Read the Job logs,
   fix forward, re-run. Do not roll the schema back in production — see Appendix D.

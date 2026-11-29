@@ -1,0 +1,1 @@
+ALTER TABLE "widgets" ALTER COLUMN "price" TYPE NUMERIC(10,2);

@@ -32,3 +32,34 @@ rules:
   destructive/drop-column:
     exclude:
       - 1795911908_drop_legacy_file_link_columns.up.sql
+
+  # data-dependent/alter-column-type reports ALTER COLUMN ... TYPE and
+  # ALTER COLUMN ... SET DATA TYPE. Ptah makes it a warning; here it is an
+  # error (#3153). During a rolling upgrade the previous release's pods keep
+  # serving, and PostgreSQL refuses to run a statement they prepared once the
+  # type of a column it returns has changed (SQLSTATE 0A000, "cached plan must
+  # not change result type"). That includes changes no stored value notices:
+  # a longer VARCHAR(n), a new NUMERIC(p,s) precision, and a new collation,
+  # which PostgreSQL only changes through ALTER COLUMN ... TYPE ... COLLATE.
+  # Expand and contract instead: add a column, backfill it, move the code to
+  # it, and drop the old column in a later release.
+  #
+  # The workflow runs lint without --dev-url, so the rule reads only the SQL
+  # and reports every such clause. Given a dev database, Ptah reports a
+  # widening or a collation change as rewrite/in-place-column-change, at info
+  # severity, instead of this rule, and the gate would let it through. The
+  # workflow's fixture step (../testdata/column_type_change) lints one of each
+  # change and fails when the policy stops refusing any of them.
+  #
+  # Down files are left out: a rolling upgrade runs only up migrations, and
+  # the down of an accepted type change changes the type back.
+  #
+  # A migration that has to change a type in place needs an entry under
+  # `exclude` naming its up file, one migration per entry, with the reason,
+  # as for destructive/drop-column above. Its pull request also carries the
+  # `breaks-previous-release` label and an `### Operators` changelog entry
+  # that says what the previous release's pods do during the upgrade.
+  data-dependent/alter-column-type:
+    severity: error
+    exclude:
+      - "*.down.sql"
