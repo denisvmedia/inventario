@@ -165,7 +165,7 @@ jobs:
           go run ./cmd/inventario db migrate up --db-dsn="$PLAN_DSN"
 
       - name: Plan this pull request's schema change
-        uses: stokaro/ptah-action@6c4e117759ae736850cb182e9ce011737a99fa82 # v1
+        uses: stokaro/ptah-action@2687fc5e14517521dd34c9213b014a9fdaddcffe # v1
         with:
           # The binary built above, so the planner is the same Ptah the
           # application is built against. Without this the action downloads a
