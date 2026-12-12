@@ -81,7 +81,7 @@
     "jsdom": "31.0.1",
     "msw": "3.0.7",
     "openapi-typescript": "7.13.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "size-limit": "14.3.0",
     "swagger2openapi": "7.0.8",
     "tailwindcss": "4.3.5",
