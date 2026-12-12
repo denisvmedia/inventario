@@ -5,7 +5,7 @@
 # Stage 1: Build the React frontend
 # The container pins its Node base image independently. Local development
 # and the frontend builds in GitHub Actions use the Node pin in mise.toml.
-FROM node:26.13-alpine AS frontend-builder
+FROM node:26.15-alpine AS frontend-builder
 
 WORKDIR /app/frontend
 
