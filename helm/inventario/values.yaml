@@ -724,6 +724,14 @@ aivision:
   # Env: INVENTARIO_RUN_AI_VISION_OPENAI_BASE_URL
   openaiBaseUrl: ""
 
+  # How hard the model works on a scan (#3169): for anthropic one of low,
+  # medium, high, xhigh, max (output_config.effort); for openai one of
+  # minimal, low, medium, high (reasoning_effort, reasoning models only).
+  # Empty leaves the model's default. Higher levels think longer and spend
+  # more output tokens; a level the model does not support fails the scan.
+  # Env: INVENTARIO_RUN_AI_VISION_EFFORT
+  effort: ""
+
   # Per-call upstream timeout (e.g. "20s").
   # Env: INVENTARIO_RUN_AI_VISION_TIMEOUT
   timeout: "20s"

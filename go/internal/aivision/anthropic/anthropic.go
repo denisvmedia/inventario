@@ -71,6 +71,9 @@ type Config struct {
 	BaseURL    string
 	HTTPClient *http.Client
 	MaxTokens  int
+	// Effort goes into output_config.effort; empty leaves the model's
+	// default (#3169).
+	Effort string
 }
 
 // Provider is the Anthropic implementation of aivision.Provider.
@@ -80,6 +83,7 @@ type Provider struct {
 	baseURL    string
 	httpClient *http.Client
 	maxTokens  int
+	effort     string
 }
 
 // New constructs a Provider from cfg. Returns ErrProviderAuth when APIKey is
@@ -115,6 +119,7 @@ func New(cfg Config) (*Provider, error) {
 		baseURL:    baseURL,
 		httpClient: httpClient,
 		maxTokens:  maxTokens,
+		effort:     cfg.Effort,
 	}, nil
 }
 
@@ -193,6 +198,12 @@ type anthropicRequest struct {
 	Messages   []messagePayload  `json:"messages"`
 	Tools      []toolDeclaration `json:"tools"`
 	ToolChoice toolChoicePayload `json:"tool_choice"`
+	// OutputConfig carries the effort; nil sends no output_config.
+	OutputConfig *outputConfigPayload `json:"output_config,omitempty"`
+}
+
+type outputConfigPayload struct {
+	Effort string `json:"effort"`
 }
 
 type messagePayload struct {
@@ -270,7 +281,7 @@ func (p *Provider) buildPayload(req aivision.ScanRequest) *anthropicRequest {
 		Text: aivision.UserPromptHeader(req),
 	})
 
-	return &anthropicRequest{
+	payload := &anthropicRequest{
 		Model:     p.model,
 		MaxTokens: p.maxTokens,
 		System:    aivision.SystemPrompt + toolInstruction,
@@ -286,6 +297,10 @@ func (p *Provider) buildPayload(req aivision.ScanRequest) *anthropicRequest {
 		},
 		ToolChoice: toolChoicePayload{Type: "auto"},
 	}
+	if p.effort != "" {
+		payload.OutputConfig = &outputConfigPayload{Effort: p.effort}
+	}
+	return payload
 }
 
 // parseResponse walks the response content blocks for the tool_use call
@@ -338,6 +353,7 @@ func init() {
 			BaseURL:    cfg.AnthropicBaseURL,
 			HTTPClient: cfg.HTTPClient,
 			MaxTokens:  cfg.MaxTokens,
+			Effort:     cfg.Effort,
 		})
 	})
 }

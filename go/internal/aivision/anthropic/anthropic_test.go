@@ -386,3 +386,26 @@ func TestAnthropicProvider_ListModels_RefusedKey(t *testing.T) {
 	_, err = provider.ListModels(context.Background())
 	c.Assert(err, qt.ErrorIs, aivision.ErrProviderAuth)
 }
+
+// TestAnthropicProvider_Effort: an effort goes into output_config.effort;
+// without one, no output_config is sent and the model's default applies.
+func TestAnthropicProvider_Effort(t *testing.T) {
+	c := qt.New(t)
+	req := aivision.ScanRequest{Photos: []aivision.PhotoInput{{ContentType: "image/png", Data: []byte("x")}}}
+
+	withEffort, err := anthropic.New(anthropic.Config{APIKey: "sk-test", Effort: "low"})
+	c.Assert(err, qt.IsNil)
+	body, err := withEffort.MarshalTestPayload(req)
+	c.Assert(err, qt.IsNil)
+	var payload struct {
+		OutputConfig map[string]any `json:"output_config"`
+	}
+	c.Assert(json.Unmarshal(body, &payload), qt.IsNil)
+	c.Assert(payload.OutputConfig, qt.DeepEquals, map[string]any{"effort": "low"})
+
+	plain, err := anthropic.New(anthropic.Config{APIKey: "sk-test"})
+	c.Assert(err, qt.IsNil)
+	body, err = plain.MarshalTestPayload(req)
+	c.Assert(err, qt.IsNil)
+	c.Assert(string(body), qt.Not(qt.Contains), "output_config")
+}

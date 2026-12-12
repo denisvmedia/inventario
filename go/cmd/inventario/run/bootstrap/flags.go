@@ -157,6 +157,7 @@ func RegisterFlags(cmd *cobra.Command, cfg *Config, dbConfig *shared.DatabaseCon
 	flags.IntVar(&cfg.AIVisionMaxPhotoBytes, "ai-vision-max-photo-bytes", cfg.AIVisionMaxPhotoBytes, "Maximum bytes accepted per photo (defaults to 10 MiB)")
 	flags.IntVar(&cfg.AIVisionRateLimitPerHour, "ai-vision-rate-limit-per-hour", cfg.AIVisionRateLimitPerHour, "Per-user hourly scan rate limit (0 disables the limit)")
 	flags.IntVar(&cfg.AIVisionMaxTokens, "ai-vision-max-tokens", cfg.AIVisionMaxTokens, "Cap on the vision model's structured output (must hold a multi-line invoice; 0 = provider default 4096)")
+	flags.StringVar(&cfg.AIVisionEffort, "ai-vision-effort", cfg.AIVisionEffort, "Effort of the server's AI vision provider (Anthropic: low..max; OpenAI: minimal..high); empty = the model's default")
 	flags.BoolVar(&cfg.AIVisionDisableTenantProviders, "ai-vision-disable-tenant-providers", cfg.AIVisionDisableTenantProviders, "Stop the back office from giving a tenant its own AI vision providers (#3169)")
 	flags.BoolVar(&cfg.AIVisionAllowPrivateEndpoints, "ai-vision-allow-private-endpoints", cfg.AIVisionAllowPrivateEndpoints, "Allow a tenant's AI vision endpoint to be a private, loopback or link-local address (default false)")
 	flags.BoolVar(&cfg.PublicAIVisionScanEnabled, "public-ai-vision-scan-enabled", cfg.PublicAIVisionScanEnabled, "Enable the unauthenticated public photo-scan endpoint for the landing-page CTA (#1988). Default false; spends vendor tokens.")

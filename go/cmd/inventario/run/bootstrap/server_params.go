@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"net"
@@ -291,6 +292,10 @@ func wireCommodityScan(cfg *Config, params *apiserver.Params) error {
 	if cfg.AIVisionMaxTokens < 0 {
 		return errors.New("AI_VISION_MAX_TOKENS must not be negative")
 	}
+	effort := strings.TrimSpace(cfg.AIVisionEffort)
+	if name := strings.TrimSpace(cfg.AIVisionProvider); effort != "" && (name == "anthropic" || name == "openai") && !aivision.ValidEffort(name, effort) {
+		return fmt.Errorf("AI_VISION_EFFORT %q is not an effort the %s provider takes: %s", effort, name, strings.Join(aivision.EffortLevels[name], ", "))
+	}
 
 	provider, err := aivision.NewProvider(aivision.ProviderConfig{
 		Name:             strings.TrimSpace(cfg.AIVisionProvider),
@@ -301,6 +306,7 @@ func wireCommodityScan(cfg *Config, params *apiserver.Params) error {
 		OpenAIModel:      cfg.AIVisionOpenAIModel,
 		OpenAIBaseURL:    cfg.AIVisionOpenAIBaseURL,
 		MaxTokens:        cfg.AIVisionMaxTokens,
+		Effort:           effort,
 		// Derive the HTTP-client cap from the configured per-call deadline so
 		// the context (AI_VISION_TIMEOUT) is always the binding timeout — even
 		// when an operator raises it above the provider's fixed 90s fallback.

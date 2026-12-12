@@ -756,3 +756,31 @@ func TestAIVisionSettings_ModeChangeKeepsAnEntryThePolicyNoLongerAllows(t *testi
 	})
 	c.Assert(err, qt.ErrorIs, services.ErrAIVisionInvalidProvider)
 }
+
+func TestAIVisionSettings_Effort(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := env.service(nil, services.AIVisionSettingsConfig{})
+
+	view, err := putLatest(svc, env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "claude-sonnet-5-5", Effort: "low", APIKey: "sk-ant-key-effort"},
+		{Kind: "openai", Model: "o4-mini", APIKey: "sk-openai-key-effort"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Providers[0].Effort, qt.Equals, "low")
+	c.Assert(view.Providers[1].Effort, qt.Equals, "")
+
+	env.built = nil
+	_, _, err = svc.Providers(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(env.built[0].Effort, qt.Equals, "low")
+	c.Assert(env.built[1].Effort, qt.Equals, "")
+
+	// xhigh is Anthropic's; OpenAI does not take it.
+	_, err = putLatest(svc, env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "openai", Model: "o4-mini", Effort: "xhigh", APIKey: "sk-openai-key-effort"},
+	})
+	var pe *services.AIVisionProviderError
+	c.Assert(err, qt.ErrorAs, &pe)
+	c.Assert(pe.Reason, qt.Equals, "bad_effort")
+}

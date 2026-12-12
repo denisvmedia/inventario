@@ -80,8 +80,8 @@ var (
 
 // AIVisionProviderError says why an entry cannot be stored. Reason is a
 // stable code: too_many, duplicate_id, unknown_kind, model_required,
-// key_required, bad_endpoint, https_required, private_endpoint or
-// unresolvable_endpoint. Index is the entry's position, counted from 1, or 0
+// key_required, bad_endpoint, https_required, private_endpoint,
+// unresolvable_endpoint or bad_effort. Index is the entry's position, counted from 1, or 0
 // when the error is about the whole list. It matches
 // ErrAIVisionInvalidProvider.
 type AIVisionProviderError struct {
@@ -137,6 +137,7 @@ type TenantAIProvider struct {
 	Kind            string `json:"kind"`
 	Model           string `json:"model"`
 	BaseURL         string `json:"base_url,omitempty"`
+	Effort          string `json:"effort,omitempty"`
 	APIKeyEncrypted string `json:"api_key_encrypted"`
 	APIKeyHint      string `json:"api_key_hint"`
 }
@@ -148,7 +149,9 @@ type TenantAIProviderInput struct {
 	Kind    string
 	Model   string
 	BaseURL string
-	APIKey  string
+	// Effort is empty for the model's default; see aivision.EffortLevels.
+	Effort string
+	APIKey string
 }
 
 // TenantAIProviderView is one provider as the admin API returns it: never
@@ -158,6 +161,7 @@ type TenantAIProviderView struct {
 	Kind       string `json:"kind"`
 	Model      string `json:"model"`
 	BaseURL    string `json:"base_url"`
+	Effort     string `json:"effort"`
 	APIKeySet  bool   `json:"api_key_set"`
 	APIKeyHint string `json:"api_key_hint"`
 }
@@ -509,8 +513,13 @@ func (s *AIVisionSettingsService) prepare(ctx context.Context, p TenantAIProvide
 		}
 	}
 
+	effort := strings.TrimSpace(p.Effort)
+	if !aivision.ValidEffort(kind, effort) {
+		return TenantAIProvider{}, invalidProvider(0, "bad_effort", fmt.Sprintf("%q is not an effort of %s", effort, kind))
+	}
+
 	id := strings.TrimSpace(p.ID)
-	entry := TenantAIProvider{ID: id, Kind: kind, Model: model, BaseURL: baseURL}
+	entry := TenantAIProvider{ID: id, Kind: kind, Model: model, BaseURL: baseURL, Effort: effort}
 	apiKey := strings.TrimSpace(p.APIKey)
 	switch {
 	case apiKey != "":
@@ -557,6 +566,7 @@ func (s *AIVisionSettingsService) build(p TenantAIProvider) (aivision.Provider, 
 		Name:       p.Kind,
 		HTTPClient: s.httpClient(),
 		MaxTokens:  s.cfg.MaxTokens,
+		Effort:     p.Effort,
 	}
 	switch p.Kind {
 	case "anthropic":
@@ -664,6 +674,7 @@ func (s *AIVisionSettingsService) view(ctx context.Context, tenantID string, sto
 			Kind:       p.Kind,
 			Model:      p.Model,
 			BaseURL:    p.BaseURL,
+			Effort:     p.Effort,
 			APIKeySet:  p.APIKeyEncrypted != "",
 			APIKeyHint: p.APIKeyHint,
 		})

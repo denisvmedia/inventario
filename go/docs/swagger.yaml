@@ -199,6 +199,14 @@ definitions:
         type: string
       base_url:
         type: string
+      effort:
+        description: |-
+          Effort is empty for the model's default: Anthropic low, medium,
+          high, xhigh or max; OpenAI minimal, low, medium or high. Support
+          depends on the model: OpenAI takes an effort only on reasoning
+          models (gpt-4o takes none), and a model that refuses the level
+          fails that provider's attempt.
+        type: string
       id:
         type: string
       kind:
@@ -8123,6 +8131,8 @@ definitions:
       api_key_set:
         type: boolean
       base_url:
+        type: string
+      effort:
         type: string
       id:
         type: string

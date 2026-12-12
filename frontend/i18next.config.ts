@@ -450,6 +450,7 @@ export default defineConfig({
       "admin:aiVision.kinds.*",
       // admin:aiVision.mode.* — the mode chooser maps over inherit/custom/off.
       "admin:aiVision.mode.*",
+      "admin:aiVision.efforts.*",
       // admin:userDetail.errors.* — AdminUserDetailPage resolves the inline
       //   block/unblock error banner via `t(\`userDetail.errors.${errorKey}\`)`
       //   where errorKey is a flat segment mapped from the BE's dotted 422

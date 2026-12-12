@@ -737,6 +737,13 @@ export function bulkDiscardAdminFailedJobs(
 export const TENANT_AI_PROVIDER_KINDS = ["anthropic", "openai"] as const
 export type TenantAIProviderKind = (typeof TENANT_AI_PROVIDER_KINDS)[number]
 
+// The effort levels each kind takes (aivision.EffortLevels on the BE).
+// Empty means the model's default.
+export const TENANT_AI_EFFORT_LEVELS: Record<string, readonly string[]> = {
+  anthropic: ["low", "medium", "high", "xhigh", "max"],
+  openai: ["minimal", "low", "medium", "high"],
+}
+
 // One of a tenant's AI scan providers. The key itself is never returned:
 // only whether one is set and its last four characters.
 export interface TenantAIProvider {
@@ -744,6 +751,7 @@ export interface TenantAIProvider {
   kind: string
   model: string
   base_url: string
+  effort: string
   api_key_set: boolean
   api_key_hint: string
 }
@@ -774,6 +782,7 @@ export interface TenantAIProviderInput {
   kind: string
   model: string
   base_url: string
+  effort: string
   api_key: string
 }
 

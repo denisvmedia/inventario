@@ -2,6 +2,7 @@ package aivision
 
 import (
 	"net/http"
+	"slices"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
 )
@@ -33,6 +34,11 @@ type ProviderConfig struct {
 	// MaxTokens caps the vendor's output budget; zero falls back to
 	// each provider's default.
 	MaxTokens int
+
+	// Effort is how hard the model works on a scan: Anthropic's
+	// output_config.effort, OpenAI's reasoning_effort. Empty leaves the
+	// model's default. See EffortLevels for the values each kind takes.
+	Effort string
 
 	// HTTPClient is shared across vendor calls when non-nil. Useful in
 	// tests to swap a RoundTripper without poking into individual
@@ -73,4 +79,21 @@ func NewProvider(cfg ProviderConfig) (Provider, error) {
 		return nil, errxtrace.Classify(ErrProviderUnknown)
 	}
 	return ctor(cfg)
+}
+
+// EffortLevels lists the effort values each provider kind accepts. The
+// model may refuse a level it does not support; the scan then fails as
+// unavailable and a fallback provider takes over.
+var EffortLevels = map[string][]string{
+	"anthropic": {"low", "medium", "high", "xhigh", "max"},
+	"openai":    {"minimal", "low", "medium", "high"},
+}
+
+// ValidEffort reports whether effort is empty (the model's default) or one
+// of the kind's EffortLevels.
+func ValidEffort(kind, effort string) bool {
+	if effort == "" {
+		return true
+	}
+	return slices.Contains(EffortLevels[kind], effort)
 }

@@ -167,6 +167,11 @@ type Config struct {
 	// the provider default (4096). It is only a ceiling — small scans don't
 	// pay for the headroom.
 	AIVisionMaxTokens int `yaml:"ai_vision_max_tokens" env:"AI_VISION_MAX_TOKENS" env-default:"4096"`
+	// AIVisionEffort is how hard the server's provider works on a scan
+	// (#3169): Anthropic's output_config.effort (low, medium, high, xhigh,
+	// max), OpenAI's reasoning_effort (minimal, low, medium, high). Empty
+	// leaves the model's default.
+	AIVisionEffort string `yaml:"ai_vision_effort" env:"AI_VISION_EFFORT" env-default:""`
 	// AIVisionDisableTenantProviders stops the back office from giving a
 	// tenant its own providers, keys and fallback order (#3169), which
 	// otherwise replace the server's provider for that tenant. Default
