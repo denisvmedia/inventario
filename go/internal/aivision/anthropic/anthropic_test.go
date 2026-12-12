@@ -93,8 +93,7 @@ func TestAnthropicProvider_HappyPath(t *testing.T) {
 	c.Assert(result.Fields["original_price"].Value, qt.Equals, 99.5)
 	c.Assert(result.UsedTokens, qt.Equals, 120)
 
-	// Request shape: api key + version headers present, model + tool-use
-	// forcing in the JSON body.
+	// Request shape: the api key and version headers are set.
 	c.Assert(rt.last.Header.Get("X-Api-Key"), qt.Equals, "sk-test-key")
 	c.Assert(rt.last.Header.Get("Anthropic-Version"), qt.Not(qt.Equals), "")
 
@@ -195,9 +194,62 @@ func TestAnthropicProvider_MarshalTestPayload(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	// Confirm the schema-tool is included and the choice forces it.
-	c.Assert(string(body), qt.Contains, "record_product_extraction")
-	c.Assert(string(body), qt.Contains, "tool_choice")
+	// The schema tool is offered, the model chooses it ("auto"), and the
+	// system prompt asks for it. Newer models refuse a forced tool_choice
+	// ("tool" or "any") with HTTP 400 (#3170).
+	var payload struct {
+		System string `json:"system"`
+		Tools  []struct {
+			Name string `json:"name"`
+		} `json:"tools"`
+		ToolChoice map[string]any `json:"tool_choice"`
+	}
+	c.Assert(json.Unmarshal(body, &payload), qt.IsNil)
+	c.Assert(payload.Tools, qt.HasLen, 1)
+	c.Check(payload.Tools[0].Name, qt.Equals, "record_product_extraction")
+	c.Check(payload.ToolChoice, qt.DeepEquals, map[string]any{"type": "auto"})
+	c.Check(strings.HasSuffix(payload.System, "Answer only by calling the record_product_extraction tool, exactly once."), qt.IsTrue)
+	c.Check(payload.System, qt.Contains, aivision.SystemPrompt)
+}
+
+// TestAnthropicProvider_SkipsThinkingBeforeTheToolCall: models that think
+// by default put a thinking block before the tool call; the extraction is
+// read from the tool call.
+func TestAnthropicProvider_SkipsThinkingBeforeTheToolCall(t *testing.T) {
+	c := qt.New(t)
+
+	response := `{"content":[{"type":"thinking","thinking":"","signature":"sig"},` +
+		`{"type":"tool_use","name":"record_product_extraction","input":{"items":[{"name":{"value":"Kettle","confidence":0.9}}]}}],` +
+		`"stop_reason":"tool_use","usage":{"input_tokens":10,"output_tokens":5}}`
+	client, _ := newFakeClient(func(_ *http.Request) (*http.Response, error) {
+		return mustResponse(200, response), nil
+	})
+	provider, err := anthropic.New(anthropic.Config{APIKey: "sk-test", HTTPClient: client})
+	c.Assert(err, qt.IsNil)
+
+	result, err := provider.Scan(context.Background(), aivision.ScanRequest{
+		Photos: []aivision.PhotoInput{{ContentType: "image/jpeg", Data: []byte("x")}},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(result.Fields["name"].Value, qt.Equals, "Kettle")
+	c.Assert(result.UsedTokens, qt.Equals, 15)
+}
+
+// TestAnthropicProvider_TextAnswerIsABadResponse: with tool_choice "auto"
+// the model could answer in prose; that is a bad response, never a guess.
+func TestAnthropicProvider_TextAnswerIsABadResponse(t *testing.T) {
+	c := qt.New(t)
+
+	client, _ := newFakeClient(func(_ *http.Request) (*http.Response, error) {
+		return mustResponse(200, `{"content":[{"type":"text","text":"It is a kettle."}],"stop_reason":"end_turn"}`), nil
+	})
+	provider, err := anthropic.New(anthropic.Config{APIKey: "sk-test", HTTPClient: client})
+	c.Assert(err, qt.IsNil)
+
+	_, err = provider.Scan(context.Background(), aivision.ScanRequest{
+		Photos: []aivision.PhotoInput{{ContentType: "image/jpeg", Data: []byte("x")}},
+	})
+	c.Assert(err, qt.ErrorIs, aivision.ErrProviderBadResponse)
 }
 
 func TestAnthropicProvider_PDFDocumentBlock(t *testing.T) {

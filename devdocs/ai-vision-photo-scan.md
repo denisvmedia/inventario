@@ -21,8 +21,8 @@ a provider and supplies a key.
 
 - Provider abstraction: `go/internal/aivision/` — `Provider` interface +
   `ScanRequest`/`ScanResult` types, a name→constructor registry
-  (`registry.go`), and three implementations: `anthropic/` (Claude, tool-use
-  forcing), `openai/` (GPT-4o, structured output), and `mock/` (deterministic
+  (`registry.go`), and three implementations: `anthropic/` (Claude, one
+  extraction tool the model is asked to call), `openai/` (GPT-4o, structured output), and `mock/` (deterministic
   canned result, no network).
 - Service: `go/services/commodity_scan_service.go` — validation (photo count,
   per-photo bytes, MIME allowlist), per-user hourly rate limit, and an audit
@@ -152,7 +152,7 @@ All settings read from the `run` config section, i.e. the env var name is the
 | --- | --- | --- |
 | `AI_VISION_PROVIDER` | `none` | `none` \| `mock` \| `anthropic` \| `openai` |
 | `AI_VISION_ANTHROPIC_API_KEY` | `""` | Required when provider=`anthropic` |
-| `AI_VISION_ANTHROPIC_MODEL` | `claude-sonnet-4-6` | |
+| `AI_VISION_ANTHROPIC_MODEL` | `claude-sonnet-4-6` | Any current Claude model with vision. The request offers the extraction tool with `tool_choice` `auto` and asks for it in the system prompt: `claude-sonnet-5-5` and `claude-opus-5-5` refuse a forced tool, and structured outputs refuse the response schema as too large to compile (#3170). |
 | `AI_VISION_ANTHROPIC_BASE_URL` | `""` | Empty = public `api.anthropic.com` |
 | `AI_VISION_OPENAI_API_KEY` | `""` | Required when provider=`openai` |
 | `AI_VISION_OPENAI_MODEL` | `gpt-4o` | |
