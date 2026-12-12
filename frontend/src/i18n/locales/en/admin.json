@@ -3,6 +3,7 @@
     "discard": "Discard changes",
     "errors": {
       "badUrl": "The endpoint must be an http or https URL.",
+      "keyAgain": "Enter the API key again: the provider or the endpoint changed.",
       "keyRequired": "Enter an API key.",
       "modelRequired": "Enter a model.",
       "server": {
@@ -36,6 +37,12 @@
     },
     "loadError": "Could not load the AI settings. Please try again.",
     "loading": "Loading AI settings…",
+    "models": {
+      "load": "Load models",
+      "loaded_one": "{{count}} model offered: pick it in the field.",
+      "loaded_other": "{{count}} models offered: pick one in the field.",
+      "loading": "Loading the models…"
+    },
     "providers": {
       "add": "Add provider",
       "emptyNoServer": "No providers: AI scanning is off for this tenant.",
@@ -68,6 +75,11 @@
         "title_one": "This tenant uses its own AI provider",
         "title_other": "This tenant uses its own {{count}} AI providers"
       }
+    },
+    "storedChanged": {
+      "detail": "Someone saved this tenant's AI settings after you started editing. Saving now replaces their changes.",
+      "load": "Load the saved settings",
+      "title": "The saved settings changed"
     },
     "tenantProvidersOff": "The server does not let tenants set their own AI providers.",
     "test": {

@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -133,4 +134,37 @@ func TestTenantRegistry_LetsTenantsWithoutADomainThrough(t *testing.T) {
 	renamed.Name = "Globex Corporation"
 	_, err = registrySet.TenantRegistry.Update(ctx, renamed)
 	c.Assert(err, qt.IsNil)
+}
+
+// SetSettingsKey writes one settings key and leaves the others, and every
+// other column, as they are (#3169).
+func TestTenantRegistry_SetSettingsKey(t *testing.T) {
+	registrySet, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+	c := qt.New(t)
+	ctx := context.Background()
+
+	tenant := newRegistryTestTenant("Acme", "acme-settings")
+	tenant.Settings = models.TenantSettings{"theme": "dark"}
+	created, err := registrySet.TenantRegistry.Create(ctx, tenant)
+	c.Assert(err, qt.IsNil)
+
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"providers":[{"id":"p1"}]}`))
+	c.Assert(err, qt.IsNil)
+	stored, err := registrySet.TenantRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
+	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"providers": []any{map[string]any{"id": "p1"}}})
+	c.Assert(stored.Status, qt.Equals, models.TenantStatusActive)
+
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", nil)
+	c.Assert(err, qt.IsNil)
+	stored, err = registrySet.TenantRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	_, has := stored.Settings["ai_vision"]
+	c.Assert(has, qt.IsFalse)
+	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
+
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, "00000000-0000-0000-0000-000000000000", "ai_vision", nil)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }

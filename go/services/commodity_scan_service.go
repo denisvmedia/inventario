@@ -243,18 +243,17 @@ func (s *CommodityScanService) MayScan() bool {
 }
 
 // providersFor returns the providers a scan of the tenant tries, in order.
-func (s *CommodityScanService) providersFor(ctx context.Context, tenantID string) []aivision.Provider {
+// An error means the tenant's settings could not be read; the server's
+// provider is not used then, since the tenant may have replaced it.
+func (s *CommodityScanService) providersFor(ctx context.Context, tenantID string) ([]aivision.Provider, error) {
 	if s.resolver != nil {
 		providers, _, err := s.resolver.Providers(ctx, tenantID)
-		if err == nil {
-			return providers
-		}
-		slog.WarnContext(ctx, "AI vision: cannot read the tenant's providers; using the server's", "tenant_id", tenantID, "error", err)
+		return providers, err
 	}
 	if s.provider != nil {
-		return []aivision.Provider{s.provider}
+		return []aivision.Provider{s.provider}, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // Config returns the limits the service applies.
@@ -489,7 +488,19 @@ func (s *CommodityScanService) Scan(ctx context.Context, tenantID, userID string
 	// 1) Provider-disabled short circuit. Record the row first so the
 	// rate limiter still sees the call (an attacker can't spin the
 	// endpoint forever by exploiting the disabled-fast-path).
-	providers := s.providersFor(ctx, tenantID)
+	providers, resolveErr := s.providersFor(ctx, tenantID)
+	if resolveErr != nil {
+		slog.ErrorContext(ctx, "AI vision: cannot read the tenant's providers", "tenant_id", tenantID, "error", resolveErr)
+		s.writeAudit(ctx, models.CommodityScanAudit{
+			TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: tenantID, UserID: userID},
+			Provider:                "none",
+			PhotoCount:              clampInt16(len(in.Photos)),
+			TotalPhotoBytes:         clampInt32(totalBytes),
+			Status:                  models.CommodityScanStatusError,
+			ErrorCode:               "commodity_scan.provider_error",
+		})
+		return nil, errxtrace.Classify(ErrScanProviderUnavailable)
+	}
 	if len(providers) == 0 {
 		s.writeAudit(ctx, models.CommodityScanAudit{
 			TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: tenantID, UserID: userID},
@@ -856,7 +867,9 @@ func scanWithFallback(ctx, callCtx context.Context, tenantID string, providers [
 	)
 	for i, prov := range providers {
 		used = prov
-		result, providerErr = prov.Scan(callCtx, req)
+		attemptCtx, cancel := attemptContext(callCtx, len(providers)-i-1)
+		result, providerErr = prov.Scan(attemptCtx, req)
+		cancel()
 		if providerErr == nil && result != nil {
 			break
 		}
@@ -867,4 +880,23 @@ func scanWithFallback(ctx, callCtx context.Context, tenantID string, providers [
 			"tenant_id", tenantID, "provider", prov.Name(), "model", prov.Model(), "attempt", i+1, "error", providerErr)
 	}
 	return used, result, providerErr
+}
+
+// fallbackReserve is the time a scan keeps back for each provider after the
+// one it tries, so a provider that hangs until its deadline still leaves the
+// next one a chance (#3169).
+const fallbackReserve = 20 * time.Second
+
+// attemptContext bounds one provider attempt within the scan's deadline.
+// With `after` providers still to try, the attempt gets what is left minus
+// fallbackReserve for each of them, but never less than half of what is
+// left. Without a deadline, or for the last provider, it gets all of it.
+func attemptContext(ctx context.Context, after int) (context.Context, context.CancelFunc) {
+	deadline, ok := ctx.Deadline()
+	if !ok || after == 0 {
+		return context.WithCancel(ctx)
+	}
+	left := time.Until(deadline)
+	budget := max(left-time.Duration(after)*fallbackReserve, left/2)
+	return context.WithTimeout(ctx, budget)
 }

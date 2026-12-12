@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -64,6 +65,38 @@ func (r *TenantRegistry) Get(ctx context.Context, id string) (*models.Tenant, er
 	}
 
 	return &tenant, nil
+}
+
+// SetSettingsKey writes one key of tenants.settings with jsonb_set, or
+// removes it, so a concurrent change of another column or key is kept.
+func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage) error {
+	if tenantID == "" {
+		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	var (
+		query string
+		args  []any
+	)
+	table := r.tableNames.Tenants()
+	if value == nil {
+		query = fmt.Sprintf(`UPDATE %s SET settings = COALESCE(settings, '{}'::jsonb) - $2::text, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, table)
+		args = []any{tenantID, key}
+	} else {
+		query = fmt.Sprintf(`UPDATE %s SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), ARRAY[$2::text], $3::jsonb, true), updated_at = CURRENT_TIMESTAMP WHERE id = $1`, table)
+		args = []any{tenantID, key, string(value)}
+	}
+	res, err := r.dbx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return errxtrace.Wrap("failed to update tenant settings", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return errxtrace.Wrap("failed to update tenant settings", err)
+	}
+	if n == 0 {
+		return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "Tenant", "entity_id", tenantID))
+	}
+	return nil
 }
 
 func (r *TenantRegistry) List(ctx context.Context) ([]*models.Tenant, error) {

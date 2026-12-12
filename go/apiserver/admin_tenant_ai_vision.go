@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/render"
+	"github.com/go-extras/errx"
 
 	"go.5x5.cz/inventario/internal/aivision"
 	"go.5x5.cz/inventario/jsonapi"
@@ -21,6 +23,7 @@ import (
 const (
 	AuditActionAdminTenantAIVisionUpdate = "admin.tenant_ai_vision_update"
 	AuditActionAdminTenantAIVisionTest   = "admin.tenant_ai_vision_test"
+	AuditActionAdminTenantAIVisionModels = "admin.tenant_ai_vision_models"
 )
 
 // adminAIVisionTestTimeout bounds a provider test. It is detached from the
@@ -56,7 +59,7 @@ type AdminTenantAIVisionTestRequest struct {
 type AdminTenantAIVision struct {
 	services.TenantAIVisionView
 	// TenantProvidersAllowed is false when the operator does not let
-	// tenants set their own providers (--ai-vision-tenant-providers=false).
+	// tenants set their own providers (--ai-vision-disable-tenant-providers).
 	TenantProvidersAllowed bool `json:"tenant_providers_allowed"`
 }
 
@@ -93,7 +96,7 @@ func (*AdminTenantAIVisionTestResponse) Render(_ http.ResponseWriter, r *http.Re
 
 // ErrTenantAIProvidersDisabled refuses a change when the operator does not
 // let tenants set their own providers.
-var ErrTenantAIProvidersDisabled = errors.New("tenant AI providers are turned off on this server")
+var ErrTenantAIProvidersDisabled = errx.NewSentinel("tenant AI providers are turned off on this server")
 
 // getTenantAIVision returns a tenant's AI scan settings.
 //
@@ -157,7 +160,7 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 		summary = append(summary, map[string]any{
 			"kind":        p.Kind,
 			"model":       p.Model,
-			"base_url":    p.BaseURL,
+			"base_url":    redactURL(p.BaseURL),
 			"key_changed": strings.TrimSpace(p.APIKey) != "",
 		})
 	}
@@ -222,6 +225,69 @@ func (api *adminTenantsAPI) testTenantAIVision(w http.ResponseWriter, r *http.Re
 		extra:    map[string]any{"kind": req.Provider.Kind, "model": req.Provider.Model, "result": result.Error},
 	})
 	_ = render.Render(w, r, &AdminTenantAIVisionTestResponse{Data: result})
+}
+
+// AdminTenantAIVisionModelsResult lists the models a provider offers, or
+// says why it could not (the codes of a provider test).
+type AdminTenantAIVisionModelsResult struct {
+	Models []aivision.ModelInfo `json:"models"`
+	Error  string               `json:"error,omitempty"`
+}
+
+// AdminTenantAIVisionModelsResponse wraps the model list.
+type AdminTenantAIVisionModelsResponse struct {
+	Data AdminTenantAIVisionModelsResult `json:"data"`
+}
+
+// Render implements render.Renderer.
+func (*AdminTenantAIVisionModelsResponse) Render(_ http.ResponseWriter, r *http.Request) error {
+	render.Status(r, http.StatusOK)
+	return nil
+}
+
+// listTenantAIModels asks one provider which models its key may use.
+//
+// @Summary List the models of an AI scan provider of a tenant (admin)
+// @Description Asks the provider, as the form holds it, for the models its key may use, so the back office can offer them.
+// @Description An entry without api_key uses the stored key of the entry with the same id, for the same kind and endpoint only. Requires the platform_admin role.
+// @Tags admin
+// @Accept json
+// @Produce json
+// @Param tenantID path string true "Tenant ID"
+// @Param data body AdminTenantAIVisionTestRequest true "Provider"
+// @Success 200 {object} AdminTenantAIVisionModelsResponse "OK"
+// @Failure 400 {object} jsonapi.Errors "Bad Request - invalid body"
+// @Failure 401 {object} jsonapi.Errors "Unauthorized - back-office authentication required"
+// @Failure 403 {object} jsonapi.Errors "Forbidden - not a platform admin, or tenant providers are turned off"
+// @Failure 404 {object} jsonapi.Errors "Tenant not found"
+// @Router /admin/tenants/{tenantID}/ai-vision/models [post]
+func (api *adminTenantsAPI) listTenantAIModels(w http.ResponseWriter, r *http.Request) {
+	tenant, ok := api.loadTenant(w, r, AuditActionAdminTenantAIVisionModels)
+	if !ok {
+		return
+	}
+	if api.aiVision == nil {
+		_ = codedForbiddenError(w, r, ErrTenantAIProvidersDisabled, "admin.tenant.ai_providers_disabled")
+		return
+	}
+	var req AdminTenantAIVisionTestRequest
+	if !decodeAdminBody(w, r, &req) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), adminAIVisionTestTimeout)
+	defer cancel()
+	models, err := api.aiVision.Models(ctx, tenant.ID, providerInput(req.Provider))
+	if models == nil {
+		models = []aivision.ModelInfo{}
+	}
+	result := AdminTenantAIVisionModelsResult{Models: models, Error: aiVisionTestErrorCode(err)}
+	api.auditWrite(r, tenantWriteAudit{
+		action:   AuditActionAdminTenantAIVisionModels,
+		tenantID: tenant.ID,
+		err:      err,
+		extra:    map[string]any{"kind": req.Provider.Kind, "base_url": redactURL(req.Provider.BaseURL), "result": result.Error},
+	})
+	_ = render.Render(w, r, &AdminTenantAIVisionModelsResponse{Data: result})
 }
 
 // loadTenantForRead reads the tenant the route names, without an audit row.
@@ -311,4 +377,19 @@ func aiVisionTestErrorCode(err error) string {
 // tenantRef is the part of a tenant the read handler needs.
 type tenantRef struct {
 	ID string
+}
+
+// redactURL keeps the scheme, host and path of an endpoint for the audit
+// row and drops credentials, the query and the fragment, which may hold
+// secrets. A value that does not parse is left out.
+func redactURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "<unparsable>"
+	}
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
 }

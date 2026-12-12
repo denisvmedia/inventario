@@ -818,3 +818,29 @@ export async function testAdminTenantAIProvider(
   if (!body.data) throw new Error("Tenant AI test response is missing its payload")
   return body.data
 }
+
+// One model a provider offers.
+export interface TenantAIModel {
+  id: string
+  display_name?: string
+}
+
+export interface TenantAIModelsResult {
+  models: TenantAIModel[]
+  // The codes of a provider test when the list could not be read.
+  error?: string
+}
+
+// Asks one provider, as the form holds it, which models its key may use
+// (POST .../ai-vision/models).
+export async function listAdminTenantAIModels(
+  tenantId: string,
+  provider: TenantAIProviderInput
+): Promise<TenantAIModelsResult> {
+  const body = await http.post<{ data?: TenantAIModelsResult }>(
+    `${aiVisionPath(tenantId)}/models`,
+    { provider }
+  )
+  if (!body.data) throw new Error("Tenant AI models response is missing its payload")
+  return body.data
+}

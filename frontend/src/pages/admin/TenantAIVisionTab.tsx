@@ -32,6 +32,7 @@ import {
 import {
   useAdminTenantAIVision,
   useSaveAdminTenantAIVision,
+  useListAdminTenantAIModels,
   useTestAdminTenantAIProvider,
 } from "@/features/admin/hooks"
 import { getServerErrorCode, getServerErrorMeta } from "@/lib/server-error"
@@ -46,7 +47,9 @@ const DEFAULT_MODEL: Record<string, string> = {
 
 // A provider row as the form holds it. `key` is the React key; `id` is the
 // stored id (empty for a new row). `apiKey` is what the admin typed: empty
-// keeps the stored key.
+// keeps the stored key, which the server reuses only for the stored kind
+// and endpoint (`storedKind`, `storedBaseUrl`). `rev` counts the row's
+// edits, so a test result of an older revision is never shown.
 interface Row {
   key: string
   id: string
@@ -56,7 +59,12 @@ interface Row {
   apiKey: string
   apiKeySet: boolean
   apiKeyHint: string
+  storedKind: string
+  storedBaseUrl: string
+  rev: number
 }
+
+type TestState = { rev: number; result: "running" | { ok: boolean; error?: string } }
 
 let rowSeq = 0
 function newRowKey(): string {
@@ -74,7 +82,16 @@ function rowsFrom(providers: TenantAIProvider[]): Row[] {
     apiKey: "",
     apiKeySet: p.api_key_set,
     apiKeyHint: p.api_key_hint,
+    storedKind: p.kind,
+    storedBaseUrl: p.base_url,
+    rev: 0,
   }))
+}
+
+// keepsStoredKey reports whether the row can save without a new key: it has
+// one stored, for the same kind of provider at the same endpoint.
+function keepsStoredKey(row: Row): boolean {
+  return row.apiKeySet && row.kind === row.storedKind && row.baseUrl.trim() === row.storedBaseUrl
 }
 
 function inputOf(row: Row): TenantAIProviderInput {
@@ -91,7 +108,9 @@ function inputOf(row: Row): TenantAIProviderInput {
 // i18n key, or null.
 function rowProblem(row: Row): string | null {
   if (!row.model.trim()) return "aiVision.errors.modelRequired"
-  if (!row.apiKeySet && !row.apiKey.trim()) return "aiVision.errors.keyRequired"
+  if (!row.apiKey.trim() && !keepsStoredKey(row)) {
+    return row.apiKeySet ? "aiVision.errors.keyAgain" : "aiVision.errors.keyRequired"
+  }
   const url = row.baseUrl.trim()
   if (url && !/^https?:\/\/[^\s/]+/i.test(url)) return "aiVision.errors.badUrl"
   return null
@@ -124,14 +143,7 @@ export function TenantAIVisionTab({ tenantId, canManage }: TenantAIVisionTabProp
       </div>
     )
   }
-  // The form starts from the stored rows; new stored rows (a save in another
-  // tab, say) start it again.
-  const version = query.data.providers
-    .map((p) => `${p.id}:${p.kind}:${p.model}:${p.base_url}:${p.api_key_hint}`)
-    .join("|")
-  return (
-    <TenantAIVisionForm key={version} tenantId={tenantId} data={query.data} canManage={canManage} />
-  )
+  return <TenantAIVisionForm tenantId={tenantId} data={query.data} canManage={canManage} />
 }
 
 function TenantAIVisionForm({
@@ -146,21 +158,36 @@ function TenantAIVisionForm({
   const { t } = useTranslation("admin")
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(data.providers))
   const [dirty, setDirty] = useState(false)
-  const [tests, setTests] = useState<Record<string, { ok: boolean; error?: string } | "running">>(
-    {}
-  )
+  const [tests, setTests] = useState<Record<string, TestState>>({})
+  // The stored settings the form started from. When they change (a save
+  // elsewhere, seen on a refetch), an untouched form takes them; a form with
+  // edits keeps them and offers to load the stored ones.
+  const [base, setBase] = useState(data)
+  const [storedChanged, setStoredChanged] = useState(false)
+  if (data !== base) {
+    setBase(data)
+    if (dirty) {
+      setStoredChanged(true)
+    } else {
+      setRows(rowsFrom(data.providers))
+      setTests({})
+    }
+  }
   const save = useSaveAdminTenantAIVision(tenantId)
   const test = useTestAdminTenantAIProvider(tenantId)
+  const listModels = useListAdminTenantAIModels(tenantId)
+  // The models a row's provider offered, by row key, for the model field's
+  // suggestions; "loading" while the list is on its way.
+  const [models, setModels] = useState<
+    Record<string, "loading" | { ids: string[]; error?: string }>
+  >({})
   const editable = canManage && data.tenant_providers_allowed
+  // Nothing changes while a save is on its way: its answer replaces the rows.
+  const locked = !editable || save.isPending
 
   function update(key: string, patch: Partial<Row>) {
     setDirty(true)
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
-    setTests((prev) => {
-      const next = { ...prev }
-      delete next[key]
-      return next
-    })
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch, rev: r.rev + 1 } : r)))
   }
 
   function move(index: number, by: number) {
@@ -191,6 +218,9 @@ function TenantAIVisionForm({
         apiKey: "",
         apiKeySet: false,
         apiKeyHint: "",
+        storedKind: "",
+        storedBaseUrl: "",
+        rev: 0,
       },
     ])
   }
@@ -199,6 +229,7 @@ function TenantAIVisionForm({
     setRows(rowsFrom(data.providers))
     setTests({})
     setDirty(false)
+    setStoredChanged(false)
   }
 
   const problems = rows.map(rowProblem)
@@ -210,6 +241,7 @@ function TenantAIVisionForm({
         setRows(rowsFrom(saved.providers))
         setTests({})
         setDirty(false)
+        setStoredChanged(false)
         toast.success(t("aiVision.saved"))
       },
       onError: (err) => {
@@ -233,18 +265,49 @@ function TenantAIVisionForm({
     return t("aiVision.saveError")
   }
 
+  function onLoadModels(row: Row) {
+    const { key } = row
+    setModels((prev) => ({ ...prev, [key]: "loading" }))
+    listModels
+      .mutateAsync(inputOf(row))
+      .then((r) =>
+        setModels((prev) => ({
+          ...prev,
+          [key]: { ids: r.models.map((m) => m.id), error: r.error },
+        }))
+      )
+      .catch(() => setModels((prev) => ({ ...prev, [key]: { ids: [], error: "unavailable" } })))
+  }
+
+  // Each test settles on its own (mutateAsync per call), and its result is
+  // kept only while the row is at the revision that was tested.
   function onTest(row: Row) {
-    setTests((prev) => ({ ...prev, [row.key]: "running" }))
-    test.mutate(inputOf(row), {
-      onSuccess: (result) => setTests((prev) => ({ ...prev, [row.key]: result })),
-      onError: () =>
-        setTests((prev) => ({ ...prev, [row.key]: { ok: false, error: "unavailable" } })),
-    })
+    const { key, rev } = row
+    const settle = (result: TestState["result"]) =>
+      setTests((prev) => (prev[key]?.rev === rev ? { ...prev, [key]: { rev, result } } : prev))
+    setTests((prev) => ({ ...prev, [key]: { rev, result: "running" } }))
+    test
+      .mutateAsync(inputOf(row))
+      .then(settle)
+      .catch(() => settle({ ok: false, error: "unavailable" }))
   }
 
   return (
     <div className="flex flex-col gap-4" data-testid="admin-tenant-ai-vision">
       <SourceSummary data={data} />
+
+      {storedChanged ? (
+        <Alert data-testid="ai-vision-stored-changed">
+          <TriangleAlert className="size-4" />
+          <AlertTitle>{t("aiVision.storedChanged.title")}</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            {t("aiVision.storedChanged.detail")}
+            <Button type="button" variant="outline" size="sm" onClick={reset}>
+              {t("aiVision.storedChanged.load")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {!data.tenant_providers_allowed ? (
         <p className="text-sm text-muted-foreground" data-testid="ai-vision-tenant-providers-off">
@@ -270,7 +333,8 @@ function TenantAIVisionForm({
             <ol className="flex flex-col divide-y divide-border">
               {rows.map((row, index) => {
                 const problem = problems[index]
-                const result = tests[row.key]
+                const state = tests[row.key]
+                const result = state && state.rev === row.rev ? state.result : undefined
                 return (
                   <li
                     key={row.key}
@@ -298,7 +362,7 @@ function TenantAIVisionForm({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            disabled={index === 0}
+                            disabled={locked || index === 0}
                             onClick={() => move(index, -1)}
                             aria-label={t("aiVision.providers.moveUp")}
                           >
@@ -308,7 +372,7 @@ function TenantAIVisionForm({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            disabled={index === rows.length - 1}
+                            disabled={locked || index === rows.length - 1}
                             onClick={() => move(index, 1)}
                             aria-label={t("aiVision.providers.moveDown")}
                           >
@@ -318,6 +382,7 @@ function TenantAIVisionForm({
                             type="button"
                             variant="ghost"
                             size="icon"
+                            disabled={locked}
                             onClick={() => remove(row.key)}
                             aria-label={t("aiVision.providers.remove")}
                           >
@@ -332,7 +397,7 @@ function TenantAIVisionForm({
                         <Label htmlFor={`${row.key}-kind`}>{t("aiVision.fields.kind")}</Label>
                         <Select
                           value={row.kind}
-                          disabled={!editable}
+                          disabled={locked}
                           onValueChange={(kind) =>
                             update(row.key, {
                               kind,
@@ -357,12 +422,41 @@ function TenantAIVisionForm({
                       </div>
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor={`${row.key}-model`}>{t("aiVision.fields.model")}</Label>
-                        <Input
-                          id={`${row.key}-model`}
-                          value={row.model}
-                          disabled={!editable}
-                          onChange={(e) => update(row.key, { model: e.target.value })}
-                        />
+                        <div className="flex gap-2">
+                          <Input
+                            id={`${row.key}-model`}
+                            list={`${row.key}-models`}
+                            value={row.model}
+                            disabled={locked}
+                            onChange={(e) => update(row.key, { model: e.target.value })}
+                          />
+                          {editable ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="shrink-0 self-center"
+                              disabled={
+                                locked ||
+                                models[row.key] === "loading" ||
+                                (!row.apiKey.trim() && !keepsStoredKey(row))
+                              }
+                              onClick={() => onLoadModels(row)}
+                              data-testid="ai-vision-load-models"
+                            >
+                              {t("aiVision.models.load")}
+                            </Button>
+                          ) : null}
+                        </div>
+                        <datalist id={`${row.key}-models`}>
+                          {(() => {
+                            const m = models[row.key]
+                            return m && m !== "loading"
+                              ? m.ids.map((id) => <option key={id} value={id} />)
+                              : null
+                          })()}
+                        </datalist>
+                        <ModelListStatus state={models[row.key]} />
                       </div>
                       <div className="flex flex-col gap-1.5">
                         <Label htmlFor={`${row.key}-key`}>{t("aiVision.fields.apiKey")}</Label>
@@ -371,7 +465,7 @@ function TenantAIVisionForm({
                           type="password"
                           autoComplete="off"
                           value={row.apiKey}
-                          disabled={!editable}
+                          disabled={locked}
                           placeholder={
                             row.apiKeySet
                               ? t("aiVision.fields.apiKeyStored", { hint: row.apiKeyHint || "…" })
@@ -390,7 +484,7 @@ function TenantAIVisionForm({
                         <Input
                           id={`${row.key}-url`}
                           value={row.baseUrl}
-                          disabled={!editable}
+                          disabled={locked}
                           placeholder={t("aiVision.fields.baseUrlPlaceholder")}
                           onChange={(e) => update(row.key, { baseUrl: e.target.value })}
                         />
@@ -428,7 +522,7 @@ function TenantAIVisionForm({
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={problem !== null || result === "running"}
+                          disabled={locked || problem !== null || result === "running"}
                           onClick={() => onTest(row)}
                         >
                           {t("aiVision.test.button")}
@@ -448,14 +542,20 @@ function TenantAIVisionForm({
                 variant="outline"
                 size="sm"
                 onClick={add}
-                disabled={rows.length >= MAX_PROVIDERS}
+                disabled={locked || rows.length >= MAX_PROVIDERS}
                 data-testid="ai-vision-add-provider"
               >
                 <Plus className="size-4" />
                 {t("aiVision.providers.add")}
               </Button>
               <div className="flex items-center gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={reset} disabled={!dirty}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={reset}
+                  disabled={locked || !dirty}
+                >
                   {t("aiVision.discard")}
                 </Button>
                 <Button
@@ -515,5 +615,30 @@ function SourceSummary({ data }: { data: TenantAIVision }) {
           : t("aiVision.source.tenant.detail")}
       </AlertDescription>
     </Alert>
+  )
+}
+
+// ModelListStatus says how a row's model list went.
+function ModelListStatus({
+  state,
+}: {
+  state: "loading" | { ids: string[]; error?: string } | undefined
+}) {
+  const { t } = useTranslation("admin")
+  if (!state) return null
+  if (state === "loading") {
+    return <p className="text-xs text-muted-foreground">{t("aiVision.models.loading")}</p>
+  }
+  if (state.error) {
+    return (
+      <p className="text-xs text-destructive" data-testid="ai-vision-models-failed">
+        {t(`aiVision.test.errors.${state.error}`)}
+      </p>
+    )
+  }
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="ai-vision-models-loaded">
+      {t("aiVision.models.loaded", { count: state.ids.length })}
+    </p>
   )
 }

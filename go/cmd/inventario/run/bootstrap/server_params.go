@@ -334,7 +334,7 @@ func wireCommodityScan(cfg *Config, params *apiserver.Params) error {
 	// Per-tenant providers (#3169): a tenant's own list replaces the
 	// server's provider for that tenant. The stored API keys are encrypted
 	// with a key derived from the JWT secret, as MFA secrets are.
-	if cfg.AIVisionTenantProviders {
+	if !cfg.AIVisionDisableTenantProviders {
 		settings := services.NewAIVisionSettingsService(params.FactorySet.TenantRegistry, provider, services.AIVisionSettingsConfig{
 			RootKey:               params.JWTSecret,
 			AllowPrivateEndpoints: cfg.AIVisionAllowPrivateEndpoints,

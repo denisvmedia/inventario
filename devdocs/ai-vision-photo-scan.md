@@ -165,6 +165,11 @@ tenant's **AI** tab in the back office.
   after `ErrProviderUnavailable`, `ErrProviderTimeout`, `ErrProviderAuth` or
   `ErrProviderBadResponse` (a refused model is an HTTP 400, which the
   providers report as unavailable), unless the request's deadline is gone.
+  Each attempt gets the time left minus 20 seconds for each provider still
+  to try, but at least half of what is left, so a provider that hangs until
+  its deadline still leaves the next one a chance. When the tenant's
+  settings cannot be read, the scan fails: the server's provider is not
+  used, since the tenant may have replaced it.
   Invalid input never reaches a provider: validation and the per-user rate
   limit run first. One audit row is written per scan, naming the provider
   and model that answered, or the last one tried; each fallback is logged
@@ -172,7 +177,9 @@ tenant's **AI** tab in the back office.
 - **Storage.** `tenants.settings` (JSONB) under `ai_vision`:
   `{"providers": [{"id", "kind", "model", "base_url", "api_key_encrypted",
   "api_key_hint"}]}`. No migration: the column exists, and no API returns
-  it. The key is encrypted with `secrets.EncryptString` (AES-256-GCM) under
+  it. A save writes only this key, with `TenantRegistry.SetSettingsKey`
+  (`jsonb_set` in PostgreSQL), so a concurrent status change or another
+  setting is kept; two admins saving AI providers at once: the later wins. The key is encrypted with `secrets.EncryptString` (AES-256-GCM) under
   a subkey derived from the JWT secret with the label
   `inventario/ai-vision-key-v1`, as MFA secrets are. `api_key_hint` is the
   last four characters, so the admin can tell keys apart. A provider whose
@@ -181,7 +188,10 @@ tenant's **AI** tab in the back office.
   not a private, loopback, link-local, multicast or 100.64.0.0/10 address,
   checked when the entry is saved (the name is resolved) and again on every
   connection (the dialer refuses such an address), so a name that later
-  resolves inward is refused too. `--ai-vision-allow-private-endpoints`
+  resolves inward is refused too. Redirects are not followed: they would
+  replay the key and the files to a URL nobody checked. A stored key is
+  reused only for the same kind and endpoint; a changed endpoint needs the
+  key again, so a test cannot send the stored key to a new host. `--ai-vision-allow-private-endpoints`
   lifts both checks and allows `http`, for a model in the same network.
 - **Admin API** (back-office plane, `go/apiserver/admin_tenant_ai_vision.go`):
   - `GET /admin/tenants/{id}/ai-vision`: the providers without keys, the
@@ -197,8 +207,13 @@ tenant's **AI** tab in the back office.
     scan through the entry as the form holds it; answers
     `{"ok": false, "error": "auth" | "timeout" | "unavailable" |
     "bad_response" | "invalid"}` on a failure. Platform admins only.
-- **Operator switches.** `--ai-vision-tenant-providers` (default true, Helm
-  `aivision.tenantProviders`) and `--ai-vision-allow-private-endpoints`
+  - `POST /admin/tenants/{id}/ai-vision/models` `{"provider": {...}}`: the
+    models the provider's key may use (`GET /v1/models` of Anthropic or
+    OpenAI, through `aivision.ModelLister`), for the model field's
+    suggestions; the key rules of the test apply. Platform admins only;
+    audit action `admin.tenant_ai_vision_models`.
+- **Operator switches.** `--ai-vision-disable-tenant-providers` (default
+  false, Helm `aivision.tenantProviders: false` sets it) and `--ai-vision-allow-private-endpoints`
   (default false, Helm `aivision.allowPrivateEndpoints`). With tenant
   providers off, the AI tab shows the server's provider only and refuses
   changes with 403 `admin.tenant.ai_providers_disabled`.
@@ -224,7 +239,7 @@ All settings read from the `run` config section, i.e. the env var name is the
 | `AI_VISION_MAX_PHOTO_BYTES` | `10485760` | 10 MiB per photo |
 | `AI_VISION_RATE_LIMIT_PER_HOUR` | `30` | Per-user; `0` disables |
 | `AI_VISION_MAX_TOKENS` | `4096` | Cap on the model's structured output. Must hold a multi-line invoice (each product ≈10 fields); too low truncates the JSON and a multi-product scan returns empty/partial. `0` = provider default (4096). |
-| `AI_VISION_TENANT_PROVIDERS` | `true` | Let the back office give a tenant its own providers, which replace the server's for that tenant (#3169). |
+| `AI_VISION_DISABLE_TENANT_PROVIDERS` | `false` | Stop the back office from giving a tenant its own providers, which otherwise replace the server's for that tenant (#3169). |
 | `AI_VISION_ALLOW_PRIVATE_ENDPOINTS` | `false` | Allow a tenant's provider endpoint to be a private, loopback or link-local address, and `http`. |
 | `PUBLIC_AI_VISION_SCAN_ENABLED` | `false` | **Opt-in.** Enable the unauthenticated `POST /public/commodities/scan` endpoint (#1988). No effect unless a real provider is also configured. |
 

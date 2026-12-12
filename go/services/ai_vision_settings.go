@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -15,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/google/uuid"
 
@@ -50,10 +50,10 @@ const (
 var (
 	// ErrAIVisionInvalidProvider marks a provider entry the admin sent that
 	// cannot be stored: an unknown kind, a missing model or key, a bad URL.
-	ErrAIVisionInvalidProvider = errors.New("invalid AI vision provider")
+	ErrAIVisionInvalidProvider = errx.NewSentinel("invalid AI vision provider")
 	// ErrAIVisionKeyUnavailable means the server has no key to encrypt or
 	// decrypt the stored API keys (no JWT secret).
-	ErrAIVisionKeyUnavailable = errors.New("AI vision key encryption is not available")
+	ErrAIVisionKeyUnavailable = errx.NewSentinel("AI vision key encryption is not available")
 )
 
 // AIVisionProviderError says why an entry cannot be stored. Reason is a
@@ -137,7 +137,7 @@ type TenantAIVisionView struct {
 	Source    string                 `json:"source"`
 	Providers []TenantAIProviderView `json:"providers"`
 	// Server is the server-wide provider, nil when the server has none.
-	Server *ServerAIProviderView `json:"server"`
+	Server *ServerAIProviderView `json:"server" extensions:"x-nullable"`
 }
 
 // AIVisionProviderFactory builds a provider from its config. Tests replace
@@ -247,10 +247,20 @@ func (s *AIVisionSettingsService) EnabledFor(ctx context.Context, tenantID strin
 	}
 	stored, err := s.load(ctx, tenantID)
 	if err != nil {
-		return s.server != nil
+		// Unreadable settings decide nothing: neither the tenant's providers
+		// nor the server's are offered until they can be read.
+		return false
 	}
 	if len(stored.Providers) > 0 {
-		return true
+		// The tenant's own list replaces the server's provider. It is
+		// usable when one of its entries can be built; Providers leaves out
+		// the others.
+		for _, p := range stored.Providers {
+			if _, err := s.build(p); err == nil {
+				return true
+			}
+		}
+		return false
 	}
 	return s.server != nil
 }
@@ -299,23 +309,18 @@ func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, in [
 		next.Providers = append(next.Providers, entry)
 	}
 
-	settings := models.TenantSettings{}
-	maps.Copy(settings, tenant.Settings)
-	if len(next.Providers) == 0 {
-		delete(settings, AIVisionSettingsKey)
-	} else {
-		raw, err := json.Marshal(next)
+	// Only the ai_vision key is written, in one statement, so a status
+	// change or another setting saved at the same time is kept. Two admins
+	// saving AI providers at once: the later save wins.
+	var raw json.RawMessage
+	if len(next.Providers) > 0 {
+		blob, err := json.Marshal(next)
 		if err != nil {
 			return nil, errxtrace.Wrap("marshal AI vision settings", err)
 		}
-		var generic map[string]any
-		if err := json.Unmarshal(raw, &generic); err != nil {
-			return nil, errxtrace.Wrap("unmarshal AI vision settings", err)
-		}
-		settings[AIVisionSettingsKey] = generic
+		raw = blob
 	}
-	tenant.Settings = settings
-	if _, err := s.tenants.Update(ctx, *tenant); err != nil {
+	if err := s.tenants.SetSettingsKey(ctx, tenant.ID, AIVisionSettingsKey, raw); err != nil {
 		return nil, err
 	}
 	return s.view(next), nil
@@ -354,6 +359,44 @@ func (s *AIVisionSettingsService) Test(ctx context.Context, tenantID string, in 
 	return err
 }
 
+// Models lists the models one provider offers, as the admin would store it:
+// the key typed in the form, or the stored key of the entry with the same id
+// (for the same kind and endpoint only). The model of the entry does not
+// matter here.
+func (s *AIVisionSettingsService) Models(ctx context.Context, tenantID string, in TenantAIProviderInput) ([]aivision.ModelInfo, error) {
+	tenant, err := s.tenants.Get(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	stored := decodeTenantAIVision(tenant.Settings)
+	existing := make(map[string]TenantAIProvider, len(stored.Providers))
+	for _, p := range stored.Providers {
+		existing[p.ID] = p
+	}
+	if strings.TrimSpace(in.Model) == "" {
+		in.Model = "-"
+	}
+	entry, err := s.prepare(ctx, in, existing)
+	if err != nil {
+		return nil, err
+	}
+	prov, err := s.build(entry)
+	if err != nil {
+		return nil, err
+	}
+	lister, ok := prov.(aivision.ModelLister)
+	if !ok {
+		return nil, invalidProvider(0, "unknown_kind", "this provider cannot list its models")
+	}
+	callCtx := ctx
+	if s.cfg.Timeout > 0 {
+		var cancel context.CancelFunc
+		callCtx, cancel = context.WithTimeout(ctx, s.cfg.Timeout)
+		defer cancel()
+	}
+	return lister.ListModels(callCtx)
+}
+
 // prepare validates an input entry and turns it into a stored one.
 func (s *AIVisionSettingsService) prepare(ctx context.Context, p TenantAIProviderInput, existing map[string]TenantAIProvider) (TenantAIProvider, error) {
 	kind := strings.TrimSpace(p.Kind)
@@ -385,7 +428,10 @@ func (s *AIVisionSettingsService) prepare(ctx context.Context, p TenantAIProvide
 		}
 		entry.APIKeyEncrypted = enc
 		entry.APIKeyHint = keyHint(apiKey)
-	case id != "" && existing[id].APIKeyEncrypted != "":
+	case id != "" && existing[id].APIKeyEncrypted != "" && existing[id].Kind == kind && existing[id].BaseURL == baseURL:
+		// A stored key goes only where it went before: the same kind of
+		// provider at the same endpoint. A new endpoint needs the key typed
+		// again, or a test could send the stored key to any host.
 		entry.APIKeyEncrypted = existing[id].APIKeyEncrypted
 		entry.APIKeyHint = existing[id].APIKeyHint
 	default:
@@ -444,7 +490,16 @@ func (s *AIVisionSettingsService) httpClient() *http.Client {
 	transport.Proxy = nil
 	// Above the scan service's per-call deadline, as for the server's
 	// providers, so that deadline is the one that trips.
-	return &http.Client{Transport: transport, Timeout: 90 * time.Second}
+	return &http.Client{
+		Transport: transport,
+		Timeout:   90 * time.Second,
+		// A redirect would replay the request, key and files included, to a
+		// URL the endpoint check never saw, possibly over plain http. The
+		// providers' APIs do not redirect, so a redirect is an error.
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
 }
 
 // checkEndpoint accepts an http(s) URL whose host is not a private,

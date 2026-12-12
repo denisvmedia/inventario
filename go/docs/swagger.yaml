@@ -1,5 +1,12 @@
 basePath: /api/v1
 definitions:
+  aivision.ModelInfo:
+    properties:
+      display_name:
+        type: string
+      id:
+        type: string
+    type: object
   apiserver.APITokenView:
     properties:
       created_at:
@@ -209,6 +216,7 @@ definitions:
         allOf:
         - $ref: '#/definitions/services.ServerAIProviderView'
         description: Server is the server-wide provider, nil when the server has none.
+        x-nullable: true
       source:
         description: |-
           Source is the providers a scan of this tenant uses now: "tenant",
@@ -217,8 +225,22 @@ definitions:
       tenant_providers_allowed:
         description: |-
           TenantProvidersAllowed is false when the operator does not let
-          tenants set their own providers (--ai-vision-tenant-providers=false).
+          tenants set their own providers (--ai-vision-disable-tenant-providers).
         type: boolean
+    type: object
+  apiserver.AdminTenantAIVisionModelsResponse:
+    properties:
+      data:
+        $ref: '#/definitions/apiserver.AdminTenantAIVisionModelsResult'
+    type: object
+  apiserver.AdminTenantAIVisionModelsResult:
+    properties:
+      error:
+        type: string
+      models:
+        items:
+          $ref: '#/definitions/aivision.ModelInfo'
+        type: array
     type: object
   apiserver.AdminTenantAIVisionRequest:
     properties:
@@ -9044,6 +9066,52 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.Errors'
       summary: Set a tenant's AI scan providers (admin)
+      tags:
+      - admin
+  /admin/tenants/{tenantID}/ai-vision/models:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Asks the provider, as the form holds it, for the models its key may use, so the back office can offer them.
+        An entry without api_key uses the stored key of the entry with the same id, for the same kind and endpoint only. Requires the platform_admin role.
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: tenantID
+        required: true
+        type: string
+      - description: Provider
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.AdminTenantAIVisionTestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.AdminTenantAIVisionModelsResponse'
+        "400":
+          description: Bad Request - invalid body
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "401":
+          description: Unauthorized - back-office authentication required
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: Forbidden - not a platform admin, or tenant providers are turned
+            off
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: List the models of an AI scan provider of a tenant (admin)
       tags:
       - admin
   /admin/tenants/{tenantID}/ai-vision/test:

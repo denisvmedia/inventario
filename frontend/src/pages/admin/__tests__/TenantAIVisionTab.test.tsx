@@ -242,4 +242,80 @@ describe("TenantAIVisionTab", () => {
     expect(await screen.findByTestId("ai-vision-tenant-providers-off")).toBeInTheDocument()
     expect(screen.queryByTestId("ai-vision-add-provider")).not.toBeInTheDocument()
   })
+
+  it("asks for the key again when a stored provider moves to another endpoint", async () => {
+    seed({
+      source: "tenant",
+      providers: [
+        {
+          id: "p1",
+          kind: "anthropic",
+          model: "claude-sonnet-5-5",
+          base_url: "",
+          api_key_set: true,
+          api_key_hint: "a1b2",
+        },
+      ],
+      server: null,
+      tenant_providers_allowed: true,
+    })
+    const user = userEvent.setup()
+    renderTab()
+    await screen.findByTestId("ai-vision-source-tenant")
+    const row = screen.getByTestId("ai-vision-provider-row")
+    await user.type(within(row).getByLabelText("Endpoint (optional)"), "https://llm.example.com")
+    expect(
+      within(row).getByText("Enter the API key again: the provider or the endpoint changed.")
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("ai-vision-save")).toBeDisabled()
+    await user.type(within(row).getByLabelText("API key"), "sk-new-key-5678")
+    expect(screen.getByTestId("ai-vision-save")).toBeEnabled()
+  })
+
+  it("offers the models the provider lists", async () => {
+    let sent: unknown = null
+    seed({
+      source: "tenant",
+      providers: [
+        {
+          id: "p1",
+          kind: "anthropic",
+          model: "claude-sonnet-5-5",
+          base_url: "",
+          api_key_set: true,
+          api_key_hint: "a1b2",
+        },
+      ],
+      server: null,
+      tenant_providers_allowed: true,
+    })
+    server.use(
+      http.post(api("/admin/tenants/t1/ai-vision/models"), async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
+          data: { models: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-5" }] },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    const { container } = renderTab()
+    await screen.findByTestId("ai-vision-source-tenant")
+    await user.click(screen.getByTestId("ai-vision-load-models"))
+    expect(await screen.findByTestId("ai-vision-models-loaded")).toHaveTextContent(
+      "2 models offered"
+    )
+    expect(sent).toEqual({
+      provider: {
+        id: "p1",
+        kind: "anthropic",
+        model: "claude-sonnet-5-5",
+        base_url: "",
+        api_key: "",
+      },
+    })
+    const options = Array.from(container.querySelectorAll("datalist option")).map((o) =>
+      o.getAttribute("value")
+    )
+    expect(options).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"])
+  })
 })

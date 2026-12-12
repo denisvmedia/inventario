@@ -463,13 +463,14 @@ export function CommodityFormDialog({
   const aiStepAvailable = enableAiScan && !aiUnavailable
   const serverMode = mode === "create" && !anonymous && serverDrafts
   const resumeId = serverMode ? (resumeDraftId ?? null) : null
-  const initialStep: StepKey = mode === "create" && aiStepAvailable && !resumeId ? "ai" : "basics"
+  // The opening step does not follow the AI availability: the form's reset
+  // on opening depends on it, and limits that arrive later must not reset a
+  // form the user is filling in. Instead, whenever the step is AI and AI
+  // scanning is off, the dialog moves on to Basics right in render (React's
+  // "adjust state while rendering" pattern), where the notice says why.
+  const initialStep: StepKey = mode === "create" && enableAiScan && !resumeId ? "ai" : "basics"
   const [step, setStep] = useState<StepKey>(initialStep)
-  // The limits can arrive after the dialog opened on the AI step; when they
-  // say AI scanning is off, move on to Basics, where the notice says why.
-  useEffect(() => {
-    if (aiUnavailable) setStep((current) => (current === "ai" ? "basics" : current))
-  }, [aiUnavailable])
+  if (aiUnavailable && step === "ai") setStep("basics")
   // Tracks which form steps the user has already landed on, so the
   // segmented stepper bar lets them click back-and-forth between
   // already-seen surfaces without forcing a strict forward walk.

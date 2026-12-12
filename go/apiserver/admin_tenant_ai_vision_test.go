@@ -173,3 +173,38 @@ func TestAdminTenantAIVision_TenantProvidersTurnedOff(t *testing.T) {
 	rr = doAdminJSONRequest(t, handler, http.MethodPut, tenantsPath("/"+env.acme.ID+"/ai-vision"), env.adminToken, map[string]any{"providers": []any{}})
 	c.Assert(rr.Code, qt.Equals, http.StatusForbidden)
 }
+
+func TestAdminTenantAIVision_AuditDropsEndpointCredentials(t *testing.T) {
+	c := qt.New(t)
+	env := newAIVisionEnv(c, nil)
+
+	rr := env.call(c, http.MethodPut, tenantsPath("/"+env.acme.ID+"/ai-vision"), env.adminToken, map[string]any{
+		"providers": []map[string]any{{"kind": "openai", "model": "m", "api_key": "sk-123456789", "base_url": "https://user:hunter2@8.8.8.8/v1?token=abc"}},
+	})
+	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity, qt.Commentf(rr.Body.String()))
+	rows := env.auditRows(c, apiserver.AuditActionAdminTenantAIVisionUpdate)
+	c.Assert(rows, qt.HasLen, 1)
+	raw, err := json.Marshal(rows[0])
+	c.Assert(err, qt.IsNil)
+	c.Assert(string(raw), qt.Not(qt.Contains), "hunter2")
+	c.Assert(string(raw), qt.Not(qt.Contains), "token=abc")
+	c.Assert(string(raw), qt.Contains, "https://8.8.8.8/v1")
+}
+
+func TestAdminTenantAIVision_Models(t *testing.T) {
+	c := qt.New(t)
+	env := newAIVisionEnv(c, nil)
+	_, supportToken := withBackofficeOperator(t, env.params, models.BackofficeRoleSupportAgent)
+	body := map[string]any{"provider": map[string]any{"kind": "anthropic", "api_key": "sk-123456789"}}
+
+	rr := env.call(c, http.MethodPost, tenantsPath("/"+env.acme.ID+"/ai-vision/models"), supportToken, body)
+	c.Assert(rr.Code, qt.Equals, http.StatusForbidden)
+
+	// The test env builds mock providers, which cannot list models.
+	rr = env.call(c, http.MethodPost, tenantsPath("/"+env.acme.ID+"/ai-vision/models"), env.adminToken, body)
+	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
+	var got apiserver.AdminTenantAIVisionModelsResponse
+	c.Assert(json.Unmarshal(rr.Body.Bytes(), &got), qt.IsNil)
+	c.Assert(got.Data.Models, qt.HasLen, 0)
+	c.Assert(got.Data.Error, qt.Equals, "invalid")
+}

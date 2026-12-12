@@ -21,6 +21,7 @@ import {
   getAdminTenantAIVision,
   putAdminTenantAIVision,
   testAdminTenantAIProvider,
+  listAdminTenantAIModels,
   getAdminUser,
   getImpersonationState,
   listAdminGroupMembers,
@@ -46,6 +47,7 @@ import {
   type AdminTenant,
   type TenantAIProviderInput,
   type TenantAIProviderTestResult,
+  type TenantAIModelsResult,
   type TenantAIVision,
   type AdminTenantCreateRequest,
   type AdminTenantsResult,
@@ -544,5 +546,12 @@ export function useSaveAdminTenantAIVision(tenantId: string) {
 export function useTestAdminTenantAIProvider(tenantId: string) {
   return useMutation<TenantAIProviderTestResult, Error, TenantAIProviderInput>({
     mutationFn: (provider) => testAdminTenantAIProvider(tenantId, provider),
+  })
+}
+
+// Lists the models one provider offers, as the form holds it.
+export function useListAdminTenantAIModels(tenantId: string) {
+  return useMutation<TenantAIModelsResult, Error, TenantAIProviderInput>({
+    mutationFn: (provider) => listAdminTenantAIModels(tenantId, provider),
   })
 }

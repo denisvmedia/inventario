@@ -167,10 +167,13 @@ type Config struct {
 	// the provider default (4096). It is only a ceiling — small scans don't
 	// pay for the headroom.
 	AIVisionMaxTokens int `yaml:"ai_vision_max_tokens" env:"AI_VISION_MAX_TOKENS" env-default:"4096"`
-	// AIVisionTenantProviders lets the back office give a tenant its own
-	// providers, keys and fallback order, which replace the server's
-	// provider for that tenant (#3169). Default true.
-	AIVisionTenantProviders bool `yaml:"ai_vision_tenant_providers" env:"AI_VISION_TENANT_PROVIDERS" env-default:"true"`
+	// AIVisionDisableTenantProviders stops the back office from giving a
+	// tenant its own providers, keys and fallback order (#3169), which
+	// otherwise replace the server's provider for that tenant. Default
+	// false. It is a "disable" switch so that a YAML `true` and an env or
+	// flag value all work: cleanenv re-applies env-default to a zero value,
+	// so a YAML `false` could never turn an "enable" switch off.
+	AIVisionDisableTenantProviders bool `yaml:"ai_vision_disable_tenant_providers" env:"AI_VISION_DISABLE_TENANT_PROVIDERS" env-default:"false"`
 	// AIVisionAllowPrivateEndpoints lets a tenant provider's endpoint be a
 	// private, loopback or link-local address. Default false: the server
 	// would otherwise make requests into its own network for a tenant.

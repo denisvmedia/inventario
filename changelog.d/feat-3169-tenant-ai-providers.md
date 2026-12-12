@@ -6,7 +6,8 @@
   them. When a provider cannot be reached, times out, refuses the key, the
   model or the request, or answers with something unreadable, the scan moves
   on to the next one, and the audit row names the provider that answered. A
-  **Test** button sends a small image through a provider. The keys are stored
+  **Test** button sends a small image through a provider, and **Load
+  models** lists the models the provider's key may use. The keys are stored
   encrypted and never shown again
   ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).
 
@@ -27,11 +28,13 @@
   (AES-256-GCM) with a key derived from the JWT secret. Set
   `INVENTARIO_RUN_JWT_SECRET`: a generated secret changes on every start and
   leaves the stored keys unreadable, and the scan then skips those providers.
-  `INVENTARIO_RUN_AI_VISION_TENANT_PROVIDERS=false` (Helm
-  `aivision.tenantProviders`) turns tenant providers off. A tenant endpoint
+  A stored key is reused only for the same kind of provider at the same
+  endpoint; a new endpoint needs the key again.
+  `INVENTARIO_RUN_AI_VISION_DISABLE_TENANT_PROVIDERS=true` (Helm
+  `aivision.tenantProviders: false`) turns tenant providers off. A tenant endpoint
   must be a public https URL; the server refuses private, loopback,
   link-local and 100.64.0.0/10 addresses when the entry is saved and again
-  when it connects, unless `INVENTARIO_RUN_AI_VISION_ALLOW_PRIVATE_ENDPOINTS`
+  when it connects, and does not follow redirects, unless `INVENTARIO_RUN_AI_VISION_ALLOW_PRIVATE_ENDPOINTS`
   (Helm `aivision.allowPrivateEndpoints`) is true. The intake worker now
   starts whenever tenants may have providers, even with no server provider
   ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).

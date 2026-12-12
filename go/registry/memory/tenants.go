@@ -2,9 +2,12 @@ package memory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -27,6 +30,8 @@ type TenantRegistry struct {
 	// be empty for a tenant.
 	userRegistry  registry.UserRegistry
 	groupRegistry registry.LocationGroupRegistry
+	// settingsMu makes SetSettingsKey's read-modify-write one step.
+	settingsMu sync.Mutex
 }
 
 func NewTenantRegistry() *TenantRegistry {
@@ -84,6 +89,30 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 		return nil, err
 	}
 	return r.baseTenantRegistry.Update(ctx, tenant)
+}
+
+// SetSettingsKey writes one key of the tenant's settings, or removes it.
+func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage) error {
+	r.settingsMu.Lock()
+	defer r.settingsMu.Unlock()
+	tenant, err := r.baseTenantRegistry.Get(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	settings := models.TenantSettings{}
+	maps.Copy(settings, tenant.Settings)
+	if value == nil {
+		delete(settings, key)
+	} else {
+		var decoded any
+		if err := json.Unmarshal(value, &decoded); err != nil {
+			return err
+		}
+		settings[key] = decoded
+	}
+	tenant.Settings = settings
+	_, err = r.baseTenantRegistry.Update(ctx, *tenant)
+	return err
 }
 
 // checkSlugFree refuses a slug another tenant already has, as the unique

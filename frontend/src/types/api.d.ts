@@ -1591,6 +1591,85 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/admin/tenants/{tenantID}/ai-vision/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the models of an AI scan provider of a tenant (admin)
+         * @description Asks the provider, as the form holds it, for the models its key may use, so the back office can offer them.
+         *     An entry without api_key uses the stored key of the entry with the same id, for the same kind and endpoint only. Requires the platform_admin role.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Tenant ID */
+                    tenantID: string;
+                };
+                cookie?: never;
+            };
+            requestBody: components["requestBodies"]["apiserver.AdminTenantAIVisionTestRequest"];
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.AdminTenantAIVisionModelsResponse"];
+                    };
+                };
+                /** @description Bad Request - invalid body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Unauthorized - back-office authentication required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Forbidden - not a platform admin, or tenant providers are turned off */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Tenant not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/tenants/{tenantID}/ai-vision/test": {
         parameters: {
             query?: never;
@@ -1616,12 +1695,7 @@ export type paths = {
                 };
                 cookie?: never;
             };
-            /** @description Provider */
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["apiserver.AdminTenantAIVisionTestRequest"];
-                };
-            };
+            requestBody: components["requestBodies"]["apiserver.AdminTenantAIVisionTestRequest"];
             responses: {
                 /** @description OK */
                 200: {
@@ -16124,6 +16198,10 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        "aivision.ModelInfo": {
+            display_name?: string;
+            id?: string;
+        };
         "apiserver.APITokenView": {
             created_at?: string;
             /**
@@ -16245,7 +16323,7 @@ export type components = {
         "apiserver.AdminTenantAIVision": {
             providers?: components["schemas"]["services.TenantAIProviderView"][];
             /** @description Server is the server-wide provider, nil when the server has none. */
-            server?: components["schemas"]["services.ServerAIProviderView"];
+            server?: components["schemas"]["services.ServerAIProviderView"] | null;
             /**
              * @description Source is the providers a scan of this tenant uses now: "tenant",
              *     "server" or "none" (AI scanning off).
@@ -16253,9 +16331,16 @@ export type components = {
             source?: string;
             /**
              * @description TenantProvidersAllowed is false when the operator does not let
-             *     tenants set their own providers (--ai-vision-tenant-providers=false).
+             *     tenants set their own providers (--ai-vision-disable-tenant-providers).
              */
             tenant_providers_allowed?: boolean;
+        };
+        "apiserver.AdminTenantAIVisionModelsResponse": {
+            data?: components["schemas"]["apiserver.AdminTenantAIVisionModelsResult"];
+        };
+        "apiserver.AdminTenantAIVisionModelsResult": {
+            error?: string;
+            models?: components["schemas"]["aivision.ModelInfo"][];
         };
         "apiserver.AdminTenantAIVisionRequest": {
             providers?: components["schemas"]["apiserver.AdminTenantAIProviderRequest"][];
@@ -21609,6 +21694,12 @@ export type components = {
         "jsonapi.AreaRequest": {
             content: {
                 "application/vnd.api+json": components["schemas"]["jsonapi.AreaRequest"];
+            };
+        };
+        /** @description Provider */
+        "apiserver.AdminTenantAIVisionTestRequest": {
+            content: {
+                "application/json": components["schemas"]["apiserver.AdminTenantAIVisionTestRequest"];
             };
         };
         /** @description Reason */

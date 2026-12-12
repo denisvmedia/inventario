@@ -756,7 +756,7 @@ aivision:
   # The keys are stored encrypted with a key derived from the JWT secret, so
   # set secrets.jwtSecret (a generated secret changes on every start and
   # makes the stored keys unreadable).
-  # Env: INVENTARIO_RUN_AI_VISION_TENANT_PROVIDERS
+  # Env: INVENTARIO_RUN_AI_VISION_DISABLE_TENANT_PROVIDERS (set to the opposite)
   tenantProviders: true
 
   # Let a tenant's provider endpoint be a private, loopback or link-local

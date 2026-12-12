@@ -445,6 +445,7 @@
     "discard": "Zahodit změny",
     "errors": {
       "badUrl": "Endpoint musí být URL s http nebo https.",
+      "keyAgain": "Zadejte API klíč znovu: změnil se poskytovatel nebo endpoint.",
       "keyRequired": "Zadejte API klíč.",
       "modelRequired": "Zadejte model.",
       "server": {
@@ -478,6 +479,14 @@
     },
     "loadError": "Nastavení AI se nepodařilo načíst. Zkuste to znovu.",
     "loading": "Načítání nastavení AI…",
+    "models": {
+      "load": "Načíst modely",
+      "loaded_one": "Nabízí se {{count}} model: vyberte ho v poli.",
+      "loaded_few": "Nabízejí se {{count}} modely: vyberte jeden v poli.",
+      "loaded_many": "Nabízí se {{count}} modelů: vyberte jeden v poli.",
+      "loaded_other": "Nabízí se {{count}} modelů: vyberte jeden v poli.",
+      "loading": "Načítání modelů…"
+    },
     "providers": {
       "add": "Přidat poskytovatele",
       "emptyNoServer": "Žádní poskytovatelé: skenování pomocí AI je u tohoto tenanta vypnuté.",
@@ -512,6 +521,11 @@
         "title_one": "Tento tenant používá vlastního poskytovatele AI",
         "title_other": "Tento tenant používá {{count}} vlastních poskytovatelů AI"
       }
+    },
+    "storedChanged": {
+      "detail": "Po zahájení vašich úprav někdo uložil nastavení AI tohoto tenanta. Uložením teď jeho změny nahradíte.",
+      "load": "Načíst uložené nastavení",
+      "title": "Uložené nastavení se změnilo"
     },
     "tenantProvidersOff": "Server nedovoluje tenantům nastavit vlastní poskytovatele AI.",
     "test": {

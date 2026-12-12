@@ -384,6 +384,7 @@ func adminBackofficeRoutes(
 		r.Post("/tenants/{tenantID}/reactivate", tenantsAPI.reactivateTenant)
 		r.Put("/tenants/{tenantID}/ai-vision", tenantsAPI.putTenantAIVision)
 		r.Post("/tenants/{tenantID}/ai-vision/test", tenantsAPI.testTenantAIVision)
+		r.Post("/tenants/{tenantID}/ai-vision/models", tenantsAPI.listTenantAIModels)
 	})
 	r.Get("/users/{userID}", usersAPI.getUser)
 
