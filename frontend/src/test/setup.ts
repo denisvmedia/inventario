@@ -78,12 +78,15 @@ vi.mock("sonner", async () => {
   }
 })
 
-// JSDOM doesn't ship with `matchMedia` (the prefers-color-scheme listener
-// in our ThemeProvider needs it). Stub it as a static "no" answer with no
-// listeners so any code that probes it during tests gets a stable result;
-// individual tests can still vi.spyOn(window, "matchMedia") to override.
-if (!window.matchMedia) {
+// Stub `matchMedia` as a static "no" answer with no listeners, so any code
+// that probes it during tests gets a stable result; individual tests can
+// still vi.spyOn(window, "matchMedia") to override. Older JSDOM had no
+// `matchMedia`; JSDOM 31.2 ships one that evaluates queries against its
+// 1024px-wide window, so `(min-width: 1024px)` matched and narrow-screen
+// layouts were never rendered. The stub replaces it either way.
+{
   Object.defineProperty(window, "matchMedia", {
+    configurable: true,
     writable: true,
     value: vi.fn().mockImplementation((query: string) => ({
       matches: false,
