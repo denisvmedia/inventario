@@ -349,3 +349,14 @@ func (p *Provider) MarshalTestPayload(req aivision.ScanRequest) ([]byte, error) 
 	payload := p.buildPayload(req)
 	return json.Marshal(payload)
 }
+
+// ListModels implements aivision.ModelLister: GET /v1/models with the key.
+// The list holds at most 1000 models, more than Anthropic offers.
+func (p *Provider) ListModels(ctx context.Context) ([]aivision.ModelInfo, error) {
+	return aivision.FetchModelList(ctx, p.httpClient, p.baseURL+"/v1/models?limit=1000", map[string]string{
+		"X-Api-Key":         p.apiKey,
+		"Anthropic-Version": defaultAPIVersion,
+	})
+}
+
+var _ aivision.ModelLister = (*Provider)(nil)

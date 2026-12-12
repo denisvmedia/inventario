@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/go-extras/errx"
@@ -2548,6 +2549,14 @@ type RestoreStepRegistry interface {
 
 type TenantRegistry interface {
 	Registry[models.Tenant]
+
+	// SetSettingsKey writes one key of the tenant's settings, in one
+	// statement, leaving every other column and settings key as it is. A nil
+	// value removes the key. With expectedRevision, the write happens only
+	// while the key's stored "revision" (0 when absent) equals it, and
+	// ErrSettingsConflict reports a mismatch. Returns ErrNotFound for an
+	// unknown tenant.
+	SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage, expectedRevision *int) error
 
 	// GetDefault returns the tenant marked as default (IsDefault == true).
 	// Returns ErrNotFound if no default tenant has been configured.

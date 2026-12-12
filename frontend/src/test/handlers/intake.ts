@@ -460,6 +460,28 @@ export function documentDefaults() {
   return [http.get(apiUrl("/g/:groupSlug/intake/documents"), () => documentsResponse([]))]
 }
 
+// limitsDefaults answers GET /intake/limits for any group with AI scanning
+// on. The item form reads it to know up front whether the tenant has an AI
+// provider (#3169); a test of the "off" case overrides it with limits.
+export function limitsDefaults() {
+  return [
+    http.get(apiUrl("/g/:groupSlug/intake/limits"), () =>
+      HttpResponse.json({ data: { type: "intake_limits", attributes: DEFAULT_LIMITS } })
+    ),
+  ]
+}
+
+// limits answers GET /intake/limits for one group with the given limits.
+export function limits(slug: string, over: Partial<FakeIntakeLimits>) {
+  return [
+    http.get(apiUrl(`/g/${slug}/intake/limits`), () =>
+      HttpResponse.json({
+        data: { type: "intake_limits", attributes: { ...DEFAULT_LIMITS, ...over } },
+      })
+    ),
+  ]
+}
+
 // documents backs GET /intake/documents for one group, keeping the documents
 // whose draft or item the query names, as the server does.
 export function documents(slug: string, docs: FakeIntakeDocument[]) {

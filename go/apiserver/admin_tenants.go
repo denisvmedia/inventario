@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/render"
 
 	"go.5x5.cz/inventario/appctx"
+	"go.5x5.cz/inventario/internal/aivision"
 	"go.5x5.cz/inventario/jsonapi"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/services"
@@ -33,6 +34,11 @@ type adminTenantsAPI struct {
 	// deletions holds the IDs of the tenants this process is deleting, so a
 	// repeated delete request does not start a second run.
 	deletions sync.Map
+	// aiVision stores the tenants' own AI scan providers (#3169); nil when
+	// the operator does not let tenants set them. serverAIProvider is the
+	// server-wide provider, nil when there is none.
+	aiVision         *services.AIVisionSettingsService
+	serverAIProvider aivision.Provider
 }
 
 // listTenants returns a paginated, filtered, sorted listing of every

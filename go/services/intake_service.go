@@ -10,6 +10,7 @@ import (
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/jellydator/validation"
 
+	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/internal/mimekit"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
@@ -124,6 +125,16 @@ func NewIntakeService(factorySet *registry.FactorySet, scan *CommodityScanServic
 	}
 }
 
+// scanEnabled reports whether a scan of the caller's tenant has a provider
+// to try: the tenant's own or the server's (#3169).
+func (s *IntakeService) scanEnabled(ctx context.Context) bool {
+	user := appctx.UserFromContext(ctx)
+	if user == nil {
+		return s.scan.Enabled()
+	}
+	return s.scan.EnabledFor(ctx, user.TenantID)
+}
+
 func (s *IntakeService) intake(ctx context.Context) (registry.IntakeRegistry, error) {
 	reg, err := s.factorySet.IntakeRegistryFactory.CreateUserRegistry(ctx)
 	if err != nil {
@@ -145,7 +156,7 @@ func (s *IntakeService) files(ctx context.Context) (registry.FileRegistry, error
 func (s *IntakeService) Limits(ctx context.Context) (IntakeLimits, error) {
 	cfg := s.scan.Config()
 	limits := IntakeLimits{
-		Enabled:           s.scan.Enabled(),
+		Enabled:           s.scanEnabled(ctx),
 		MaxFilesPerBatch:  s.cfg.MaxFilesPerBatch,
 		MaxFilesPerSource: cfg.MaxPhotos,
 		MaxFileBytes:      cfg.MaxPhotoBytes,
@@ -206,7 +217,7 @@ func (s *IntakeService) CreateSession(ctx context.Context, clientKey string, sou
 		return nil, false, err
 	}
 
-	if !s.scan.Enabled() {
+	if !s.scanEnabled(ctx) {
 		return nil, false, errxtrace.Classify(ErrScanProviderDisabled)
 	}
 	inputs, err := s.checkSources(ctx, sources)
@@ -679,7 +690,7 @@ func (s *IntakeService) Cancel(ctx context.Context, sessionID string) (*IntakeSe
 // Resume queues the session's canceled and failed sources again. Scanned
 // sources are not scanned again.
 func (s *IntakeService) Resume(ctx context.Context, sessionID string) (*IntakeSessionDetail, error) {
-	if !s.scan.Enabled() {
+	if !s.scanEnabled(ctx) {
 		return nil, errxtrace.Classify(ErrScanProviderDisabled)
 	}
 	reg, err := s.intake(ctx)
@@ -702,7 +713,7 @@ func (s *IntakeService) Resume(ctx context.Context, sessionID string) (*IntakeSe
 // recording it is recorded first, so the refusal leaves the session showing
 // the draft.
 func (s *IntakeService) Rescan(ctx context.Context, sessionID, sourceID string) (*IntakeSessionDetail, error) {
-	if !s.scan.Enabled() {
+	if !s.scanEnabled(ctx) {
 		return nil, errxtrace.Classify(ErrScanProviderDisabled)
 	}
 	reg, err := s.intake(ctx)

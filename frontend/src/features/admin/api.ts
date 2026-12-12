@@ -728,3 +728,133 @@ export function bulkDiscardAdminFailedJobs(
 ): Promise<AdminFailedJobsBulkResult> {
   return postBulkDiscard(params, false)
 }
+
+// ---------------------------------------------------------------------------
+// Tenant AI scan providers (#3169)
+// ---------------------------------------------------------------------------
+
+// The provider kinds a tenant may configure.
+export const TENANT_AI_PROVIDER_KINDS = ["anthropic", "openai"] as const
+export type TenantAIProviderKind = (typeof TENANT_AI_PROVIDER_KINDS)[number]
+
+// One of a tenant's AI scan providers. The key itself is never returned:
+// only whether one is set and its last four characters.
+export interface TenantAIProvider {
+  id: string
+  kind: string
+  model: string
+  base_url: string
+  api_key_set: boolean
+  api_key_hint: string
+}
+
+// Where the providers of a tenant's scans come from: its own list, the
+// server's provider, or nowhere (AI scanning is off for the tenant).
+export type TenantAIVisionSource = "tenant" | "server" | "off" | "none"
+
+// inherit: the server's provider; custom: the tenant's own; off: no AI
+// scanning for the tenant, whatever the server has.
+export type TenantAIVisionMode = "inherit" | "custom" | "off"
+
+export interface TenantAIVision {
+  // The stored revision; a save sends back the one its form was loaded with.
+  revision: number
+  mode: TenantAIVisionMode
+  source: TenantAIVisionSource
+  providers: TenantAIProvider[]
+  server: { kind: string; model: string } | null
+  // False when the operator does not let tenants set their own providers.
+  tenant_providers_allowed: boolean
+}
+
+// One provider as the form sends it. An empty api_key keeps the stored key
+// of the entry with the same id.
+export interface TenantAIProviderInput {
+  id?: string
+  kind: string
+  model: string
+  base_url: string
+  api_key: string
+}
+
+export interface TenantAIProviderTestResult {
+  ok: boolean
+  // "auth" | "timeout" | "unavailable" | "bad_response" | "invalid"
+  error?: string
+}
+
+function aiVisionPath(tenantId: string): string {
+  return `/admin/tenants/${encodeURIComponent(tenantId)}/ai-vision`
+}
+
+// Reads a tenant's AI scan providers (GET /admin/tenants/{id}/ai-vision).
+export async function getAdminTenantAIVision(
+  tenantId: string,
+  signal?: AbortSignal
+): Promise<TenantAIVision> {
+  const body = await http.get<{ data?: TenantAIVision }>(aiVisionPath(tenantId), { signal })
+  if (!body.data) throw new Error("Tenant AI settings response is missing its payload")
+  return body.data
+}
+
+// Replaces a tenant's AI scan providers, in the order a scan tries them
+// (PUT). An empty list hands the tenant back to the server's provider.
+// 422 for an entry the server refuses (an unknown kind, a missing key, an
+// endpoint that is not a public https URL); 403
+// `admin.tenant.ai_providers_disabled` when the operator turned tenant
+// providers off.
+// 409 `admin.tenant.ai_vision_conflict` when someone saved after `revision`.
+export async function putAdminTenantAIVision(
+  tenantId: string,
+  revision: number,
+  mode: TenantAIVisionMode,
+  providers: TenantAIProviderInput[]
+): Promise<TenantAIVision> {
+  const body = await http.put<{ data?: TenantAIVision }>(aiVisionPath(tenantId), {
+    revision,
+    mode,
+    providers,
+  })
+  if (!body.data) throw new Error("Tenant AI settings response is missing its payload")
+  return body.data
+}
+
+// Sends a small image through one provider as the form holds it (POST
+// .../ai-vision/test). Spends a few vendor tokens.
+export async function testAdminTenantAIProvider(
+  tenantId: string,
+  provider: TenantAIProviderInput
+): Promise<TenantAIProviderTestResult> {
+  const body = await http.post<{ data?: TenantAIProviderTestResult }>(
+    `${aiVisionPath(tenantId)}/test`,
+    { provider }
+  )
+  if (!body.data) throw new Error("Tenant AI test response is missing its payload")
+  return body.data
+}
+
+// One model a provider offers.
+export interface TenantAIModel {
+  id: string
+  display_name?: string
+}
+
+export interface TenantAIModelsResult {
+  models: TenantAIModel[]
+  // The codes of a provider test when the list could not be read.
+  error?: string
+}
+
+// Asks one provider, as the form holds it, which models its key may use
+// (POST .../ai-vision/models).
+export async function listAdminTenantAIModels(
+  tenantId: string,
+  provider: TenantAIProviderInput
+): Promise<TenantAIModelsResult> {
+  const body = await http.post<{ data?: TenantAIModelsResult }>(
+    `${aiVisionPath(tenantId)}/models`,
+    { provider }
+  )
+  if (!body.data) throw new Error("Tenant AI models response is missing its payload")
+  return body.data
+}

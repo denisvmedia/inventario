@@ -9,6 +9,7 @@ import {
   Layers,
   Pencil,
   Search,
+  Sparkles,
   Trash2,
   TriangleAlert,
   Users,
@@ -53,17 +54,18 @@ import { cn } from "@/lib/utils"
 import { AccountStateBadge, GroupStatusBadge, TenantStatusBadge } from "./admin-shared"
 import { DeleteTenantDialog, TenantFormDialog, TenantStatusDialog } from "./AdminTenantDialogs"
 import { AdminPagination } from "./AdminPagination"
+import { TenantAIVisionTab } from "./TenantAIVisionTab"
 
 const SEARCH_DEBOUNCE_MS = 250
 const PAGE_SIZE = 20
 
 // The two detail tabs. Persisted as ?tab= so a copied link reproduces
 // the active tab; "users" is the default and is dropped from the URL.
-type DetailTab = "users" | "groups"
+type DetailTab = "users" | "groups" | "ai"
 const DEFAULT_TAB: DetailTab = "users"
 
 function parseTab(raw: string | null): DetailTab {
-  return raw === "groups" ? "groups" : "users"
+  return raw === "groups" || raw === "ai" ? raw : "users"
 }
 
 function parsePage(raw: string | null): number {
@@ -171,6 +173,10 @@ export function AdminTenantDetailPage() {
                   <Layers className="size-3.5" />
                   {t("tenantDetail.tabs.groups")}
                 </TabsTrigger>
+                <TabsTrigger value="ai" data-testid="admin-tenant-tab-ai">
+                  <Sparkles className="size-3.5" />
+                  {t("tenantDetail.tabs.ai")}
+                </TabsTrigger>
               </TabsList>
 
               <TabsContent value="users">
@@ -190,6 +196,9 @@ export function AdminTenantDetailPage() {
                     navigate(`/admin/groups/${encodeURIComponent(groupId)}`)
                   }
                 />
+              </TabsContent>
+              <TabsContent value="ai">
+                <TenantAIVisionTab tenantId={tenantId} canManage={canManage} />
               </TabsContent>
             </Tabs>
 

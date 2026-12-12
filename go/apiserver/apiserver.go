@@ -354,6 +354,10 @@ type Params struct {
 	// returns 503 commodity_scan.provider_disabled — that's the
 	// "feature off in this deployment" contract the FE branches on.
 	CommodityScanService *services.CommodityScanService
+	// AIVisionSettingsService stores the tenants' own AI scan providers
+	// (#3169). Nil when the operator does not let tenants set them; the
+	// back-office routes then report the server's provider only.
+	AIVisionSettingsService *services.AIVisionSettingsService
 
 	// CommodityScanMaxBodyBytes caps the entire multipart body for
 	// the photo-scan endpoint. Computed at bootstrap from the configured
@@ -866,15 +870,17 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 		// token so the FE banner can read its own state. Mounting at the
 		// same level as /system keeps the surface tenant-agnostic.
 		r.With(RejectAPITokens()).Route("/admin", Admin(AdminParams{
-			FactorySet:             params.FactorySet,
-			BackofficeUserRegistry: params.FactorySet.BackofficeUserRegistry,
-			Blacklist:              blacklist,
-			AuditService:           auditSvc,
-			GroupService:           groupService,
-			JWTSecret:              params.JWTSecret,
-			RateLimiter:            rateLimiter,
-			CSRFService:            csrfSvc,
-			ImpersonationTTL:       params.ImpersonationTTL,
+			FactorySet:              params.FactorySet,
+			BackofficeUserRegistry:  params.FactorySet.BackofficeUserRegistry,
+			Blacklist:               blacklist,
+			AuditService:            auditSvc,
+			GroupService:            groupService,
+			JWTSecret:               params.JWTSecret,
+			AIVisionSettingsService: params.AIVisionSettingsService,
+			CommodityScanService:    params.CommodityScanService,
+			RateLimiter:             rateLimiter,
+			CSRFService:             csrfSvc,
+			ImpersonationTTL:        params.ImpersonationTTL,
 			// ImpersonationStore is the SAME instance /auth/logout
 			// receives, so logout can revoke the operator's genuine
 			// refresh token when an impersonation session is ended via

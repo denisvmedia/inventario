@@ -326,6 +326,15 @@ than one replica (set `persistence.enabled=false`).
   (default) keeps the landing-page "Add your first item" scan behind auth. Set it `true`
   only if you want the unauthenticated CTA — every call then spends Anthropic tokens with
   no login wall (bounded by per-IP + daily caps and `maxPhotos`/`maxPhotoBytes`).
+- [ ] Decide whether tenants may have their own providers (#3169,
+  `aivision.tenantProviders`, on by default). A platform admin sets them on the
+  tenant's **AI** tab in the back office: providers in fallback order, each with its
+  key, model and optional endpoint. They replace the server's provider for that
+  tenant; without them the tenant uses the server's provider; with neither, AI
+  scanning is off for the tenant and the item form says so up front. The keys are
+  encrypted with a key derived from the JWT secret: set `secrets.jwtSecret`, or a
+  restart makes them unreadable. A tenant endpoint must be a public https URL unless
+  `aivision.allowPrivateEndpoints=true`.
 
 ### B8. Ingress + TLS
 

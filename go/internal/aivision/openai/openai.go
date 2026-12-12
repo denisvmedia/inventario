@@ -360,3 +360,14 @@ func init() {
 func (p *Provider) MarshalTestPayload(req aivision.ScanRequest) ([]byte, error) {
 	return json.Marshal(p.buildPayload(req))
 }
+
+// ListModels implements aivision.ModelLister: GET /v1/models with the key.
+// OpenAI lists every model of the account, chat and others alike; the admin
+// picks one that reads images.
+func (p *Provider) ListModels(ctx context.Context) ([]aivision.ModelInfo, error) {
+	return aivision.FetchModelList(ctx, p.httpClient, p.baseURL+"/v1/models", map[string]string{
+		"Authorization": "Bearer " + p.apiKey,
+	})
+}
+
+var _ aivision.ModelLister = (*Provider)(nil)

@@ -52,7 +52,12 @@ the rest.
 
 ### Fill with AI
 
-If AI vision is enabled on your server:
+AI scanning works when your organization has an AI provider: its own, set up
+by an administrator in the back office, or the server's. When it has none,
+the dialog opens straight on the form with a note that AI scanning is not
+available, and you fill in the item yourself.
+
+If AI vision is available:
 
 1. On the **Fill with AI** screen, drop in your files or click to browse.
    Supported formats: **JPG, PNG, WEBP, HEIC/HEIF or PDF — up to 5 files**. A

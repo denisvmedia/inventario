@@ -903,3 +903,45 @@ func TestIntake_CustomFieldValuesFromTheScan(t *testing.T) {
 		weight.ID: "1.5",
 	})
 }
+
+// switchResolver gives every tenant the provider while on, and none while
+// off, as a tenant whose AI scanning was turned off would see.
+type switchResolver struct {
+	on       bool
+	provider aivision.Provider
+}
+
+func (r *switchResolver) Providers(context.Context, string) ([]aivision.Provider, string, error) {
+	if !r.on {
+		return nil, services.AIVisionSourceOff, nil
+	}
+	return []aivision.Provider{r.provider}, services.AIVisionSourceTenant, nil
+}
+
+func (r *switchResolver) EnabledFor(context.Context, string) bool { return r.on }
+
+// TestIntake_WaitsWhileAIIsOff: when the tenant has no AI provider, a
+// waiting source is not failed and keeps its attempts; it is scanned once a
+// provider is back (#3169).
+func TestIntake_WaitsWhileAIIsOff(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	resolver := &switchResolver{on: true, provider: f.provider}
+	f.scan.SetProviderResolver(resolver)
+	session := f.create(c, "ai-off", source(f.photo(c, "a")))
+
+	resolver.on = false
+	c.Assert(f.worker.Tick(context.Background()), qt.Equals, 1)
+	c.Check(f.provider.callCount(), qt.Equals, 0)
+	waiting := f.get(c, f.ctx, session.Session.ID)
+	c.Check(waiting.Sources[0].Source.Status, qt.Equals, models.IntakeSourcePending)
+	c.Check(waiting.Sources[0].Source.WaitReason, qt.Equals, models.IntakeWaitAIOff)
+	c.Check(waiting.Sources[0].Source.CountedAttempts(), qt.Equals, 0)
+
+	resolver.on = true
+	f.ahead += 11 * time.Minute
+	c.Assert(f.worker.Tick(context.Background()), qt.Equals, 1)
+	scanned := f.get(c, f.ctx, session.Session.ID)
+	c.Check(scanned.Sources[0].Source.Status, qt.Equals, models.IntakeSourceScanned)
+	c.Check(f.provider.callCount(), qt.Equals, 1)
+}

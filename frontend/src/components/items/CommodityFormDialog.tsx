@@ -130,6 +130,7 @@ import { useItemTypeLookup } from "@/features/itemTypes/hooks"
 import { tagKeys } from "@/features/tags/keys"
 import { normaliseSlug } from "@/features/tags/slug"
 import { BrandModelFields } from "@/components/items/BrandModelFields"
+import { useIntakeLimits } from "@/features/intake/hooks"
 import { DraftSaveAlert, type DraftSaveState } from "@/components/items/DraftSaveAlert"
 import { suggestShortName } from "@/features/commodities/shortName"
 import {
@@ -450,11 +451,36 @@ export function CommodityFormDialog({
   // create-only — edit mode opens on Basics (don't force the scanner when a
   // row already exists). (Copilot flagged this vs the original PR text; the
   // edit-mode rewind is intentional and the PR description was updated.)
-  const aiStepAvailable = enableAiScan
+  //
+  // A signed-in user's tenant may have no AI provider at all, neither its
+  // own nor the server's (#3169). The group's intake limits say so before
+  // anything is uploaded; the dialog then opens on Basics and tells the
+  // user up front instead of failing the first scan. While the limits are
+  // loading, the AI step is offered, and it shows the same notice if the
+  // answer comes back "off".
+  const intakeLimits = useIntakeLimits(enableAiScan && !anonymous)
+  const aiUnavailable = enableAiScan && !anonymous && intakeLimits.data?.enabled === false
+
+  const aiStepAvailable = enableAiScan && !aiUnavailable
   const serverMode = mode === "create" && !anonymous && serverDrafts
   const resumeId = serverMode ? (resumeDraftId ?? null) : null
+  // The opening step does not follow the AI availability: the form's reset
+  // on opening depends on it, and limits that arrive later must not reset a
+  // form the user is filling in. Instead, whenever the step is AI and AI
+  // scanning is off, the dialog moves on to Basics right in render (React's
+  // "adjust state while rendering" pattern), where the notice says why.
   const initialStep: StepKey = mode === "create" && enableAiScan && !resumeId ? "ai" : "basics"
   const [step, setStep] = useState<StepKey>(initialStep)
+  // Once the AI step was shown with AI available, the user may be scanning
+  // or reviewing a result; a later "off" must not take that away. Only an
+  // AI step that never had AI available moves on to Basics.
+  const [aiSeenAvailable, setAiSeenAvailable] = useState(false)
+  if (step === "ai" && intakeLimits.data?.enabled === true && !aiSeenAvailable) {
+    setAiSeenAvailable(true)
+  }
+  // The user added files before the answer came: the scanner stays too.
+  const [aiInUse, setAiInUse] = useState(false)
+  if (aiUnavailable && step === "ai" && !aiSeenAvailable && !aiInUse) setStep("basics")
   // Tracks which form steps the user has already landed on, so the
   // segmented stepper bar lets them click back-and-forth between
   // already-seen surfaces without forcing a strict forward walk.
@@ -729,6 +755,8 @@ export function CommodityFormDialog({
       if (resume?.refused) void trigger(STEP_FIELDS[resume.step])
     } else {
       setStep(initialStep)
+      setAiSeenAvailable(false)
+      setAiInUse(false)
     }
     setServerError(null)
     // A seller the scan of a batch read but the group lacks is offered on
@@ -2077,7 +2105,10 @@ export function CommodityFormDialog({
                 {t("commodities:drafts.loading")}
               </p>
             ) : null}
-            {!resumeLoading && step === "ai" ? (
+            {!resumeLoading && step === "ai" && aiUnavailable && !aiSeenAvailable && !aiInUse ? (
+              <AiUnavailableNotice onSkip={() => setStep("basics")} />
+            ) : null}
+            {!resumeLoading && step === "ai" && (!aiUnavailable || aiSeenAvailable || aiInUse) ? (
               <AiScanStep
                 slug={activeSlug ?? ""}
                 defaultCurrency={defaultCurrency}
@@ -2086,7 +2117,17 @@ export function CommodityFormDialog({
                 onSkip={() => setStep("basics")}
                 anonymous={anonymous}
                 omitWarranty={!showWarranties}
+                onActivity={() => setAiInUse(true)}
               />
+            ) : null}
+            {!resumeLoading && step === "basics" && aiUnavailable && mode === "create" ? (
+              <Alert data-testid="ai-scan-unavailable-notice">
+                <Sparkles aria-hidden="true" className="size-4" />
+                <AlertTitle>{t("commodities:form.step.ai.unavailable.title")}</AlertTitle>
+                <AlertDescription>
+                  {t("commodities:form.step.ai.unavailable.detail")}
+                </AlertDescription>
+              </Alert>
             ) : null}
             {!resumeLoading && step === "basics" ? (
               <BasicsStep
@@ -3909,5 +3950,25 @@ function FieldError({ error }: { error: any }) {
     <p className="text-xs text-destructive" role="alert">
       {t(error.message)}
     </p>
+  )
+}
+
+// AiUnavailableNotice takes the place of the scanner when the tenant has no
+// AI provider (#3169): it says so and offers manual entry.
+function AiUnavailableNotice({ onSkip }: { onSkip: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col gap-4" data-testid="ai-scan-unavailable">
+      <Alert>
+        <Sparkles aria-hidden="true" className="size-4" />
+        <AlertTitle>{t("commodities:form.step.ai.unavailable.title")}</AlertTitle>
+        <AlertDescription>{t("commodities:form.step.ai.unavailable.detail")}</AlertDescription>
+      </Alert>
+      <div className="flex justify-end">
+        <Button type="button" onClick={onSkip} data-testid="ai-scan-unavailable-fill-manually">
+          {t("commodities:form.step.ai.unavailable.fillManually")}
+        </Button>
+      </div>
+    </div>
   )
 }

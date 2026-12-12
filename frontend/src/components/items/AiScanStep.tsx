@@ -203,6 +203,10 @@ interface AiScanStepProps {
   // Leaves the warranty date out of what the scan offers, for a group
   // that hides warranties (#1607).
   omitWarranty?: boolean
+  // Called the first time the user adds a file, so the dialog knows the
+  // scanner is in use and keeps it even if AI scanning is reported off
+  // later (#3169).
+  onActivity?: () => void
 }
 
 // AiScanStep ports the full mock AI phase, with the dropzone wired
@@ -218,6 +222,7 @@ export function AiScanStep({
   anonymous = false,
   omitWarranty = false,
   readEntered,
+  onActivity,
 }: AiScanStepProps) {
   const { t } = useTranslation()
   const itemTypes = useItemTypeLookup()
@@ -317,6 +322,7 @@ export function AiScanStep({
           preview: isPdfFile(file) ? "" : URL.createObjectURL(file),
         })
       }
+      if (additions.length > 0) onActivity?.()
       setPhotos((prev) => {
         const next = [...prev, ...additions]
         if (next.length > MAX_PHOTOS) {
@@ -331,7 +337,7 @@ export function AiScanStep({
         return next
       })
     },
-    [t]
+    [t, onActivity]
   )
 
   function removePhoto(id: string) {

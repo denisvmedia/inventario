@@ -57,6 +57,7 @@ export const adminKeys = {
   tenants: () => [...adminKeys.all, "tenants"] as const,
   tenantList: (params: AdminTenantsParams) => [...adminKeys.tenants(), "list", params] as const,
   tenantDetail: (id: string) => [...adminKeys.tenants(), "detail", id] as const,
+  tenantAIVision: (id: string) => [...adminKeys.tenants(), "detail", id, "ai-vision"] as const,
   tenantUsers: (id: string, params: AdminTenantUsersParams) =>
     [...adminKeys.tenants(), "detail", id, "users", params] as const,
   groups: () => [...adminKeys.all, "groups"] as const,

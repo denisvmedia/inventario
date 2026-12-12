@@ -5,9 +5,21 @@ import { http, HttpResponse } from "msw"
 
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
 import { server } from "@/test/server"
-import { apiUrl, commodityScanHandlers } from "@/test/handlers"
+import {
+  apiUrl,
+  authHandlers,
+  commodityScanHandlers,
+  groupHandlers,
+  intakeHandlers,
+  memberHandlers,
+} from "@/test/handlers"
 import { renderWithProviders } from "@/test/render"
 import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-context"
+import { Route } from "react-router-dom"
+import { GroupProvider } from "@/features/group/GroupContext"
+import { intakeKeys } from "@/features/intake/keys"
+import { clearAuth, setAccessToken } from "@/lib/auth-storage"
+import { __resetHttpForTests } from "@/lib/http"
 
 const SLUG = "g"
 
@@ -576,5 +588,97 @@ describe("<CommodityFormDialog /> AI scan step", () => {
     await waitFor(() =>
       expect(screen.getByTestId("commodity-form-ai-dropzone")).toBeInTheDocument()
     )
+  })
+
+  // #3169: a tenant with no AI provider, neither its own nor the server's.
+  // The group's intake limits say so before anything is uploaded, so the
+  // dialog opens on Basics and says AI scanning is not available. The limits
+  // are group-scoped, so these cases render inside the group's route.
+  function renderInGroup() {
+    server.use(
+      ...authHandlers.signedIn(),
+      ...groupHandlers.list([{ id: "g1", slug: SLUG, name: "Household", group_currency: "USD" }]),
+      ...memberHandlers.list("g1", [
+        { id: "m1", attributes: { member_user_id: "u1", role: "admin" } },
+      ])
+    )
+    return renderWithProviders({
+      withAuth: true,
+      initialPath: `/g/${SLUG}/x`,
+      routes: (
+        <Route
+          path="/g/:groupSlug/x"
+          element={
+            <GroupProvider>
+              <CommodityFormDialog
+                open
+                onOpenChange={() => {}}
+                mode="create"
+                areas={areas}
+                locations={locations}
+                defaultCurrency="USD"
+                onSubmit={async () => {}}
+              />
+            </GroupProvider>
+          }
+        />
+      ),
+    })
+  }
+
+  it("opens on Basics and says AI scanning is not available when the tenant has no provider", async () => {
+    clearAuth()
+    __resetHttpForTests()
+    setAccessToken("good-token")
+    server.use(...intakeHandlers.limits(SLUG, { enabled: false }))
+    renderInGroup()
+    expect(await screen.findByTestId("ai-scan-unavailable-notice")).toHaveTextContent(
+      "AI scanning is not available"
+    )
+    expect(screen.getByTestId("commodity-form-next")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodity-form-ai-step")).not.toBeInTheDocument()
+  })
+
+  it("offers the AI step when the tenant has a provider", async () => {
+    clearAuth()
+    __resetHttpForTests()
+    setAccessToken("good-token")
+    server.use(...intakeHandlers.limits(SLUG, { enabled: true }))
+    renderInGroup()
+    expect(await screen.findByTestId("commodity-form-ai-step")).toBeInTheDocument()
+    expect(screen.queryByTestId("ai-scan-unavailable-notice")).not.toBeInTheDocument()
+  })
+
+  it("keeps the scanner when files were added before the answer said AI is off", async () => {
+    clearAuth()
+    __resetHttpForTests()
+    setAccessToken("good-token")
+    let answer: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/intake/limits`), async () => {
+        await gate
+        return HttpResponse.json({
+          data: { type: "intake_limits", attributes: { enabled: false } },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    const { queryClient } = renderInGroup()
+    const input = await screen.findByTestId("commodity-form-ai-file-input")
+    await user.upload(input, makeImage())
+    answer()
+    // Wait until the answer "off" is in the cache, then check the scanner
+    // and the staged file are still there.
+    await waitFor(() =>
+      expect(queryClient.getQueryData<{ enabled: boolean }>(intakeKeys.limits(SLUG))?.enabled).toBe(
+        false
+      )
+    )
+    expect(screen.getByTestId("commodity-form-ai-step")).toBeInTheDocument()
+    expect(screen.getAllByTestId("commodity-form-ai-thumb")).toHaveLength(1)
+    expect(screen.queryByTestId("ai-scan-unavailable-notice")).not.toBeInTheDocument()
   })
 })

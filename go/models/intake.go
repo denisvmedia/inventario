@@ -90,7 +90,16 @@ const (
 	// IntakeWaitRetry: the provider failed in a way that may pass; the scan
 	// is retried later.
 	IntakeWaitRetry = "retry"
+	// IntakeWaitAIOff: the tenant has no AI provider right now (#3169); the
+	// source waits without using an attempt.
+	IntakeWaitAIOff = "ai_off"
 )
+
+// IntakeWaitKeepsAttempt reports whether a wait does not use up an attempt:
+// the author's rate limit and a tenant without an AI provider.
+func IntakeWaitKeepsAttempt(reason string) bool {
+	return reason == IntakeWaitRateLimited || reason == IntakeWaitAIOff
+}
 
 // Limits on the client-supplied values of an intake session.
 const (

@@ -3,7 +3,10 @@ import { setupServer } from "msw/node"
 import { defaults as customFieldDefaults } from "./handlers/customFields"
 import { defaults as dataExportDefaults } from "./handlers/dataExports"
 import { defaults as featureFlagDefaults } from "./handlers/featureFlags"
-import { documentDefaults as intakeDocumentDefaults } from "./handlers/intake"
+import {
+  documentDefaults as intakeDocumentDefaults,
+  limitsDefaults as intakeLimitsDefaults,
+} from "./handlers/intake"
 import { defaults as itemTypeDefaults } from "./handlers/itemTypes"
 
 // Tests register handlers per-case via `server.use(...)`. The shared instance
@@ -19,11 +22,14 @@ import { defaults as itemTypeDefaults } from "./handlers/itemTypes"
 // /users/me/data-exports is the fourth: Account settings lists the user's
 // personal data exports (#2177), and the default answers that there are none.
 // /feature-flags is the fifth: GroupProvider reads the plans flag (#1389),
-// and the default answers with every flag off.
+// and the default answers with every flag off. GET /intake/limits is the
+// sixth: the item form asks whether the tenant has an AI provider (#3169),
+// and the default answers that it has.
 export const server = setupServer(
   ...itemTypeDefaults(),
   ...customFieldDefaults(),
   ...intakeDocumentDefaults(),
+  ...intakeLimitsDefaults(),
   ...dataExportDefaults(),
   ...featureFlagDefaults()
 )
