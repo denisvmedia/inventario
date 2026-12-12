@@ -1,87 +1,87 @@
 {
   "aiVision": {
-    "loading": "Loading AI settings…",
-    "loadError": "Could not load the AI settings. Please try again.",
-    "source": {
-      "none": {
-        "title": "AI scanning is off for this tenant",
-        "detail": "Neither this tenant nor the server has an AI provider. The item form tells users that AI scanning is not available. Add a provider below to turn it on."
-      },
+    "discard": "Discard changes",
+    "errors": {
+      "badUrl": "The endpoint must be an http or https URL.",
+      "keyRequired": "Enter an API key.",
+      "modelRequired": "Enter a model.",
       "server": {
-        "title": "This tenant uses the server's AI provider",
-        "detail": "Scans go to {{kind}} ({{model}}), set up for the whole server. Add providers below to use this tenant's own instead."
-      },
-      "tenant": {
-        "title_one": "This tenant uses its own AI provider",
-        "title_other": "This tenant uses its own {{count}} AI providers",
-        "detail": "The server has no AI provider, so without these AI scanning would be off.",
-        "detailWithServer": "They replace the server's provider ({{kind}}, {{model}}) for this tenant. Remove them all to use the server's again."
+        "atProvider": "Provider #{{n}}: {{reason}}",
+        "bad_endpoint": "The endpoint must be an http or https URL.",
+        "duplicate_id": "Two entries are the same provider.",
+        "https_required": "The endpoint must use https.",
+        "key_required": "Enter an API key.",
+        "key_unavailable": "The server cannot store keys: it has no fixed JWT secret.",
+        "model_required": "Enter a model (at most 100 characters).",
+        "private_endpoint": "The endpoint is a private, local or tailnet address. The server does not allow those.",
+        "too_many": "A tenant can have at most 5 providers.",
+        "unknown": "The server refused this entry.",
+        "unknown_kind": "This kind of provider is not supported.",
+        "unresolvable_endpoint": "The endpoint's host name does not resolve."
       }
     },
-    "tenantProvidersOff": "The server does not let tenants set their own AI providers.",
-    "providers": {
-      "title": "Providers",
-      "hint": "A scan tries them from top to bottom. When a provider cannot be reached, times out, refuses the key or the model, or answers with something unreadable, the scan moves on to the next one.",
-      "emptyWithServer": "No providers of its own: the server's provider applies.",
-      "emptyNoServer": "No providers: AI scanning is off for this tenant.",
-      "position": "#{{n}}",
-      "first": "Tried first",
-      "fallback": "Fallback",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "remove": "Remove",
-      "add": "Add provider"
+    "fields": {
+      "apiKey": "API key",
+      "apiKeyKeep": "Leave empty to keep the stored key. It is never shown again.",
+      "apiKeyNew": "Stored encrypted and never shown again.",
+      "apiKeyStored": "Stored key ending in {{hint}}",
+      "baseUrl": "Endpoint (optional)",
+      "baseUrlPlaceholder": "Empty for the provider's public API",
+      "kind": "Provider",
+      "model": "Model"
     },
     "kinds": {
       "anthropic": "Anthropic (Claude)",
       "openai": "OpenAI"
     },
-    "fields": {
-      "kind": "Provider",
-      "model": "Model",
-      "apiKey": "API key",
-      "apiKeyStored": "Stored key ending in {{hint}}",
-      "apiKeyKeep": "Leave empty to keep the stored key. It is never shown again.",
-      "apiKeyNew": "Stored encrypted and never shown again.",
-      "baseUrl": "Endpoint (optional)",
-      "baseUrlPlaceholder": "Empty for the provider's public API"
-    },
-    "errors": {
-      "modelRequired": "Enter a model.",
-      "keyRequired": "Enter an API key.",
-      "badUrl": "The endpoint must be an http or https URL.",
-      "server": {
-        "atProvider": "Provider #{{n}}: {{reason}}",
-        "too_many": "A tenant can have at most 5 providers.",
-        "duplicate_id": "Two entries are the same provider.",
-        "unknown_kind": "This kind of provider is not supported.",
-        "model_required": "Enter a model (at most 100 characters).",
-        "key_required": "Enter an API key.",
-        "bad_endpoint": "The endpoint must be an http or https URL.",
-        "https_required": "The endpoint must use https.",
-        "private_endpoint": "The endpoint is a private, local or tailnet address. The server does not allow those.",
-        "unresolvable_endpoint": "The endpoint's host name does not resolve.",
-        "key_unavailable": "The server cannot store keys: it has no fixed JWT secret.",
-        "unknown": "The server refused this entry."
-      }
-    },
-    "test": {
-      "button": "Test",
-      "running": "Testing…",
-      "ok": "The provider answered.",
-      "errors": {
-        "auth": "The provider refused the API key.",
-        "timeout": "The provider did not answer in time.",
-        "unavailable": "The provider could not be reached or refused the model or the request.",
-        "bad_response": "The provider's answer could not be read.",
-        "invalid": "This entry cannot be used as it is."
-      }
+    "loadError": "Could not load the AI settings. Please try again.",
+    "loading": "Loading AI settings…",
+    "providers": {
+      "add": "Add provider",
+      "emptyNoServer": "No providers: AI scanning is off for this tenant.",
+      "emptyWithServer": "No providers of its own: the server's provider applies.",
+      "fallback": "Fallback",
+      "first": "Tried first",
+      "hint": "A scan tries them from top to bottom. When a provider cannot be reached, times out, refuses the key or the model, or answers with something unreadable, the scan moves on to the next one.",
+      "moveDown": "Move down",
+      "moveUp": "Move up",
+      "position": "#{{n}}",
+      "remove": "Remove",
+      "title": "Providers"
     },
     "save": "Save",
-    "saving": "Saving…",
-    "discard": "Discard changes",
     "saved": "AI settings saved.",
-    "saveError": "Could not save the AI settings."
+    "saveError": "Could not save the AI settings.",
+    "saving": "Saving…",
+    "source": {
+      "none": {
+        "detail": "Neither this tenant nor the server has an AI provider. The item form tells users that AI scanning is not available. Add a provider below to turn it on.",
+        "title": "AI scanning is off for this tenant"
+      },
+      "server": {
+        "detail": "Scans go to {{kind}} ({{model}}), set up for the whole server. Add providers below to use this tenant's own instead.",
+        "title": "This tenant uses the server's AI provider"
+      },
+      "tenant": {
+        "detail": "The server has no AI provider, so without these AI scanning would be off.",
+        "detailWithServer": "They replace the server's provider ({{kind}}, {{model}}) for this tenant. Remove them all to use the server's again.",
+        "title_one": "This tenant uses its own AI provider",
+        "title_other": "This tenant uses its own {{count}} AI providers"
+      }
+    },
+    "tenantProvidersOff": "The server does not let tenants set their own AI providers.",
+    "test": {
+      "button": "Test",
+      "errors": {
+        "auth": "The provider refused the API key.",
+        "bad_response": "The provider's answer could not be read.",
+        "invalid": "This entry cannot be used as it is.",
+        "timeout": "The provider did not answer in time.",
+        "unavailable": "The provider could not be reached or refused the model or the request."
+      },
+      "ok": "The provider answered.",
+      "running": "Testing…"
+    }
   },
   "failedJobs": {
     "bulk": {
