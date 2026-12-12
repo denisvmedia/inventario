@@ -1,9 +1,16 @@
 // Package anthropic implements aivision.Provider against Anthropic's
-// Messages API (claude-sonnet-4-6 by default). Structured output is
-// requested via tool-use forcing: a single tool whose input_schema is
-// the shared response schema is presented, and the model is forced to
-// invoke it, guaranteeing the response is valid JSON matching the
-// schema without prose wrapping.
+// Messages API (claude-sonnet-4-6 by default). Structured output comes
+// through a single tool whose input_schema is the shared response schema.
+// The request lets the model choose the tool (tool_choice "auto") and the
+// system prompt tells it to answer only through that tool. Forcing the
+// tool (tool_choice "tool") is refused with HTTP 400 by newer models such
+// as claude-sonnet-5-5 and claude-opus-5-5 (#3170). A response without
+// the tool call is a bad response, as before.
+//
+// Structured outputs (output_config.format) would guarantee the call
+// without forcing, but the API refuses the response schema as too large
+// to compile ("compiled grammar is too large"), and it does not take the
+// schema's minimum, maximum and length bounds.
 //
 // The HTTP client is injectable so tests substitute a fake
 // http.RoundTripper. The package NEVER logs the API key or the raw
@@ -35,6 +42,9 @@ const (
 	defaultAPIVersion = "2023-06-01"
 	endpointMessages  = "/v1/messages"
 	toolName          = "record_product_extraction"
+	// toolInstruction follows the shared system prompt. With tool_choice
+	// "auto" it is what makes the model answer through the tool.
+	toolInstruction = "\n\nAnswer only by calling the " + toolName + " tool, exactly once."
 )
 
 // DefaultModel is the model used when no override is supplied via Config.
@@ -117,7 +127,7 @@ func (*Provider) Name() string { return Name }
 func (p *Provider) Model() string { return p.model }
 
 // Scan implements aivision.Provider by issuing a single Messages request
-// with tool-use forcing.
+// that asks for the extraction tool.
 func (p *Provider) Scan(ctx context.Context, req aivision.ScanRequest) (*aivision.ScanResult, error) {
 	if len(req.Photos) == 0 {
 		return nil, errxtrace.Classify(aivision.ErrProviderBadResponse)
@@ -175,8 +185,7 @@ func (p *Provider) Scan(ctx context.Context, req aivision.ScanRequest) (*aivisio
 	return result, nil
 }
 
-// anthropicRequest is the JSON shape POSTed to /v1/messages with
-// tool-use forcing.
+// anthropicRequest is the JSON shape POSTed to /v1/messages.
 type anthropicRequest struct {
 	Model      string            `json:"model"`
 	MaxTokens  int               `json:"max_tokens"`
@@ -215,7 +224,6 @@ type toolDeclaration struct {
 
 type toolChoicePayload struct {
 	Type string `json:"type"`
-	Name string `json:"name"`
 }
 
 // anthropicResponse is the slice of the upstream response shape we read.
@@ -265,7 +273,7 @@ func (p *Provider) buildPayload(req aivision.ScanRequest) *anthropicRequest {
 	return &anthropicRequest{
 		Model:     p.model,
 		MaxTokens: p.maxTokens,
-		System:    aivision.SystemPrompt,
+		System:    aivision.SystemPrompt + toolInstruction,
 		Messages: []messagePayload{
 			{Role: "user", Content: content},
 		},
@@ -276,7 +284,7 @@ func (p *Provider) buildPayload(req aivision.ScanRequest) *anthropicRequest {
 				InputSchema: aivision.ResponseSchema(req),
 			},
 		},
-		ToolChoice: toolChoicePayload{Type: "tool", Name: toolName},
+		ToolChoice: toolChoicePayload{Type: "auto"},
 	}
 }
 
