@@ -313,7 +313,7 @@ services:
   # the rules. A rule that fires and a page that arrives are different claims
   # (#2574). Its receivers are empty on purpose — swap in yours.
   alertmanager:
-    image: prom/alertmanager:v0.35.0
+    image: prom/alertmanager:v0.35.1
     profiles: ["monitoring"]
     restart: unless-stopped
     command:
