@@ -544,7 +544,7 @@ table "commodities" {
     as {
       expr = "commodity_search_text(name, short_name, serial_number, extra_serial_numbers, part_numbers, tags, comments, warranty_notes, status_note)"
       type = "STORED"
-  }
+    }
   }
   column "legacy_zero_prices" {
     type = BOOLEAN
