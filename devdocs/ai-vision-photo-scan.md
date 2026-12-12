@@ -148,12 +148,21 @@ review and drafts then work as for an upload.
 A tenant can have its own providers, which a platform admin sets on the
 tenant's **AI** tab in the back office.
 
+- **Modes.** A tenant's settings have a mode: `inherit` (the server's
+  provider), `custom` (the tenant's own list) or `off` (no AI scanning for
+  the tenant, whatever the server has). Settings saved without a mode count
+  as `custom` with providers and `inherit` without. The list is kept in
+  every mode, so switching back to `custom` restores it.
 - **Which providers a scan uses.** `services.AIVisionSettingsService`
-  (`go/services/ai_vision_settings.go`) resolves them per tenant:
-  - the tenant's own list, when it has one, in its order; the server's
-    provider is not used for that tenant;
-  - otherwise the server's provider (`INVENTARIO_RUN_AI_VISION_PROVIDER`);
-  - otherwise none: AI scanning is off for the tenant.
+  (`go/services/ai_vision_settings.go`) resolves them per tenant (`resolve`,
+  shared by scans, availability and the admin view):
+  - `custom`: the tenant's own list, in its order, leaving out entries
+    that cannot be built (a key that does not decrypt, an `http` endpoint
+    once private endpoints are no longer allowed); the server's provider is
+    never used for that tenant;
+  - `inherit`: the server's provider (`INVENTARIO_RUN_AI_VISION_PROVIDER`),
+    when there is one;
+  - `off`, or nothing left: none, and AI scanning is off for the tenant.
 
   `CommodityScanService` asks it on every scan (`SetProviderResolver`).
   `EnabledFor(ctx, tenantID)` answers the same question without building
@@ -174,6 +183,9 @@ tenant's **AI** tab in the back office.
   limit run first. One audit row is written per scan, naming the provider
   and model that answered, or the last one tried; each fallback is logged
   as a warning with the provider and the error.
+- **Intake while AI is off.** A batch source whose tenant has no provider
+  waits (`wait_reason` `ai_off`, checked again every 10 minutes) without
+  using an attempt, as a rate-limited one does, instead of failing.
 - **Storage.** `tenants.settings` (JSONB) under `ai_vision`:
   `{"providers": [{"id", "kind", "model", "base_url", "api_key_encrypted",
   "api_key_hint"}]}`. No migration: the column exists, and no API returns

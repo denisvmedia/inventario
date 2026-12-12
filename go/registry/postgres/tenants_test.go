@@ -163,6 +163,11 @@ func TestTenantRegistry_SetSettingsKey(t *testing.T) {
 	current := 1
 	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":2,"providers":[]}`), &current)
 	c.Assert(err, qt.IsNil)
+	stored, err = registrySet.TenantRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"revision": float64(2), "providers": []any{}})
+	c.Assert(stored.Status, qt.Equals, models.TenantStatusActive)
+	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
 	c.Assert(stored.Status, qt.Equals, models.TenantStatusActive)
 
 	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", nil, nil)

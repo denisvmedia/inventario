@@ -828,7 +828,7 @@ func (r *IntakeRegistry) RequeueSource(_ context.Context, sourceID string, attem
 	src.NextAttemptAt = next
 	src.ClaimedAt = nil
 	src.WaitReason = waitReason
-	if waitReason == models.IntakeWaitRateLimited && src.RetryBase < src.Attempts {
+	if models.IntakeWaitKeepsAttempt(waitReason) && src.RetryBase < src.Attempts {
 		src.RetryBase++
 	}
 	src.UpdatedAt = time.Now()

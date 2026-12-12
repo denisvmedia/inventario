@@ -848,7 +848,7 @@ func (r *IntakeRegistry) updateScannedFiles(ctx context.Context, tx *sqlx.Tx, so
 func (r *IntakeRegistry) RequeueSource(ctx context.Context, sourceID string, attempt int, next time.Time, waitReason string) error {
 	err := r.finishScanning(ctx, sourceID, attempt, func(ctx context.Context, tx *sqlx.Tx) error {
 		refund := 0
-		if waitReason == models.IntakeWaitRateLimited {
+		if models.IntakeWaitKeepsAttempt(waitReason) {
 			refund = 1
 		}
 		update := fmt.Sprintf(`

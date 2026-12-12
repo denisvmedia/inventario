@@ -52,8 +52,15 @@ function renderTab(canManage = true) {
   })
 }
 
-function seed(data: object) {
-  server.use(http.get(api("/admin/tenants/t1/ai-vision"), () => HttpResponse.json({ data })))
+// seed answers the settings GET. Without a mode, it is what the server
+// derives: custom with providers, inherit without.
+function seed(data: { providers: unknown[]; mode?: string } & Record<string, unknown>) {
+  const mode = data.mode ?? (data.providers.length > 0 ? "custom" : "inherit")
+  server.use(
+    http.get(api("/admin/tenants/t1/ai-vision"), () =>
+      HttpResponse.json({ data: { ...data, mode } })
+    )
+  )
 }
 
 describe("TenantAIVisionTab", () => {
@@ -67,16 +74,16 @@ describe("TenantAIVisionTab", () => {
     renderTab()
     const summary = await screen.findByTestId("ai-vision-source-server")
     expect(summary).toHaveTextContent("anthropic (claude-sonnet-4-6)")
-    expect(screen.getByTestId("ai-vision-no-providers")).toHaveTextContent(
-      "the server's provider applies"
-    )
+    // Inherit mode: no provider editor, the server's provider applies.
+    expect(screen.getByLabelText(/Use the server's provider/)).toBeChecked()
+    expect(screen.queryByTestId("ai-vision-add-provider")).not.toBeInTheDocument()
   })
 
   it("says AI scanning is off when neither the tenant nor the server has a provider", async () => {
     seed({ source: "none", providers: [], server: null, tenant_providers_allowed: true })
     renderTab()
     expect(await screen.findByTestId("ai-vision-source-none")).toHaveTextContent(
-      "AI scanning is off for this tenant"
+      "No AI provider is available for this tenant"
     )
   })
 
@@ -137,6 +144,8 @@ describe("TenantAIVisionTab", () => {
         sent = await request.json()
         return HttpResponse.json({
           data: {
+            revision: 1,
+            mode: "custom",
             source: "tenant",
             providers: [
               {
@@ -181,6 +190,7 @@ describe("TenantAIVisionTab", () => {
     await waitFor(() => expect(sent).not.toBeNull())
     expect(sent).toEqual({
       revision: 0,
+      mode: "custom",
       providers: [
         { kind: "anthropic", model: "gpt-4o", base_url: "", api_key: "sk-openai-9999" },
         { id: "p1", kind: "anthropic", model: "claude-sonnet-5-5", base_url: "", api_key: "" },
@@ -341,6 +351,7 @@ describe("TenantAIVisionTab", () => {
     const user = userEvent.setup()
     renderTab()
     await screen.findByTestId("ai-vision-source-server")
+    await user.click(screen.getByLabelText(/Use this tenant's own providers/))
     await user.click(screen.getByTestId("ai-vision-add-provider"))
     const row = screen.getByTestId("ai-vision-provider-row")
     await user.type(within(row).getByLabelText("API key"), "sk-ant-new-key-1234")
@@ -352,5 +363,38 @@ describe("TenantAIVisionTab", () => {
     expect(
       within(screen.getByTestId("ai-vision-provider-row")).getByLabelText("API key")
     ).toHaveValue("sk-ant-new-key-1234")
+  })
+
+  it("turns AI scanning off for the tenant", async () => {
+    let sent: unknown = null
+    seed({
+      revision: 2,
+      source: "server",
+      providers: [],
+      server: serverProvider,
+      tenant_providers_allowed: true,
+    })
+    server.use(
+      http.put(api("/admin/tenants/t1/ai-vision"), async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
+          data: {
+            revision: 3,
+            mode: "off",
+            source: "off",
+            providers: [],
+            server: serverProvider,
+            tenant_providers_allowed: true,
+          },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderTab()
+    await screen.findByTestId("ai-vision-source-server")
+    await user.click(screen.getByLabelText(/^Off/))
+    await user.click(screen.getByTestId("ai-vision-save"))
+    await waitFor(() => expect(sent).toEqual({ revision: 2, mode: "off", providers: [] }))
+    expect(await screen.findByTestId("ai-vision-source-off")).toBeInTheDocument()
   })
 })

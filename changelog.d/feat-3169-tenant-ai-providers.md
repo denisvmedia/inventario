@@ -1,7 +1,9 @@
 ### Added
 
-- A tenant can have its own AI photo scan providers, set by a platform admin
-  on the tenant's new **AI** tab in the back office: Anthropic or OpenAI, each
+- A platform admin decides on the tenant's new **AI** tab in the back
+  office whether a tenant uses the server's AI provider, its own providers,
+  or no AI scanning at all. A tenant can have its own AI photo scan
+  providers: Anthropic or OpenAI, each
   with its API key, model and optional endpoint, in the order a scan tries
   them. When a provider cannot be reached, times out, refuses the key, the
   model or the request, or answers with something unreadable, the scan moves
@@ -36,5 +38,7 @@
   link-local and 100.64.0.0/10 addresses when the entry is saved and again
   when it connects, and does not follow redirects, unless `INVENTARIO_RUN_AI_VISION_ALLOW_PRIVATE_ENDPOINTS`
   (Helm `aivision.allowPrivateEndpoints`) is true. The intake worker now
-  starts whenever tenants may have providers, even with no server provider
+  starts whenever tenants may have providers, even with no server provider.
+  A batch source whose tenant has no provider waits (`ai_off`) without using
+  an attempt, instead of failing
   ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).

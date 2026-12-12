@@ -451,12 +451,14 @@
       "server": {
         "atProvider": "Poskytovatel č. {{n}}: {{reason}}",
         "bad_endpoint": "Endpoint musí být URL s http nebo https.",
+        "bad_mode": "Neznámý režim.",
         "duplicate_id": "Dva záznamy jsou tentýž poskytovatel.",
         "https_required": "Endpoint musí používat https.",
         "key_required": "Zadejte API klíč.",
         "key_unavailable": "Server nemůže ukládat klíče: nemá pevný JWT secret.",
         "model_required": "Zadejte model (nejvýše 100 znaků).",
         "private_endpoint": "Endpoint je privátní, lokální nebo tailnet adresa. Server takové nepovoluje.",
+        "providers_required": "Přidejte poskytovatele, nebo zvolte jiný režim.",
         "too_many": "Tenant může mít nejvýše 5 poskytovatelů.",
         "unknown": "Server tento záznam odmítl.",
         "unknown_kind": "Tento druh poskytovatele není podporován.",
@@ -479,6 +481,21 @@
     },
     "loadError": "Nastavení AI se nepodařilo načíst. Zkuste to znovu.",
     "loading": "Načítání nastavení AI…",
+    "mode": {
+      "custom": {
+        "hint": "Poskytovatelé níže, zkoušení shora dolů. Nahrazují poskytovatele serveru.",
+        "label": "Použít vlastní poskytovatele tenanta"
+      },
+      "inherit": {
+        "hint": "Poskytovatel nastavený pro celý server, pokud nějaký je.",
+        "label": "Použít poskytovatele serveru"
+      },
+      "off": {
+        "hint": "Žádné skenování pomocí AI pro tohoto tenanta, ať má server cokoli. Formulář položky to oznámí.",
+        "label": "Vypnuto"
+      },
+      "title": "Skenování pomocí AI pro tohoto tenanta"
+    },
     "models": {
       "load": "Načíst modely",
       "loaded_one": "Nabízí se {{count}} model: vyberte ho v poli.",
@@ -506,7 +523,11 @@
     "saving": "Ukládání…",
     "source": {
       "none": {
-        "detail": "Tento tenant ani server nemá žádného poskytovatele AI. Formulář položky uživatelům oznámí, že skenování pomocí AI není k dispozici. Zapnete ho přidáním poskytovatele níže.",
+        "detail": "Server žádného nemá, nebo nelze použít žádného z vlastních poskytovatelů tenanta. Formulář položky uživatelům oznámí, že skenování pomocí AI není k dispozici.",
+        "title": "Pro tohoto tenanta není k dispozici žádný poskytovatel AI"
+      },
+      "off": {
+        "detail": "Správce ho vypnul. Formulář položky uživatelům oznámí, že skenování pomocí AI není k dispozici, a soubory čekající na sken zůstanou ve frontě.",
         "title": "Skenování pomocí AI je u tohoto tenanta vypnuté"
       },
       "server": {

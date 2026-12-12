@@ -31,6 +31,9 @@ const (
 	// intakeRateLimitWait is how long a source waits when its author's
 	// hourly scan limit is reached.
 	intakeRateLimitWait = 5 * time.Minute
+	// intakeAIOffWait is how long a source waits when its tenant has no AI
+	// provider before the worker looks again.
+	intakeAIOffWait = 10 * time.Minute
 	// intakeMaxAttempts is how many scans a source gets for failures that
 	// may pass (timeouts, an unavailable provider, a worker that died
 	// during the scan) before it fails. A resume or a rescan gives it as
@@ -478,7 +481,9 @@ func (w *IntakeWorker) handleScanError(ctx context.Context, reg registry.IntakeR
 	case errors.Is(err, ErrScanProviderMisconfigured):
 		w.fail(ctx, reg, src, IntakeErrorProviderMisconfig, log)
 	case errors.Is(err, ErrScanProviderDisabled):
-		w.fail(ctx, reg, src, IntakeErrorProviderDisabled, log)
+		// No provider for the tenant right now (#3169): the source waits
+		// without using an attempt, and is scanned once a provider is back.
+		w.requeue(ctx, reg, src, w.clock().Add(intakeAIOffWait), models.IntakeWaitAIOff, log)
 	case errors.Is(err, ErrScanTooManyPhotos):
 		w.fail(ctx, reg, src, IntakeErrorTooManyFiles, log)
 	case errors.Is(err, ErrScanPhotoTooLarge):

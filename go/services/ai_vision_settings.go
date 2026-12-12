@@ -44,7 +44,22 @@ var TenantAIProviderKinds = []string{"anthropic", "openai"}
 const (
 	AIVisionSourceTenant = "tenant"
 	AIVisionSourceServer = "server"
-	AIVisionSourceNone   = "none"
+	// AIVisionSourceOff: the tenant turned AI scanning off.
+	AIVisionSourceOff = "off"
+	// AIVisionSourceNone: no provider is available (no server provider to
+	// inherit, or none of the tenant's own can be used).
+	AIVisionSourceNone = "none"
+)
+
+// The modes of a tenant's AI scan settings.
+const (
+	// AIVisionModeInherit uses the server's provider.
+	AIVisionModeInherit = "inherit"
+	// AIVisionModeCustom uses the tenant's own providers, in order.
+	AIVisionModeCustom = "custom"
+	// AIVisionModeOff turns AI scanning off for the tenant, whatever the
+	// server has.
+	AIVisionModeOff = "off"
 )
 
 var (
@@ -96,8 +111,22 @@ func invalidProvider(index int, reason, detail string) error {
 type TenantAIVision struct {
 	// Revision counts the saves; a save names the revision it started from,
 	// so one admin's save never silently replaces another's.
-	Revision  int                `json:"revision"`
+	Revision int `json:"revision"`
+	// Mode is inherit, custom or off. Empty (settings saved before modes
+	// existed) means custom with providers and inherit without.
+	Mode      string             `json:"mode,omitempty"`
 	Providers []TenantAIProvider `json:"providers"`
+}
+
+// effectiveMode is the stored mode, or the one an empty mode stands for.
+func (v TenantAIVision) effectiveMode() string {
+	if v.Mode != "" {
+		return v.Mode
+	}
+	if len(v.Providers) > 0 {
+		return AIVisionModeCustom
+	}
+	return AIVisionModeInherit
 }
 
 // TenantAIProvider is one stored provider. APIKeyEncrypted is the AES-GCM
@@ -144,6 +173,8 @@ type ServerAIProviderView struct {
 type TenantAIVisionView struct {
 	// Revision is the stored revision; a save sends it back.
 	Revision int `json:"revision"`
+	// Mode is inherit, custom or off.
+	Mode string `json:"mode"`
 	// Source is the providers a scan of this tenant uses now: "tenant",
 	// "server" or "none" (AI scanning off).
 	Source    string                 `json:"source"`
@@ -234,7 +265,19 @@ func (s *AIVisionSettingsService) Providers(ctx context.Context, tenantID string
 	if err != nil {
 		return nil, AIVisionSourceNone, err
 	}
-	if len(stored.Providers) > 0 {
+	providers, source := s.resolve(ctx, tenantID, stored)
+	return providers, source, nil
+}
+
+// resolve builds the providers the stored settings select, in order, and
+// says where they come from. A tenant provider that cannot be built (its
+// key does not decrypt, its endpoint breaks the current policy) is left
+// out and logged; when none is left, the source is none.
+func (s *AIVisionSettingsService) resolve(ctx context.Context, tenantID string, stored TenantAIVision) ([]aivision.Provider, string) {
+	switch stored.effectiveMode() {
+	case AIVisionModeOff:
+		return nil, AIVisionSourceOff
+	case AIVisionModeCustom:
 		out := make([]aivision.Provider, 0, len(stored.Providers))
 		for _, p := range stored.Providers {
 			prov, err := s.build(p)
@@ -244,12 +287,16 @@ func (s *AIVisionSettingsService) Providers(ctx context.Context, tenantID string
 			}
 			out = append(out, prov)
 		}
-		return out, AIVisionSourceTenant, nil
+		if len(out) == 0 {
+			return nil, AIVisionSourceNone
+		}
+		return out, AIVisionSourceTenant
+	default:
+		if s.server != nil {
+			return []aivision.Provider{s.server}, AIVisionSourceServer
+		}
+		return nil, AIVisionSourceNone
 	}
-	if s.server != nil {
-		return []aivision.Provider{s.server}, AIVisionSourceServer, nil
-	}
-	return nil, AIVisionSourceNone, nil
 }
 
 // EnabledFor reports whether a scan of the tenant has a provider to try.
@@ -263,33 +310,28 @@ func (s *AIVisionSettingsService) EnabledFor(ctx context.Context, tenantID strin
 		// nor the server's are offered until they can be read.
 		return false
 	}
-	if len(stored.Providers) > 0 {
-		// The tenant's own list replaces the server's provider. It is
-		// usable when one of its entries can be built; Providers leaves out
-		// the others.
-		for _, p := range stored.Providers {
-			if _, err := s.build(p); err == nil {
-				return true
-			}
-		}
-		return false
-	}
-	return s.server != nil
+	providers, _ := s.resolve(ctx, tenantID, stored)
+	return len(providers) > 0
 }
 
 // Get returns the tenant's settings for the admin API.
 func (s *AIVisionSettingsService) Get(ctx context.Context, tenantID string) (*TenantAIVisionView, error) {
 	stored, err := s.load(ctx, tenantID)
 	if errors.Is(err, ErrAIVisionSettingsUnreadable) {
-		// The admin sees no providers and AI off, and a save replaces them.
-		view := s.view(TenantAIVision{})
-		view.Source = AIVisionSourceNone
+		// The admin sees no providers and no provider available, and a save
+		// over the stored revision replaces them.
+		tenant, getErr := s.tenants.Get(ctx, tenantID)
+		if getErr != nil {
+			return nil, getErr
+		}
+		view := s.view(ctx, tenantID, TenantAIVision{Mode: AIVisionModeCustom})
+		view.Revision = storedRevision(tenant.Settings)
 		return view, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return s.view(stored), nil
+	return s.view(ctx, tenantID, stored), nil
 }
 
 // Put replaces the tenant's providers with the given list, in the given
@@ -300,7 +342,27 @@ func (s *AIVisionSettingsService) Get(ctx context.Context, tenantID string) (*Te
 // revision is the stored revision the admin's form started from (0 for a
 // tenant that never had settings). When the stored revision differs, the
 // save is refused with ErrAIVisionConflict.
-func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, revision int, in []TenantAIProviderInput) (*TenantAIVisionView, error) {
+//
+// mode is inherit, custom or off; empty derives it as before modes existed
+// (custom with providers, inherit without). custom needs a provider. The
+// providers are kept in every mode, so switching back to custom restores
+// them.
+func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, revision int, mode string, in []TenantAIProviderInput) (*TenantAIVisionView, error) {
+	mode = strings.TrimSpace(mode)
+	switch mode {
+	case "":
+		mode = AIVisionModeInherit
+		if len(in) > 0 {
+			mode = AIVisionModeCustom
+		}
+	case AIVisionModeInherit, AIVisionModeOff:
+	case AIVisionModeCustom:
+		if len(in) == 0 {
+			return nil, invalidProvider(0, "providers_required", "custom mode needs a provider")
+		}
+	default:
+		return nil, invalidProvider(0, "bad_mode", fmt.Sprintf("unknown mode %q", mode))
+	}
 	if len(in) > MaxTenantAIProviders {
 		return nil, invalidProvider(0, "too_many", fmt.Sprintf("at most %d providers", MaxTenantAIProviders))
 	}
@@ -315,7 +377,7 @@ func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, revi
 		existing[p.ID] = p
 	}
 
-	next := TenantAIVision{Revision: revision + 1, Providers: make([]TenantAIProvider, 0, len(in))}
+	next := TenantAIVision{Revision: revision + 1, Mode: mode, Providers: make([]TenantAIProvider, 0, len(in))}
 	seen := map[string]bool{}
 	for i, p := range in {
 		entry, err := s.prepare(ctx, p, existing)
@@ -348,7 +410,7 @@ func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, revi
 	if err != nil {
 		return nil, err
 	}
-	return s.view(next), nil
+	return s.view(ctx, tenantID, next), nil
 }
 
 // Test sends a small scan through one provider, as the admin would store
@@ -473,6 +535,12 @@ func (s *AIVisionSettingsService) build(p TenantAIProvider) (aivision.Provider, 
 	if s.key == nil {
 		return nil, errxtrace.Classify(ErrAIVisionKeyUnavailable)
 	}
+	// The current endpoint policy applies to stored entries too: an http
+	// endpoint saved while private endpoints were allowed is not used once
+	// they are not. The dialer checks the addresses on every connection.
+	if p.BaseURL != "" && !s.cfg.AllowPrivateEndpoints && !strings.HasPrefix(strings.ToLower(p.BaseURL), "https://") {
+		return nil, invalidProvider(0, "https_required", "the endpoint must use https")
+	}
 	apiKey, err := secrets.DecryptString(s.key, p.APIKeyEncrypted)
 	if err != nil {
 		return nil, errxtrace.Wrap("decrypt AI vision key", err)
@@ -576,8 +644,12 @@ func (s *AIVisionSettingsService) load(ctx context.Context, tenantID string) (Te
 	return decodeTenantAIVision(tenant.Settings)
 }
 
-func (s *AIVisionSettingsService) view(stored TenantAIVision) *TenantAIVisionView {
-	out := &TenantAIVisionView{Revision: stored.Revision, Providers: make([]TenantAIProviderView, 0, len(stored.Providers))}
+func (s *AIVisionSettingsService) view(ctx context.Context, tenantID string, stored TenantAIVision) *TenantAIVisionView {
+	out := &TenantAIVisionView{
+		Revision:  stored.Revision,
+		Mode:      stored.effectiveMode(),
+		Providers: make([]TenantAIProviderView, 0, len(stored.Providers)),
+	}
 	for _, p := range stored.Providers {
 		out.Providers = append(out.Providers, TenantAIProviderView{
 			ID:         p.ID,
@@ -591,15 +663,23 @@ func (s *AIVisionSettingsService) view(stored TenantAIVision) *TenantAIVisionVie
 	if s.server != nil {
 		out.Server = &ServerAIProviderView{Kind: s.server.Name(), Model: s.server.Model()}
 	}
-	switch {
-	case len(stored.Providers) > 0:
-		out.Source = AIVisionSourceTenant
-	case s.server != nil:
-		out.Source = AIVisionSourceServer
-	default:
-		out.Source = AIVisionSourceNone
-	}
+	// The source follows what a scan would use, the same checks included.
+	_, out.Source = s.resolve(ctx, tenantID, stored)
 	return out
+}
+
+// storedRevision reads the revision of the stored settings even when the
+// rest of them does not decode, so a save over unreadable settings can name
+// it.
+func storedRevision(settings models.TenantSettings) int {
+	m, ok := settings[AIVisionSettingsKey].(map[string]any)
+	if !ok {
+		return 0
+	}
+	if n, ok := m["revision"].(float64); ok {
+		return int(n)
+	}
+	return 0
 }
 
 // decodeTenantAIVision reads the AI settings out of the tenant's settings.

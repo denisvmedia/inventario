@@ -150,6 +150,7 @@ func TestAIVisionSettings_TenantProvidersReplaceTheServers(t *testing.T) {
 	c.Check(tenant.Settings["theme"], qt.Equals, "dark")
 
 	// The scan uses the tenant's providers, in order, with the real keys.
+	env.built = nil
 	providers, source, err := svc.Providers(context.Background(), env.tenantID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(source, qt.Equals, services.AIVisionSourceTenant)
@@ -221,7 +222,7 @@ func TestAIVisionSettings_EmptyListGoesBackToTheServer(t *testing.T) {
 	tenant, err := env.tenants.Get(context.Background(), env.tenantID)
 	c.Assert(err, qt.IsNil)
 	// The key stays, with no providers and the next revision.
-	c.Assert(tenant.Settings[services.AIVisionSettingsKey], qt.DeepEquals, map[string]any{"revision": float64(2), "providers": []any{}})
+	c.Assert(tenant.Settings[services.AIVisionSettingsKey], qt.DeepEquals, map[string]any{"revision": float64(2), "mode": "inherit", "providers": []any{}})
 	c.Assert(tenant.Settings["theme"], qt.Equals, "dark")
 }
 
@@ -452,7 +453,12 @@ func TestAIVisionSettings_UnusableProvidersMeanOff(t *testing.T) {
 	c.Assert(other.EnabledFor(context.Background(), env.tenantID), qt.IsFalse)
 	providers, source, err := other.Providers(context.Background(), env.tenantID)
 	c.Assert(err, qt.IsNil)
-	c.Assert(source, qt.Equals, services.AIVisionSourceTenant)
+	c.Assert(source, qt.Equals, services.AIVisionSourceNone)
+	// The admin still sees the entries, to repair them, and no provider in use.
+	view, err := other.Get(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Providers, qt.HasLen, 1)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceNone)
 	c.Assert(providers, qt.HasLen, 0)
 
 	// An unknown tenant cannot be read: not available either.
@@ -591,7 +597,7 @@ func putLatest(svc *services.AIVisionSettingsService, tenantID string, in []serv
 	if err != nil {
 		return nil, err
 	}
-	return svc.Put(context.Background(), tenantID, view.Revision, in)
+	return svc.Put(context.Background(), tenantID, view.Revision, "", in)
 }
 
 func TestAIVisionSettings_StaleSaveIsAConflict(t *testing.T) {
@@ -600,13 +606,13 @@ func TestAIVisionSettings_StaleSaveIsAConflict(t *testing.T) {
 	svc := env.service(nil, services.AIVisionSettingsConfig{})
 
 	// Two admins load the empty settings (revision 0).
-	first, err := svc.Put(context.Background(), env.tenantID, 0, []services.TenantAIProviderInput{
+	first, err := svc.Put(context.Background(), env.tenantID, 0, "", []services.TenantAIProviderInput{
 		{Kind: "anthropic", Model: "m", APIKey: "sk-ant-first-key"},
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(first.Revision, qt.Equals, 1)
 
-	_, err = svc.Put(context.Background(), env.tenantID, 0, []services.TenantAIProviderInput{
+	_, err = svc.Put(context.Background(), env.tenantID, 0, "", []services.TenantAIProviderInput{
 		{Kind: "openai", Model: "m", APIKey: "sk-openai-second"},
 	})
 	c.Assert(err, qt.ErrorIs, services.ErrAIVisionConflict)
@@ -617,7 +623,7 @@ func TestAIVisionSettings_StaleSaveIsAConflict(t *testing.T) {
 	c.Assert(view.Providers[0].Kind, qt.Equals, "anthropic")
 
 	// An empty list keeps the revision going.
-	cleared, err := svc.Put(context.Background(), env.tenantID, 1, nil)
+	cleared, err := svc.Put(context.Background(), env.tenantID, 1, "", nil)
 	c.Assert(err, qt.IsNil)
 	c.Assert(cleared.Revision, qt.Equals, 2)
 	c.Assert(cleared.Source, qt.Equals, services.AIVisionSourceNone)
@@ -642,9 +648,86 @@ func TestAIVisionSettings_UnreadableSettingsDisableTheScan(t *testing.T) {
 	view, err := svc.Get(context.Background(), env.tenantID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(view.Source, qt.Equals, services.AIVisionSourceNone)
-	_, err = svc.Put(context.Background(), env.tenantID, 0, []services.TenantAIProviderInput{
+	_, err = svc.Put(context.Background(), env.tenantID, 0, "", []services.TenantAIProviderInput{
 		{Kind: "anthropic", Model: "m", APIKey: "sk-ant-repair-key"},
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(svc.EnabledFor(context.Background(), env.tenantID), qt.IsTrue)
+}
+
+func TestAIVisionSettings_ModeOffDisablesTheServersProvider(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	server := &fakeVisionProvider{name: "anthropic", model: "a"}
+	svc := env.service(server, services.AIVisionSettingsConfig{})
+
+	view, err := svc.Put(context.Background(), env.tenantID, 0, services.AIVisionModeOff, nil)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Mode, qt.Equals, services.AIVisionModeOff)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceOff)
+	c.Assert(svc.EnabledFor(context.Background(), env.tenantID), qt.IsFalse)
+	providers, source, err := svc.Providers(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(providers, qt.HasLen, 0)
+	c.Assert(source, qt.Equals, services.AIVisionSourceOff)
+
+	// Providers kept while off come back with custom.
+	view, err = svc.Put(context.Background(), env.tenantID, 1, services.AIVisionModeOff, []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "m", APIKey: "sk-ant-kept-key"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Providers, qt.HasLen, 1)
+	c.Assert(svc.EnabledFor(context.Background(), env.tenantID), qt.IsFalse)
+	view, err = svc.Put(context.Background(), env.tenantID, 2, services.AIVisionModeCustom, []services.TenantAIProviderInput{
+		{ID: view.Providers[0].ID, Kind: "anthropic", Model: "m"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceTenant)
+
+	// Inherit goes back to the server's provider.
+	view, err = svc.Put(context.Background(), env.tenantID, 3, services.AIVisionModeInherit, nil)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceServer)
+
+	// Custom needs a provider; unknown modes are refused.
+	for _, tc := range []struct{ mode, reason string }{{services.AIVisionModeCustom, "providers_required"}, {"maybe", "bad_mode"}} {
+		_, err = svc.Put(context.Background(), env.tenantID, 4, tc.mode, nil)
+		var pe *services.AIVisionProviderError
+		c.Assert(err, qt.ErrorAs, &pe)
+		c.Assert(pe.Reason, qt.Equals, tc.reason)
+	}
+}
+
+func TestAIVisionSettings_StoredHTTPEndpointNeedsThePolicy(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	allowing := env.service(nil, services.AIVisionSettingsConfig{AllowPrivateEndpoints: true})
+	_, err := allowing.Put(context.Background(), env.tenantID, 0, "", []services.TenantAIProviderInput{
+		{Kind: "openai", Model: "m", APIKey: "sk-openai-local", BaseURL: "http://93.184.216.34/v1"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(allowing.EnabledFor(context.Background(), env.tenantID), qt.IsTrue)
+
+	// After a restart without private endpoints, the http entry is not used.
+	strict := env.service(nil, services.AIVisionSettingsConfig{})
+	c.Assert(strict.EnabledFor(context.Background(), env.tenantID), qt.IsFalse)
+}
+
+func TestAIVisionSettings_UnreadableSettingsKeepTheirRevision(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	tenant, err := env.tenants.Get(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	tenant.Settings[services.AIVisionSettingsKey] = map[string]any{"revision": float64(3), "providers": "not a list"}
+	_, err = env.tenants.Update(context.Background(), *tenant)
+	c.Assert(err, qt.IsNil)
+
+	svc := env.service(nil, services.AIVisionSettingsConfig{})
+	view, err := svc.Get(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Revision, qt.Equals, 3)
+	_, err = svc.Put(context.Background(), env.tenantID, view.Revision, "", []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "m", APIKey: "sk-ant-repair-key"},
+	})
+	c.Assert(err, qt.IsNil)
 }

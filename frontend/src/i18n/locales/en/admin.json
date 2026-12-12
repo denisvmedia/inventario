@@ -9,12 +9,14 @@
       "server": {
         "atProvider": "Provider #{{n}}: {{reason}}",
         "bad_endpoint": "The endpoint must be an http or https URL.",
+        "bad_mode": "Unknown mode.",
         "duplicate_id": "Two entries are the same provider.",
         "https_required": "The endpoint must use https.",
         "key_required": "Enter an API key.",
         "key_unavailable": "The server cannot store keys: it has no fixed JWT secret.",
         "model_required": "Enter a model (at most 100 characters).",
         "private_endpoint": "The endpoint is a private, local or tailnet address. The server does not allow those.",
+        "providers_required": "Add a provider, or choose another mode.",
         "too_many": "A tenant can have at most 5 providers.",
         "unknown": "The server refused this entry.",
         "unknown_kind": "This kind of provider is not supported.",
@@ -37,6 +39,21 @@
     },
     "loadError": "Could not load the AI settings. Please try again.",
     "loading": "Loading AI settings…",
+    "mode": {
+      "custom": {
+        "hint": "The providers below, tried from top to bottom. They replace the server's provider.",
+        "label": "Use this tenant's own providers"
+      },
+      "inherit": {
+        "hint": "The provider set up for the whole server, if there is one.",
+        "label": "Use the server's provider"
+      },
+      "off": {
+        "hint": "No AI scanning for this tenant, whatever the server has. The item form says so.",
+        "label": "Off"
+      },
+      "title": "AI scanning for this tenant"
+    },
     "models": {
       "load": "Load models",
       "loaded_one": "{{count}} model offered: pick it in the field.",
@@ -62,8 +79,12 @@
     "saving": "Saving…",
     "source": {
       "none": {
-        "detail": "Neither this tenant nor the server has an AI provider. The item form tells users that AI scanning is not available. Add a provider below to turn it on.",
-        "title": "AI scanning is off for this tenant"
+        "detail": "The server has none to inherit, or none of the tenant's own providers can be used. The item form tells users that AI scanning is not available.",
+        "title": "No AI provider is available for this tenant"
+      },
+      "off": {
+        "detail": "An administrator turned it off. The item form tells users that AI scanning is not available, and files waiting for a scan stay in the queue.",
+        "title": "AI scanning is turned off for this tenant"
       },
       "server": {
         "detail": "Scans go to {{kind}} ({{model}}), set up for the whole server. Add providers below to use this tenant's own instead.",

@@ -1507,7 +1507,8 @@ export type paths = {
          * @description Replaces the tenant's AI photo scan providers. A scan tries them in the given order.
          *     It moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.
          *     The tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.
-         *     An entry without api_key keeps the stored key of the entry with the same id. Keys are stored encrypted and never returned.
+         *     mode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).
+         *     An entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.
          *     An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
          *     Requires the platform_admin role.
          */
@@ -1691,7 +1692,7 @@ export type paths = {
         /**
          * Test an AI scan provider of a tenant (admin)
          * @description Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.
-         *     An entry without api_key uses the stored key of the entry with the same id. The test spends a few vendor tokens.
+         *     An entry without api_key uses the stored key of the entry with the same id, kind and endpoint. The test spends a few vendor tokens.
          *     Requires the platform_admin role.
          */
         post: {
@@ -16330,6 +16331,8 @@ export type components = {
             model?: string;
         };
         "apiserver.AdminTenantAIVision": {
+            /** @description Mode is inherit, custom or off. */
+            mode?: string;
             providers?: components["schemas"]["services.TenantAIProviderView"][];
             /** @description Revision is the stored revision; a save sends it back. */
             revision?: number;
@@ -16354,6 +16357,12 @@ export type components = {
             models?: components["schemas"]["aivision.ModelInfo"][];
         };
         "apiserver.AdminTenantAIVisionRequest": {
+            /**
+             * @description Mode is inherit (the server's provider), custom (the providers below)
+             *     or off (no AI scanning for this tenant). Empty: custom when providers
+             *     are given, inherit otherwise.
+             */
+            mode?: string;
             providers?: components["schemas"]["apiserver.AdminTenantAIProviderRequest"][];
             /**
              * @description Revision is the revision the form was loaded with (GET .revision).

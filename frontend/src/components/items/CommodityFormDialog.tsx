@@ -470,7 +470,14 @@ export function CommodityFormDialog({
   // "adjust state while rendering" pattern), where the notice says why.
   const initialStep: StepKey = mode === "create" && enableAiScan && !resumeId ? "ai" : "basics"
   const [step, setStep] = useState<StepKey>(initialStep)
-  if (aiUnavailable && step === "ai") setStep("basics")
+  // Once the AI step was shown with AI available, the user may be scanning
+  // or reviewing a result; a later "off" must not take that away. Only an
+  // AI step that never had AI available moves on to Basics.
+  const [aiSeenAvailable, setAiSeenAvailable] = useState(false)
+  if (step === "ai" && intakeLimits.data?.enabled === true && !aiSeenAvailable) {
+    setAiSeenAvailable(true)
+  }
+  if (aiUnavailable && step === "ai" && !aiSeenAvailable) setStep("basics")
   // Tracks which form steps the user has already landed on, so the
   // segmented stepper bar lets them click back-and-forth between
   // already-seen surfaces without forcing a strict forward walk.
@@ -745,6 +752,7 @@ export function CommodityFormDialog({
       if (resume?.refused) void trigger(STEP_FIELDS[resume.step])
     } else {
       setStep(initialStep)
+      setAiSeenAvailable(false)
     }
     setServerError(null)
     // A seller the scan of a batch read but the group lacks is offered on
@@ -2093,10 +2101,10 @@ export function CommodityFormDialog({
                 {t("commodities:drafts.loading")}
               </p>
             ) : null}
-            {!resumeLoading && step === "ai" && aiUnavailable ? (
+            {!resumeLoading && step === "ai" && aiUnavailable && !aiSeenAvailable ? (
               <AiUnavailableNotice onSkip={() => setStep("basics")} />
             ) : null}
-            {!resumeLoading && step === "ai" && !aiUnavailable ? (
+            {!resumeLoading && step === "ai" && (!aiUnavailable || aiSeenAvailable) ? (
               <AiScanStep
                 slug={activeSlug ?? ""}
                 defaultCurrency={defaultCurrency}

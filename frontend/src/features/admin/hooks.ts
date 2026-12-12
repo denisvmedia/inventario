@@ -49,6 +49,7 @@ import {
   type TenantAIProviderTestResult,
   type TenantAIModelsResult,
   type TenantAIVision,
+  type TenantAIVisionMode,
   type AdminTenantCreateRequest,
   type AdminTenantsResult,
   type AdminTenantStatusRequest,
@@ -539,9 +540,10 @@ export function useSaveAdminTenantAIVision(tenantId: string) {
   return useMutation<
     TenantAIVision,
     Error,
-    { revision: number; providers: TenantAIProviderInput[] }
+    { revision: number; mode: TenantAIVisionMode; providers: TenantAIProviderInput[] }
   >({
-    mutationFn: ({ revision, providers }) => putAdminTenantAIVision(tenantId, revision, providers),
+    mutationFn: ({ revision, mode, providers }) =>
+      putAdminTenantAIVision(tenantId, revision, mode, providers),
     onSuccess: (data) => qc.setQueryData(adminKeys.tenantAIVision(tenantId), data),
     // A conflict means the stored settings moved on: read them again, so
     // the form can offer them.

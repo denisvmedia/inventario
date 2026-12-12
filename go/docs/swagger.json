@@ -1187,7 +1187,7 @@
                 }
             },
             "put": {
-                "description": "Replaces the tenant's AI photo scan providers. A scan tries them in the given order.\nIt moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.\nThe tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.\nAn entry without api_key keeps the stored key of the entry with the same id. Keys are stored encrypted and never returned.\nAn endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.\nRequires the platform_admin role.",
+                "description": "Replaces the tenant's AI photo scan providers. A scan tries them in the given order.\nIt moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.\nThe tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.\nmode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).\nAn entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.\nAn endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.\nRequires the platform_admin role.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1329,7 +1329,7 @@
         },
         "/admin/tenants/{tenantID}/ai-vision/test": {
             "post": {
-                "description": "Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.\nAn entry without api_key uses the stored key of the entry with the same id. The test spends a few vendor tokens.\nRequires the platform_admin role.",
+                "description": "Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.\nAn entry without api_key uses the stored key of the entry with the same id, kind and endpoint. The test spends a few vendor tokens.\nRequires the platform_admin role.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14230,6 +14230,10 @@
         "apiserver.AdminTenantAIVision": {
             "type": "object",
             "properties": {
+                "mode": {
+                    "description": "Mode is inherit, custom or off.",
+                    "type": "string"
+                },
                 "providers": {
                     "type": "array",
                     "items": {
@@ -14284,6 +14288,10 @@
         "apiserver.AdminTenantAIVisionRequest": {
             "type": "object",
             "properties": {
+                "mode": {
+                    "description": "Mode is inherit (the server's provider), custom (the providers below)\nor off (no AI scanning for this tenant). Empty: custom when providers\nare given, inherit otherwise.",
+                    "type": "string"
+                },
                 "providers": {
                     "type": "array",
                     "items": {

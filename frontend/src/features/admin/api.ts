@@ -750,11 +750,16 @@ export interface TenantAIProvider {
 
 // Where the providers of a tenant's scans come from: its own list, the
 // server's provider, or nowhere (AI scanning is off for the tenant).
-export type TenantAIVisionSource = "tenant" | "server" | "none"
+export type TenantAIVisionSource = "tenant" | "server" | "off" | "none"
+
+// inherit: the server's provider; custom: the tenant's own; off: no AI
+// scanning for the tenant, whatever the server has.
+export type TenantAIVisionMode = "inherit" | "custom" | "off"
 
 export interface TenantAIVision {
   // The stored revision; a save sends back the one its form was loaded with.
   revision: number
+  mode: TenantAIVisionMode
   source: TenantAIVisionSource
   providers: TenantAIProvider[]
   server: { kind: string; model: string } | null
@@ -802,10 +807,12 @@ export async function getAdminTenantAIVision(
 export async function putAdminTenantAIVision(
   tenantId: string,
   revision: number,
+  mode: TenantAIVisionMode,
   providers: TenantAIProviderInput[]
 ): Promise<TenantAIVision> {
   const body = await http.put<{ data?: TenantAIVision }>(aiVisionPath(tenantId), {
     revision,
+    mode,
     providers,
   })
   if (!body.data) throw new Error("Tenant AI settings response is missing its payload")

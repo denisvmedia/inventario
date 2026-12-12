@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
   Select,
   SelectContent,
@@ -28,6 +29,7 @@ import {
   type TenantAIProvider,
   type TenantAIProviderInput,
   type TenantAIVision,
+  type TenantAIVisionMode,
 } from "@/features/admin/api"
 import {
   useAdminTenantAIVision,
@@ -62,6 +64,14 @@ interface Row {
   storedKind: string
   storedBaseUrl: string
   rev: number
+}
+
+// A model list and the provider input it was asked with.
+type ModelList = { identity: string; ids: string[]; loading?: boolean; error?: string }
+
+// providerIdentity is what decides which models a provider offers.
+function providerIdentity(row: Row): string {
+  return [row.id, row.kind, row.baseUrl.trim(), row.apiKey.trim()].join("\u0000")
 }
 
 type TestState = { rev: number; result: "running" | { ok: boolean; error?: string } }
@@ -129,7 +139,8 @@ export function TenantAIVisionTab({ tenantId, canManage }: TenantAIVisionTabProp
   const { t } = useTranslation("admin")
   const query = useAdminTenantAIVision(tenantId)
 
-  if (query.isError) {
+  // A failed refetch keeps the form, and any edits in it, on screen.
+  if (query.isError && !query.data) {
     return (
       <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
         {t("aiVision.loadError")}
@@ -157,7 +168,12 @@ function TenantAIVisionForm({
 }) {
   const { t } = useTranslation("admin")
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(data.providers))
+  const [mode, setMode] = useState<TenantAIVisionMode>(data.mode ?? "inherit")
   const [dirty, setDirty] = useState(false)
+  // The revision the edits started from. It moves only when the form takes
+  // the stored settings (loaded, or saved by this form), never on a refetch
+  // under an edit, so a save over someone else's newer save is refused.
+  const [editRevision, setEditRevision] = useState(data.revision ?? 0)
   const [tests, setTests] = useState<Record<string, TestState>>({})
   // The stored settings the form started from. When they change (a save
   // elsewhere, seen on a refetch), an untouched form takes them; a form with
@@ -167,9 +183,11 @@ function TenantAIVisionForm({
   if (data !== base) {
     setBase(data)
     if (dirty) {
-      setStoredChanged(true)
+      if ((data.revision ?? 0) !== editRevision) setStoredChanged(true)
     } else {
       setRows(rowsFrom(data.providers))
+      setMode(data.mode ?? "inherit")
+      setEditRevision(data.revision ?? 0)
       setTests({})
     }
   }
@@ -177,10 +195,10 @@ function TenantAIVisionForm({
   const test = useTestAdminTenantAIProvider(tenantId)
   const listModels = useListAdminTenantAIModels(tenantId)
   // The models a row's provider offered, by row key, for the model field's
-  // suggestions; "loading" while the list is on its way.
-  const [models, setModels] = useState<
-    Record<string, "loading" | { ids: string[]; error?: string }>
-  >({})
+  // suggestions; "loading" while the list is on its way. Each list belongs to
+  // the provider input it was asked with (kind, endpoint, key); a changed
+  // input shows none, and a late answer for an old input is dropped.
+  const [models, setModels] = useState<Record<string, ModelList>>({})
   const editable = canManage && data.tenant_providers_allowed
   // Nothing changes while a save is on its way: its answer replaces the rows.
   const locked = !editable || save.isPending
@@ -227,20 +245,32 @@ function TenantAIVisionForm({
 
   function reset() {
     setRows(rowsFrom(data.providers))
+    setMode(data.mode ?? "inherit")
+    setEditRevision(data.revision ?? 0)
     setTests({})
     setDirty(false)
     setStoredChanged(false)
   }
 
+  function chooseMode(next: string) {
+    setDirty(true)
+    setMode(next as TenantAIVisionMode)
+  }
+
   const problems = rows.map(rowProblem)
-  const canSave = editable && dirty && problems.every((p) => p === null) && !save.isPending
+  // Custom needs a usable provider; the other modes keep the rows as they
+  // are and do not use them.
+  const rowsValid = mode !== "custom" || (rows.length > 0 && problems.every((p) => p === null))
+  const canSave = editable && dirty && rowsValid && !save.isPending
 
   function onSave() {
     save.mutate(
-      { revision: base.revision ?? 0, providers: rows.map(inputOf) },
+      { revision: editRevision, mode, providers: rows.map(inputOf) },
       {
         onSuccess: (saved) => {
           setRows(rowsFrom(saved.providers))
+          setMode(saved.mode ?? "inherit")
+          setEditRevision(saved.revision ?? 0)
           setTests({})
           setDirty(false)
           setStoredChanged(false)
@@ -274,16 +304,28 @@ function TenantAIVisionForm({
 
   function onLoadModels(row: Row) {
     const { key } = row
-    setModels((prev) => ({ ...prev, [key]: "loading" }))
+    const identity = providerIdentity(row)
+    const settle = (ids: string[], error?: string) =>
+      setModels((prev) =>
+        prev[key]?.identity === identity ? { ...prev, [key]: { identity, ids, error } } : prev
+      )
+    setModels((prev) => ({ ...prev, [key]: { identity, loading: true, ids: [] } }))
     listModels
       .mutateAsync(inputOf(row))
       .then((r) =>
-        setModels((prev) => ({
-          ...prev,
-          [key]: { ids: r.models.map((m) => m.id), error: r.error },
-        }))
+        settle(
+          r.models.map((m) => m.id),
+          r.error
+        )
       )
-      .catch(() => setModels((prev) => ({ ...prev, [key]: { ids: [], error: "unavailable" } })))
+      .catch(() => settle([], "unavailable"))
+  }
+
+  // modelsFor is the row's model list, if it was asked with the row's
+  // current provider input.
+  function modelsFor(row: Row): ModelList | undefined {
+    const m = models[row.key]
+    return m && m.identity === providerIdentity(row) ? m : undefined
   }
 
   // Each test settles on its own (mutateAsync per call), and its result is
@@ -321,248 +363,39 @@ function TenantAIVisionForm({
           {t("aiVision.tenantProvidersOff")}
         </p>
       ) : (
-        <div className="rounded-xl border border-border bg-card">
-          <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
-            <h3 className="text-sm font-medium">{t("aiVision.providers.title")}</h3>
-            <p className="text-sm text-muted-foreground">{t("aiVision.providers.hint")}</p>
-          </div>
-
-          {rows.length === 0 ? (
-            <p
-              className="px-4 py-6 text-sm text-muted-foreground"
-              data-testid="ai-vision-no-providers"
+        <>
+          <div className="rounded-xl border border-border bg-card px-4 py-3">
+            <h3 className="mb-2 text-sm font-medium" id="ai-vision-mode-label">
+              {t("aiVision.mode.title")}
+            </h3>
+            <RadioGroup
+              value={mode}
+              onValueChange={chooseMode}
+              disabled={locked}
+              aria-labelledby="ai-vision-mode-label"
+              className="gap-3"
+              data-testid="ai-vision-mode"
             >
-              {data.server
-                ? t("aiVision.providers.emptyWithServer")
-                : t("aiVision.providers.emptyNoServer")}
-            </p>
-          ) : (
-            <ol className="flex flex-col divide-y divide-border">
-              {rows.map((row, index) => {
-                const problem = problems[index]
-                const state = tests[row.key]
-                const result = state && state.rev === row.rev ? state.result : undefined
-                return (
-                  <li
-                    key={row.key}
-                    className="flex flex-col gap-3 px-4 py-4"
-                    data-testid="ai-vision-provider-row"
+              {(["inherit", "custom", "off"] as const).map((m) => (
+                <div key={m} className="flex items-start gap-2">
+                  <RadioGroupItem value={m} id={`ai-vision-mode-${m}`} className="mt-0.5" />
+                  <Label
+                    htmlFor={`ai-vision-mode-${m}`}
+                    className="flex flex-col items-start gap-0.5"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">
-                          {t("aiVision.providers.position", { n: index + 1 })}
-                        </Badge>
-                        {index === 0 ? (
-                          <span className="text-xs text-muted-foreground">
-                            {t("aiVision.providers.first")}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {t("aiVision.providers.fallback")}
-                          </span>
-                        )}
-                      </div>
-                      {editable ? (
-                        <div className="flex items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            disabled={locked || index === 0}
-                            onClick={() => move(index, -1)}
-                            aria-label={t("aiVision.providers.moveUp")}
-                          >
-                            <ArrowUp className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            disabled={locked || index === rows.length - 1}
-                            onClick={() => move(index, 1)}
-                            aria-label={t("aiVision.providers.moveDown")}
-                          >
-                            <ArrowDown className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            disabled={locked}
-                            onClick={() => remove(row.key)}
-                            aria-label={t("aiVision.providers.remove")}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${row.key}-kind`}>{t("aiVision.fields.kind")}</Label>
-                        <Select
-                          value={row.kind}
-                          disabled={locked}
-                          onValueChange={(kind) =>
-                            update(row.key, {
-                              kind,
-                              model:
-                                row.model === DEFAULT_MODEL[row.kind]
-                                  ? (DEFAULT_MODEL[kind] ?? row.model)
-                                  : row.model,
-                            })
-                          }
-                        >
-                          <SelectTrigger id={`${row.key}-kind`} className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {TENANT_AI_PROVIDER_KINDS.map((kind) => (
-                              <SelectItem key={kind} value={kind}>
-                                {t(`aiVision.kinds.${kind}`)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${row.key}-model`}>{t("aiVision.fields.model")}</Label>
-                        <div className="flex gap-2">
-                          <Input
-                            id={`${row.key}-model`}
-                            list={`${row.key}-models`}
-                            value={row.model}
-                            disabled={locked}
-                            onChange={(e) => update(row.key, { model: e.target.value })}
-                          />
-                          {editable ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="shrink-0 self-center"
-                              disabled={
-                                locked ||
-                                models[row.key] === "loading" ||
-                                (!row.apiKey.trim() && !keepsStoredKey(row))
-                              }
-                              onClick={() => onLoadModels(row)}
-                              data-testid="ai-vision-load-models"
-                            >
-                              {t("aiVision.models.load")}
-                            </Button>
-                          ) : null}
-                        </div>
-                        <datalist id={`${row.key}-models`}>
-                          {(() => {
-                            const m = models[row.key]
-                            return m && m !== "loading"
-                              ? m.ids.map((id) => <option key={id} value={id} />)
-                              : null
-                          })()}
-                        </datalist>
-                        <ModelListStatus state={models[row.key]} />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${row.key}-key`}>{t("aiVision.fields.apiKey")}</Label>
-                        <Input
-                          id={`${row.key}-key`}
-                          type="password"
-                          autoComplete="off"
-                          value={row.apiKey}
-                          disabled={locked}
-                          placeholder={
-                            row.apiKeySet
-                              ? t("aiVision.fields.apiKeyStored", { hint: row.apiKeyHint || "…" })
-                              : ""
-                          }
-                          onChange={(e) => update(row.key, { apiKey: e.target.value })}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          {row.apiKeySet
-                            ? t("aiVision.fields.apiKeyKeep")
-                            : t("aiVision.fields.apiKeyNew")}
-                        </p>
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <Label htmlFor={`${row.key}-url`}>{t("aiVision.fields.baseUrl")}</Label>
-                        <Input
-                          id={`${row.key}-url`}
-                          value={row.baseUrl}
-                          disabled={locked}
-                          placeholder={t("aiVision.fields.baseUrlPlaceholder")}
-                          onChange={(e) => update(row.key, { baseUrl: e.target.value })}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-sm" aria-live="polite">
-                        {problem ? (
-                          <span className="text-destructive">{t(problem)}</span>
-                        ) : result === "running" ? (
-                          <span className="text-muted-foreground">
-                            {t("aiVision.test.running")}
-                          </span>
-                        ) : result?.ok ? (
-                          <span
-                            className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400"
-                            data-testid="ai-vision-test-ok"
-                          >
-                            <CircleCheck className="size-4" />
-                            {t("aiVision.test.ok")}
-                          </span>
-                        ) : result ? (
-                          <span
-                            className="inline-flex items-center gap-1.5 text-destructive"
-                            data-testid="ai-vision-test-failed"
-                          >
-                            <TriangleAlert className="size-4" />
-                            {t(`aiVision.test.errors.${result.error ?? "unavailable"}`)}
-                          </span>
-                        ) : null}
-                      </div>
-                      {editable ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={locked || problem !== null || result === "running"}
-                          onClick={() => onTest(row)}
-                        >
-                          {t("aiVision.test.button")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </li>
-                )
-              })}
-            </ol>
-          )}
-
-          {editable ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={add}
-                disabled={locked || rows.length >= MAX_PROVIDERS}
-                data-testid="ai-vision-add-provider"
-              >
-                <Plus className="size-4" />
-                {t("aiVision.providers.add")}
-              </Button>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={reset}
-                  disabled={locked || !dirty}
-                >
+                    <span>{t(`aiVision.mode.${m}.label`)}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t(`aiVision.mode.${m}.hint`)}
+                    </span>
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+          {mode !== "custom" ? (
+            editable && dirty ? (
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={reset} disabled={locked}>
                   {t("aiVision.discard")}
                 </Button>
                 <Button
@@ -575,9 +408,269 @@ function TenantAIVisionForm({
                   {save.isPending ? t("aiVision.saving") : t("aiVision.save")}
                 </Button>
               </div>
+            ) : null
+          ) : (
+            <div className="rounded-xl border border-border bg-card">
+              <div className="flex flex-col gap-1 border-b border-border px-4 py-3">
+                <h3 className="text-sm font-medium">{t("aiVision.providers.title")}</h3>
+                <p className="text-sm text-muted-foreground">{t("aiVision.providers.hint")}</p>
+              </div>
+
+              {rows.length === 0 ? (
+                <p
+                  className="px-4 py-6 text-sm text-muted-foreground"
+                  data-testid="ai-vision-no-providers"
+                >
+                  {data.server
+                    ? t("aiVision.providers.emptyWithServer")
+                    : t("aiVision.providers.emptyNoServer")}
+                </p>
+              ) : (
+                <ol className="flex flex-col divide-y divide-border">
+                  {rows.map((row, index) => {
+                    const problem = problems[index]
+                    const state = tests[row.key]
+                    const result = state && state.rev === row.rev ? state.result : undefined
+                    return (
+                      <li
+                        key={row.key}
+                        className="flex flex-col gap-3 px-4 py-4"
+                        data-testid="ai-vision-provider-row"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary">
+                              {t("aiVision.providers.position", { n: index + 1 })}
+                            </Badge>
+                            {index === 0 ? (
+                              <span className="text-xs text-muted-foreground">
+                                {t("aiVision.providers.first")}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                {t("aiVision.providers.fallback")}
+                              </span>
+                            )}
+                          </div>
+                          {editable ? (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={locked || index === 0}
+                                onClick={() => move(index, -1)}
+                                aria-label={t("aiVision.providers.moveUp")}
+                              >
+                                <ArrowUp className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={locked || index === rows.length - 1}
+                                onClick={() => move(index, 1)}
+                                aria-label={t("aiVision.providers.moveDown")}
+                              >
+                                <ArrowDown className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                disabled={locked}
+                                onClick={() => remove(row.key)}
+                                aria-label={t("aiVision.providers.remove")}
+                              >
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`${row.key}-kind`}>{t("aiVision.fields.kind")}</Label>
+                            <Select
+                              value={row.kind}
+                              disabled={locked}
+                              onValueChange={(kind) =>
+                                update(row.key, {
+                                  kind,
+                                  model:
+                                    row.model === DEFAULT_MODEL[row.kind]
+                                      ? (DEFAULT_MODEL[kind] ?? row.model)
+                                      : row.model,
+                                })
+                              }
+                            >
+                              <SelectTrigger id={`${row.key}-kind`} className="w-full">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {TENANT_AI_PROVIDER_KINDS.map((kind) => (
+                                  <SelectItem key={kind} value={kind}>
+                                    {t(`aiVision.kinds.${kind}`)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`${row.key}-model`}>{t("aiVision.fields.model")}</Label>
+                            <div className="flex gap-2">
+                              <Input
+                                id={`${row.key}-model`}
+                                list={`${row.key}-models`}
+                                value={row.model}
+                                disabled={locked}
+                                onChange={(e) => update(row.key, { model: e.target.value })}
+                              />
+                              {editable ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="shrink-0 self-center"
+                                  disabled={
+                                    locked ||
+                                    modelsFor(row)?.loading ||
+                                    (!row.apiKey.trim() && !keepsStoredKey(row))
+                                  }
+                                  onClick={() => onLoadModels(row)}
+                                  data-testid="ai-vision-load-models"
+                                >
+                                  {t("aiVision.models.load")}
+                                </Button>
+                              ) : null}
+                            </div>
+                            <datalist id={`${row.key}-models`}>
+                              {(() => {
+                                const m = modelsFor(row)
+                                return m && !m.loading
+                                  ? m.ids.map((id) => <option key={id} value={id} />)
+                                  : null
+                              })()}
+                            </datalist>
+                            <ModelListStatus state={modelsFor(row)} />
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`${row.key}-key`}>{t("aiVision.fields.apiKey")}</Label>
+                            <Input
+                              id={`${row.key}-key`}
+                              type="password"
+                              autoComplete="off"
+                              value={row.apiKey}
+                              disabled={locked}
+                              placeholder={
+                                row.apiKeySet
+                                  ? t("aiVision.fields.apiKeyStored", {
+                                      hint: row.apiKeyHint || "…",
+                                    })
+                                  : ""
+                              }
+                              onChange={(e) => update(row.key, { apiKey: e.target.value })}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              {row.apiKeySet
+                                ? t("aiVision.fields.apiKeyKeep")
+                                : t("aiVision.fields.apiKeyNew")}
+                            </p>
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`${row.key}-url`}>{t("aiVision.fields.baseUrl")}</Label>
+                            <Input
+                              id={`${row.key}-url`}
+                              value={row.baseUrl}
+                              disabled={locked}
+                              placeholder={t("aiVision.fields.baseUrlPlaceholder")}
+                              onChange={(e) => update(row.key, { baseUrl: e.target.value })}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-sm" aria-live="polite">
+                            {problem ? (
+                              <span className="text-destructive">{t(problem)}</span>
+                            ) : result === "running" ? (
+                              <span className="text-muted-foreground">
+                                {t("aiVision.test.running")}
+                              </span>
+                            ) : result?.ok ? (
+                              <span
+                                className="inline-flex items-center gap-1.5 text-status-active"
+                                data-testid="ai-vision-test-ok"
+                              >
+                                <CircleCheck className="size-4" />
+                                {t("aiVision.test.ok")}
+                              </span>
+                            ) : result ? (
+                              <span
+                                className="inline-flex items-center gap-1.5 text-destructive"
+                                data-testid="ai-vision-test-failed"
+                              >
+                                <TriangleAlert className="size-4" />
+                                {t(`aiVision.test.errors.${result.error ?? "unavailable"}`)}
+                              </span>
+                            ) : null}
+                          </div>
+                          {editable ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={locked || problem !== null || result === "running"}
+                              onClick={() => onTest(row)}
+                            >
+                              {t("aiVision.test.button")}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+
+              {editable ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={add}
+                    disabled={locked || rows.length >= MAX_PROVIDERS}
+                    data-testid="ai-vision-add-provider"
+                  >
+                    <Plus className="size-4" />
+                    {t("aiVision.providers.add")}
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={reset}
+                      disabled={locked || !dirty}
+                    >
+                      {t("aiVision.discard")}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onSave}
+                      disabled={!canSave}
+                      data-testid="ai-vision-save"
+                    >
+                      {save.isPending ? t("aiVision.saving") : t("aiVision.save")}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -586,6 +679,15 @@ function TenantAIVisionForm({
 // SourceSummary says which providers a scan of this tenant uses now.
 function SourceSummary({ data }: { data: TenantAIVision }) {
   const { t } = useTranslation("admin")
+  if (data.source === "off") {
+    return (
+      <Alert data-testid="ai-vision-source-off">
+        <TriangleAlert className="size-4" />
+        <AlertTitle>{t("aiVision.source.off.title")}</AlertTitle>
+        <AlertDescription>{t("aiVision.source.off.detail")}</AlertDescription>
+      </Alert>
+    )
+  }
   if (data.source === "none") {
     return (
       <Alert variant="destructive" data-testid="ai-vision-source-none">
@@ -626,14 +728,10 @@ function SourceSummary({ data }: { data: TenantAIVision }) {
 }
 
 // ModelListStatus says how a row's model list went.
-function ModelListStatus({
-  state,
-}: {
-  state: "loading" | { ids: string[]; error?: string } | undefined
-}) {
+function ModelListStatus({ state }: { state: ModelList | undefined }) {
   const { t } = useTranslation("admin")
   if (!state) return null
-  if (state === "loading") {
+  if (state.loading) {
     return <p className="text-xs text-muted-foreground">{t("aiVision.models.loading")}</p>
   }
   if (state.error) {

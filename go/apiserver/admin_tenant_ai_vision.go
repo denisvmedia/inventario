@@ -48,7 +48,11 @@ type AdminTenantAIVisionRequest struct {
 	// Revision is the revision the form was loaded with (GET .revision).
 	// A save over a newer revision is refused with 409
 	// admin.tenant.ai_vision_conflict.
-	Revision  int                            `json:"revision"`
+	Revision int `json:"revision"`
+	// Mode is inherit (the server's provider), custom (the providers below)
+	// or off (no AI scanning for this tenant). Empty: custom when providers
+	// are given, inherit otherwise.
+	Mode      string                         `json:"mode"`
 	Providers []AdminTenantAIProviderRequest `json:"providers"`
 }
 
@@ -128,7 +132,8 @@ func (api *adminTenantsAPI) getTenantAIVision(w http.ResponseWriter, r *http.Req
 // @Description Replaces the tenant's AI photo scan providers. A scan tries them in the given order.
 // @Description It moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.
 // @Description The tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.
-// @Description An entry without api_key keeps the stored key of the entry with the same id. Keys are stored encrypted and never returned.
+// @Description mode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).
+// @Description An entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.
 // @Description An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
 // @Description Requires the platform_admin role.
 // @Tags admin
@@ -167,11 +172,12 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 			"model":       p.Model,
 			"base_url":    redactURL(p.BaseURL),
 			"key_changed": strings.TrimSpace(p.APIKey) != "",
+			"mode":        req.Mode,
 		})
 	}
 	ctx, cancel := detachedContext(r, adminTenantStatusTimeout)
 	defer cancel()
-	_, err := api.aiVision.Put(ctx, tenant.ID, req.Revision, in)
+	_, err := api.aiVision.Put(ctx, tenant.ID, req.Revision, req.Mode, in)
 	api.auditWrite(r, tenantWriteAudit{
 		action:   AuditActionAdminTenantAIVisionUpdate,
 		tenantID: tenant.ID,
@@ -202,7 +208,7 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 //
 // @Summary Test an AI scan provider of a tenant (admin)
 // @Description Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.
-// @Description An entry without api_key uses the stored key of the entry with the same id. The test spends a few vendor tokens.
+// @Description An entry without api_key uses the stored key of the entry with the same id, kind and endpoint. The test spends a few vendor tokens.
 // @Description Requires the platform_admin role.
 // @Tags admin
 // @Accept json
