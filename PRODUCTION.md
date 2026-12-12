@@ -21,7 +21,7 @@ Placeholders you substitute (no angle brackets in the final command):
 
 | Placeholder | Meaning | Example |
 | --- | --- | --- |
-| `<VERSION>` | release tag you are cutting/deploying | `v0.4.1` |
+| `<VERSION>` | release tag you are cutting/deploying | `v0.4.2` |
 | `<DOMAIN>` | public hostname | `inventario.example.com` |
 | `<NAMESPACE>` | target namespace | `inventario` |
 | `<R2_ACCOUNT_ID>` | Cloudflare account id | `a1b2c3…` |
@@ -60,7 +60,7 @@ Fill these in before you start; they parameterize the rest of the runbook.
 
 | Decision | This runbook's worked example |
 | --- | --- |
-| Release version | `v0.4.1` |
+| Release version | `v0.4.2` |
 | Kubernetes distro | k3s (GKE / DOKS notes inline) |
 | PostgreSQL | **External** — managed or in-cluster operator (your choice; see §B3) |
 | Object storage | **Cloudflare R2** (S3-compatible) |

@@ -542,6 +542,10 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 
   The CLI `--workers-only` / `--workers-exclude` flags still accept the old family names (`exports`, `imports`, `restores`, `thumbnails`, `token-cleanup`) for one release and log a deprecation warning; Helm values surface only the group keys.
 
+### Upgrading to chart 0.4.2 (release v0.4.2)
+
+No values need to change, and v0.4.2 adds no migration; going back to v0.4.1 needs no restore. From v0.3.x, follow the steps for chart 0.4.0 below. `aivision.anthropicModel` may now name the newest Claude models, such as `claude-sonnet-5-5`; the default stays `claude-sonnet-4-6`. The demo Mailpit image is `axllent/mailpit:v1.35`.
+
 ### Upgrading to chart 0.4.1 (release v0.4.1)
 
 No values need to change, and v0.4.1 adds no migration. From v0.3.x, follow the steps for chart 0.4.0 below; from v0.2.x, upgrade to chart 0.3.0 first. Going back to v0.4.0 needs no restore. `secrets.dbDsn` must still reach PostgreSQL directly or through a pooler in session mode: the app keeps each statement prepared on its connection again, and PgBouncer in transaction mode before 1.21, or with `max_prepared_statements` set to 0, breaks it. What is different in the chart:
