@@ -34,7 +34,7 @@ fi
 # minor only after Velero lists it, and one minor at a time on a running VM
 # (`make upgrade` reruns the k3s installer when this pin changes).
 # renovate: datasource=github-releases depName=k3s-io/k3s
-K3S_VERSION="v1.35.10+k3s1"
+K3S_VERSION="v1.37.3+k3s1"
 # k3s ships kubectl but no helm CLI. v4 is what CI's setup-helm installs.
 # renovate: datasource=github-releases depName=helm/helm
 HELM_VERSION="v4.3.2"
