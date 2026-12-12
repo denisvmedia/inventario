@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"go.5x5.cz/inventario/cmd/common/version"
+	"go.5x5.cz/inventario/cmd/inventario/shared"
 	"go.5x5.cz/inventario/cmd/inventool/db"
 )
 
@@ -27,6 +28,8 @@ Use "inventool [command] --help" for detailed information about each command.`,
 	rootCmd.SetArgs(args)
 	rootCmd.AddCommand(version.New())
 	rootCmd.AddCommand(db.New())
+	// Defaults come from the environment; --help must not print secrets.
+	shared.RedactSecretDefaults(rootCmd)
 	err := rootCmd.Execute()
 	if err != nil {
 		os.Exit(1) //revive:disable-line:deep-exit

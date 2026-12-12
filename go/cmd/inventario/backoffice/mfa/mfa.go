@@ -17,9 +17,9 @@
 // All three require the same JWT secret the server uses — the TOTP
 // secret is encrypted with an HKDF-derived subkey, so a CLI run with a
 // different secret produces a row that the server cannot decrypt. The
-// `--jwt-secret` flag (or INVENTARIO_BACKOFFICE_MFA_JWT_SECRET env)
-// keeps the CLI explicit; mismatches fail at verification rather than
-// silently degrading.
+// `--jwt-secret` flag, or INVENTARIO_BACKOFFICE_MFA_JWT_SECRET, or the
+// server's own INVENTARIO_RUN_JWT_SECRET, gives it; mismatches fail at
+// verification rather than silently degrading.
 package mfa
 
 import (

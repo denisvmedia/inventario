@@ -64,7 +64,11 @@ invalidating any previously-issued QR / backup codes).
 Examples:
   inventario backoffice mfa setup --email admin@example.com
   inventario backoffice mfa setup --email admin@example.com --force
-  INVENTARIO_BACKOFFICE_MFA_JWT_SECRET=... inventario backoffice mfa setup --email a@example.com`,
+  INVENTARIO_BACKOFFICE_MFA_JWT_SECRET=... inventario backoffice mfa setup --email a@example.com
+
+Without --jwt-secret, the secret comes from INVENTARIO_BACKOFFICE_MFA_JWT_SECRET,
+then from INVENTARIO_RUN_JWT_SECRET, the server's, so inside the server's
+container the command needs no secret at all.`,
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return c.run(&c.config, dbConfig)
