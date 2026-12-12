@@ -51,7 +51,7 @@ services:
   # version; :latest was the one that did not, and a floating third-party tag
   # is how this stack breaks without a commit touching it.
   mailpit:
-    image: axllent/mailpit:v1.34
+    image: axllent/mailpit:v1.35
     restart: unless-stopped
     environment:
       MP_MAX_MESSAGES: ${MAILPIT_MAX_MESSAGES:-500}
