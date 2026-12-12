@@ -167,6 +167,14 @@ type Config struct {
 	// the provider default (4096). It is only a ceiling — small scans don't
 	// pay for the headroom.
 	AIVisionMaxTokens int `yaml:"ai_vision_max_tokens" env:"AI_VISION_MAX_TOKENS" env-default:"4096"`
+	// AIVisionTenantProviders lets the back office give a tenant its own
+	// providers, keys and fallback order, which replace the server's
+	// provider for that tenant (#3169). Default true.
+	AIVisionTenantProviders bool `yaml:"ai_vision_tenant_providers" env:"AI_VISION_TENANT_PROVIDERS" env-default:"true"`
+	// AIVisionAllowPrivateEndpoints lets a tenant provider's endpoint be a
+	// private, loopback or link-local address. Default false: the server
+	// would otherwise make requests into its own network for a tenant.
+	AIVisionAllowPrivateEndpoints bool `yaml:"ai_vision_allow_private_endpoints" env:"AI_VISION_ALLOW_PRIVATE_ENDPOINTS" env-default:"false"`
 
 	// PublicAIVisionScanEnabled gates the unauthenticated public photo-scan
 	// endpoint (#1988) that backs the landing-page "add your first item"

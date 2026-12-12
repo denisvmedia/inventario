@@ -1449,6 +1449,233 @@ export type paths = {
         };
         trace?: never;
     };
+    "/admin/tenants/{tenantID}/ai-vision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a tenant's AI scan providers (admin)
+         * @description Returns the tenant's own AI photo scan providers, in the order a scan tries them, and the server-wide provider. API keys are never returned: only whether one is set and its last four characters.
+         *     source is "tenant" when the tenant's providers apply, "server" when the server's provider applies, and "none" when AI scanning is off for the tenant.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Tenant ID */
+                    tenantID: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.AdminTenantAIVisionResponse"];
+                    };
+                };
+                /** @description Unauthorized - back-office authentication required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Tenant not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set a tenant's AI scan providers (admin)
+         * @description Replaces the tenant's AI photo scan providers. A scan tries them in the given order.
+         *     It moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.
+         *     The tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.
+         *     An entry without api_key keeps the stored key of the entry with the same id. Keys are stored encrypted and never returned.
+         *     An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
+         *     Requires the platform_admin role.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Tenant ID */
+                    tenantID: string;
+                };
+                cookie?: never;
+            };
+            /** @description Providers in order */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["apiserver.AdminTenantAIVisionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.AdminTenantAIVisionResponse"];
+                    };
+                };
+                /** @description Bad Request - invalid body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Unauthorized - back-office authentication required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Forbidden - not a platform admin, or tenant providers are turned off (admin.tenant.ai_providers_disabled) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Tenant not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Unprocessable Entity - an invalid provider entry */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/tenants/{tenantID}/ai-vision/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test an AI scan provider of a tenant (admin)
+         * @description Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.
+         *     An entry without api_key uses the stored key of the entry with the same id. The test spends a few vendor tokens.
+         *     Requires the platform_admin role.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Tenant ID */
+                    tenantID: string;
+                };
+                cookie?: never;
+            };
+            /** @description Provider */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["apiserver.AdminTenantAIVisionTestRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.AdminTenantAIVisionTestResponse"];
+                    };
+                };
+                /** @description Bad Request - invalid body */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Unauthorized - back-office authentication required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Forbidden - not a platform admin, or tenant providers are turned off */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Tenant not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/tenants/{tenantID}/reactivate": {
         parameters: {
             query?: never;
@@ -16008,6 +16235,44 @@ export type components = {
              */
             reason: string;
         };
+        "apiserver.AdminTenantAIProviderRequest": {
+            api_key?: string;
+            base_url?: string;
+            id?: string;
+            kind?: string;
+            model?: string;
+        };
+        "apiserver.AdminTenantAIVision": {
+            providers?: components["schemas"]["services.TenantAIProviderView"][];
+            /** @description Server is the server-wide provider, nil when the server has none. */
+            server?: components["schemas"]["services.ServerAIProviderView"];
+            /**
+             * @description Source is the providers a scan of this tenant uses now: "tenant",
+             *     "server" or "none" (AI scanning off).
+             */
+            source?: string;
+            /**
+             * @description TenantProvidersAllowed is false when the operator does not let
+             *     tenants set their own providers (--ai-vision-tenant-providers=false).
+             */
+            tenant_providers_allowed?: boolean;
+        };
+        "apiserver.AdminTenantAIVisionRequest": {
+            providers?: components["schemas"]["apiserver.AdminTenantAIProviderRequest"][];
+        };
+        "apiserver.AdminTenantAIVisionResponse": {
+            data?: components["schemas"]["apiserver.AdminTenantAIVision"];
+        };
+        "apiserver.AdminTenantAIVisionTestRequest": {
+            provider?: components["schemas"]["apiserver.AdminTenantAIProviderRequest"];
+        };
+        "apiserver.AdminTenantAIVisionTestResponse": {
+            data?: components["schemas"]["apiserver.AdminTenantAIVisionTestResult"];
+        };
+        "apiserver.AdminTenantAIVisionTestResult": {
+            error?: string;
+            ok?: boolean;
+        };
         "apiserver.AdminTenantCreateRequest": {
             /** @description Domain is an optional custom domain the tenant is reached on. */
             domain?: string;
@@ -21306,10 +21571,22 @@ export type components = {
             commodities?: number;
             files?: number;
         };
+        "services.ServerAIProviderView": {
+            kind?: string;
+            model?: string;
+        };
         "services.StorageUsage": {
             breakdown?: components["schemas"]["registry.StorageBreakdown"];
             quota_bytes?: number;
             used_bytes?: number;
+        };
+        "services.TenantAIProviderView": {
+            api_key_hint?: string;
+            api_key_set?: boolean;
+            base_url?: string;
+            id?: string;
+            kind?: string;
+            model?: string;
         };
     };
     responses: never;

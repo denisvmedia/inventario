@@ -143,6 +143,68 @@ delivery finds its source through `IntakeRegistry.GetSourceByExternalID` or
 gets `registry.ErrAlreadyExists` from the unique index, and the worker,
 review and drafts then work as for an upload.
 
+## Per-tenant providers (#3169)
+
+A tenant can have its own providers, which a platform admin sets on the
+tenant's **AI** tab in the back office.
+
+- **Which providers a scan uses.** `services.AIVisionSettingsService`
+  (`go/services/ai_vision_settings.go`) resolves them per tenant:
+  - the tenant's own list, when it has one, in its order; the server's
+    provider is not used for that tenant;
+  - otherwise the server's provider (`INVENTARIO_RUN_AI_VISION_PROVIDER`);
+  - otherwise none: AI scanning is off for the tenant.
+
+  `CommodityScanService` asks it on every scan (`SetProviderResolver`).
+  `EnabledFor(ctx, tenantID)` answers the same question without building
+  providers; the intake service puts it into `GET /g/{slug}/intake/limits`
+  as `enabled`, and the add item dialog reads that before anything is
+  uploaded. With `enabled: false` the dialog opens on Basics with a notice.
+  The public scan (#1988) keeps using the server's provider only.
+- **Fallback.** `scanWithFallback` tries the providers in order. It moves on
+  after `ErrProviderUnavailable`, `ErrProviderTimeout`, `ErrProviderAuth` or
+  `ErrProviderBadResponse` (a refused model is an HTTP 400, which the
+  providers report as unavailable), unless the request's deadline is gone.
+  Invalid input never reaches a provider: validation and the per-user rate
+  limit run first. One audit row is written per scan, naming the provider
+  and model that answered, or the last one tried; each fallback is logged
+  as a warning with the provider and the error.
+- **Storage.** `tenants.settings` (JSONB) under `ai_vision`:
+  `{"providers": [{"id", "kind", "model", "base_url", "api_key_encrypted",
+  "api_key_hint"}]}`. No migration: the column exists, and no API returns
+  it. The key is encrypted with `secrets.EncryptString` (AES-256-GCM) under
+  a subkey derived from the JWT secret with the label
+  `inventario/ai-vision-key-v1`, as MFA secrets are. `api_key_hint` is the
+  last four characters, so the admin can tell keys apart. A provider whose
+  key cannot be decrypted (the JWT secret changed) is left out and logged.
+- **Endpoints.** A tenant's `base_url` must be an `https` URL whose host is
+  not a private, loopback, link-local, multicast or 100.64.0.0/10 address,
+  checked when the entry is saved (the name is resolved) and again on every
+  connection (the dialer refuses such an address), so a name that later
+  resolves inward is refused too. `--ai-vision-allow-private-endpoints`
+  lifts both checks and allows `http`, for a model in the same network.
+- **Admin API** (back-office plane, `go/apiserver/admin_tenant_ai_vision.go`):
+  - `GET /admin/tenants/{id}/ai-vision`: the providers without keys, the
+    server's provider, `source` (`tenant`, `server` or `none`) and
+    `tenant_providers_allowed`. Open to support agents.
+  - `PUT /admin/tenants/{id}/ai-vision` `{"providers": [...]}`: replaces the
+    list; an entry without `api_key` keeps the stored key of the entry with
+    the same `id`; an empty list hands the tenant back to the server's
+    provider. Platform admins only; audit action
+    `admin.tenant_ai_vision_update`, with kinds, models, endpoints and whether
+    each key changed, never the key.
+  - `POST /admin/tenants/{id}/ai-vision/test` `{"provider": {...}}`: one small
+    scan through the entry as the form holds it; answers
+    `{"ok": false, "error": "auth" | "timeout" | "unavailable" |
+    "bad_response" | "invalid"}` on a failure. Platform admins only.
+- **Operator switches.** `--ai-vision-tenant-providers` (default true, Helm
+  `aivision.tenantProviders`) and `--ai-vision-allow-private-endpoints`
+  (default false, Helm `aivision.allowPrivateEndpoints`). With tenant
+  providers off, the AI tab shows the server's provider only and refuses
+  changes with 403 `admin.tenant.ai_providers_disabled`.
+- **Tenant kinds.** `anthropic` and `openai`; `mock` stays a server-only
+  option for development.
+
 ## Configuration reference
 
 All settings read from the `run` config section, i.e. the env var name is the
@@ -162,6 +224,8 @@ All settings read from the `run` config section, i.e. the env var name is the
 | `AI_VISION_MAX_PHOTO_BYTES` | `10485760` | 10 MiB per photo |
 | `AI_VISION_RATE_LIMIT_PER_HOUR` | `30` | Per-user; `0` disables |
 | `AI_VISION_MAX_TOKENS` | `4096` | Cap on the model's structured output. Must hold a multi-line invoice (each product ≈10 fields); too low truncates the JSON and a multi-product scan returns empty/partial. `0` = provider default (4096). |
+| `AI_VISION_TENANT_PROVIDERS` | `true` | Let the back office give a tenant its own providers, which replace the server's for that tenant (#3169). |
+| `AI_VISION_ALLOW_PRIVATE_ENDPOINTS` | `false` | Allow a tenant's provider endpoint to be a private, loopback or link-local address, and `http`. |
 | `PUBLIC_AI_VISION_SCAN_ENABLED` | `false` | **Opt-in.** Enable the unauthenticated `POST /public/commodities/scan` endpoint (#1988). No effect unless a real provider is also configured. |
 
 > ⚠️ **The public endpoint has no auth wall.** Every anonymous call spends

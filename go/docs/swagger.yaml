@@ -186,6 +186,69 @@ definitions:
     required:
     - reason
     type: object
+  apiserver.AdminTenantAIProviderRequest:
+    properties:
+      api_key:
+        type: string
+      base_url:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      model:
+        type: string
+    type: object
+  apiserver.AdminTenantAIVision:
+    properties:
+      providers:
+        items:
+          $ref: '#/definitions/services.TenantAIProviderView'
+        type: array
+      server:
+        allOf:
+        - $ref: '#/definitions/services.ServerAIProviderView'
+        description: Server is the server-wide provider, nil when the server has none.
+      source:
+        description: |-
+          Source is the providers a scan of this tenant uses now: "tenant",
+          "server" or "none" (AI scanning off).
+        type: string
+      tenant_providers_allowed:
+        description: |-
+          TenantProvidersAllowed is false when the operator does not let
+          tenants set their own providers (--ai-vision-tenant-providers=false).
+        type: boolean
+    type: object
+  apiserver.AdminTenantAIVisionRequest:
+    properties:
+      providers:
+        items:
+          $ref: '#/definitions/apiserver.AdminTenantAIProviderRequest'
+        type: array
+    type: object
+  apiserver.AdminTenantAIVisionResponse:
+    properties:
+      data:
+        $ref: '#/definitions/apiserver.AdminTenantAIVision'
+    type: object
+  apiserver.AdminTenantAIVisionTestRequest:
+    properties:
+      provider:
+        $ref: '#/definitions/apiserver.AdminTenantAIProviderRequest'
+    type: object
+  apiserver.AdminTenantAIVisionTestResponse:
+    properties:
+      data:
+        $ref: '#/definitions/apiserver.AdminTenantAIVisionTestResult'
+    type: object
+  apiserver.AdminTenantAIVisionTestResult:
+    properties:
+      error:
+        type: string
+      ok:
+        type: boolean
+    type: object
   apiserver.AdminTenantCreateRequest:
     properties:
       domain:
@@ -7997,6 +8060,13 @@ definitions:
       files:
         type: integer
     type: object
+  services.ServerAIProviderView:
+    properties:
+      kind:
+        type: string
+      model:
+        type: string
+    type: object
   services.StorageUsage:
     properties:
       breakdown:
@@ -8005,6 +8075,21 @@ definitions:
         type: integer
       used_bytes:
         type: integer
+    type: object
+  services.TenantAIProviderView:
+    properties:
+      api_key_hint:
+        type: string
+      api_key_set:
+        type: boolean
+      base_url:
+        type: string
+      id:
+        type: string
+      kind:
+        type: string
+      model:
+        type: string
     type: object
 info:
   contact:
@@ -8877,6 +8962,135 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.Errors'
       summary: Update a tenant (admin)
+      tags:
+      - admin
+  /admin/tenants/{tenantID}/ai-vision:
+    get:
+      description: |-
+        Returns the tenant's own AI photo scan providers, in the order a scan tries them, and the server-wide provider. API keys are never returned: only whether one is set and its last four characters.
+        source is "tenant" when the tenant's providers apply, "server" when the server's provider applies, and "none" when AI scanning is off for the tenant.
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: tenantID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.AdminTenantAIVisionResponse'
+        "401":
+          description: Unauthorized - back-office authentication required
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Get a tenant's AI scan providers (admin)
+      tags:
+      - admin
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the tenant's AI photo scan providers. A scan tries them in the given order.
+        It moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.
+        The tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.
+        An entry without api_key keeps the stored key of the entry with the same id. Keys are stored encrypted and never returned.
+        An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
+        Requires the platform_admin role.
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: tenantID
+        required: true
+        type: string
+      - description: Providers in order
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.AdminTenantAIVisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.AdminTenantAIVisionResponse'
+        "400":
+          description: Bad Request - invalid body
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "401":
+          description: Unauthorized - back-office authentication required
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: Forbidden - not a platform admin, or tenant providers are turned
+            off (admin.tenant.ai_providers_disabled)
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Unprocessable Entity - an invalid provider entry
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Set a tenant's AI scan providers (admin)
+      tags:
+      - admin
+  /admin/tenants/{tenantID}/ai-vision/test:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.
+        An entry without api_key uses the stored key of the entry with the same id. The test spends a few vendor tokens.
+        Requires the platform_admin role.
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: tenantID
+        required: true
+        type: string
+      - description: Provider
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.AdminTenantAIVisionTestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.AdminTenantAIVisionTestResponse'
+        "400":
+          description: Bad Request - invalid body
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "401":
+          description: Unauthorized - back-office authentication required
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: Forbidden - not a platform admin, or tenant providers are turned
+            off
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Tenant not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Test an AI scan provider of a tenant (admin)
       tags:
       - admin
   /admin/tenants/{tenantID}/reactivate:

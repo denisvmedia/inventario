@@ -169,9 +169,24 @@ var AllowedMIMETypes = map[string]bool{
 // the rate limiter and operations dashboards.
 type CommodityScanService struct {
 	provider aivision.Provider
+	resolver ScanProviderResolver
 	audit    registry.CommodityScanAuditRegistry
 	cfg      CommodityScanConfig
 	now      func() time.Time
+}
+
+// ScanProviderResolver returns the providers a scan of a tenant tries, in
+// order (#3169): the tenant's own, or the server's, or none when AI
+// scanning is off for the tenant. AIVisionSettingsService implements it.
+type ScanProviderResolver interface {
+	Providers(ctx context.Context, tenantID string) ([]aivision.Provider, string, error)
+	EnabledFor(ctx context.Context, tenantID string) bool
+}
+
+// SetProviderResolver makes the service pick the providers per tenant.
+// Without a resolver every tenant uses the server-wide provider.
+func (s *CommodityScanService) SetProviderResolver(r ScanProviderResolver) {
+	s.resolver = r
 }
 
 // NewCommodityScanService constructs the service. A nil provider is
@@ -195,9 +210,51 @@ func (s *CommodityScanService) SetClock(now func() time.Time) {
 	}
 }
 
-// Enabled reports whether a provider is configured, so a scan can succeed.
+// Enabled reports whether the server-wide provider is configured. The
+// public scan uses only that one; a tenant's scans use EnabledFor.
 func (s *CommodityScanService) Enabled() bool {
 	return s != nil && s.provider != nil
+}
+
+// ServerProvider returns the server-wide provider, nil when there is none.
+func (s *CommodityScanService) ServerProvider() aivision.Provider {
+	if s == nil {
+		return nil
+	}
+	return s.provider
+}
+
+// EnabledFor reports whether a scan of the tenant has a provider to try:
+// the tenant's own or the server's.
+func (s *CommodityScanService) EnabledFor(ctx context.Context, tenantID string) bool {
+	if s == nil {
+		return false
+	}
+	if s.resolver != nil {
+		return s.resolver.EnabledFor(ctx, tenantID)
+	}
+	return s.provider != nil
+}
+
+// MayScan reports whether any tenant could scan: the server has a provider,
+// or tenants may set their own. The intake worker starts only then.
+func (s *CommodityScanService) MayScan() bool {
+	return s != nil && (s.provider != nil || s.resolver != nil)
+}
+
+// providersFor returns the providers a scan of the tenant tries, in order.
+func (s *CommodityScanService) providersFor(ctx context.Context, tenantID string) []aivision.Provider {
+	if s.resolver != nil {
+		providers, _, err := s.resolver.Providers(ctx, tenantID)
+		if err == nil {
+			return providers
+		}
+		slog.WarnContext(ctx, "AI vision: cannot read the tenant's providers; using the server's", "tenant_id", tenantID, "error", err)
+	}
+	if s.provider != nil {
+		return []aivision.Provider{s.provider}
+	}
+	return nil
 }
 
 // Config returns the limits the service applies.
@@ -432,7 +489,8 @@ func (s *CommodityScanService) Scan(ctx context.Context, tenantID, userID string
 	// 1) Provider-disabled short circuit. Record the row first so the
 	// rate limiter still sees the call (an attacker can't spin the
 	// endpoint forever by exploiting the disabled-fast-path).
-	if s.provider == nil {
+	providers := s.providersFor(ctx, tenantID)
+	if len(providers) == 0 {
 		s.writeAudit(ctx, models.CommodityScanAudit{
 			TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: tenantID, UserID: userID},
 			Provider:                "none",
@@ -476,20 +534,21 @@ func (s *CommodityScanService) Scan(ctx context.Context, tenantID, userID string
 		})
 	}
 
-	start := s.now()
-	result, providerErr := s.provider.Scan(callCtx, aivision.ScanRequest{
+	req := aivision.ScanRequest{
 		Photos:                photos,
 		HintFromUser:          in.HintFromUser,
 		PreferredCurrencyCode: in.PreferredCurrencyCode,
 		ItemTypes:             in.itemTypeOptions(),
 		CustomFields:          in.customFieldOptions(),
-	})
+	}
+	start := s.now()
+	used, result, providerErr := scanWithFallback(ctx, callCtx, tenantID, providers, req)
 	latencyMS := clampInt32FromInt64(int64(s.now().Sub(start) / time.Millisecond))
 
 	audit := models.CommodityScanAudit{
 		TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: tenantID, UserID: userID},
-		Provider:                s.provider.Name(),
-		Model:                   s.provider.Model(),
+		Provider:                used.Name(),
+		Model:                   used.Model(),
 		PhotoCount:              clampInt16(len(in.Photos)),
 		TotalPhotoBytes:         clampInt32(totalBytes),
 		LatencyMS:               latencyMS,
@@ -768,4 +827,44 @@ func (s *CommodityScanService) writeAudit(ctx context.Context, audit models.Comm
 	if _, err := s.audit.Record(ctx, audit); err != nil {
 		slog.ErrorContext(ctx, "commodity scan audit write failed", "error", err.Error(), "user_id", audit.UserID, "status", audit.Status)
 	}
+}
+
+// scanErrorFallsBack reports whether a provider error may pass with another
+// provider: the provider is down, slow, rejected the key or the request
+// (a refused model counts), or answered with something unreadable. A nil
+// error with a nil result counts too. Errors about the input never reach
+// the providers: validation runs first.
+func scanErrorFallsBack(err error) bool {
+	if err == nil {
+		return true
+	}
+	return errors.Is(err, aivision.ErrProviderUnavailable) ||
+		errors.Is(err, aivision.ErrProviderTimeout) ||
+		errors.Is(err, aivision.ErrProviderAuth) ||
+		errors.Is(err, aivision.ErrProviderBadResponse)
+}
+
+// scanWithFallback tries the providers in order (#3169). An error another
+// provider may not repeat moves on to the next one; the last error stands
+// when none answers. It returns the provider that answered, or the last one
+// tried, for the audit row, before the result.
+func scanWithFallback(ctx, callCtx context.Context, tenantID string, providers []aivision.Provider, req aivision.ScanRequest) (aivision.Provider, *aivision.ScanResult, error) {
+	var (
+		result      *aivision.ScanResult
+		providerErr error
+		used        aivision.Provider
+	)
+	for i, prov := range providers {
+		used = prov
+		result, providerErr = prov.Scan(callCtx, req)
+		if providerErr == nil && result != nil {
+			break
+		}
+		if i == len(providers)-1 || !scanErrorFallsBack(providerErr) || callCtx.Err() != nil {
+			break
+		}
+		slog.WarnContext(ctx, "AI vision: provider failed, trying the next one",
+			"tenant_id", tenantID, "provider", prov.Name(), "model", prov.Model(), "attempt", i+1, "error", providerErr)
+	}
+	return used, result, providerErr
 }

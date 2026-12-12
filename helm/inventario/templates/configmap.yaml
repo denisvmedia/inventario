@@ -90,6 +90,8 @@ data:
   # Public, unauthenticated photo-scan endpoint (#1988). Default false; spends
   # real vendor tokens with no auth wall — opt in deliberately.
   INVENTARIO_RUN_PUBLIC_AI_VISION_SCAN_ENABLED: {{ .Values.aivision.publicScanEnabled | quote }}
+  INVENTARIO_RUN_AI_VISION_TENANT_PROVIDERS: {{ .Values.aivision.tenantProviders | quote }}
+  INVENTARIO_RUN_AI_VISION_ALLOW_PRIVATE_ENDPOINTS: {{ .Values.aivision.allowPrivateEndpoints | quote }}
   # OAuth sign-in (#1394, #2786). Non-secret knobs; the client ids, secrets
   # and the state key live in the Secret (templates/secret.yaml). No provider
   # is on until its client id and secret are there. See values.yaml `oauth:`.

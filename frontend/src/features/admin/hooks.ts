@@ -18,6 +18,9 @@ import {
   endImpersonation,
   getAdminGroup,
   getAdminTenant,
+  getAdminTenantAIVision,
+  putAdminTenantAIVision,
+  testAdminTenantAIProvider,
   getAdminUser,
   getImpersonationState,
   listAdminGroupMembers,
@@ -41,6 +44,9 @@ import {
   type AdminGroupMember,
   type AdminGroupsResult,
   type AdminTenant,
+  type TenantAIProviderInput,
+  type TenantAIProviderTestResult,
+  type TenantAIVision,
   type AdminTenantCreateRequest,
   type AdminTenantsResult,
   type AdminTenantStatusRequest,
@@ -512,5 +518,31 @@ export function useBulkDiscardAdminFailedJobs() {
   return useMutation<AdminFailedJobsBulkResult, Error, AdminFailedJobsBulkParams>({
     mutationFn: (params) => bulkDiscardAdminFailedJobs(params),
     onSettled: () => qc.invalidateQueries({ queryKey: [...adminKeys.failedJobs(), "list"] }),
+  })
+}
+
+// A tenant's AI scan providers (#3169).
+export function useAdminTenantAIVision(tenantId: string, { enabled = true }: QueryOptions = {}) {
+  const isBackofficeAuthed = useIsBackofficeAuthed()
+  return useQuery<TenantAIVision>({
+    queryKey: adminKeys.tenantAIVision(tenantId),
+    queryFn: ({ signal }) => getAdminTenantAIVision(tenantId, signal),
+    enabled: enabled && isBackofficeAuthed && !!tenantId,
+  })
+}
+
+// Saves a tenant's AI scan providers and stores the answer in the cache.
+export function useSaveAdminTenantAIVision(tenantId: string) {
+  const qc = useQueryClient()
+  return useMutation<TenantAIVision, Error, TenantAIProviderInput[]>({
+    mutationFn: (providers) => putAdminTenantAIVision(tenantId, providers),
+    onSuccess: (data) => qc.setQueryData(adminKeys.tenantAIVision(tenantId), data),
+  })
+}
+
+// Tests one provider as the form holds it.
+export function useTestAdminTenantAIProvider(tenantId: string) {
+  return useMutation<TenantAIProviderTestResult, Error, TenantAIProviderInput>({
+    mutationFn: (provider) => testAdminTenantAIProvider(tenantId, provider),
   })
 }

@@ -152,11 +152,12 @@ func NewIntakeWorker(factorySet *registry.FactorySet, scan *CommodityScanService
 	return w
 }
 
-// Start launches the background goroutine. Without a scan provider there is
+// Start launches the background goroutine. When no tenant can have a scan
+// provider (the server has none and tenants may not set their own) there is
 // nothing to do and the worker does not start; sessions cannot be created
 // then either.
 func (w *IntakeWorker) Start(ctx context.Context) {
-	if !w.scan.Enabled() {
+	if !w.scan.MayScan() {
 		slog.InfoContext(ctx, "Intake worker not started: no AI scan provider is configured")
 		return
 	}

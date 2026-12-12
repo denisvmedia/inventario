@@ -331,6 +331,19 @@ func wireCommodityScan(cfg *Config, params *apiserver.Params) error {
 			Timeout:          timeout,
 		},
 	)
+	// Per-tenant providers (#3169): a tenant's own list replaces the
+	// server's provider for that tenant. The stored API keys are encrypted
+	// with a key derived from the JWT secret, as MFA secrets are.
+	if cfg.AIVisionTenantProviders {
+		settings := services.NewAIVisionSettingsService(params.FactorySet.TenantRegistry, provider, services.AIVisionSettingsConfig{
+			RootKey:               params.JWTSecret,
+			AllowPrivateEndpoints: cfg.AIVisionAllowPrivateEndpoints,
+			MaxTokens:             cfg.AIVisionMaxTokens,
+			Timeout:               timeout,
+		})
+		params.CommodityScanService.SetProviderResolver(settings)
+		params.AIVisionSettingsService = settings
+	}
 	// Body cap = per-photo cap * max photos + a 1MB headroom for
 	// multipart overhead/JSON form fields. Zero when either cap is
 	// unset so the handler doesn't accidentally clamp to zero.

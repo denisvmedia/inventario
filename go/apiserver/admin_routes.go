@@ -97,6 +97,12 @@ type AdminParams struct {
 	// JWTMiddleware path.
 	JWTSecret []byte
 
+	// AIVisionSettingsService stores the tenants' own AI scan providers
+	// (#3169); nil when tenants may not set them. CommodityScanService
+	// names the server-wide provider the settings page shows.
+	AIVisionSettingsService *services.AIVisionSettingsService
+	CommodityScanService    *services.CommodityScanService
+
 	// RateLimiter enforces the per-admin impersonation-start rate limit
 	// (#1750). The same AuthRateLimiter instance the auth endpoints use;
 	// a nil value disables the limit (the handler fails open).
@@ -201,10 +207,12 @@ func Admin(params AdminParams) func(r chi.Router) {
 	// The stamp outlasts an access token, the same TTL the user block uses.
 	tenantService.SetTokenBlacklist(params.Blacklist, 2*accessTokenExpiration)
 	tenantsAPI := &adminTenantsAPI{
-		factorySet:   params.FactorySet,
-		auditService: params.AuditService,
-		service:      tenantService,
-		baseDomain:   models.NormalizeTenantHost(params.TenantBaseDomain),
+		factorySet:       params.FactorySet,
+		auditService:     params.AuditService,
+		service:          tenantService,
+		baseDomain:       models.NormalizeTenantHost(params.TenantBaseDomain),
+		aiVision:         params.AIVisionSettingsService,
+		serverAIProvider: params.CommodityScanService.ServerProvider(),
 	}
 	usersAPI := &adminUsersAPI{
 		factorySet:   params.FactorySet,
@@ -359,6 +367,10 @@ func adminBackofficeRoutes(
 	r.Get("/tenants", tenantsAPI.listTenants)
 	r.Get("/tenants/{tenantID}", tenantsAPI.getTenant)
 	r.Get("/tenants/{tenantID}/users", usersAPI.listTenantUsers)
+	// #3169: the tenant's own AI scan providers. Reading is open to the
+	// support agent, as the rest of the tenant detail is; the key is never
+	// returned.
+	r.Get("/tenants/{tenantID}/ai-vision", tenantsAPI.getTenantAIVision)
 
 	// #1037: tenant writes. They change who can sign in to a whole tenant
 	// or delete it outright, so they are closed to support_agent, as
@@ -370,6 +382,8 @@ func adminBackofficeRoutes(
 		r.Delete("/tenants/{tenantID}", tenantsAPI.deleteTenant)
 		r.Post("/tenants/{tenantID}/suspend", tenantsAPI.suspendTenant)
 		r.Post("/tenants/{tenantID}/reactivate", tenantsAPI.reactivateTenant)
+		r.Put("/tenants/{tenantID}/ai-vision", tenantsAPI.putTenantAIVision)
+		r.Post("/tenants/{tenantID}/ai-vision/test", tenantsAPI.testTenantAIVision)
 	})
 	r.Get("/users/{userID}", usersAPI.getUser)
 

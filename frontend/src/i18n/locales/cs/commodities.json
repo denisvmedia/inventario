@@ -518,7 +518,12 @@
         },
         "scanPhotos": "Naskenovat soubory",
         "sellerComment": "Prodejce: {{name}}",
-        "title": "Vyplnit pomocí AI"
+        "title": "Vyplnit pomocí AI",
+        "unavailable": {
+          "detail": "Pro vaši organizaci není nastaven žádný poskytovatel AI, takže položky vyplníte ručně. Správce ho může nastavit v administraci.",
+          "fillManually": "Vyplnit ručně",
+          "title": "Skenování pomocí AI není k dispozici"
+        }
       },
       "basics": {
         "title": "Základní údaje"

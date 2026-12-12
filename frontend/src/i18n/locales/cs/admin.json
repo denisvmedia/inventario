@@ -216,6 +216,7 @@
     "loading": "Načítání tenantu…",
     "notFound": "Tenant nebyl nalezen.",
     "tabs": {
+      "ai": "AI",
       "groups": "Skupiny",
       "users": "Uživatelé"
     },
@@ -439,5 +440,91 @@
       "future": "Den nesmí být pozdější než dnešek.",
       "error": "Úlohy se nepodařilo zahodit. Zkuste to později."
     }
+  },
+  "aiVision": {
+    "loading": "Načítání nastavení AI…",
+    "loadError": "Nastavení AI se nepodařilo načíst. Zkuste to znovu.",
+    "source": {
+      "none": {
+        "title": "Skenování pomocí AI je u tohoto tenanta vypnuté",
+        "detail": "Tento tenant ani server nemá žádného poskytovatele AI. Formulář položky uživatelům oznámí, že skenování pomocí AI není k dispozici. Zapnete ho přidáním poskytovatele níže."
+      },
+      "server": {
+        "title": "Tento tenant používá poskytovatele AI serveru",
+        "detail": "Skeny jdou do {{kind}} ({{model}}), nastaveného pro celý server. Přidáním poskytovatelů níže bude tenant používat vlastní."
+      },
+      "tenant": {
+        "title_one": "Tento tenant používá vlastního poskytovatele AI",
+        "title_few": "Tento tenant používá {{count}} vlastní poskytovatele AI",
+        "title_many": "Tento tenant používá {{count}} vlastních poskytovatelů AI",
+        "title_other": "Tento tenant používá {{count}} vlastních poskytovatelů AI",
+        "detail": "Server nemá žádného poskytovatele AI, takže bez nich by bylo skenování pomocí AI vypnuté.",
+        "detailWithServer": "Pro tohoto tenanta nahrazují poskytovatele serveru ({{kind}}, {{model}}). Když je všechny odeberete, bude se znovu používat poskytovatel serveru."
+      }
+    },
+    "tenantProvidersOff": "Server nedovoluje tenantům nastavit vlastní poskytovatele AI.",
+    "providers": {
+      "title": "Poskytovatelé",
+      "hint": "Sken je zkouší shora dolů. Když poskytovatel není dostupný, neodpoví včas, odmítne klíč nebo model nebo vrátí nečitelnou odpověď, sken přejde na dalšího.",
+      "emptyWithServer": "Žádní vlastní poskytovatelé: platí poskytovatel serveru.",
+      "emptyNoServer": "Žádní poskytovatelé: skenování pomocí AI je u tohoto tenanta vypnuté.",
+      "position": "#{{n}}",
+      "first": "Zkouší se první",
+      "fallback": "Záloha",
+      "moveUp": "Posunout nahoru",
+      "moveDown": "Posunout dolů",
+      "remove": "Odebrat",
+      "add": "Přidat poskytovatele"
+    },
+    "kinds": {
+      "anthropic": "Anthropic (Claude)",
+      "openai": "OpenAI"
+    },
+    "fields": {
+      "kind": "Poskytovatel",
+      "model": "Model",
+      "apiKey": "API klíč",
+      "apiKeyStored": "Uložený klíč končící na {{hint}}",
+      "apiKeyKeep": "Nechte prázdné, aby zůstal uložený klíč. Už se nikdy nezobrazí.",
+      "apiKeyNew": "Uloží se zašifrovaný a už se nikdy nezobrazí.",
+      "baseUrl": "Endpoint (volitelné)",
+      "baseUrlPlaceholder": "Prázdné pro veřejné API poskytovatele"
+    },
+    "errors": {
+      "modelRequired": "Zadejte model.",
+      "keyRequired": "Zadejte API klíč.",
+      "badUrl": "Endpoint musí být URL s http nebo https.",
+      "server": {
+        "atProvider": "Poskytovatel č. {{n}}: {{reason}}",
+        "too_many": "Tenant může mít nejvýše 5 poskytovatelů.",
+        "duplicate_id": "Dva záznamy jsou tentýž poskytovatel.",
+        "unknown_kind": "Tento druh poskytovatele není podporován.",
+        "model_required": "Zadejte model (nejvýše 100 znaků).",
+        "key_required": "Zadejte API klíč.",
+        "bad_endpoint": "Endpoint musí být URL s http nebo https.",
+        "https_required": "Endpoint musí používat https.",
+        "private_endpoint": "Endpoint je privátní, lokální nebo tailnet adresa. Server takové nepovoluje.",
+        "unresolvable_endpoint": "Název hostitele endpointu nelze přeložit.",
+        "key_unavailable": "Server nemůže ukládat klíče: nemá pevný JWT secret.",
+        "unknown": "Server tento záznam odmítl."
+      }
+    },
+    "test": {
+      "button": "Otestovat",
+      "running": "Testuje se…",
+      "ok": "Poskytovatel odpověděl.",
+      "errors": {
+        "auth": "Poskytovatel odmítl API klíč.",
+        "timeout": "Poskytovatel neodpověděl včas.",
+        "unavailable": "Poskytovatel není dostupný nebo odmítl model či požadavek.",
+        "bad_response": "Odpověď poskytovatele se nepodařilo přečíst.",
+        "invalid": "Tento záznam nelze v této podobě použít."
+      }
+    },
+    "save": "Uložit",
+    "saving": "Ukládání…",
+    "discard": "Zahodit změny",
+    "saved": "Nastavení AI uloženo.",
+    "saveError": "Nastavení AI se nepodařilo uložit."
   }
 }

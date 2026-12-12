@@ -1,0 +1,409 @@
+package services_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"strings"
+	"testing"
+	"time"
+
+	qt "github.com/frankban/quicktest"
+
+	"go.5x5.cz/inventario/internal/aivision"
+	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/registry/memory"
+	"go.5x5.cz/inventario/services"
+)
+
+// fakeVisionProvider answers a scan with a fixed result or error.
+type fakeVisionProvider struct {
+	name, model string
+	err         error
+	calls       int
+}
+
+func (p *fakeVisionProvider) Name() string  { return p.name }
+func (p *fakeVisionProvider) Model() string { return p.model }
+func (p *fakeVisionProvider) Scan(context.Context, aivision.ScanRequest) (*aivision.ScanResult, error) {
+	p.calls++
+	if p.err != nil {
+		return nil, p.err
+	}
+	return &aivision.ScanResult{Fields: map[string]aivision.FieldGuess{"name": {Value: p.name + " says kettle", Confidence: 0.9}}}, nil
+}
+
+const aiVisionTestRootKey = "0123456789abcdef0123456789abcdef-root-key"
+
+type aiSettingsEnv struct {
+	tenants  registry.TenantRegistry
+	tenantID string
+	built    []aivision.ProviderConfig
+}
+
+func newAISettingsEnv(c *qt.C) *aiSettingsEnv {
+	fs := memory.NewFactorySet()
+	tenant, err := fs.TenantRegistry.Create(context.Background(), models.Tenant{
+		Name: "T", Slug: "t", Status: models.TenantStatusActive,
+		Settings: models.TenantSettings{"theme": "dark"},
+	})
+	c.Assert(err, qt.IsNil)
+	return &aiSettingsEnv{tenants: fs.TenantRegistry, tenantID: tenant.ID}
+}
+
+// service builds the settings service with a provider factory that records
+// each config and returns a fake named after the config's model.
+func (e *aiSettingsEnv) service(server aivision.Provider, cfg services.AIVisionSettingsConfig) *services.AIVisionSettingsService {
+	if cfg.RootKey == nil {
+		cfg.RootKey = []byte(aiVisionTestRootKey)
+	}
+	svc := services.NewAIVisionSettingsService(e.tenants, server, cfg)
+	svc.SetProviderFactory(func(pc aivision.ProviderConfig) (aivision.Provider, error) {
+		e.built = append(e.built, pc)
+		model := pc.AnthropicModel
+		if pc.Name == "openai" {
+			model = pc.OpenAIModel
+		}
+		return &fakeVisionProvider{name: pc.Name, model: model}, nil
+	})
+	svc.SetResolver(func(_ context.Context, host string) ([]net.IPAddr, error) {
+		switch host {
+		case "api.example.com":
+			return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+		case "internal.example.com":
+			return []net.IPAddr{{IP: net.ParseIP("10.1.2.3")}}, nil
+		}
+		return nil, errors.New("no such host")
+	})
+	return svc
+}
+
+func TestAIVisionSettings_ServerProviderWhenTenantHasNone(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	server := &fakeVisionProvider{name: "anthropic", model: "claude-sonnet-5-5"}
+	svc := env.service(server, services.AIVisionSettingsConfig{})
+
+	providers, source, err := svc.Providers(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(source, qt.Equals, services.AIVisionSourceServer)
+	c.Assert(providers, qt.HasLen, 1)
+	c.Assert(providers[0] == aivision.Provider(server), qt.IsTrue)
+	c.Assert(svc.EnabledFor(context.Background(), env.tenantID), qt.IsTrue)
+
+	view, err := svc.Get(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceServer)
+	c.Assert(view.Providers, qt.HasLen, 0)
+	c.Assert(view.Server, qt.DeepEquals, &services.ServerAIProviderView{Kind: "anthropic", Model: "claude-sonnet-5-5"})
+}
+
+func TestAIVisionSettings_NothingAnywhereMeansOff(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := env.service(nil, services.AIVisionSettingsConfig{})
+
+	providers, source, err := svc.Providers(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(source, qt.Equals, services.AIVisionSourceNone)
+	c.Assert(providers, qt.HasLen, 0)
+	c.Assert(svc.EnabledFor(context.Background(), env.tenantID), qt.IsFalse)
+
+	view, err := svc.Get(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceNone)
+	c.Assert(view.Server, qt.IsNil)
+}
+
+func TestAIVisionSettings_TenantProvidersReplaceTheServers(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	server := &fakeVisionProvider{name: "anthropic", model: "claude-sonnet-4-6"}
+	svc := env.service(server, services.AIVisionSettingsConfig{})
+
+	view, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "openai", Model: "gpt-5", APIKey: "sk-openai-key-0001"},
+		{Kind: "anthropic", Model: "claude-sonnet-5-5", APIKey: "sk-ant-key-0002", BaseURL: "https://api.example.com"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceTenant)
+	c.Assert(view.Providers, qt.HasLen, 2)
+	c.Check(view.Providers[0].Kind, qt.Equals, "openai")
+	c.Check(view.Providers[0].APIKeySet, qt.IsTrue)
+	c.Check(view.Providers[0].APIKeyHint, qt.Equals, "0001")
+	c.Check(view.Providers[1].BaseURL, qt.Equals, "https://api.example.com")
+	c.Check(view.Providers[0].ID, qt.Not(qt.Equals), "")
+
+	// The key is stored encrypted, the other settings stay.
+	tenant, err := env.tenants.Get(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	raw, err := json.Marshal(tenant.Settings)
+	c.Assert(err, qt.IsNil)
+	c.Check(strings.Contains(string(raw), "sk-openai-key-0001"), qt.IsFalse)
+	c.Check(strings.Contains(string(raw), "sk-ant-key-0002"), qt.IsFalse)
+	c.Check(tenant.Settings["theme"], qt.Equals, "dark")
+
+	// The scan uses the tenant's providers, in order, with the real keys.
+	providers, source, err := svc.Providers(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(source, qt.Equals, services.AIVisionSourceTenant)
+	c.Assert(providers, qt.HasLen, 2)
+	c.Check(providers[0].Name(), qt.Equals, "openai")
+	c.Check(providers[1].Model(), qt.Equals, "claude-sonnet-5-5")
+	c.Assert(env.built, qt.HasLen, 2)
+	c.Check(env.built[0].OpenAIAPIKey, qt.Equals, "sk-openai-key-0001")
+	c.Check(env.built[1].AnthropicAPIKey, qt.Equals, "sk-ant-key-0002")
+	c.Check(env.built[1].AnthropicBaseURL, qt.Equals, "https://api.example.com")
+}
+
+func TestAIVisionSettings_TenantProvidersWithoutServerProvider(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := env.service(nil, services.AIVisionSettingsConfig{})
+
+	_, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "claude-sonnet-5-5", APIKey: "sk-ant-key-0003"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(svc.EnabledFor(context.Background(), env.tenantID), qt.IsTrue)
+}
+
+func TestAIVisionSettings_KeepsTheStoredKeyAndReorders(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := env.service(nil, services.AIVisionSettingsConfig{})
+
+	view, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "claude-sonnet-5-5", APIKey: "sk-ant-key-first"},
+		{Kind: "openai", Model: "gpt-5", APIKey: "sk-openai-second"},
+	})
+	c.Assert(err, qt.IsNil)
+	first, second := view.Providers[0], view.Providers[1]
+
+	// Swap them and change a model; no key is sent.
+	view, err = svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{ID: second.ID, Kind: "openai", Model: "gpt-5-mini"},
+		{ID: first.ID, Kind: "anthropic", Model: "claude-sonnet-5-5"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Providers[0].ID, qt.Equals, second.ID)
+	c.Assert(view.Providers[0].Model, qt.Equals, "gpt-5-mini")
+	c.Assert(view.Providers[0].APIKeyHint, qt.Equals, second.APIKeyHint)
+
+	env.built = nil
+	_, _, err = svc.Providers(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(env.built, qt.HasLen, 2)
+	c.Check(env.built[0].OpenAIAPIKey, qt.Equals, "sk-openai-second")
+	c.Check(env.built[1].AnthropicAPIKey, qt.Equals, "sk-ant-key-first")
+}
+
+func TestAIVisionSettings_EmptyListGoesBackToTheServer(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	server := &fakeVisionProvider{name: "anthropic", model: "claude-sonnet-4-6"}
+	svc := env.service(server, services.AIVisionSettingsConfig{})
+
+	_, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "claude-sonnet-5-5", APIKey: "sk-ant-key-0004"},
+	})
+	c.Assert(err, qt.IsNil)
+	view, err := svc.Put(context.Background(), env.tenantID, nil)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceServer)
+
+	tenant, err := env.tenants.Get(context.Background(), env.tenantID)
+	c.Assert(err, qt.IsNil)
+	_, has := tenant.Settings[services.AIVisionSettingsKey]
+	c.Assert(has, qt.IsFalse)
+	c.Assert(tenant.Settings["theme"], qt.Equals, "dark")
+}
+
+func TestAIVisionSettings_RejectsInvalidEntries(t *testing.T) {
+	env := newAISettingsEnv(qt.New(t))
+	svc := env.service(nil, services.AIVisionSettingsConfig{})
+
+	tests := []struct {
+		name   string
+		in     services.TenantAIProviderInput
+		reason string
+	}{
+		{"unknown kind", services.TenantAIProviderInput{Kind: "mock", Model: "m", APIKey: "sk-123456789"}, "unknown_kind"},
+		{"missing model", services.TenantAIProviderInput{Kind: "anthropic", APIKey: "sk-123456789"}, "model_required"},
+		{"new entry without a key", services.TenantAIProviderInput{Kind: "anthropic", Model: "m"}, "key_required"},
+		{"unknown id without a key", services.TenantAIProviderInput{ID: "nope", Kind: "anthropic", Model: "m"}, "key_required"},
+		{"not a URL", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "api.example.com"}, "bad_endpoint"},
+		{"plain http", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "http://api.example.com"}, "https_required"},
+		{"private address", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "https://192.168.1.10/v1"}, "private_endpoint"},
+		{"loopback", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "https://127.0.0.1:8080"}, "private_endpoint"},
+		{"tailnet address", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "https://100.100.1.1"}, "private_endpoint"},
+		{"localhost", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "https://localhost"}, "private_endpoint"},
+		{"name of a private address", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "https://internal.example.com"}, "private_endpoint"},
+		{"name that does not resolve", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "https://nowhere.example.com"}, "unresolvable_endpoint"},
+		{"credentials in the URL", services.TenantAIProviderInput{Kind: "openai", Model: "m", APIKey: "sk-123456789", BaseURL: "https://u:p@api.example.com"}, "bad_endpoint"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			_, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{tt.in})
+			c.Assert(err, qt.ErrorIs, services.ErrAIVisionInvalidProvider)
+			var pe *services.AIVisionProviderError
+			c.Assert(errors.As(err, &pe), qt.IsTrue)
+			c.Assert(pe.Reason, qt.Equals, tt.reason)
+			c.Assert(pe.Index, qt.Equals, 1)
+		})
+	}
+}
+
+func TestAIVisionSettings_RejectsTooManyProviders(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := env.service(nil, services.AIVisionSettingsConfig{})
+	in := make([]services.TenantAIProviderInput, services.MaxTenantAIProviders+1)
+	for i := range in {
+		in[i] = services.TenantAIProviderInput{Kind: "anthropic", Model: "m", APIKey: "sk-123456789"}
+	}
+	_, err := svc.Put(context.Background(), env.tenantID, in)
+	c.Assert(err, qt.ErrorIs, services.ErrAIVisionInvalidProvider)
+}
+
+func TestAIVisionSettings_PrivateEndpointsWhenAllowed(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := env.service(nil, services.AIVisionSettingsConfig{AllowPrivateEndpoints: true})
+
+	view, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "openai", Model: "llava", APIKey: "local-key-12345", BaseURL: "http://192.168.1.10:11434/v1"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Providers[0].BaseURL, qt.Equals, "http://192.168.1.10:11434/v1")
+}
+
+func TestAIVisionSettings_KeyNeedsTheRootKey(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := services.NewAIVisionSettingsService(env.tenants, nil, services.AIVisionSettingsConfig{})
+	_, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "m", APIKey: "sk-123456789"},
+	})
+	c.Assert(err, qt.ErrorIs, services.ErrAIVisionKeyUnavailable)
+}
+
+func TestAIVisionSettings_TestUsesTheStoredKey(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	svc := env.service(nil, services.AIVisionSettingsConfig{Timeout: time.Second})
+	view, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{
+		{Kind: "anthropic", Model: "claude-sonnet-5-5", APIKey: "sk-ant-stored-key"},
+	})
+	c.Assert(err, qt.IsNil)
+
+	env.built = nil
+	err = svc.Test(context.Background(), env.tenantID, services.TenantAIProviderInput{
+		ID: view.Providers[0].ID, Kind: "anthropic", Model: "claude-opus-5-5",
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(env.built, qt.HasLen, 1)
+	c.Check(env.built[0].AnthropicAPIKey, qt.Equals, "sk-ant-stored-key")
+	c.Check(env.built[0].AnthropicModel, qt.Equals, "claude-opus-5-5")
+}
+
+func TestCommodityScanService_FallsBackToTheNextTenantProvider(t *testing.T) {
+	c := qt.New(t)
+	audit := &recordingScanAudit{CommodityScanAuditRegistry: memory.NewCommodityScanAuditRegistry()}
+	first := &fakeVisionProvider{name: "anthropic", model: "claude-sonnet-5-5", err: aivision.ErrProviderUnavailable}
+	second := &fakeVisionProvider{name: "openai", model: "gpt-5"}
+	svc := services.NewCommodityScanService(nil, audit, services.CommodityScanConfig{MaxPhotos: 5, MaxPhotoBytes: 1024})
+	svc.SetProviderResolver(staticResolver{first, second})
+
+	result, err := svc.Scan(context.Background(), "tenant-1", "user-1", newScanInput(jpegPhoto("a.jpg", 64)))
+	c.Assert(err, qt.IsNil)
+	c.Assert(result.Fields["name"].Value, qt.Equals, "openai says kettle")
+	c.Assert(first.calls, qt.Equals, 1)
+	c.Assert(second.calls, qt.Equals, 1)
+
+	rows := audit.rows
+	c.Assert(rows, qt.HasLen, 1)
+	c.Check(rows[0].Provider, qt.Equals, "openai")
+	c.Check(rows[0].Model, qt.Equals, "gpt-5")
+	c.Check(rows[0].Status, qt.Equals, models.CommodityScanStatusOK)
+}
+
+func TestCommodityScanService_FallbackForEachRetryableError(t *testing.T) {
+	for _, providerErr := range []error{aivision.ErrProviderUnavailable, aivision.ErrProviderTimeout, aivision.ErrProviderAuth, aivision.ErrProviderBadResponse} {
+		t.Run(providerErr.Error(), func(t *testing.T) {
+			c := qt.New(t)
+			first := &fakeVisionProvider{name: "anthropic", model: "a", err: providerErr}
+			second := &fakeVisionProvider{name: "openai", model: "b"}
+			svc := services.NewCommodityScanService(nil, memory.NewCommodityScanAuditRegistry(), services.CommodityScanConfig{MaxPhotos: 5, MaxPhotoBytes: 1024})
+			svc.SetProviderResolver(staticResolver{first, second})
+			_, err := svc.Scan(context.Background(), "tenant-1", "user-1", newScanInput(jpegPhoto("a.jpg", 64)))
+			c.Assert(err, qt.IsNil)
+			c.Assert(second.calls, qt.Equals, 1)
+		})
+	}
+}
+
+func TestCommodityScanService_AllProvidersFailReportsTheLast(t *testing.T) {
+	c := qt.New(t)
+	audit := &recordingScanAudit{CommodityScanAuditRegistry: memory.NewCommodityScanAuditRegistry()}
+	first := &fakeVisionProvider{name: "anthropic", model: "a", err: aivision.ErrProviderUnavailable}
+	second := &fakeVisionProvider{name: "openai", model: "b", err: aivision.ErrProviderTimeout}
+	svc := services.NewCommodityScanService(nil, audit, services.CommodityScanConfig{MaxPhotos: 5, MaxPhotoBytes: 1024})
+	svc.SetProviderResolver(staticResolver{first, second})
+
+	_, err := svc.Scan(context.Background(), "tenant-1", "user-1", newScanInput(jpegPhoto("a.jpg", 64)))
+	c.Assert(err, qt.ErrorIs, services.ErrScanProviderTimeout)
+	rows := audit.rows
+	c.Assert(rows, qt.HasLen, 1)
+	c.Check(rows[0].Provider, qt.Equals, "openai")
+}
+
+func TestCommodityScanService_InvalidInputReachesNoProvider(t *testing.T) {
+	c := qt.New(t)
+	first := &fakeVisionProvider{name: "anthropic", model: "a"}
+	svc := services.NewCommodityScanService(nil, memory.NewCommodityScanAuditRegistry(), services.CommodityScanConfig{MaxPhotos: 1, MaxPhotoBytes: 1024})
+	svc.SetProviderResolver(staticResolver{first})
+
+	_, err := svc.Scan(context.Background(), "tenant-1", "user-1", newScanInput(jpegPhoto("a.jpg", 64), jpegPhoto("b.jpg", 64)))
+	c.Assert(err, qt.ErrorIs, services.ErrScanTooManyPhotos)
+	c.Assert(first.calls, qt.Equals, 0)
+}
+
+func TestCommodityScanService_NoProviderForTheTenantIsDisabled(t *testing.T) {
+	c := qt.New(t)
+	server := &fakeVisionProvider{name: "anthropic", model: "a"}
+	svc := services.NewCommodityScanService(server, memory.NewCommodityScanAuditRegistry(), services.CommodityScanConfig{MaxPhotos: 5, MaxPhotoBytes: 1024})
+	svc.SetProviderResolver(staticResolver{})
+
+	c.Assert(svc.EnabledFor(context.Background(), "tenant-1"), qt.IsFalse)
+	c.Assert(svc.MayScan(), qt.IsTrue)
+	_, err := svc.Scan(context.Background(), "tenant-1", "user-1", newScanInput(jpegPhoto("a.jpg", 64)))
+	c.Assert(err, qt.ErrorIs, services.ErrScanProviderDisabled)
+	c.Assert(server.calls, qt.Equals, 0)
+}
+
+// staticResolver gives every tenant the same providers.
+type staticResolver []aivision.Provider
+
+func (r staticResolver) Providers(context.Context, string) ([]aivision.Provider, string, error) {
+	if len(r) == 0 {
+		return nil, services.AIVisionSourceNone, nil
+	}
+	return r, services.AIVisionSourceTenant, nil
+}
+
+func (r staticResolver) EnabledFor(context.Context, string) bool { return len(r) > 0 }
+
+// recordingScanAudit keeps every audit row it records.
+type recordingScanAudit struct {
+	*memory.CommodityScanAuditRegistry
+	rows []models.CommodityScanAudit
+}
+
+func (r *recordingScanAudit) Record(ctx context.Context, row models.CommodityScanAudit) (*models.CommodityScanAudit, error) {
+	r.rows = append(r.rows, row)
+	return r.CommodityScanAuditRegistry.Record(ctx, row)
+}
