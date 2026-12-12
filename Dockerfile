@@ -34,7 +34,7 @@ ARG VERSION=dev
 RUN INVENTARIO_VERSION="${VERSION}" npm run build
 
 # Stage 2: Base Go environment
-FROM golang:1.27.4-alpine AS go-base
+FROM golang:1.27.5-alpine AS go-base
 
 # Install common dependencies
 RUN apk add --no-cache \
