@@ -1,0 +1,118 @@
+import { Sparkles, TriangleAlert } from "lucide-react"
+import { useTranslation } from "react-i18next"
+
+import { AIVisionSettingsForm } from "@/components/ai-vision/AIVisionSettingsForm"
+import { Alert, AlertTitle } from "@/components/ui/alert"
+import type { GroupAIVision } from "@/features/group/api"
+import {
+  useGroupAIVision,
+  useListGroupAIModels,
+  useSaveGroupAIVision,
+  useTestGroupAIProvider,
+} from "@/features/group/hooks"
+
+// GroupAISection lets a group admin give the group its own AI scan
+// providers, or turn AI scanning off in the group (#3169). They replace the
+// organization's setting for scans in the group, while the organization
+// allows it.
+export function GroupAISection({
+  groupId,
+  groupSlug,
+}: {
+  groupId: string
+  groupSlug: string | null
+}) {
+  const { t } = useTranslation("admin")
+  const query = useGroupAIVision(groupId)
+  const save = useSaveGroupAIVision(groupId, groupSlug)
+  const test = useTestGroupAIProvider(groupId)
+  const listModels = useListGroupAIModels(groupId)
+
+  let body
+  if (query.isError && !query.data) {
+    body = (
+      <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
+        {t("aiVision.loadError")}
+      </div>
+    )
+  } else if (query.isLoading || !query.data) {
+    body = (
+      <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+        {t("aiVision.loading")}
+      </div>
+    )
+  } else {
+    const data = query.data
+    body = (
+      <AIVisionSettingsForm
+        data={data}
+        editable
+        summary={<GroupSourceSummary data={data} />}
+        blocked={
+          data.allowed ? undefined : (
+            <p className="text-sm text-muted-foreground" data-testid="ai-vision-group-not-allowed">
+              {t("aiVision.group.notAllowed.detail")}
+            </p>
+          )
+        }
+        modeKeyPrefix="aiVision.groupMode"
+        save={save}
+        test={test}
+        listModels={listModels}
+        refetchFailed={query.isError}
+        onRetry={() => void query.refetch()}
+        testId="group-ai-vision"
+      />
+    )
+  }
+  return (
+    <section data-testid="group-section-ai">
+      <h2 className="mb-1 text-base font-semibold">{t("aiVision.group.title")}</h2>
+      <p className="mb-4 text-sm text-muted-foreground">{t("aiVision.group.subtitle")}</p>
+      {body}
+    </section>
+  )
+}
+
+// GroupSourceSummary says what a scan in the group uses now.
+function GroupSourceSummary({ data }: { data: GroupAIVision }) {
+  const { t } = useTranslation("admin")
+  if (data.source === "group") {
+    return (
+      <Alert data-testid="ai-vision-source-group">
+        <Sparkles className="size-4" />
+        <AlertTitle>
+          {t("aiVision.group.source.group", { count: data.providers.length })}
+        </AlertTitle>
+      </Alert>
+    )
+  }
+  if (data.source === "group_off") {
+    return (
+      <Alert data-testid="ai-vision-source-group-off">
+        <TriangleAlert className="size-4" />
+        <AlertTitle>{t("aiVision.group.source.groupOff")}</AlertTitle>
+      </Alert>
+    )
+  }
+  if (data.allowed && data.mode === "custom" && data.source === "none") {
+    return (
+      <Alert variant="destructive" data-testid="ai-vision-source-group-none">
+        <TriangleAlert className="size-4" />
+        <AlertTitle>{t("aiVision.group.source.groupNone")}</AlertTitle>
+      </Alert>
+    )
+  }
+  // The organization's setting applies: inherit mode, or the organization
+  // does not let groups set their own.
+  const unavailable = data.source === "none" || data.source === "off"
+  return (
+    <Alert
+      variant={data.source === "none" ? "destructive" : "default"}
+      data-testid={`ai-vision-source-inherited-${data.source}`}
+    >
+      {unavailable ? <TriangleAlert className="size-4" /> : <Sparkles className="size-4" />}
+      <AlertTitle>{t(`aiVision.group.source.inherited.${data.source}`)}</AlertTitle>
+    </Alert>
+  )
+}

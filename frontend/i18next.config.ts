@@ -451,6 +451,12 @@ export default defineConfig({
       // admin:aiVision.mode.* — the mode chooser maps over inherit/custom/off.
       "admin:aiVision.mode.*",
       "admin:aiVision.efforts.*",
+      // admin:aiVision.groupMode.* — the group's mode chooser (the shared
+      //   AIVisionSettingsForm builds the key from its prefix);
+      //   admin:aiVision.group.source.inherited.* — GroupAISection names
+      //   the organization's source.
+      "admin:aiVision.groupMode.*",
+      "admin:aiVision.group.source.inherited.*",
       // admin:userDetail.errors.* — AdminUserDetailPage resolves the inline
       //   block/unblock error banner via `t(\`userDetail.errors.${errorKey}\`)`
       //   where errorKey is a flat segment mapped from the BE's dotted 422

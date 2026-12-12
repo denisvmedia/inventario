@@ -911,14 +911,14 @@ type switchResolver struct {
 	provider aivision.Provider
 }
 
-func (r *switchResolver) Providers(context.Context, string) ([]aivision.Provider, string, error) {
+func (r *switchResolver) Providers(context.Context, string, string) ([]aivision.Provider, string, error) {
 	if !r.on {
 		return nil, services.AIVisionSourceOff, nil
 	}
 	return []aivision.Provider{r.provider}, services.AIVisionSourceTenant, nil
 }
 
-func (r *switchResolver) EnabledFor(context.Context, string) bool { return r.on }
+func (r *switchResolver) EnabledFor(context.Context, string, string) bool { return r.on }
 
 // TestIntake_WaitsWhileAIIsOff: when the tenant has no AI provider, a
 // waiting source is not failed and keeps its attempts; it is scanned once a

@@ -3027,6 +3027,14 @@ type LocationGroupRegistry interface {
 	// ErrNotFound.
 	SetHiddenSections(ctx context.Context, groupID string, sections models.GroupSections, updatedAt time.Time) (group *models.LocationGroup, applied bool, err error)
 
+	// SetSettingsKey writes one key of an active group's settings, in one
+	// statement, leaving every other column and settings key as it is. A nil
+	// value removes the key. With expectedRevision, the write happens only
+	// while the key's stored "revision" (0 when absent) equals it, and
+	// ErrSettingsConflict reports a mismatch. Returns ErrNotFound for an
+	// unknown group or one that is no longer active.
+	SetSettingsKey(ctx context.Context, groupID, key string, value json.RawMessage, expectedRevision *int) error
+
 	// UpdateDetails writes the name, icon and description of an active
 	// group, its hidden sections when details carries them, and updated_at.
 	// No other column is written, so a deletion, a currency migration or a

@@ -46,6 +46,46 @@
       "kind": "Provider",
       "model": "Model"
     },
+    "group": {
+      "notAllowed": {
+        "detail": "Your organization does not let groups set their own AI providers, so this group uses the organization's setting. A platform administrator can allow it."
+      },
+      "source": {
+        "group_one": "This group uses its own AI provider",
+        "group_other": "This group uses its own {{count}} AI providers",
+        "groupNone": "None of this group's providers can be used, so AI scanning is not available here",
+        "groupOff": "AI scanning is turned off in this group",
+        "inherited": {
+          "group": "aiVision.group.source.inherited.group",
+          "group_off": "aiVision.group.source.inherited.group_off",
+          "none": "The organization has no AI provider, so AI scanning is not available here",
+          "off": "The organization turned AI scanning off",
+          "server": "This group uses the AI provider set up for the whole server",
+          "tenant": "This group uses the organization's own AI providers"
+        }
+      },
+      "subtitle": "Which AI providers read the photos of items and receipts in this group.",
+      "title": "AI scanning"
+    },
+    "groupMode": {
+      "custom": {
+        "hint": "The providers below, tried from top to bottom. They replace the organization's setting in this group.",
+        "label": "Use this group's own providers"
+      },
+      "inherit": {
+        "hint": "Whatever the organization uses: its own providers, the server's provider, or no AI scanning.",
+        "label": "Use the organization's setting"
+      },
+      "off": {
+        "hint": "No AI scanning in this group. The item form says so.",
+        "label": "Off"
+      },
+      "title": "AI scanning for this group"
+    },
+    "groupsAllowed": {
+      "hint": "A group admin can then give the group its own providers, or turn AI scanning off in the group. A group's setting replaces this tenant's for scans in that group. Any user who creates a group is its admin.",
+      "label": "Let groups set their own AI providers"
+    },
     "kinds": {
       "anthropic": "Anthropic (Claude)",
       "openai": "OpenAI"

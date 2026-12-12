@@ -246,6 +246,51 @@ tenant's **AI** tab in the back office.
   level; Haiku 5.5 took about 7 s and 1,900 tokens at low and medium,
   9 s and 2,400 tokens at high.
 
+## Per-group providers (#3169)
+
+A group admin can give a group its own mode and providers in **Group
+settings → AI**. They replace the tenant's setting for scans in the group.
+
+- **Permission.** The tenant decides: `groups_allowed` in its `ai_vision`
+  settings, set by a platform admin with the **Let groups set their own AI
+  providers** switch on the tenant's **AI** tab (`PUT
+  /admin/tenants/{id}/ai-vision` with `groups_allowed`; omitted keeps the
+  stored value). Off by default, because any user who creates a group is
+  its admin and could make the server call an endpoint of their choice.
+  `--ai-vision-disable-tenant-providers` turns the group level off too.
+  While a tenant does not allow it, a group's stored settings are kept and
+  ignored.
+- **Resolution.** `AIVisionSettingsService.Providers(ctx, tenantID,
+  groupID)`: when the tenant allows groups and the scan runs in a group, the
+  group's `custom` list (in order) or `off` decides; `inherit` falls through
+  to the tenant's resolution above. Sources: `group`, `group_off`, then the
+  tenant's. A group's custom list none of whose entries can be built gives
+  `none`, without falling back to the tenant. `CommodityScanService` takes
+  the group from the request context (`appctx.GroupIDFromContext`): the
+  group-scoped routes and the intake worker (`authorContext`) put it there.
+  `GET /g/{slug}/intake/limits` answers `enabled` for the group.
+- **Storage.** `location_groups.settings` (JSONB, `'{}'` by default, never
+  in the group's JSON) under `ai_vision`, in the tenant's shape, keys
+  encrypted with the same subkey. `LocationGroupRegistry.SetSettingsKey`
+  writes the key of an active group in one statement with the revision
+  compared, as for a tenant. A group's entry never reuses a tenant's key.
+- **Group API** (`go/apiserver/group_ai_vision.go`, group admins and
+  owners, under `requireGroupAdmin`):
+  - `GET /groups/{id}/ai-vision`: `revision`, `mode`, `allowed`, `source`,
+    `inherited_source` (what the tenant's setting gives the group) and the
+    providers without keys. The tenant's providers are not shown.
+  - `PUT /groups/{id}/ai-vision` `{"revision", "mode", "providers"}`: 403
+    `group.ai_providers_not_allowed` while the tenant does not allow it; the
+    409 and 422 of the tenant API otherwise.
+  - `POST /groups/{id}/ai-vision/test` and `/models`: as for a tenant.
+
+  Audit actions `group_ai_vision_update`, `group_ai_vision_test` and
+  `group_ai_vision_models` (auth audit log, entity `location_group`), with
+  kinds, models, redacted endpoints and whether each key changed.
+- **UI.** `frontend/src/components/ai-vision/AIVisionSettingsForm.tsx` is
+  the form both the back office's tenant tab and the group's AI section
+  (`frontend/src/components/groups/GroupAISection.tsx`) use.
+
 ## Configuration reference
 
 All settings read from the `run` config section, i.e. the env var name is the

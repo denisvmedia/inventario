@@ -488,6 +488,46 @@
       "kind": "Poskytovatel",
       "model": "Model"
     },
+    "group": {
+      "title": "AI skenování",
+      "subtitle": "Kteří poskytovatelé AI čtou fotky položek a účtenek v této skupině.",
+      "notAllowed": {
+        "detail": "Vaše organizace skupinám nepovoluje vlastní poskytovatele AI, takže tato skupina používá nastavení organizace. Povolit to může správce platformy."
+      },
+      "source": {
+        "group_one": "Tato skupina používá vlastního poskytovatele AI",
+        "group_few": "Tato skupina používá {{count}} vlastní poskytovatele AI",
+        "group_many": "Tato skupina používá {{count}} vlastních poskytovatelů AI",
+        "group_other": "Tato skupina používá {{count}} vlastních poskytovatelů AI",
+        "groupOff": "AI skenování je v této skupině vypnuté",
+        "groupNone": "Žádného z poskytovatelů této skupiny nelze použít, takže AI skenování tu není k dispozici",
+        "inherited": {
+          "tenant": "Tato skupina používá vlastní poskytovatele AI organizace",
+          "server": "Tato skupina používá poskytovatele AI nastaveného pro celý server",
+          "off": "Organizace AI skenování vypnula",
+          "none": "Organizace nemá žádného poskytovatele AI, takže AI skenování tu není k dispozici"
+        }
+      }
+    },
+    "groupMode": {
+      "title": "AI skenování v této skupině",
+      "inherit": {
+        "label": "Použít nastavení organizace",
+        "hint": "Cokoli používá organizace: vlastní poskytovatele, poskytovatele serveru, nebo žádné AI skenování."
+      },
+      "custom": {
+        "label": "Použít vlastní poskytovatele skupiny",
+        "hint": "Poskytovatelé níže, zkoušení odshora dolů. V této skupině nahrazují nastavení organizace."
+      },
+      "off": {
+        "label": "Vypnuto",
+        "hint": "V této skupině žádné AI skenování. Formulář položky to uvede."
+      }
+    },
+    "groupsAllowed": {
+      "label": "Povolit skupinám vlastní poskytovatele AI",
+      "hint": "Správce skupiny pak může skupině nastavit vlastní poskytovatele nebo v ní AI skenování vypnout. Nastavení skupiny nahrazuje nastavení tohoto tenanta pro skeny v dané skupině. Správcem skupiny je každý uživatel, který ji založí."
+    },
     "kinds": {
       "anthropic": "Anthropic (Claude)",
       "openai": "OpenAI"
@@ -535,8 +575,8 @@
       "title": "Obnovení selhalo"
     },
     "save": "Uložit",
-    "saved": "Nastavení AI uloženo.",
     "saveError": "Nastavení AI se nepodařilo uložit.",
+    "saved": "Nastavení AI uloženo.",
     "saving": "Ukládání…",
     "source": {
       "none": {

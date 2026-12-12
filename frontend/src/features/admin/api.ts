@@ -773,6 +773,9 @@ export interface TenantAIVision {
   server: { kind: string; model: string } | null
   // False when the operator does not let tenants set their own providers.
   tenant_providers_allowed: boolean
+  // The tenant's groups may set their own providers, which then replace
+  // the tenant's for scans in the group.
+  groups_allowed: boolean
 }
 
 // One provider as the form sends it. An empty api_key keeps the stored key
@@ -817,12 +820,14 @@ export async function putAdminTenantAIVision(
   tenantId: string,
   revision: number,
   mode: TenantAIVisionMode,
-  providers: TenantAIProviderInput[]
+  providers: TenantAIProviderInput[],
+  groupsAllowed?: boolean
 ): Promise<TenantAIVision> {
   const body = await http.put<{ data?: TenantAIVision }>(aiVisionPath(tenantId), {
     revision,
     mode,
     providers,
+    ...(groupsAllowed === undefined ? {} : { groups_allowed: groupsAllowed }),
   })
   if (!body.data) throw new Error("Tenant AI settings response is missing its payload")
   return body.data

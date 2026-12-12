@@ -57,6 +57,9 @@ type groupsAPI struct {
 	// factorySet builds the group-scoped item type and custom field
 	// registries the Collection set writes through (#1607).
 	factorySet *registry.FactorySet
+	// aiVision backs the group's AI scan settings (#3169). Nil when the
+	// server turned tenant and group providers off.
+	aiVision *services.AIVisionSettingsService
 }
 
 func groupFromContext(ctx context.Context) *models.LocationGroup {
@@ -320,6 +323,7 @@ func Groups(params Params, groupService *services.GroupService, auditService ser
 		avatarService:      services.NewAvatarService(params.FactorySet, params.UploadLocation),
 		fileSigningService: services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration),
 		factorySet:         params.FactorySet,
+		aiVision:           params.AIVisionSettingsService,
 	}
 	return func(r chi.Router) {
 		r.Use(apiTokenAllowlist(groupsAPITokenRoutes()))
@@ -350,6 +354,10 @@ func Groups(params Params, groupService *services.GroupService, auditService ser
 				r.Use(requireGroupAdmin(groupService))
 				r.Patch("/", api.updateGroup)
 				r.Put("/hidden-sections", api.setHiddenSections)
+				r.Get("/ai-vision", api.getGroupAIVision)
+				r.Put("/ai-vision", api.putGroupAIVision)
+				r.Post("/ai-vision/test", api.testGroupAIVision)
+				r.Post("/ai-vision/models", api.listGroupAIModels)
 				r.Post("/collection-set", api.addCollectionSet)
 				r.Delete("/collection-set", api.removeCollectionSet)
 				r.Delete("/members/{memberUserID}", api.removeMember)

@@ -77,6 +77,21 @@ Hiding a section keeps its data. An item that already has a warranty date, a loa
 
 A link or a bookmark to a hidden page opens a notice that the section is hidden, with a link to the group settings.
 
+## Choose the group's AI scanning
+
+AI scanning reads photos and receipts in the item form and in batches added from files. By default a group uses its organization's setting. When the organization allows it, an administrator or owner can give the group its own:
+
+1. Open the group selector and choose **Group settings**, then open the **AI** section.
+2. Choose a mode:
+   - **Use the organization's setting** — whatever the organization uses.
+   - **Use this group's own providers** — add one or more providers (Anthropic or OpenAI), each with its API key, model, an optional endpoint and an optional effort. A scan tries them from top to bottom and moves on to the next one when a provider fails. **Test** sends a small image through a provider, and **Load models** lists the models its key may use.
+   - **Off** — no AI scanning in this group. The item form says so.
+3. Click **Save**.
+
+API keys are stored encrypted and never shown again; only their last four characters are. The section is visible to administrators and owners only.
+
+If the organization does not let groups choose, the section says so and the group uses the organization's setting. An administrator of the Inventario server allows it on the organization's **AI** tab in the back office. A group's own setting is kept when that permission is taken back, and applies again when it is given.
+
 ## Add the Collection set
 
 The **Collection set** fits a group that keeps a collection. Adding it creates these [item types](../item-types/):

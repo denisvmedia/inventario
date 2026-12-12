@@ -15,6 +15,7 @@ import {
   LayoutList,
   LogOut,
   ShieldAlert,
+  Sparkles,
   Trash2,
   Users,
 } from "lucide-react"
@@ -26,6 +27,7 @@ import { MigrateCurrencyDialog } from "@/components/groups/MigrateCurrencyDialog
 import { NotificationsCard } from "@/components/groups/NotificationsCard"
 import { PlanCard } from "@/components/groups/PlanCard"
 import { CollectionSetCard } from "@/components/groups/CollectionSetCard"
+import { GroupAISection } from "@/components/groups/GroupAISection"
 import { SectionsCard } from "@/components/groups/SectionsCard"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -73,16 +75,19 @@ import { cn } from "@/lib/utils"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { FieldError } from "@/components/FieldError"
 
-type SectionId = "info" | "sections" | "members" | "notifications" | "data" | "management"
+type SectionId = "info" | "sections" | "ai" | "members" | "notifications" | "data" | "management"
 
 interface SectionMeta {
   id: SectionId
   icon: typeof Info
+  // Shown to group admins only.
+  adminOnly?: boolean
 }
 
 const SECTIONS: SectionMeta[] = [
   { id: "info", icon: Info },
   { id: "sections", icon: LayoutList },
+  { id: "ai", icon: Sparkles, adminOnly: true },
   { id: "members", icon: Users },
   { id: "notifications", icon: Bell },
   { id: "data", icon: Database },
@@ -99,6 +104,9 @@ const SECTIONS: SectionMeta[] = [
 //   - Sections       the sections the group hides for all members, and
 //                    the Collection set of item types and fields
 //                    (#1607); admins change them, others read them
+//   - AI             the group's own AI scan providers, which replace the
+//                    organization's setting when it allows (#3169);
+//                    admins only
 //   - Members        members link + leave-group panel
 //   - Notifications  per-group notification preference toggles
 //                    (#1887: pulled out of the page header into its
@@ -191,7 +199,7 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
         />
 
         <div className="flex flex-col gap-6 md:flex-row">
-          <GroupSettingsNav active={active} onSelect={setActive} />
+          <GroupSettingsNav active={active} onSelect={setActive} isAdmin={isAdmin} />
           <div className="min-w-0 flex-1">
             {active === "info" ? (
               <InfoSection
@@ -208,6 +216,9 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
                     settings drops an open removal confirmation. */}
                 <CollectionSetCard key={groupId} group={group} isAdmin={isAdmin} />
               </div>
+            ) : null}
+            {active === "ai" && isAdmin ? (
+              <GroupAISection groupId={groupId} groupSlug={group.slug ?? null} />
             ) : null}
             {active === "members" ? (
               <MembersSection
@@ -243,16 +254,18 @@ function parseSectionId(raw: string | null): SectionId {
 function GroupSettingsNav({
   active,
   onSelect,
+  isAdmin,
 }: {
   active: SectionId
   onSelect: (id: SectionId) => void
+  isAdmin: boolean
 }) {
   const { t } = useTranslation()
 
   return (
     <aside className="md:w-48 md:shrink-0">
       <nav className="space-y-0.5" aria-label={t("groups:settings.title")}>
-        {SECTIONS.map(({ id, icon: Icon }) => (
+        {SECTIONS.filter((s) => isAdmin || !s.adminOnly).map(({ id, icon: Icon }) => (
           <button
             key={id}
             type="button"

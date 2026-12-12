@@ -1194,7 +1194,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "Replaces the tenant's AI photo scan providers. A scan tries them in the given order.\nIt moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.\nmode custom uses these providers and needs at least one; they replace the server's provider for this tenant.\nmode inherit uses the server's provider, and mode off turns AI scanning off for the tenant.\nWithout mode, an empty list means inherit and a non-empty one custom. The list is kept in every mode.\nmode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).\nAn entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.\nAn endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.\nRequires the platform_admin role.",
+                "description": "Replaces the tenant's AI photo scan providers. A scan tries them in the given order.\nIt moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.\nmode custom uses these providers and needs at least one; they replace the server's provider for this tenant.\nmode inherit uses the server's provider, and mode off turns AI scanning off for the tenant.\nWithout mode, an empty list means inherit and a non-empty one custom. The list is kept in every mode.\nmode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).\nAn entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.\nAn endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.\ngroups_allowed lets the tenant's groups set their own mode and providers, which then replace the tenant's for scans in the group; omit it to keep the stored choice.\nRequires the platform_admin role.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12480,6 +12480,234 @@ const docTemplate = `{
                 }
             }
         },
+        "/groups/{groupID}/ai-vision": {
+            "get": {
+                "description": "Returns the group's own AI photo scan mode and providers, and whether the organization lets groups set them (allowed).\nsource is what a scan in the group uses now; inherited_source is what the organization's setting gives the group.\nAPI keys are never returned: only whether one is set and its last four characters. The organization's own providers are not shown. Requires group admin role.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "summary": "Get a group's AI scan providers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "groupID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.GroupAIVisionResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - not a group admin, or the server turned tenant and group providers off",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Replaces the group's own AI photo scan mode and providers, which replace the organization's setting for scans in this group.\nmode inherit uses the organization's setting, custom uses these providers in order (at least one) and moves on to the next when one fails, and off turns AI scanning off in the group. The list is kept in every mode.\nAn entry without api_key keeps the stored key of the entry with the same id, kind and endpoint. Keys are stored encrypted and never returned.\nAn endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.\nRefused with 403 group.ai_providers_not_allowed while the organization does not let groups set their own providers. Requires group admin role.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "summary": "Set a group's AI scan providers",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "groupID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Mode and providers in order",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.GroupAIVisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.GroupAIVisionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request - invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - not a group admin, or groups may not set their own providers (group.ai_providers_not_allowed)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict - the settings were saved since the given revision (admin.tenant.ai_vision_conflict)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity - an invalid provider entry (admin.tenant.ai_provider_invalid)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{groupID}/ai-vision/models": {
+            "post": {
+                "description": "Asks the provider, as the form holds it, for the models its key may use. An entry without api_key uses the stored key of the entry with the same id, for the same kind and endpoint only. Requires group admin role.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "summary": "List the models of an AI scan provider of a group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "groupID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Provider",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionModelsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request - invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - not a group admin, or groups may not set their own providers",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/groups/{groupID}/ai-vision/test": {
+            "post": {
+                "description": "Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.\nAn entry without api_key uses the stored key of the entry with the same id, kind and endpoint. The test spends a few vendor tokens. Requires group admin role.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "summary": "Test an AI scan provider of a group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "groupID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Provider",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request - invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - not a group admin, or groups may not set their own providers",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Group not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
         "/groups/{groupID}/collection-set": {
             "get": {
                 "description": "Lists the item types and custom fields of the Collection set (#1607) and, for each, whether the group has it:\nmissing (adding the set creates it), added (the set created it) or own (a member's type or field of the same name, which the set uses and never deletes).\nEach one the group has carries its item counts and whether removing the set deletes it, or why it stays. Requires group membership.",
@@ -14241,6 +14469,10 @@ const docTemplate = `{
         "apiserver.AdminTenantAIVision": {
             "type": "object",
             "properties": {
+                "groups_allowed": {
+                    "description": "GroupsAllowed: the tenant's groups may set their own providers.",
+                    "type": "boolean"
+                },
                 "mode": {
                     "description": "Mode is inherit, custom or off.",
                     "type": "string"
@@ -14299,6 +14531,11 @@ const docTemplate = `{
         "apiserver.AdminTenantAIVisionRequest": {
             "type": "object",
             "properties": {
+                "groups_allowed": {
+                    "description": "GroupsAllowed lets the tenant's groups set their own mode and\nproviders, which replace the tenant's for the group. Omitted keeps the\nstored choice; off until set.",
+                    "type": "boolean",
+                    "x-nullable": true
+                },
                 "mode": {
                     "description": "Mode is inherit (the server's provider), custom (the providers below)\nor off (no AI scanning for this tenant). Empty: custom when providers\nare given, inherit otherwise.",
                     "type": "string"
@@ -14853,6 +15090,33 @@ const docTemplate = `{
             "properties": {
                 "email": {
                     "type": "string"
+                }
+            }
+        },
+        "apiserver.GroupAIVisionRequest": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "description": "Mode is inherit (the organization's setting), custom (the providers\nbelow) or off (no AI scanning in this group).",
+                    "type": "string"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apiserver.AdminTenantAIProviderRequest"
+                    }
+                },
+                "revision": {
+                    "description": "Revision is the revision the form was loaded with (GET .revision).",
+                    "type": "integer"
+                }
+            }
+        },
+        "apiserver.GroupAIVisionResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/services.GroupAIVisionView"
                 }
             }
         },
@@ -24516,6 +24780,37 @@ const docTemplate = `{
                 },
                 "files": {
                     "type": "integer"
+                }
+            }
+        },
+        "services.GroupAIVisionView": {
+            "type": "object",
+            "properties": {
+                "allowed": {
+                    "description": "Allowed: the organization lets its groups set their own providers.\nWhen false, the group's settings are kept but not used.",
+                    "type": "boolean"
+                },
+                "inherited_source": {
+                    "description": "InheritedSource is what the organization's setting gives the group in\ninherit mode: \"tenant\", \"server\", \"off\" or \"none\".",
+                    "type": "string"
+                },
+                "mode": {
+                    "description": "Mode is inherit (the organization's setting), custom or off.",
+                    "type": "string"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.TenantAIProviderView"
+                    }
+                },
+                "revision": {
+                    "description": "Revision is the stored revision; a save sends it back.",
+                    "type": "integer"
+                },
+                "source": {
+                    "description": "Source is what a scan in the group uses now: \"group\", \"group_off\",\n\"tenant\", \"server\", \"off\" or \"none\".",
+                    "type": "string"
                 }
             }
         },

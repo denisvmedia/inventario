@@ -5,4 +5,5 @@ export const groupKeys = {
   members: (groupId: string) => [...groupKeys.all, "members", groupId] as const,
   invites: (groupId: string) => [...groupKeys.all, "invites", groupId] as const,
   collectionSet: (groupId: string) => [...groupKeys.all, "collection-set", groupId] as const,
+  aiVision: (groupId: string) => [...groupKeys.all, "ai-vision", groupId] as const,
 }

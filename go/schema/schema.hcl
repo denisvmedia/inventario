@@ -3171,6 +3171,10 @@ table "location_groups" {
     type = JSONB
     default = sql("'[]'")
   }
+  column "settings" {
+    type = JSONB
+    default = sql("'{}'")
+  }
   column "created_at" {
     type = TIMESTAMP
     default = sql("CURRENT_TIMESTAMP")
