@@ -14,6 +14,30 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-12
+
+A summary of this release is in
+[the v0.4.2 release notes](.github/release-notes/v0.4.2.md).
+
+### Fixed
+
+- The AI photo scan works with the newest Claude models, such as
+  `claude-sonnet-5-5` and `claude-opus-5-5`, set in
+  `INVENTARIO_RUN_AI_VISION_ANTHROPIC_MODEL`. Inventario forced the model to
+  answer through its extraction tool, and these models refuse a forced tool,
+  so every scan failed as unavailable. The request now lets the model choose
+  the tool and asks it to use it; an answer without the tool call still fails
+  the scan. The default model stays `claude-sonnet-4-6`
+  ([#3170](https://github.com/denisvmedia/inventario/issues/3170)).
+
+### Security
+
+- The image is built with Go 1.27.5, and `golang.org/x/net` (0.64.0) and
+  `golang.org/x/crypto` (0.60.0) are updated. The Go 1.27.4 standard library
+  and `golang.org/x/net` 0.63.0 had flaws in `net/http` and its HTTP/2 code,
+  `mime/multipart` and `encoding/json` (GO-2026-7037, GO-2026-7038,
+  GO-2026-7039, GO-2026-7049, GO-2026-7051, GO-2026-7052).
+
 ## [0.4.1] - 2026-11-29
 
 A summary of this release, with what to check before upgrading from v0.4.0,
@@ -2210,7 +2234,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/denisvmedia/inventario/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/denisvmedia/inventario/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/denisvmedia/inventario/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/denisvmedia/inventario/compare/v0.2.2...v0.3.0

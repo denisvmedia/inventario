@@ -18,7 +18,7 @@ Both baselines preserve the same startup flow used by `docker-compose.yaml`:
 
 ## Image and tag assumptions
 
-- The `k8s/prod` manifests pin a released tag (`v0.4.1` today). The release
+- The `k8s/prod` manifests pin a released tag (`v0.4.2` today). The release
   pull request bumps every `image:` reference in `k8s/prod/deployment.yaml` and
   `k8s/prod/job-setup.yaml` to the new release, and the release workflow
   refuses a tag they do not name. Do not put `:latest` back — it floats, so
