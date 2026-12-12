@@ -46,7 +46,7 @@ HELM_VERSION="v4.3.2"
 VELERO_CHART_VERSION="12.2.5"     # appVersion 1.18.2
 VELERO_CLI_VERSION="v1.18.2"
 # renovate: datasource=helm depName=tailscale-operator registryUrl=https://pkgs.tailscale.com/helmcharts
-TS_OPERATOR_CHART_VERSION="1.104.7"
+TS_OPERATOR_CHART_VERSION="1.106.5"
 # renovate: datasource=helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
 ARGOCD_CHART_VERSION="10.18.2"     # appVersion v3.6.2
 # renovate: datasource=helm depName=reflector registryUrl=https://emberstack.github.io/helm-charts
