@@ -316,14 +316,16 @@ func (s *AIVisionSettingsService) EnabledFor(ctx context.Context, tenantID strin
 
 // Get returns the tenant's settings for the admin API.
 func (s *AIVisionSettingsService) Get(ctx context.Context, tenantID string) (*TenantAIVisionView, error) {
-	stored, err := s.load(ctx, tenantID)
+	// One read gives both the settings and, when they do not decode, the
+	// revision a repairing save must name.
+	tenant, err := s.tenants.Get(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := decodeTenantAIVision(tenant.Settings)
 	if errors.Is(err, ErrAIVisionSettingsUnreadable) {
 		// The admin sees no providers and no provider available, and a save
 		// over the stored revision replaces them.
-		tenant, getErr := s.tenants.Get(ctx, tenantID)
-		if getErr != nil {
-			return nil, getErr
-		}
 		view := s.view(ctx, tenantID, TenantAIVision{Mode: AIVisionModeCustom})
 		view.Revision = storedRevision(tenant.Settings)
 		return view, nil
@@ -495,7 +497,13 @@ func (s *AIVisionSettingsService) prepare(ctx context.Context, p TenantAIProvide
 		return TenantAIProvider{}, invalidProvider(0, "model_required", "the model is required (at most 100 characters)")
 	}
 	baseURL := strings.TrimSpace(p.BaseURL)
-	if baseURL != "" {
+	// An entry kept as it was stored (same id, kind and endpoint, no new
+	// key) is not checked again: it passed when it was saved, and build
+	// applies the current policy before it is used. So a mode change saves
+	// even when a kept entry no longer passes the policy.
+	stored, isStored := existing[strings.TrimSpace(p.ID)]
+	unchanged := isStored && stored.Kind == kind && stored.BaseURL == baseURL && strings.TrimSpace(p.APIKey) == ""
+	if baseURL != "" && !unchanged {
 		if err := s.checkEndpoint(ctx, baseURL); err != nil {
 			return TenantAIProvider{}, err
 		}

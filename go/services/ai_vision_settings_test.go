@@ -731,3 +731,28 @@ func TestAIVisionSettings_UnreadableSettingsKeepTheirRevision(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 }
+
+func TestAIVisionSettings_ModeChangeKeepsAnEntryThePolicyNoLongerAllows(t *testing.T) {
+	c := qt.New(t)
+	env := newAISettingsEnv(c)
+	allowing := env.service(nil, services.AIVisionSettingsConfig{AllowPrivateEndpoints: true})
+	view, err := allowing.Put(context.Background(), env.tenantID, 0, "", []services.TenantAIProviderInput{
+		{Kind: "openai", Model: "m", APIKey: "sk-openai-local", BaseURL: "http://93.184.216.34/v1"},
+	})
+	c.Assert(err, qt.IsNil)
+	kept := view.Providers[0]
+
+	strict := env.service(nil, services.AIVisionSettingsConfig{})
+	view, err = strict.Put(context.Background(), env.tenantID, view.Revision, services.AIVisionModeOff, []services.TenantAIProviderInput{
+		{ID: kept.ID, Kind: kept.Kind, Model: kept.Model, BaseURL: kept.BaseURL},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.Mode, qt.Equals, services.AIVisionModeOff)
+	c.Assert(view.Providers, qt.HasLen, 1)
+
+	// A changed endpoint is checked against the current policy.
+	_, err = strict.Put(context.Background(), env.tenantID, view.Revision, services.AIVisionModeOff, []services.TenantAIProviderInput{
+		{ID: kept.ID, Kind: kept.Kind, Model: kept.Model, BaseURL: "http://93.184.216.35/v1", APIKey: "sk-openai-other"},
+	})
+	c.Assert(err, qt.ErrorIs, services.ErrAIVisionInvalidProvider)
+}

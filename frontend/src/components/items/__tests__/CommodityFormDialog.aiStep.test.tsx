@@ -647,4 +647,32 @@ describe("<CommodityFormDialog /> AI scan step", () => {
     expect(await screen.findByTestId("commodity-form-ai-step")).toBeInTheDocument()
     expect(screen.queryByTestId("ai-scan-unavailable-notice")).not.toBeInTheDocument()
   })
+
+  it("keeps the scanner when files were added before the answer said AI is off", async () => {
+    clearAuth()
+    __resetHttpForTests()
+    setAccessToken("good-token")
+    let answer: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/intake/limits`), async () => {
+        await gate
+        return HttpResponse.json({
+          data: { type: "intake_limits", attributes: { enabled: false } },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderInGroup()
+    const input = await screen.findByTestId("commodity-form-ai-file-input")
+    await user.upload(input, makeImage())
+    answer()
+    await waitFor(() => expect(screen.getByTestId("commodity-form-ai-step")).toBeInTheDocument())
+    // Give the answer time to land; the scanner stays.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(screen.getByTestId("commodity-form-ai-step")).toBeInTheDocument()
+    expect(screen.queryByTestId("ai-scan-unavailable-notice")).not.toBeInTheDocument()
+  })
 })

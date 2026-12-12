@@ -67,7 +67,17 @@ interface Row {
 }
 
 // A model list and the provider input it was asked with.
-type ModelList = { identity: string; ids: string[]; loading?: boolean; error?: string }
+type ModelList = {
+  gen: number
+  identity: string
+  ids: string[]
+  loading?: boolean
+  error?: string
+}
+
+// modelGen numbers the model list requests; an answer whose number is no
+// longer the row's is dropped.
+let modelGen = 0
 
 // providerIdentity is what decides which models a provider offers.
 function providerIdentity(row: Row): string {
@@ -154,17 +164,30 @@ export function TenantAIVisionTab({ tenantId, canManage }: TenantAIVisionTabProp
       </div>
     )
   }
-  return <TenantAIVisionForm tenantId={tenantId} data={query.data} canManage={canManage} />
+  return (
+    <TenantAIVisionForm
+      tenantId={tenantId}
+      data={query.data}
+      canManage={canManage}
+      refetchFailed={query.isError}
+      onRetry={() => void query.refetch()}
+    />
+  )
 }
 
 function TenantAIVisionForm({
   tenantId,
   data,
   canManage,
+  refetchFailed,
+  onRetry,
 }: {
   tenantId: string
   data: TenantAIVision
   canManage: boolean
+  // A refetch failed; the form and its edits stay, and the admin is told.
+  refetchFailed: boolean
+  onRetry: () => void
 }) {
   const { t } = useTranslation("admin")
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(data.providers))
@@ -205,6 +228,14 @@ function TenantAIVisionForm({
 
   function update(key: string, patch: Partial<Row>) {
     setDirty(true)
+    // A changed row drops its model list; a list still on its way for the
+    // old input is dropped when it arrives (its generation is gone).
+    setModels((prev) => {
+      if (!(key in prev)) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch, rev: r.rev + 1 } : r)))
   }
 
@@ -260,7 +291,10 @@ function TenantAIVisionForm({
   const problems = rows.map(rowProblem)
   // Custom needs a usable provider; the other modes keep the rows as they
   // are and do not use them.
-  const rowsValid = mode !== "custom" || (rows.length > 0 && problems.every((p) => p === null))
+  // Every row is sent and checked in every mode, so a row with a problem
+  // blocks a mode change too; in custom mode at least one row is needed.
+  const allRowsValid = problems.every((p) => p === null)
+  const rowsValid = allRowsValid && (mode !== "custom" || rows.length > 0)
   const canSave = editable && dirty && rowsValid && !save.isPending
 
   function onSave() {
@@ -305,11 +339,13 @@ function TenantAIVisionForm({
   function onLoadModels(row: Row) {
     const { key } = row
     const identity = providerIdentity(row)
+    modelGen += 1
+    const gen = modelGen
     const settle = (ids: string[], error?: string) =>
       setModels((prev) =>
-        prev[key]?.identity === identity ? { ...prev, [key]: { identity, ids, error } } : prev
+        prev[key]?.gen === gen ? { ...prev, [key]: { gen, identity, ids, error } } : prev
       )
-    setModels((prev) => ({ ...prev, [key]: { identity, loading: true, ids: [] } }))
+    setModels((prev) => ({ ...prev, [key]: { gen, identity, loading: true, ids: [] } }))
     listModels
       .mutateAsync(inputOf(row))
       .then((r) =>
@@ -344,6 +380,19 @@ function TenantAIVisionForm({
   return (
     <div className="flex flex-col gap-4" data-testid="admin-tenant-ai-vision">
       <SourceSummary data={data} />
+
+      {refetchFailed ? (
+        <Alert variant="destructive" data-testid="ai-vision-refetch-failed">
+          <TriangleAlert className="size-4" />
+          <AlertTitle>{t("aiVision.refetchFailed.title")}</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            {t("aiVision.refetchFailed.detail")}
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              {t("aiVision.refetchFailed.retry")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {storedChanged ? (
         <Alert data-testid="ai-vision-stored-changed">
@@ -394,7 +443,15 @@ function TenantAIVisionForm({
           </div>
           {mode !== "custom" ? (
             editable && dirty ? (
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {!allRowsValid ? (
+                  <p
+                    className="mr-auto text-sm text-destructive"
+                    data-testid="ai-vision-hidden-row-problem"
+                  >
+                    {t("aiVision.errors.hiddenRows")}
+                  </p>
+                ) : null}
                 <Button type="button" variant="ghost" size="sm" onClick={reset} disabled={locked}>
                   {t("aiVision.discard")}
                 </Button>
@@ -421,9 +478,7 @@ function TenantAIVisionForm({
                   className="px-4 py-6 text-sm text-muted-foreground"
                   data-testid="ai-vision-no-providers"
                 >
-                  {data.server
-                    ? t("aiVision.providers.emptyWithServer")
-                    : t("aiVision.providers.emptyNoServer")}
+                  {t("aiVision.providers.emptyCustom")}
                 </p>
               ) : (
                 <ol className="flex flex-col divide-y divide-border">

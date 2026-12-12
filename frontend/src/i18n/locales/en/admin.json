@@ -3,6 +3,7 @@
     "discard": "Discard changes",
     "errors": {
       "badUrl": "The endpoint must be an http or https URL.",
+      "hiddenRows": "A provider entry has a problem. Choose \"Use this tenant's own providers\" to fix or remove it, then save.",
       "keyAgain": "Enter the API key again: the provider or the endpoint changed.",
       "keyRequired": "Enter an API key.",
       "modelRequired": "Enter a model.",
@@ -62,8 +63,7 @@
     },
     "providers": {
       "add": "Add provider",
-      "emptyNoServer": "No providers: AI scanning is off for this tenant.",
-      "emptyWithServer": "No providers of its own: the server's provider applies.",
+      "emptyCustom": "No providers yet: add one, or choose another mode.",
       "fallback": "Fallback",
       "first": "Tried first",
       "hint": "A scan tries them from top to bottom. When a provider cannot be reached, times out, refuses the key or the model, or answers with something unreadable, the scan moves on to the next one.",
@@ -72,6 +72,11 @@
       "position": "#{{n}}",
       "remove": "Remove",
       "title": "Providers"
+    },
+    "refetchFailed": {
+      "detail": "Could not load the latest saved settings. Your edits are kept.",
+      "retry": "Try again",
+      "title": "Refresh failed"
     },
     "save": "Save",
     "saved": "AI settings saved.",

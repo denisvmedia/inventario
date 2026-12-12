@@ -460,6 +460,7 @@ export function CommodityFormDialog({
   // answer comes back "off".
   const intakeLimits = useIntakeLimits(enableAiScan && !anonymous)
   const aiUnavailable = enableAiScan && !anonymous && intakeLimits.data?.enabled === false
+
   const aiStepAvailable = enableAiScan && !aiUnavailable
   const serverMode = mode === "create" && !anonymous && serverDrafts
   const resumeId = serverMode ? (resumeDraftId ?? null) : null
@@ -477,7 +478,9 @@ export function CommodityFormDialog({
   if (step === "ai" && intakeLimits.data?.enabled === true && !aiSeenAvailable) {
     setAiSeenAvailable(true)
   }
-  if (aiUnavailable && step === "ai" && !aiSeenAvailable) setStep("basics")
+  // The user added files before the answer came: the scanner stays too.
+  const [aiInUse, setAiInUse] = useState(false)
+  if (aiUnavailable && step === "ai" && !aiSeenAvailable && !aiInUse) setStep("basics")
   // Tracks which form steps the user has already landed on, so the
   // segmented stepper bar lets them click back-and-forth between
   // already-seen surfaces without forcing a strict forward walk.
@@ -753,6 +756,7 @@ export function CommodityFormDialog({
     } else {
       setStep(initialStep)
       setAiSeenAvailable(false)
+      setAiInUse(false)
     }
     setServerError(null)
     // A seller the scan of a batch read but the group lacks is offered on
@@ -2101,10 +2105,10 @@ export function CommodityFormDialog({
                 {t("commodities:drafts.loading")}
               </p>
             ) : null}
-            {!resumeLoading && step === "ai" && aiUnavailable && !aiSeenAvailable ? (
+            {!resumeLoading && step === "ai" && aiUnavailable && !aiSeenAvailable && !aiInUse ? (
               <AiUnavailableNotice onSkip={() => setStep("basics")} />
             ) : null}
-            {!resumeLoading && step === "ai" && (!aiUnavailable || aiSeenAvailable) ? (
+            {!resumeLoading && step === "ai" && (!aiUnavailable || aiSeenAvailable || aiInUse) ? (
               <AiScanStep
                 slug={activeSlug ?? ""}
                 defaultCurrency={defaultCurrency}
@@ -2113,6 +2117,7 @@ export function CommodityFormDialog({
                 onSkip={() => setStep("basics")}
                 anonymous={anonymous}
                 omitWarranty={!showWarranties}
+                onActivity={() => setAiInUse(true)}
               />
             ) : null}
             {!resumeLoading && step === "basics" && aiUnavailable && mode === "create" ? (

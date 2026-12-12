@@ -445,6 +445,7 @@
     "discard": "Zahodit změny",
     "errors": {
       "badUrl": "Endpoint musí být URL s http nebo https.",
+      "hiddenRows": "Některý záznam poskytovatele má problém. Zvolte „Použít vlastní poskytovatele tenanta“, opravte ho nebo odeberte a pak uložte.",
       "keyAgain": "Zadejte API klíč znovu: změnil se poskytovatel nebo endpoint.",
       "keyRequired": "Zadejte API klíč.",
       "modelRequired": "Zadejte model.",
@@ -506,8 +507,7 @@
     },
     "providers": {
       "add": "Přidat poskytovatele",
-      "emptyNoServer": "Žádní poskytovatelé: skenování pomocí AI je u tohoto tenanta vypnuté.",
-      "emptyWithServer": "Žádní vlastní poskytovatelé: platí poskytovatel serveru.",
+      "emptyCustom": "Zatím žádní poskytovatelé: přidejte některého, nebo zvolte jiný režim.",
       "fallback": "Záloha",
       "first": "Zkouší se první",
       "hint": "Sken je zkouší shora dolů. Když poskytovatel není dostupný, neodpoví včas, odmítne klíč nebo model nebo vrátí nečitelnou odpověď, sken přejde na dalšího.",
@@ -516,6 +516,11 @@
       "position": "#{{n}}",
       "remove": "Odebrat",
       "title": "Poskytovatelé"
+    },
+    "refetchFailed": {
+      "detail": "Nejnovější uložené nastavení se nepodařilo načíst. Vaše úpravy zůstávají.",
+      "retry": "Zkusit znovu",
+      "title": "Obnovení selhalo"
     },
     "save": "Uložit",
     "saved": "Nastavení AI uloženo.",

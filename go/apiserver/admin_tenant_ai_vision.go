@@ -41,9 +41,9 @@ type AdminTenantAIProviderRequest struct {
 	APIKey  string `json:"api_key"`
 }
 
-// AdminTenantAIVisionRequest replaces a tenant's AI scan providers. The
-// order is the order a scan tries them. An empty list removes them, so the
-// server's provider applies again.
+// AdminTenantAIVisionRequest replaces a tenant's AI scan settings: the mode
+// and the providers, in the order a scan tries them. The providers are kept
+// in every mode; only custom uses them.
 type AdminTenantAIVisionRequest struct {
 	// Revision is the revision the form was loaded with (GET .revision).
 	// A save over a newer revision is refused with 409
@@ -131,7 +131,7 @@ func (api *adminTenantsAPI) getTenantAIVision(w http.ResponseWriter, r *http.Req
 // @Summary Set a tenant's AI scan providers (admin)
 // @Description Replaces the tenant's AI photo scan providers. A scan tries them in the given order.
 // @Description It moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.
-// @Description The tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.
+// @Description mode custom uses these providers and needs at least one; they replace the server's provider for this tenant. mode inherit uses the server's provider, and mode off turns AI scanning off for the tenant. Without mode, an empty list means inherit and a non-empty one custom. The list is kept in every mode.
 // @Description mode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).
 // @Description An entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.
 // @Description An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
@@ -172,7 +172,6 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 			"model":       p.Model,
 			"base_url":    redactURL(p.BaseURL),
 			"key_changed": strings.TrimSpace(p.APIKey) != "",
-			"mode":        req.Mode,
 		})
 	}
 	ctx, cancel := detachedContext(r, adminTenantStatusTimeout)
@@ -182,7 +181,7 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 		action:   AuditActionAdminTenantAIVisionUpdate,
 		tenantID: tenant.ID,
 		err:      err,
-		extra:    map[string]any{"providers": summary},
+		extra:    map[string]any{"mode": req.Mode, "revision": req.Revision, "providers": summary},
 	})
 	if err != nil {
 		if errors.Is(err, services.ErrAIVisionConflict) {

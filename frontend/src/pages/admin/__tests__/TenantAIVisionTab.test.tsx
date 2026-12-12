@@ -397,4 +397,29 @@ describe("TenantAIVisionTab", () => {
     await waitFor(() => expect(sent).toEqual({ revision: 2, mode: "off", providers: [] }))
     expect(await screen.findByTestId("ai-vision-source-off")).toBeInTheDocument()
   })
+
+  it("does not save a mode change over a provider entry with a problem", async () => {
+    seed({
+      source: "tenant",
+      providers: [
+        {
+          id: "p1",
+          kind: "anthropic",
+          model: "claude-sonnet-5-5",
+          base_url: "",
+          api_key_set: true,
+          api_key_hint: "a1b2",
+        },
+      ],
+      server: serverProvider,
+      tenant_providers_allowed: true,
+    })
+    const user = userEvent.setup()
+    renderTab()
+    await screen.findByTestId("ai-vision-source-tenant")
+    await user.click(screen.getByTestId("ai-vision-add-provider"))
+    await user.click(screen.getByLabelText(/^Off/))
+    expect(screen.getByTestId("ai-vision-hidden-row-problem")).toBeInTheDocument()
+    expect(screen.getByTestId("ai-vision-save")).toBeDisabled()
+  })
 })
