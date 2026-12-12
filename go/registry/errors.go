@@ -206,6 +206,10 @@ var (
 	// and would undo the change made in between (#2981).
 	ErrRevisionConflict = errx.NewSentinel("the item changed since it was read")
 
+	// ErrSettingsConflict is returned by TenantRegistry.SetSettingsKey when
+	// the key's stored revision is not the one the caller expected.
+	ErrSettingsConflict = errx.NewSentinel("the tenant setting changed since it was read")
+
 	// ErrDraftPromoted is returned when a save, a discard, an attachment or
 	// a promotion with another promotion key reaches a draft that has
 	// already become an item (#2812).

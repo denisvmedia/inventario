@@ -532,7 +532,12 @@
         },
         "scanPhotos": "Scan files",
         "sellerComment": "Seller: {{name}}",
-        "title": "Fill with AI"
+        "title": "Fill with AI",
+        "unavailable": {
+          "detail": "No AI provider is set up for your organization, so items are filled in by hand. An administrator can set one up in the back office.",
+          "fillManually": "Fill manually",
+          "title": "AI scanning is not available"
+        }
       },
       "basics": {
         "title": "Basics"
@@ -634,6 +639,7 @@
     "showAll_other": "Show all {{count}}",
     "showFewer": "Show fewer",
     "source": {
+      "aiOff": "Waiting: AI scanning is not available for your organization right now",
       "canceled": "Not scanned: scanning was stopped.",
       "found_one": "{{count}} product found",
       "found_other": "{{count}} products found",

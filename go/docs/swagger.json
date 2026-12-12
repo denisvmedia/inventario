@@ -1146,6 +1146,252 @@
                 }
             }
         },
+        "/admin/tenants/{tenantID}/ai-vision": {
+            "get": {
+                "description": "Returns the tenant's own AI photo scan providers, in the order a scan tries them, and the server-wide provider. API keys are never returned: only whether one is set and its last four characters.\nsource is \"tenant\" when the tenant's providers apply, \"server\" when the server's provider applies, and \"none\" when AI scanning is off for the tenant.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Get a tenant's AI scan providers (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tenant ID",
+                        "name": "tenantID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - back-office authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Tenant not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Replaces the tenant's AI photo scan providers. A scan tries them in the given order.\nIt moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.\nmode custom uses these providers and needs at least one; they replace the server's provider for this tenant.\nmode inherit uses the server's provider, and mode off turns AI scanning off for the tenant.\nWithout mode, an empty list means inherit and a non-empty one custom. The list is kept in every mode.\nmode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).\nAn entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.\nAn endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.\nRequires the platform_admin role.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Set a tenant's AI scan providers (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tenant ID",
+                        "name": "tenantID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Providers in order",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request - invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - back-office authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - not a platform admin, or tenant providers are turned off (admin.tenant.ai_providers_disabled)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Tenant not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict - the settings were saved since the given revision (admin.tenant.ai_vision_conflict)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity - an invalid provider entry",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenantID}/ai-vision/models": {
+            "post": {
+                "description": "Asks the provider, as the form holds it, for the models its key may use, so the back office can offer them.\nAn entry without api_key uses the stored key of the entry with the same id, for the same kind and endpoint only. Requires the platform_admin role.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "List the models of an AI scan provider of a tenant (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tenant ID",
+                        "name": "tenantID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Provider",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionModelsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request - invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - back-office authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - not a platform admin, or tenant providers are turned off",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Tenant not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/tenants/{tenantID}/ai-vision/test": {
+            "post": {
+                "description": "Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.\nAn entry without api_key uses the stored key of the entry with the same id, kind and endpoint. The test spends a few vendor tokens.\nRequires the platform_admin role.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin"
+                ],
+                "summary": "Test an AI scan provider of a tenant (admin)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Tenant ID",
+                        "name": "tenantID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Provider",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionTestRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.AdminTenantAIVisionTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request - invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized - back-office authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - not a platform admin, or tenant providers are turned off",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "Tenant not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/tenants/{tenantID}/reactivate": {
             "post": {
                 "description": "Sets the tenant's status back to active. Sessions that the suspension ended stay ended: the users sign in again. Reactivating an active tenant returns 200 and changes nothing.\nA missing or blank reason is 422 `admin.tenant.reason_required`, one over 500 characters `admin.tenant.reason_too_long`.\nRequires the platform_admin role.",
@@ -13687,6 +13933,17 @@
         }
     },
     "definitions": {
+        "aivision.ModelInfo": {
+            "type": "object",
+            "properties": {
+                "display_name": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                }
+            }
+        },
         "apiserver.APITokenView": {
             "type": "object",
             "properties": {
@@ -13947,6 +14204,138 @@
                     "description": "Reason is the free-form justification for ending the sessions\n(max 500 chars).",
                     "type": "string",
                     "maxLength": 500
+                }
+            }
+        },
+        "apiserver.AdminTenantAIProviderRequest": {
+            "type": "object",
+            "properties": {
+                "api_key": {
+                    "type": "string"
+                },
+                "base_url": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVision": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "description": "Mode is inherit, custom or off.",
+                    "type": "string"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.TenantAIProviderView"
+                    }
+                },
+                "revision": {
+                    "description": "Revision is the stored revision; a save sends it back.",
+                    "type": "integer"
+                },
+                "server": {
+                    "description": "Server is the server-wide provider, nil when the server has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/services.ServerAIProviderView"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "source": {
+                    "description": "Source is the providers a scan of this tenant uses now: \"tenant\",\n\"server\" or \"none\" (AI scanning off).",
+                    "type": "string"
+                },
+                "tenant_providers_allowed": {
+                    "description": "TenantProvidersAllowed is false when the operator does not let\ntenants set their own providers (--ai-vision-disable-tenant-providers).",
+                    "type": "boolean"
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVisionModelsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/apiserver.AdminTenantAIVisionModelsResult"
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVisionModelsResult": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "models": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aivision.ModelInfo"
+                    }
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVisionRequest": {
+            "type": "object",
+            "properties": {
+                "mode": {
+                    "description": "Mode is inherit (the server's provider), custom (the providers below)\nor off (no AI scanning for this tenant). Empty: custom when providers\nare given, inherit otherwise.",
+                    "type": "string"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apiserver.AdminTenantAIProviderRequest"
+                    }
+                },
+                "revision": {
+                    "description": "Revision is the revision the form was loaded with (GET .revision).\nA save over a newer revision is refused with 409\nadmin.tenant.ai_vision_conflict.",
+                    "type": "integer"
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVisionResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/apiserver.AdminTenantAIVision"
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVisionTestRequest": {
+            "type": "object",
+            "properties": {
+                "provider": {
+                    "$ref": "#/definitions/apiserver.AdminTenantAIProviderRequest"
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVisionTestResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/apiserver.AdminTenantAIVisionTestResult"
+                }
+            }
+        },
+        "apiserver.AdminTenantAIVisionTestResult": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
                 }
             }
         },
@@ -24119,6 +24508,17 @@
                 }
             }
         },
+        "services.ServerAIProviderView": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                }
+            }
+        },
         "services.StorageUsage": {
             "type": "object",
             "properties": {
@@ -24130,6 +24530,29 @@
                 },
                 "used_bytes": {
                     "type": "integer"
+                }
+            }
+        },
+        "services.TenantAIProviderView": {
+            "type": "object",
+            "properties": {
+                "api_key_hint": {
+                    "type": "string"
+                },
+                "api_key_set": {
+                    "type": "boolean"
+                },
+                "base_url": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
                 }
             }
         }

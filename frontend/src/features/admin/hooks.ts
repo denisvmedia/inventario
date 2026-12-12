@@ -18,6 +18,10 @@ import {
   endImpersonation,
   getAdminGroup,
   getAdminTenant,
+  getAdminTenantAIVision,
+  putAdminTenantAIVision,
+  testAdminTenantAIProvider,
+  listAdminTenantAIModels,
   getAdminUser,
   getImpersonationState,
   listAdminGroupMembers,
@@ -41,6 +45,11 @@ import {
   type AdminGroupMember,
   type AdminGroupsResult,
   type AdminTenant,
+  type TenantAIProviderInput,
+  type TenantAIProviderTestResult,
+  type TenantAIModelsResult,
+  type TenantAIVision,
+  type TenantAIVisionMode,
   type AdminTenantCreateRequest,
   type AdminTenantsResult,
   type AdminTenantStatusRequest,
@@ -512,5 +521,46 @@ export function useBulkDiscardAdminFailedJobs() {
   return useMutation<AdminFailedJobsBulkResult, Error, AdminFailedJobsBulkParams>({
     mutationFn: (params) => bulkDiscardAdminFailedJobs(params),
     onSettled: () => qc.invalidateQueries({ queryKey: [...adminKeys.failedJobs(), "list"] }),
+  })
+}
+
+// A tenant's AI scan providers (#3169).
+export function useAdminTenantAIVision(tenantId: string, { enabled = true }: QueryOptions = {}) {
+  const isBackofficeAuthed = useIsBackofficeAuthed()
+  return useQuery<TenantAIVision>({
+    queryKey: adminKeys.tenantAIVision(tenantId),
+    queryFn: ({ signal }) => getAdminTenantAIVision(tenantId, signal),
+    enabled: enabled && isBackofficeAuthed && !!tenantId,
+  })
+}
+
+// Saves a tenant's AI scan providers and stores the answer in the cache.
+export function useSaveAdminTenantAIVision(tenantId: string) {
+  const qc = useQueryClient()
+  return useMutation<
+    TenantAIVision,
+    Error,
+    { revision: number; mode: TenantAIVisionMode; providers: TenantAIProviderInput[] }
+  >({
+    mutationFn: ({ revision, mode, providers }) =>
+      putAdminTenantAIVision(tenantId, revision, mode, providers),
+    onSuccess: (data) => qc.setQueryData(adminKeys.tenantAIVision(tenantId), data),
+    // A conflict means the stored settings moved on: read them again, so
+    // the form can offer them.
+    onError: () => qc.invalidateQueries({ queryKey: adminKeys.tenantAIVision(tenantId) }),
+  })
+}
+
+// Tests one provider as the form holds it.
+export function useTestAdminTenantAIProvider(tenantId: string) {
+  return useMutation<TenantAIProviderTestResult, Error, TenantAIProviderInput>({
+    mutationFn: (provider) => testAdminTenantAIProvider(tenantId, provider),
+  })
+}
+
+// Lists the models one provider offers, as the form holds it.
+export function useListAdminTenantAIModels(tenantId: string) {
+  return useMutation<TenantAIModelsResult, Error, TenantAIProviderInput>({
+    mutationFn: (provider) => listAdminTenantAIModels(tenantId, provider),
   })
 }

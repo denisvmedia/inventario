@@ -749,6 +749,22 @@ aivision:
   # Env: INVENTARIO_RUN_PUBLIC_AI_VISION_SCAN_ENABLED
   publicScanEnabled: false
 
+  # Let the back office give a tenant its own providers, keys and fallback
+  # order (#3169). A tenant's own providers replace the provider above for
+  # that tenant; a tenant without them uses the provider above; with
+  # neither, AI scanning is off for the tenant and the item form says so.
+  # The keys are stored encrypted with a key derived from the JWT secret, so
+  # set secrets.jwtSecret (a generated secret changes on every start and
+  # makes the stored keys unreadable).
+  # Env: INVENTARIO_RUN_AI_VISION_DISABLE_TENANT_PROVIDERS (set to the opposite)
+  tenantProviders: true
+
+  # Let a tenant's provider endpoint be a private, loopback or link-local
+  # address, such as a model in the same network. Off by default: the
+  # server would otherwise make requests into its own network for a tenant.
+  # Env: INVENTARIO_RUN_AI_VISION_ALLOW_PRIVATE_ENDPOINTS
+  allowPrivateEndpoints: false
+
 # ============================================================
 # Sign-in with Google, GitHub or an OpenID Connect provider (#1394, #2786).
 # A provider is on when its client id and client secret are in the Secret

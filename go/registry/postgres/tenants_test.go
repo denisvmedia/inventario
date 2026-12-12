@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -133,4 +134,50 @@ func TestTenantRegistry_LetsTenantsWithoutADomainThrough(t *testing.T) {
 	renamed.Name = "Globex Corporation"
 	_, err = registrySet.TenantRegistry.Update(ctx, renamed)
 	c.Assert(err, qt.IsNil)
+}
+
+// SetSettingsKey writes one settings key and leaves the others, and every
+// other column, as they are (#3169).
+func TestTenantRegistry_SetSettingsKey(t *testing.T) {
+	registrySet, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+	c := qt.New(t)
+	ctx := context.Background()
+
+	tenant := newRegistryTestTenant("Acme", "acme-settings")
+	tenant.Settings = models.TenantSettings{"theme": "dark"}
+	created, err := registrySet.TenantRegistry.Create(ctx, tenant)
+	c.Assert(err, qt.IsNil)
+
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":1,"providers":[{"id":"p1"}]}`), nil)
+	c.Assert(err, qt.IsNil)
+	stored, err := registrySet.TenantRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
+	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"revision": float64(1), "providers": []any{map[string]any{"id": "p1"}}})
+
+	// A write that expects another revision is refused and changes nothing.
+	stale := 0
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":1,"providers":[]}`), &stale)
+	c.Assert(err, qt.ErrorIs, registry.ErrSettingsConflict)
+	current := 1
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":2,"providers":[]}`), &current)
+	c.Assert(err, qt.IsNil)
+	stored, err = registrySet.TenantRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"revision": float64(2), "providers": []any{}})
+	c.Assert(stored.Status, qt.Equals, models.TenantStatusActive)
+	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
+	c.Assert(stored.Status, qt.Equals, models.TenantStatusActive)
+
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", nil, nil)
+	c.Assert(err, qt.IsNil)
+	stored, err = registrySet.TenantRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	_, has := stored.Settings["ai_vision"]
+	c.Assert(has, qt.IsFalse)
+	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
+
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, "00000000-0000-0000-0000-000000000000", "ai_vision", nil, nil)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }

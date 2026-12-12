@@ -27,11 +27,13 @@ type fakeRoundTripper struct {
 }
 
 func (f *fakeRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
-	body, _ := io.ReadAll(req.Body)
-	_ = req.Body.Close()
-	f.body = body
-	// Reattach a fresh body in case downstream code expects to read it.
-	req.Body = io.NopCloser(bytes.NewReader(body))
+	if req.Body != nil {
+		body, _ := io.ReadAll(req.Body)
+		_ = req.Body.Close()
+		f.body = body
+		// Reattach a fresh body in case downstream code expects to read it.
+		req.Body = io.NopCloser(bytes.NewReader(body))
+	}
 	f.last = req
 	return f.handler(req)
 }
@@ -349,4 +351,38 @@ func TestAnthropicProvider_ParsesFileSuggestions(t *testing.T) {
 	}})
 	c.Assert(result.Warnings, qt.HasLen, 1)
 	c.Check(result.Warnings[0].Field, qt.Equals, aivision.FieldNameFiles)
+}
+
+// TestAnthropicProvider_ListModels: the model list comes from GET
+// /v1/models with the key and the API version, sorted by id (#3169).
+func TestAnthropicProvider_ListModels(t *testing.T) {
+	c := qt.New(t)
+
+	client, rt := newFakeClient(func(_ *http.Request) (*http.Response, error) {
+		return mustResponse(200, `{"data":[{"id":"claude-sonnet-5-5","display_name":"Claude Sonnet 5.5"},{"id":"claude-haiku-5-5","display_name":"Claude Haiku 5.5"}]}`), nil
+	})
+	provider, err := anthropic.New(anthropic.Config{APIKey: "sk-test", HTTPClient: client, BaseURL: "https://llm.example.com"})
+	c.Assert(err, qt.IsNil)
+
+	models, err := provider.ListModels(context.Background())
+	c.Assert(err, qt.IsNil)
+	c.Assert(models, qt.DeepEquals, []aivision.ModelInfo{
+		{ID: "claude-haiku-5-5", DisplayName: "Claude Haiku 5.5"},
+		{ID: "claude-sonnet-5-5", DisplayName: "Claude Sonnet 5.5"},
+	})
+	c.Assert(rt.last.Method, qt.Equals, http.MethodGet)
+	c.Assert(rt.last.URL.String(), qt.Equals, "https://llm.example.com/v1/models?limit=1000")
+	c.Assert(rt.last.Header.Get("X-Api-Key"), qt.Equals, "sk-test")
+	c.Assert(rt.last.Header.Get("Anthropic-Version"), qt.Not(qt.Equals), "")
+}
+
+func TestAnthropicProvider_ListModels_RefusedKey(t *testing.T) {
+	c := qt.New(t)
+	client, _ := newFakeClient(func(_ *http.Request) (*http.Response, error) {
+		return mustResponse(401, `{"error":"unauthorized"}`), nil
+	})
+	provider, err := anthropic.New(anthropic.Config{APIKey: "sk-test", HTTPClient: client})
+	c.Assert(err, qt.IsNil)
+	_, err = provider.ListModels(context.Background())
+	c.Assert(err, qt.ErrorIs, aivision.ErrProviderAuth)
 }

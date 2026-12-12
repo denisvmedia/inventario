@@ -440,6 +440,16 @@ export default defineConfig({
       "admin:tenants.stats.*",
       "admin:tenants.status.*",
       "admin:tenantDetail.groups.status.*",
+      // admin:aiVision.errors.* / admin:aiVision.test.errors.* /
+      //   admin:aiVision.kinds.* — TenantAIVisionTab (#3169) resolves a row's
+      //   problem, the server's refusal reason (meta.reason of
+      //   admin.tenant.ai_provider_invalid), a provider test's error code and
+      //   each provider kind via template-literal or variable keys.
+      "admin:aiVision.errors.*",
+      "admin:aiVision.test.errors.*",
+      "admin:aiVision.kinds.*",
+      // admin:aiVision.mode.* — the mode chooser maps over inherit/custom/off.
+      "admin:aiVision.mode.*",
       // admin:userDetail.errors.* — AdminUserDetailPage resolves the inline
       //   block/unblock error banner via `t(\`userDetail.errors.${errorKey}\`)`
       //   where errorKey is a flat segment mapped from the BE's dotted 422

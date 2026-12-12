@@ -451,6 +451,7 @@ function SourceStatus({ source, found }: { source: IntakeSource; found: number }
         return <>{t("commodities:intake.source.rateLimited")}</>
       }
       if (source.waitReason === "retry") return <>{t("commodities:intake.source.retry")}</>
+      if (source.waitReason === "ai_off") return <>{t("commodities:intake.source.aiOff")}</>
       return <>{t("commodities:intake.source.queued")}</>
     case "scanning":
       return <>{t("commodities:intake.source.scanning")}</>
