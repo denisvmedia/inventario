@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
-	"strings"
 	"testing"
 	"time"
 
@@ -90,7 +89,7 @@ func TestAIVisionSettings_ServerProviderWhenTenantHasNone(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Assert(source, qt.Equals, services.AIVisionSourceServer)
 	c.Assert(providers, qt.HasLen, 1)
-	c.Assert(providers[0] == aivision.Provider(server), qt.IsTrue)
+	c.Assert(providers[0], qt.Equals, aivision.Provider(server))
 	c.Assert(svc.EnabledFor(context.Background(), env.tenantID), qt.IsTrue)
 
 	view, err := svc.Get(context.Background(), env.tenantID)
@@ -141,8 +140,8 @@ func TestAIVisionSettings_TenantProvidersReplaceTheServers(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	raw, err := json.Marshal(tenant.Settings)
 	c.Assert(err, qt.IsNil)
-	c.Check(strings.Contains(string(raw), "sk-openai-key-0001"), qt.IsFalse)
-	c.Check(strings.Contains(string(raw), "sk-ant-key-0002"), qt.IsFalse)
+	c.Check(string(raw), qt.Not(qt.Contains), "sk-openai-key-0001")
+	c.Check(string(raw), qt.Not(qt.Contains), "sk-ant-key-0002")
 	c.Check(tenant.Settings["theme"], qt.Equals, "dark")
 
 	// The scan uses the tenant's providers, in order, with the real keys.
@@ -250,7 +249,7 @@ func TestAIVisionSettings_RejectsInvalidEntries(t *testing.T) {
 			_, err := svc.Put(context.Background(), env.tenantID, []services.TenantAIProviderInput{tt.in})
 			c.Assert(err, qt.ErrorIs, services.ErrAIVisionInvalidProvider)
 			var pe *services.AIVisionProviderError
-			c.Assert(errors.As(err, &pe), qt.IsTrue)
+			c.Assert(err, qt.ErrorAs, &pe)
 			c.Assert(pe.Reason, qt.Equals, tt.reason)
 			c.Assert(pe.Index, qt.Equals, 1)
 		})

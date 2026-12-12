@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -71,7 +70,7 @@ func TestAdminTenantAIVision_PutStoresProvidersAndNeverReturnsTheKey(t *testing.
 		"providers": []map[string]any{{"kind": "anthropic", "model": "claude-sonnet-5-5", "api_key": key}},
 	})
 	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
-	c.Assert(strings.Contains(rr.Body.String(), key), qt.IsFalse)
+	c.Assert(rr.Body.String(), qt.Not(qt.Contains), key)
 	got := decodeAIVision(c, rr)
 	c.Assert(got.Source, qt.Equals, services.AIVisionSourceTenant)
 	c.Assert(got.Providers, qt.HasLen, 1)
@@ -80,20 +79,20 @@ func TestAdminTenantAIVision_PutStoresProvidersAndNeverReturnsTheKey(t *testing.
 
 	rr = env.call(c, http.MethodGet, tenantsPath("/"+env.acme.ID+"/ai-vision"), env.adminToken, nil)
 	c.Assert(rr.Code, qt.Equals, http.StatusOK)
-	c.Assert(strings.Contains(rr.Body.String(), key), qt.IsFalse)
-	c.Assert(strings.Contains(rr.Body.String(), "api_key_encrypted"), qt.IsFalse)
+	c.Assert(rr.Body.String(), qt.Not(qt.Contains), key)
+	c.Assert(rr.Body.String(), qt.Not(qt.Contains), "api_key_encrypted")
 
 	// The tenant detail does not carry the settings either.
 	rr = env.call(c, http.MethodGet, tenantsPath("/"+env.acme.ID), env.adminToken, nil)
 	c.Assert(rr.Code, qt.Equals, http.StatusOK)
-	c.Assert(strings.Contains(rr.Body.String(), "ai_vision"), qt.IsFalse)
+	c.Assert(rr.Body.String(), qt.Not(qt.Contains), "ai_vision")
 
 	rows := env.auditRows(c, apiserver.AuditActionAdminTenantAIVisionUpdate)
 	c.Assert(rows, qt.HasLen, 1)
 	c.Assert(rows[0].Success, qt.IsTrue)
 	raw, err := json.Marshal(rows[0])
 	c.Assert(err, qt.IsNil)
-	c.Assert(strings.Contains(string(raw), key), qt.IsFalse)
+	c.Assert(string(raw), qt.Not(qt.Contains), key)
 }
 
 func TestAdminTenantAIVision_InvalidEntryIs422(t *testing.T) {
