@@ -1,6 +1,14 @@
 {
   "aiVision": {
     "discard": "Discard changes",
+    "efforts": {
+      "high": "High",
+      "low": "Low",
+      "max": "Max",
+      "medium": "Medium",
+      "minimal": "Minimal",
+      "xhigh": "Extra high"
+    },
     "errors": {
       "badUrl": "The endpoint must be an http or https URL.",
       "hiddenRows": "A provider entry has a problem. Choose \"Use this tenant's own providers\" to fix or remove it, then save.",
@@ -9,6 +17,7 @@
       "modelRequired": "Enter a model.",
       "server": {
         "atProvider": "Provider #{{n}}: {{reason}}",
+        "bad_effort": "This effort level is not one this provider takes.",
         "bad_endpoint": "The endpoint must be an http or https URL.",
         "bad_mode": "Unknown mode.",
         "duplicate_id": "Two entries are the same provider.",
@@ -31,6 +40,9 @@
       "apiKeyStored": "Stored key ending in {{hint}}",
       "baseUrl": "Endpoint (optional)",
       "baseUrlPlaceholder": "Empty for the provider's public API",
+      "effort": "Effort",
+      "effortDefault": "Model default",
+      "effortHint": "Higher levels think longer and spend more tokens. A level the model does not support fails the scan.",
       "kind": "Provider",
       "model": "Model"
     },

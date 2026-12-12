@@ -236,6 +236,15 @@ tenant's **AI** tab in the back office.
   changes with 403 `admin.tenant.ai_providers_disabled`.
 - **Tenant kinds.** `anthropic` and `openai`; `mock` stays a server-only
   option for development.
+- **Effort.** Each tenant provider may set an effort (`aivision.EffortLevels`
+  lists the levels per kind; anything else is a 422 with reason
+  `bad_effort`). Empty sends nothing, so the model's default applies:
+  `high` with adaptive thinking on Claude Sonnet 5.5, `medium` on Claude
+  Opus 5.5 and Haiku 5.5. A level the model refuses fails that provider,
+  and the next one takes over. Measured on 2026-12-12 with a three-line
+  receipt: Sonnet 5.5 took about 6 s and 1,200 output tokens at every
+  level; Haiku 5.5 took about 7 s and 1,900 tokens at low and medium,
+  9 s and 2,400 tokens at high.
 
 ## Configuration reference
 
@@ -251,6 +260,7 @@ All settings read from the `run` config section, i.e. the env var name is the
 | `AI_VISION_OPENAI_API_KEY` | `""` | Required when provider=`openai` |
 | `AI_VISION_OPENAI_MODEL` | `gpt-4o` | |
 | `AI_VISION_OPENAI_BASE_URL` | `""` | Empty = public `api.openai.com` |
+| `AI_VISION_EFFORT` | `""` | How hard the server's provider works: Anthropic `output_config.effort` (`low`, `medium`, `high`, `xhigh`, `max`), OpenAI `reasoning_effort` (`minimal`, `low`, `medium`, `high`, reasoning models only). Empty = the model's default; an unknown level fails boot. A tenant provider has its own effort. |
 | `AI_VISION_TIMEOUT` | `60s` | Per-call upstream deadline. A PDF + multi-product invoice extraction can take 20–45s; the provider HTTP client cap sits above this (90s). |
 | `AI_VISION_MAX_PHOTOS` | `5` | Per scan request |
 | `AI_VISION_MAX_PHOTO_BYTES` | `10485760` | 10 MiB per photo |

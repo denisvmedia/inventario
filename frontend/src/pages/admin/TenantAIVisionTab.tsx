@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
+  TENANT_AI_EFFORT_LEVELS,
   TENANT_AI_PROVIDER_KINDS,
   type TenantAIProvider,
   type TenantAIProviderInput,
@@ -58,6 +59,7 @@ interface Row {
   kind: string
   model: string
   baseUrl: string
+  effort: string
   apiKey: string
   apiKeySet: boolean
   apiKeyHint: string
@@ -99,6 +101,7 @@ function rowsFrom(providers: TenantAIProvider[]): Row[] {
     kind: p.kind,
     model: p.model,
     baseUrl: p.base_url,
+    effort: p.effort ?? "",
     apiKey: "",
     apiKeySet: p.api_key_set,
     apiKeyHint: p.api_key_hint,
@@ -120,6 +123,7 @@ function inputOf(row: Row): TenantAIProviderInput {
     kind: row.kind,
     model: row.model.trim(),
     base_url: row.baseUrl.trim(),
+    effort: row.effort,
     api_key: row.apiKey.trim(),
   }
 }
@@ -269,6 +273,7 @@ function TenantAIVisionForm({
         kind: "anthropic",
         model: DEFAULT_MODEL.anthropic,
         baseUrl: "",
+        effort: "",
         apiKey: "",
         apiKeySet: false,
         apiKeyHint: "",
@@ -561,6 +566,9 @@ function TenantAIVisionForm({
                                     row.model === DEFAULT_MODEL[row.kind]
                                       ? (DEFAULT_MODEL[kind] ?? row.model)
                                       : row.model,
+                                  effort: TENANT_AI_EFFORT_LEVELS[kind]?.includes(row.effort)
+                                    ? row.effort
+                                    : "",
                                 })
                               }
                             >
@@ -646,6 +654,39 @@ function TenantAIVisionForm({
                               placeholder={t("aiVision.fields.baseUrlPlaceholder")}
                               onChange={(e) => update(row.key, { baseUrl: e.target.value })}
                             />
+                          </div>
+                          <div className="flex flex-col gap-1.5">
+                            <Label htmlFor={`${row.key}-effort`}>
+                              {t("aiVision.fields.effort")}
+                            </Label>
+                            <Select
+                              value={row.effort || "default"}
+                              disabled={locked}
+                              onValueChange={(v) =>
+                                update(row.key, { effort: v === "default" ? "" : v })
+                              }
+                            >
+                              <SelectTrigger
+                                id={`${row.key}-effort`}
+                                className="w-full"
+                                data-testid="ai-vision-effort"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="default">
+                                  {t("aiVision.fields.effortDefault")}
+                                </SelectItem>
+                                {(TENANT_AI_EFFORT_LEVELS[row.kind] ?? []).map((level) => (
+                                  <SelectItem key={level} value={level}>
+                                    {t(`aiVision.efforts.${level}`)}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                              {t("aiVision.fields.effortHint")}
+                            </p>
                           </div>
                         </div>
 

@@ -192,8 +192,15 @@ describe("TenantAIVisionTab", () => {
       revision: 0,
       mode: "custom",
       providers: [
-        { kind: "anthropic", model: "gpt-4o", base_url: "", api_key: "sk-openai-9999" },
-        { id: "p1", kind: "anthropic", model: "claude-sonnet-5-5", base_url: "", api_key: "" },
+        { kind: "anthropic", model: "gpt-4o", base_url: "", effort: "", api_key: "sk-openai-9999" },
+        {
+          id: "p1",
+          kind: "anthropic",
+          model: "claude-sonnet-5-5",
+          base_url: "",
+          effort: "",
+          api_key: "",
+        },
       ],
     })
     await waitFor(() => expect(screen.getAllByTestId("ai-vision-provider-row")).toHaveLength(2))
@@ -321,6 +328,7 @@ describe("TenantAIVisionTab", () => {
         kind: "anthropic",
         model: "claude-sonnet-5-5",
         base_url: "",
+        effort: "",
         api_key: "",
       },
     })

@@ -55,6 +55,9 @@ type Config struct {
 	BaseURL    string
 	HTTPClient *http.Client
 	MaxTokens  int
+	// Effort goes into reasoning_effort; empty leaves the model's default.
+	// Only reasoning models take it (#3169).
+	Effort string
 }
 
 // Provider is the OpenAI implementation of aivision.Provider.
@@ -64,6 +67,7 @@ type Provider struct {
 	baseURL    string
 	httpClient *http.Client
 	maxTokens  int
+	effort     string
 }
 
 // New constructs a Provider from cfg. Returns an error when APIKey is
@@ -97,6 +101,7 @@ func New(cfg Config) (*Provider, error) {
 		baseURL:    baseURL,
 		httpClient: httpClient,
 		maxTokens:  maxTokens,
+		effort:     cfg.Effort,
 	}, nil
 }
 
@@ -170,6 +175,8 @@ type openaiRequest struct {
 	MaxTokens      int              `json:"max_tokens"`
 	Messages       []messagePayload `json:"messages"`
 	ResponseFormat responseFormat   `json:"response_format"`
+	// ReasoningEffort is empty unless an effort is set.
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 }
 
 type messagePayload struct {
@@ -268,9 +275,10 @@ func (p *Provider) buildPayload(req aivision.ScanRequest) *openaiRequest {
 	userMessage := messagePayload{Role: "user", Content: content}
 
 	return &openaiRequest{
-		Model:     p.model,
-		MaxTokens: p.maxTokens,
-		Messages:  []messagePayload{systemMessage, userMessage},
+		ReasoningEffort: p.effort,
+		Model:           p.model,
+		MaxTokens:       p.maxTokens,
+		Messages:        []messagePayload{systemMessage, userMessage},
 		ResponseFormat: responseFormat{
 			Type: "json_schema",
 			JSONSchema: responseFormatSchema{
@@ -351,6 +359,7 @@ func init() {
 			BaseURL:    cfg.OpenAIBaseURL,
 			HTTPClient: cfg.HTTPClient,
 			MaxTokens:  cfg.MaxTokens,
+			Effort:     cfg.Effort,
 		})
 	})
 }

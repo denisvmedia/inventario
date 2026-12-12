@@ -443,6 +443,14 @@
   },
   "aiVision": {
     "discard": "Zahodit změny",
+    "efforts": {
+      "high": "Vysoké",
+      "low": "Nízké",
+      "max": "Maximální",
+      "medium": "Střední",
+      "minimal": "Minimální",
+      "xhigh": "Velmi vysoké"
+    },
     "errors": {
       "badUrl": "Endpoint musí být URL s http nebo https.",
       "hiddenRows": "Některý záznam poskytovatele má problém. Zvolte „Použít vlastní poskytovatele tenanta“, opravte ho nebo odeberte a pak uložte.",
@@ -451,6 +459,7 @@
       "modelRequired": "Zadejte model.",
       "server": {
         "atProvider": "Poskytovatel č. {{n}}: {{reason}}",
+        "bad_effort": "Tuto úroveň úsilí tento poskytovatel nepřijímá.",
         "bad_endpoint": "Endpoint musí být URL s http nebo https.",
         "bad_mode": "Neznámý režim.",
         "duplicate_id": "Dva záznamy jsou tentýž poskytovatel.",
@@ -473,6 +482,9 @@
       "apiKeyStored": "Uložený klíč končící na {{hint}}",
       "baseUrl": "Endpoint (volitelné)",
       "baseUrlPlaceholder": "Prázdné pro veřejné API poskytovatele",
+      "effort": "Úsilí (effort)",
+      "effortDefault": "Výchozí pro model",
+      "effortHint": "Vyšší úrovně přemýšlejí déle a spotřebují víc tokenů. Úroveň, kterou model nepodporuje, sken zmaří.",
       "kind": "Poskytovatel",
       "model": "Model"
     },

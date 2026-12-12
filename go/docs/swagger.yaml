@@ -199,6 +199,11 @@ definitions:
         type: string
       base_url:
         type: string
+      effort:
+        description: |-
+          Effort is empty for the model's default: Anthropic low, medium,
+          high, xhigh or max; OpenAI minimal, low, medium or high.
+        type: string
       id:
         type: string
       kind:
@@ -8123,6 +8128,8 @@ definitions:
       api_key_set:
         type: boolean
       base_url:
+        type: string
+      effort:
         type: string
       id:
         type: string

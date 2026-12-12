@@ -38,7 +38,10 @@ type AdminTenantAIProviderRequest struct {
 	Kind    string `json:"kind"`
 	Model   string `json:"model"`
 	BaseURL string `json:"base_url"`
-	APIKey  string `json:"api_key"`
+	// Effort is empty for the model's default: Anthropic low, medium,
+	// high, xhigh or max; OpenAI minimal, low, medium or high.
+	Effort string `json:"effort"`
+	APIKey string `json:"api_key"`
 }
 
 // AdminTenantAIVisionRequest replaces a tenant's AI scan settings: the mode
@@ -173,6 +176,7 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 			"kind":        p.Kind,
 			"model":       p.Model,
 			"base_url":    redactURL(p.BaseURL),
+			"effort":      p.Effort,
 			"key_changed": strings.TrimSpace(p.APIKey) != "",
 		})
 	}
@@ -378,6 +382,7 @@ func providerInput(p AdminTenantAIProviderRequest) services.TenantAIProviderInpu
 		Kind:    p.Kind,
 		Model:   p.Model,
 		BaseURL: p.BaseURL,
+		Effort:  p.Effort,
 		APIKey:  p.APIKey,
 	}
 }

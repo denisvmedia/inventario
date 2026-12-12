@@ -14223,6 +14223,10 @@ const docTemplate = `{
                 "base_url": {
                     "type": "string"
                 },
+                "effort": {
+                    "description": "Effort is empty for the model's default: Anthropic low, medium,\nhigh, xhigh or max; OpenAI minimal, low, medium or high.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -24550,6 +24554,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "base_url": {
+                    "type": "string"
+                },
+                "effort": {
                     "type": "string"
                 },
                 "id": {

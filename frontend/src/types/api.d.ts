@@ -16328,6 +16328,11 @@ export type components = {
         "apiserver.AdminTenantAIProviderRequest": {
             api_key?: string;
             base_url?: string;
+            /**
+             * @description Effort is empty for the model's default: Anthropic low, medium,
+             *     high, xhigh or max; OpenAI minimal, low, medium or high.
+             */
+            effort?: string;
             id?: string;
             kind?: string;
             model?: string;
@@ -21697,6 +21702,7 @@ export type components = {
             api_key_hint?: string;
             api_key_set?: boolean;
             base_url?: string;
+            effort?: string;
             id?: string;
             kind?: string;
             model?: string;
