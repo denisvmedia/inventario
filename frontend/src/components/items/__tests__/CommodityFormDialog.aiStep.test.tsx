@@ -17,6 +17,7 @@ import { renderWithProviders } from "@/test/render"
 import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-context"
 import { Route } from "react-router-dom"
 import { GroupProvider } from "@/features/group/GroupContext"
+import { intakeKeys } from "@/features/intake/keys"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetHttpForTests } from "@/lib/http"
 
@@ -665,14 +666,19 @@ describe("<CommodityFormDialog /> AI scan step", () => {
       })
     )
     const user = userEvent.setup()
-    renderInGroup()
+    const { queryClient } = renderInGroup()
     const input = await screen.findByTestId("commodity-form-ai-file-input")
     await user.upload(input, makeImage())
     answer()
-    await waitFor(() => expect(screen.getByTestId("commodity-form-ai-step")).toBeInTheDocument())
-    // Give the answer time to land; the scanner stays.
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // Wait until the answer "off" is in the cache, then check the scanner
+    // and the staged file are still there.
+    await waitFor(() =>
+      expect(queryClient.getQueryData<{ enabled: boolean }>(intakeKeys.limits(SLUG))?.enabled).toBe(
+        false
+      )
+    )
     expect(screen.getByTestId("commodity-form-ai-step")).toBeInTheDocument()
+    expect(screen.getAllByTestId("commodity-form-ai-thumb")).toHaveLength(1)
     expect(screen.queryByTestId("ai-scan-unavailable-notice")).not.toBeInTheDocument()
   })
 })

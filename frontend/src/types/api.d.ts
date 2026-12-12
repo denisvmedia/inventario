@@ -1506,7 +1506,9 @@ export type paths = {
          * Set a tenant's AI scan providers (admin)
          * @description Replaces the tenant's AI photo scan providers. A scan tries them in the given order.
          *     It moves on to the next one when a provider is unreachable, times out, refuses the key, the model or the request, or answers with something unreadable.
-         *     The tenant's providers replace the server's provider for this tenant. An empty list removes them, so the server's provider applies again; without one, AI scanning is off for the tenant.
+         *     mode custom uses these providers and needs at least one; they replace the server's provider for this tenant.
+         *     mode inherit uses the server's provider, and mode off turns AI scanning off for the tenant.
+         *     Without mode, an empty list means inherit and a non-empty one custom. The list is kept in every mode.
          *     mode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).
          *     An entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.
          *     An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.

@@ -228,14 +228,19 @@ function TenantAIVisionForm({
 
   function update(key: string, patch: Partial<Row>) {
     setDirty(true)
-    // A changed row drops its model list; a list still on its way for the
-    // old input is dropped when it arrives (its generation is gone).
-    setModels((prev) => {
-      if (!(key in prev)) return prev
-      const next = { ...prev }
-      delete next[key]
-      return next
-    })
+    const row = rows.find((r) => r.key === key)
+    // A change of what decides the models (id, kind, endpoint, key) drops
+    // the row's model list; a list still on its way is then dropped when it
+    // arrives (its generation is gone). A model edit keeps the list, so the
+    // admin can filter it.
+    if (row && providerIdentity({ ...row, ...patch }) !== providerIdentity(row)) {
+      setModels((prev) => {
+        if (!(key in prev)) return prev
+        const next = { ...prev }
+        delete next[key]
+        return next
+      })
+    }
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch, rev: r.rev + 1 } : r)))
   }
 
