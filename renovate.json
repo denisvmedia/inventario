@@ -151,6 +151,13 @@
       "automerge": false
     },
     {
+      "description": "Hold vite below 8.4. vite 8.4.2 (#3213) bundles the modules that the lazy pages share (the auth and group contexts, the HTTP client, i18n, the query hooks) into the entry chunk, which grew from about 163 kB to 309 kB gzipped and broke the 230 kB size limit of Frontend Bundle Size. 8.3.8 keeps them in shared chunks. Lift this once a vite release, or a chunking option, gets the entry back under the limit.",
+      "matchPackageNames": [
+        "vite"
+      ],
+      "allowedVersions": "<8.4.0"
+    },
+    {
       "description": "go-lint.yml reads the golangci-lint version from the vars action, so the action's `version:` input holds an expression. Renovate already skips it as `invalid-value`; disabling it says so on purpose, and records that the customManager above is what bumps the real pin, so nobody puts a literal back here to 'fix' the skip (#1818).",
       "matchManagers": [
         "github-actions"
