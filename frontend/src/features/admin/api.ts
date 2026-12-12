@@ -753,6 +753,8 @@ export interface TenantAIProvider {
 export type TenantAIVisionSource = "tenant" | "server" | "none"
 
 export interface TenantAIVision {
+  // The stored revision; a save sends back the one its form was loaded with.
+  revision: number
   source: TenantAIVisionSource
   providers: TenantAIProvider[]
   server: { kind: string; model: string } | null
@@ -796,11 +798,16 @@ export async function getAdminTenantAIVision(
 // endpoint that is not a public https URL); 403
 // `admin.tenant.ai_providers_disabled` when the operator turned tenant
 // providers off.
+// 409 `admin.tenant.ai_vision_conflict` when someone saved after `revision`.
 export async function putAdminTenantAIVision(
   tenantId: string,
+  revision: number,
   providers: TenantAIProviderInput[]
 ): Promise<TenantAIVision> {
-  const body = await http.put<{ data?: TenantAIVision }>(aiVisionPath(tenantId), { providers })
+  const body = await http.put<{ data?: TenantAIVision }>(aiVisionPath(tenantId), {
+    revision,
+    providers,
+  })
   if (!body.data) throw new Error("Tenant AI settings response is missing its payload")
   return body.data
 }

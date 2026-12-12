@@ -45,6 +45,10 @@ type AdminTenantAIProviderRequest struct {
 // order is the order a scan tries them. An empty list removes them, so the
 // server's provider applies again.
 type AdminTenantAIVisionRequest struct {
+	// Revision is the revision the form was loaded with (GET .revision).
+	// A save over a newer revision is refused with 409
+	// admin.tenant.ai_vision_conflict.
+	Revision  int                            `json:"revision"`
 	Providers []AdminTenantAIProviderRequest `json:"providers"`
 }
 
@@ -137,6 +141,7 @@ func (api *adminTenantsAPI) getTenantAIVision(w http.ResponseWriter, r *http.Req
 // @Failure 401 {object} jsonapi.Errors "Unauthorized - back-office authentication required"
 // @Failure 403 {object} jsonapi.Errors "Forbidden - not a platform admin, or tenant providers are turned off (admin.tenant.ai_providers_disabled)"
 // @Failure 404 {object} jsonapi.Errors "Tenant not found"
+// @Failure 409 {object} jsonapi.Errors "Conflict - the settings were saved since the given revision (admin.tenant.ai_vision_conflict)"
 // @Failure 422 {object} jsonapi.Errors "Unprocessable Entity - an invalid provider entry"
 // @Router /admin/tenants/{tenantID}/ai-vision [put]
 func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Request) {
@@ -166,7 +171,7 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 	}
 	ctx, cancel := detachedContext(r, adminTenantStatusTimeout)
 	defer cancel()
-	_, err := api.aiVision.Put(ctx, tenant.ID, in)
+	_, err := api.aiVision.Put(ctx, tenant.ID, req.Revision, in)
 	api.auditWrite(r, tenantWriteAudit{
 		action:   AuditActionAdminTenantAIVisionUpdate,
 		tenantID: tenant.ID,
@@ -174,6 +179,15 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 		extra:    map[string]any{"providers": summary},
 	})
 	if err != nil {
+		if errors.Is(err, services.ErrAIVisionConflict) {
+			_ = render.Render(w, r, jsonapi.NewErrors(jsonapi.Error{
+				Err:            err,
+				HTTPStatusCode: http.StatusConflict,
+				StatusText:     "Conflict",
+				Code:           AdminTenantAIVisionConflictCode,
+			}))
+			return
+		}
 		if errors.Is(err, services.ErrAIVisionInvalidProvider) || errors.Is(err, services.ErrAIVisionKeyUnavailable) {
 			_ = render.Render(w, r, jsonapi.NewErrors(aiProviderInvalidError(err)))
 			return
@@ -332,6 +346,10 @@ func (api *adminTenantsAPI) renderAIVision(w http.ResponseWriter, r *http.Reques
 // key_unavailable when the server has no key to encrypt with) and
 // meta.provider names the entry, counted from 1.
 const AdminTenantAIProviderInvalidCode = "admin.tenant.ai_provider_invalid"
+
+// AdminTenantAIVisionConflictCode is the code of a 409 for a save over
+// settings someone else saved after the form was loaded.
+const AdminTenantAIVisionConflictCode = "admin.tenant.ai_vision_conflict"
 
 func aiProviderInvalidError(err error) jsonapi.Error {
 	jsErr := NewUnprocessableEntityError(err)

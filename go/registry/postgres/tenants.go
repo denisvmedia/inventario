@@ -68,23 +68,27 @@ func (r *TenantRegistry) Get(ctx context.Context, id string) (*models.Tenant, er
 }
 
 // SetSettingsKey writes one key of tenants.settings with jsonb_set, or
-// removes it, so a concurrent change of another column or key is kept.
-func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage) error {
+// removes it, so a concurrent change of another column or key is kept. With
+// expectedRevision, the UPDATE matches only while the key's "revision" is
+// the expected one, so the check and the write are one statement.
+func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage, expectedRevision *int) error {
 	if tenantID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
 	}
-	var (
-		query string
-		args  []any
-	)
 	table := r.tableNames.Tenants()
-	if value == nil {
-		query = fmt.Sprintf(`UPDATE %s SET settings = COALESCE(settings, '{}'::jsonb) - $2::text, updated_at = CURRENT_TIMESTAMP WHERE id = $1`, table)
-		args = []any{tenantID, key}
-	} else {
-		query = fmt.Sprintf(`UPDATE %s SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), ARRAY[$2::text], $3::jsonb, true), updated_at = CURRENT_TIMESTAMP WHERE id = $1`, table)
-		args = []any{tenantID, key, string(value)}
+	args := []any{tenantID, key}
+	set := `COALESCE(settings, '{}'::jsonb) - $2::text`
+	if value != nil {
+		args = append(args, string(value))
+		set = fmt.Sprintf(`jsonb_set(COALESCE(settings, '{}'::jsonb), ARRAY[$2::text], $%d::jsonb, true)`, len(args))
 	}
+	where := `id = $1`
+	if expectedRevision != nil {
+		// A revision that is missing or not a number counts as 0.
+		args = append(args, *expectedRevision)
+		where += fmt.Sprintf(` AND COALESCE(CASE WHEN jsonb_typeof(settings->$2::text->'revision') = 'number' THEN (settings->$2::text->>'revision')::int END, 0) = $%d`, len(args))
+	}
+	query := fmt.Sprintf(`UPDATE %s SET settings = %s, updated_at = CURRENT_TIMESTAMP WHERE %s`, table, set, where)
 	res, err := r.dbx.ExecContext(ctx, query, args...)
 	if err != nil {
 		return errxtrace.Wrap("failed to update tenant settings", err)
@@ -93,10 +97,13 @@ func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key strin
 	if err != nil {
 		return errxtrace.Wrap("failed to update tenant settings", err)
 	}
-	if n == 0 {
-		return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "Tenant", "entity_id", tenantID))
+	if n > 0 {
+		return nil
 	}
-	return nil
+	if _, err := r.Get(ctx, tenantID); err != nil {
+		return err
+	}
+	return errxtrace.Classify(registry.ErrSettingsConflict, errx.Attrs("entity_type", "Tenant", "entity_id", tenantID, "key", key))
 }
 
 func (r *TenantRegistry) List(ctx context.Context) ([]*models.Tenant, error) {

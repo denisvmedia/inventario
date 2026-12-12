@@ -236,23 +236,30 @@ function TenantAIVisionForm({
   const canSave = editable && dirty && problems.every((p) => p === null) && !save.isPending
 
   function onSave() {
-    save.mutate(rows.map(inputOf), {
-      onSuccess: (saved) => {
-        setRows(rowsFrom(saved.providers))
-        setTests({})
-        setDirty(false)
-        setStoredChanged(false)
-        toast.success(t("aiVision.saved"))
-      },
-      onError: (err) => {
-        toast.error(saveErrorMessage(err))
-      },
-    })
+    save.mutate(
+      { revision: base.revision ?? 0, providers: rows.map(inputOf) },
+      {
+        onSuccess: (saved) => {
+          setRows(rowsFrom(saved.providers))
+          setTests({})
+          setDirty(false)
+          setStoredChanged(false)
+          toast.success(t("aiVision.saved"))
+        },
+        onError: (err) => {
+          toast.error(saveErrorMessage(err))
+        },
+      }
+    )
   }
 
   // A refused entry comes back as 422 admin.tenant.ai_provider_invalid with
   // the reason and the entry's position in meta.
   function saveErrorMessage(err: unknown): string {
+    if (getServerErrorCode(err) === "admin.tenant.ai_vision_conflict") {
+      setStoredChanged(true)
+      return t("aiVision.storedChanged.conflict")
+    }
     if (getServerErrorCode(err) === "admin.tenant.ai_provider_invalid") {
       const meta = getServerErrorMeta(err) ?? {}
       const reason = t(`aiVision.errors.server.${meta.reason ?? "unknown"}`, {
@@ -302,7 +309,7 @@ function TenantAIVisionForm({
           <AlertTitle>{t("aiVision.storedChanged.title")}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {t("aiVision.storedChanged.detail")}
-            <Button type="button" variant="outline" size="sm" onClick={reset}>
+            <Button type="button" variant="outline" size="sm" onClick={reset} disabled={locked}>
               {t("aiVision.storedChanged.load")}
             </Button>
           </AlertDescription>

@@ -1254,6 +1254,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
                     },
+                    "409": {
+                        "description": "Conflict - the settings were saved since the given revision (admin.tenant.ai_vision_conflict)",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
                     "422": {
                         "description": "Unprocessable Entity - an invalid provider entry",
                         "schema": {
@@ -14237,6 +14243,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/services.TenantAIProviderView"
                     }
                 },
+                "revision": {
+                    "description": "Revision is the stored revision; a save sends it back.",
+                    "type": "integer"
+                },
                 "server": {
                     "description": "Server is the server-wide provider, nil when the server has none.",
                     "allOf": [
@@ -14286,6 +14296,10 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/apiserver.AdminTenantAIProviderRequest"
                     }
+                },
+                "revision": {
+                    "description": "Revision is the revision the form was loaded with (GET .revision).\nA save over a newer revision is refused with 409\nadmin.tenant.ai_vision_conflict.",
+                    "type": "integer"
                 }
             }
         },

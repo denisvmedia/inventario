@@ -180,6 +180,7 @@ describe("TenantAIVisionTab", () => {
 
     await waitFor(() => expect(sent).not.toBeNull())
     expect(sent).toEqual({
+      revision: 0,
       providers: [
         { kind: "anthropic", model: "gpt-4o", base_url: "", api_key: "sk-openai-9999" },
         { id: "p1", kind: "anthropic", model: "claude-sonnet-5-5", base_url: "", api_key: "" },
@@ -317,5 +318,39 @@ describe("TenantAIVisionTab", () => {
       o.getAttribute("value")
     )
     expect(options).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"])
+  })
+
+  it("refuses to save over settings someone else saved", async () => {
+    seed({
+      revision: 3,
+      source: "server",
+      providers: [],
+      server: serverProvider,
+      tenant_providers_allowed: true,
+    })
+    let sentRevision: unknown = null
+    server.use(
+      http.put(api("/admin/tenants/t1/ai-vision"), async ({ request }) => {
+        sentRevision = ((await request.json()) as { revision: number }).revision
+        return HttpResponse.json(
+          { errors: [{ status: "Conflict", code: "admin.tenant.ai_vision_conflict" }] },
+          { status: 409 }
+        )
+      })
+    )
+    const user = userEvent.setup()
+    renderTab()
+    await screen.findByTestId("ai-vision-source-server")
+    await user.click(screen.getByTestId("ai-vision-add-provider"))
+    const row = screen.getByTestId("ai-vision-provider-row")
+    await user.type(within(row).getByLabelText("API key"), "sk-ant-new-key-1234")
+    await user.click(screen.getByTestId("ai-vision-save"))
+
+    expect(await screen.findByTestId("ai-vision-stored-changed")).toBeInTheDocument()
+    expect(sentRevision).toBe(3)
+    // The edit is kept.
+    expect(
+      within(screen.getByTestId("ai-vision-provider-row")).getByLabelText("API key")
+    ).toHaveValue("sk-ant-new-key-1234")
   })
 })

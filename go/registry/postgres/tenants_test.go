@@ -149,15 +149,23 @@ func TestTenantRegistry_SetSettingsKey(t *testing.T) {
 	created, err := registrySet.TenantRegistry.Create(ctx, tenant)
 	c.Assert(err, qt.IsNil)
 
-	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"providers":[{"id":"p1"}]}`))
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":1,"providers":[{"id":"p1"}]}`), nil)
 	c.Assert(err, qt.IsNil)
 	stored, err := registrySet.TenantRegistry.Get(ctx, created.ID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
-	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"providers": []any{map[string]any{"id": "p1"}}})
+	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"revision": float64(1), "providers": []any{map[string]any{"id": "p1"}}})
+
+	// A write that expects another revision is refused and changes nothing.
+	stale := 0
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":1,"providers":[]}`), &stale)
+	c.Assert(err, qt.ErrorIs, registry.ErrSettingsConflict)
+	current := 1
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":2,"providers":[]}`), &current)
+	c.Assert(err, qt.IsNil)
 	c.Assert(stored.Status, qt.Equals, models.TenantStatusActive)
 
-	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", nil)
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, created.ID, "ai_vision", nil, nil)
 	c.Assert(err, qt.IsNil)
 	stored, err = registrySet.TenantRegistry.Get(ctx, created.ID)
 	c.Assert(err, qt.IsNil)
@@ -165,6 +173,6 @@ func TestTenantRegistry_SetSettingsKey(t *testing.T) {
 	c.Assert(has, qt.IsFalse)
 	c.Assert(stored.Settings["theme"], qt.Equals, "dark")
 
-	err = registrySet.TenantRegistry.SetSettingsKey(ctx, "00000000-0000-0000-0000-000000000000", "ai_vision", nil)
+	err = registrySet.TenantRegistry.SetSettingsKey(ctx, "00000000-0000-0000-0000-000000000000", "ai_vision", nil, nil)
 	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }

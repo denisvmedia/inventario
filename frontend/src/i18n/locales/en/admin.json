@@ -77,6 +77,7 @@
       }
     },
     "storedChanged": {
+      "conflict": "Not saved: someone saved these settings after you opened them. Load the saved settings, then make your change again.",
       "detail": "Someone saved this tenant's AI settings after you started editing. Saving now replaces their changes.",
       "load": "Load the saved settings",
       "title": "The saved settings changed"

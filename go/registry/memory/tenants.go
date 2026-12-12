@@ -92,12 +92,15 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 }
 
 // SetSettingsKey writes one key of the tenant's settings, or removes it.
-func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage) error {
+func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage, expectedRevision *int) error {
 	r.settingsMu.Lock()
 	defer r.settingsMu.Unlock()
 	tenant, err := r.baseTenantRegistry.Get(ctx, tenantID)
 	if err != nil {
 		return err
+	}
+	if expectedRevision != nil && settingsRevision(tenant.Settings[key]) != *expectedRevision {
+		return registry.ErrSettingsConflict
 	}
 	settings := models.TenantSettings{}
 	maps.Copy(settings, tenant.Settings)
@@ -393,4 +396,20 @@ func (r *TenantRegistry) GetByDomain(ctx context.Context, domain string) (*model
 	}
 
 	return nil, registry.ErrNotFound
+}
+
+// settingsRevision reads the "revision" of a settings value, 0 when it has
+// none, as the postgres registry does.
+func settingsRevision(v any) int {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return 0
+	}
+	switch n := m["revision"].(type) {
+	case float64:
+		return int(n)
+	case int:
+		return n
+	}
+	return 0
 }

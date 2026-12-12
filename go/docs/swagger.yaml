@@ -212,6 +212,9 @@ definitions:
         items:
           $ref: '#/definitions/services.TenantAIProviderView'
         type: array
+      revision:
+        description: Revision is the stored revision; a save sends it back.
+        type: integer
       server:
         allOf:
         - $ref: '#/definitions/services.ServerAIProviderView'
@@ -248,6 +251,12 @@ definitions:
         items:
           $ref: '#/definitions/apiserver.AdminTenantAIProviderRequest'
         type: array
+      revision:
+        description: |-
+          Revision is the revision the form was loaded with (GET .revision).
+          A save over a newer revision is refused with 409
+          admin.tenant.ai_vision_conflict.
+        type: integer
     type: object
   apiserver.AdminTenantAIVisionResponse:
     properties:
@@ -9059,6 +9068,11 @@ paths:
             $ref: '#/definitions/jsonapi.Errors'
         "404":
           description: Tenant not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "409":
+          description: Conflict - the settings were saved since the given revision
+            (admin.tenant.ai_vision_conflict)
           schema:
             $ref: '#/definitions/jsonapi.Errors'
         "422":

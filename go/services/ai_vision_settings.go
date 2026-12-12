@@ -54,6 +54,13 @@ var (
 	// ErrAIVisionKeyUnavailable means the server has no key to encrypt or
 	// decrypt the stored API keys (no JWT secret).
 	ErrAIVisionKeyUnavailable = errx.NewSentinel("AI vision key encryption is not available")
+	// ErrAIVisionSettingsUnreadable means the stored settings do not decode.
+	// A scan then fails; neither the tenant's providers nor the server's are
+	// used. Saving new settings replaces them.
+	ErrAIVisionSettingsUnreadable = errx.NewSentinel("stored AI vision settings cannot be read")
+	// ErrAIVisionConflict means the settings were saved by someone else
+	// since the revision a save started from.
+	ErrAIVisionConflict = errx.NewSentinel("the AI vision settings changed since they were read")
 )
 
 // AIVisionProviderError says why an entry cannot be stored. Reason is a
@@ -87,6 +94,9 @@ func invalidProvider(index int, reason, detail string) error {
 // TenantAIVision is the stored shape of a tenant's AI scan settings: the
 // providers, in the order a scan tries them.
 type TenantAIVision struct {
+	// Revision counts the saves; a save names the revision it started from,
+	// so one admin's save never silently replaces another's.
+	Revision  int                `json:"revision"`
 	Providers []TenantAIProvider `json:"providers"`
 }
 
@@ -132,6 +142,8 @@ type ServerAIProviderView struct {
 
 // TenantAIVisionView is what the admin API returns for a tenant.
 type TenantAIVisionView struct {
+	// Revision is the stored revision; a save sends it back.
+	Revision int `json:"revision"`
 	// Source is the providers a scan of this tenant uses now: "tenant",
 	// "server" or "none" (AI scanning off).
 	Source    string                 `json:"source"`
@@ -268,6 +280,12 @@ func (s *AIVisionSettingsService) EnabledFor(ctx context.Context, tenantID strin
 // Get returns the tenant's settings for the admin API.
 func (s *AIVisionSettingsService) Get(ctx context.Context, tenantID string) (*TenantAIVisionView, error) {
 	stored, err := s.load(ctx, tenantID)
+	if errors.Is(err, ErrAIVisionSettingsUnreadable) {
+		// The admin sees no providers and AI off, and a save replaces them.
+		view := s.view(TenantAIVision{})
+		view.Source = AIVisionSourceNone
+		return view, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +296,11 @@ func (s *AIVisionSettingsService) Get(ctx context.Context, tenantID string) (*Te
 // order. An entry without a key keeps the stored key of the entry with the
 // same ID; a new entry needs a key. An empty list removes the tenant's
 // providers, so the server's provider applies again.
-func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, in []TenantAIProviderInput) (*TenantAIVisionView, error) {
+//
+// revision is the stored revision the admin's form started from (0 for a
+// tenant that never had settings). When the stored revision differs, the
+// save is refused with ErrAIVisionConflict.
+func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, revision int, in []TenantAIProviderInput) (*TenantAIVisionView, error) {
 	if len(in) > MaxTenantAIProviders {
 		return nil, invalidProvider(0, "too_many", fmt.Sprintf("at most %d providers", MaxTenantAIProviders))
 	}
@@ -286,13 +308,14 @@ func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, in [
 	if err != nil {
 		return nil, err
 	}
-	stored := decodeTenantAIVision(tenant.Settings)
+	// Unreadable stored settings are replaced; they keep no key to reuse.
+	stored, _ := decodeTenantAIVision(tenant.Settings)
 	existing := make(map[string]TenantAIProvider, len(stored.Providers))
 	for _, p := range stored.Providers {
 		existing[p.ID] = p
 	}
 
-	next := TenantAIVision{Providers: make([]TenantAIProvider, 0, len(in))}
+	next := TenantAIVision{Revision: revision + 1, Providers: make([]TenantAIProvider, 0, len(in))}
 	seen := map[string]bool{}
 	for i, p := range in {
 		entry, err := s.prepare(ctx, p, existing)
@@ -312,15 +335,17 @@ func (s *AIVisionSettingsService) Put(ctx context.Context, tenantID string, in [
 	// Only the ai_vision key is written, in one statement, so a status
 	// change or another setting saved at the same time is kept. Two admins
 	// saving AI providers at once: the later save wins.
-	var raw json.RawMessage
-	if len(next.Providers) > 0 {
-		blob, err := json.Marshal(next)
-		if err != nil {
-			return nil, errxtrace.Wrap("marshal AI vision settings", err)
-		}
-		raw = blob
+	// An empty list is stored too, with its revision: the tenant then uses
+	// the server's provider.
+	raw, err := json.Marshal(next)
+	if err != nil {
+		return nil, errxtrace.Wrap("marshal AI vision settings", err)
 	}
-	if err := s.tenants.SetSettingsKey(ctx, tenant.ID, AIVisionSettingsKey, raw); err != nil {
+	err = s.tenants.SetSettingsKey(ctx, tenant.ID, AIVisionSettingsKey, raw, &revision)
+	if errors.Is(err, registry.ErrSettingsConflict) {
+		return nil, errxtrace.Classify(ErrAIVisionConflict)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return s.view(next), nil
@@ -334,7 +359,7 @@ func (s *AIVisionSettingsService) Test(ctx context.Context, tenantID string, in 
 	if err != nil {
 		return err
 	}
-	stored := decodeTenantAIVision(tenant.Settings)
+	stored, _ := decodeTenantAIVision(tenant.Settings)
 	existing := make(map[string]TenantAIProvider, len(stored.Providers))
 	for _, p := range stored.Providers {
 		existing[p.ID] = p
@@ -368,7 +393,7 @@ func (s *AIVisionSettingsService) Models(ctx context.Context, tenantID string, i
 	if err != nil {
 		return nil, err
 	}
-	stored := decodeTenantAIVision(tenant.Settings)
+	stored, _ := decodeTenantAIVision(tenant.Settings)
 	existing := make(map[string]TenantAIProvider, len(stored.Providers))
 	for _, p := range stored.Providers {
 		existing[p.ID] = p
@@ -490,9 +515,12 @@ func (s *AIVisionSettingsService) httpClient() *http.Client {
 	transport.Proxy = nil
 	// Above the scan service's per-call deadline, as for the server's
 	// providers, so that deadline is the one that trips.
+	// The cap sits above the scan's own deadline, so that deadline is the
+	// one that trips, also when AI_VISION_TIMEOUT is raised.
+	clientTimeout := max(90*time.Second, s.cfg.Timeout+30*time.Second)
 	return &http.Client{
 		Transport: transport,
-		Timeout:   90 * time.Second,
+		Timeout:   clientTimeout,
 		// A redirect would replay the request, key and files included, to a
 		// URL the endpoint check never saw, possibly over plain http. The
 		// providers' APIs do not redirect, so a redirect is an error.
@@ -545,11 +573,11 @@ func (s *AIVisionSettingsService) load(ctx context.Context, tenantID string) (Te
 	if err != nil {
 		return TenantAIVision{}, err
 	}
-	return decodeTenantAIVision(tenant.Settings), nil
+	return decodeTenantAIVision(tenant.Settings)
 }
 
 func (s *AIVisionSettingsService) view(stored TenantAIVision) *TenantAIVisionView {
-	out := &TenantAIVisionView{Providers: make([]TenantAIProviderView, 0, len(stored.Providers))}
+	out := &TenantAIVisionView{Revision: stored.Revision, Providers: make([]TenantAIProviderView, 0, len(stored.Providers))}
 	for _, p := range stored.Providers {
 		out.Providers = append(out.Providers, TenantAIProviderView{
 			ID:         p.ID,
@@ -576,20 +604,20 @@ func (s *AIVisionSettingsService) view(stored TenantAIVision) *TenantAIVisionVie
 
 // decodeTenantAIVision reads the AI settings out of the tenant's settings.
 // Anything it cannot read counts as no providers.
-func decodeTenantAIVision(settings models.TenantSettings) TenantAIVision {
+func decodeTenantAIVision(settings models.TenantSettings) (TenantAIVision, error) {
 	raw, ok := settings[AIVisionSettingsKey]
 	if !ok || raw == nil {
-		return TenantAIVision{}
+		return TenantAIVision{}, nil
 	}
 	blob, err := json.Marshal(raw)
 	if err != nil {
-		return TenantAIVision{}
+		return TenantAIVision{}, errxtrace.Wrap("encode stored AI vision settings", err)
 	}
 	var out TenantAIVision
 	if err := json.Unmarshal(blob, &out); err != nil {
-		return TenantAIVision{}
+		return TenantAIVision{}, errxtrace.Classify(ErrAIVisionSettingsUnreadable)
 	}
-	return out
+	return out, nil
 }
 
 func isTenantAIProviderKind(kind string) bool {

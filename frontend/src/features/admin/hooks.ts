@@ -536,9 +536,16 @@ export function useAdminTenantAIVision(tenantId: string, { enabled = true }: Que
 // Saves a tenant's AI scan providers and stores the answer in the cache.
 export function useSaveAdminTenantAIVision(tenantId: string) {
   const qc = useQueryClient()
-  return useMutation<TenantAIVision, Error, TenantAIProviderInput[]>({
-    mutationFn: (providers) => putAdminTenantAIVision(tenantId, providers),
+  return useMutation<
+    TenantAIVision,
+    Error,
+    { revision: number; providers: TenantAIProviderInput[] }
+  >({
+    mutationFn: ({ revision, providers }) => putAdminTenantAIVision(tenantId, revision, providers),
     onSuccess: (data) => qc.setQueryData(adminKeys.tenantAIVision(tenantId), data),
+    // A conflict means the stored settings moved on: read them again, so
+    // the form can offer them.
+    onError: () => qc.invalidateQueries({ queryKey: adminKeys.tenantAIVision(tenantId) }),
   })
 }
 

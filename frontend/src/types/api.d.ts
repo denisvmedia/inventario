@@ -1573,6 +1573,15 @@ export type paths = {
                         "application/json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
+                /** @description Conflict - the settings were saved since the given revision (admin.tenant.ai_vision_conflict) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
                 /** @description Unprocessable Entity - an invalid provider entry */
                 422: {
                     headers: {
@@ -16322,6 +16331,8 @@ export type components = {
         };
         "apiserver.AdminTenantAIVision": {
             providers?: components["schemas"]["services.TenantAIProviderView"][];
+            /** @description Revision is the stored revision; a save sends it back. */
+            revision?: number;
             /** @description Server is the server-wide provider, nil when the server has none. */
             server?: components["schemas"]["services.ServerAIProviderView"] | null;
             /**
@@ -16344,6 +16355,12 @@ export type components = {
         };
         "apiserver.AdminTenantAIVisionRequest": {
             providers?: components["schemas"]["apiserver.AdminTenantAIProviderRequest"][];
+            /**
+             * @description Revision is the revision the form was loaded with (GET .revision).
+             *     A save over a newer revision is refused with 409
+             *     admin.tenant.ai_vision_conflict.
+             */
+            revision?: number;
         };
         "apiserver.AdminTenantAIVisionResponse": {
             data?: components["schemas"]["apiserver.AdminTenantAIVision"];

@@ -523,6 +523,7 @@
       }
     },
     "storedChanged": {
+      "conflict": "Neuloženo: někdo toto nastavení uložil po vašem otevření. Načtěte uložené nastavení a změnu proveďte znovu.",
       "detail": "Po zahájení vašich úprav někdo uložil nastavení AI tohoto tenanta. Uložením teď jeho změny nahradíte.",
       "load": "Načíst uložené nastavení",
       "title": "Uložené nastavení se změnilo"

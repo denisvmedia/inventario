@@ -177,9 +177,14 @@ tenant's **AI** tab in the back office.
 - **Storage.** `tenants.settings` (JSONB) under `ai_vision`:
   `{"providers": [{"id", "kind", "model", "base_url", "api_key_encrypted",
   "api_key_hint"}]}`. No migration: the column exists, and no API returns
-  it. A save writes only this key, with `TenantRegistry.SetSettingsKey`
-  (`jsonb_set` in PostgreSQL), so a concurrent status change or another
-  setting is kept; two admins saving AI providers at once: the later wins. The key is encrypted with `secrets.EncryptString` (AES-256-GCM) under
+  it. The value also holds a `revision`. A save names the revision its
+  form was loaded with and writes only this key, with
+  `TenantRegistry.SetSettingsKey` (`jsonb_set` in PostgreSQL, with the
+  revision compared in the same `UPDATE`), so a concurrent status change or
+  another setting is kept, and a save over someone else's newer save is
+  refused with 409 `admin.tenant.ai_vision_conflict`. Settings that do not
+  decode disable the scan for the tenant (no fallback to the server's
+  provider); the admin sees AI off and a save replaces them. The key is encrypted with `secrets.EncryptString` (AES-256-GCM) under
   a subkey derived from the JWT secret with the label
   `inventario/ai-vision-key-v1`, as MFA secrets are. `api_key_hint` is the
   last four characters, so the admin can tell keys apart. A provider whose
@@ -197,8 +202,8 @@ tenant's **AI** tab in the back office.
   - `GET /admin/tenants/{id}/ai-vision`: the providers without keys, the
     server's provider, `source` (`tenant`, `server` or `none`) and
     `tenant_providers_allowed`. Open to support agents.
-  - `PUT /admin/tenants/{id}/ai-vision` `{"providers": [...]}`: replaces the
-    list; an entry without `api_key` keeps the stored key of the entry with
+  - `PUT /admin/tenants/{id}/ai-vision` `{"revision": n, "providers":
+    [...]}`: replaces the list (409 on a stale revision); an entry without `api_key` keeps the stored key of the entry with
     the same `id`; an empty list hands the tenant back to the server's
     provider. Platform admins only; audit action
     `admin.tenant_ai_vision_update`, with kinds, models, endpoints and whether
