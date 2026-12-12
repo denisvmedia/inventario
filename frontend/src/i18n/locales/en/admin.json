@@ -42,7 +42,7 @@
       "baseUrlPlaceholder": "Empty for the provider's public API",
       "effort": "Effort",
       "effortDefault": "Model default",
-      "effortHint": "Higher levels think longer and spend more tokens. A level the model does not support fails the scan.",
+      "effortHint": "Higher levels think longer and spend more tokens. Support depends on the model (OpenAI takes an effort only on reasoning models). If the model refuses the level, that provider fails and the scan tries the next one.",
       "kind": "Provider",
       "model": "Model"
     },

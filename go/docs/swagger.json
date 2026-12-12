@@ -14217,7 +14217,7 @@
                     "type": "string"
                 },
                 "effort": {
-                    "description": "Effort is empty for the model's default: Anthropic low, medium,\nhigh, xhigh or max; OpenAI minimal, low, medium or high.",
+                    "description": "Effort is empty for the model's default: Anthropic low, medium,\nhigh, xhigh or max; OpenAI minimal, low, medium or high. Support\ndepends on the model: OpenAI takes an effort only on reasoning\nmodels (gpt-4o takes none), and a model that refuses the level\nfails that provider's attempt.",
                     "type": "string"
                 },
                 "id": {

@@ -39,7 +39,10 @@ type AdminTenantAIProviderRequest struct {
 	Model   string `json:"model"`
 	BaseURL string `json:"base_url"`
 	// Effort is empty for the model's default: Anthropic low, medium,
-	// high, xhigh or max; OpenAI minimal, low, medium or high.
+	// high, xhigh or max; OpenAI minimal, low, medium or high. Support
+	// depends on the model: OpenAI takes an effort only on reasoning
+	// models (gpt-4o takes none), and a model that refuses the level
+	// fails that provider's attempt.
 	Effort string `json:"effort"`
 	APIKey string `json:"api_key"`
 }

@@ -16330,7 +16330,10 @@ export type components = {
             base_url?: string;
             /**
              * @description Effort is empty for the model's default: Anthropic low, medium,
-             *     high, xhigh or max; OpenAI minimal, low, medium or high.
+             *     high, xhigh or max; OpenAI minimal, low, medium or high. Support
+             *     depends on the model: OpenAI takes an effort only on reasoning
+             *     models (gpt-4o takes none), and a model that refuses the level
+             *     fails that provider's attempt.
              */
             effort?: string;
             id?: string;

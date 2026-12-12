@@ -484,7 +484,7 @@
       "baseUrlPlaceholder": "Prázdné pro veřejné API poskytovatele",
       "effort": "Úsilí (effort)",
       "effortDefault": "Výchozí pro model",
-      "effortHint": "Vyšší úrovně přemýšlejí déle a spotřebují víc tokenů. Úroveň, kterou model nepodporuje, sken zmaří.",
+      "effortHint": "Vyšší úrovně přemýšlejí déle a spotřebují víc tokenů. Podpora závisí na modelu (OpenAI bere úroveň jen u modelů s uvažováním). Když model úroveň odmítne, tento poskytovatel selže a sken zkusí dalšího.",
       "kind": "Poskytovatel",
       "model": "Model"
     },
