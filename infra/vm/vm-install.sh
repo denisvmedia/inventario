@@ -37,7 +37,7 @@ fi
 K3S_VERSION="v1.35.10+k3s1"
 # k3s ships kubectl but no helm CLI. v4 is what CI's setup-helm installs.
 # renovate: datasource=github-releases depName=helm/helm
-HELM_VERSION="v4.3.2"
+HELM_VERSION="v4.3.3"
 # Velero (#1865): chart + matching CLI. The velero-plugin-for-aws image is
 # pinned in infra/vm/helm-values/velero.yaml alongside the rest of the static
 # config. Keep the CLI version aligned with the chart's appVersion so
