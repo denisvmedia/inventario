@@ -283,7 +283,7 @@ services:
   # stack stay lean and unaffected.
   # ---------------------------------------------------------------------------
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     profiles: ["monitoring"]
     restart: unless-stopped
     depends_on:
