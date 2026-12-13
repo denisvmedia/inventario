@@ -14,6 +14,20 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-13
+
+A summary of this release is in
+[the v0.5.1 release notes](.github/release-notes/v0.5.1.md).
+
+### Fixed
+
+- The **Model** field of the AI provider form shows the models that **Load
+  models** found, as a list under the field. Before, browsers with a password
+  manager took the form for a login and showed saved logins there instead. The
+  API key field no longer counts as a password field, so password managers
+  leave the form alone
+  ([#3241](https://github.com/denisvmedia/inventario/pull/3241)).
+
 ## [0.5.0] - 2026-12-13
 
 A summary of this release is in
@@ -2325,7 +2339,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/denisvmedia/inventario/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/denisvmedia/inventario/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/denisvmedia/inventario/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/denisvmedia/inventario/compare/v0.4.0...v0.4.1
