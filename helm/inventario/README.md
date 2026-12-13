@@ -542,6 +542,10 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 
   The CLI `--workers-only` / `--workers-exclude` flags still accept the old family names (`exports`, `imports`, `restores`, `thumbnails`, `token-cleanup`) for one release and log a deprecation warning; Helm values surface only the group keys.
 
+### Upgrading to chart 0.5.0 (release v0.5.0)
+
+No values need to change. v0.5.0 adds one migration, `location_groups.settings` (a new column with a default), which v0.4.2 keeps working against, so going back to v0.4.2 needs no restore. Three values are new: `aivision.tenantProviders` (default `true`) lets a platform admin give a tenant its own AI providers on the back office's AI tab, and its groups their own once the tenant allows it; `aivision.allowPrivateEndpoints` (default `false`) lets such a provider use a private or http endpoint; `aivision.effort` (default empty, the model's default) sets the effort of the server's provider. Tenant and group providers keep their API keys encrypted with a key derived from the JWT secret, so set `secrets.jwtSecret` (or `INVENTARIO_RUN_JWT_SECRET`) to a fixed value of at least 32 bytes before anyone saves one. A `helm upgrade` that changes only the secret does not restart the app's pods: restart them (`kubectl rollout restart`), and wait for the rollout before anyone saves a provider key. Change a fixed secret only when you must: the stored keys, every session and every back-office MFA enrollment depend on it.
+
 ### Upgrading to chart 0.4.2 (release v0.4.2)
 
 No values need to change, and v0.4.2 adds no migration; going back to v0.4.1 needs no restore. From v0.3.x, follow the steps for chart 0.4.0 below. `aivision.anthropicModel` may now name the newest Claude models, such as `claude-sonnet-5-5`; the default stays `claude-sonnet-4-6`. The demo Mailpit image is `axllent/mailpit:v1.35`.
