@@ -58,7 +58,10 @@ an MFAService instance even though the TOTP secret is not re-generated
 
 Examples:
   inventario backoffice mfa regenerate-backup-codes --email admin@example.com
-  INVENTARIO_BACKOFFICE_MFA_JWT_SECRET=... inventario backoffice mfa regenerate-backup-codes --email a@example.com`,
+  INVENTARIO_BACKOFFICE_MFA_JWT_SECRET=... inventario backoffice mfa regenerate-backup-codes --email a@example.com
+
+Without --jwt-secret, the secret comes from INVENTARIO_BACKOFFICE_MFA_JWT_SECRET,
+then from INVENTARIO_RUN_JWT_SECRET, the server's.`,
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return c.run(&c.config, dbConfig)

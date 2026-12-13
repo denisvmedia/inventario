@@ -77,6 +77,8 @@ Use "inventario [command] --help" for detailed information about each command.`,
 	rootCmd.AddCommand(backup.New())
 	rootCmd.AddCommand(backoffice.New(&dbConfig))
 	rootCmd.AddCommand(version.New())
+	// Defaults come from the environment; --help must not print secrets.
+	shared.RedactSecretDefaults(rootCmd)
 	err := rootCmd.Execute()
 	if err != nil {
 		// Most failures exit 1. A command that wants a wrapper script to be
