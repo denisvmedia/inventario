@@ -317,7 +317,7 @@ describe("TenantAIVisionTab", () => {
       })
     )
     const user = userEvent.setup()
-    const { container } = renderTab()
+    renderTab()
     await screen.findByTestId("ai-vision-source-tenant")
     await user.click(screen.getByTestId("ai-vision-load-models"))
     expect(await screen.findByTestId("ai-vision-models-loaded")).toHaveTextContent(
@@ -333,10 +333,49 @@ describe("TenantAIVisionTab", () => {
         api_key: "",
       },
     })
-    const options = Array.from(container.querySelectorAll("datalist option")).map((o) =>
-      o.getAttribute("value")
-    )
-    expect(options).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"])
+    // The field holds a listed model, so the whole list is offered.
+    const field = screen.getByLabelText("Model")
+    await user.click(field)
+    const list = await screen.findByTestId("ai-vision-model-suggestions")
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((o) => o.textContent)
+    ).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"])
+    // Typing narrows the list, and the arrow keys and Enter pick a model.
+    await user.clear(field)
+    await user.type(field, "haiku")
+    expect(
+      within(screen.getByTestId("ai-vision-model-suggestions"))
+        .getAllByRole("option")
+        .map((o) => o.textContent)
+    ).toEqual(["claude-haiku-5-5"])
+    await user.keyboard("{ArrowDown}{Enter}")
+    expect(field).toHaveValue("claude-haiku-5-5")
+  })
+
+  it("keeps password managers away from the provider form", async () => {
+    seed({
+      source: "tenant",
+      providers: [
+        {
+          id: "p1",
+          kind: "anthropic",
+          model: "claude-sonnet-5-5",
+          base_url: "",
+          api_key_set: true,
+          api_key_hint: "a1b2",
+        },
+      ],
+      server: null,
+      tenant_providers_allowed: true,
+    })
+    const { container } = renderTab()
+    await screen.findByTestId("ai-vision-source-tenant")
+    expect(container.querySelector('input[type="password"]')).toBeNull()
+    expect(container.querySelector("datalist")).toBeNull()
+    expect(screen.getByLabelText("API key")).toHaveAttribute("autocomplete", "off")
+    expect(screen.getByLabelText("Model")).toHaveAttribute("autocomplete", "off")
   })
 
   it("refuses to save over settings someone else saved", async () => {
