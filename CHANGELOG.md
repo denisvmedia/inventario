@@ -14,6 +14,23 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+A summary of this release is in
+[the v0.6.0 release notes](.github/release-notes/v0.6.0.md).
+
+### Added
+
+- An item can move to another group of yours, from the item's page or for
+  several items from the Items list (**Edit → Move to another group…**). Its
+  photos, files, history, loans, services, maintenance and reminders go with
+  it. Its tags, seller, type and custom fields are matched by name in the new
+  group, or created there. The asset ID stays when it is free there. When the
+  groups use different currencies, the dialog asks for the item's values in
+  the new currency. A lent-out item, or one in the Trash, can't move until it
+  is returned or restored
+  ([#3243](https://github.com/denisvmedia/inventario/pull/3243)).
+
 ## [0.5.1] - 2026-12-13
 
 A summary of this release is in
@@ -2339,7 +2356,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/denisvmedia/inventario/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/denisvmedia/inventario/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/denisvmedia/inventario/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/denisvmedia/inventario/compare/v0.4.1...v0.4.2
