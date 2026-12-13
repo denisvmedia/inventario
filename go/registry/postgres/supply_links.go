@@ -115,7 +115,7 @@ func (r *SupplyLinkRegistry) Create(ctx context.Context, link models.SupplyLink)
 	now := time.Now()
 	link.CreatedAt = now
 	link.UpdatedAt = now
-	created, err := r.newSQLRegistry().Create(ctx, link, nil)
+	created, err := r.newSQLRegistry().Create(ctx, link, lockParentCommodity(r.tableNames.Commodities(), link.CommodityID))
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create supply link", err)
 	}

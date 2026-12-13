@@ -251,3 +251,70 @@ func TestCommodityGroupMover_Postgres_AssetNumberAndPrices(t *testing.T) {
 	c.Check(result.Commodity.ConvertedOriginalPrice, qt.IsNil)
 	c.Check(result.Commodity.OriginalPrice.String(), qt.Equals, "100")
 }
+
+// The target group is read under the move's locks: a group being deleted is
+// refused, and so is a currency other than the one the caller expected.
+func TestCommodityGroupMover_Postgres_TargetState(t *testing.T) {
+	fx := newTagPGFixture(t)
+
+	t.Run("currency changed", func(t *testing.T) {
+		c := qt.New(t)
+		item := groupMoveItem(c, fx, "Currency", nil)
+		req := groupMoveRequest(fx, item.ID)
+		req.ExpectedTargetCurrency = "EUR"
+		_, err := fx.factorySet.CommodityGroupMover.MoveCommodityToGroup(t.Context(), req)
+		c.Check(err, qt.ErrorIs, registry.ErrTargetCurrencyChanged)
+		req.ExpectedTargetCurrency = "USD"
+		_, err = fx.factorySet.CommodityGroupMover.MoveCommodityToGroup(t.Context(), req)
+		c.Check(err, qt.IsNil)
+	})
+
+	t.Run("group being deleted", func(t *testing.T) {
+		c := qt.New(t)
+		item := groupMoveItem(c, fx, "Deleting", nil)
+		_, err := fx.dbx.ExecContext(t.Context(), `UPDATE location_groups SET status = 'pending_deletion' WHERE id = $1`, fx.groupBID)
+		c.Assert(err, qt.IsNil)
+		defer func() {
+			_, err := fx.dbx.ExecContext(context.Background(), `UPDATE location_groups SET status = 'active' WHERE id = $1`, fx.groupBID)
+			c.Assert(err, qt.IsNil)
+		}()
+		_, err = fx.factorySet.CommodityGroupMover.MoveCommodityToGroup(t.Context(), groupMoveRequest(fx, item.ID))
+		c.Check(err, qt.ErrorIs, registry.ErrTargetGroupNotActive)
+		_, err = fx.groupASet.CommodityRegistry.Get(fx.ctxA, item.ID)
+		c.Check(err, qt.IsNil)
+	})
+}
+
+// A shared file in Trash stays in Trash as the moved item's copy, and rows
+// written for the item from its old group after the move are refused.
+func TestCommodityGroupMover_Postgres_TrashedCopyAndLateWrites(t *testing.T) {
+	c := qt.New(t)
+	fx := newTagPGFixture(t)
+	other := groupMoveItem(c, fx, "Stays", nil)
+	item := groupMoveItem(c, fx, "Moves", nil)
+	shared := groupMoveFile(c, fx, "shared.jpg",
+		models.FileLink{EntityType: models.FileLinkCommodity, EntityID: item.ID, Meta: "documents"},
+		models.FileLink{EntityType: models.FileLinkCommodity, EntityID: other.ID, Meta: "documents"})
+	c.Assert(fx.groupASet.FileRegistry.Trash(fx.ctxA, shared.ID, fx.user.ID, "", time.Now()), qt.IsNil)
+	loose := groupMoveFile(c, fx, "loose.jpg")
+
+	result, err := fx.factorySet.CommodityGroupMover.MoveCommodityToGroup(t.Context(), groupMoveRequest(fx, item.ID))
+	c.Assert(err, qt.IsNil)
+	c.Assert(result.CopiedFileIDs, qt.HasLen, 1)
+	_, err = fx.groupBSet.FileRegistry.Get(fx.ctxB, result.CopiedFileIDs[0])
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
+	trashed, err := fx.groupBSet.FileRegistry.GetTrashed(fx.ctxB, result.CopiedFileIDs[0])
+	c.Assert(err, qt.IsNil)
+	c.Check(trashed.OriginalPath, qt.Equals, shared.OriginalPath)
+
+	// From the old group, the item is gone: a loan or an attachment for it
+	// is refused instead of landing in the group it left.
+	_, err = fx.groupASet.CommodityLoanRegistry.Create(fx.ctxA, models.CommodityLoan{
+		CommodityID: item.ID, BorrowerName: "Late", LentAt: models.Date("2024-03-01"),
+	})
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
+	_, _, err = fx.groupASet.FileRegistry.AddLink(fx.ctxA, models.FileLink{
+		FileID: loose.ID, EntityType: models.FileLinkCommodity, EntityID: item.ID, Meta: "images",
+	})
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
+}

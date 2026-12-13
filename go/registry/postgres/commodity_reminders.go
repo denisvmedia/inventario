@@ -110,7 +110,7 @@ func (r *CommodityReminderRegistry) Create(ctx context.Context, reminder models.
 	now := time.Now()
 	reminder.CreatedAt = now
 	reminder.UpdatedAt = now
-	created, err := r.newSQLRegistry().Create(ctx, reminder, nil)
+	created, err := r.newSQLRegistry().Create(ctx, reminder, lockParentCommodity(r.tableNames.Commodities(), reminder.CommodityID))
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create commodity reminder", err)
 	}

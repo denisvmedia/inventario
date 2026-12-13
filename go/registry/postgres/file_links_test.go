@@ -96,10 +96,12 @@ func TestFileRegistry_Postgres_Links(t *testing.T) {
 		c.Assert(file.Links[0].GroupID, qt.Equals, fx.groupID)
 		c.Assert(file.Links[0].TenantID, qt.Equals, fx.user.TenantID)
 
-		link, created, err := reg.AddLink(fx.ctx, models.FileLink{FileID: file.ID, EntityType: models.FileLinkCommodity, EntityID: "soundbar", Meta: "documents"})
+		// Attaching to an item locks it, so the item must exist.
+		soundbar := createTestCommodity(c, fx.set, createTestArea(c, fx.set, createTestLocation(c, fx.set).ID).ID).ID
+		link, created, err := reg.AddLink(fx.ctx, models.FileLink{FileID: file.ID, EntityType: models.FileLinkCommodity, EntityID: soundbar, Meta: "documents"})
 		c.Assert(err, qt.IsNil)
 		c.Assert(created, qt.IsTrue)
-		again, created, err := reg.AddLink(fx.ctx, models.FileLink{FileID: file.ID, EntityType: models.FileLinkCommodity, EntityID: "soundbar", Meta: "images"})
+		again, created, err := reg.AddLink(fx.ctx, models.FileLink{FileID: file.ID, EntityType: models.FileLinkCommodity, EntityID: soundbar, Meta: "images"})
 		c.Assert(err, qt.IsNil)
 		c.Assert(created, qt.IsFalse)
 		c.Assert(again.ID, qt.Equals, link.ID)
@@ -107,9 +109,9 @@ func TestFileRegistry_Postgres_Links(t *testing.T) {
 
 		got, err := reg.Get(fx.ctx, file.ID)
 		c.Assert(err, qt.IsNil)
-		c.Assert(pgLinkKeys(got), qt.DeepEquals, []string{"commodity/tv/documents", "commodity/soundbar/documents"})
+		c.Assert(pgLinkKeys(got), qt.DeepEquals, []string{"commodity/tv/documents", "commodity/" + soundbar + "/documents"})
 
-		for _, id := range []string{"tv", "soundbar"} {
+		for _, id := range []string{"tv", soundbar} {
 			files, err := reg.ListByLinkedEntity(fx.ctx, models.FileLinkCommodity, id)
 			c.Assert(err, qt.IsNil)
 			c.Assert(files, qt.HasLen, 1)
@@ -117,7 +119,7 @@ func TestFileRegistry_Postgres_Links(t *testing.T) {
 			c.Assert(files[0].Links, qt.HasLen, 2)
 		}
 
-		linkedType, linkedID := models.FileLinkCommodity, "soundbar"
+		linkedType, linkedID := models.FileLinkCommodity, soundbar
 		page, total, err := reg.ListPaginated(fx.ctx, 0, 10, nil, nil, &linkedType, &linkedID)
 		c.Assert(err, qt.IsNil)
 		c.Assert(total, qt.Equals, 1)
@@ -328,6 +330,8 @@ func TestFileRegistry_Postgres_AttachRacesDelete(t *testing.T) {
 	fx := newFileLinkPGFixture(t)
 	reg := fx.set.FileRegistry
 
+	// Attaching to an item locks it, so the item must exist.
+	kept := createTestCommodity(c, fx.set, createTestArea(c, fx.set, createTestLocation(c, fx.set).ID).ID).ID
 	for range 20 {
 		file := fx.file(c, "race", 1, pgCommodityLink("deleted-item", "documents"))
 
@@ -335,7 +339,7 @@ func TestFileRegistry_Postgres_AttachRacesDelete(t *testing.T) {
 		var addErr, delErr error
 		var deleted bool
 		wg.Go(func() {
-			_, _, addErr = reg.AddLink(fx.ctx, models.FileLink{FileID: file.ID, EntityType: models.FileLinkCommodity, EntityID: "kept-item", Meta: "documents"})
+			_, _, addErr = reg.AddLink(fx.ctx, models.FileLink{FileID: file.ID, EntityType: models.FileLinkCommodity, EntityID: kept, Meta: "documents"})
 		})
 		wg.Go(func() {
 			deleted, delErr = reg.DeleteIfUnlinked(fx.ctx, file.ID, models.FileLinkCommodity, "deleted-item")
@@ -351,7 +355,7 @@ func TestFileRegistry_Postgres_AttachRacesDelete(t *testing.T) {
 		}
 		c.Assert(addErr, qt.IsNil)
 		c.Assert(getErr, qt.IsNil)
-		c.Assert(got.LinkTo(models.FileLinkCommodity, "kept-item"), qt.IsNotNil)
+		c.Assert(got.LinkTo(models.FileLinkCommodity, kept), qt.IsNotNil)
 	}
 }
 

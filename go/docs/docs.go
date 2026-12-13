@@ -5613,7 +5613,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "group_move.lent_out or group_move.in_trash",
+                        "description": "group_move.lent_out, group_move.in_trash, or group_move.currency_changed: the target group's currency changed after it was read; read it again and give the prices in the new currency",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }

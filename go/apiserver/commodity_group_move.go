@@ -23,6 +23,7 @@ const (
 	codeGroupMoveAreaNotFound    = "group_move.area_not_found"
 	codeGroupMoveLentOut         = "group_move.lent_out"
 	codeGroupMoveInTrash         = "group_move.in_trash"
+	codeGroupMoveCurrencyChanged = "group_move.currency_changed"
 )
 
 // resolveGroupMoveTarget checks the target group of a move and answers the
@@ -59,6 +60,10 @@ func renderGroupMoveError(w http.ResponseWriter, r *http.Request, err error) {
 		_ = codedForbiddenError(w, r, err, codeGroupMoveTargetForbidden)
 	case errors.Is(err, services.ErrGroupMoveTargetMigrating):
 		_ = lockedError(w, r, err, codeCurrencyMigrationLocked, nil)
+	case errors.Is(err, registry.ErrTargetGroupNotActive):
+		_ = codedUnprocessableEntityError(w, r, err, codeGroupMoveTargetNotFound)
+	case errors.Is(err, registry.ErrTargetCurrencyChanged):
+		_ = codedConflictError(w, r, err, codeGroupMoveCurrencyChanged, nil)
 	case errors.Is(err, registry.ErrSameGroup):
 		_ = codedUnprocessableEntityError(w, r, err, codeGroupMoveSameGroup)
 	case errors.Is(err, registry.ErrTargetAreaNotFound):
@@ -94,7 +99,7 @@ func renderGroupMoveError(w http.ResponseWriter, r *http.Request, err error) {
 // @Failure 400 {object} jsonapi.Errors "group_move.unavailable: the server cannot move items between groups"
 // @Failure 403 {object} jsonapi.Errors "group_move.target_forbidden: the user may not add items to the target group"
 // @Failure 404 {object} jsonapi.Errors "The item does not exist"
-// @Failure 409 {object} jsonapi.Errors "group_move.lent_out or group_move.in_trash"
+// @Failure 409 {object} jsonapi.Errors "group_move.lent_out, group_move.in_trash, or group_move.currency_changed: the target group's currency changed after it was read; read it again and give the prices in the new currency"
 // @Failure 422 {object} jsonapi.Errors "Bad body, group_move.target_not_found, group_move.same_group, group_move.area_not_found, or the item does not pass validation in the target group"
 // @Failure 423 {object} jsonapi.Errors "currency_migration.locked: the target group is changing its currency"
 // @Router /g/{groupSlug}/commodities/{commodityID}/move-to-group [post].

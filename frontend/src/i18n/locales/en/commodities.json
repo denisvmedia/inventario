@@ -794,8 +794,11 @@
     "currencyOne": "That group counts in {{to}}, this one in {{from}}. Enter the item's values in {{to}}, or leave them empty if you don't know them. The purchase price stays in the currency it was paid in.",
     "currentLabel": "Current value in {{currency}}",
     "description": "The item keeps its photos, files, history, loans, services and reminders. Its tags, seller, type and custom fields are matched by name in the other group, or created there.",
+    "droppedValues_one": "{{count}} custom field value could not be kept.",
+    "droppedValues_other": "{{count}} custom field values could not be kept.",
     "errors": {
       "areaNotFound": "That area is not in the chosen group.",
+      "currencyChanged": "That group's currency has just changed. Close this dialog and try again.",
       "failed": "The item could not be moved.",
       "inTrash": "The item is in Trash. Restore it first.",
       "invalid": "The item needs a purchase price or a value in the other group's currency.",

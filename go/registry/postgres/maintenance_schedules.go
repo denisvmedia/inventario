@@ -128,7 +128,7 @@ func (r *MaintenanceScheduleRegistry) Create(ctx context.Context, schedule model
 	now := time.Now()
 	schedule.CreatedAt = now
 	schedule.UpdatedAt = now
-	created, err := r.newSQLRegistry().Create(ctx, schedule, nil)
+	created, err := r.newSQLRegistry().Create(ctx, schedule, lockParentCommodity(r.tableNames.Commodities(), schedule.CommodityID))
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create maintenance schedule", err)
 	}

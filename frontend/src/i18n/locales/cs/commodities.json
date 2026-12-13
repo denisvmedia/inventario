@@ -1195,8 +1195,13 @@
     "currencyOne": "Ta skupina počítá v {{to}}, tato v {{from}}. Zadejte hodnoty položky v {{to}}, nebo je nechte prázdné, pokud je neznáte. Kupní cena zůstane v měně, ve které byla zaplacena.",
     "currentLabel": "Současná hodnota v {{currency}}",
     "description": "Položka si ponechá fotky, soubory, historii, výpůjčky, servis i připomínky. Štítky, prodejce, typ a vlastní pole se v druhé skupině najdou podle názvu, nebo se tam vytvoří.",
+    "droppedValues_few": "{{count}} hodnoty vlastních polí nebylo možné zachovat.",
+    "droppedValues_many": "{{count}} hodnoty vlastních polí nebylo možné zachovat.",
+    "droppedValues_one": "{{count}} hodnotu vlastního pole nebylo možné zachovat.",
+    "droppedValues_other": "{{count}} hodnot vlastních polí nebylo možné zachovat.",
     "errors": {
       "areaNotFound": "Tato oblast není ve vybrané skupině.",
+      "currencyChanged": "Měna té skupiny se právě změnila. Zavřete okno a zkuste to znovu.",
       "failed": "Položku se nepodařilo přesunout.",
       "inTrash": "Položka je v koši. Nejdřív ji obnovte.",
       "invalid": "Položka potřebuje kupní cenu nebo hodnotu v měně druhé skupiny.",

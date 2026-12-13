@@ -271,7 +271,10 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   const update = useUpdateCommodity()
   const remove = useDeleteCommodity()
   const moveToGroup = useMoveCommodityToGroup()
-  const [moveOpen, setMoveOpen] = useState(false)
+  // The move dialog belongs to the item it opened on: when a review walk
+  // shows another item, it closes instead of moving that one.
+  const [moveFor, setMoveFor] = useState<string | null>(null)
+  const moveOpen = moveFor === id
   const [moveError, setMoveError] = useState<string | null>(null)
   const undoDelete = useUndoItemDelete()
   const setCover = useSetCommodityCover()
@@ -355,8 +358,12 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   const confirmOpen = useRef(false)
   useEffect(() => {
     dialogOpen.current =
-      quickEdit !== null || transitionTarget !== null || uploadOpen || dialogDraft !== null
-  }, [quickEdit, transitionTarget, uploadOpen, dialogDraft])
+      quickEdit !== null ||
+      transitionTarget !== null ||
+      uploadOpen ||
+      moveOpen ||
+      dialogDraft !== null
+  }, [quickEdit, transitionTarget, uploadOpen, moveOpen, dialogDraft])
   // The tabs keep their dialogs and confirms in their own state; each one
   // holds the item through hooks/useItemHold while it is open.
   const tabHolds = useRef(0)
@@ -744,12 +751,17 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   // Moves the item to another group and opens it there. The item keeps its
   // id; its page is now under the target group's slug.
   async function handleMoveToGroup(req: MoveCommodityToGroupRequest) {
-    if (!commodity?.id) return
+    const moving = moveFor
+    if (!moving || moving !== commodity?.id) return
     setMoveError(null)
     try {
-      const moved = await moveToGroup.mutateAsync({ id: commodity.id, req })
-      setMoveOpen(false)
-      toast.success(t("commodities:moveToGroup.moved"))
+      const moved = await moveToGroup.mutateAsync({ id: moving, req })
+      setMoveFor(null)
+      const dropped = moved.dropped_field_values ?? 0
+      toast.success(t("commodities:moveToGroup.moved"), {
+        description:
+          dropped > 0 ? t("commodities:moveToGroup.droppedValues", { count: dropped }) : undefined,
+      })
       navigate(
         `/g/${encodeURIComponent(moved.target_group ?? req.targetGroup)}/commodities/${encodeURIComponent(moved.id)}`
       )
@@ -1234,7 +1246,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               size="sm"
               onClick={() => {
                 setMoveError(null)
-                setMoveOpen(true)
+                setMoveFor(id)
               }}
               data-testid="commodity-detail-move-to-group"
               title={
@@ -1582,7 +1594,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
 
       <MoveToGroupDialog
         open={moveOpen}
-        onOpenChange={setMoveOpen}
+        onOpenChange={(open) => setMoveFor(open ? id : null)}
         item={commodity}
         onSubmit={handleMoveToGroup}
         isPending={moveToGroup.isPending}

@@ -694,8 +694,16 @@ the new group:
 - **A file the item shares** with other things in the old group, such as one
   invoice for several items, stays in the old group, and the item gets its own
   copy.
-- **A custom field that links to another item** of the old group is dropped,
-  and so are links from other items of the old group to this one.
+- **Some custom field values are dropped:**
+  - a field that links to another item of the old group, and the links from
+    other items of the old group to this one;
+  - a field whose name the new group already uses for a field of another
+    type, such as a date field where the new group has a text field;
+  - a field the new group has no room for, when it already has the most
+    custom fields a group can keep.
+
+  The move says how many values it dropped, so check the item's fields after
+  a move between groups that use custom fields differently.
 
 The history shows the move as **Moved to another group**, with both group
 names.

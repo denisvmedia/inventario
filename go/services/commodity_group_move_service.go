@@ -127,6 +127,9 @@ func (s *CommodityGroupMoveService) Move(ctx context.Context, req GroupMoveReque
 		CommodityID:   req.CommodityID,
 		TargetAreaID:  req.AreaID,
 		Prices:        req.Prices,
+		// The prices and the validation are for the currency the target
+		// had when it was resolved; the move refuses another one.
+		ExpectedTargetCurrency: req.Target.GroupCurrency,
 		Validate: func(ctx context.Context, c *models.Commodity) error {
 			return c.ValidateWithContext(validationctx.WithGroupCurrency(ctx, targetCurrency))
 		},

@@ -99,9 +99,10 @@ type commodityGroupMove struct {
 }
 
 type groupMoveGroup struct {
-	ID       string          `db:"id"`
-	Name     string          `db:"name"`
-	Currency models.Currency `db:"group_currency"`
+	ID       string                     `db:"id"`
+	Name     string                     `db:"name"`
+	Currency models.Currency            `db:"group_currency"`
+	Status   models.LocationGroupStatus `db:"status"`
 }
 
 type groupMoveLink struct {
@@ -110,11 +111,13 @@ type groupMoveLink struct {
 }
 
 func (mv *commodityGroupMove) run(ctx context.Context) (*registry.CommodityGroupMoveResult, error) {
-	source, target, err := mv.loadGroups(ctx)
+	links, row, err := mv.lockItem(ctx)
 	if err != nil {
 		return nil, err
 	}
-	links, row, err := mv.lockItem(ctx)
+	// Read under the currency-migration locks, so the currencies are the
+	// ones the prices are written in.
+	source, target, err := mv.loadGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -195,6 +198,19 @@ func (mv *commodityGroupMove) lockItem(ctx context.Context) ([]groupMoveLink, *m
 	if err := mv.refuseOpenLoan(ctx); err != nil {
 		return nil, nil, err
 	}
+	// An attachment waits for the item's lock (see FileRegistry.AddLink), so
+	// the links read now are all of them.
+	links, err = mv.loadLinks(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	lockedTags, err := mv.loadFileTags(ctx, links)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := mv.copyTags(ctx, models.TagKindFile, lockedTags); err != nil {
+		return nil, nil, err
+	}
 	return links, row, nil
 }
 
@@ -240,13 +256,24 @@ func (mv *commodityGroupMove) finish(ctx context.Context, before, stored *models
 	return loadCustomFieldValuesInTx(ctx, mv.tx, mv.t, stored)
 }
 
+// loadGroups reads both groups. The target group stays locked FOR SHARE, so
+// it cannot start its deletion while the item moves in; a group being
+// deleted is refused, and so is a target currency other than the expected
+// one.
 func (mv *commodityGroupMove) loadGroups(ctx context.Context) (source, target groupMoveGroup, err error) {
-	query := fmt.Sprintf(`SELECT id, name, group_currency FROM %s WHERE id = $1 AND tenant_id = $2`, mv.t.LocationGroups())
+	query := fmt.Sprintf(`SELECT id, name, group_currency, status FROM %s WHERE id = $1 AND tenant_id = $2`, mv.t.LocationGroups())
 	if err := mv.tx.GetContext(ctx, &source, query, mv.req.SourceGroupID, mv.req.TenantID); err != nil {
 		return source, target, notFound(err, "source group")
 	}
-	if err := mv.tx.GetContext(ctx, &target, query, mv.req.TargetGroupID, mv.req.TenantID); err != nil {
+	if err := mv.tx.GetContext(ctx, &target, query+" FOR SHARE", mv.req.TargetGroupID, mv.req.TenantID); err != nil {
 		return source, target, notFound(err, "target group")
+	}
+	if target.Status != models.LocationGroupStatusActive {
+		return source, target, errxtrace.Classify(registry.ErrTargetGroupNotActive, errx.Attrs("group_id", target.ID))
+	}
+	if mv.req.ExpectedTargetCurrency != "" && target.Currency != mv.req.ExpectedTargetCurrency {
+		return source, target, errxtrace.Classify(registry.ErrTargetCurrencyChanged,
+			errx.Attrs("expected", string(mv.req.ExpectedTargetCurrency), "actual", string(target.Currency)))
 	}
 	return source, target, nil
 }
@@ -498,6 +525,14 @@ func (mv *commodityGroupMove) moveFiles(ctx context.Context, links []groupMoveLi
 	files, fileLinks := mv.t.Files(), mv.t.FileLinks()
 	copies := map[string]string{}
 	for _, l := range links {
+		// The file is locked before its links are counted: an attachment
+		// holds it FOR SHARE while it writes a link, so the count includes
+		// every link committed before the move goes on.
+		var locked string
+		if err := mv.tx.GetContext(ctx, &locked, fmt.Sprintf(
+			`SELECT id FROM %s WHERE id = $1 AND tenant_id = $2 FOR UPDATE`, files), l.FileID, mv.req.TenantID); err != nil {
+			return nil, notFound(err, "file")
+		}
 		var others int
 		if err := mv.tx.GetContext(ctx, &others, fmt.Sprintf(
 			`SELECT count(*) FROM %s WHERE file_id = $1 AND id <> $2`, fileLinks), l.FileID, l.ID); err != nil {
@@ -515,9 +550,11 @@ func (mv *commodityGroupMove) moveFiles(ctx context.Context, links []groupMoveLi
 			fileID = uuid.New().String()
 			if _, err := mv.tx.ExecContext(ctx, fmt.Sprintf(`
 				INSERT INTO %[1]s (id, tenant_id, group_id, created_by_user_id, title, description, type, category, tags,
-					path, original_path, ext, mime_type, size_bytes, sha256, created_at, updated_at)
+					path, original_path, ext, mime_type, size_bytes, sha256, deleted_at, deleted_by, deleted_with_commodity_id,
+					created_at, updated_at)
 				SELECT $1, tenant_id, $2, $3, title, description, type, category, tags,
-					path, original_path, ext, mime_type, size_bytes, sha256, $4, $4
+					path, original_path, ext, mime_type, size_bytes, sha256, deleted_at, deleted_by, deleted_with_commodity_id,
+					$4, $4
 				FROM %[1]s WHERE id = $5 AND tenant_id = $6`, files),
 				fileID, mv.req.TargetGroupID, mv.req.UserID, mv.now, l.FileID, mv.req.TenantID); err != nil {
 				return nil, errxtrace.Wrap("failed to copy file", err)
@@ -793,4 +830,24 @@ func notFound(err error, what string) error {
 		return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity", what))
 	}
 	return errxtrace.Wrap("failed to read "+what, err)
+}
+
+// lockParentCommodity returns a check for a new row that belongs to an item
+// (a loan, a service, a history event, ...). Run in the row's insert
+// transaction under the app role, it takes a share lock on the item, which
+// waits for a move of the item to another group (it holds the item FOR
+// UPDATE) and then finds the item gone from the group, so the row is not
+// written into the group the item left.
+func lockParentCommodity(table store.TableName, commodityID string) func(context.Context, *sqlx.Tx) error {
+	return func(ctx context.Context, tx *sqlx.Tx) error {
+		var id string
+		err := tx.GetContext(ctx, &id, fmt.Sprintf(`SELECT id FROM %s WHERE id = $1 FOR SHARE`, table), commodityID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "commodity", "entity_id", commodityID))
+		}
+		if err != nil {
+			return errxtrace.Wrap("failed to lock item", err)
+		}
+		return nil
+	}
 }

@@ -268,6 +268,7 @@ const MOVE_ERROR_KEYS: Record<string, string> = {
   "group_move.lent_out": "commodities:moveToGroup.errors.lentOut",
   "group_move.in_trash": "commodities:moveToGroup.errors.inTrash",
   "currency_migration.locked": "commodities:moveToGroup.errors.migrating",
+  "group_move.currency_changed": "commodities:moveToGroup.errors.currencyChanged",
 }
 
 // moveToGroupErrorKey is the i18n key of why the server refused a move. A

@@ -25,6 +25,15 @@ var (
 	// ErrTargetAreaNotFound is returned when the target area of a move is not
 	// an area of the target group.
 	ErrTargetAreaNotFound = errx.NewSentinel("the area is not in the target group", ErrNotFound)
+
+	// ErrTargetGroupNotActive is returned when the target group is being
+	// deleted.
+	ErrTargetGroupNotActive = errx.NewSentinel("the target group is not active")
+
+	// ErrTargetCurrencyChanged is returned when the target group's currency is
+	// not the one the caller expected, as after a currency migration that
+	// finished meanwhile. Prices given for the old currency would be wrong.
+	ErrTargetCurrencyChanged = errx.NewSentinel("the target group's currency changed")
 )
 
 // CommodityGroupMove asks to move one item to another group of the same
@@ -45,6 +54,10 @@ type CommodityGroupMove struct {
 	// current value. A move between groups of different currencies needs it:
 	// both prices are in the group currency.
 	Prices *CommodityGroupMovePrices
+	// ExpectedTargetCurrency, when set, is the target group's currency the
+	// caller saw. The move is refused when the group's currency, read under
+	// the move's locks, differs.
+	ExpectedTargetCurrency models.Currency
 	// Validate, when set, checks the item as it will be stored in the target
 	// group, before anything is written. A non-nil error aborts the move.
 	Validate func(context.Context, *models.Commodity) error

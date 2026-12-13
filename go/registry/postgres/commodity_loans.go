@@ -129,7 +129,7 @@ func (r *CommodityLoanRegistry) Create(ctx context.Context, loan models.Commodit
 	now := time.Now()
 	loan.CreatedAt = now
 	loan.UpdatedAt = now
-	created, err := r.newSQLRegistry().Create(ctx, loan, nil)
+	created, err := r.newSQLRegistry().Create(ctx, loan, lockParentCommodity(r.tableNames.Commodities(), loan.CommodityID))
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create commodity loan", err)
 	}

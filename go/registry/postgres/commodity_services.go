@@ -128,7 +128,7 @@ func (r *CommodityServiceRegistry) Create(ctx context.Context, svc models.Commod
 	now := time.Now()
 	svc.CreatedAt = now
 	svc.UpdatedAt = now
-	created, err := r.newSQLRegistry().Create(ctx, svc, nil)
+	created, err := r.newSQLRegistry().Create(ctx, svc, lockParentCommodity(r.tableNames.Commodities(), svc.CommodityID))
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create commodity service", err)
 	}

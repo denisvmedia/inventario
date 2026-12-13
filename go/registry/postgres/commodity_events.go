@@ -88,7 +88,7 @@ func (r *CommodityEventRegistry) Get(ctx context.Context, id string) (*models.Co
 }
 
 func (r *CommodityEventRegistry) Create(ctx context.Context, event models.CommodityEvent) (*models.CommodityEvent, error) {
-	created, err := r.newSQLRegistry().Create(ctx, event, nil)
+	created, err := r.newSQLRegistry().Create(ctx, event, lockParentCommodity(r.tableNames.Commodities(), event.CommodityID))
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create commodity event", err)
 	}
