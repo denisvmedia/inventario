@@ -29,7 +29,9 @@ type commoditiesAPI struct {
 	coverService  *services.CommodityCoverService
 	eventService  *services.CommodityEventService
 	bulkService   *services.CommodityBulkService
-	factorySet    *registry.FactorySet
+	// groupMoveService moves items to other groups of the tenant.
+	groupMoveService *services.CommodityGroupMoveService
+	factorySet       *registry.FactorySet
 }
 
 // listCommodities lists the commodities a query selects, one page at a time.
@@ -875,17 +877,19 @@ func Commodities(params Params) func(r chi.Router) {
 		factorySet:    params.FactorySet,
 	}
 	api.bulkService = services.NewCommodityBulkService(api.tagService, api.eventService, api.trashService)
+	api.groupMoveService = services.NewCommodityGroupMoveService(params.FactorySet)
 
 	return func(r chi.Router) {
 		r.With(paginate).Get("/", api.listCommodities) // GET /commodities
 		// Bulk endpoints. Mounted before `/{commodityID}` so chi's
 		// static-vs-param-route matcher routes `/bulk-*` here rather than
 		// treating those slugs as a commodity id.
-		r.Post("/bulk-delete", api.bulkDeleteCommodities) // POST /commodities/bulk-delete
-		r.Post("/bulk-move", api.bulkMoveCommodities)     // POST /commodities/bulk-move
-		r.Post("/bulk-update", api.bulkUpdateCommodities) // POST /commodities/bulk-update
-		r.Get("/tag-counts", api.countCommodityTags)      // GET /commodities/tag-counts
-		r.Get("/brands", api.listCommodityBrands)         // GET /commodities/brands
+		r.Post("/bulk-delete", api.bulkDeleteCommodities)             // POST /commodities/bulk-delete
+		r.Post("/bulk-move", api.bulkMoveCommodities)                 // POST /commodities/bulk-move
+		r.Post("/bulk-update", api.bulkUpdateCommodities)             // POST /commodities/bulk-update
+		r.Post("/bulk-move-to-group", api.bulkMoveCommoditiesToGroup) // POST /commodities/bulk-move-to-group
+		r.Get("/tag-counts", api.countCommodityTags)                  // GET /commodities/tag-counts
+		r.Get("/brands", api.listCommodityBrands)                     // GET /commodities/brands
 		r.Route("/{commodityID}", func(r chi.Router) {
 			r.Use(commodityCtx())
 			r.Get("/", api.getCommodity)                          // GET /commodities/123
@@ -893,6 +897,7 @@ func Commodities(params Params) func(r chi.Router) {
 			r.Delete("/", api.deleteCommodity)                    // DELETE /commodities/123
 			r.Patch("/cover", api.setCommodityCover)              // PATCH /commodities/123/cover
 			r.Patch("/draft", api.setCommodityDraftMark)          // PATCH /commodities/123/draft
+			r.Post("/move-to-group", api.moveCommodityToGroup)    // POST /commodities/123/move-to-group
 			r.Route("/loans", CommodityLoans(params))             // /commodities/123/loans (#1452)
 			r.Route("/services", CommodityServices(params))       // /commodities/123/services (#1508)
 			r.Route("/supplies", CommoditySupplyLinks(params))    // /commodities/123/supplies (#1369)

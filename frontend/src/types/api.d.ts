@@ -5595,6 +5595,101 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/g/{groupSlug}/commodities/bulk-move-to-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk-move commodities to another group
+         * @description Move the selected items to another group of the tenant, into area_id of that group or into no area, each as POST /commodities/{id}/move-to-group moves it without set_prices.
+         *     When the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.
+         *     The items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.
+         *     A failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                };
+                cookie?: never;
+            };
+            /** @description The items, the target group and area */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.BulkGroupMoveRequest"];
+                };
+            };
+            responses: {
+                /** @description Per-id outcome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.BulkResultResponse"];
+                    };
+                };
+                /** @description group_move.unavailable, or the query is not a valid item query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description group_move.target_forbidden: the user may not add items to the target group */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description bulk.selection_changed */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Bad body, group_move.target_not_found, group_move.same_group, group_move.area_not_found or bulk.too_many */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description currency_migration.locked: the target group is changing its currency */
+                423: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/g/{groupSlug}/commodities/bulk-update": {
         parameters: {
             query?: never;
@@ -6633,6 +6728,116 @@ export type paths = {
                 };
                 /** @description User-side request problem */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/commodities/{commodityID}/move-to-group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a commodity to another group
+         * @description Move the item to another group of the tenant, into area_id of that group or into no area.
+         *     The item keeps its id. Its files, history, loans, services, maintenance, reminders, warranty reminders, supply links and custom field values go with it.
+         *     Its tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.
+         *     It gets its old asset number when that number is free in the target group, otherwise the next one.
+         *     A file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.
+         *     The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
+         *     Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
+         *     The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                    /** @description Commodity ID */
+                    commodityID: string;
+                };
+                cookie?: never;
+            };
+            /** @description The target group, area and prices */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.CommodityGroupMoveRequest"];
+                };
+            };
+            responses: {
+                /** @description The item is in the target group */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.CommodityGroupMoveResponse"];
+                    };
+                };
+                /** @description group_move.unavailable: the server cannot move items between groups */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description group_move.target_forbidden: the user may not add items to the target group */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description The item does not exist */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description group_move.lent_out or group_move.in_trash */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Bad body, group_move.target_not_found, group_move.same_group, group_move.area_not_found, or the item does not pass validation in the target group */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description currency_migration.locked: the target group is changing its currency */
+                423: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -17466,6 +17671,26 @@ export type components = {
             data?: components["schemas"]["jsonapi.AreaData"][];
             meta?: components["schemas"]["jsonapi.AreasMeta"];
         };
+        "jsonapi.BulkGroupMoveAttributes": {
+            area_id?: string;
+            /** @example 37 */
+            expected_count?: number;
+            /** @example 1eb7c54d52831bbfe8942af0b1c56b7409523a59ed6ca99c1174fef7eb32c1b5 */
+            expected_digest?: string;
+            ids?: string[];
+            /** @example status=in_use&tags=garage&include_inactive=false */
+            query?: string;
+            /** @example jRVjRbR_EgU397FyEijUag */
+            target_group?: string;
+        };
+        "jsonapi.BulkGroupMoveRequest": {
+            data?: components["schemas"]["jsonapi.BulkGroupMoveRequestData"];
+        };
+        "jsonapi.BulkGroupMoveRequestData": {
+            attributes?: components["schemas"]["jsonapi.BulkGroupMoveAttributes"];
+            /** @example commodities */
+            type?: string;
+        };
         "jsonapi.BulkIDsAttributes": {
             ids?: string[];
         };
@@ -17518,10 +17743,11 @@ export type components = {
             /**
              * @description Code classifies the failure: not_found (the item does not exist or is
              *     in Trash), invalid (the change does not pass the item's validation;
-             *     Error says why) or failed (anything else).
+             *     Error says why), lent_out and in_trash (a move to another group of an
+             *     item that is lent out or in Trash) or failed (anything else).
              * @enum {string}
              */
-            code?: "not_found" | "invalid" | "failed";
+            code?: "not_found" | "invalid" | "lent_out" | "in_trash" | "failed";
             error?: string;
             /**
              * @description Field and Reason come with invalid: the field the validation refused
@@ -17869,6 +18095,39 @@ export type components = {
         "jsonapi.CommodityEventsResponse": {
             data?: components["schemas"]["jsonapi.CommodityEventListItem"][];
             meta?: components["schemas"]["jsonapi.CommodityEventsMeta"];
+        };
+        "jsonapi.CommodityGroupMoveAttributes": {
+            area_id?: string;
+            /** @example 1200.00 */
+            converted_original_price?: string | null;
+            /** @example 900.00 */
+            current_price?: string | null;
+            set_prices?: boolean;
+            /** @example jRVjRbR_EgU397FyEijUag */
+            target_group?: string;
+        };
+        "jsonapi.CommodityGroupMoveRequest": {
+            data?: components["schemas"]["jsonapi.CommodityGroupMoveRequestData"];
+        };
+        "jsonapi.CommodityGroupMoveRequestData": {
+            attributes?: components["schemas"]["jsonapi.CommodityGroupMoveAttributes"];
+            /** @example commodities */
+            type?: string;
+        };
+        "jsonapi.CommodityGroupMoveResponse": {
+            data?: components["schemas"]["jsonapi.CommodityGroupMoveResponseData"];
+        };
+        "jsonapi.CommodityGroupMoveResponseData": {
+            attributes?: components["schemas"]["jsonapi.CommodityGroupMoveResultAttrs"];
+            id?: string;
+            /** @example commodities */
+            type?: string;
+        };
+        "jsonapi.CommodityGroupMoveResultAttrs": {
+            asset_number?: number | null;
+            copied_files?: number;
+            dropped_field_values?: number;
+            target_group?: string;
         };
         "jsonapi.CommodityLoanCountsResponse": {
             data?: {
@@ -21043,7 +21302,7 @@ export type components = {
             [key: string]: unknown;
         };
         /** @enum {string} */
-        "models.CommodityEventKind": "created" | "updated" | "status_changed" | "moved" | "price_changed" | "cover_changed" | "lent_out" | "returned" | "loan_updated" | "loan_reminder_sent" | "sent_for_service" | "back_from_service" | "service_updated" | "deleted" | "restored";
+        "models.CommodityEventKind": "created" | "updated" | "status_changed" | "moved" | "price_changed" | "cover_changed" | "lent_out" | "returned" | "loan_updated" | "loan_reminder_sent" | "sent_for_service" | "back_from_service" | "service_updated" | "deleted" | "restored" | "group_moved";
         "models.CommodityEventPayload": {
             [key: string]: unknown;
         };

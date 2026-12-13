@@ -11,6 +11,8 @@ Inventario organises everything you track into **groups**. A group is a complete
 
 Think of each group as a separate inventory that doesn't mix with your others. Items, locations, files, and tags all live inside one group — switching groups swaps the whole view in the app. The people you invite into a group only ever see that group's data, never your other groups.
 
+An item can move from one of your groups to another, with its files and history: see [Move an item to another group](../items/#move-an-item-to-another-group).
+
 The sidebar always shows which group you're currently working in. If you don't belong to any group yet, for example as the first administrator of a new server, the app opens a welcome page that asks you to create one.
 
 ## Create a group

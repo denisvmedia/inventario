@@ -1,6 +1,6 @@
 // Pure data-layer for areas. An area belongs to exactly one location
 // (`location_id` on the BE model). Hooks live in `./hooks.ts`.
-import { http } from "@/lib/http"
+import { http, type InGroup } from "@/lib/http"
 import { listAllPages } from "@/lib/list-all-pages"
 import type { Schema } from "@/types"
 
@@ -34,7 +34,7 @@ function envelope(attrs: Partial<Area>) {
 // `locationId`. The endpoint pages its result, so this reads page after
 // page until it has them all; pickers and name lookups need the whole set.
 export async function listAreas(
-  options: { locationId?: string; signal?: AbortSignal } = {}
+  options: { locationId?: string; signal?: AbortSignal } & InGroup = {}
 ): Promise<Area[]> {
   return listAllPages(async (page, perPage) => {
     const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
@@ -44,6 +44,7 @@ export async function listAreas(
     if (options.locationId) params.set("location_id", options.locationId)
     const body = await http.get<AreasListResponse>(`/areas?${params.toString()}`, {
       signal: options.signal,
+      group: options.group,
     })
     return {
       rows: (body.data ?? []).map((item) => ({ ...item.attributes, id: item.id })),

@@ -79,6 +79,10 @@ const (
 	// Trash. After carries "area_removed": true when the item came back
 	// without an area because its former area was deleted meanwhile.
 	CommodityEventKindRestored CommodityEventKind = "restored"
+	// CommodityEventKindGroupMoved is emitted when a commodity moves to another
+	// group of its tenant. Before and after carry the group's id and name, the
+	// area_id and the asset_number in each group.
+	CommodityEventKindGroupMoved CommodityEventKind = "group_moved"
 )
 
 // IsValid reports whether the event kind is one of the known values.
@@ -98,7 +102,8 @@ func (k CommodityEventKind) IsValid() bool {
 		CommodityEventKindBackFromService,
 		CommodityEventKindServiceUpdated,
 		CommodityEventKindDeleted,
-		CommodityEventKindRestored:
+		CommodityEventKindRestored,
+		CommodityEventKindGroupMoved:
 		return true
 	}
 	return false

@@ -437,6 +437,7 @@ export type CommodityEventKind =
   | "updated"
   | "status_changed"
   | "moved"
+  | "group_moved"
   | "price_changed"
   | "cover_changed"
   | "lent_out"
@@ -640,6 +641,57 @@ export function bulkMoveCommodities(
   areaId: string
 ): Promise<CommodityBulkResult> {
   return postBulk("/commodities/bulk-move", selection, { area_id: areaId })
+}
+
+// What a move to another group asks: the target group's slug, an area there
+// (empty for none) and, when the groups use different currencies, the item's
+// converted purchase price and current value in the target currency (null is
+// unknown).
+export interface MoveCommodityToGroupRequest {
+  targetGroup: string
+  areaId: string
+  prices?: { convertedOriginalPrice: string | null; currentPrice: string | null }
+}
+
+export type CommodityGroupMoveResult = Schema<"jsonapi.CommodityGroupMoveResultAttrs"> & {
+  id: string
+}
+
+// Moves one item to another group of the tenant. The item keeps its id; its
+// files, history and the rest go with it.
+export async function moveCommodityToGroup(
+  id: string,
+  req: MoveCommodityToGroupRequest
+): Promise<CommodityGroupMoveResult> {
+  const attributes: Schema<"jsonapi.CommodityGroupMoveAttributes"> = {
+    target_group: req.targetGroup,
+    area_id: req.areaId || undefined,
+  }
+  if (req.prices) {
+    attributes.set_prices = true
+    attributes.converted_original_price = req.prices.convertedOriginalPrice ?? undefined
+    attributes.current_price = req.prices.currentPrice ?? undefined
+  }
+  const body = await http.post<Schema<"jsonapi.CommodityGroupMoveResponse">>(
+    `/commodities/${encodeURIComponent(id)}/move-to-group`,
+    { data: { type: "commodities", attributes } }
+  )
+  if (!body.data?.attributes || !body.data.id) {
+    throw new Error(`moveCommodityToGroup ${id} response missing data`)
+  }
+  return { ...body.data.attributes, id: body.data.id }
+}
+
+// Moves the selected items to another group, into one area there or none.
+export function bulkMoveCommoditiesToGroup(
+  selection: CommoditySelection,
+  targetGroup: string,
+  areaId: string
+): Promise<CommodityBulkResult> {
+  return postBulk("/commodities/bulk-move-to-group", selection, {
+    target_group: targetGroup,
+    ...(areaId ? { area_id: areaId } : {}),
+  })
 }
 
 // Changes the tags, type or status of the selected items. Tags are added

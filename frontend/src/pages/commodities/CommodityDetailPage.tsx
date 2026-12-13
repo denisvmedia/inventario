@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import {
   ArrowLeft,
+  ArrowRightLeft,
   BarChart3,
   Calendar,
   CircleDot,
@@ -68,6 +69,7 @@ import {
   StatusTransitionDialog,
   type StatusTransitionPayload,
 } from "@/components/items/StatusTransitionDialog"
+import { MoveToGroupDialog, moveToGroupErrorKey } from "@/components/items/MoveToGroupDialog"
 import { LendTab } from "@/components/loans/LendTab"
 import { MaintenanceTab } from "@/components/maintenance/MaintenanceTab"
 import { CommodityRemindersSection } from "@/components/reminders/CommodityRemindersSection"
@@ -85,6 +87,7 @@ import { formatPrice } from "@/features/commodities/price"
 import {
   useCommodity,
   useDeleteCommodity,
+  useMoveCommodityToGroup,
   useSetCommodityCover,
   useUpdateCommodity,
 } from "@/features/commodities/hooks"
@@ -112,6 +115,7 @@ import {
   isCommodityRevisionConflict,
   type Commodity,
   type LinkedItemSummary,
+  type MoveCommodityToGroupRequest,
   type UpdateCommodityRequest,
 } from "@/features/commodities/api"
 import { CustomFieldValue } from "@/components/customFields/CustomFieldValue"
@@ -266,6 +270,9 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   const itemTypes = useItemTypeLookup()
   const update = useUpdateCommodity()
   const remove = useDeleteCommodity()
+  const moveToGroup = useMoveCommodityToGroup()
+  const [moveOpen, setMoveOpen] = useState(false)
+  const [moveError, setMoveError] = useState<string | null>(null)
   const undoDelete = useUndoItemDelete()
   const setCover = useSetCommodityCover()
   const toast = useAppToast()
@@ -731,6 +738,23 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     } catch (err) {
       toastSaveError(err, t("commodities:quickEdit.error"))
       return false
+    }
+  }
+
+  // Moves the item to another group and opens it there. The item keeps its
+  // id; its page is now under the target group's slug.
+  async function handleMoveToGroup(req: MoveCommodityToGroupRequest) {
+    if (!commodity?.id) return
+    setMoveError(null)
+    try {
+      const moved = await moveToGroup.mutateAsync({ id: commodity.id, req })
+      setMoveOpen(false)
+      toast.success(t("commodities:moveToGroup.moved"))
+      navigate(
+        `/g/${encodeURIComponent(moved.target_group ?? req.targetGroup)}/commodities/${encodeURIComponent(moved.id)}`
+      )
+    } catch (err) {
+      setMoveError(t(moveToGroupErrorKey(err)))
     }
   }
 
@@ -1203,6 +1227,28 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               </Link>
             </Button>
           )}
+          {canWrite ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setMoveError(null)
+                setMoveOpen(true)
+              }}
+              data-testid="commodity-detail-move-to-group"
+              title={
+                migrationLock.locked
+                  ? t("errors:lockedDuringMigration")
+                  : t("commodities:moveToGroup.action")
+              }
+              aria-label={t("commodities:moveToGroup.action")}
+              disabled={migrationLock.locked}
+              aria-disabled={migrationLock.locked || undefined}
+            >
+              <ArrowRightLeft className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
           {/* Delete uses `size="sm"` (h-8 px-3 — slightly wider
               than `size="icon"`'s 8x8 square) to match the mock's
               same-row Edit / Insurance Report buttons. The icon
@@ -1533,6 +1579,15 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       </PageFrame>
 
       {allFieldsDialog}
+
+      <MoveToGroupDialog
+        open={moveOpen}
+        onOpenChange={setMoveOpen}
+        item={commodity}
+        onSubmit={handleMoveToGroup}
+        isPending={moveToGroup.isPending}
+        error={moveError}
+      />
 
       <StatusTransitionDialog
         open={transitionTarget !== null}

@@ -4393,6 +4393,77 @@
                 }
             }
         },
+        "/g/{groupSlug}/commodities/bulk-move-to-group": {
+            "post": {
+                "description": "Move the selected items to another group of the tenant, into area_id of that group or into no area, each as POST /commodities/{id}/move-to-group moves it without set_prices.\nWhen the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.\nThe items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.\nA failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.",
+                "consumes": [
+                    "application/vnd.api+json"
+                ],
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "commodities"
+                ],
+                "summary": "Bulk-move commodities to another group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The items, the target group and area",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.BulkGroupMoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Per-id outcome",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.BulkResultResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "group_move.unavailable, or the query is not a valid item query",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "group_move.target_forbidden: the user may not add items to the target group",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "409": {
+                        "description": "bulk.selection_changed",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "422": {
+                        "description": "Bad body, group_move.target_not_found, group_move.same_group, group_move.area_not_found or bulk.too_many",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "423": {
+                        "description": "currency_migration.locked: the target group is changing its currency",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
         "/g/{groupSlug}/commodities/bulk-update": {
             "post": {
                 "description": "Apply one patch to the selected items. Each item is changed and validated as PUT /commodities/{id} changes it, and gets the history events that edit would give it:\na status change event when its status changes, and an updated event when only its tags or type change. As for PUT, a status change event stands for the whole change,\nso a type or tag change in the same patch gets no event of its own.\n\nThe patch: `tags.add` and `tags.remove` add and remove tags without touching the others\n(`add` takes slugs or the text of a new tag, at most 50 per list); `type` sets the type;\n`status` sets the status with `date` (required for every status but in_use) and an optional `note`.\n`in_use` takes neither: send it without `date` and `note` (a non-empty one is refused with 422), and it clears\nthe status date, note and sale price. `sold` is refused, since it needs a sale price for each item.\nAn item that already has the status keeps its status date and note: the patch does not change them,\neven when it sends another date or note. The other parts of the patch still apply to that item.\nA part left out of the patch is left unchanged.\n\nThe items are given as `ids` (at most 100) or as `query`, a query string of the item query contract\n(the filter parameters of GET /commodities, without page and per_page), with `expected_count` and\n`expected_digest`: the number of items the caller saw it select and the `meta.selection_digest`\nGET /commodities returned for it. The query is run when the request arrives and may select no items\nin Trash. When it now selects more than 500 items, the request fails with 422 bulk.too_many; this\ncheck comes first, so a set that grew past 500 is a 422, not a 409. When it selects other items\nwithin that limit (more, fewer, or as many with one swapped), the request fails with 409\nbulk.selection_changed. Either way nothing changes.\n\nThe response lists, per item, whether it changed (succeeded), no part of the patch changed it (skipped) or it could not be changed (failed, with a code and the reason).\nTo retry, send the same patch again with the failed ids as `ids`, in batches of at most 100, not the query: after the first run it may select other items, and it also selects the ones that succeeded.",
@@ -5464,6 +5535,90 @@
                     },
                     "422": {
                         "description": "User-side request problem",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/g/{groupSlug}/commodities/{commodityID}/move-to-group": {
+            "post": {
+                "description": "Move the item to another group of the tenant, into area_id of that group or into no area.\nThe item keeps its id. Its files, history, loans, services, maintenance, reminders, warranty reminders, supply links and custom field values go with it.\nIts tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.\nIt gets its old asset number when that number is free in the target group, otherwise the next one.\nA file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.\nThe prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.\nOtherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.\nThe user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.",
+                "consumes": [
+                    "application/vnd.api+json"
+                ],
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "commodities"
+                ],
+                "summary": "Move a commodity to another group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Commodity ID",
+                        "name": "commodityID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The target group, area and prices",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.CommodityGroupMoveRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The item is in the target group",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.CommodityGroupMoveResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "group_move.unavailable: the server cannot move items between groups",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "403": {
+                        "description": "group_move.target_forbidden: the user may not add items to the target group",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "404": {
+                        "description": "The item does not exist",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "409": {
+                        "description": "group_move.lent_out or group_move.in_trash",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "422": {
+                        "description": "Bad body, group_move.target_not_found, group_move.same_group, group_move.area_not_found, or the item does not pass validation in the target group",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "423": {
+                        "description": "currency_migration.locked: the target group is changing its currency",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -16283,6 +16438,56 @@
                 }
             }
         },
+        "jsonapi.BulkGroupMoveAttributes": {
+            "type": "object",
+            "properties": {
+                "area_id": {
+                    "type": "string"
+                },
+                "expected_count": {
+                    "type": "integer",
+                    "example": 37
+                },
+                "expected_digest": {
+                    "type": "string",
+                    "example": "1eb7c54d52831bbfe8942af0b1c56b7409523a59ed6ca99c1174fef7eb32c1b5"
+                },
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "query": {
+                    "type": "string",
+                    "example": "status=in_use\u0026tags=garage\u0026include_inactive=false"
+                },
+                "target_group": {
+                    "type": "string",
+                    "example": "jRVjRbR_EgU397FyEijUag"
+                }
+            }
+        },
+        "jsonapi.BulkGroupMoveRequest": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.BulkGroupMoveRequestData"
+                }
+            }
+        },
+        "jsonapi.BulkGroupMoveRequestData": {
+            "type": "object",
+            "properties": {
+                "attributes": {
+                    "$ref": "#/definitions/jsonapi.BulkGroupMoveAttributes"
+                },
+                "type": {
+                    "type": "string",
+                    "example": "commodities"
+                }
+            }
+        },
         "jsonapi.BulkIDsAttributes": {
             "type": "object",
             "properties": {
@@ -16413,11 +16618,13 @@
             "type": "object",
             "properties": {
                 "code": {
-                    "description": "Code classifies the failure: not_found (the item does not exist or is\nin Trash), invalid (the change does not pass the item's validation;\nError says why) or failed (anything else).",
+                    "description": "Code classifies the failure: not_found (the item does not exist or is\nin Trash), invalid (the change does not pass the item's validation;\nError says why), lent_out and in_trash (a move to another group of an\nitem that is lent out or in Trash) or failed (anything else).",
                     "type": "string",
                     "enum": [
                         "not_found",
                         "invalid",
+                        "lent_out",
+                        "in_trash",
                         "failed"
                     ]
                 },
@@ -17136,6 +17343,92 @@
                 },
                 "meta": {
                     "$ref": "#/definitions/jsonapi.CommodityEventsMeta"
+                }
+            }
+        },
+        "jsonapi.CommodityGroupMoveAttributes": {
+            "type": "object",
+            "properties": {
+                "area_id": {
+                    "type": "string"
+                },
+                "converted_original_price": {
+                    "type": "string",
+                    "x-nullable": "true",
+                    "example": "1200.00"
+                },
+                "current_price": {
+                    "type": "string",
+                    "x-nullable": "true",
+                    "example": "900.00"
+                },
+                "set_prices": {
+                    "type": "boolean"
+                },
+                "target_group": {
+                    "type": "string",
+                    "example": "jRVjRbR_EgU397FyEijUag"
+                }
+            }
+        },
+        "jsonapi.CommodityGroupMoveRequest": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.CommodityGroupMoveRequestData"
+                }
+            }
+        },
+        "jsonapi.CommodityGroupMoveRequestData": {
+            "type": "object",
+            "properties": {
+                "attributes": {
+                    "$ref": "#/definitions/jsonapi.CommodityGroupMoveAttributes"
+                },
+                "type": {
+                    "type": "string",
+                    "example": "commodities"
+                }
+            }
+        },
+        "jsonapi.CommodityGroupMoveResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.CommodityGroupMoveResponseData"
+                }
+            }
+        },
+        "jsonapi.CommodityGroupMoveResponseData": {
+            "type": "object",
+            "properties": {
+                "attributes": {
+                    "$ref": "#/definitions/jsonapi.CommodityGroupMoveResultAttrs"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string",
+                    "example": "commodities"
+                }
+            }
+        },
+        "jsonapi.CommodityGroupMoveResultAttrs": {
+            "type": "object",
+            "properties": {
+                "asset_number": {
+                    "type": "integer",
+                    "x-nullable": "true"
+                },
+                "copied_files": {
+                    "type": "integer"
+                },
+                "dropped_field_values": {
+                    "type": "integer"
+                },
+                "target_group": {
+                    "type": "string"
                 }
             }
         },
@@ -23046,7 +23339,8 @@
                 "back_from_service",
                 "service_updated",
                 "deleted",
-                "restored"
+                "restored",
+                "group_moved"
             ],
             "x-enum-varnames": [
                 "CommodityEventKindCreated",
@@ -23063,7 +23357,8 @@
                 "CommodityEventKindBackFromService",
                 "CommodityEventKindServiceUpdated",
                 "CommodityEventKindDeleted",
-                "CommodityEventKindRestored"
+                "CommodityEventKindRestored",
+                "CommodityEventKindGroupMoved"
             ]
         },
         "models.CommodityEventPayload": {

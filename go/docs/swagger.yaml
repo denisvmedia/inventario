@@ -1541,6 +1541,40 @@ definitions:
       meta:
         $ref: '#/definitions/jsonapi.AreasMeta'
     type: object
+  jsonapi.BulkGroupMoveAttributes:
+    properties:
+      area_id:
+        type: string
+      expected_count:
+        example: 37
+        type: integer
+      expected_digest:
+        example: 1eb7c54d52831bbfe8942af0b1c56b7409523a59ed6ca99c1174fef7eb32c1b5
+        type: string
+      ids:
+        items:
+          type: string
+        type: array
+      query:
+        example: status=in_use&tags=garage&include_inactive=false
+        type: string
+      target_group:
+        example: jRVjRbR_EgU397FyEijUag
+        type: string
+    type: object
+  jsonapi.BulkGroupMoveRequest:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.BulkGroupMoveRequestData'
+    type: object
+  jsonapi.BulkGroupMoveRequestData:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.BulkGroupMoveAttributes'
+      type:
+        example: commodities
+        type: string
+    type: object
   jsonapi.BulkIDsAttributes:
     properties:
       ids:
@@ -1634,10 +1668,13 @@ definitions:
         description: |-
           Code classifies the failure: not_found (the item does not exist or is
           in Trash), invalid (the change does not pass the item's validation;
-          Error says why) or failed (anything else).
+          Error says why), lent_out and in_trash (a move to another group of an
+          item that is lent out or in Trash) or failed (anything else).
         enum:
         - not_found
         - invalid
+        - lent_out
+        - in_trash
         - failed
         type: string
       error:
@@ -2153,6 +2190,64 @@ definitions:
         type: array
       meta:
         $ref: '#/definitions/jsonapi.CommodityEventsMeta'
+    type: object
+  jsonapi.CommodityGroupMoveAttributes:
+    properties:
+      area_id:
+        type: string
+      converted_original_price:
+        example: "1200.00"
+        type: string
+        x-nullable: "true"
+      current_price:
+        example: "900.00"
+        type: string
+        x-nullable: "true"
+      set_prices:
+        type: boolean
+      target_group:
+        example: jRVjRbR_EgU397FyEijUag
+        type: string
+    type: object
+  jsonapi.CommodityGroupMoveRequest:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.CommodityGroupMoveRequestData'
+    type: object
+  jsonapi.CommodityGroupMoveRequestData:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.CommodityGroupMoveAttributes'
+      type:
+        example: commodities
+        type: string
+    type: object
+  jsonapi.CommodityGroupMoveResponse:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.CommodityGroupMoveResponseData'
+    type: object
+  jsonapi.CommodityGroupMoveResponseData:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.CommodityGroupMoveResultAttrs'
+      id:
+        type: string
+      type:
+        example: commodities
+        type: string
+    type: object
+  jsonapi.CommodityGroupMoveResultAttrs:
+    properties:
+      asset_number:
+        type: integer
+        x-nullable: "true"
+      copied_files:
+        type: integer
+      dropped_field_values:
+        type: integer
+      target_group:
+        type: string
     type: object
   jsonapi.CommodityLoanCountsResponse:
     properties:
@@ -6587,6 +6682,7 @@ definitions:
     - service_updated
     - deleted
     - restored
+    - group_moved
     type: string
     x-enum-varnames:
     - CommodityEventKindCreated
@@ -6604,6 +6700,7 @@ definitions:
     - CommodityEventKindServiceUpdated
     - CommodityEventKindDeleted
     - CommodityEventKindRestored
+    - CommodityEventKindGroupMoved
   models.CommodityEventPayload:
     additionalProperties: {}
     type: object
@@ -11757,6 +11854,75 @@ paths:
       summary: Create a maintenance schedule
       tags:
       - maintenance_schedules
+  /g/{groupSlug}/commodities/{commodityID}/move-to-group:
+    post:
+      consumes:
+      - application/vnd.api+json
+      description: |-
+        Move the item to another group of the tenant, into area_id of that group or into no area.
+        The item keeps its id. Its files, history, loans, services, maintenance, reminders, warranty reminders, supply links and custom field values go with it.
+        Its tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.
+        It gets its old asset number when that number is free in the target group, otherwise the next one.
+        A file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.
+        The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
+        Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
+        The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Commodity ID
+        in: path
+        name: commodityID
+        required: true
+        type: string
+      - description: The target group, area and prices
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/jsonapi.CommodityGroupMoveRequest'
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: The item is in the target group
+          schema:
+            $ref: '#/definitions/jsonapi.CommodityGroupMoveResponse'
+        "400":
+          description: 'group_move.unavailable: the server cannot move items between
+            groups'
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: 'group_move.target_forbidden: the user may not add items to
+            the target group'
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: The item does not exist
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "409":
+          description: group_move.lent_out or group_move.in_trash
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Bad body, group_move.target_not_found, group_move.same_group,
+            group_move.area_not_found, or the item does not pass validation in the
+            target group
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "423":
+          description: 'currency_migration.locked: the target group is changing its
+            currency'
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Move a commodity to another group
+      tags:
+      - commodities
   /g/{groupSlug}/commodities/{commodityID}/reminders:
     get:
       consumes:
@@ -12319,6 +12485,60 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.Errors'
       summary: Bulk-move commodities to a new area
+      tags:
+      - commodities
+  /g/{groupSlug}/commodities/bulk-move-to-group:
+    post:
+      consumes:
+      - application/vnd.api+json
+      description: |-
+        Move the selected items to another group of the tenant, into area_id of that group or into no area, each as POST /commodities/{id}/move-to-group moves it without set_prices.
+        When the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.
+        The items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.
+        A failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: The items, the target group and area
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/jsonapi.BulkGroupMoveRequest'
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: Per-id outcome
+          schema:
+            $ref: '#/definitions/jsonapi.BulkResultResponse'
+        "400":
+          description: group_move.unavailable, or the query is not a valid item query
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: 'group_move.target_forbidden: the user may not add items to
+            the target group'
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "409":
+          description: bulk.selection_changed
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Bad body, group_move.target_not_found, group_move.same_group,
+            group_move.area_not_found or bulk.too_many
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "423":
+          description: 'currency_migration.locked: the target group is changing its
+            currency'
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Bulk-move commodities to another group
       tags:
       - commodities
   /g/{groupSlug}/commodities/bulk-update:
