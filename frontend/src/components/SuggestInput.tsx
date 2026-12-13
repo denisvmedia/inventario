@@ -32,6 +32,7 @@ export function SuggestInput({
   className,
   onBlur,
   onFocus,
+  disabled,
   ...inputProps
 }: SuggestInputProps) {
   const [open, setOpenState] = useState(false)
@@ -39,8 +40,11 @@ export function SuggestInput({
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
-  const showList = open && suggestions.length > 0
+  const showList = open && !disabled && suggestions.length > 0
+
+  useEffect(() => () => clearTimeout(closeTimer.current), [])
 
   function setOpen(next: boolean) {
     setOpenState(next)
@@ -54,6 +58,7 @@ export function SuggestInput({
   }, [active])
 
   function pick(suggestion: string) {
+    if (disabled) return
     onChange(suggestion)
     setOpen(false)
     setActive(-1)
@@ -93,6 +98,7 @@ export function SuggestInput({
         ref={inputRef}
         {...inputProps}
         value={value}
+        disabled={disabled}
         autoComplete="off"
         spellCheck={false}
         data-1p-ignore=""
@@ -111,11 +117,14 @@ export function SuggestInput({
           setActive(-1)
         }}
         onFocus={(e) => {
+          // A blur just before must not close the list opened again here.
+          clearTimeout(closeTimer.current)
           setOpen(true)
           onFocus?.(e)
         }}
         onBlur={(e) => {
-          setTimeout(() => setOpen(false), 150)
+          // Closing later lets a click on a suggestion land first.
+          closeTimer.current = setTimeout(() => setOpen(false), 150)
           onBlur?.(e)
         }}
         onKeyDown={onKeyDown}
@@ -125,7 +134,7 @@ export function SuggestInput({
           ref={listRef}
           id={listId}
           role="listbox"
-          className="absolute top-full z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-popover shadow-md"
+          className="absolute top-full z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-popover"
           data-testid={listTestId}
         >
           {suggestions.map((suggestion, i) => (

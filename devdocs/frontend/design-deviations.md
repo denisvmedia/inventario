@@ -1109,11 +1109,20 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Settings & Preferences
 
+#### 2026-12-13 — AI provider form: model suggestions and API key field
+
+- **Issue/PR**: #3241
+- **Mock**: the mocks have no AI provider form (see the group AI section entry below and the back office tenant AI tab entry).
+- **Reality**: in `frontend/src/components/ai-vision/AIVisionSettingsForm.tsx` the **Model** field is a `SuggestInput` (`frontend/src/components/SuggestInput.tsx`, shared with `BrandInput`): a text input with a bordered list under it of the models **Load models** found. The whole list shows while the field is empty or holds a listed model; typing narrows it. The **API key** field is a text input drawn with dots (`-webkit-text-security: disc`) that asks password managers to skip it.
+- **Why**: the model field used a `<datalist>`, and with the API key as a password field, browsers with a password manager took the form for a login and showed saved logins in place of the models.
+- **Approved by**: user (explicit) — the 2026-12-13 report that the model list did not show and saved passwords did
+- **Reversion plan**: Permanent while the form keeps a model list and an API key field.
+
 #### 2026-12-13 — Group settings: AI section
 
 - **Issue/PR**: #3169
 - **Mock**: the group settings of [`design-mocks/src/views/GroupSettingsView.tsx`](../../design-mocks/src/views/GroupSettingsView.tsx) have no AI section; the mock has no per-group AI setting.
-- **Reality**: `frontend/src/pages/groups/GroupSettingsPage.tsx` adds an **AI** entry (`Sparkles` icon) after **Sections** in the left rail, shown to admins and owners only. It renders `frontend/src/components/groups/GroupAISection.tsx`: a title and a muted subtitle, an `Alert` saying what a scan in the group uses now, then the form the back office's tenant AI tab uses (`AIVisionSettingsForm`): a `RadioGroup` of three modes (Use the organization's setting, Use this group's own providers, Off) in a bordered card, and in custom mode the ordered provider list with kind, model (a text field with a list of the models **Load models** found), API key (drawn with dots, kept out of password managers), endpoint and effort fields, **Test**, move and remove buttons, **Add provider**, **Discard** and **Save**. When the organization does not let groups choose, a muted line says so in place of the form.
+- **Reality**: `frontend/src/pages/groups/GroupSettingsPage.tsx` adds an **AI** entry (`Sparkles` icon) after **Sections** in the left rail, shown to admins and owners only. It renders `frontend/src/components/groups/GroupAISection.tsx`: a title and a muted subtitle, an `Alert` saying what a scan in the group uses now, then the form the back office's tenant AI tab uses (`AIVisionSettingsForm`): a `RadioGroup` of three modes (Use the organization's setting, Use this group's own providers, Off) in a bordered card, and in custom mode the ordered provider list with kind, model (with **Load models**), API key, endpoint and effort fields, **Test**, move and remove buttons, **Add provider**, **Discard** and **Save**. When the organization does not let groups choose, a muted line says so in place of the form.
 - **Why**: not present in mock. #3169 asks for a group level that overrides the tenant's AI setting, set by the group's admin. Reusing the back office form keeps one editor for both levels.
 - **Approved by**: user (explicit) — the 2026-12-13 request for a group level, set by the group admin, off until the organization allows it
 - **Reversion plan**: Follow the mock if `inventario-design` draws a group AI setting; otherwise permanent.
