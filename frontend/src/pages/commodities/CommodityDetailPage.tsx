@@ -275,6 +275,10 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   // shows another item, it closes instead of moving that one.
   const [moveFor, setMoveFor] = useState<string | null>(null)
   const moveOpen = moveFor === id
+  const moveForRef = useRef(moveFor)
+  useEffect(() => {
+    moveForRef.current = moveFor
+  }, [moveFor])
   const [moveError, setMoveError] = useState<string | null>(null)
   const undoDelete = useUndoItemDelete()
   const setCover = useSetCommodityCover()
@@ -753,20 +757,26 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   async function handleMoveToGroup(req: MoveCommodityToGroupRequest) {
     const moving = moveFor
     if (!moving || moving !== commodity?.id) return
+    // The request may end after the user left this item or closed the
+    // dialog: its result then changes nothing on the page.
+    const stillHere = guardLocation()
+    const stillMoving = () => stillHere() && moveForRef.current === moving
     setMoveError(null)
     try {
       const moved = await moveToGroup.mutateAsync({ id: moving, req })
-      setMoveFor(null)
       const dropped = moved.dropped_field_values ?? 0
       toast.success(t("commodities:moveToGroup.moved"), {
         description:
           dropped > 0 ? t("commodities:moveToGroup.droppedValues", { count: dropped }) : undefined,
       })
+      if (!stillMoving()) return
+      setMoveFor(null)
       navigate(
         `/g/${encodeURIComponent(moved.target_group ?? req.targetGroup)}/commodities/${encodeURIComponent(moved.id)}`
       )
     } catch (err) {
-      setMoveError(t(moveToGroupErrorKey(err)))
+      if (stillMoving()) setMoveError(t(moveToGroupErrorKey(err)))
+      else toastMutationError(err, t(moveToGroupErrorKey(err)))
     }
   }
 

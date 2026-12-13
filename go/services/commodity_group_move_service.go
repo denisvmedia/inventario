@@ -110,6 +110,9 @@ type GroupMoveRequest struct {
 	CommodityID string
 	AreaID      string
 	Prices      *registry.CommodityGroupMovePrices
+	// ExpectedCurrency is the target currency the client showed; empty
+	// takes the one the target had when it was resolved.
+	ExpectedCurrency models.Currency
 }
 
 // Move moves one item. The item is validated as it will be stored in the
@@ -118,18 +121,23 @@ func (s *CommodityGroupMoveService) Move(ctx context.Context, req GroupMoveReque
 	if !s.Available() {
 		return nil, errxtrace.Classify(ErrGroupMoveUnavailable)
 	}
-	targetCurrency := string(req.Target.GroupCurrency)
+	// The prices and the validation are for the currency the client showed
+	// (or, without one, the target had when it was resolved); the move
+	// refuses another one under its locks.
+	expected := req.ExpectedCurrency
+	if expected == "" {
+		expected = req.Target.GroupCurrency
+	}
+	targetCurrency := string(expected)
 	return s.factorySet.CommodityGroupMover.MoveCommodityToGroup(ctx, registry.CommodityGroupMove{
-		TenantID:      req.User.TenantID,
-		SourceGroupID: req.Source.ID,
-		TargetGroupID: req.Target.ID,
-		UserID:        req.User.ID,
-		CommodityID:   req.CommodityID,
-		TargetAreaID:  req.AreaID,
-		Prices:        req.Prices,
-		// The prices and the validation are for the currency the target
-		// had when it was resolved; the move refuses another one.
-		ExpectedTargetCurrency: req.Target.GroupCurrency,
+		TenantID:               req.User.TenantID,
+		SourceGroupID:          req.Source.ID,
+		TargetGroupID:          req.Target.ID,
+		UserID:                 req.User.ID,
+		CommodityID:            req.CommodityID,
+		TargetAreaID:           req.AreaID,
+		Prices:                 req.Prices,
+		ExpectedTargetCurrency: expected,
 		Validate: func(ctx context.Context, c *models.Commodity) error {
 			return c.ValidateWithContext(validationctx.WithGroupCurrency(ctx, targetCurrency))
 		},
@@ -138,11 +146,12 @@ func (s *CommodityGroupMoveService) Move(ctx context.Context, req GroupMoveReque
 
 // MoveMany moves several items to one area of the target group, item by item.
 // An item that fails does not stop the others.
-func (s *CommodityGroupMoveService) MoveMany(ctx context.Context, user *models.User, source, target *models.LocationGroup, targets []BulkTarget, areaID string) BulkOutcome {
+func (s *CommodityGroupMoveService) MoveMany(ctx context.Context, user *models.User, source, target *models.LocationGroup, targets []BulkTarget, areaID string, expectedCurrency models.Currency) BulkOutcome {
 	var outcome BulkOutcome
 	for _, t := range targets {
 		_, err := s.Move(ctx, GroupMoveRequest{
 			User: user, Source: source, Target: target, CommodityID: t.ID, AreaID: areaID,
+			ExpectedCurrency: expectedCurrency,
 		})
 		if err != nil {
 			outcome.fail(t.ID, t.name(), err)

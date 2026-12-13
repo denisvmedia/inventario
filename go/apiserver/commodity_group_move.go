@@ -89,6 +89,8 @@ func renderGroupMoveError(w http.ResponseWriter, r *http.Request, err error) {
 // @Description The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
 // @Description Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
 // @Description The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
+// @Description Conflicts (409): group_move.lent_out, the item is lent out; group_move.in_trash, the item is in Trash;
+// @Description group_move.currency_changed, the target group's currency is not expected_currency (or the one it had when the request began): read it again and give the prices in it.
 // @Tags commodities
 // @Accept json-api
 // @Produce json-api
@@ -99,7 +101,7 @@ func renderGroupMoveError(w http.ResponseWriter, r *http.Request, err error) {
 // @Failure 400 {object} jsonapi.Errors "group_move.unavailable: the server cannot move items between groups"
 // @Failure 403 {object} jsonapi.Errors "group_move.target_forbidden: the user may not add items to the target group"
 // @Failure 404 {object} jsonapi.Errors "The item does not exist"
-// @Failure 409 {object} jsonapi.Errors "group_move.lent_out, group_move.in_trash, or group_move.currency_changed: the target group's currency changed after it was read; read it again and give the prices in the new currency"
+// @Failure 409 {object} jsonapi.Errors "group_move.lent_out, group_move.in_trash or group_move.currency_changed; see the description"
 // @Failure 422 {object} jsonapi.Errors "Bad body, group_move.target_not_found, group_move.same_group, group_move.area_not_found, or the item does not pass validation in the target group"
 // @Failure 423 {object} jsonapi.Errors "currency_migration.locked: the target group is changing its currency"
 // @Router /g/{groupSlug}/commodities/{commodityID}/move-to-group [post].
@@ -120,11 +122,12 @@ func (api *commoditiesAPI) moveCommodityToGroup(w http.ResponseWriter, r *http.R
 		return
 	}
 	req := services.GroupMoveRequest{
-		User:        user,
-		Source:      source,
-		Target:      target,
-		CommodityID: commodity.ID,
-		AreaID:      attrs.AreaID,
+		User:             user,
+		Source:           source,
+		Target:           target,
+		CommodityID:      commodity.ID,
+		AreaID:           attrs.AreaID,
+		ExpectedCurrency: models.Currency(attrs.ExpectedCurrency),
 	}
 	if attrs.SetPrices {
 		req.Prices = &registry.CommodityGroupMovePrices{
@@ -159,6 +162,7 @@ func (api *commoditiesAPI) moveCommodityToGroup(w http.ResponseWriter, r *http.R
 // @Description When the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.
 // @Description The items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.
 // @Description A failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.
+// @Description expected_currency, when given, is the target currency the client showed; an item moved after the target's currency changed fails.
 // @Tags commodities
 // @Accept json-api
 // @Produce json-api
@@ -205,5 +209,5 @@ func (api *commoditiesAPI) bulkMoveCommoditiesToGroup(w http.ResponseWriter, r *
 	if !ok {
 		return
 	}
-	renderBulkOutcome(w, r, "commodities", api.groupMoveService.MoveMany(r.Context(), user, source, target, targets, attrs.AreaID))
+	renderBulkOutcome(w, r, "commodities", api.groupMoveService.MoveMany(r.Context(), user, source, target, targets, attrs.AreaID, models.Currency(attrs.ExpectedCurrency)))
 }

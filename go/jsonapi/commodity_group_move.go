@@ -24,6 +24,10 @@ type CommodityGroupMoveRequestData struct {
 // TargetGroup is the slug of the target group. AreaID is an area of the
 // target group; empty leaves the item without an area.
 //
+// ExpectedCurrency is the target group's currency the client showed, above
+// all when it asked for prices; the move is refused with 409
+// group_move.currency_changed when the group has another one by then.
+//
 // SetPrices replaces the item's converted purchase price and current value
 // with ConvertedOriginalPrice and CurrentPrice (null is unknown). Both are in
 // the target group's currency. Without it the prices are kept when both
@@ -32,6 +36,7 @@ type CommodityGroupMoveRequestData struct {
 type CommodityGroupMoveAttributes struct {
 	TargetGroup            string           `json:"target_group" example:"jRVjRbR_EgU397FyEijUag"`
 	AreaID                 string           `json:"area_id,omitempty"`
+	ExpectedCurrency       string           `json:"expected_currency,omitempty" example:"CZK"`
 	SetPrices              bool             `json:"set_prices,omitempty"`
 	ConvertedOriginalPrice *decimal.Decimal `json:"converted_original_price,omitempty" swaggertype:"string" example:"1200.00" extensions:"x-nullable=true"`
 	CurrentPrice           *decimal.Decimal `json:"current_price,omitempty" swaggertype:"string" example:"900.00" extensions:"x-nullable=true"`
@@ -66,11 +71,13 @@ type BulkGroupMoveRequestData struct {
 }
 
 // BulkGroupMoveAttributes carries the items, as ids or a query, the target
-// group's slug and an optional area of the target group.
+// group's slug, an optional area of the target group, and the target
+// currency the client showed (see CommodityGroupMoveAttributes).
 type BulkGroupMoveAttributes struct {
 	CommodityBulkSelection
-	TargetGroup string `json:"target_group" example:"jRVjRbR_EgU397FyEijUag"`
-	AreaID      string `json:"area_id,omitempty"`
+	TargetGroup      string `json:"target_group" example:"jRVjRbR_EgU397FyEijUag"`
+	AreaID           string `json:"area_id,omitempty"`
+	ExpectedCurrency string `json:"expected_currency,omitempty" example:"CZK"`
 }
 
 // Bind validates a BulkGroupMoveRequest body.

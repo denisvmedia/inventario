@@ -106,7 +106,11 @@ function MoveToGroupForm({
 
   function submit() {
     if (!target?.slug || convertedError || currentError) return
-    const req: MoveCommodityToGroupRequest = { targetGroup: target.slug, areaId }
+    const req: MoveCommodityToGroupRequest = {
+      targetGroup: target.slug,
+      areaId,
+      expectedCurrency: targetCurrency || undefined,
+    }
     if (askPrices) {
       req.prices = {
         convertedOriginalPrice: askConverted && converted.trim() ? converted.trim() : null,

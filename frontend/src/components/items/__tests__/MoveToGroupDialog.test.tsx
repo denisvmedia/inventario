@@ -99,7 +99,11 @@ describe("<MoveToGroupDialog />", () => {
     expect(screen.queryByTestId("move-to-group-prices")).not.toBeInTheDocument()
 
     await user.click(screen.getByTestId("move-to-group-confirm"))
-    expect(onSubmit).toHaveBeenCalledWith({ targetGroup: "flat", areaId: "a1" })
+    expect(onSubmit).toHaveBeenCalledWith({
+      targetGroup: "flat",
+      areaId: "a1",
+      expectedCurrency: "CZK",
+    })
   })
 
   it("asks one item's values in the currency of the target group", async () => {
@@ -122,6 +126,7 @@ describe("<MoveToGroupDialog />", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       targetGroup: "vienna",
       areaId: "",
+      expectedCurrency: "EUR",
       prices: { convertedOriginalPrice: "480.50", currentPrice: "300" },
     })
   }, 20_000)
@@ -135,7 +140,11 @@ describe("<MoveToGroupDialog />", () => {
     expect(await screen.findByTestId("move-to-group-currency-many")).toBeInTheDocument()
     expect(screen.queryByTestId("move-to-group-prices")).not.toBeInTheDocument()
     await user.click(screen.getByTestId("move-to-group-confirm"))
-    expect(onSubmit).toHaveBeenCalledWith({ targetGroup: "vienna", areaId: "" })
+    expect(onSubmit).toHaveBeenCalledWith({
+      targetGroup: "vienna",
+      areaId: "",
+      expectedCurrency: "EUR",
+    })
   })
 })
 

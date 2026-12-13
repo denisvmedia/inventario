@@ -650,6 +650,9 @@ export function bulkMoveCommodities(
 export interface MoveCommodityToGroupRequest {
   targetGroup: string
   areaId: string
+  // The target group's currency the dialog showed; the server refuses the
+  // move when the group has another one by then.
+  expectedCurrency?: string
   prices?: { convertedOriginalPrice: string | null; currentPrice: string | null }
 }
 
@@ -666,6 +669,7 @@ export async function moveCommodityToGroup(
   const attributes: Schema<"jsonapi.CommodityGroupMoveAttributes"> = {
     target_group: req.targetGroup,
     area_id: req.areaId || undefined,
+    expected_currency: req.expectedCurrency || undefined,
   }
   if (req.prices) {
     attributes.set_prices = true
@@ -686,11 +690,13 @@ export async function moveCommodityToGroup(
 export function bulkMoveCommoditiesToGroup(
   selection: CommoditySelection,
   targetGroup: string,
-  areaId: string
+  areaId: string,
+  expectedCurrency?: string
 ): Promise<CommodityBulkResult> {
   return postBulk("/commodities/bulk-move-to-group", selection, {
     target_group: targetGroup,
     ...(areaId ? { area_id: areaId } : {}),
+    ...(expectedCurrency ? { expected_currency: expectedCurrency } : {}),
   })
 }
 

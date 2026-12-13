@@ -69,7 +69,7 @@ type TerminalBulkStatus = Exclude<CommodityBulkStatusValue, "in_use">
 type BulkAction =
   | { kind: "update"; patch: CommodityBulkPatch }
   | { kind: "move"; areaId: string }
-  | { kind: "groupMove"; targetGroup: string; areaId: string }
+  | { kind: "groupMove"; targetGroup: string; areaId: string; expectedCurrency?: string }
   | { kind: "delete" }
 
 // The items an action was confirmed for, captured when its dialog opens so
@@ -229,6 +229,7 @@ export function CommodityBulkActions({
           selection: sel,
           targetGroup: action.targetGroup,
           areaId: action.areaId,
+          expectedCurrency: action.expectedCurrency,
         })
       case "delete":
         return bulkDelete.mutateAsync(sel)
@@ -648,7 +649,12 @@ export function CommodityBulkActions({
         count={target?.count ?? 0}
         isPending={pending}
         onSubmit={async (req) => {
-          await submit({ kind: "groupMove", targetGroup: req.targetGroup, areaId: req.areaId })
+          await submit({
+            kind: "groupMove",
+            targetGroup: req.targetGroup,
+            areaId: req.areaId,
+            expectedCurrency: req.expectedCurrency,
+          })
         }}
       />
 

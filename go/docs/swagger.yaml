@@ -1548,6 +1548,9 @@ definitions:
       expected_count:
         example: 37
         type: integer
+      expected_currency:
+        example: CZK
+        type: string
       expected_digest:
         example: 1eb7c54d52831bbfe8942af0b1c56b7409523a59ed6ca99c1174fef7eb32c1b5
         type: string
@@ -2203,6 +2206,9 @@ definitions:
         example: "900.00"
         type: string
         x-nullable: "true"
+      expected_currency:
+        example: CZK
+        type: string
       set_prices:
         type: boolean
       target_group:
@@ -11867,6 +11873,8 @@ paths:
         The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
         Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
         The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
+        Conflicts (409): group_move.lent_out, the item is lent out; group_move.in_trash, the item is in Trash;
+        group_move.currency_changed, the target group's currency is not expected_currency (or the one it had when the request began): read it again and give the prices in it.
       parameters:
       - description: Group slug
         in: path
@@ -11906,9 +11914,8 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.Errors'
         "409":
-          description: 'group_move.lent_out, group_move.in_trash, or group_move.currency_changed:
-            the target group''s currency changed after it was read; read it again
-            and give the prices in the new currency'
+          description: group_move.lent_out, group_move.in_trash or group_move.currency_changed;
+            see the description
           schema:
             $ref: '#/definitions/jsonapi.Errors'
         "422":
@@ -12498,6 +12505,7 @@ paths:
         When the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.
         The items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.
         A failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.
+        expected_currency, when given, is the target currency the client showed; an item moved after the target's currency changed fails.
       parameters:
       - description: Group slug
         in: path

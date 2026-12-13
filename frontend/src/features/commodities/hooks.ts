@@ -447,13 +447,14 @@ interface BulkMoveToGroupVars {
   selection: CommoditySelection
   targetGroup: string
   areaId: string
+  expectedCurrency?: string
 }
 
 export function useBulkMoveCommoditiesToGroup() {
   const queryClient = useQueryClient()
   return useMutation<CommodityBulkResult, Error, BulkMoveToGroupVars>({
-    mutationFn: ({ selection, targetGroup, areaId }) =>
-      bulkMoveCommoditiesToGroup(selection, targetGroup, areaId),
+    mutationFn: ({ selection, targetGroup, areaId, expectedCurrency }) =>
+      bulkMoveCommoditiesToGroup(selection, targetGroup, areaId, expectedCurrency),
     onSettled: () => queryClient.invalidateQueries(),
   })
 }

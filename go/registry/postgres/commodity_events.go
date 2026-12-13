@@ -2,8 +2,11 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
+	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/go-extras/go-kit/must"
 	sqlb "github.com/huandu/go-sqlbuilder"
@@ -88,7 +91,7 @@ func (r *CommodityEventRegistry) Get(ctx context.Context, id string) (*models.Co
 }
 
 func (r *CommodityEventRegistry) Create(ctx context.Context, event models.CommodityEvent) (*models.CommodityEvent, error) {
-	created, err := r.newSQLRegistry().Create(ctx, event, lockParentCommodity(r.tableNames.Commodities(), event.CommodityID))
+	created, err := r.newSQLRegistry().CreateWithPrepare(ctx, event, r.stampFromParent(event.CommodityID))
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to create commodity event", err)
 	}
@@ -199,4 +202,29 @@ func commodityEventWhere(commodityID string, opts registry.CommodityEventListOpt
 		exprs = append(exprs, cond.In("kind", anyStrings(opts.Kinds)...))
 	}
 	return andWhere(cond, exprs...)
+}
+
+// stampFromParent locks the event's item (see lockParentCommodity) and gives
+// the event the item's tenant and group. Under the app role the item is
+// visible only in the registry's group, so nothing changes; a service-mode
+// writer, such as the reminder worker, gets the group the item is in now,
+// even when it moved since the worker read it.
+func (r *CommodityEventRegistry) stampFromParent(commodityID string) func(context.Context, *sqlx.Tx, *models.CommodityEvent) error {
+	return func(ctx context.Context, tx *sqlx.Tx, event *models.CommodityEvent) error {
+		var parent struct {
+			TenantID string `db:"tenant_id"`
+			GroupID  string `db:"group_id"`
+		}
+		err := tx.GetContext(ctx, &parent, fmt.Sprintf(
+			`SELECT tenant_id, group_id FROM %s WHERE id = $1 FOR SHARE`, r.tableNames.Commodities()), commodityID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "commodity", "entity_id", commodityID))
+		}
+		if err != nil {
+			return errxtrace.Wrap("failed to lock item", err)
+		}
+		event.SetTenantID(parent.TenantID)
+		event.SetGroupID(parent.GroupID)
+		return nil
+	}
 }

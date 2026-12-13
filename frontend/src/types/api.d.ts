@@ -5610,6 +5610,7 @@ export type paths = {
          *     When the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.
          *     The items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.
          *     A failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.
+         *     expected_currency, when given, is the target currency the client showed; an item moved after the target's currency changed fails.
          */
         post: {
             parameters: {
@@ -6762,6 +6763,8 @@ export type paths = {
          *     The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
          *     Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
          *     The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
+         *     Conflicts (409): group_move.lent_out, the item is lent out; group_move.in_trash, the item is in Trash;
+         *     group_move.currency_changed, the target group's currency is not expected_currency (or the one it had when the request began): read it again and give the prices in it.
          */
         post: {
             parameters: {
@@ -6818,7 +6821,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description group_move.lent_out, group_move.in_trash, or group_move.currency_changed: the target group's currency changed after it was read; read it again and give the prices in the new currency */
+                /** @description group_move.lent_out, group_move.in_trash or group_move.currency_changed; see the description */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -17675,6 +17678,8 @@ export type components = {
             area_id?: string;
             /** @example 37 */
             expected_count?: number;
+            /** @example CZK */
+            expected_currency?: string;
             /** @example 1eb7c54d52831bbfe8942af0b1c56b7409523a59ed6ca99c1174fef7eb32c1b5 */
             expected_digest?: string;
             ids?: string[];
@@ -18102,6 +18107,8 @@ export type components = {
             converted_original_price?: string | null;
             /** @example 900.00 */
             current_price?: string | null;
+            /** @example CZK */
+            expected_currency?: string;
             set_prices?: boolean;
             /** @example jRVjRbR_EgU397FyEijUag */
             target_group?: string;

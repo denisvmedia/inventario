@@ -4395,7 +4395,7 @@
         },
         "/g/{groupSlug}/commodities/bulk-move-to-group": {
             "post": {
-                "description": "Move the selected items to another group of the tenant, into area_id of that group or into no area, each as POST /commodities/{id}/move-to-group moves it without set_prices.\nWhen the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.\nThe items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.\nA failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.",
+                "description": "Move the selected items to another group of the tenant, into area_id of that group or into no area, each as POST /commodities/{id}/move-to-group moves it without set_prices.\nWhen the groups use different currencies, an item whose only price is in the source currency fails validation; move it alone to give its prices.\nThe items are given as ids (at most 100) or as a query with the count and digest of the items it was seen to select (at most 500); see POST /commodities/bulk-update for the selection rules.\nA failed item does not stop the others. Failure codes: not_found, invalid, lent_out, in_trash, failed.\nexpected_currency, when given, is the target currency the client showed; an item moved after the target's currency changed fails.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -5544,7 +5544,7 @@
         },
         "/g/{groupSlug}/commodities/{commodityID}/move-to-group": {
             "post": {
-                "description": "Move the item to another group of the tenant, into area_id of that group or into no area.\nThe item keeps its id. Its files, history, loans, services, maintenance, reminders, warranty reminders, supply links and custom field values go with it.\nIts tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.\nIt gets its old asset number when that number is free in the target group, otherwise the next one.\nA file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.\nThe prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.\nOtherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.\nThe user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.",
+                "description": "Move the item to another group of the tenant, into area_id of that group or into no area.\nThe item keeps its id. Its files, history, loans, services, maintenance, reminders, warranty reminders, supply links and custom field values go with it.\nIts tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.\nIt gets its old asset number when that number is free in the target group, otherwise the next one.\nA file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.\nThe prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.\nOtherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.\nThe user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.\nConflicts (409): group_move.lent_out, the item is lent out; group_move.in_trash, the item is in Trash;\ngroup_move.currency_changed, the target group's currency is not expected_currency (or the one it had when the request began): read it again and give the prices in it.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -5606,7 +5606,7 @@
                         }
                     },
                     "409": {
-                        "description": "group_move.lent_out, group_move.in_trash, or group_move.currency_changed: the target group's currency changed after it was read; read it again and give the prices in the new currency",
+                        "description": "group_move.lent_out, group_move.in_trash or group_move.currency_changed; see the description",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -16448,6 +16448,10 @@
                     "type": "integer",
                     "example": 37
                 },
+                "expected_currency": {
+                    "type": "string",
+                    "example": "CZK"
+                },
                 "expected_digest": {
                     "type": "string",
                     "example": "1eb7c54d52831bbfe8942af0b1c56b7409523a59ed6ca99c1174fef7eb32c1b5"
@@ -17361,6 +17365,10 @@
                     "type": "string",
                     "x-nullable": "true",
                     "example": "900.00"
+                },
+                "expected_currency": {
+                    "type": "string",
+                    "example": "CZK"
                 },
                 "set_prices": {
                     "type": "boolean"
