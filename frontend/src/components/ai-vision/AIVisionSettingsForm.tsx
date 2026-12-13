@@ -5,6 +5,7 @@ import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { SuggestInput } from "@/components/SuggestInput"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -621,12 +622,13 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
                           <div className="flex flex-col gap-1.5">
                             <Label htmlFor={`${row.key}-model`}>{t("aiVision.fields.model")}</Label>
                             <div className="flex gap-2">
-                              <Input
+                              <SuggestInput
                                 id={`${row.key}-model`}
-                                list={`${row.key}-models`}
                                 value={row.model}
                                 disabled={locked}
-                                onChange={(e) => update(row.key, { model: e.target.value })}
+                                suggestions={modelSuggestions(row.model, modelsFor(row))}
+                                onChange={(model) => update(row.key, { model })}
+                                listTestId="ai-vision-model-suggestions"
                               />
                               {editable ? (
                                 <Button
@@ -646,22 +648,26 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
                                 </Button>
                               ) : null}
                             </div>
-                            <datalist id={`${row.key}-models`}>
-                              {(() => {
-                                const m = modelsFor(row)
-                                return m && !m.loading
-                                  ? m.ids.map((id) => <option key={id} value={id} />)
-                                  : null
-                              })()}
-                            </datalist>
                             <ModelListStatus state={modelsFor(row)} />
                           </div>
                           <div className="flex flex-col gap-1.5">
                             <Label htmlFor={`${row.key}-key`}>{t("aiVision.fields.apiKey")}</Label>
                             <Input
                               id={`${row.key}-key`}
-                              type="password"
+                              // A text field drawn with dots: a password field
+                              // makes browsers and password managers treat the
+                              // whole form as a login and offer saved logins in
+                              // the model field.
+                              type="text"
                               autoComplete="off"
+                              spellCheck={false}
+                              autoCapitalize="off"
+                              autoCorrect="off"
+                              data-1p-ignore=""
+                              data-lpignore="true"
+                              data-bwignore=""
+                              data-form-type="other"
+                              className="[-webkit-text-security:disc]"
                               value={row.apiKey}
                               disabled={locked}
                               placeholder={
@@ -809,6 +815,17 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
       )}
     </div>
   )
+}
+
+// modelSuggestions is the part of a loaded model list to offer for the
+// model as typed: all of it while the field is empty or holds a listed
+// model, so another one is easy to pick, otherwise the ids that contain
+// the typed text.
+function modelSuggestions(model: string, list: ModelList | undefined): string[] {
+  if (!list || list.loading) return []
+  const typed = model.trim().toLowerCase()
+  if (typed === "" || list.ids.some((id) => id.toLowerCase() === typed)) return list.ids
+  return list.ids.filter((id) => id.toLowerCase().includes(typed))
 }
 
 // ModelListStatus says how a row's model list went.

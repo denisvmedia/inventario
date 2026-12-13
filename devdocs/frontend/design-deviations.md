@@ -1109,6 +1109,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Settings & Preferences
 
+#### 2026-12-13 — AI provider form: model suggestions and API key field
+
+- **Issue/PR**: #3241
+- **Mock**: the mocks have no AI provider form (see the group AI section entry below and the back office tenant AI tab entry).
+- **Reality**: in `frontend/src/components/ai-vision/AIVisionSettingsForm.tsx` the **Model** field is a `SuggestInput` (`frontend/src/components/SuggestInput.tsx`, shared with `BrandInput`): a text input with a bordered list under it of the models **Load models** found. The whole list shows while the field is empty or holds a listed model; typing narrows it. The **API key** field is a text input drawn with dots (`-webkit-text-security: disc`) that asks password managers to skip it.
+- **Why**: the model field used a `<datalist>`, and with the API key as a password field, browsers with a password manager took the form for a login and showed saved logins in place of the models.
+- **Approved by**: user (explicit) — the 2026-12-13 report that the model list did not show and saved passwords did
+- **Reversion plan**: Permanent while the form keeps a model list and an API key field.
+
 #### 2026-12-13 — Group settings: AI section
 
 - **Issue/PR**: #3169
