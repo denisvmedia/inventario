@@ -105,14 +105,17 @@ function GroupSourceSummary({ data }: { data: GroupAIVision }) {
   }
   // The organization's setting applies: inherit mode, or the organization
   // does not let groups set their own.
-  const unavailable = data.source === "none" || data.source === "off"
+  // group and group_off were answered above, so the source is one the
+  // organization's setting gives.
+  const inherited = data.source as GroupAIVision["inherited_source"]
+  const unavailable = inherited === "none" || inherited === "off"
   return (
     <Alert
-      variant={data.source === "none" ? "destructive" : "default"}
-      data-testid={`ai-vision-source-inherited-${data.source}`}
+      variant={inherited === "none" ? "destructive" : "default"}
+      data-testid={`ai-vision-source-inherited-${inherited}`}
     >
       {unavailable ? <TriangleAlert className="size-4" /> : <Sparkles className="size-4" />}
-      <AlertTitle>{t(`aiVision.group.source.inherited.${data.source}`)}</AlertTitle>
+      <AlertTitle>{t(`aiVision.group.source.inherited.${inherited}`)}</AlertTitle>
     </Alert>
   )
 }

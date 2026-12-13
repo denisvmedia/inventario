@@ -56,8 +56,6 @@
         "groupNone": "None of this group's providers can be used, so AI scanning is not available here",
         "groupOff": "AI scanning is turned off in this group",
         "inherited": {
-          "group": "aiVision.group.source.inherited.group",
-          "group_off": "aiVision.group.source.inherited.group_off",
           "none": "The organization has no AI provider, so AI scanning is not available here",
           "off": "The organization turned AI scanning off",
           "server": "This group uses the AI provider set up for the whole server",
