@@ -25,9 +25,15 @@ A summary of this release is in
   several items from the Items list (**Edit → Move to another group…**). Its
   photos, files, history, loans, services, maintenance and reminders go with
   it. Its tags, seller, type and custom fields are matched by name in the new
-  group, or created there. The asset ID stays when it is free there. When the
-  groups use different currencies, the dialog asks for the item's values in
-  the new currency. A lent-out item, or one in the Trash, can't move until it
+  group, or created there; when the new group already has the most item types
+  it can keep, an unmatched type becomes `other`. A custom field value is
+  dropped when it links to another item, when the new group uses its field's
+  name for another type, or when the new group has no room for another field;
+  links from other items to the moved one are dropped too. The asset ID stays
+  when it is free there. When the groups use different currencies, moving one
+  item asks for its values in the new currency; moving several clears their
+  values in the old currency, and an item whose only price is in the old
+  currency fails. A lent-out item, or one in the Trash, can't move until it
   is returned or restored
   ([#3243](https://github.com/denisvmedia/inventario/pull/3243)).
 
