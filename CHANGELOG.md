@@ -14,6 +14,97 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+A summary of this release is in
+[the v0.5.0 release notes](.github/release-notes/v0.5.0.md).
+
+### Added
+
+- A group can have its own AI photo scan setting, which replaces the
+  organization's for scans in the group. In **Group settings → AI** an
+  administrator or owner chooses the organization's setting, the group's own
+  providers (Anthropic or OpenAI, with fallback in the listed order, **Test**
+  and **Load models**), or no AI scanning. A platform admin allows this per
+  organization with **Let groups set their own AI providers** on the
+  tenant's **AI** tab in the back office; it is off until then
+  ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).
+- A platform admin decides on the tenant's new **AI** tab in the back
+  office whether a tenant uses the server's AI provider, its own providers,
+  or no AI scanning at all. A tenant can have its own AI photo scan
+  providers: Anthropic or OpenAI, each
+  with its API key, model and optional endpoint, in the order a scan tries
+  them. When a provider cannot be reached, times out, refuses the key, the
+  model or the request, or answers with something unreadable, the scan moves
+  on to the next one, and the audit row names the provider that answered. A
+  **Test** button sends a small image through a provider, and **Load
+  models** lists the models the provider's key may use. The keys are stored
+  encrypted and never shown again
+  ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).
+- An AI photo scan provider can set an effort: how hard the model works on
+  a scan. A tenant's provider takes it on the back office's **AI** tab, the
+  server's provider from `INVENTARIO_RUN_AI_VISION_EFFORT` (Helm
+  `aivision.effort`). Anthropic takes `low`, `medium`, `high`, `xhigh` and
+  `max` (`output_config.effort`); OpenAI takes `minimal`, `low`, `medium`
+  and `high` (`reasoning_effort`, reasoning models only). Empty, the
+  default, leaves the model's own default. Higher levels think longer and
+  spend more output tokens
+  ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).
+
+### Changed
+
+- The add item dialog knows before anything is uploaded whether AI scanning
+  is available. When the organization has no AI provider, neither its own nor
+  the server's, the dialog opens on the form and says that AI scanning is not
+  available, instead of failing the first scan
+  ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).
+
+### Fixed
+
+- `inventario backoffice mfa setup` and `regenerate-backup-codes` read the JWT
+  secret from `INVENTARIO_BACKOFFICE_MFA_JWT_SECRET`, as their error message
+  and help say; before, only `--jwt-secret` worked. Without either, they use
+  the server's own `INVENTARIO_RUN_JWT_SECRET`, so inside the server's
+  container they need no secret on the command line.
+
+### Security
+
+- The `--help` of a command no longer prints secrets. A flag's default is the
+  value read from the environment or the config file, so `--help` inside the
+  server's container printed the database DSN with its password, and for
+  `inventario run` also the JWT secret, API keys, the SMTP password and Redis
+  URLs with their passwords. URLs now show `xxxxx` for the password, and the
+  other secrets show `(hidden)`. Rotate a password that `--help` printed into
+  a log or a shared terminal.
+
+### Operators
+
+- A migration adds `location_groups.settings` (JSONB, default `{}`), where a
+  group's AI providers are stored with their API keys encrypted under the
+  JWT secret, as a tenant's are. The previous release keeps working against
+  the new schema. `INVENTARIO_RUN_AI_VISION_DISABLE_TENANT_PROVIDERS=true`
+  turns group providers off as well
+  ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).
+- A tenant's own AI providers replace the server's provider
+  (`INVENTARIO_RUN_AI_VISION_PROVIDER`) for that tenant; a tenant without them
+  uses the server's; with neither, AI scanning is off for the tenant. They are
+  stored in `tenants.settings` under `ai_vision`, with each API key encrypted
+  (AES-256-GCM) with a key derived from the JWT secret. Set
+  `INVENTARIO_RUN_JWT_SECRET`: a generated secret changes on every start and
+  leaves the stored keys unreadable, and the scan then skips those providers.
+  A stored key is reused only for the same kind of provider at the same
+  endpoint; a new endpoint needs the key again.
+  `INVENTARIO_RUN_AI_VISION_DISABLE_TENANT_PROVIDERS=true` (Helm
+  `aivision.tenantProviders: false`) turns tenant providers off. A tenant endpoint
+  must be a public https URL; the server refuses private, loopback,
+  link-local and 100.64.0.0/10 addresses when the entry is saved and again
+  when it connects, and does not follow redirects, unless `INVENTARIO_RUN_AI_VISION_ALLOW_PRIVATE_ENDPOINTS`
+  (Helm `aivision.allowPrivateEndpoints`) is true. The intake worker now
+  starts whenever tenants may have providers, even with no server provider.
+  A batch source whose tenant has no provider waits (`ai_off`) without using
+  an attempt, instead of failing
+  ([#3169](https://github.com/denisvmedia/inventario/issues/3169)).
+
 ## [0.4.2] - 2026-12-12
 
 A summary of this release is in
@@ -2234,7 +2325,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/denisvmedia/inventario/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/denisvmedia/inventario/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/denisvmedia/inventario/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/denisvmedia/inventario/compare/v0.3.0...v0.4.0
