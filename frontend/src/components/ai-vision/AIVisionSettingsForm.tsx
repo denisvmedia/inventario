@@ -327,6 +327,7 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
   // the reason and the entry's position in meta.
   function saveErrorMessage(err: unknown): string {
     if (getServerErrorCode(err) === "group.ai_providers_not_allowed") {
+      onRetry()
       return t("aiVision.group.notAllowed.detail")
     }
     if (getServerErrorCode(err) === "admin.tenant.ai_vision_conflict") {
@@ -343,6 +344,14 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
         : reason
     }
     return t("aiVision.saveError")
+  }
+
+  // The organization stopped letting groups set their own providers after
+  // the form loaded: read the settings again, so the form shows that.
+  function refusedByPolicy(err: unknown): boolean {
+    if (getServerErrorCode(err) !== "group.ai_providers_not_allowed") return false
+    onRetry()
+    return true
   }
 
   function onLoadModels(row: Row) {
@@ -363,7 +372,7 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
           r.error
         )
       )
-      .catch(() => settle([], "unavailable"))
+      .catch((err) => settle([], refusedByPolicy(err) ? "not_allowed" : "unavailable"))
   }
 
   // modelsFor is the row's model list, if it was asked with the row's
@@ -383,7 +392,9 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
     test
       .mutateAsync(inputOf(row))
       .then(settle)
-      .catch(() => settle({ ok: false, error: "unavailable" }))
+      .catch((err) =>
+        settle({ ok: false, error: refusedByPolicy(err) ? "not_allowed" : "unavailable" })
+      )
   }
 
   return (
@@ -409,7 +420,13 @@ export function AIVisionSettingsForm<D extends AIVisionFormData>({
           <AlertTitle>{t("aiVision.storedChanged.title")}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {t("aiVision.storedChanged.detail")}
-            <Button type="button" variant="outline" size="sm" onClick={reset} disabled={locked}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={reset}
+              disabled={locked || (data.revision ?? 0) === editRevision}
+            >
               {t("aiVision.storedChanged.load")}
             </Button>
           </AlertDescription>

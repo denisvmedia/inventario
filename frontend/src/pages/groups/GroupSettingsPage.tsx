@@ -164,6 +164,9 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
   // it. Name follows the new semantics; the test-id ("last-admin-notice")
   // is kept for compatibility with the existing e2e/test selectors.
   const isLastOwner = isOwner && ownerCount === 1
+  // A member who is not an admin and opens ?section=ai gets Info, the first
+  // section, once the membership is known.
+  const shown: SectionId = active === "ai" && !isAdmin && !membersQuery.isLoading ? "info" : active
 
   if (groupQuery.isLoading) {
     return (
@@ -199,9 +202,9 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
         />
 
         <div className="flex flex-col gap-6 md:flex-row">
-          <GroupSettingsNav active={active} onSelect={setActive} isAdmin={isAdmin} />
+          <GroupSettingsNav active={shown} onSelect={setActive} isAdmin={isAdmin} />
           <div className="min-w-0 flex-1">
-            {active === "info" ? (
+            {shown === "info" ? (
               <InfoSection
                 groupId={groupId}
                 groupSlug={group.slug ?? null}
@@ -209,7 +212,7 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
                 ownerName={ownerName}
               />
             ) : null}
-            {active === "sections" ? (
+            {shown === "sections" ? (
               <div className="space-y-6" data-testid="group-section-sections">
                 <SectionsCard group={group} isAdmin={isAdmin} />
                 {/* Keyed by the route's group, so moving to another group's
@@ -217,10 +220,10 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
                 <CollectionSetCard key={groupId} group={group} isAdmin={isAdmin} />
               </div>
             ) : null}
-            {active === "ai" && isAdmin ? (
+            {shown === "ai" && isAdmin ? (
               <GroupAISection groupId={groupId} groupSlug={group.slug ?? null} />
             ) : null}
-            {active === "members" ? (
+            {shown === "members" ? (
               <MembersSection
                 groupId={groupId}
                 groupSlug={group.slug ?? null}
@@ -228,16 +231,16 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
                 membersLoading={membersQuery.isLoading}
               />
             ) : null}
-            {active === "notifications" ? (
+            {shown === "notifications" ? (
               <NotificationsSection
                 groupSlug={group.slug ?? null}
                 hideWarrantyAlerts={isSectionHidden(group, "warranties")}
               />
             ) : null}
-            {active === "data" ? (
+            {shown === "data" ? (
               <DataSection groupSlug={group.slug ?? null} isAdmin={isAdmin} />
             ) : null}
-            {active === "management" ? (
+            {shown === "management" ? (
               <ManagementSection groupId={groupId} groupName={group.name ?? ""} isAdmin={isAdmin} />
             ) : null}
           </div>

@@ -602,7 +602,7 @@
     },
     "storedChanged": {
       "conflict": "Neuloženo: někdo toto nastavení uložil po vašem otevření. Načtěte uložené nastavení a změnu proveďte znovu.",
-      "detail": "Po zahájení vašich úprav někdo uložil nastavení AI tohoto tenanta. Uložením teď jeho změny nahradíte.",
+      "detail": "Někdo tato nastavení AI uložil, když jste je upravovali, takže uložení vašich změn by bylo odmítnuto. Načtěte uložené nastavení a změnu proveďte znovu.",
       "load": "Načíst uložené nastavení",
       "title": "Uložené nastavení se změnilo"
     },
@@ -613,6 +613,7 @@
         "auth": "Poskytovatel odmítl API klíč.",
         "bad_response": "Odpověď poskytovatele se nepodařilo přečíst.",
         "invalid": "Tento záznam nelze v této podobě použít.",
+        "not_allowed": "Organizace už skupinám nepovoluje vlastní poskytovatele.",
         "timeout": "Poskytovatel neodpověděl včas.",
         "unavailable": "Poskytovatel není dostupný nebo odmítl model či požadavek."
       },

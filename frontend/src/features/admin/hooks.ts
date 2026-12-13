@@ -549,7 +549,11 @@ export function useSaveAdminTenantAIVision(tenantId: string) {
   >({
     mutationFn: ({ revision, mode, providers, groups_allowed }) =>
       putAdminTenantAIVision(tenantId, revision, mode, providers, groups_allowed),
-    onSuccess: (data) => qc.setQueryData(adminKeys.tenantAIVision(tenantId), data),
+    // A GET that started before the save must not replace its answer.
+    onSuccess: async (data) => {
+      await qc.cancelQueries({ queryKey: adminKeys.tenantAIVision(tenantId) })
+      qc.setQueryData(adminKeys.tenantAIVision(tenantId), data)
+    },
     // A conflict means the stored settings moved on: read them again, so
     // the form can offer them.
     onError: () => qc.invalidateQueries({ queryKey: adminKeys.tenantAIVision(tenantId) }),

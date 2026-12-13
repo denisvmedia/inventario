@@ -47,6 +47,8 @@ export function TenantAIVisionTab({ tenantId, canManage }: TenantAIVisionTabProp
   const data = query.data
   return (
     <AIVisionSettingsForm
+      // A draft belongs to its tenant: another tenant starts a fresh form.
+      key={tenantId}
       data={data}
       editable={canManage}
       summary={<SourceSummary data={data} />}

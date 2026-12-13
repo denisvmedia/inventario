@@ -409,3 +409,17 @@ func TestAnthropicProvider_Effort(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 	c.Assert(string(body), qt.Not(qt.Contains), "output_config")
 }
+
+func TestAnthropicProvider_OversizedAnswerIsABadResponse(t *testing.T) {
+	c := qt.New(t)
+
+	client, _ := newFakeClient(func(_ *http.Request) (*http.Response, error) {
+		return mustResponse(200, `{"content":"`+strings.Repeat("x", aivision.MaxScanResponseBytes)+`"}`), nil
+	})
+
+	provider, _ := anthropic.New(anthropic.Config{APIKey: "sk-test", HTTPClient: client})
+	_, err := provider.Scan(context.Background(), aivision.ScanRequest{
+		Photos: []aivision.PhotoInput{{ContentType: "image/jpeg", Data: []byte("x")}},
+	})
+	c.Assert(err, qt.ErrorIs, aivision.ErrProviderBadResponse)
+}

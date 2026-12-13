@@ -136,15 +136,15 @@ describe("<GroupSettingsPage /> — AI (#3169)", () => {
     expect(screen.queryByTestId("ai-vision-save")).not.toBeInTheDocument()
   })
 
-  it("shows the AI section to group admins only", async () => {
+  it("shows the AI section to group admins only, and Info for a link to it", async () => {
     const backend = groupBackend("user")
     server.use(...backend.handlers)
-    renderSettings("/groups/g1/settings")
+    renderSettings()
 
-    expect(await screen.findByTestId("group-settings-nav-info")).toBeInTheDocument()
     await waitFor(() =>
-      expect(screen.getByTestId("group-settings-nav-members")).toBeInTheDocument()
+      expect(screen.getByTestId("group-settings-nav-info")).toHaveAttribute("data-active", "true")
     )
     expect(screen.queryByTestId("group-settings-nav-ai")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("group-section-ai")).not.toBeInTheDocument()
   })
 })

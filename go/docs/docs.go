@@ -12507,7 +12507,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Forbidden - not a group admin, or the server turned tenant and group providers off",
+                        "description": "Forbidden - the server turned tenant and group providers off (admin.tenant.ai_providers_disabled); a caller who is not a group admin gets a plain-text 403",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -12564,7 +12564,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Forbidden - not a group admin, or groups may not set their own providers (group.ai_providers_not_allowed)",
+                        "description": "Forbidden - groups may not set their own providers (group.ai_providers_not_allowed); a caller who is not a group admin gets a plain-text 403",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -12635,7 +12635,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Forbidden - not a group admin, or groups may not set their own providers",
+                        "description": "Forbidden - groups may not set their own providers (group.ai_providers_not_allowed); a caller who is not a group admin gets a plain-text 403",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -12694,7 +12694,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "Forbidden - not a group admin, or groups may not set their own providers",
+                        "description": "Forbidden - groups may not set their own providers (group.ai_providers_not_allowed); a caller who is not a group admin gets a plain-text 403",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/render"
 
@@ -57,7 +58,7 @@ func (*GroupAIVisionResponse) Render(_ http.ResponseWriter, r *http.Request) err
 // @Produce json
 // @Param groupID path string true "Group ID"
 // @Success 200 {object} GroupAIVisionResponse "OK"
-// @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin, or the server turned tenant and group providers off"
+// @Failure 403 {object} jsonapi.Errors "Forbidden - the server turned tenant and group providers off (admin.tenant.ai_providers_disabled); a caller who is not a group admin gets a plain-text 403"
 // @Failure 404 {object} jsonapi.Errors "Group not found"
 // @Router /groups/{groupID}/ai-vision [get]
 func (api *groupsAPI) getGroupAIVision(w http.ResponseWriter, r *http.Request) {
@@ -88,7 +89,7 @@ func (api *groupsAPI) getGroupAIVision(w http.ResponseWriter, r *http.Request) {
 // @Param data body GroupAIVisionRequest true "Mode and providers in order"
 // @Success 200 {object} GroupAIVisionResponse "OK"
 // @Failure 400 {object} jsonapi.Errors "Bad Request - invalid body"
-// @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin, or groups may not set their own providers (group.ai_providers_not_allowed)"
+// @Failure 403 {object} jsonapi.Errors "Forbidden - groups may not set their own providers (group.ai_providers_not_allowed); a caller who is not a group admin gets a plain-text 403"
 // @Failure 404 {object} jsonapi.Errors "Group not found"
 // @Failure 409 {object} jsonapi.Errors "Conflict - the settings were saved since the given revision (admin.tenant.ai_vision_conflict)"
 // @Failure 422 {object} jsonapi.Errors "Unprocessable Entity - an invalid provider entry (admin.tenant.ai_provider_invalid)"
@@ -137,7 +138,7 @@ func (api *groupsAPI) putGroupAIVision(w http.ResponseWriter, r *http.Request) {
 // @Param data body AdminTenantAIVisionTestRequest true "Provider"
 // @Success 200 {object} AdminTenantAIVisionTestResponse "OK"
 // @Failure 400 {object} jsonapi.Errors "Bad Request - invalid body"
-// @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin, or groups may not set their own providers"
+// @Failure 403 {object} jsonapi.Errors "Forbidden - groups may not set their own providers (group.ai_providers_not_allowed); a caller who is not a group admin gets a plain-text 403"
 // @Failure 404 {object} jsonapi.Errors "Group not found"
 // @Router /groups/{groupID}/ai-vision/test [post]
 func (api *groupsAPI) testGroupAIVision(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +174,7 @@ func (api *groupsAPI) testGroupAIVision(w http.ResponseWriter, r *http.Request) 
 // @Param data body AdminTenantAIVisionTestRequest true "Provider"
 // @Success 200 {object} AdminTenantAIVisionModelsResponse "OK"
 // @Failure 400 {object} jsonapi.Errors "Bad Request - invalid body"
-// @Failure 403 {object} jsonapi.Errors "Forbidden - not a group admin, or groups may not set their own providers"
+// @Failure 403 {object} jsonapi.Errors "Forbidden - groups may not set their own providers (group.ai_providers_not_allowed); a caller who is not a group admin gets a plain-text 403"
 // @Failure 404 {object} jsonapi.Errors "Group not found"
 // @Router /groups/{groupID}/ai-vision/models [post]
 func (api *groupsAPI) listGroupAIModels(w http.ResponseWriter, r *http.Request) {
@@ -249,7 +250,11 @@ func (api *groupsAPI) auditGroupAIVision(r *http.Request, action, groupID string
 	}
 	tenantID := user.TenantID
 	entityType := "location_group"
-	api.auditService.LogAuth(r.Context(), services.AuthEvent{
+	// The change may have committed after the client went away; the audit
+	// row is written all the same.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Second)
+	defer cancel()
+	api.auditService.LogAuth(ctx, services.AuthEvent{
 		Action:     action,
 		UserID:     &user.ID,
 		TenantID:   &tenantID,

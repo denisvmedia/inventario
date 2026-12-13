@@ -45,6 +45,8 @@ export function GroupAISection({
     const data = query.data
     body = (
       <AIVisionSettingsForm
+        // A draft belongs to its group: another group starts a fresh form.
+        key={groupId}
         data={data}
         editable
         summary={<GroupSourceSummary data={data} />}

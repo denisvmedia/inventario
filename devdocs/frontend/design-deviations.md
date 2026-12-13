@@ -1537,6 +1537,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #1389 by the owner's decision of 2026-11-26 to hide the frozen plans feature behind a deployment flag that is off by default.
 - **Reversion plan**: Back to the four tiles when the owner unfreezes plans and deployments turn the flag on.
 
+#### 2026-12-13 — Admin tenant detail: AI tab and the group permission switch
+
+- **Issue/PR**: #3169 (#3230, #3240)
+- **Mock**: [`design-mocks/src/views/admin/TenantDetailView.tsx`](../../design-mocks/src/views/admin/TenantDetailView.tsx) (L108–L119) has two tabs, Users and Groups, and no AI settings.
+- **Reality**: `frontend/src/pages/admin/AdminTenantDetailPage.tsx` adds an **AI** tab rendering `frontend/src/pages/admin/TenantAIVisionTab.tsx`, which wraps the shared `frontend/src/components/ai-vision/AIVisionSettingsForm.tsx`: an `Alert` saying which providers a scan of the tenant uses now, a bordered card with a `Switch` **Let groups set their own AI providers** and a hint line, a `RadioGroup` of three modes, and in custom mode the ordered provider list with its fields, **Test**, **Load models**, move and remove buttons, **Add provider**, **Discard** and **Save**. With tenant providers turned off on the server, a muted line replaces the form.
+- **Why**: not present in mock. #3169 asks for per-tenant AI providers set in the back office, and the group level needs a per-tenant permission, off by default.
+- **Approved by**: user (explicit) — the 2026-12-12 request for per-tenant providers and the 2026-12-13 request for a group level, off until the organization allows it
+- **Reversion plan**: Follow the mock if `inventario-design` draws AI settings for a tenant; otherwise permanent.
+
 #### 2026-11-25 — Trash page (`/g/:slug/trash`)
 
 - **Issue/PR**: #2799 / PR #2835

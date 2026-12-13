@@ -348,7 +348,9 @@ export function useSaveGroupAIVision(groupId: string, groupSlug: string | null) 
   >({
     mutationFn: ({ revision, mode, providers }) =>
       putGroupAIVision(groupId, revision, mode, providers),
-    onSuccess: (data) => {
+    // A GET that started before the save must not replace its answer.
+    onSuccess: async (data) => {
+      await queryClient.cancelQueries({ queryKey: groupKeys.aiVision(groupId) })
       queryClient.setQueryData(groupKeys.aiVision(groupId), data)
       if (groupSlug) void queryClient.invalidateQueries({ queryKey: intakeKeys.limits(groupSlug) })
     },

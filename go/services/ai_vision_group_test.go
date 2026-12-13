@@ -209,3 +209,19 @@ func TestAIVisionGroup_ScanUsesTheGroupOfTheContext(t *testing.T) {
 	c.Assert(err, qt.ErrorIs, services.ErrScanProviderDisabled)
 	c.Assert(env.server.calls, qt.Equals, 0)
 }
+
+func TestAIVisionGroup_NothingToInheritFromUnreadableTenantSettings(t *testing.T) {
+	c := qt.New(t)
+	env := newGroupEnv(c)
+	ctx := context.Background()
+	tenant, err := env.tenants.Get(ctx, env.tenantID)
+	c.Assert(err, qt.IsNil)
+	tenant.Settings[services.AIVisionSettingsKey] = map[string]any{"providers": "not a list"}
+	_, err = env.tenants.Update(ctx, *tenant)
+	c.Assert(err, qt.IsNil)
+
+	view, err := env.svc.GroupGet(ctx, env.tenantID, env.groupID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(view.InheritedSource, qt.Equals, services.AIVisionSourceNone)
+	c.Assert(view.Source, qt.Equals, services.AIVisionSourceNone)
+}

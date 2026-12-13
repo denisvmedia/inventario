@@ -46,10 +46,11 @@ func (s *AIVisionSettingsService) GroupGet(ctx context.Context, tenantID, groupI
 	if s.groups == nil {
 		return nil, errxtrace.Classify(ErrAIVisionGroupsNotAllowed)
 	}
-	tenantStored, allowed, err := s.groupsAllowed(ctx, tenantID)
-	if err != nil && !errors.Is(err, ErrAIVisionSettingsUnreadable) {
-		return nil, err
+	tenantStored, allowed, tenantErr := s.groupsAllowed(ctx, tenantID)
+	if tenantErr != nil && !errors.Is(tenantErr, ErrAIVisionSettingsUnreadable) {
+		return nil, tenantErr
 	}
+	// Unreadable tenant settings give the group nothing to inherit.
 	group, err := s.groups.Get(ctx, groupID)
 	if err != nil {
 		return nil, err
@@ -60,7 +61,10 @@ func (s *AIVisionSettingsService) GroupGet(ctx context.Context, tenantID, groupI
 	} else if decodeErr != nil {
 		return nil, decodeErr
 	}
-	_, inherited := s.resolve(ctx, tenantID, tenantStored)
+	inherited := AIVisionSourceNone
+	if tenantErr == nil {
+		_, inherited = s.resolve(ctx, tenantID, tenantStored)
+	}
 	view := &GroupAIVisionView{
 		Revision:        stored.Revision,
 		Mode:            stored.effectiveMode(),
