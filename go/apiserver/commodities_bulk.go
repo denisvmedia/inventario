@@ -297,6 +297,10 @@ func bulkResultFail(ctx context.Context, resource string, f services.BulkFailure
 	switch {
 	case errors.Is(f.Err, registry.ErrNotFound):
 		out.Code, out.Error = "not_found", "not found"
+	case errors.Is(f.Err, registry.ErrCommodityLentOut):
+		out.Code, out.Error = "lent_out", "the item is lent out"
+	case errors.Is(f.Err, registry.ErrCommodityInTrash):
+		out.Code, out.Error = "in_trash", "the item is in Trash"
 	case isValidationError(f.Err):
 		out.Code, out.Error = "invalid", f.Err.Error()
 		out.Field, out.Reason = validationFieldReason(f.Err)

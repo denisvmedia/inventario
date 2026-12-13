@@ -12,6 +12,7 @@ import { useMemo, useState } from "react"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 import {
+  ArrowRightLeft,
   CheckCircle2,
   CircleDot,
   HandHelping,
@@ -219,6 +220,8 @@ function renderEventIcon(kind: CommodityEventKind, className: string) {
       return <CheckCircle2 {...props} />
     case "moved":
       return <MapPin {...props} />
+    case "group_moved":
+      return <ArrowRightLeft {...props} />
     case "price_changed":
       return <Tag {...props} />
     case "cover_changed":
@@ -280,6 +283,13 @@ function labelFor(
         from: friendlyFrom,
         to: friendlyTo,
       })
+    }
+    case "group_moved": {
+      const from = stringField(ev.before, "group_name")
+      const to = stringField(ev.after, "group_name")
+      if (from && to)
+        return `${t("commodities:detail.historyEvent.groupMovedLabel")}: ${from} → ${to}`
+      return t("commodities:detail.historyEvent.groupMovedLabel")
     }
     case "moved": {
       const from = areaName(stringField(ev.before, "area_id"))

@@ -120,6 +120,17 @@ func (r *FileRegistry) insertLink(ctx context.Context, tx *sqlx.Tx, file *models
 	return &stored, false, nil
 }
 
+// lockLinkedItem takes a share lock on the item a link attaches to, so the
+// link waits for a move of the item to another group and then fails, since
+// the item is gone from the group, instead of staying behind in it. Links to
+// other entities need no lock.
+func (r *FileRegistry) lockLinkedItem(ctx context.Context, tx *sqlx.Tx, link models.FileLink) error {
+	if link.EntityType != models.FileLinkCommodity || link.EntityID == "" {
+		return nil
+	}
+	return lockParentCommodity(r.tableNames.Commodities(), link.EntityID)(ctx, tx)
+}
+
 // lockFileForShare reads the file row and holds a share lock on it until the
 // transaction ends, so DeleteIfUnlinked cannot delete the file while a link to
 // it is being written.
@@ -162,6 +173,11 @@ func (r *FileRegistry) addLink(ctx context.Context, link models.FileLink, inStat
 		created bool
 	)
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		// The item before the file, in the order a move to another group
+		// locks them, so the two wait for each other instead of deadlocking.
+		if err := r.lockLinkedItem(ctx, tx, link); err != nil {
+			return err
+		}
 		file, err := r.lockFileForShare(ctx, tx, link.FileID)
 		if err != nil {
 			return err

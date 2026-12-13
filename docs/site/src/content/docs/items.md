@@ -675,6 +675,51 @@ An item opened from the [Inbox](../inbox/#review-the-items-one-by-one) walks
 the inbox's items to review the same way, and **Back to inbox** returns to the
 inbox.
 
+## Move an item to another group
+
+You can move an item to another group you belong to, for example when it goes
+from your home to your cottage. On the item's page, click the **Move to another
+group** button (two arrows) next to **Delete**. Pick the **group**, then an
+**area** in that group, or **No area** to place it later, and click **Move**.
+The item opens in its new group.
+
+Everything that belongs to the item goes with it: its photos and files, its
+history, loans, services, maintenance, reminders and warranty reminders. In
+the new group:
+
+- **Tags, seller, type and custom fields** are matched by name. When the
+  group has none of that name, it gets one, copied from the old group.
+- **Asset ID** stays the same when that number is free in the new group.
+  Otherwise the item gets the next free number, so print a new label.
+- **A file the item shares** with other things in the old group, such as one
+  invoice for several items, stays in the old group, and the item gets its own
+  copy.
+- **Some custom field values are dropped:**
+  - a field that links to another item of the old group, and the links from
+    other items of the old group to this one;
+  - a field whose name the new group already uses for a field of another
+    type, such as a date field where the new group has a text field;
+  - a field the new group has no room for, when it already has the most
+    custom fields a group can keep.
+
+  The move says how many values it dropped, so check the item's fields after
+  a move between groups that use custom fields differently.
+
+The history shows the move as **Moved to another group**, with both group
+names.
+
+If the two groups use different currencies, the dialog asks for the item's
+**purchase price** and **current value** in the new group's currency. Leave a
+field empty if you don't know the value. The original purchase price stays in
+the currency you paid in.
+
+You need to be allowed to edit items in both groups: a viewer of the new group
+can't move items into it. An item that is lent out, or in the Trash, can't be
+moved. Mark it returned, or restore it, first.
+
+To move several items at once, see
+[Select and change items in bulk](#select-and-change-items-in-bulk).
+
 ## Asset IDs and QR labels
 
 Every item gets an **asset ID**, a short number such as `A-0042`. Numbers are
@@ -996,6 +1041,11 @@ On the **All Items** page you can act on several items at once:
        then click **Apply**. You can also type a new tag to add. Tags you do
        not pick stay on each item as they are, so this never replaces an
        item's tags.
+     - **Move to another group…** — pick a group and an area there, as for
+       [one item](#move-an-item-to-another-group). When the groups use
+       different currencies, each item's values in the old currency are
+       cleared, and an item whose only price is in the old currency fails:
+       move it on its own to enter its values.
      - **Type…** — pick one of your group's [item types](../item-types/), or add
        one with **New type**, and click **Set type**.
      - Under **Set status**, a status. **Lost**, **Disposed**,

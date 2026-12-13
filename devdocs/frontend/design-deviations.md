@@ -35,6 +35,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-13 — Move items to another group: item page button, bulk menu entry, dialog, history line
+
+- **Issue/PR**: #3243
+- **Mock**: Not present in mock. [`design-mocks/src/components/ItemDetail.tsx`](../../design-mocks/src/components/ItemDetail.tsx) has no way to move an item between groups, and the mock has one inventory, not groups. Fallback: the existing action row of the item page and the Items bulk bar's Edit menu (recorded in the entries above), and [`design-mocks/src/views/UIShowcaseView.tsx`](../../design-mocks/src/views/UIShowcaseView.tsx) (Dialog, Select, Input, Alert).
+- **Reality**: The item page's action row gets an outline icon button (`ArrowRightLeft`, labeled **Move to another group**) between Print label and Delete, for members who may edit items. The Items bulk bar's **Edit** menu starts with **Move to another group…** and a separator. Both open `frontend/src/components/items/MoveToGroupDialog.tsx`: a `NativeSelect` of the user's other active groups, then a `NativeSelect` of that group's areas as "Location / Area" with **No area** first. For one item moved to a group of another currency, a muted line and two inputs ask for the purchase price and current value in that currency; for several items, an `Alert` says that values in the old currency are cleared. A refused move is shown in the dialog in destructive text. After a single move the page opens the item in its new group with a success toast. The history timeline shows **Moved to another group: A → B** with the `ArrowRightLeft` icon.
+- **Why**: not present in mock. The user asked for moving items between groups, from the item page and in bulk, taking everything that fits along, and asking for the values when the currencies differ.
+- **Approved by**: user (explicit) — the 2026-12-13 request to build the move, with the answers: everything that fits, keep the original price and ask for the values, item page action and bulk action. The icon button and the place in the Edit menu are agent-suggested.
+- **Reversion plan**: Follow the mock if `inventario-design` draws a cross-group move; otherwise permanent.
+
 #### 2026-11-27 — Item edit form: a save refused because the item changed meanwhile
 
 - **Issue/PR**: #2981

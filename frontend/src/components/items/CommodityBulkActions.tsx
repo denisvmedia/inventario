@@ -5,6 +5,7 @@ import { ChevronDown, QrCode, Trash2 } from "lucide-react"
 
 import { BulkResultDialog } from "@/components/items/BulkResultDialog"
 import { BulkTypeDialog, type BulkTypeError } from "@/components/items/BulkTypeDialog"
+import { MoveToGroupDialog, moveToGroupErrorKey } from "@/components/items/MoveToGroupDialog"
 import { StatusTransitionDialog } from "@/components/items/StatusTransitionDialog"
 import { BulkTagsDialog, type BulkTagsChange } from "@/components/tags/BulkTagsDialog"
 import { BulkActionBar } from "@/components/ui/bulk-action-bar"
@@ -39,6 +40,7 @@ import {
 import {
   useBulkDeleteCommodities,
   useBulkMoveCommodities,
+  useBulkMoveCommoditiesToGroup,
   useBulkUpdateCommodities,
 } from "@/features/commodities/hooks"
 import { commodityHref } from "@/features/commodities/listContext"
@@ -67,6 +69,7 @@ type TerminalBulkStatus = Exclude<CommodityBulkStatusValue, "in_use">
 type BulkAction =
   | { kind: "update"; patch: CommodityBulkPatch }
   | { kind: "move"; areaId: string }
+  | { kind: "groupMove"; targetGroup: string; areaId: string; expectedCurrency?: string }
   | { kind: "delete" }
 
 // The items an action was confirmed for, captured when its dialog opens so
@@ -97,7 +100,7 @@ interface Outcome {
   version: SelectionVersion
 }
 
-type DialogKind = "move" | "tags" | "type" | "status"
+type DialogKind = "move" | "group" | "tags" | "type" | "status"
 
 export interface CommodityBulkActionsProps {
   selection: CommoditySelectionControls
@@ -146,6 +149,7 @@ export function CommodityBulkActions({
   const undoDelete = useUndoItemDelete()
   const bulkDelete = useBulkDeleteCommodities()
   const bulkMove = useBulkMoveCommodities()
+  const bulkGroupMove = useBulkMoveCommoditiesToGroup()
   const bulkUpdate = useBulkUpdateCommodities()
 
   const [dialog, setDialog] = useState<DialogKind | null>(null)
@@ -167,7 +171,8 @@ export function CommodityBulkActions({
   const checked = selection.checkedOn(pageIds)
   const pageSelected = pageIds.length > 0 && pageIds.every((id) => checked.has(id))
   const count = selection.count
-  const pending = bulkDelete.isPending || bulkMove.isPending || bulkUpdate.isPending
+  const pending =
+    bulkDelete.isPending || bulkMove.isPending || bulkGroupMove.isPending || bulkUpdate.isPending
 
   function currentTarget(): Target {
     return {
@@ -219,6 +224,13 @@ export function CommodityBulkActions({
         return bulkUpdate.mutateAsync({ selection: sel, patch: action.patch })
       case "move":
         return bulkMove.mutateAsync({ selection: sel, areaId: action.areaId })
+      case "groupMove":
+        return bulkGroupMove.mutateAsync({
+          selection: sel,
+          targetGroup: action.targetGroup,
+          areaId: action.areaId,
+          expectedCurrency: action.expectedCurrency,
+        })
       case "delete":
         return bulkDelete.mutateAsync(sel)
     }
@@ -281,7 +293,9 @@ export function CommodityBulkActions({
     const message =
       action.kind === "move"
         ? t("commodities:toast.bulkMoved", { count: done })
-        : t("commodities:toast.bulkUpdated", { count: done })
+        : action.kind === "groupMove"
+          ? t("commodities:moveToGroup.movedMany", { count: done })
+          : t("commodities:toast.bulkUpdated", { count: done })
     toast.success(message, { description })
   }
 
@@ -348,7 +362,9 @@ export function CommodityBulkActions({
       toast.error(t("commodities:toast.bulkTooMany", { max: meta.max ?? MAX_BULK_QUERY_ITEMS }))
       return
     }
-    if (action.kind === "move") {
+    if (action.kind === "groupMove") {
+      toast.error(t(moveToGroupErrorKey(err)))
+    } else if (action.kind === "move") {
       toastMutationError(err, t("commodities:toast.bulkMoveError"))
     } else if (action.kind === "delete") {
       toastMutationError(err, t("commodities:toast.bulkDeleteError"))
@@ -513,6 +529,13 @@ export function CommodityBulkActions({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem
+                    onSelect={() => openDialog("group")}
+                    data-testid="commodities-bulk-move-to-group"
+                  >
+                    {t("commodities:moveToGroup.bulkAction")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
                     onSelect={() => openDialog("tags")}
                     data-testid="commodities-bulk-edit-tags"
                   >
@@ -617,6 +640,23 @@ export function CommodityBulkActions({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <MoveToGroupDialog
+        open={dialog === "group"}
+        onOpenChange={(open) => {
+          if (!open) setDialog(null)
+        }}
+        count={target?.count ?? 0}
+        isPending={pending}
+        onSubmit={async (req) => {
+          await submit({
+            kind: "groupMove",
+            targetGroup: req.targetGroup,
+            areaId: req.areaId,
+            expectedCurrency: req.expectedCurrency,
+          })
+        }}
+      />
 
       <BulkTagsDialog
         kind="commodity"

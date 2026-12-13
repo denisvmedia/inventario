@@ -35,6 +35,12 @@ import {
   type ListCommoditiesOptions,
   type UpdateCommodityRequest,
 } from "./api"
+import {
+  bulkMoveCommoditiesToGroup,
+  moveCommodityToGroup,
+  type CommodityGroupMoveResult,
+  type MoveCommodityToGroupRequest,
+} from "./api"
 import { commodityKeys } from "./keys"
 import type { CommoditySearchMatch } from "./query"
 
@@ -418,6 +424,38 @@ export function useBulkMoveCommodities() {
     onSettled: () => {
       invalidate.all()
     },
+  })
+}
+
+interface MoveToGroupVars {
+  id: string
+  req: MoveCommodityToGroupRequest
+}
+
+// Moves one item to another group. Every cached list and item can change
+// (the source group loses it, the target group gains it and maybe tags and
+// sellers), so everything is read again.
+export function useMoveCommodityToGroup() {
+  const queryClient = useQueryClient()
+  return useMutation<CommodityGroupMoveResult, Error, MoveToGroupVars>({
+    mutationFn: ({ id, req }) => moveCommodityToGroup(id, req),
+    onSettled: () => queryClient.invalidateQueries(),
+  })
+}
+
+interface BulkMoveToGroupVars {
+  selection: CommoditySelection
+  targetGroup: string
+  areaId: string
+  expectedCurrency?: string
+}
+
+export function useBulkMoveCommoditiesToGroup() {
+  const queryClient = useQueryClient()
+  return useMutation<CommodityBulkResult, Error, BulkMoveToGroupVars>({
+    mutationFn: ({ selection, targetGroup, areaId, expectedCurrency }) =>
+      bulkMoveCommoditiesToGroup(selection, targetGroup, areaId, expectedCurrency),
+    onSettled: () => queryClient.invalidateQueries(),
   })
 }
 

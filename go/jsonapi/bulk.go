@@ -183,8 +183,9 @@ type BulkResultFail struct {
 	Error string `json:"error"`
 	// Code classifies the failure: not_found (the item does not exist or is
 	// in Trash), invalid (the change does not pass the item's validation;
-	// Error says why) or failed (anything else).
-	Code string `json:"code,omitempty" enums:"not_found,invalid,failed"`
+	// Error says why), lent_out and in_trash (a move to another group of an
+	// item that is lent out or in Trash) or failed (anything else).
+	Code string `json:"code,omitempty" enums:"not_found,invalid,lent_out,in_trash,failed"`
 	// Field and Reason come with invalid: the field the validation refused
 	// and the validator's code for why (for example short_name and
 	// validation_required), so a client can say it in the user's language.

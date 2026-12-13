@@ -2,7 +2,7 @@
 // `name + address + icon + description` (icon + description added by
 // #1531 item 4, alongside the long-standing name + address). Hooks
 // live in `./hooks.ts`.
-import { http } from "@/lib/http"
+import { http, type InGroup } from "@/lib/http"
 import { listAllPages } from "@/lib/list-all-pages"
 import type { Schema } from "@/types"
 
@@ -35,11 +35,14 @@ function envelope(attrs: Partial<Location>) {
 // Returns every location of the active group. The endpoint pages its
 // result, so this reads page after page until it has them all; pickers
 // and name lookups need the whole set.
-export async function listLocations(options: { signal?: AbortSignal } = {}): Promise<Location[]> {
+export async function listLocations(
+  options: { signal?: AbortSignal } & InGroup = {}
+): Promise<Location[]> {
   return listAllPages(async (page, perPage) => {
     const params = new URLSearchParams({ page: String(page), per_page: String(perPage) })
     const body = await http.get<LocationsListResponse>(`/locations?${params.toString()}`, {
       signal: options.signal,
+      group: options.group,
     })
     return {
       rows: (body.data ?? []).map((item) => ({ ...item.attributes, id: item.id })),

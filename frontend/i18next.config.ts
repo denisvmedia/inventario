@@ -61,6 +61,12 @@ export default defineConfig({
       //   the picker via `t(\`commodities:savedViews.icons.${name}\`)` over
       //   SAVED_VIEW_ICON_NAMES (models.ValidSavedViewIcons on the BE).
       "commodities:savedViews.icons.*",
+      // commodities:moveToGroup.errors.* — MoveToGroupDialog maps the error
+      //   code of a refused move to its message key (moveToGroupErrorKey).
+      "commodities:moveToGroup.errors.*",
+      // The price rule of MoveToGroupDialog hands its message key to
+      //   FieldError, which translates it; the extractor sees no t() call.
+      "commodities:moveToGroup.priceInvalid",
       // The name rules of SaveViewDialog hand their message keys to
       //   FieldError, which translates them; the extractor sees no t() call.
       "commodities:savedViews.dialog.nameRequired",

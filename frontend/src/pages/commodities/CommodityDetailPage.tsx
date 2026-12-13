@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import {
   ArrowLeft,
+  ArrowRightLeft,
   BarChart3,
   Calendar,
   CircleDot,
@@ -68,6 +69,7 @@ import {
   StatusTransitionDialog,
   type StatusTransitionPayload,
 } from "@/components/items/StatusTransitionDialog"
+import { MoveToGroupDialog, moveToGroupErrorKey } from "@/components/items/MoveToGroupDialog"
 import { LendTab } from "@/components/loans/LendTab"
 import { MaintenanceTab } from "@/components/maintenance/MaintenanceTab"
 import { CommodityRemindersSection } from "@/components/reminders/CommodityRemindersSection"
@@ -85,6 +87,7 @@ import { formatPrice } from "@/features/commodities/price"
 import {
   useCommodity,
   useDeleteCommodity,
+  useMoveCommodityToGroup,
   useSetCommodityCover,
   useUpdateCommodity,
 } from "@/features/commodities/hooks"
@@ -112,6 +115,7 @@ import {
   isCommodityRevisionConflict,
   type Commodity,
   type LinkedItemSummary,
+  type MoveCommodityToGroupRequest,
   type UpdateCommodityRequest,
 } from "@/features/commodities/api"
 import { CustomFieldValue } from "@/components/customFields/CustomFieldValue"
@@ -266,6 +270,16 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   const itemTypes = useItemTypeLookup()
   const update = useUpdateCommodity()
   const remove = useDeleteCommodity()
+  const moveToGroup = useMoveCommodityToGroup()
+  // The move dialog belongs to the item it opened on: when a review walk
+  // shows another item, it closes instead of moving that one.
+  const [moveFor, setMoveFor] = useState<string | null>(null)
+  const moveOpen = moveFor === id
+  const moveForRef = useRef(moveFor)
+  useEffect(() => {
+    moveForRef.current = moveFor
+  }, [moveFor])
+  const [moveError, setMoveError] = useState<string | null>(null)
   const undoDelete = useUndoItemDelete()
   const setCover = useSetCommodityCover()
   const toast = useAppToast()
@@ -348,8 +362,12 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   const confirmOpen = useRef(false)
   useEffect(() => {
     dialogOpen.current =
-      quickEdit !== null || transitionTarget !== null || uploadOpen || dialogDraft !== null
-  }, [quickEdit, transitionTarget, uploadOpen, dialogDraft])
+      quickEdit !== null ||
+      transitionTarget !== null ||
+      uploadOpen ||
+      moveOpen ||
+      dialogDraft !== null
+  }, [quickEdit, transitionTarget, uploadOpen, moveOpen, dialogDraft])
   // The tabs keep their dialogs and confirms in their own state; each one
   // holds the item through hooks/useItemHold while it is open.
   const tabHolds = useRef(0)
@@ -731,6 +749,34 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     } catch (err) {
       toastSaveError(err, t("commodities:quickEdit.error"))
       return false
+    }
+  }
+
+  // Moves the item to another group and opens it there. The item keeps its
+  // id; its page is now under the target group's slug.
+  async function handleMoveToGroup(req: MoveCommodityToGroupRequest) {
+    const moving = moveFor
+    if (!moving || moving !== commodity?.id) return
+    // The request may end after the user left this item or closed the
+    // dialog: its result then changes nothing on the page.
+    const stillHere = guardLocation()
+    const stillMoving = () => stillHere() && moveForRef.current === moving
+    setMoveError(null)
+    try {
+      const moved = await moveToGroup.mutateAsync({ id: moving, req })
+      const dropped = moved.dropped_field_values ?? 0
+      toast.success(t("commodities:moveToGroup.moved"), {
+        description:
+          dropped > 0 ? t("commodities:moveToGroup.droppedValues", { count: dropped }) : undefined,
+      })
+      if (!stillMoving()) return
+      setMoveFor(null)
+      navigate(
+        `/g/${encodeURIComponent(moved.target_group ?? req.targetGroup)}/commodities/${encodeURIComponent(moved.id)}`
+      )
+    } catch (err) {
+      if (stillMoving()) setMoveError(t(moveToGroupErrorKey(err)))
+      else toastMutationError(err, t(moveToGroupErrorKey(err)))
     }
   }
 
@@ -1203,6 +1249,28 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               </Link>
             </Button>
           )}
+          {canWrite ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setMoveError(null)
+                setMoveFor(id)
+              }}
+              data-testid="commodity-detail-move-to-group"
+              title={
+                migrationLock.locked
+                  ? t("errors:lockedDuringMigration")
+                  : t("commodities:moveToGroup.action")
+              }
+              aria-label={t("commodities:moveToGroup.action")}
+              disabled={migrationLock.locked}
+              aria-disabled={migrationLock.locked || undefined}
+            >
+              <ArrowRightLeft className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
           {/* Delete uses `size="sm"` (h-8 px-3 — slightly wider
               than `size="icon"`'s 8x8 square) to match the mock's
               same-row Edit / Insurance Report buttons. The icon
@@ -1533,6 +1601,15 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       </PageFrame>
 
       {allFieldsDialog}
+
+      <MoveToGroupDialog
+        open={moveOpen}
+        onOpenChange={(open) => setMoveFor(open ? id : null)}
+        item={commodity}
+        onSubmit={handleMoveToGroup}
+        isPending={moveToGroup.isPending}
+        error={moveError}
+      />
 
       <StatusTransitionDialog
         open={transitionTarget !== null}

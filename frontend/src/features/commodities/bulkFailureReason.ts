@@ -15,6 +15,10 @@ export function bulkFailureReason(t: TFunction, f: CommodityBulkFailure): string
       return t("commodities:bulk.result.unknown")
     case "not_sent":
       return t("commodities:bulk.result.notSent")
+    case "lent_out":
+      return t("commodities:moveToGroup.errors.lentOut")
+    case "in_trash":
+      return t("commodities:moveToGroup.errors.inTrash")
     case "invalid":
       return invalidReason(t, f.field ?? "", f.reason ?? "") ?? (f.error || failed(t))
     default:
