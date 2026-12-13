@@ -18,8 +18,8 @@ import (
 // not given, in order: the one for these commands, then the server's own,
 // so the commands work without the flag inside the server's container.
 const (
-	EnvJWTSecret       = "INVENTARIO_BACKOFFICE_MFA_JWT_SECRET" //nolint:gosec // G101: the name of a variable, not a secret
-	EnvServerJWTSecret = "INVENTARIO_RUN_JWT_SECRET"            //nolint:gosec // G101: the name of a variable, not a secret
+	EnvJWTSecret       = "INVENTARIO_BACKOFFICE_MFA_JWT_SECRET" // #nosec G101 -- the name of a variable, not a secret
+	EnvServerJWTSecret = "INVENTARIO_RUN_JWT_SECRET"            // #nosec G101 -- the name of a variable, not a secret
 )
 
 // ResolveJWTSecret converts the flag-supplied JWT secret string into a
