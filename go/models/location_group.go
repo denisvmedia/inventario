@@ -3,7 +3,10 @@ package models
 import (
 	"context"
 	"crypto/rand"
+	"database/sql/driver"
 	"encoding/base64"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/jellydator/validation"
@@ -91,6 +94,12 @@ type LocationGroup struct {
 	//ptah:schema:field name="hidden_sections" type="JSONB" not_null="true" default_expr="'[]'"
 	HiddenSections GroupSections `json:"hidden_sections" db:"hidden_sections"`
 
+	// Settings holds group settings written by their own endpoints, such as
+	// the group's AI scan providers under "ai_vision" (#3169), whose API keys
+	// are stored encrypted. Never part of the group's JSON.
+	//ptah:schema:field name="settings" type="JSONB" not_null="true" default_expr="'{}'"
+	Settings GroupSettings `json:"-" db:"settings" userinput:"false"`
+
 	//ptah:schema:field name="created_at" type="TIMESTAMP" not_null="true" default_expr="CURRENT_TIMESTAMP"
 	CreatedAt time.Time `json:"created_at" db:"created_at" userinput:"false"`
 	//ptah:schema:field name="updated_at" type="TIMESTAMP" not_null="true" default_expr="CURRENT_TIMESTAMP"
@@ -120,6 +129,33 @@ type LocationGroup struct {
 	// callers — none exist today on /groups, but the field is optional so
 	// non-authenticated paths don't synthesize a misleading role).
 	CurrentUserRole *GroupRole `json:"current_user_role,omitempty" db:"-" userinput:"false" readonly:"true"`
+}
+
+// GroupSettings holds a group's settings, keyed by setting, stored as one
+// JSONB object. A nil map is stored as an empty object.
+type GroupSettings map[string]any
+
+// Value implements driver.Valuer.
+func (gs GroupSettings) Value() (driver.Value, error) {
+	if gs == nil {
+		return []byte("{}"), nil
+	}
+	return json.Marshal(gs)
+}
+
+// Scan implements sql.Scanner.
+func (gs *GroupSettings) Scan(value any) error {
+	switch v := value.(type) {
+	case nil:
+		*gs = nil
+		return nil
+	case []byte:
+		return json.Unmarshal(v, gs)
+	case string:
+		return json.Unmarshal([]byte(v), gs)
+	default:
+		return fmt.Errorf("cannot scan group settings from %T", value)
+	}
 }
 
 // LocationGroupIndexes defines PostgreSQL indexes for the location_groups table.

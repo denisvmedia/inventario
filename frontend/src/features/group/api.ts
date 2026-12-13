@@ -1,6 +1,13 @@
 // Pure data-layer functions for the group feature slice. Hooks live in
 // `./hooks.ts`; React-aware code (the provider, useCurrentGroup) sits in
 // `./GroupContext.tsx`.
+import type {
+  TenantAIModelsResult,
+  TenantAIProvider,
+  TenantAIProviderInput,
+  TenantAIProviderTestResult,
+  TenantAIVisionMode,
+} from "@/features/admin/api"
 import { http } from "@/lib/http"
 import type { Schema } from "@/types"
 
@@ -355,4 +362,79 @@ export async function revokeInvite(groupId: string, inviteId: string): Promise<v
   await http.del<void>(
     `/groups/${encodeURIComponent(groupId)}/invites/${encodeURIComponent(inviteId)}`
   )
+}
+
+// A group's own AI scan settings (#3169), as its admin sees them. The
+// organization's own providers are not shown.
+export interface GroupAIVision {
+  revision: number
+  // inherit: the organization's setting; custom: the group's providers;
+  // off: no AI scanning in the group.
+  mode: TenantAIVisionMode
+  // The organization lets its groups set their own providers. While false
+  // the group's settings are kept and not used.
+  allowed: boolean
+  // What a scan in the group uses now.
+  source: "group" | "group_off" | "tenant" | "server" | "off" | "none"
+  // What the organization's setting gives the group in inherit mode.
+  inherited_source: "tenant" | "server" | "off" | "none"
+  providers: TenantAIProvider[]
+}
+
+function groupAIVisionPath(groupId: string): string {
+  return `/groups/${encodeURIComponent(groupId)}/ai-vision`
+}
+
+// GET /groups/{id}/ai-vision (group admins).
+export async function getGroupAIVision(
+  groupId: string,
+  signal?: AbortSignal
+): Promise<GroupAIVision> {
+  const body = await http.get<{ data?: GroupAIVision }>(groupAIVisionPath(groupId), { signal })
+  if (!body.data) throw new Error("Group AI settings response is missing its payload")
+  return body.data
+}
+
+// PUT /groups/{id}/ai-vision. 403 `group.ai_providers_not_allowed` while the
+// organization does not allow it; 409 `admin.tenant.ai_vision_conflict` and
+// 422 `admin.tenant.ai_provider_invalid` as for a tenant.
+export async function putGroupAIVision(
+  groupId: string,
+  revision: number,
+  mode: TenantAIVisionMode,
+  providers: TenantAIProviderInput[]
+): Promise<GroupAIVision> {
+  const body = await http.put<{ data?: GroupAIVision }>(groupAIVisionPath(groupId), {
+    revision,
+    mode,
+    providers,
+  })
+  if (!body.data) throw new Error("Group AI settings response is missing its payload")
+  return body.data
+}
+
+// POST /groups/{id}/ai-vision/test: a small scan through one provider.
+export async function testGroupAIProvider(
+  groupId: string,
+  provider: TenantAIProviderInput
+): Promise<TenantAIProviderTestResult> {
+  const body = await http.post<{ data?: TenantAIProviderTestResult }>(
+    `${groupAIVisionPath(groupId)}/test`,
+    { provider }
+  )
+  if (!body.data) throw new Error("Group AI test response is missing its payload")
+  return body.data
+}
+
+// POST /groups/{id}/ai-vision/models: the models one provider offers.
+export async function listGroupAIModels(
+  groupId: string,
+  provider: TenantAIProviderInput
+): Promise<TenantAIModelsResult> {
+  const body = await http.post<{ data?: TenantAIModelsResult }>(
+    `${groupAIVisionPath(groupId)}/models`,
+    { provider }
+  )
+  if (!body.data) throw new Error("Group AI models response is missing its payload")
+  return body.data
 }

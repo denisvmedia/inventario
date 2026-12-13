@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -439,4 +440,59 @@ func TestLocationGroupRegistry_SetCurrencyMigrationID(t *testing.T) {
 	stored, err = groups.Get(ctx, groupID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(stored.CurrencyMigrationID, qt.IsNil)
+}
+
+func TestLocationGroupRegistry_SetSettingsKey(t *testing.T) {
+	registrySet, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+
+	c := qt.New(t)
+	ctx := context.Background()
+	user := getTestUser(c, registrySet)
+	groups := registrySet.LocationGroupRegistry
+
+	created, err := groups.Create(ctx, newTestGroup(c, user.TenantID, user.ID, "Tools"))
+	c.Assert(err, qt.IsNil)
+	c.Assert(created.Settings, qt.HasLen, 0)
+
+	err = groups.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":1,"mode":"off"}`), new(0))
+	c.Assert(err, qt.IsNil)
+	stored, err := groups.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"revision": float64(1), "mode": "off"})
+	c.Assert(stored.Name, qt.Equals, "Tools")
+
+	// A write that expects another revision is refused and changes nothing.
+	err = groups.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":1,"mode":"inherit"}`), new(0))
+	c.Assert(err, qt.ErrorIs, registry.ErrSettingsConflict)
+	err = groups.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{"revision":2,"mode":"inherit"}`), new(1))
+	c.Assert(err, qt.IsNil)
+	stored, err = groups.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Settings["ai_vision"], qt.DeepEquals, map[string]any{"revision": float64(2), "mode": "inherit"})
+
+	// A rename keeps the settings.
+	renamed := *stored
+	renamed.Name = "Workshop"
+	_, applied, err := groups.UpdateDetails(ctx, created.ID, registry.GroupDetails{Name: renamed.Name}, time.Now())
+	c.Assert(err, qt.IsNil)
+	c.Assert(applied, qt.IsTrue)
+	stored, err = groups.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Settings["ai_vision"], qt.IsNotNil)
+
+	err = groups.SetSettingsKey(ctx, created.ID, "ai_vision", nil, nil)
+	c.Assert(err, qt.IsNil)
+	stored, err = groups.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	_, has := stored.Settings["ai_vision"]
+	c.Assert(has, qt.IsFalse)
+
+	// A group pending deletion takes no settings.
+	_, _, err = groups.MarkPendingDeletion(ctx, created.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+	err = groups.SetSettingsKey(ctx, created.ID, "ai_vision", json.RawMessage(`{}`), nil)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
+	err = groups.SetSettingsKey(ctx, "00000000-0000-0000-0000-000000000000", "ai_vision", nil, nil)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
 }

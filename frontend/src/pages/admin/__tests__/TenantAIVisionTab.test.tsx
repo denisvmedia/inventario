@@ -191,6 +191,7 @@ describe("TenantAIVisionTab", () => {
     expect(sent).toEqual({
       revision: 0,
       mode: "custom",
+      groups_allowed: false,
       providers: [
         { kind: "anthropic", model: "gpt-4o", base_url: "", effort: "", api_key: "sk-openai-9999" },
         {
@@ -402,7 +403,9 @@ describe("TenantAIVisionTab", () => {
     await screen.findByTestId("ai-vision-source-server")
     await user.click(screen.getByLabelText(/^Off/))
     await user.click(screen.getByTestId("ai-vision-save"))
-    await waitFor(() => expect(sent).toEqual({ revision: 2, mode: "off", providers: [] }))
+    await waitFor(() =>
+      expect(sent).toEqual({ revision: 2, mode: "off", providers: [], groups_allowed: false })
+    )
     expect(await screen.findByTestId("ai-vision-source-off")).toBeInTheDocument()
   })
 
@@ -429,5 +432,43 @@ describe("TenantAIVisionTab", () => {
     await user.click(screen.getByLabelText(/^Off/))
     expect(screen.getByTestId("ai-vision-hidden-row-problem")).toBeInTheDocument()
     expect(screen.getByTestId("ai-vision-save")).toBeDisabled()
+  })
+
+  it("lets the platform admin allow the tenant's groups their own providers", async () => {
+    seed({
+      revision: 3,
+      source: "server",
+      providers: [],
+      server: serverProvider,
+      tenant_providers_allowed: true,
+      groups_allowed: false,
+    })
+    let sent: unknown = null
+    server.use(
+      http.put(api("/admin/tenants/t1/ai-vision"), async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
+          data: {
+            revision: 4,
+            mode: "inherit",
+            source: "server",
+            providers: [],
+            server: serverProvider,
+            tenant_providers_allowed: true,
+            groups_allowed: true,
+          },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderTab()
+    const toggle = await screen.findByTestId("ai-vision-groups-allowed")
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    await user.click(screen.getByTestId("ai-vision-save"))
+    await waitFor(() =>
+      expect(sent).toEqual({ revision: 3, mode: "inherit", providers: [], groups_allowed: true })
+    )
+    await waitFor(() => expect(screen.getByTestId("ai-vision-groups-allowed")).toBeChecked())
   })
 })

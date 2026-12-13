@@ -60,6 +60,10 @@ type AdminTenantAIVisionRequest struct {
 	// are given, inherit otherwise.
 	Mode      string                         `json:"mode"`
 	Providers []AdminTenantAIProviderRequest `json:"providers"`
+	// GroupsAllowed lets the tenant's groups set their own mode and
+	// providers, which replace the tenant's for the group. Omitted keeps the
+	// stored choice; off until set.
+	GroupsAllowed *bool `json:"groups_allowed,omitempty" extensions:"x-nullable"`
 }
 
 // AdminTenantAIVisionTestRequest names one provider to test, as the form
@@ -143,6 +147,7 @@ func (api *adminTenantsAPI) getTenantAIVision(w http.ResponseWriter, r *http.Req
 // @Description mode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).
 // @Description An entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.
 // @Description An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
+// @Description groups_allowed lets the tenant's groups set their own mode and providers, which then replace the tenant's for scans in the group; omit it to keep the stored choice.
 // @Description Requires the platform_admin role.
 // @Tags admin
 // @Accept json
@@ -185,12 +190,16 @@ func (api *adminTenantsAPI) putTenantAIVision(w http.ResponseWriter, r *http.Req
 	}
 	ctx, cancel := detachedContext(r, adminTenantStatusTimeout)
 	defer cancel()
-	_, err := api.aiVision.Put(ctx, tenant.ID, req.Revision, req.Mode, in)
+	_, err := api.aiVision.Put(ctx, tenant.ID, req.Revision, req.Mode, in, req.GroupsAllowed)
+	extra := map[string]any{"mode": req.Mode, "revision": req.Revision, "providers": summary}
+	if req.GroupsAllowed != nil {
+		extra["groups_allowed"] = *req.GroupsAllowed
+	}
 	api.auditWrite(r, tenantWriteAudit{
 		action:   AuditActionAdminTenantAIVisionUpdate,
 		tenantID: tenant.ID,
 		err:      err,
-		extra:    map[string]any{"mode": req.Mode, "revision": req.Revision, "providers": summary},
+		extra:    extra,
 	})
 	if err != nil {
 		if errors.Is(err, services.ErrAIVisionConflict) {

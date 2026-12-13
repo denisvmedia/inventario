@@ -52,8 +52,10 @@ the rest.
 
 ### Fill with AI
 
-AI scanning works when your organization has an AI provider: its own, set up
-by an administrator in the back office, or the server's. When it has none,
+AI scanning works when your group has an AI provider: the group's own, set up
+by a group administrator (see [Choose the group's AI scanning](../groups-and-sharing/#choose-the-groups-ai-scanning)),
+the organization's own, set up by an administrator in the back office, or the
+server's. When it has none, or AI scanning is turned off for the group,
 the dialog opens straight on the form with a note that AI scanning is not
 available, and you fill in the item yourself.
 

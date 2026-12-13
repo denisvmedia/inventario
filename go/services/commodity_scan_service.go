@@ -12,6 +12,7 @@ import (
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
 
+	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/internal/aivision"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
@@ -175,12 +176,13 @@ type CommodityScanService struct {
 	now      func() time.Time
 }
 
-// ScanProviderResolver returns the providers a scan of a tenant tries, in
-// order (#3169): the tenant's own, or the server's, or none when AI
-// scanning is off for the tenant. AIVisionSettingsService implements it.
+// ScanProviderResolver returns the providers a scan in a tenant's group
+// tries, in order (#3169): the group's own, the tenant's own, or the
+// server's, or none when AI scanning is off there. groupID is empty for a
+// scan outside a group. AIVisionSettingsService implements it.
 type ScanProviderResolver interface {
-	Providers(ctx context.Context, tenantID string) ([]aivision.Provider, string, error)
-	EnabledFor(ctx context.Context, tenantID string) bool
+	Providers(ctx context.Context, tenantID, groupID string) ([]aivision.Provider, string, error)
+	EnabledFor(ctx context.Context, tenantID, groupID string) bool
 }
 
 // SetProviderResolver makes the service pick the providers per tenant.
@@ -224,14 +226,15 @@ func (s *CommodityScanService) ServerProvider() aivision.Provider {
 	return s.provider
 }
 
-// EnabledFor reports whether a scan of the tenant has a provider to try:
-// the tenant's own or the server's.
+// EnabledFor reports whether a scan of the tenant, in the group of ctx
+// (appctx.GroupFromContext), has a provider to try: the group's own, the
+// tenant's own or the server's.
 func (s *CommodityScanService) EnabledFor(ctx context.Context, tenantID string) bool {
 	if s == nil {
 		return false
 	}
 	if s.resolver != nil {
-		return s.resolver.EnabledFor(ctx, tenantID)
+		return s.resolver.EnabledFor(ctx, tenantID, appctx.GroupIDFromContext(ctx))
 	}
 	return s.provider != nil
 }
@@ -242,12 +245,13 @@ func (s *CommodityScanService) MayScan() bool {
 	return s != nil && (s.provider != nil || s.resolver != nil)
 }
 
-// providersFor returns the providers a scan of the tenant tries, in order.
-// An error means the tenant's settings could not be read; the server's
-// provider is not used then, since the tenant may have replaced it.
+// providersFor returns the providers a scan of the tenant, in the group of
+// ctx, tries, in order. An error means the settings could not be read; the
+// server's provider is not used then, since the tenant or the group may
+// have replaced it.
 func (s *CommodityScanService) providersFor(ctx context.Context, tenantID string) ([]aivision.Provider, error) {
 	if s.resolver != nil {
-		providers, _, err := s.resolver.Providers(ctx, tenantID)
+		providers, _, err := s.resolver.Providers(ctx, tenantID, appctx.GroupIDFromContext(ctx))
 		return providers, err
 	}
 	if s.provider != nil {

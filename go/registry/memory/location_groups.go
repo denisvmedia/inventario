@@ -2,7 +2,9 @@ package memory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -329,6 +331,40 @@ func (r *LocationGroupRegistry) SetHiddenSections(_ context.Context, groupID str
 		g.HiddenSections = sections.Normalize()
 		g.UpdatedAt = models.DBTime(updatedAt)
 	})
+}
+
+// SetSettingsKey writes one key of an active group's settings under the
+// registry lock (see registry.LocationGroupRegistry.SetSettingsKey).
+func (r *LocationGroupRegistry) SetSettingsKey(_ context.Context, groupID, key string, value json.RawMessage, expectedRevision *int) error {
+	if groupID == "" {
+		return registry.ErrFieldRequired
+	}
+	var decoded any
+	if value != nil {
+		if err := json.Unmarshal(value, &decoded); err != nil {
+			return err
+		}
+	}
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	group, ok := r.items.Get(groupID)
+	if !ok || group.Status != models.LocationGroupStatusActive {
+		return registry.ErrNotFound
+	}
+	if expectedRevision != nil && settingsRevision(group.Settings[key]) != *expectedRevision {
+		return registry.ErrSettingsConflict
+	}
+	settings := models.GroupSettings{}
+	maps.Copy(settings, group.Settings)
+	if value == nil {
+		delete(settings, key)
+	} else {
+		settings[key] = decoded
+	}
+	updated := *group
+	updated.Settings = settings
+	r.items.Set(groupID, &updated)
+	return nil
 }
 
 // UpdateDetails writes the name, icon, description, the hidden sections when

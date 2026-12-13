@@ -1,4 +1,4 @@
-h1:+gPb3Sn9y0Wq7V40ftl+VIsjWy1p+JtupJb1y00wiAM=
+h1:+XaNwTF98RNB5TxpI3wDPNYK1TCYyQI4qQd/STO8qTs=
 1789480900_initial_schema.down.sql h1:1b5WJAVMPaNbRsvj+nzs1R6KLQEEm8xv7OkV0gANX8w=
 1789480900_initial_schema.up.sql h1:isJ61I94xBD3lTD8QEQyAyDKIg4ld2KQSYG8JLxvQJ4=
 1789504168_enable_rls_on_operation_slots.down.sql h1:fZyTow/In0YkYczSN7gM6igXsUSxyJgRjo4QOLf1pWI=
@@ -73,3 +73,5 @@ h1:+gPb3Sn9y0Wq7V40ftl+VIsjWy1p+JtupJb1y00wiAM=
 1795868813_add_export_source_file_name.up.sql h1:HTC93X/n/K+V+twlXwy/ZiWpRXZ4TxgFgiOblCaMvns=
 1795911908_drop_legacy_file_link_columns.down.sql h1:gM4Fe9IuYQZ9XMOdZmpHCu/Frp8cV/TNYvNemmUy5EI=
 1795911908_drop_legacy_file_link_columns.up.sql h1:gd7iWwHJ+uTRHEXnPvKw+EA//u6ZbNM6ZD4y0OwcQC4=
+1797117580_add_location_group_settings.down.sql h1:6HesbeFhA/WiMORF5gpimJ8LUWzAuF4nGHavCtToaNs=
+1797117580_add_location_group_settings.up.sql h1:ORDkw3HW7EI8KY8RvTMUh/YYbnT+fxPygdntDZJq2TU=

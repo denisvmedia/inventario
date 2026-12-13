@@ -216,6 +216,9 @@ definitions:
     type: object
   apiserver.AdminTenantAIVision:
     properties:
+      groups_allowed:
+        description: 'GroupsAllowed: the tenant''s groups may set their own providers.'
+        type: boolean
       mode:
         description: Mode is inherit, custom or off.
         type: string
@@ -258,6 +261,13 @@ definitions:
     type: object
   apiserver.AdminTenantAIVisionRequest:
     properties:
+      groups_allowed:
+        description: |-
+          GroupsAllowed lets the tenant's groups set their own mode and
+          providers, which replace the tenant's for the group. Omitted keeps the
+          stored choice; off until set.
+        type: boolean
+        x-nullable: true
       mode:
         description: |-
           Mode is inherit (the server's provider), custom (the providers below)
@@ -692,6 +702,26 @@ definitions:
     properties:
       email:
         type: string
+    type: object
+  apiserver.GroupAIVisionRequest:
+    properties:
+      mode:
+        description: |-
+          Mode is inherit (the organization's setting), custom (the providers
+          below) or off (no AI scanning in this group).
+        type: string
+      providers:
+        items:
+          $ref: '#/definitions/apiserver.AdminTenantAIProviderRequest'
+        type: array
+      revision:
+        description: Revision is the revision the form was loaded with (GET .revision).
+        type: integer
+    type: object
+  apiserver.GroupAIVisionResponse:
+    properties:
+      data:
+        $ref: '#/definitions/services.GroupAIVisionView'
     type: object
   apiserver.GroupNotificationsPatchRequest:
     properties:
@@ -8108,6 +8138,34 @@ definitions:
       files:
         type: integer
     type: object
+  services.GroupAIVisionView:
+    properties:
+      allowed:
+        description: |-
+          Allowed: the organization lets its groups set their own providers.
+          When false, the group's settings are kept but not used.
+        type: boolean
+      inherited_source:
+        description: |-
+          InheritedSource is what the organization's setting gives the group in
+          inherit mode: "tenant", "server", "off" or "none".
+        type: string
+      mode:
+        description: Mode is inherit (the organization's setting), custom or off.
+        type: string
+      providers:
+        items:
+          $ref: '#/definitions/services.TenantAIProviderView'
+        type: array
+      revision:
+        description: Revision is the stored revision; a save sends it back.
+        type: integer
+      source:
+        description: |-
+          Source is what a scan in the group uses now: "group", "group_off",
+          "tenant", "server", "off" or "none".
+        type: string
+    type: object
   services.ServerAIProviderView:
     properties:
       kind:
@@ -9055,6 +9113,7 @@ paths:
         mode is inherit (the server's provider), custom (these providers) or off (no AI scanning for this tenant, whatever the server has).
         An entry without api_key keeps the stored key of the entry with the same id, kind and endpoint; a changed kind or endpoint needs the key again. Keys are stored encrypted and never returned.
         An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
+        groups_allowed lets the tenant's groups set their own mode and providers, which then replace the tenant's for scans in the group; omit it to keep the stored choice.
         Requires the platform_admin role.
       parameters:
       - description: Tenant ID
@@ -17113,6 +17172,175 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.Errors'
       summary: Update group
+      tags:
+      - groups
+  /groups/{groupID}/ai-vision:
+    get:
+      description: |-
+        Returns the group's own AI photo scan mode and providers, and whether the organization lets groups set them (allowed).
+        source is what a scan in the group uses now; inherited_source is what the organization's setting gives the group.
+        API keys are never returned: only whether one is set and its last four characters. The organization's own providers are not shown. Requires group admin role.
+      parameters:
+      - description: Group ID
+        in: path
+        name: groupID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.GroupAIVisionResponse'
+        "403":
+          description: Forbidden - the server turned tenant and group providers off
+            (admin.tenant.ai_providers_disabled); a caller who is not a group admin
+            gets a plain-text 403
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Get a group's AI scan providers
+      tags:
+      - groups
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces the group's own AI photo scan mode and providers, which replace the organization's setting for scans in this group.
+        mode inherit uses the organization's setting, custom uses these providers in order (at least one) and moves on to the next when one fails, and off turns AI scanning off in the group. The list is kept in every mode.
+        An entry without api_key keeps the stored key of the entry with the same id, kind and endpoint. Keys are stored encrypted and never returned.
+        An endpoint must be an https URL that is not a private, loopback or link-local address, unless the server allows private endpoints.
+        Refused with 403 group.ai_providers_not_allowed while the organization does not let groups set their own providers. Requires group admin role.
+      parameters:
+      - description: Group ID
+        in: path
+        name: groupID
+        required: true
+        type: string
+      - description: Mode and providers in order
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.GroupAIVisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.GroupAIVisionResponse'
+        "400":
+          description: Bad Request - invalid body
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: Forbidden - groups may not set their own providers (group.ai_providers_not_allowed);
+            a caller who is not a group admin gets a plain-text 403
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "409":
+          description: Conflict - the settings were saved since the given revision
+            (admin.tenant.ai_vision_conflict)
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Unprocessable Entity - an invalid provider entry (admin.tenant.ai_provider_invalid)
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Set a group's AI scan providers
+      tags:
+      - groups
+  /groups/{groupID}/ai-vision/models:
+    post:
+      consumes:
+      - application/json
+      description: Asks the provider, as the form holds it, for the models its key
+        may use. An entry without api_key uses the stored key of the entry with the
+        same id, for the same kind and endpoint only. Requires group admin role.
+      parameters:
+      - description: Group ID
+        in: path
+        name: groupID
+        required: true
+        type: string
+      - description: Provider
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.AdminTenantAIVisionTestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.AdminTenantAIVisionModelsResponse'
+        "400":
+          description: Bad Request - invalid body
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: Forbidden - groups may not set their own providers (group.ai_providers_not_allowed);
+            a caller who is not a group admin gets a plain-text 403
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: List the models of an AI scan provider of a group
+      tags:
+      - groups
+  /groups/{groupID}/ai-vision/test:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Sends a small image through the given provider, as the form holds it, and reports whether the provider answered.
+        An entry without api_key uses the stored key of the entry with the same id, kind and endpoint. The test spends a few vendor tokens. Requires group admin role.
+      parameters:
+      - description: Group ID
+        in: path
+        name: groupID
+        required: true
+        type: string
+      - description: Provider
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.AdminTenantAIVisionTestRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.AdminTenantAIVisionTestResponse'
+        "400":
+          description: Bad Request - invalid body
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "403":
+          description: Forbidden - groups may not set their own providers (group.ai_providers_not_allowed);
+            a caller who is not a group admin gets a plain-text 403
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "404":
+          description: Group not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Test an AI scan provider of a group
       tags:
       - groups
   /groups/{groupID}/collection-set:

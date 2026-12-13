@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -519,6 +520,58 @@ func (r *LocationGroupRegistry) SetHiddenSections(ctx context.Context, groupID s
 	}
 	return r.updateActiveGroup(ctx, groupID, "set hidden sections",
 		"hidden_sections = $1, updated_at = $2", sections.Normalize(), models.DBTime(updatedAt))
+}
+
+// SetSettingsKey writes one key of an active group's settings in one
+// statement (see registry.LocationGroupRegistry.SetSettingsKey).
+func (r *LocationGroupRegistry) SetSettingsKey(ctx context.Context, groupID, key string, value json.RawMessage, expectedRevision *int) error {
+	if groupID == "" {
+		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "GroupID"))
+	}
+	groupsTable := r.tableNames.LocationGroups()
+	args := []any{groupID, key, string(models.LocationGroupStatusActive)}
+	set := `COALESCE(settings, '{}'::jsonb) - $2::text`
+	if value != nil {
+		args = append(args, string(value))
+		set = fmt.Sprintf(`jsonb_set(COALESCE(settings, '{}'::jsonb), ARRAY[$2::text], $%d::jsonb, true)`, len(args))
+	}
+	where := `id = $1 AND status = $3`
+	if expectedRevision != nil {
+		// A revision that is missing or not a number counts as 0.
+		args = append(args, *expectedRevision)
+		where += fmt.Sprintf(` AND COALESCE(CASE WHEN jsonb_typeof(settings->$2::text->'revision') = 'number' THEN (settings->$2::text->>'revision')::int END, 0) = $%d`, len(args))
+	}
+	var applied bool
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET settings = %s WHERE %s`, groupsTable, set, where), args...)
+		if err != nil {
+			return errxtrace.Wrap("failed to update group settings", err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return errxtrace.Wrap("failed to update group settings", err)
+		}
+		if n > 0 {
+			applied = true
+			return nil
+		}
+		var status string
+		err = tx.GetContext(ctx, &status, fmt.Sprintf(`SELECT status FROM %s WHERE id = $1`, groupsTable), groupID)
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && status != string(models.LocationGroupStatusActive)) {
+			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "LocationGroup", "entity_id", groupID))
+		}
+		if err != nil {
+			return errxtrace.Wrap("failed to read location group", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if !applied {
+		return errxtrace.Classify(registry.ErrSettingsConflict, errx.Attrs("entity_type", "LocationGroup", "entity_id", groupID, "key", key))
+	}
+	return nil
 }
 
 // UpdateDetails writes the name, icon, description, the hidden sections when

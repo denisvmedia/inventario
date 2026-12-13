@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import type {
+  TenantAIModelsResult,
+  TenantAIProviderInput,
+  TenantAIProviderTestResult,
+  TenantAIVisionMode,
+} from "@/features/admin/api"
 import { authKeys } from "@/features/auth/keys"
 import { customFieldKeys } from "@/features/customFields/keys"
+import { intakeKeys } from "@/features/intake/keys"
 import { itemTypeKeys } from "@/features/itemTypes/keys"
 
 import {
@@ -12,6 +19,10 @@ import {
   deleteGroup,
   getCollectionSet,
   getGroup,
+  getGroupAIVision,
+  listGroupAIModels,
+  putGroupAIVision,
+  testGroupAIProvider,
   leaveGroup,
   listGroups,
   listInvites,
@@ -25,6 +36,7 @@ import {
   type CollectionSetRemoval,
   type CollectionSetResult,
   type CreatedGroup,
+  type GroupAIVision,
   type CreateGroupRequest,
   type CreateInviteRequest,
   type DeleteGroupRequest,
@@ -313,5 +325,47 @@ export function useRevokeInvite() {
     onSuccess: (_void, { groupId }) => {
       queryClient.invalidateQueries({ queryKey: groupKeys.invites(groupId) })
     },
+  })
+}
+
+// A group's own AI scan settings (#3169), for its admins.
+export function useGroupAIVision(groupId: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<GroupAIVision>({
+    queryKey: groupKeys.aiVision(groupId),
+    queryFn: ({ signal }) => getGroupAIVision(groupId, signal),
+    enabled: enabled && !!groupId,
+  })
+}
+
+// Saves a group's AI settings. Whether AI scanning is available in the
+// group may change, so the group's intake limits are read again.
+export function useSaveGroupAIVision(groupId: string, groupSlug: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation<
+    GroupAIVision,
+    Error,
+    { revision: number; mode: TenantAIVisionMode; providers: TenantAIProviderInput[] }
+  >({
+    mutationFn: ({ revision, mode, providers }) =>
+      putGroupAIVision(groupId, revision, mode, providers),
+    // A GET that started before the save must not replace its answer.
+    onSuccess: async (data) => {
+      await queryClient.cancelQueries({ queryKey: groupKeys.aiVision(groupId) })
+      queryClient.setQueryData(groupKeys.aiVision(groupId), data)
+      if (groupSlug) void queryClient.invalidateQueries({ queryKey: intakeKeys.limits(groupSlug) })
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: groupKeys.aiVision(groupId) }),
+  })
+}
+
+export function useTestGroupAIProvider(groupId: string) {
+  return useMutation<TenantAIProviderTestResult, Error, TenantAIProviderInput>({
+    mutationFn: (provider) => testGroupAIProvider(groupId, provider),
+  })
+}
+
+export function useListGroupAIModels(groupId: string) {
+  return useMutation<TenantAIModelsResult, Error, TenantAIProviderInput>({
+    mutationFn: (provider) => listGroupAIModels(groupId, provider),
   })
 }

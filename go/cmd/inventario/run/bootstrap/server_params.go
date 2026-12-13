@@ -347,6 +347,7 @@ func wireCommodityScan(cfg *Config, params *apiserver.Params) error {
 			MaxTokens:             cfg.AIVisionMaxTokens,
 			Timeout:               timeout,
 		})
+		settings.SetGroupRegistry(params.FactorySet.LocationGroupRegistry)
 		params.CommodityScanService.SetProviderResolver(settings)
 		params.AIVisionSettingsService = settings
 	}

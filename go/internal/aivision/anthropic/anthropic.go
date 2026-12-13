@@ -23,7 +23,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -167,9 +166,9 @@ func (p *Provider) Scan(ctx context.Context, req aivision.ScanRequest) (*aivisio
 	}
 	defer resp.Body.Close()
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := aivision.ReadScanResponse(resp.Body)
 	if err != nil {
-		return nil, errxtrace.Classify(aivision.ErrProviderUnavailable)
+		return nil, err
 	}
 
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
