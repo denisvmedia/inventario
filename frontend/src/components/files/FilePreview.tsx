@@ -4,11 +4,13 @@ import { File as FileIcon, Maximize2 } from "lucide-react"
 import { PdfViewer } from "@/components/files/PdfViewer"
 import { FadeInImage } from "@/components/ui/fade-in-image"
 import { isImageMime, isPdfMime } from "@/features/files/constants"
+import type { PdfPromiseRef } from "@/features/files/embedded"
 import { cn } from "@/lib/utils"
 
 export interface FilePreviewProps {
   mime?: string
   url?: string
+  pdfRef?: PdfPromiseRef
   alt: string
   onExpandImage?: () => void
   onPreviewError?: (url: string) => void
@@ -28,6 +30,7 @@ export interface FilePreviewProps {
 export function FilePreview({
   mime,
   url,
+  pdfRef,
   alt,
   onExpandImage,
   onPreviewError,
@@ -72,6 +75,7 @@ export function FilePreview({
   if (isPdfMime(mime) && url) {
     return (
       <PdfViewer
+        pdfRef={pdfRef}
         page={page}
         onPageChange={onPageChange}
         fill={variant === "sheet"}

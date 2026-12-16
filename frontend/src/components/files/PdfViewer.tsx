@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Download, Maximize2, Minus, Plus } from "luc
 import { usePreviewSize } from "./usePreviewSize"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import type { PdfPromiseRef } from "@/features/files/embedded"
 import { pdfjsLib } from "@/lib/pdfjs"
 import { detachableCopy, getCachedPdfBytes, rememberBytes } from "@/lib/pdf-bytes-cache"
 
@@ -19,6 +20,7 @@ const SCALE_STEP = 0.25
 // reading flow on the React side.
 export interface PdfViewerProps {
   url: string
+  pdfRef?: PdfPromiseRef
   page?: number
   onPageChange?: (page: number) => void
   fill?: boolean
@@ -32,6 +34,7 @@ export interface PdfViewerProps {
 
 export function PdfViewer({
   url,
+  pdfRef,
   onError,
   onRequestFullscreen,
   page: sharedPage,
@@ -80,6 +83,8 @@ export function PdfViewer({
     const task = cached
       ? pdfjsLib.getDocument({ data: detachableCopy(cached) })
       : pdfjsLib.getDocument({ url })
+    // The metadata dialog can inspect this document without a second fetch.
+    if (pdfRef) pdfRef.current = task.promise
     // pdf.js streams the document and reports byte progress; surface it so
     // the user sees a determinate loading bar like a browser's native viewer.
     task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
@@ -103,9 +108,10 @@ export function PdfViewer({
       })
     return () => {
       cancelled = true
+      if (pdfRef) pdfRef.current = null
       task.destroy()
     }
-  }, [url, onError])
+  }, [url, onError, pdfRef])
 
   // Render the current page whenever pdf / page / scale changes. The
   // canvas keeps its DOM identity so the browser doesn't repaint twice

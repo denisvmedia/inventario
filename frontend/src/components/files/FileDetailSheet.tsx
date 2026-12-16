@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 import { Download, ExternalLink, Pencil, Trash2 } from "lucide-react"
@@ -6,6 +6,7 @@ import { Download, ExternalLink, Pencil, Trash2 } from "lucide-react"
 import { FileLinksList, useDeleteFileDescription } from "@/components/files/FileLinksList"
 import { FilePreview } from "@/components/files/FilePreview"
 import { ImageViewer } from "@/components/files/ImageViewer"
+import { OriginalMetadata } from "@/components/files/OriginalMetadata"
 import { PdfFullViewer } from "@/components/files/PdfFullViewer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -32,6 +33,7 @@ import { useCommodityGallery } from "@/features/files/useCommodityGallery"
 import { ordinaryLinks } from "@/features/files/api"
 import { useDeleteFile, useFile } from "@/features/files/hooks"
 import { useTagLabel } from "@/features/tags/hooks"
+import type { PdfPromiseRef } from "@/features/files/embedded"
 import { isImageMime, isPdfMime } from "@/features/files/constants"
 import { useAppToast } from "@/hooks/useAppToast"
 import { useConfirm } from "@/hooks/useConfirm"
@@ -93,6 +95,7 @@ export function FileDetailSheet({
     : "/files"
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const gallery = useCommodityGallery(commodityId ?? "", !!selectedImage)
+  const pdfRef: PdfPromiseRef = useRef(null)
   const [pdfPage, setPdfPage] = useState(1)
   // PDF gets the same expand-to-fullscreen affordance as images (#1963):
   // the inline viewer's toolbar button flips this, and a fullscreen Dialog
@@ -204,6 +207,7 @@ export function FileDetailSheet({
                   mime={file.mime_type}
                   key={file.id}
                   url={isPdfMime(file.mime_type) ? signedUrl : inlineUrl}
+                  pdfRef={pdfRef}
                   page={pdfPage}
                   onPageChange={setPdfPage}
                   alt={title}
@@ -219,6 +223,16 @@ export function FileDetailSheet({
                       "max-h-[30%]"
                   )}
                 >
+                  <dt className="sr-only">{t("files:original.source")}</dt>
+                  <dd className="col-span-full">
+                    <OriginalMetadata
+                      key={signedUrl ?? file.id}
+                      mime={file.mime_type}
+                      size={file.size_bytes}
+                      url={signedUrl}
+                      pdfRef={pdfRef}
+                    />
+                  </dd>
                   <dt className="text-muted-foreground">{t("files:detail.filename")}</dt>
                   <dd className="break-all" data-testid="file-detail-filename">
                     {filename || "—"}

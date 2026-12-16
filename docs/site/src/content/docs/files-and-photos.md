@@ -308,6 +308,29 @@ restoring the item brings them back. A file that is also attached somewhere else
 stays there. Deleting a location or an area removes its attachments: a file
 attached only there is deleted with it.
 
+### Read the original file's metadata
+
+Open a file in **Files**, or preview it from an item, location or area.
+Choose **Original file metadata**. The browser reads the original on demand.
+These properties are read-only and can differ from the title and upload date
+in Inventario. Editing the file's details leaves the original unchanged.
+
+- **JPEG and PNG** show the stored width and height in pixels. When available,
+  you also see the EXIF orientation, capture time, camera make and model.
+  The preview can appear rotated relative to the stored dimensions. Choose
+  **Show coordinates** to reveal a recorded GPS position. Closing the dialog
+  hides it again. Anyone who can download the original can read its metadata.
+- **PDF** shows the page count, embedded title, author, creation date and
+  modification date. A date like `D:20200203040506` means February 3, 2020
+  at 04:05:06. Dates retain their recorded offset. **Time zone unknown**
+  means the timestamp has no recorded offset.
+
+**Not recorded** marks a missing field. Other formats, including GIF, WebP,
+text files, spreadsheets and Office documents, have no metadata viewer.
+You can inspect files up to 16 MiB. If the file is damaged, locked or
+unavailable, try reopening it or download the original to inspect it on your
+device. Inventario sends no files to a third-party metadata service.
+
 ### Edit a file's details
 
 **Edit metadata** opens an edit page with the file's preview on the left and

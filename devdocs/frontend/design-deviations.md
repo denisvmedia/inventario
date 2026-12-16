@@ -804,6 +804,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Files & Attachments
 
+#### 2026-12-17 — Original file metadata
+
+- **Issue/PR**: #3275, part of #3247
+- **Mock**: `design-mocks/src/components/FileDetail.tsx` lists the upload date and other Inventario properties. Its dialog edits those properties.
+- **Reality**: The shared file detail sheet has an outline **Original file metadata** button above the filename. A read-only dialog uses the sheet's label and value rows and a separate **Show coordinates** action.
+- **Why**: not present in mock. The file's embedded title and dates can differ from the editable record. The button and dialog follow `UIShowcaseView.tsx`.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Adopt the mock's embedded metadata layout when available and keep GPS opt-in.
+
 #### 2026-12-17 — File preview controls and available height
 
 - **Issue/PR**: #3266, #3267, #3268
