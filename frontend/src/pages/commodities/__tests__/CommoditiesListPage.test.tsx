@@ -20,6 +20,8 @@ import {
   commodityHandlers,
   draftHandlers,
   groupHandlers,
+  inboxHandlers,
+  intakeHandlers,
   locationHandlers,
   memberHandlers,
   savedViewHandlers,
@@ -128,6 +130,87 @@ describe("<CommoditiesListPage />", () => {
     )
     renderList()
     expect(await screen.findByTestId("commodities-empty")).toBeInTheDocument()
+  })
+
+  it.each(["", "?q=SN8286&type=electronics"])(
+    "reveals a saved draft without suggesting a duplicate, keeping filters (%s)",
+    async (search) => {
+      const user = userEvent.setup()
+      const queries: URLSearchParams[] = []
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...areaHandlers.list(SLUG, areaFixture),
+        ...locationHandlers.list(SLUG),
+        ...tagHandlers.list(SLUG),
+        ...intakeHandlers.backend(SLUG).handlers,
+        ...inboxHandlers.backend(SLUG, [inboxHandlers.itemDraft("c1", "Camera")]).handlers,
+        msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+          const query = new URL(request.url).searchParams
+          queries.push(query)
+          const data =
+            query.get("include_inactive") === "true"
+              ? [
+                  commodityRes("c1", {
+                    name: "Camera",
+                    draft: true,
+                    serial_number: "SN8286",
+                    type: "electronics",
+                  }),
+                ]
+              : []
+          return HttpResponse.json({ data, meta: { commodities: data.length } })
+        })
+      )
+      renderList(`/g/${SLUG}/commodities${search}`)
+      const reveal = await screen.findByRole("button", { name: "Show hidden items" })
+      expect(screen.getByText(/Camera.*saved as a draft/)).toBeInTheDocument()
+      expect(screen.queryByText("0 items in this group")).toBeNull()
+      expect(screen.queryByTestId("commodities-empty")).toBeNull()
+      expect(screen.queryByTestId("commodities-empty-filtered")).toBeNull()
+      expect(queries.at(-1)?.get("per_page")).toBe("1")
+      await user.click(reveal)
+      expect(await screen.findByTestId("commodity-card")).toHaveTextContent("Camera")
+      expect(queries.at(-1)?.get("include_inactive")).toBe("true")
+      for (const [key, value] of new URLSearchParams(search)) {
+        expect(queries.every((query) => query.get(key) === value)).toBe(true)
+      }
+    }
+  )
+
+  it("only calls a search empty when there are no hidden matches either", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...locationHandlers.list(SLUG),
+      ...tagHandlers.list(SLUG),
+      ...intakeHandlers.backend(SLUG).handlers,
+      ...inboxHandlers.backend(SLUG, [inboxHandlers.itemDraft("c1", "Camera")]).handlers,
+      ...commodityHandlers.list(SLUG, [])
+    )
+    renderList(`/g/${SLUG}/commodities?q=unknown`)
+    expect(await screen.findByTestId("commodities-empty-filtered")).toBeInTheDocument()
+    expect(await screen.findByTestId("items-inbox-notice")).toHaveTextContent("1 item to review")
+    expect(screen.queryByRole("button", { name: "Show hidden items" })).toBeNull()
+    expect(screen.queryByText("0 items in this group")).toBeNull()
+  })
+
+  it("does not suggest adding another item if checking for hidden matches fails", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...locationHandlers.list(SLUG),
+      ...tagHandlers.list(SLUG),
+      ...intakeHandlers.backend(SLUG).handlers,
+      ...inboxHandlers.empty(SLUG),
+      msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) =>
+        new URL(request.url).searchParams.get("include_inactive") === "true"
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ data: [] })
+      )
+    )
+    renderList()
+    expect(await screen.findByTestId("commodities-error")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodities-empty")).toBeNull()
   })
 
   it("lists commodities returned from the BE", async () => {

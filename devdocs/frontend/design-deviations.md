@@ -35,6 +35,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-16 — Find and review an item saved as a draft
+
+- **Issue/PR**: #3286
+- **Mock**: [ItemsPanel](../../design-mocks/src/components/ItemsPanel.tsx) hides drafts and items no longer in use by default. [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) has no review action.
+- **Reality**: When all matches are hidden, a card shows their count, names a single draft and offers **Show hidden items**. The Inbox notice also offers that action alongside visible items when the group has items to review. Its summary wraps above the buttons on phones. A saved item shows the Inbox review bar and an explanation on the page and in the side panel. Only reviews started in the Inbox advance to another item.
+- **Why**: The default list told a new user to add the same item again. The card follows the [UI showcase](../../design-mocks/src/views/UIShowcaseView.tsx) and the existing empty states. Unfinished forms still belong to the separate Inbox **Drafts** tab.
+- **Approved by**: user (explicit) for #3286 with the existing visual language.
+- **Reversion plan**: Reconcile the card and review bar when the mock covers hidden results and item review.
+
 #### 2026-12-13 — Move items to another group: item page button, bulk menu entry, dialog, history line
 
 - **Issue/PR**: #3243

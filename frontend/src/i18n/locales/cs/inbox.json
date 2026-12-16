@@ -41,6 +41,7 @@
   "sidebarCount_one": "{{count}} vyžaduje pozornost",
   "sidebarCount_other": "{{count}} vyžaduje pozornost",
   "subtitle": "Nedokončená práce v této skupině. U každé položky je uvedeno, proč tu je, a krok, který ji vyřeší.",
+  "savedItemHint": "Položka je uložená jako koncept a ve výchozím nastavení je v seznamu skrytá. Zkontrolujte údaje a označte ji jako zkontrolovanou.",
   "summary": {
     "drafts_few": "{{count}} koncepty k dokončení",
     "drafts_many": "{{count}} konceptu k dokončení",

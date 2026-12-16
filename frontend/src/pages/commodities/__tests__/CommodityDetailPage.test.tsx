@@ -29,6 +29,7 @@ import {
   maintenanceHandlers,
   memberHandlers,
   reminderHandlers,
+  sellerHandlers,
   serviceHandlers,
   supplyHandlers,
   tagHandlers,
@@ -1491,6 +1492,10 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
       })
     server.use(
       ...authHandlers.signedIn(),
+      ...fileHandlers.list(SLUG),
+      ...sellerHandlers.list(SLUG),
+      ...reminderHandlers.listForCommodity(SLUG, "c1"),
+      ...commodityHandlers.events(SLUG, "c1"),
       http.get(apiUrl("/groups/g1/members"), () =>
         HttpResponse.json({
           data: [
@@ -1543,6 +1548,24 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
       ),
     })
   }
+
+  it.each(["", `?${FROM}`])(
+    "reviews a saved item in place outside the inbox (%s)",
+    async (query) => {
+      const user = userEvent.setup()
+      const puts = serveReview([draftRow("c1", "Bike"), draftRow("c2", "Lamp")])
+      renderReview(`/g/${SLUG}/commodities/c1${query}`)
+      const bar = await screen.findByTestId("commodity-review-bar")
+      expect(bar).toHaveTextContent("saved as a draft")
+      expect(screen.queryByTestId("commodity-review-skip")).toBeNull()
+      expect(screen.queryByTestId("commodity-review-position")).toBeNull()
+      await user.click(screen.getByTestId("commodity-review-mark"))
+      await waitFor(() => expect(screen.queryByTestId("commodity-review-bar")).toBeNull())
+      expect(puts).toHaveLength(1)
+      expect(puts[0]).toMatchObject({ id: "c1", attributes: { name: "Bike", draft: false } })
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1`)
+    }
+  )
 
   it("marks the item as reviewed and opens the next one", async () => {
     const user = userEvent.setup()
@@ -1850,6 +1873,13 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     await waitFor(() => expect(toastSpies.success).toHaveBeenCalled())
     // Not the end of the list, just an unknown one: no trip to the inbox.
     expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1?`)
+  })
+
+  it("keeps the review action off a viewer's item page outside the inbox", async () => {
+    serveReview([draftRow("c1", "Bike")], "viewer")
+    renderReview(`/g/${SLUG}/commodities/c1`)
+    expect(await screen.findByRole("heading", { name: /^bike$/i, level: 1 })).toBeInTheDocument()
+    expect(screen.queryByTestId("commodity-review-bar")).toBeNull()
   })
 
   it("shows no review bar to a viewer or on a reviewed item", async () => {

@@ -34,6 +34,7 @@
   },
   "reviewed": "“{{title}}” marked as reviewed",
   "reviewFailed": "The item could not be marked as reviewed.",
+  "savedItemHint": "This item is saved as a draft and hidden by default in All Items. Check its details, then mark it as reviewed.",
   "sidebarCount_one": "{{count}} needs attention",
   "sidebarCount_other": "{{count}} need attention",
   "subtitle": "Unfinished work in this group. Each entry says why it is here and offers the step that clears it.",

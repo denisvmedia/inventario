@@ -298,6 +298,17 @@ export function CommoditiesListPage() {
   const openedView = useOpenedSavedView()
   const listEnabled = enabled && !openedView.pending && !openedView.unknown && !openedView.broken
   const list = useCommodities(listOptions, { enabled: listEnabled })
+  // An empty active list can still have matches (notably a first item
+  // saved as a draft). Keep every filter, including search, and ask for
+  // just one row and the total. The Inbox counts are group-wide and
+  // cannot say whether a particular serial number matched.
+  const checkHidden =
+    listEnabled && !includeInactive && !list.isPlaceholderData && list.data?.total === 0
+  const inclusive = useCommodities(
+    { ...listOptions, page: 1, perPage: 1, includeInactive: true },
+    { enabled: checkHidden }
+  )
+  const hidden = checkHidden && !inclusive.isPlaceholderData ? inclusive.data : undefined
   // Tag counts load when the Tags menu opens, for the rest of the query.
   const [tagMenuOpen, setTagMenuOpen] = useState(false)
   const tagCounts = useCommodityTagCounts(listOptions, { enabled: listEnabled && tagMenuOpen })
@@ -541,8 +552,11 @@ export function CommoditiesListPage() {
   // The rows of this page the selection covers, for the row checkboxes.
   const pageIds = rows.map((r) => r.id ?? "").filter(Boolean)
   const checked = selection.checkedOn(pageIds)
-  const isLoading = list.isLoading
-  const isError = list.isError
+  const isLoading =
+    list.isLoading ||
+    (total === 0 && list.isFetching) ||
+    (checkHidden && (inclusive.isFetching || inclusive.isPlaceholderData))
+  const isError = list.isError || (checkHidden && inclusive.isError)
   const isEmpty = !isLoading && !isError && rows.length === 0
   const hasFilters = hasCommodityFilters(query)
   // A link can carry a filter the server refuses (a hand-edited URL, a
@@ -639,7 +653,7 @@ export function CommoditiesListPage() {
         ) : null}
         <PageHeader
           title={t("commodities:list.heading")}
-          subtitle={t("commodities:list.subtitle", { count: total })}
+          subtitle={total > 0 ? t("commodities:list.subtitle", { count: total }) : undefined}
           subtitleClassName="leading-7"
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -675,7 +689,7 @@ export function CommoditiesListPage() {
 
         <IntakeCard />
 
-        <InboxNotice />
+        <InboxNotice onShowHidden={!includeInactive && total > 0 ? toggleInactive : undefined} />
 
         <Toolbar
           searchInput={searchInput}
@@ -774,6 +788,22 @@ export function CommoditiesListPage() {
           </Alert>
         ) : isLoading ? (
           <ListLoading viewMode={viewMode} />
+        ) : hidden && hidden.total > 0 ? (
+          <Card data-testid="commodities-hidden">
+            <CardHeader>
+              <CardTitle>{t("commodities:list.hiddenTitle", { count: hidden.total })}</CardTitle>
+              <CardDescription className="[overflow-wrap:anywhere]">
+                {hidden.total === 1 && hidden.commodities[0]?.draft && hidden.commodities[0].name
+                  ? t("commodities:list.hiddenDraft", { name: hidden.commodities[0].name })
+                  : t("commodities:list.hiddenDescription")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button onClick={toggleInactive} data-testid="commodities-show-hidden">
+                {t("commodities:list.showHidden")}
+              </Button>
+            </CardContent>
+          </Card>
         ) : isEmpty ? (
           <EmptyState
             hasFilters={hasFilters}

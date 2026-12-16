@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import userEvent from "@testing-library/user-event"
 import { Route } from "react-router-dom"
 import { screen, waitFor } from "@testing-library/react"
 
@@ -51,9 +52,10 @@ function seed(entries: inboxHandlers.FakeInboxEntry[]) {
 describe("<InboxNotice />", () => {
   it("links the drafts tab when only drafts are waiting", async () => {
     seed([inboxHandlers.draft("d1", "Drill")])
-    renderAt(<InboxNotice />)
+    renderAt(<InboxNotice onShowHidden={vi.fn()} />)
     const notice = await screen.findByTestId("items-inbox-notice")
     expect(notice).toHaveTextContent("1 draft to finish")
+    expect(screen.queryByRole("button", { name: "Show hidden items" })).toBeNull()
     expect(screen.getByTestId("items-inbox-notice-open")).toHaveAttribute(
       "href",
       `/g/${SLUG}/inbox?reason=draft`
@@ -61,10 +63,14 @@ describe("<InboxNotice />", () => {
   })
 
   it("links the items tab when only items wait for review", async () => {
+    const user = userEvent.setup()
+    const show = vi.fn()
     seed([inboxHandlers.itemDraft("c1", "Bike"), inboxHandlers.itemDraft("c2", "Chair")])
-    renderAt(<InboxNotice />)
+    renderAt(<InboxNotice onShowHidden={show} />)
     const notice = await screen.findByTestId("items-inbox-notice")
     expect(notice).toHaveTextContent("2 items to review")
+    await user.click(screen.getByRole("button", { name: "Show hidden items" }))
+    expect(show).toHaveBeenCalledOnce()
     expect(screen.getByTestId("items-inbox-notice-open")).toHaveAttribute(
       "href",
       `/g/${SLUG}/inbox?reason=item_draft`
