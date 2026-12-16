@@ -88,38 +88,21 @@ export function InsuranceReportPage() {
     return locationList[0]?.id ?? ""
   }, [locationParam, locationList])
 
-  // Item-mode selector is populated from the same group commodity list. The
-  // <Select> value is only the highlighted option; it tolerates an id that
-  // isn't among the options (e.g. a deep link to an inactive/sold item that
-  // the active-only list omits) by falling back to the placeholder.
-  const itemList = allCommodities
-  const firstListItemId = itemList[0]?.id ?? ""
-  const selectedItemId = useMemo(() => {
-    if (itemParam && itemList.some((c) => c.id === itemParam)) return itemParam
-    return firstListItemId
-  }, [itemParam, itemList, firstListItemId])
-
-  // The DETAIL fetch honors the RAW param, not the list-membership-gated
-  // `selectedItemId` — a deep link to an item missing from the active-only
-  // list (inactive / sold) must render THAT item, not silently fall back to
-  // the first list entry (#1370 review). Only fall back to the first list
-  // item when no param was supplied at all.
-  const detailId = itemParam || firstListItemId
-
-  // Item-mode detail + its image files (the photo gallery source).
-  const detail = useCommodity(detailId || undefined, {
-    enabled: enabled && mode === "item" && !!detailId,
+  // Drafts and inactive items can be opened from their own pages. Keep
+  // that subject selected even though the usual list excludes it.
+  const selectedItemId = itemParam || allCommodities[0]?.id || ""
+  const detail = useCommodity(selectedItemId || undefined, {
+    enabled: enabled && mode === "item" && !!selectedItemId,
   })
   const imageFilesQuery = useFiles(
     {
       linkedEntityType: "commodity",
-      linkedEntityId: detailId,
+      linkedEntityId: selectedItemId,
       category: "images",
       perPage: 100,
     },
-    // Photos are supplementary — intentionally NOT part of the report's
-    // loading/error gates below; the report renders without waiting on them.
-    { enabled: enabled && mode === "item" && !!detailId }
+    // Render the sheet while its photos load. Printing waits for them.
+    { enabled: enabled && mode === "item" && !!selectedItemId }
   )
 
   // Resolve "{Location} · {Area}" for any area id.
@@ -171,15 +154,37 @@ export function InsuranceReportPage() {
   )
 
   const selectedLocation = locationList.find((l) => l.id === selectedLocationId)
-  const commodity = detail.data?.commodity
+  const commodity = detail.data?.commodity.id === selectedItemId ? detail.data.commodity : undefined
+  const itemList =
+    commodity && !allCommodities.some((c) => c.id === selectedItemId)
+      ? [commodity, ...allCommodities]
+      : allCommodities
+
+  // Pin an implicit first selection so a reload or Back cannot pick
+  // another item if the list changes in the meantime.
+  useEffect(() => {
+    if (mode !== "item" || itemParam || !selectedItemId || commoditiesQuery.isPlaceholderData)
+      return
+    const params = new URLSearchParams(searchParams)
+    params.set("item", selectedItemId)
+    setSearchParams(params, { replace: true })
+  }, [
+    mode,
+    itemParam,
+    selectedItemId,
+    commoditiesQuery.isPlaceholderData,
+    searchParams,
+    setSearchParams,
+  ])
 
   // Document title — mirror CommodityPrintPage. Uses the active subject's
   // name once it resolves.
   const subjectName = mode === "item" ? (commodity?.name ?? "") : (selectedLocation?.name ?? "")
   useEffect(() => {
     if (typeof document === "undefined") return
-    if (!subjectName) return
-    document.title = t("reports:insurance.documentTitle", { name: subjectName })
+    document.title = subjectName
+      ? t("reports:insurance.documentTitle", { name: subjectName })
+      : t("reports:insurance.title")
   }, [subjectName, t])
 
   const generatedDate = useMemo(() => formatDateTime(new Date(), { dateStyle: "long" }), [])
@@ -200,7 +205,7 @@ export function InsuranceReportPage() {
       if (next.photos === "thumb") params.delete("photos")
       else params.set("photos", next.photos)
     }
-    setSearchParams(params, { replace: true })
+    setSearchParams(params, { replace: next.photos !== undefined })
   }
 
   // Both modes depend on `areas` — item mode for the "{Location} · {Area}"
@@ -216,6 +221,7 @@ export function InsuranceReportPage() {
   const reportItems = mode === "item" ? (commodity ? [commodity] : []) : locationCommodities
   const needsSellers = reportItems.some((c) => !!c.seller_id)
   const isLoading =
+    commoditiesQuery.isPlaceholderData ||
     (needsSellers && sellers.isLoading) ||
     (mode === "item"
       ? detail.isLoading || commoditiesQuery.isLoading || areas.isLoading
@@ -224,6 +230,10 @@ export function InsuranceReportPage() {
     mode === "item"
       ? detail.isError || commoditiesQuery.isError || areas.isError
       : commoditiesQuery.isError || locations.isError || areas.isError
+
+  const photosPending = imageFilesQuery.isPlaceholderData || imageFilesQuery.isLoading
+  const canPrint =
+    !isLoading && !isError && (mode === "item" ? !!commodity && !photosPending : !!selectedLocation)
 
   return (
     <>
@@ -278,10 +288,7 @@ export function InsuranceReportPage() {
 
             {/* Selector */}
             {mode === "item" ? (
-              <Select
-                value={selectedItemId || undefined}
-                onValueChange={(v) => setParams({ item: v })}
-              >
+              <Select value={selectedItemId} onValueChange={(v) => setParams({ item: v })}>
                 <SelectTrigger
                   size="sm"
                   className="w-52"
@@ -359,6 +366,7 @@ export function InsuranceReportPage() {
                 type="button"
                 size="sm"
                 className="gap-1.5"
+                disabled={!canPrint}
                 onClick={() => window.print()}
                 data-testid="insurance-report-print"
               >
@@ -393,7 +401,7 @@ export function InsuranceReportPage() {
                 commodity ? (
                   <ItemReport
                     commodity={commodity}
-                    imageFiles={imageFilesQuery.data?.files ?? []}
+                    imageFiles={photosPending ? [] : (imageFilesQuery.data?.files ?? [])}
                     imageSize={photoSize}
                     areaLabel={areaLabelFor(commodity.area_id)}
                     sellerName={sellerNameFor(commodity.seller_id)}
