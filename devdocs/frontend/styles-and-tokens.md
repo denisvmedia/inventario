@@ -9,9 +9,14 @@ translation and the rules every PR must respect.
 `frontend/src/index.css` is the **single source of truth** for CSS:
 
 ```css
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./**/*.{ts,tsx}";
+@source not "./**/*.test.{ts,tsx}";
+@source not "./test";
 @import "tw-animate-css";
 
+@custom-variant short (@media (max-height: 500px));
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -28,6 +33,10 @@ translation and the rules every PR must respect.
 :root { /* light mode token values */ }
 .dark { /* dark mode token values */ }
 ```
+
+Use `short:` to compact previews and their controls at heights up to 500px.
+Keep production classes in the app markup. Test fixtures and localization
+catalogs are outside the Tailwind scan.
 
 Three layers:
 

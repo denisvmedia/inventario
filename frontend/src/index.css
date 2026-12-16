@@ -1,6 +1,11 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./**/*.{ts,tsx}";
+@source not "./**/*.test.{ts,tsx}";
+@source not "./test";
 @import "tw-animate-css";
 
+@custom-variant short (@media (max-height: 500px));
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

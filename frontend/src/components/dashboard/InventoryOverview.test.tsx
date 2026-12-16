@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import i18next from "i18next"
 
-import { InventoryOverview } from "@/components/dashboard/Dashboard"
+import { InventoryOverview } from "@/components/dashboard/InventoryOverview"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"

@@ -166,7 +166,7 @@ export function FileDetailSheet({
             to full-bleed. */}
         <SheetContent
           side="right"
-          className="flex h-dvh w-full max-w-xl flex-col gap-3 overflow-hidden p-0 sm:max-w-2xl [@media(max-height:500px)]:gap-1"
+          className="flex h-dvh w-full max-w-xl flex-col gap-3 overflow-hidden p-0 sm:max-w-2xl short:gap-1"
           data-testid="file-detail-sheet"
           onEscapeKeyDown={(event) => {
             // Focus can reach Cancel before the nested dialog takes over
@@ -177,14 +177,14 @@ export function FileDetailSheet({
             }
           }}
         >
-          <SheetHeader className="shrink-0 pr-12 pl-5 pt-4 pb-0 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-center [@media(max-height:500px)]:pt-3">
+          <SheetHeader className="shrink-0 pr-12 pl-5 pt-4 pb-0 short:flex-row short:items-center short:pt-3">
             <SheetTitle className="shrink-0">{t("files:detail.metadataTitle")}</SheetTitle>
-            <SheetDescription className="line-clamp-2 break-all [@media(max-height:500px)]:line-clamp-1">
+            <SheetDescription className="line-clamp-2 break-all short:line-clamp-1">
               {title || "—"}
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 [@media(max-height:500px)]:gap-1">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 short:gap-1">
             {query.isLoading ? (
               <div className="flex flex-col gap-3">
                 <Skeleton className="aspect-[4/3] w-full" />
@@ -297,7 +297,7 @@ export function FileDetailSheet({
             ) : null}
           </div>
 
-          <SheetFooter className="mt-auto shrink-0 flex-row flex-wrap gap-2 px-5 pt-0 pb-4 sm:justify-end [@media(max-height:500px)]:pb-2 max-sm:justify-between max-sm:[&_svg]:mr-0">
+          <SheetFooter className="mt-auto shrink-0 flex-row flex-wrap gap-2 px-5 pt-0 pb-4 sm:justify-end short:pb-2 max-sm:justify-between max-sm:[&_svg]:mr-0">
             {signedUrl ? (
               <>
                 {inlineUrl ? (

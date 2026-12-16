@@ -83,7 +83,7 @@ export function FilePreview({
 
   return (
     <div
-      className="flex min-h-0 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-muted/40 px-6 py-6 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:py-1 text-center"
+      className="flex min-h-0 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-muted/40 px-6 py-6 short:flex-row short:py-1 text-center"
       data-testid="file-detail-no-preview"
     >
       <div className="flex size-14 items-center justify-center rounded-xl border border-border bg-background">

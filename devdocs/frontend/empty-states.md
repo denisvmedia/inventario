@@ -31,7 +31,7 @@ that every combination is in the browser suite.
 | [x] Saved views | No personal or shared filters | Open items, filter and save | SavedViewsPage |
 | [x] Tags and usage by kind | New tag collection, unused tag or filter miss | Add a tag if permitted, filter items by tag or clear search | TagsListPage, #3279 |
 | [x] Sellers and item types | No entries or search miss | Editors create one, viewers open items. Clear a miss | SellersListPage, ItemTypesListPage |
-| [x] Custom fields | No definitions | Explain a field with an example and offer creation to editors | CustomFieldsListPage, #3282 |
+| [x] Custom fields | No definitions | Explain a field with an example and offer creation to editors | CustomFieldsListPage, #3283 |
 | [x] Trash | No deleted items or no separately deleted files | Open the source collection or switch tabs | TrashPage, empty-states.spec.ts |
 
 ## Work and records
@@ -42,13 +42,13 @@ that every combination is in the browser suite.
 | [x] Loans and service | First use, no open records, no overdue records | Open items, or show all including completed records | TrackingList, #3278, #3281 |
 | [x] Warranties | No dates anywhere or no matches on one tab | Open items to view or enter a date, switch status | WarrantiesListPage |
 | [x] Upcoming | Nothing in this period or category | Change period, show all categories or open items | UpcomingPage |
-| [x] Maintenance | No schedules or no work due | Start a schedule where allowed or return to all schedules | MaintenanceListPage, #3283 |
+| [x] Maintenance | No schedules or no work due | Start a schedule where allowed or return to all schedules | MaintenanceListPage, #3282 |
 | [x] Item reminders, supplies and maintenance | No entries for this item | Editors add a date, supply link or schedule, viewers read guidance | CommodityRemindersSection, SuppliesTab, empty-states.spec.ts |
 | [x] Item loan and service tabs | No events, viewer or bundle restriction | Start a loan or repair on an eligible item, explain restrictions | LendTab, ServiceTab |
 | [x] Item details, history and optional properties | No event or value | Show available facts, edit where permitted | CommodityDetailPage, #3257–#3262 |
 | [x] Library, attachment tabs and file picker | Empty library, nothing linked, or no match | Upload or attach if allowed, clear search, return to the record | File flows in #3271, #3274 and #3284 |
 | [x] Intake and upload queues | No files selected | Select or drop files | IntakeUploadDialog and file upload flows |
-| [x] Reports and analytics | No inventory, deadlines or saved charts | Open items or choose a report | ReportsLandingPage, Dashboard, #3249 |
+| [x] Reports and analytics | No inventory, deadlines or saved charts | Open items or choose a report | ReportsLandingPage, InventoryOverview, #3249 |
 | [x] Insurance report and label print | No selection or selection gone | Pick an item or location, return to the source list | InsuranceReportPage, LabelPrintPage |
 
 ## Group and account

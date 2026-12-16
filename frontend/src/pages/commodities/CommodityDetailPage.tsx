@@ -914,16 +914,16 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
         previewHeader={
           isSheet && (
             <header
-              className="shrink-0 space-y-3 border-b border-border px-5 py-4 [@media(max-height:500px)]:space-y-1.5 [@media(max-height:500px)]:py-2"
+              className="shrink-0 space-y-3 border-b border-border px-5 py-4 short:space-y-1.5 short:py-2"
               data-testid="commodity-preview-header"
             >
               <div className="flex items-start gap-3 pr-9">
-                <div className="shrink-0 [@media(max-height:500px)]:[&>*]:!size-12">
+                <div className="shrink-0 short:[&>*]:!size-12">
                   {commodity.cover ? (
                     <CommodityCoverPanel
                       compact
                       commodity={commodity}
-                      className="[@media(max-height:500px)]:[&>*]:!size-12"
+                      className="short:[&>*]:!size-12"
                     />
                   ) : (
                     <CommodityThumb
@@ -937,7 +937,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
                 </div>
                 <div className="min-w-0 space-y-1">
                   <h1
-                    className="line-clamp-2 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] [@media(max-height:500px)]:line-clamp-1 [@media(max-height:500px)]:text-base"
+                    className="line-clamp-2 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] short:line-clamp-1 short:text-base"
                     title={commodity.name}
                     data-testid="commodity-detail-name"
                   >
