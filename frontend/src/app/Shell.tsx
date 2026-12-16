@@ -113,7 +113,7 @@ export function Shell() {
                     start; Settings → Help shows its row disabled with the
                     reason. */}
                 <AppSidebar onRestartTour={tourBlocker ? undefined : tour.restart} />
-                <SidebarInset>
+                <SidebarInset className="min-w-0">
                   {/* Persistent impersonation banner — sits above the
                       TopBar; renders only when a session is active. */}
                   <ImpersonationBanner />

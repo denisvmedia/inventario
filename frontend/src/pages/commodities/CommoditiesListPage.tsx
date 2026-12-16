@@ -638,6 +638,7 @@ export function CommoditiesListPage() {
           </div>
         ) : null}
         <PageHeader
+          className="max-sm:[&>div]:flex-col"
           title={t("commodities:list.heading")}
           subtitle={t("commodities:list.subtitle", { count: total })}
           subtitleClassName="leading-7"
