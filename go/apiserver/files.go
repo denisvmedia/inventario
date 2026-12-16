@@ -163,9 +163,16 @@ func (api *filesAPI) listFiles(w http.ResponseWriter, r *http.Request) {
 	var files []*models.FileEntity
 	var total int
 
-	picker, err := parsePicker(r.URL.Query().Get("picker"), fileType != nil || fileCategory != nil || linkedEntityType != nil || len(tags) > 0)
-	if err != nil {
-		badRequest(w, r, err)
+	var picker bool
+	if raw := r.URL.Query().Get("picker"); raw != "" {
+		picker, err = strconv.ParseBool(raw)
+		if err != nil {
+			badRequest(w, r, fmt.Errorf("picker must be a boolean"))
+			return
+		}
+	}
+	if picker && (fileType != nil || fileCategory != nil || linkedEntityType != nil || len(tags) > 0) {
+		badRequest(w, r, fmt.Errorf("picker accepts only search, page and limit"))
 		return
 	}
 	switch {
@@ -212,20 +219,6 @@ func filePagination(pageParam, limitParam string) (offset, limit int, err error)
 		return 0, 0, fmt.Errorf("page is out of range")
 	}
 	return (page - 1) * limit, limit, nil
-}
-
-func parsePicker(raw string, filtered bool) (bool, error) {
-	if raw == "" {
-		return false, nil
-	}
-	picker, err := strconv.ParseBool(raw)
-	if err != nil {
-		return false, fmt.Errorf("picker must be a boolean")
-	}
-	if picker && filtered {
-		return false, fmt.Errorf("picker accepts only search, page and limit")
-	}
-	return picker, nil
 }
 
 func attachmentPage(ctx context.Context, set *registry.Set, search string, offset, limit int) ([]*models.FileEntity, int, error) {
