@@ -1927,7 +1927,7 @@ function PageSizeSelect({
   const { t } = useTranslation()
   const labelId = useId()
   return (
-    <div className="flex max-w-full flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
+    <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
       <span id={labelId}>{t("commodities:list.pageSize")}</span>
       <Select
         value={String(value)}
