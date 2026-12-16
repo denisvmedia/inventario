@@ -3,7 +3,8 @@
  *
  *   1. An item in use is marked donated from its page with a date and a
  *      note; the page shows the status card, and the items list keeps the
- *      item out of the default view and finds it by the status filter.
+ *      item out of the default view. Both Show hidden items and the
+ *      status filter find it.
  *   2. A donated and a stolen item are found together by both statuses,
  *      each with its own status pill.
  */
@@ -84,7 +85,16 @@ test.describe("Item statuses (#1607)", () => {
 
     const cards = page.getByTestId("commodity-card");
     await page.goto(list(`q=${run}`));
+    await expect(page.getByTestId("commodities-hidden")).toContainText("1 hidden item");
+    await expect(cards).toHaveCount(0);
+    await page.getByTestId("commodities-show-hidden").click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText(`Bike ${run}`);
+    await expect(cards.first()).toContainText("Donated");
+
+    await page.goto(list(`q=unrelated-${run}`));
     await expect(page.getByTestId("commodities-empty-filtered")).toBeVisible();
+    await expect(page.getByTestId("commodities-show-hidden")).toHaveCount(0);
     await expect(cards).toHaveCount(0);
 
     await page.goto(list(`q=${run}&status=donated`));
