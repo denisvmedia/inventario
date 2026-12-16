@@ -404,7 +404,7 @@ try {
   } else {
     console.log(`-> active group slug: ${slug}`)
     const groupPages = [
-      { name: "10-dashboard", path: `/g/${slug}/` },
+      { name: "10-all-items", path: `/g/${slug}/` },
       { name: "11-locations", path: `/g/${slug}/locations` },
       { name: "12-locations-new", path: `/g/${slug}/locations/new` },
     ]

@@ -48,9 +48,25 @@ export function useGroupLoans(opts: ListGroupLoansOptions = {}, query: QueryOpti
   return useQuery<{ loans: ListedLoan[]; total: number }>({
     queryKey: loanKeys.groupList(slug, opts),
     queryFn: ({ signal }) => listGroupLoans({ ...opts, signal }),
-    enabled: query.enabled ?? true,
-    placeholderData: (prev) => prev,
+    enabled: (query.enabled ?? true) && !!slug,
   })
+}
+
+// Reuse the list endpoint and its group-scoped cache and invalidation.
+// Only one row is requested per state. The total covers every page.
+export function useLoanTotals({ enabled = true, history = false } = {}) {
+  const open = useGroupLoans({ state: "open", perPage: 1 }, { enabled })
+  const overdue = useGroupLoans({ state: "overdue", perPage: 1 }, { enabled })
+  const all = useGroupLoans({ state: "all", perPage: 1 }, { enabled: enabled && history })
+  const returned = useGroupLoans({ state: "returned", perPage: 1 }, { enabled: enabled && history })
+  return {
+    all: all.isSuccess ? all.data.total : undefined,
+    open: open.isSuccess ? open.data.total : undefined,
+    overdue: overdue.isSuccess ? overdue.data.total : undefined,
+    returned: returned.isSuccess ? returned.data.total : undefined,
+    allError: all.isError,
+    retryAll: all.refetch,
+  }
 }
 
 // useLoanCounts powers the list-page "lent out" badge. Empty input

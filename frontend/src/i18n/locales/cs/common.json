@@ -38,12 +38,11 @@
   "nav": {
     "backup": "Záloha",
     "customFields": "Vlastní pole",
-    "dashboard": "Přehled",
     "files": "Soubory",
     "groupInventory": "Inventář",
     "groupManage": "Skupina",
     "groupPersonal": "Osobní",
-    "groupReports": "Sestavy",
+    "groupReports": "Statistiky",
     "groupSavedViews": "Uložené pohledy",
     "inService": "V servisu",
     "items": "Všechny položky",
@@ -54,7 +53,7 @@
     "members": "Členové",
     "preferences": "Předvolby",
     "profile": "Profil",
-    "reports": "Sestavy",
+    "reports": "Sestavy a analýzy",
     "search": "Hledat",
     "system": "Nastavení",
     "tags": "Štítky",
@@ -63,7 +62,10 @@
     "warranties": "Záruky",
     "help": "Nápověda",
     "sellers": "Prodejci",
-    "inbox": "Schránka"
+    "inbox": "Schránka",
+    "openCount": "Otevřené ({{total}})",
+    "overdueCount": "Po termínu ({{total}})",
+    "expiringCount": "Brzy končí ({{total}})"
   },
   "onboarding": {
     "ariaLabel": "Prohlídka produktu",
@@ -80,10 +82,6 @@
         "description": "Klepnutím sem přidáte do svého inventáře jakoukoli položku — spotřebiče, elektroniku, nábytek, nářadí. Zaznamenejte si pořizovací cenu, sériové číslo a fotografie.",
         "title": "Přidejte svou první položku"
       },
-      "navDashboard": {
-        "description": "Vaše domovská základna. Na jednom místě uvidíte přehled celkové hodnoty inventáře, stavů záruk, nedávných položek a klíčových statistik.",
-        "title": "Přehled na dashboardu"
-      },
       "navFiles": {
         "description": "Nahrávejte účtenky, návody, záruční listy a fotografie — vše připojené přímo k položkám, umístěním nebo oblastem.",
         "title": "Připojit soubory"
@@ -95,6 +93,10 @@
       "navLocations": {
         "description": "Uspořádejte svůj inventář podle místností a zón. Vytvářejte umístění jako „Kuchyně“ nebo „Garáž“ a poté je rozdělte do oblastí.",
         "title": "Uspořádat podle umístění"
+      },
+      "navReports": {
+        "description": "Zjistěte hodnotu inventáře, prozkoumejte položky podle typu a připravte sestavu pro pojišťovnu.",
+        "title": "Sestavy a analýzy"
       },
       "navWarranties": {
         "description": "Už nikdy nezmeškáte vypršení záruky. {{brand}} sleduje každou záruku a upozorní vás dříve, než vyprší.",
@@ -197,5 +199,10 @@
   },
   "listNav": {
     "position": "{{position}} z {{total}}"
+  },
+  "tracking": {
+    "noneOverdue": "Nic není po termínu.",
+    "openItems": "Otevřít položky",
+    "showAll": "Zobrazit vše"
   }
 }

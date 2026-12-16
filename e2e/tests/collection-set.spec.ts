@@ -110,7 +110,7 @@ test.describe('Collection set (#1607)', () => {
         created_item_types: 7,
         created_custom_fields: 8,
       })
-      await page.waitForURL(`**/g/${encodeURIComponent(group.slug)}`)
+      await page.waitForURL(`**/g/${encodeURIComponent(group.slug)}/commodities`)
       await expect(
         page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Warranties' }),
       ).toHaveCount(0)

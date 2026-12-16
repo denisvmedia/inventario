@@ -597,7 +597,7 @@
   },
   "list": {
     "addItem": "Přidat položku",
-    "documentTitle": "Položky",
+    "documentTitle": "Všechny položky",
     "draftBadge": "Koncept",
     "emptyDescription": "Přidejte svou první položku inventáře a začněte sledovat, co vlastníte.",
     "emptyFilteredDescription": "Zkuste rozšířit vyhledávání nebo vymazat filtry.",
@@ -609,7 +609,7 @@
     "headerName": "Položka",
     "headerStatus": "Stav",
     "headerValue": "Hodnota",
-    "heading": "Položky",
+    "heading": "Všechny položky",
     "hiddenDescription": "Položky označené jako koncepty a položky, které se už nepoužívají, jsou ve výchozím nastavení skryté.",
     "hiddenDraft": "Položka „{{name}}“ je uložená jako koncept. Otevřete ji a zkontrolujte údaje.",
     "hiddenTitle_one": "{{count}} skrytá položka",
@@ -623,13 +623,22 @@
     "selectAll": "Vybrat vše viditelné",
     "selectItem": "Vybrat {{name}}",
     "showHidden": "Zobrazit skryté položky",
-    "subtitle_one": "{{count}} položka v této skupině",
-    "subtitle_few": "{{count}} položky v této skupině",
-    "subtitle_many": "{{count}} položky v této skupině",
-    "subtitle_other": "{{count}} položek v této skupině",
+    "subtitle_one": "{{count}} položka",
+    "subtitle_few": "{{count}} položky",
+    "subtitle_many": "{{count}} položky",
+    "subtitle_other": "{{count}} položek",
     "viewCompact": "Kompaktní karty",
     "viewGrid": "Karty s fotografiemi",
-    "viewList": "Seznam"
+    "viewList": "Seznam",
+    "clearLocation": "Zrušit umístění",
+    "unplaced_one": "{{count}} bez umístění",
+    "unplaced_other": "{{count}} bez umístění",
+    "expiring_one": "Brzy končí {{count}} záruka",
+    "expiring_other": "Brzy končí {{count}} záruk",
+    "expiring_few": "Brzy končí {{count}} záruky",
+    "expiring_many": "Brzy končí {{count}} záruk",
+    "unplaced_few": "{{count}} bez umístění",
+    "unplaced_many": "{{count}} bez umístění"
   },
   "pagination": {
     "label": "Stránkování",
@@ -696,10 +705,10 @@
       "placement": "Zobrazit v",
       "save": "Uložit",
       "shared": "Sdílet se skupinou",
-      "sharedHint": "Všichni ve skupině najdou pohled v nabídce Pohledy a na stránce Uložené pohledy. V postranním panelu nebo na přehledu se jim zobrazí, až když si ho tam přidají. Každý člen stále vidí jen položky, které vidět smí.",
+      "sharedHint": "Všichni ve skupině najdou pohled v nabídce Pohledy a na stránce Uložené pohledy. V postranním panelu nebo v sestavách a analýzách se jim zobrazí, až když si ho tam přidají. Každý člen stále vidí jen položky, které vidět smí.",
       "sharedNeedsRole": "Pohledy mohou sdílet jen členové s rolí uživatel a vyšší.",
       "showInSidebar": "Postranní panel",
-      "showOnDashboard": "Přehled"
+      "showOnDashboard": "Sestavy a analýzy"
     },
     "icons": {
       "alert": "Upozornění",

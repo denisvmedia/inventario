@@ -25,7 +25,7 @@ import type { TestRecorder } from '../utils/test-recorder.js';
 const STEP_TARGETS: Record<string, string | null> = {
   welcome: null,
   addItem: "[data-tour='add-item']",
-  navDashboard: "[data-tour='nav-dashboard']",
+  navReports: "[data-tour='nav-reports']",
   navLocations: "[data-tour='nav-locations']",
   navItems: "[data-tour='nav-items']",
   navWarranties: "[data-tour='nav-warranties']",

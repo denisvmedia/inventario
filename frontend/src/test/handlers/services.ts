@@ -39,12 +39,25 @@ export function listForCommodity(slug: string, commodityID: string, items: Servi
 
 export function listGroup(slug: string, items: ServiceWithCommodity[] = []) {
   return [
-    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/services`), () =>
-      HttpResponse.json({
-        data: items,
-        meta: { services: items.length, total: items.length },
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/services`), ({ request }) => {
+      const params = new URL(request.url).searchParams
+      const state = params.get("state")
+      const today = new Date().toISOString().slice(0, 10)
+      const records = items.filter((row) => {
+        if (state === "completed") return !!row.returned_at
+        if (state === "open") return !row.returned_at
+        if (state === "overdue")
+          return !row.returned_at && !!row.expected_return_at && row.expected_return_at < today
+        return true
       })
-    ),
+      const perPage = Math.min(Number(params.get("per_page")) || 50, 100)
+      const start = (Math.max(Number(params.get("page")) || 1, 1) - 1) * perPage
+      const paged = records.slice(start, start + perPage)
+      return HttpResponse.json({
+        data: paged,
+        meta: { services: paged.length, total: records.length },
+      })
+    }),
   ]
 }
 

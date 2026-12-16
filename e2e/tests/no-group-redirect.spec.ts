@@ -239,7 +239,7 @@ test.describe('No-group redirects (#1261, real fixture #1277)', () => {
     await page.locator('[data-testid="group-name-input"]').fill('Switcher Test Group');
     await page.locator('[data-testid="create-group-submit"]').click();
 
-    await expect(page).toHaveURL(/\/g\/mock-slug-2815$/, { timeout: 10000 });
+    await expect(page).toHaveURL(/\/g\/mock-slug-2815\/commodities$/, { timeout: 10000 });
     await expect(page.locator('[data-testid="create-group-page"]')).toHaveCount(0);
   });
 });

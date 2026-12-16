@@ -5,10 +5,10 @@ description: Rychlá prohlídka Inventaria a jak přidat první položku — ru�
 
 Inventario vám pomůže mít přehled o všem, co vlastníte: co to je, kde to leží, kolik to stálo a které záruky ještě platí. Na této stránce se dostanete od prázdného účtu k první uložené položce a pak vás nasměrujeme dál.
 
-![Přehled Inventaria s tlačítkem Přidat položku](../../../assets/screenshots/dashboard.png)
+![Všechny položky s tlačítkem Přidat položku](../../../assets/screenshots/items-list.png)
 
 :::tip[Vestavěná prohlídka]
-Aplikace obsahuje krátkou prohlídku postranního panelu: **Přidat položku**, Přehled, Umístění, Všechny položky, Záruky a Soubory. Spustí se sama, když poprvé otevřete skupinu. Pokud ještě žádnou skupinu nemáte, prohlídka počká, až nějakou vytvoříte nebo se k ní připojíte.
+Aplikace obsahuje krátkou prohlídku postranního panelu: **Přidat položku**, Sestavy a analýzy, Umístění, Všechny položky, Záruky a Soubory. Spustí se sama, když poprvé otevřete skupinu. Pokud ještě žádnou skupinu nemáte, prohlídka počká, až nějakou vytvoříte nebo se k ní připojíte.
 
 Chcete-li prohlídku vidět znovu, otevřete uživatelskou nabídku (klikněte na své jméno dole v postranním panelu) a zvolte **Znovu spustit prohlídku produktu**, nebo otevřete **Předvolby → Nápověda a podpora** a zvolte **Znovu spustit prohlídku produktu**. Prohlídka ukazuje na postranní panel, takže v okně příliš úzkém na jeho zobrazení není k dispozici.
 :::
@@ -23,7 +23,7 @@ Pokud jste před přihlášením zvolili **Přidejte svou první položku**, for
 
 **Položka** je cokoli, co chcete evidovat — spotřebič, notebook, kus nábytku, nářadí. Údaje můžete vyplnit ručně, nebo nechat AI přečíst fotku či účtenku a předvyplnit je za vás.
 
-1. Klikněte na **Přidat položku**. Tlačítko najdete na přehledu i na stránce se všemi položkami.
+1. Klikněte na **Přidat položku**. Tlačítko najdete na postranním panelu i na stránce se všemi položkami.
 2. Otevře se dialog **Přidat položku**. Začít můžete dvěma způsoby:
    - **Vyplnit pomocí AI** — přetáhněte fotku nebo PDF s účtenkou či fakturou a nechte AI formulář předvyplnit (viz [Vyplnění pomocí AI](#vyplnění-pomocí-ai) níže).
    - **Vyplnit ručně** — údaje zadáte sami.
@@ -67,7 +67,7 @@ První položku máte uloženou. Takto z Inventaria vytěžíte víc:
 - **[Štítky](../tags/)** — volné popisky jako „křehké“ nebo „na prodej“; fungují napříč položkami nezávisle na tom, kde jsou věci uložené.
 - **[Soubory a fotky](../files-and-photos/)** — připojujte účtenky, návody a fotky a procházejte všechny soubory na jednom místě.
 - **[Záruky, zápůjčky a údržba](../warranties-loans-maintenance/)** — sledujte, co je v záruce, co máte půjčené jinam a co brzy potřebuje údržbu.
-- **[Sestavy](../reports/)** — vytvářejte podklady pro pojišťovnu a inventární přehledy, které lze vytisknout nebo poslat.
+- **[Sestavy a analýzy](../reports/)** — vytvářejte podklady pro pojišťovnu a inventární přehledy, které lze vytisknout nebo poslat.
 - **[Zálohování a obnova](../backup-and-restore/)** — exportujte data, abyste měli vlastní kopii nebo je přenesli na jiný server.
 - **[Skupiny a sdílení](../groups-and-sharing/)** — pozvěte do své skupiny další lidi a každému přidělte roli.
 

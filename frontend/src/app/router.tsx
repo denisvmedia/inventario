@@ -19,9 +19,13 @@ import { ConfirmProvider } from "@/hooks/useConfirm"
 
 // Real pages are code-split — each one becomes its own chunk so adding a
 // new real page later doesn't grow the entry bundle.
-const DashboardPage = lazy(() =>
-  import("@/pages/Dashboard").then((m) => ({ default: m.DashboardPage }))
-)
+// Canonicalize group bookmarks in place. Keep filters, saved views and
+// anchors, and avoid a second history entry when Back leaves the inventory.
+function InventoryHome() {
+  const { search, hash } = useLocation()
+  return <Navigate replace to={{ pathname: "commodities", search, hash }} />
+}
+
 const LocationsListPage = lazy(() =>
   import("@/pages/locations/LocationsListPage").then((m) => ({ default: m.LocationsListPage }))
 )
@@ -47,7 +51,7 @@ const UIShowcasePage = import.meta.env.DEV
   ? lazy(() => import("@/pages/UIShowcasePage").then((m) => ({ default: m.UIShowcasePage })))
   : null
 // RootGate (#1988) owns the public "/" — anonymous users see the landing
-// CTA, authed users resolve to their dashboard via RootRedirect (which it
+// CTA, authed users resolve to their inventory via RootRedirect (which it
 // wraps in its own GroupProvider). It replaces the old nested
 // "/"→RootRedirect route that lived inside the GroupRequiredRoute tree.
 const RootGate = lazy(() => import("@/app/RootGate").then((m) => ({ default: m.RootGate })))
@@ -127,7 +131,7 @@ const CommodityDetailSheet = lazy(() =>
   }))
 )
 // CommodityCreateModalRoute renders the create dialog as a modal
-// overlay over whatever page the user was on (Dashboard, Locations,
+// overlay over whatever page the user was on (Reports, Locations,
 // etc.). Mounted only when navigation to /commodities/new carried
 // `state.background`; direct deep-links to /commodities/new fall
 // through to CommoditiesListPage.
@@ -414,7 +418,7 @@ export function AppRoutes() {
             }
           >
             <Route path="/g/:groupSlug">
-              <Route index element={<DashboardPage />} />
+              <Route index element={<InventoryHome />} />
               <Route path="locations" element={<LocationsListPage />} />
               <Route path="locations/new" element={<LocationsListPage initialMode="create" />} />
               <Route path="locations/:id" element={<LocationDetailPage />} />

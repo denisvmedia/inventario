@@ -55,6 +55,7 @@ import {
   type CommodityCardProps,
 } from "@/components/items/CommodityPhotoCard"
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
+import { InventorySummary } from "@/components/items/InventorySummary"
 import { InboxNotice } from "@/components/items/InboxNotice"
 import { IntakeCard } from "@/components/items/IntakeCard"
 import { IntakeUploadDialog } from "@/components/items/IntakeUploadDialog"
@@ -654,7 +655,17 @@ export function CommoditiesListPage() {
         <PageHeader
           className="max-sm:[&>div]:flex-col"
           title={t("commodities:list.heading")}
-          subtitle={total > 0 ? t("commodities:list.subtitle", { count: total }) : undefined}
+          subtitle={
+            locationId || (listEnabled && total > 0 && !list.isPlaceholderData) ? (
+              <InventorySummary
+                key={slug}
+                query={query}
+                total={listEnabled && !list.isPlaceholderData && list.isSuccess ? total : undefined}
+                location={locationsQuery.data?.find((l) => l.id === locationId)?.name}
+                onClearLocation={() => updateQuery({ locationId: "", areaId: "" })}
+              />
+            ) : undefined
+          }
           subtitleClassName="leading-7"
           actions={
             <div className="flex flex-wrap items-center gap-2">

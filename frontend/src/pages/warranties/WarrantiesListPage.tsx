@@ -1,3 +1,4 @@
+import { useUtcDay } from "@/hooks/useUtcDay"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useSearchParams } from "react-router-dom"
@@ -98,7 +99,9 @@ export function WarrantiesListPage() {
   // a single pass keeps the page responsive even when the dataset
   // grows; the alternative (four `filter()` calls) re-walks the array
   // four times for the same result.
+  const today = useUtcDay()
   const buckets = useMemo(() => {
+    const now = new Date(today)
     const out: Record<CommodityWarrantyStatus, BucketRow[]> = {
       active: [],
       expiring: [],
@@ -107,7 +110,7 @@ export function WarrantiesListPage() {
     }
     for (const c of list.data?.commodities ?? []) {
       const expiresAt = effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at })
-      const s = warrantyStatus({ warranty_expires_at: c.warranty_expires_at })
+      const s = warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)
       out[s].push({ commodity: c, expiresAt })
     }
     // Sort by expiry ascending: surfaces the most-actionable rows
@@ -120,7 +123,7 @@ export function WarrantiesListPage() {
     }
     out.expired.reverse()
     return out
-  }, [list.data?.commodities])
+  }, [list.data?.commodities, today])
 
   const counts: Record<CommodityWarrantyStatus, number> = {
     active: buckets.active.length,

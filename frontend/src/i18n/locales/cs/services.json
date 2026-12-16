@@ -37,7 +37,7 @@
     "title": "Odeslat do servisu"
   },
   "list": {
-    "empty": "Aktuálnímu filtru neodpovídají žádné servisní záznamy.",
+    "empty": "Zatím nebyl dokončen žádný servis.",
     "headerCost": "Náklady",
     "headerExpectedReturnAt": "Očekáváno zpět",
     "headerItem": "Položka",
@@ -55,8 +55,11 @@
     "stateCompleted": "Dokončeno",
     "stateOpen": "Otevřené",
     "stateOverdue": "Po termínu",
-    "subtitle": "Položky, které jsou aktuálně v dílnách nebo servisních střediscích.",
-    "title": "V servisu"
+    "subtitle": "Zkontrolujte očekávané termíny vrácení a historii oprav.",
+    "title": "V servisu",
+    "firstTitle": "Nic není v servisu",
+    "firstGuide": "Chcete sledovat opravu fotoaparátu? Otevřete položku a zvolte Odeslat do servisu.",
+    "firstViewer": "Až člen skupiny zaznamená opravu, uvidíte zde, kdo ji provádí a kdy se má položka vrátit."
   },
   "tab": {
     "blockedByLoan": "Tato položka je aktuálně zapůjčena uživateli {{borrower}}. Před odesláním do servisu označte zápůjčku jako vrácenou — věc může být vždy jen na jednom místě.",

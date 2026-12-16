@@ -41,12 +41,12 @@
   "nav": {
     "backup": "Backup",
     "customFields": "Custom fields",
-    "dashboard": "Dashboard",
+    "expiringCount": "{{total}} expiring soon",
     "files": "Files",
     "groupInventory": "Inventory",
     "groupManage": "Group",
     "groupPersonal": "Personal",
-    "groupReports": "Reports",
+    "groupReports": "Insights",
     "groupSavedViews": "Saved views",
     "help": "Help",
     "inbox": "Inbox",
@@ -57,9 +57,11 @@
     "locations": "Locations",
     "maintenance": "Maintenance",
     "members": "Members",
+    "openCount": "{{total}} open",
+    "overdueCount": "{{total}} overdue",
     "preferences": "Preferences",
     "profile": "Profile",
-    "reports": "Reports",
+    "reports": "Reports & Analytics",
     "search": "Search",
     "sellers": "Sellers",
     "system": "Settings",
@@ -83,10 +85,6 @@
         "description": "Tap here to add any item to your inventory — appliances, electronics, furniture, tools. Capture purchase price, serial number, and photos.",
         "title": "Add your first item"
       },
-      "navDashboard": {
-        "description": "Your home base. See a summary of total inventory value, warranty statuses, recent items, and key stats at a glance.",
-        "title": "Dashboard overview"
-      },
       "navFiles": {
         "description": "Upload receipts, manuals, warranty certificates, and photos — all attached directly to items, locations, or areas.",
         "title": "Attach files"
@@ -98,6 +96,10 @@
       "navLocations": {
         "description": "Structure your inventory by rooms and zones. Create locations like \"Kitchen\" or \"Garage\", then divide them into areas.",
         "title": "Organize by location"
+      },
+      "navReports": {
+        "description": "See the value of your inventory, explore items by type and prepare an insurance report.",
+        "title": "Reports & Analytics"
       },
       "navWarranties": {
         "description": "Never miss an expiring warranty again. {{brand}} tracks every warranty and alerts you before they run out.",
@@ -185,6 +187,11 @@
     "title": "Keyboard shortcuts"
   },
   "trackedBy": "Tracked by {{ref}}.",
+  "tracking": {
+    "noneOverdue": "Nothing is overdue.",
+    "openItems": "Open items",
+    "showAll": "Show all"
+  },
   "unsavedChanges": {
     "description": "You have unsaved changes. Save them before you leave, or discard them.",
     "discard": "Discard",

@@ -123,7 +123,7 @@ export function Shell() {
                       read from the user's pending-invites list. */}
                   <InviteBanner count={0} />
                   <main className="flex-1 overflow-y-auto">
-                    <div className="container mx-auto p-6">
+                    <div className="container mx-auto sm:p-6">
                       <Outlet />
                     </div>
                   </main>

@@ -490,7 +490,7 @@ const ROUTES: RouteCase[] = [
   { route: '/whats-new', plane: 'tenant', url: () => '/whats-new', ready: testId('whats-new-page') },
 
   // Inside the seeded group.
-  { route: '/g/:groupSlug', plane: 'tenant', url: inGroup(''), ready: testId('page-dashboard') },
+  { route: '/g/:groupSlug', plane: 'tenant', url: inGroup(''), ready: testId('page-commodities') },
   { route: '/g/:groupSlug/locations', plane: 'tenant', url: inGroup('/locations'), ready: testId('page-locations') },
   { route: '/g/:groupSlug/locations/new', plane: 'tenant', url: inGroup('/locations/new'), ready: dialog },
   {

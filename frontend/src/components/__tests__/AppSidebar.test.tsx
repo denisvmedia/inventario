@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { http } from "msw"
+import { HttpResponse, http } from "msw"
 import { Route } from "react-router-dom"
 import { screen, waitFor, within } from "@testing-library/react"
 import whatsNewMeta from "virtual:whats-new/meta"
@@ -13,6 +13,9 @@ import {
   authHandlers,
   groupHandlers,
   inboxHandlers,
+  loanHandlers,
+  serviceHandlers,
+  commodityHandlers,
   memberHandlers,
   savedViewHandlers,
   settingsHandlers,
@@ -34,11 +37,7 @@ import { __resetHttpForTests } from "@/lib/http"
 function renderSidebar(initialPath = "/no-group", { waitForRole = false } = {}) {
   setAccessToken("good-token")
   const sidebar = <AppSidebar />
-  // The current cases only need the root /g/:slug shape — if a future
-  // test passes /g/<slug>/<sub>, this mount will still resolve only
-  // /g/:slug, won't match, and AppSidebar won't render. Widen the
-  // pattern then (e.g. /g/:groupSlug/*).
-  const routePath = initialPath.startsWith("/g/") ? "/g/:groupSlug" : initialPath
+  const routePath = initialPath.startsWith("/g/") ? "/g/:groupSlug/*" : initialPath
   return renderWithProviders({
     initialPath,
     routes: (
@@ -66,6 +65,12 @@ beforeEach(() => {
   // the user's settings for the What's new dot.
   const seen = { whatsNewLastSeenVersion: whatsNewMeta.latestVersion ?? undefined }
   server.use(
+    ...loanHandlers.listGroup("household"),
+    ...serviceHandlers.listGroup("household"),
+    ...commodityHandlers.list("household", []),
+    ...loanHandlers.listGroup("office"),
+    ...serviceHandlers.listGroup("office"),
+    ...commodityHandlers.list("office", []),
     ...savedViewHandlers.none("household"),
     ...savedViewHandlers.none("office"),
     ...inboxHandlers.empty("household"),
@@ -271,7 +276,25 @@ describe("<AppSidebar /> — saved views", () => {
 })
 
 describe("<AppSidebar /> — inbox (#2794)", () => {
-  it("links the inbox after the dashboard and shows the server's count", async () => {
+  it.each([
+    ["locations", "Locations"],
+    ["locations/home/edit", "Locations"],
+    ["areas/room?view=grid", "Locations"],
+    ["areas/room/edit", "Locations"],
+    ["commodities?location=home", "All Items"],
+  ])("highlights a single section on %s", async (path, label) => {
+    server.use(
+      ...authHandlers.signedIn(),
+      ...groupHandlers.list([{ id: "g1", slug: "household", name: "Household" }])
+    )
+    renderSidebar(`/g/household/${path}`)
+    const inventory = await screen.findByTestId("sidebar-inventory-group")
+    const link = await within(inventory).findByRole("link", { current: "page" })
+    expect(link).toHaveTextContent(label)
+    expect(link).toHaveAttribute("data-active", "true")
+  })
+
+  it("links the inbox after All Items and shows the server's count", async () => {
     const fake = inboxHandlers.backend("household", [
       inboxHandlers.draft("d1", "Drill"),
       inboxHandlers.draft("d2", "Lamp"),
@@ -286,10 +309,51 @@ describe("<AppSidebar /> — inbox (#2794)", () => {
     // from screen readers.
     await within(inventory).findByRole("link", { name: "Inbox, 3 need attention" })
     const links = within(inventory).getAllByRole("link")
-    expect(links[0]).toHaveTextContent("Dashboard")
+    expect(links[0]).toHaveTextContent("All Items")
     expect(links[1]).toHaveTextContent("Inbox")
     expect(links[1]).toHaveAttribute("href", "/g/household/inbox")
     expect(await within(inventory).findByTestId("sidebar-inbox-count")).toHaveTextContent("3")
+  })
+
+  it("announces counts once and uses one row per visible status", async () => {
+    const queries: string[] = []
+    const totals = (kind: string) =>
+      http.get(apiUrl(`/g/household/${kind}`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        queries.push(params.toString())
+        const total =
+          kind === "commodities"
+            ? 61
+            : params.get("state") === "open"
+              ? 107
+              : kind === "loans"
+                ? 3
+                : 0
+        return HttpResponse.json({ data: [], meta: { total, commodities: total } })
+      })
+    server.use(
+      ...authHandlers.signedIn(),
+      ...groupHandlers.list(),
+      totals("loans"),
+      totals("services"),
+      totals("commodities")
+    )
+    renderSidebar("/g/household")
+    const inventory = await screen.findByTestId("sidebar-inventory-group")
+    const late = await within(inventory).findByRole("link", {
+      name: "Lent out, 107 open, 3 overdue",
+    })
+    expect(late).toHaveTextContent("Lent out (107) (3)")
+    expect(late.querySelector(".font-bold .text-destructive")).toHaveTextContent("(3)")
+    const service = await within(inventory).findByRole("link", {
+      name: "In service, 107 open, 0 overdue",
+    })
+    expect(service.querySelector(".font-bold")).toBeNull()
+    await within(inventory).findByRole("link", { name: "Warranties, 61 expiring soon" })
+    expect(queries).toHaveLength(5)
+    expect(queries.every((q) => new URLSearchParams(q).get("per_page") === "1")).toBe(true)
+    const warranty = queries.find((q) => q.includes("warranty_status=expiring"))
+    expect(warranty).toContain("include_inactive=true")
   })
 
   it("shows no count while the inbox is empty", async () => {
@@ -372,7 +436,7 @@ describe("<AppSidebar /> — hidden sections (#1607)", () => {
   function inventoryLinkTexts(inventory: HTMLElement): string[] {
     return within(inventory)
       .getAllByRole("link")
-      .map((l) => l.textContent ?? "")
+      .map((l) => (l.textContent ?? "").split(" (")[0])
   }
 
   it("lists every section while the group hides none", async () => {
@@ -400,12 +464,11 @@ describe("<AppSidebar /> — hidden sections (#1607)", () => {
     )
     renderSidebar("/g/household")
     const inventory = await screen.findByTestId("sidebar-inventory-group")
-    await within(inventory).findByRole("link", { name: "Lent out" })
+    await within(inventory).findByRole("link", { name: /^Lent out/ })
     expect(inventoryLinkTexts(inventory)).toEqual([
-      "Dashboard",
+      "All Items",
       "Inbox",
       "Locations",
-      "All Items",
       "Upcoming",
       "Lent out",
     ])
@@ -421,7 +484,7 @@ describe("<AppSidebar /> — hidden sections (#1607)", () => {
     )
     renderSidebar("/g/office")
     const inventory = await screen.findByTestId("sidebar-inventory-group")
-    await within(inventory).findByRole("link", { name: "Lent out" })
+    await within(inventory).findByRole("link", { name: /^Lent out/ })
     expect(inventoryLinkTexts(inventory)).not.toContain("Upcoming")
   })
 })

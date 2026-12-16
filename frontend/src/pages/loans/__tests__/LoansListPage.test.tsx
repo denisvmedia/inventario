@@ -65,6 +65,11 @@ describe("<LoansListPage />", () => {
     await waitFor(() => expect(document.title).toBe("Lent out · Inventario"))
     expect(await screen.findByTestId("lent-empty")).toBeInTheDocument()
     expect(screen.queryByTestId("lent-table")).toBeNull()
+    expect(screen.queryByRole("tablist")).toBeNull()
+    expect(screen.getByRole("link", { name: "Open items" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities`
+    )
   })
 
   it("renders the table with one row per loan + commodity link", async () => {
@@ -100,20 +105,67 @@ describe("<LoansListPage />", () => {
     expect(row2).toHaveTextContent("Bob")
   })
 
-  it("updates the URL state when a tab is clicked", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...loanHandlers.listGroup(SLUG, []))
+  const history = [
+    {
+      id: "earlier",
+      commodity_id: "c1",
+      borrower_name: "Workshop",
+      lent_at: "2025-01-02",
+      returned_at: "2025-02-01",
+    },
+  ]
+  it("keeps history and offers All on an empty open tab", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...loanHandlers.listGroup(SLUG, history))
+    renderPage(`/g/${SLUG}/lent?state=open`)
+    const empty = await screen.findByTestId("lent-empty")
+    expect(empty).toHaveTextContent("Show all")
+    await waitFor(() => expect(screen.getByTestId("lent-state-returned")).toHaveTextContent("(1)"))
+    expect(screen.getByTestId("lent-state-open")).toHaveTextContent("(0)")
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show all" }))
+    expect(await screen.findByTestId("lent-row-earlier")).toBeInTheDocument()
+  })
+  it("uses group totals, including records beyond the first page", async () => {
+    const many = Array.from({ length: 53 }, (_, index) => ({
+      ...history[0],
+      id: "row" + index,
+      returned_at: null,
+      due_back_at:
+        index === 52 ? "2025-02-01" : index === 51 ? new Date().toISOString().slice(0, 10) : null,
+    }))
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...loanHandlers.listGroup(SLUG, [...many, ...history])
+    )
     const user = userEvent.setup()
     renderPage()
-    await screen.findByTestId("lent-empty")
+    await screen.findByTestId("lent-table")
+    for (const [tab, count] of Object.entries({ all: 54, open: 53, overdue: 1, returned: 1 })) {
+      await waitFor(() =>
+        expect(screen.getByTestId("lent-state-" + tab)).toHaveTextContent(`(${count})`)
+      )
+    }
+    await user.click(screen.getByTestId("loans-pagination-page-2"))
+    expect(await screen.findByTestId("lent-row-row52")).toBeInTheDocument()
+    await user.click(screen.getByTestId("lent-state-overdue"))
+    await waitFor(() => expect(screen.queryByTestId("lent-row-earlier")).toBeNull())
+    expect(await screen.findByTestId("lent-row-row52")).toBeInTheDocument()
+    expect(screen.getByTestId("lent-state-overdue")).toHaveClass("font-bold")
+  })
+
+  it("updates the URL state when a tab is clicked", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...loanHandlers.listGroup(SLUG, history))
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("lent-state-tabs")
     await user.click(screen.getByTestId("lent-state-overdue"))
     // The "overdue" tab is now selected (aria-selected=true).
     expect(screen.getByTestId("lent-state-overdue")).toHaveAttribute("aria-selected", "true")
   })
 
   it("preselects the tab matching ?state=open", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...loanHandlers.listGroup(SLUG, []))
+    server.use(...groupHandlers.list(groupFixture), ...loanHandlers.listGroup(SLUG, history))
     renderPage(`/g/${SLUG}/lent?state=open`)
-    await screen.findByTestId("lent-empty")
+    await screen.findByTestId("lent-state-tabs")
     expect(screen.getByTestId("lent-state-open")).toHaveAttribute("aria-selected", "true")
   })
 
@@ -140,7 +192,7 @@ describe("<LoansListPage />", () => {
 
     // A state switch reshuffles the set, so it goes back to page one — page 2
     // of the old filter is not a meaningful position in the new one.
-    await user.click(screen.getByTestId("lent-state-returned"))
+    await user.click(screen.getByTestId("lent-state-open"))
     expect(await screen.findByTestId("lent-row-loan-0")).toBeInTheDocument()
   })
 

@@ -660,7 +660,12 @@ function MissingDetails({ slug }: { slug: string }) {
   const { t } = useTranslation(["inbox"])
   const checks = useInboxChecks()
   if (!slug) return null
-  const byKey = new Map((checks.data ?? []).map((c) => [c.key, c]))
+  const byKey = new Map(
+    (checks.data ?? [])
+      .filter((c) => c.count > 0 && unreadApiQueryParam(c.query) === undefined)
+      .map((c) => [c.key, c])
+  )
+  if (checks.isSuccess && !MISSING_CHECKS.some(({ key }) => byKey.has(key))) return null
   return (
     <Card className="gap-3 py-4" data-testid="inbox-missing">
       <CardHeader className="px-4">
@@ -687,7 +692,7 @@ function MissingDetails({ slug }: { slug: string }) {
               }
               // A check the server did not send, or whose query this
               // client would read differently, gets no link.
-              if (!check || unreadApiQueryParam(check.query) !== undefined) return null
+              if (!check) return null
               return (
                 <li key={key}>
                   <Link
@@ -698,7 +703,7 @@ function MissingDetails({ slug }: { slug: string }) {
                     <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
                     <span className="flex-1">{label(t)}</span>
                     <Badge
-                      variant={check.count > 0 ? "secondary" : "outline"}
+                      variant="secondary"
                       className="tabular-nums"
                       data-testid={`${testId}-count`}
                     >

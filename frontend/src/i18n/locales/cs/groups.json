@@ -37,7 +37,7 @@
   },
   "hiddenSection": {
     "description": "Správce skupiny tuto sekci vypnul pro všechny členy. Její data zůstávají a správce ji může znovu zobrazit v nastavení skupiny.",
-    "goToDashboard": "Přejít na přehled",
+    "goToItems": "Přejít na všechny položky",
     "openSettings": "Otevřít nastavení skupiny",
     "title": "Sekce {{section}} je v této skupině skrytá"
   },
@@ -125,7 +125,7 @@
         "label": "Nadcházející"
       },
       "warranties": {
-        "description": "Stránka Záruky a její karty na přehledu, krok Záruka ve formuláři položky a e-maily s připomínkami záruky.",
+        "description": "Stránka Záruky a její karty v sestavách a analýzách, krok Záruka ve formuláři položky a e-maily s připomínkami záruky.",
         "label": "Záruky"
       }
     },

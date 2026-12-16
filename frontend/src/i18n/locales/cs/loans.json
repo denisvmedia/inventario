@@ -44,7 +44,7 @@
     "titleClosed": "Upravit uzavřenou zápůjčku"
   },
   "list": {
-    "empty": "Aktuálnímu filtru neodpovídají žádné zápůjčky.",
+    "empty": "Zatím nebyla vrácena žádná položka.",
     "headerBorrower": "Vypůjčitel",
     "headerDueBackAt": "Termín",
     "headerItem": "Položka",
@@ -60,8 +60,11 @@
     "stateOpen": "Otevřené",
     "stateOverdue": "Po termínu",
     "stateReturned": "Vrácené",
-    "subtitle": "Položky, které jsou momentálně mimo váš inventář.",
-    "title": "Zapůjčeno"
+    "subtitle": "Zjistěte, kdo má kterou položku, a projděte si historii zápůjček.",
+    "title": "Zapůjčeno",
+    "firstTitle": "Nic není zapůjčeno",
+    "firstGuide": "Chcete mít přehled, kdo má vaši vrtačku a kdy ji má vrátit? Otevřete položku a zvolte Zapůjčit.",
+    "firstViewer": "Až člen skupiny zaznamená zápůjčku, uvidíte zde, kdo má položku a kdy ji má vrátit."
   },
   "tab": {
     "blockedByService": "Tato položka je momentálně v servisu u {{provider}}. Než ji zapůjčíte, označte ji jako přijatou zpět — předmět může být vždy jen na jednom místě.",

@@ -637,6 +637,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Dashboard / Overview
 
+#### 2026-12-17 — All Items at group home, overview in reports
+
+- **Issue/PR**: #3248, #3249
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) opens the group on statistics.
+- **Reality**: The group index opens the canonical [items list](../../design-mocks/src/views/ItemsView.tsx). Its short summary links to active items without a location and those with expiring warranties. Reports & Analytics holds the insurance report, group totals, a breakdown by type, recent items, warranty cards and saved views.
+- **Why**: People can search and add items immediately. Reports use the entire group and link back to equivalent filters.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.
+
 #### 2026-11-26 — Warranty cards leave the dashboard while warranties are hidden
 
 - **Issue/PR**: #1607
@@ -1381,6 +1390,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Navigation & App shell
 
+#### 2026-12-17 — Location context and work waiting for review
+
+- **Issue/PR**: #3254, #3277, #3278, #3248
+- **Mock**: [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) links to a separate dashboard and omits the tracking totals.
+- **Reality**: All Items comes first. The sidebar, tour and command palette point to Reports & Analytics. Areas keep Locations current. Inbox, Warranties, Lent out and In service show group counts. On phones the sticky header keeps both rows above the content and the page provides its own padding.
+- **Why**: The current section stays clear. Pending work and deadlines are visible before opening a page. A single inset leaves room for search and actions on narrow screens.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.
+
 #### 2026-12-16 — Two rows for the top bar on narrow screens
 
 - **Issue/PR**: #3287
@@ -1783,6 +1801,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Reconcile when the upstream mock adds an Upcoming view.
 
 ### Empty / Error / Loading states
+
+#### 2026-12-17 — Only actionable checks and first-use guidance for tracking
+
+- **Issue/PR**: #3276, #3278, #3280, #3281
+- **Mock**: [EmptyStatesView](../../design-mocks/src/views/EmptyStatesView.tsx) provides a page-level pattern without dedicated tracking histories or Inbox checks.
+- **Reality**: A first loan or repair starts from Open items. Tabs keep group totals when a filter has no matches, with Show all to restore the history. The Inbox omits empty optional checks and keeps their loading and retry states.
+- **Why**: Members can distinguish an empty history, an empty tab and a failed request.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.
 
 #### 2026-05-20 — Admin 403 page reuses the 404 empty-state pattern
 

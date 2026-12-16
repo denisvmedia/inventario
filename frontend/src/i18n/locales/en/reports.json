@@ -59,9 +59,9 @@
     }
   },
   "landing": {
-    "description": "Generate printable reports from your inventory.",
+    "description": "Explore this group’s inventory and prepare printable reports.",
     "insuranceCardDescription": "A printable inventory report for a single item or a whole location — values, warranty, and photos.",
     "insuranceCardTitle": "Insurance Report",
-    "title": "Reports"
+    "title": "Reports & Analytics"
   }
 }

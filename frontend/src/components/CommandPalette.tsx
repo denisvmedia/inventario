@@ -6,7 +6,7 @@ import {
   FileText,
   FolderOpen,
   HardDriveDownload,
-  LayoutDashboard,
+  FileBarChart,
   ListFilter,
   ListPlus,
   MapPin,
@@ -82,9 +82,9 @@ interface PaletteEntry {
 
 const NAVIGATION: PaletteEntry[] = [
   {
-    labelKey: "common:nav.dashboard",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}` : null),
-    icon: LayoutDashboard,
+    labelKey: "common:nav.reports",
+    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/reports` : null),
+    icon: FileBarChart,
   },
   {
     labelKey: "common:nav.search",
@@ -167,7 +167,7 @@ const NAVIGATION: PaletteEntry[] = [
 ]
 
 // Translation keys above are full namespace-qualified paths (e.g.
-// "common:nav.dashboard") so we can pass them straight to t() as a
+// "common:nav.reports") so we can pass them straight to t() as a
 // variable and avoid template-literal extraction noise from
 // i18next-cli (see the matching note in AppSidebar.tsx).
 

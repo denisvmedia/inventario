@@ -155,6 +155,38 @@ func TestCommodityLoanRegistry_Postgres_StartLoan_RejectsSecondOpen(t *testing.T
 	c.Assert(third.ID, qt.Not(qt.Equals), first.ID)
 }
 
+// Calendar boundaries for both lists follow the same UTC date as
+// CommodityLoan.IsOverdue and CommodityService.IsOverdue, even on a
+// database client whose local day has already changed.
+func TestTrackingOverdueUTCBoundary(t *testing.T) {
+	c := qt.New(t)
+	fx := newLoanPGFixture(t)
+	due := models.Date("2026-04-15")
+	_, err := fx.groupASet.CommodityLoanRegistry.Create(fx.ctxA, models.CommodityLoan{
+		CommodityID: fx.commAID, BorrowerName: "Alice", LentAt: "2026-04-01", DueBackAt: &due,
+	})
+	c.Assert(err, qt.IsNil)
+
+	_, err = fx.groupASet.CommodityServiceRegistry.Create(fx.ctxA, models.CommodityService{
+		CommodityID: fx.commAID, ProviderName: "Workshop", SentAt: "2026-04-01", ExpectedReturnAt: &due,
+	})
+	c.Assert(err, qt.IsNil)
+
+	before := time.Date(2026, 4, 16, 1, 59, 59, 0, time.FixedZone("UTC+2", 2*60*60))
+	for want, now := range []time.Time{before, before.Add(time.Second)} {
+		_, loans, err := fx.groupASet.CommodityLoanRegistry.ListPaginated(fx.ctxA, 0, 1, registry.LoanListOptions{
+			State: registry.LoanStateOverdue, Now: now,
+		})
+		c.Assert(err, qt.IsNil)
+		c.Assert(loans, qt.Equals, want)
+		_, repairs, err := fx.groupASet.CommodityServiceRegistry.ListPaginated(fx.ctxA, 0, 1, registry.ServiceListOptions{
+			State: registry.ServiceStateOverdue, Now: now,
+		})
+		c.Assert(err, qt.IsNil)
+		c.Assert(repairs, qt.Equals, want)
+	}
+}
+
 func TestCommodityLoanRegistry_Postgres_StateFilter(t *testing.T) {
 	c := qt.New(t)
 	fx := newLoanPGFixture(t)

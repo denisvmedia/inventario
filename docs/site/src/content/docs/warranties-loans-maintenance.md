@@ -10,7 +10,7 @@ Beyond *what* you own and *where* it lives, Inventario helps you stay on top of 
 This guide covers all of them. They share a pattern: a group-wide overview page in the sidebar for *seeing* what's coming up, and a place on each item for *editing* the details. The [Upcoming](#the-upcoming-page) page puts every dated entry from all of them in one list.
 
 :::note[A section is missing?]
-A group administrator can hide **Warranties**, **Maintenance and repairs**, **Loans**, and **Upcoming** for the whole group. A hidden section leaves the sidebar, the Dashboard, and the item pages, and its reminder emails stop; items keep the data they already hold. See [Hide sections the group doesn't use](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
+A group administrator can hide **Warranties**, **Maintenance and repairs**, **Loans**, and **Upcoming** for the whole group. A hidden section leaves the sidebar, **Reports & Analytics**, and the item pages, and its reminder emails stop; items keep the data they already hold. See [Hide sections the group doesn't use](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
 :::
 
 ## Warranties
@@ -36,6 +36,10 @@ Items with a quantity greater than 1 are treated as a bundle and don't support p
 :::
 
 ### The Warranties page
+
+The warning beside **Warranties** in the sidebar counts the **Expiring**
+tab, including inactive items. It disappears when that tab is empty.
+The shortcut on **All Items** counts only items in the default active list.
 
 Open **Warranties** in the sidebar for a group-wide view. At the top, four summary cards count your items by warranty status. Below them, tabs let you focus on one bucket at a time:
 
@@ -86,6 +90,16 @@ Returned loans drop into a **Past loans** list below the card so you keep a hist
 
 ### The Lent out page
 
+The two numbers beside **Lent out** and **In service** in the sidebar
+count open and overdue records in that order. For example, **(7) (2)**
+means two of the seven open records are overdue. The overdue count turns
+red and the entry turns bold. Records due today or without a due date
+are still on time. Dates change at midnight UTC.
+
+Each tab counts the entire group. If a tab is empty, choose **Show all**
+to return to the history. Before the first loan or repair, **Open items**
+takes you to the current group to choose an item.
+
 Open **Lent out** in the sidebar for a group-wide table of every loan. Filter with the tabs along the top:
 
 - **All** — every loan (the default).
@@ -124,6 +138,9 @@ On the item's **Service** tab, the open service appears as a card:
 Finished services move to a **Past services** list below the card.
 
 ### The In service page
+
+The sidebar counts and tabs work [the same way as for loans](#the-lent-out-page).
+Use the page controls below the table for more than 50 records.
 
 Open **In service** in the sidebar for a group-wide table of every service record, with the item, provider, reason, dates, cost, and a status: **At provider**, **Overdue by N days** once the expected-back date has passed, or **Back** on the return date. The tabs along the top show **All**, **Open**, **Overdue**, or **Completed** records.
 
@@ -246,5 +263,5 @@ again.
 
 - [Items](../items/) — adding items and editing their details, including the Warranty step.
 - [Files & photos](../files-and-photos/) — attaching receipts, certificates, and manuals.
-- [Reports](../reports/) — printable views of your inventory.
+- [Reports & Analytics](../reports/) — printable views of your inventory.
 - [Settings & account](../settings-and-account/) — notification preferences.

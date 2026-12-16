@@ -11,10 +11,16 @@ how to find, sort, and bulk-edit items on the **All Items** page.
 
 ![The All Items page showing a grid of inventory items with search and filter controls](../../assets/screenshots/items-list.png)
 
+**All Items** is the starting page for each group. Its count follows the
+current filters. In the default view, select the number without a location
+or with a warranty expiring soon to open the matching items. These links
+appear only when there are matches. The warranty link also depends on the
+group showing Warranties. Use **Clear location** beside a selected location
+to include every location and unplaced items again, keeping your search.
+
 ## Add an item
 
-1. Click **Add item** (the button is on the Dashboard and on the **All Items**
-   page).
+1. Click **Add item** in the sidebar or on **All Items**.
 2. The **Add item** dialog opens. If AI scanning is enabled on your server, it
    starts on the **Fill with AI** screen; otherwise it opens straight on the
    form.
@@ -380,7 +386,7 @@ one of:
 
 :::note
 Supplying one of these makes the item reportable in your group currency, which
-matters for [Reports](../reports/) and dashboards. Your group's currency is set
+matters for [Reports & Analytics](../reports/). Your group's currency is set
 in [Settings & account](../settings-and-account/).
 :::
 
@@ -404,7 +410,7 @@ you sort.
 Totals add up the prices that are known and say how many items they leave out.
 An item's value is its current value, or its purchase price in the group
 currency when the current value is unknown. The **Estimated total value** card
-on the dashboard and the **Est. value** of an area read, for example,
+in **Reports & Analytics** and the **Est. value** of an area read, for example,
 "Excludes 2 items without a value". The insurance report does the same for its
 totals; see [Reports](../reports/).
 
@@ -956,16 +962,16 @@ a name, so a list you open often is one click away.
 1. Set up the list the way you want it.
 2. Click **Views** in the toolbar and choose **Save view…**.
 3. Give the view a name (up to 60 characters) and pick an icon.
-4. Choose where it shows: **Sidebar**, **Dashboard**, or both.
+4. Choose where it shows: **Sidebar**, **Reports & Analytics**, or both.
 5. Click **Save view**.
 
 A view in the sidebar appears under **Saved views** with the number of items it
-lists. A view on the Dashboard gets a card with that number and its first five
+lists. A view in **Reports & Analytics** gets a card with that number and its first five
 items. The number is counted the same way as the list, so the sidebar, the
-Dashboard and the opened view agree.
+overview and the opened view agree.
 
-Where a view shows is your own choice. Putting a view in your sidebar or on
-your Dashboard, or taking it off, changes only what you see: every member
+Where a view shows is your own choice. Putting a view in your sidebar or in
+**Reports & Analytics**, or taking it off, changes only what you see: every member
 places the views they can see for themselves.
 
 Dates in a view stay relative: a view of **Expiring Soon** warranties shows the
@@ -991,14 +997,14 @@ views that use it.
 **Manage views** in the **Views** menu, or the gear next to **Saved views** in
 the sidebar, opens the **Saved views** page with every view you can see: your
 own and the shared ones. Each row shows the view's filters, and the item count
-of a view in your sidebar or on your Dashboard. You can put any of them in
-your sidebar or on your Dashboard. A view you can change also lets you rename
+of a view in your sidebar or in **Reports & Analytics**. You can put any of them in
+your sidebar or in **Reports & Analytics**. A view you can change also lets you rename
 it or change its icon (**Edit**), move it up or down, and delete it. To change
 a view's filters, open it, adjust the list, and choose **Save changes**.
 
-Until you keep views of your own, the Dashboard offers a few to start with:
+Until you keep views of your own, **Reports & Analytics** offers a few to start with:
 **Expiring warranties**, **Lent out**, **Without a location** and
-**Untagged**. **Add** saves one to the sidebar and the Dashboard; the **×**
+**Untagged**. **Add** saves one to the sidebar and **Reports & Analytics**. The **×**
 hides the suggestions.
 
 #### Personal and shared views
@@ -1006,15 +1012,15 @@ hides the suggestions.
 A view is **personal**: only you see it. Tick **Share with the group** when you
 save or edit it to show it to everyone in the group. Other members find a
 shared view in the **Views** menu and on the **Saved views** page; it shows in
-their sidebar or on their Dashboard only after they put it there. Sharing a
+their sidebar or in **Reports & Analytics** only after they put it there. Sharing a
 view shares the filter, not access: each member sees the items they can see.
 Viewers can keep personal views; sharing needs the **User** role or higher.
 
 You can change and delete your personal views. You can change a shared view
 you created while you have the **User** role or higher; with the **Viewer**
 role you can still delete it. Administrators and owners can change or delete
-any shared view. When a view stops being shared, it leaves the sidebar and the
-Dashboard of the other members.
+any shared view. When a view stops being shared, it leaves other members’ sidebars and
+overviews.
 
 You can keep up to 50 views of your own in a group, and a group can have up to
 50 shared views.

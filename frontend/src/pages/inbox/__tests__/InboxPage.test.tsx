@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { Route, useLocation, type Location } from "react-router-dom"
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { delay, http, HttpResponse } from "msw"
 
 import { AuthProvider } from "@/features/auth/AuthContext"
 import { GroupProvider } from "@/features/group/GroupContext"
+import { inboxKeys } from "@/features/inbox/keys"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-context"
@@ -399,7 +400,8 @@ describe("<InboxPage />", () => {
   })
 
   it("opens nothing when the user leaves the inbox while the walk loads", async () => {
-    seed()
+    const fake = seed()
+    fake.checks = fake.checks.map((c) => ({ ...c, count: 1 }))
     let release = () => {}
     const loaded = new Promise<void>((resolve) => {
       release = resolve
@@ -467,7 +469,7 @@ describe("<InboxPage />", () => {
     const fake = inboxHandlers.backend(SLUG)
     fake.checks = inboxHandlers
       .defaultChecks()
-      .map((c) => (c.key === "no_photo" ? { ...c, count: 4 } : c))
+      .map((c) => ({ ...c, count: c.key === "no_location" ? 0 : 4 }))
     server.use(
       ...authHandlers.signedIn(),
       ...groupHandlers.list(groups),
@@ -480,7 +482,6 @@ describe("<InboxPage />", () => {
     // the inbox empty.
     expect(screen.getByTestId("inbox-tab-all")).toHaveTextContent("All (0)")
     const links: [string, string][] = [
-      ["no-location", "unassigned=1"],
       ["no-photo", "no_photo=1"],
       ["no-purchase-price", "no_purchase_price=1"],
       ["no-purchase-date", "no_purchase_date=1"],
@@ -493,7 +494,44 @@ describe("<InboxPage />", () => {
       )
     }
     expect(screen.getByTestId("inbox-missing-no-photo-count")).toHaveTextContent("4")
-    expect(screen.getByTestId("inbox-missing-no-location-count")).toHaveTextContent("0")
+    expect(screen.queryByTestId("inbox-missing-no-location")).toBeNull()
+  })
+
+  it("removes the card when a refresh clears its last check", async () => {
+    const fake = seed()
+    fake.checks = [
+      { key: "no_location", query: "include_inactive=false&unassigned=true", count: 1 },
+    ]
+    const { queryClient } = renderPage()
+    expect(await screen.findByTestId("inbox-missing-no-location-count")).toHaveTextContent("1")
+    fake.checks = inboxHandlers.defaultChecks()
+    await act(async () => queryClient.invalidateQueries({ queryKey: inboxKeys.checks(SLUG) }))
+    await waitFor(() => expect(screen.queryByTestId("inbox-missing")).toBeNull())
+  })
+
+  it("keeps loading and retry separate from an empty set of checks", async () => {
+    seed()
+    let release = () => {}
+    const wait = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.get(
+        apiUrl(`/g/${SLUG}/inbox/checks`),
+        async () => {
+          await wait
+          return HttpResponse.json({}, { status: 500 })
+        },
+        { once: true }
+      )
+    )
+    renderPage()
+    const card = await screen.findByTestId("inbox-missing")
+    expect(within(card).queryByRole("link")).toBeNull()
+    release()
+    const error = await screen.findByTestId("inbox-missing-error")
+    await userEvent.setup().click(within(error).getByRole("button"))
+    await waitFor(() => expect(screen.queryByTestId("inbox-missing")).toBeNull())
   })
 
   it("leaves out a check it does not know or would read differently", async () => {

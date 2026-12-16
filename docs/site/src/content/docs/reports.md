@@ -1,17 +1,31 @@
 ---
-title: Reports
-description: Generate a printable insurance report for a single item or a whole location, then print it or save it as a PDF.
+title: Reports & Analytics
+description: See group totals and warranty dates, open the items behind the numbers and generate a printable insurance report.
 ---
 
-Inventario can turn your inventory into a clean, printable report. The **Insurance Report** is built for exactly the moment you'd dread otherwise — showing an insurer (or yourself) what you own, what it's worth, and which warranties are still in force. You can produce a report for a **single item** or for an **entire location**, then print it or save it as a PDF.
+Choose **Reports & Analytics** in the sidebar. The **Insurance Report**
+card at the top opens the printable report. Everything below it belongs
+to the group overview and stays out of printouts and PDFs.
 
-![The Reports landing page with the Insurance Report card](../../assets/screenshots/reports-landing.png)
+![Reports and analytics with the insurance report and group totals](../../assets/screenshots/reports-landing.png)
 
-## Open the Reports section
+## Explore the group overview
 
-1. Click **Reports** in the sidebar.
-2. The Reports page lists the kinds of report you can generate. Today there's one: **Insurance Report**.
-3. Click the **Insurance Report** card to open it.
+The overview includes every item in the group, including drafts, inactive
+items and items without a location. Its totals cover all pages. The
+group currency appears above the cards.
+
+- Open **Total items** to see the complete list with inactive items shown.
+  Select a type under **Items by type** to see just those items.
+- **Estimated total value** uses each item's current value or, if that is
+  missing, its purchase price in the group currency. The card says how
+  many items have neither amount. A known zero still counts.
+- Select an active or expired warranty count to open the corresponding
+  tab. The upcoming list shows the next five expirations within 60 days.
+  Groups that hide Warranties also hide these cards.
+- Open a recently added item, follow **Needs attention** to your
+  [Inbox](../inbox/), or revisit a [saved view](../items/#saved-views).
+  The overview appears once the group has an item.
 
 ## The Insurance Report
 
@@ -19,7 +33,7 @@ The report opens with a toolbar at the top and the report "sheet" below it. The 
 
 In the toolbar you'll find:
 
-- A **back arrow** (**Back to reports**) to return to the Reports landing page.
+- A **back arrow** (**Back to reports**) to return to Reports & Analytics.
 - A **mode toggle** with two buttons: **Item** and **Location**.
 - A **selector** for picking which item or location to report on.
 - A **photo size** toggle: **Thumbnails** or **Full size**.
@@ -76,7 +90,7 @@ A location report shows:
 - **Three summary cards:**
   - **Total Items** — how many items are included.
   - **Total Purchase** — the combined purchase price of the items, in your group's currency. For an item bought in another currency it uses the converted purchase price.
-  - **Est. Total Value** — the combined estimated value of the items, in your group's currency. An item's estimated value is its current value, or its purchase price when the current value is unknown, the same rule the dashboard uses.
+  - **Est. Total Value** — the combined estimated value of the items, in your group's currency. An item's estimated value is its current value, or its purchase price when the current value is unknown, the same rule the group overview uses.
 
   Each total adds up only the items whose amount is known. When it leaves items out, a line under it says how many, for example "Excludes 2 items without a purchase price".
 - **A section per item**, each with its type and area, brand and name, model, warranty badge, purchase price, estimated value, serial number, purchase date, seller, any warranty note, and the item's cover photo.

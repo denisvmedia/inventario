@@ -72,24 +72,20 @@ describe("<DashboardPage />", () => {
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
-    expect(await screen.findByRole("heading", { name: /overview/i, level: 1 })).toBeInTheDocument()
-    expect(screen.getByText(/everything you own/i)).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: /overview/i, level: 2 })).toBeInTheDocument()
+    expect(screen.getByText(/including inactive/i)).toBeInTheDocument()
   })
 
-  it("shows zero totals + the empty 'recently added' state for a fresh group", async () => {
+  it("offers a route to items without a grid of zeros for a fresh group", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.list(SLUG, []),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
-    await waitFor(() =>
-      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("0")
-    )
-    // Hero `total-value` uses `formatCurrency({ compact: true })` so a
-    // narrow stat-card cell never clips a long string. Bare "$0" — no cents.
-    expect(screen.getByTestId("dashboard-total-value")).toHaveTextContent("$0")
-    expect(screen.getByText(/nothing here yet/i)).toBeInTheDocument()
+    expect(await screen.findByTestId("analytics-empty")).toHaveTextContent("All Items")
+    expect(screen.queryByTestId("dashboard-commodities-count")).toBeNull()
+    expect(screen.queryByTestId("dashboard-total-value")).toBeNull()
   })
 
   it("renders real totals + recent additions from the API", async () => {
@@ -135,7 +131,9 @@ describe("<DashboardPage />", () => {
   it("keeps the usual caption when every item has a value", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("i1", { name: "Chair", type: "furniture" }),
+      ]),
       ...commodityHandlers.values(SLUG, { globalTotal: 10, valuedCount: 1, unvaluedCount: 0 })
     )
     renderDashboard()
@@ -209,7 +207,9 @@ describe("<DashboardPage />", () => {
     ]
     server.use(
       ...groupHandlers.list(hufGroup),
-      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("i1", { name: "Chair", type: "furniture" }),
+      ]),
       // 100M HUF — well past the 1e7 threshold. The compact form drops
       // every grouping comma and renders "HUF 100M" instead of "HUF
       // 100,000,000" (15 chars, clips on mobile).
@@ -219,7 +219,7 @@ describe("<DashboardPage />", () => {
     // Wait for the commodities query to resolve (matches the loading
     // gate the page uses) before asserting on the value cell.
     await waitFor(() =>
-      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("0")
+      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("1")
     )
     // Intl uses a non-breaking space between "HUF" and "100M" — match
     // via regex so the test isn't fragile to which whitespace
@@ -233,19 +233,26 @@ describe("<DashboardPage />", () => {
   it("links each stat card to its drill-down (commodities or warranties tab)", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("i1", { name: "Chair", type: "furniture" }),
+      ]),
       ...commodityHandlers.values(SLUG, {})
     )
     renderDashboard()
     await waitFor(() =>
       expect(screen.getByTestId("dashboard-commodities-count").closest("a")).toHaveAttribute(
         "href",
-        `/g/${SLUG}/commodities`
+        `/g/${SLUG}/commodities?inactive=1`
       )
+    )
+    const typeLink = await screen.findByTestId("analytics-types")
+    expect(typeLink.querySelector("a")).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities?type=furniture&inactive=1`
     )
     expect(screen.getByTestId("dashboard-total-value").closest("a")).toHaveAttribute(
       "href",
-      `/g/${SLUG}/commodities`
+      `/g/${SLUG}/commodities?inactive=1`
     )
     expect(screen.getByTestId("dashboard-active-warranties").closest("a")).toHaveAttribute(
       "href",

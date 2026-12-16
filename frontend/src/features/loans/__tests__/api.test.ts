@@ -16,6 +16,11 @@ describe("loan helpers", () => {
 
   describe("daysOverdue", () => {
     const now = new Date("2026-05-10T12:00:00Z")
+    it("counts a record due today as overdue only at the next UTC midnight", () => {
+      const row = { due_back_at: "2026-05-10" }
+      expect(daysOverdue(row, new Date("2026-05-11T01:59:59+02:00"))).toBe(0)
+      expect(daysOverdue(row, new Date("2026-05-11T02:00:00+02:00"))).toBe(1)
+    })
 
     it("returns 0 when there is no due date", () => {
       expect(daysOverdue({ due_back_at: undefined, returned_at: undefined }, now)).toBe(0)

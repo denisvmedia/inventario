@@ -5,7 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   FolderOpen,
-  LayoutDashboard,
+  FileBarChart,
   MapPin,
   Package,
   Plus,
@@ -36,13 +36,7 @@ import { cn } from "@/lib/utils"
 // #1543 / design-audit #1527.
 
 type StepKey =
-  | "welcome"
-  | "addItem"
-  | "navDashboard"
-  | "navLocations"
-  | "navItems"
-  | "navWarranties"
-  | "navFiles"
+  "welcome" | "addItem" | "navReports" | "navLocations" | "navItems" | "navWarranties" | "navFiles"
 
 export interface TourStep {
   key: StepKey
@@ -64,9 +58,9 @@ export const TOUR_STEPS: ReadonlyArray<TourStep> = [
     highlightPadding: 6,
   },
   {
-    key: "navDashboard",
-    target: "[data-tour='nav-dashboard']",
-    icon: LayoutDashboard,
+    key: "navReports",
+    target: "[data-tour='nav-reports']",
+    icon: FileBarChart,
     placement: "right",
     highlightPadding: 4,
   },

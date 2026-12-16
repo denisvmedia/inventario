@@ -264,7 +264,7 @@ func serviceStateWhere(state registry.ServiceState, now time.Time) *sqlb.WhereCl
 		exprs = append(exprs,
 			"returned_at IS NULL",
 			"expected_return_at IS NOT NULL",
-			cond.LessThan("expected_return_at", now.Format("2006-01-02")),
+			cond.LessThan("expected_return_at", now.UTC().Format(time.DateOnly)),
 		)
 	case registry.ServiceStateCompleted:
 		exprs = append(exprs, "returned_at IS NOT NULL")
