@@ -19,12 +19,17 @@
   },
   "registerCta": "Jste tu poprvé? Vytvořte si účet",
   "resolver": {
+    "createHelp": "Zkontrolujte měnu a typ inventáře pro první položku. Koncept i soubory zůstanou během nastavení v tomto prohlížeči.",
     "defaultGroupName": "Hlavní",
     "errorGeneric": "Při přidávání položky se něco pokazilo. Váš koncept je v bezpečí — zkuste to znovu.",
     "errorTitle": "Položku se nepodařilo přidat",
     "pickGroupSubtitle": "Vyberte skupinu, do které se má přidat vaše první položka.",
     "pickGroupTitle": "Kam má tato položka patřit?",
+    "previousAmount": "Původně zadáno {{amount}}",
     "retry": "Zkusit znovu",
+    "reviewHelp": "Zadejte částky v {{groupCurrency}}. Pořizovací cena zůstane v původní měně.",
+    "reviewTitle": "Zkontrolujte ceny položky {{name}}",
+    "saveItem": "Uložit položku",
     "settingUp": "Probíhá nastavení…",
     "skip": "Zatím přeskočit",
     "title": "Nastavení"

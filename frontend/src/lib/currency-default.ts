@@ -2,10 +2,8 @@ import i18next from "i18next"
 
 // Infers a sensible default ISO-4217 currency from the browser locale for the
 // anonymous first-item flow (#1988), where there is no group yet to read a
-// currency from. Seeds the create dialog's prices and the auto-created "Main"
-// group. Best-effort only: the user can override via the currency combobox,
-// and the post-login resolver re-runs price conversion with the real group
-// currency, so a wrong guess is never fatal. Falls back to USD.
+// currency. It is only a suggestion. The first-group form asks users to
+// check it, and the resolver reviews values in a different currency.
 
 // ISO 3166-1 alpha-2 region (upper-case) → ISO-4217 currency. Covers the
 // shipped UI locales (en/cs/ru) plus the common cases; anything unmapped

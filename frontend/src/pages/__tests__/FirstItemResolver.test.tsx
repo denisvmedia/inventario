@@ -100,6 +100,7 @@ beforeEach(() => {
   window.localStorage.clear()
   __resetGroupContextForTests()
   __resetHttpForTests()
+  server.use(msw.get(apiUrl("/currencies"), () => HttpResponse.json(["USD", "EUR", "CZK", "SEK"])))
   filesStore.loadPendingFiles.mockReset().mockResolvedValue([])
   filesStore.clearPendingFiles.mockReset().mockResolvedValue(undefined)
 })
@@ -143,7 +144,7 @@ describe("<FirstItemResolver />", () => {
     await expectNavigatedTo("/g/office/commodities/c1")
   })
 
-  it("creates a Main group seeded with the stashed currency when there are none", async () => {
+  it("waits for confirmation of the suggested name and currency before creating a first group", async () => {
     stashMarker("SEK")
     stashDraft()
     server.use(...groupHandlers.empty())
@@ -161,9 +162,168 @@ describe("<FirstItemResolver />", () => {
 
     renderResolver()
 
+    const submit = await screen.findByTestId("first-item-create-group")
+    expect(screen.getByRole("combobox")).toHaveTextContent("SEK")
+    expect(seen.attributes).toBeUndefined()
+    expectStashIntact()
+    await userEvent.click(submit)
     await expectNavigatedTo("/g/main/commodities/c1")
     expect(seen.attributes?.name).toBe("Main")
     expect(seen.attributes?.group_currency).toBe("SEK")
+  })
+
+  it("keeps the original purchase currency and requires new current and converted amounts after changing currency", async () => {
+    savePendingFirstItem({
+      draftKey: DRAFT_KEY,
+      currency: "EUR",
+      valueCurrency: "USD",
+      savedAt: Date.now(),
+    })
+    stashDraft()
+    writeDraft(DRAFT_KEY, {
+      ...readDraft(DRAFT_KEY),
+      original_price: "10",
+      original_price_currency: "EUR",
+      current_price: "0",
+      converted_original_price: "11",
+    })
+    const created = vi.fn()
+    server.use(
+      ...groupHandlers.empty(),
+      msw.post(apiUrl("/groups"), async ({ request }) => {
+        const body = (await request.json()) as { data: { attributes: Record<string, unknown> } }
+        created(body.data.attributes)
+        return HttpResponse.json({
+          data: { id: "g9", type: "groups", attributes: { ...body.data.attributes, slug: "main" } },
+        })
+      })
+    )
+    const item = createdCommodity("main")
+    // The groups refetch still says "none". A failed item save must retry
+    // into the group that was just created, with the reviewed values.
+    server.use(
+      msw.post(
+        apiUrl("/g/main/commodities"),
+        () => HttpResponse.json({ error: "try again" }, { status: 500 }),
+        { once: true }
+      )
+    )
+    const user = userEvent.setup()
+    const { unmount } = renderResolver()
+    await screen.findByTestId("first-item-create-group")
+    unmount()
+    expectStashIntact()
+    renderResolver()
+    await user.click(await screen.findByRole("combobox"))
+    await user.click(await screen.findByRole("option", { name: /^CZK/ }))
+    await user.click(screen.getByTestId("group-kind-collection"))
+    await user.click(screen.getByTestId("first-item-create-group"))
+    const current = await screen.findByLabelText(/Current Value \(CZK\)/)
+    expect(current).toHaveAccessibleDescription(/0 USD/)
+    expect(current).toHaveValue(null)
+    expect(screen.getByText(/10 EUR/)).toBeInTheDocument()
+    expect(item.body).toBeUndefined()
+    expectStashIntact()
+    await user.click(screen.getByRole("button", { name: "Save item" }))
+    expect(current).toHaveAttribute("aria-invalid", "true")
+    expect(item.body).toBeUndefined()
+    await user.type(current, "80")
+    await user.type(screen.getByLabelText(/Converted Purchase Price \(CZK\)/), "240")
+    await user.click(screen.getByRole("button", { name: "Save item" }))
+    await screen.findByTestId("first-item-resolver-error")
+    expectStashIntact()
+    await user.click(screen.getByTestId("first-item-resolver-retry"))
+    await expectNavigatedTo("/g/main/commodities/c1")
+    expect(created).toHaveBeenCalledExactlyOnceWith({
+      name: "Main",
+      group_currency: "CZK",
+      collection_set: true,
+      hidden_sections: ["warranties"],
+    })
+    expect(item.body?.data?.attributes).toMatchObject({
+      original_price: 10,
+      original_price_currency: "EUR",
+      converted_original_price: 240,
+      current_price: 80,
+    })
+    expect(peekPendingFirstItem()).toBeNull()
+  })
+
+  it("never silently assigns a currency to a current value from an older marker", async () => {
+    stashMarker()
+    stashDraft()
+    writeDraft(DRAFT_KEY, { ...readDraft(DRAFT_KEY), current_price: "80" })
+    server.use(...groupHandlers.list([household]))
+    const item = createdCommodity("household")
+    renderResolver()
+    expect(await screen.findByLabelText(/Current Value \(CZK\)/)).toHaveValue(null)
+    expect(item.body).toBeUndefined()
+    expectStashIntact()
+  })
+
+  it("keeps known zero and converted values when the group uses the form currency", async () => {
+    savePendingFirstItem({
+      draftKey: DRAFT_KEY,
+      currency: "EUR",
+      valueCurrency: "CZK",
+      savedAt: Date.now(),
+    })
+    stashDraft()
+    writeDraft(DRAFT_KEY, {
+      ...readDraft(DRAFT_KEY),
+      original_price: "10",
+      original_price_currency: "EUR",
+      converted_original_price: "240",
+      current_price: "0",
+    })
+    server.use(...groupHandlers.list([household]))
+    const item = createdCommodity("household")
+    renderResolver()
+    await expectNavigatedTo("/g/household/commodities/c1")
+    expect(item.body?.data?.attributes).toMatchObject({
+      original_price: 10,
+      original_price_currency: "EUR",
+      converted_original_price: 240,
+      current_price: 0,
+    })
+  })
+
+  it("asks for the conversion a non-draft foreign purchase now requires", async () => {
+    savePendingFirstItem({
+      draftKey: DRAFT_KEY,
+      currency: "EUR",
+      valueCurrency: "EUR",
+      savedAt: Date.now(),
+    })
+    stashDraft()
+    writeDraft(DRAFT_KEY, {
+      ...readDraft(DRAFT_KEY),
+      draft: false,
+      original_price: "10",
+      original_price_currency: "EUR",
+    })
+    server.use(...groupHandlers.list([household]))
+    const item = createdCommodity("household")
+    renderResolver()
+    expect(await screen.findByLabelText(/Converted Purchase Price \(CZK\)/)).toHaveValue(null)
+    expect(item.body).toBeUndefined()
+    expectStashIntact()
+  })
+
+  it("keeps the stash and the chosen currency on a failed group request", async () => {
+    stashMarker()
+    stashDraft()
+    server.use(
+      ...groupHandlers.empty(),
+      msw.post(apiUrl("/groups"), () =>
+        HttpResponse.json({ errors: [{ detail: "Group not created" }] }, { status: 500 })
+      )
+    )
+    renderResolver()
+    await userEvent.click(await screen.findByTestId("first-item-create-group"))
+    await screen.findByTestId("create-group-server-error")
+    expect(screen.getByRole("combobox")).toHaveTextContent("CZK")
+    expectStashIntact()
   })
 
   it("uploads the staged files and links them to the created item", async () => {

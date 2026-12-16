@@ -252,5 +252,22 @@ test.describe('Onboarding through the browser', () => {
       await expect(page).toHaveURL(/\/no-group$/, { timeout: 15_000 });
       await expect(page.getByTestId('no-group-view')).toBeVisible();
     });
+
+    await test.step('set up a first collection with CZK totals', async () => {
+      await page.getByTestId('no-group-create-button').click();
+      await page.getByTestId('no-group-name-input').fill('Byt');
+      await page.locator('#group-currency').click();
+      await page.locator('[role="option"][data-currency-code="CZK"]').click();
+      await page.getByTestId('group-kind-collection').click();
+      const created = page.waitForResponse(
+        (response) => response.url().endsWith('/api/v1/groups') && response.request().method() === 'POST',
+      );
+      await page.getByTestId('no-group-submit').click();
+      const response = await created;
+      expect(response.status()).toBe(201);
+      const { data } = await response.json();
+      expect(data.attributes).toMatchObject({ name: 'Byt', group_currency: 'CZK', hidden_sections: ['warranties'] });
+      await expect(page).toHaveURL(new RegExp(`/g/${data.attributes.slug}/?$`));
+    });
   });
 });

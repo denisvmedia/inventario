@@ -13,6 +13,12 @@ Aplikace obsahuje krátkou prohlídku postranního panelu: **Přidat položku**,
 Chcete-li prohlídku vidět znovu, otevřete uživatelskou nabídku (klikněte na své jméno dole v postranním panelu) a zvolte **Znovu spustit prohlídku produktu**, nebo otevřete **Předvolby → Nápověda a podpora** a zvolte **Znovu spustit prohlídku produktu**. Prohlídka ukazuje na postranní panel, takže v okně příliš úzkém na jeho zobrazení není k dispozici.
 :::
 
+## Nastavte první skupinu
+
+Pokud jste si založili účet bez první položky, klikněte na uvítací stránce na **Vytvořit skupinu**. Zadejte název a v poli **Měna skupiny** vyberte měnu pro aktuální hodnoty a součty. Pozdější změna vyžaduje migraci měny v [nastavení skupiny](../groups-and-sharing/). Zvolte **Domácnost** nebo **Sbírka** a klikněte na **Vytvořit skupinu**.
+
+Pokud jste před přihlášením zvolili **Přidejte svou první položku**, formulář první skupiny se otevře s navrženým názvem a měnou. Zkontrolujte je, vyberte typ inventáře a vytvořte skupinu. Pokud vás aplikace požádá o částky v měně skupiny, zadejte je a klikněte na **Uložit položku**. Nákupní cena zůstane v původní měně.
+
 ## Přidejte první položku
 
 **Položka** je cokoli, co chcete evidovat — spotřebič, notebook, kus nábytku, nářadí. Údaje můžete vyplnit ručně, nebo nechat AI přečíst fotku či účtenku a předvyplnit je za vás.
@@ -35,7 +41,7 @@ Chcete-li prohlídku vidět znovu, otevřete uživatelskou nabídku (klikněte n
 Položku lze uložit i bez zařazení do umístění. V takovém případě se u ní objeví malý pruh s nabídkou **Umístit do umístění** — využijte ji kdykoli, nebo položku nechte nezařazenou.
 :::
 
-Pokud Inventario zkoušíte z veřejné úvodní stránky ještě před založením účtu, první položku si můžete načrtnout rovnou tam. Po registraci ji aplikace dokončí za vás — koncept se neztratí.
+Na úvodní stránce můžete začít přidávat položku i bez účtu. Při zavírání formuláře zvolte **Ponechat v zařízení** a pokračujte k registraci. Přihlaste se ve stejném prohlížeči, aby Inventario našlo váš koncept i soubory. Pokud už jste členem několika skupin, vyberte, kam položku uložit.
 
 Úplný popis všech polí najdete v kapitole [Položky](../items/).
 
