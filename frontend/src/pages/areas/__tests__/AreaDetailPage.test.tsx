@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event"
 import { AreaDetailPage } from "@/pages/areas/AreaDetailPage"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { ConfirmProvider } from "@/hooks/useConfirm"
+import { pickRadixSelect } from "@/test/radix"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
 import { server } from "@/test/server"
@@ -18,6 +19,10 @@ import {
   groupHandlers,
   locationHandlers,
   memberHandlers,
+  sellerHandlers,
+  serviceHandlers,
+  loanHandlers,
+  tagHandlers,
 } from "@/test/handlers"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
@@ -81,7 +86,18 @@ function renderDetail(initialPath: string, props: { initialMode?: "edit" } = {})
 // the group's owner unless it registers another role with
 // memberHandlers.asRole before rendering.
 beforeEach(() => {
-  server.use(...memberHandlers.asRole("g1", "owner"))
+  localStorage.removeItem("commodities:viewMode")
+  localStorage.removeItem("areaItems:viewMode")
+  localStorage.removeItem("commodities:pageSize")
+  server.use(
+    ...memberHandlers.asRole("g1", "owner"),
+    ...areaHandlers.list(SLUG, [areaResource("a1", { name: "Kitchen", location_id: "loc1" })]),
+    ...sellerHandlers.list(SLUG, []),
+    ...loanHandlers.counts(SLUG),
+    ...serviceHandlers.counts(SLUG),
+    ...tagHandlers.list(SLUG),
+    http.get(apiUrl(`/g/${SLUG}/settings`), () => HttpResponse.json({}))
+  )
 })
 
 beforeEach(() => {
@@ -137,7 +153,7 @@ describe("<AreaDetailPage />", () => {
     expect(within(crumbs).getByTestId("breadcrumb-current")).toHaveTextContent("Kitchen")
     // Stats strip + empty-state list.
     expect(await screen.findByTestId("area-detail-items-stats")).toBeInTheDocument()
-    expect(screen.getByTestId("area-detail-items-empty")).toBeInTheDocument()
+    expect(await screen.findByTestId("commodities-empty")).toBeInTheDocument()
     // Delete is the red outline trigger of a detail surface (#2914).
     const deleteTrigger = screen.getByTestId("area-detail-delete")
     expect(deleteTrigger).toHaveAttribute("data-variant", "outline")
@@ -236,17 +252,22 @@ describe("<AreaDetailPage />", () => {
       }),
       ...fileHandlers.list(SLUG, [])
     )
-    renderDetail(`/g/${SLUG}/areas/a1`)
+    renderDetail(`/g/${SLUG}/areas/a1?view=list`)
 
-    const list = await screen.findByTestId("area-detail-items-list")
-    const rows = within(list).getAllByTestId("area-detail-items-row")
+    const list = await screen.findByTestId("commodities-table")
+    const rows = within(list).getAllByTestId("commodity-row")
     expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveAttribute("href", `/g/${SLUG}/commodities/c1`)
+    for (const link of ["commodity-row-link", "commodity-page-link"]) {
+      const href = within(rows[0]!).getByTestId(link).getAttribute("href")!
+      const url = new URL(href, "https://example.test")
+      expect(url.pathname).toBe(`/g/${SLUG}/commodities/c1`)
+      expect(url.searchParams.get("from")).toEqual(`/g/${SLUG}/areas/a1?view=list`)
+    }
     expect(within(rows[0]!).getByText("Espresso machine")).toBeInTheDocument()
     expect(within(rows[0]!).getByText("Coffee bar")).toBeInTheDocument()
     // Stats: count = 2 in_use, total = $375.00.
     const stats = screen.getByTestId("area-detail-items-stats")
-    expect(within(stats).getByText("2")).toBeInTheDocument()
+    expect(within(stats).getByTestId("area-detail-items-total")).toHaveTextContent("2")
     expect(within(stats).getByText("$375.00")).toBeInTheDocument()
   })
 
@@ -265,8 +286,8 @@ describe("<AreaDetailPage />", () => {
       ...fileHandlers.list(SLUG, [])
     )
     renderDetail(`/g/${SLUG}/areas/a1`)
-    expect(await screen.findByTestId("area-detail-items-empty")).toBeInTheDocument()
-    expect(screen.queryByTestId("area-detail-items-list")).not.toBeInTheDocument()
+    expect(await screen.findByTestId("commodities-empty")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodities-table")).not.toBeInTheDocument()
   })
 
   it("renders the toolbar (search + filters + sort + view-mode toggles) and the active-warranties stat", async () => {
@@ -295,18 +316,15 @@ describe("<AreaDetailPage />", () => {
       ...fileHandlers.list(SLUG, [])
     )
     renderDetail(`/g/${SLUG}/areas/a1`)
-    // Toolbar surfaces — search, the three filter dropdowns, sort, the
-    // two view-mode buttons. The full keyboard contract is exercised
-    // through the underlying primitives' own tests; here we just assert
-    // composition.
-    await screen.findByTestId("area-detail-items-toolbar")
-    expect(screen.getByTestId("area-detail-items-search")).toBeInTheDocument()
-    expect(screen.getByTestId("area-detail-items-filter-type")).toBeInTheDocument()
-    expect(screen.getByTestId("area-detail-items-filter-status")).toBeInTheDocument()
-    expect(screen.getByTestId("area-detail-items-filter-warranty")).toBeInTheDocument()
-    expect(screen.getByTestId("area-detail-items-sort")).toBeInTheDocument()
-    expect(screen.getByTestId("area-detail-items-view-grid")).toBeInTheDocument()
-    expect(screen.getByTestId("area-detail-items-view-list")).toBeInTheDocument()
+    await screen.findByTestId("commodities-toolbar")
+    expect(screen.getByTestId("commodities-search")).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-filter-type")).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-filter-status")).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-filter-warranty")).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-sort")).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-view-grid")).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-view-list")).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-view-compact")).toBeInTheDocument()
     // Active-warranties stat — third stat cell, mock-parity Level 3.
     expect(screen.getByTestId("area-detail-items-active-warranties")).toBeInTheDocument()
   })
@@ -334,7 +352,7 @@ describe("<AreaDetailPage />", () => {
       ...fileHandlers.list(SLUG, [])
     )
     renderDetail(`/g/${SLUG}/areas/a1`)
-    const search = await screen.findByTestId("area-detail-items-search")
+    const search = await screen.findByTestId("commodities-search")
     const user = userEvent.setup()
     await user.type(search, "drill")
     await waitFor(
@@ -343,6 +361,78 @@ describe("<AreaDetailPage />", () => {
       },
       { timeout: 2000 }
     )
+  })
+
+  it("keeps area scope on clear, tag links and bulk edits, even with conflicting filters", async () => {
+    const edits: Record<string, unknown>[] = []
+    const requests: URLSearchParams[] = []
+    const user = userEvent.setup()
+    localStorage.setItem("areaItems:viewMode", "list")
+    server.use(
+      ...commodityHandlers.bulkUpdate(SLUG, {
+        onRequest: (attrs) => edits.push(attrs),
+        respond: () => commodityHandlers.bulkResultResponse({ succeeded: ["c1"] }),
+      }),
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.detail(
+        SLUG,
+        "a1",
+        areaResource("a1", { name: "Kitchen", location_id: "loc1" })
+      ),
+      ...locationHandlers.detail(SLUG, "loc1", locationResource("loc1", { name: "House" })),
+      ...locationHandlers.list(SLUG, []),
+      ...commodityHandlers.values(SLUG, { areaTotals: [] }),
+      ...fileHandlers.list(SLUG, []),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        requests.push(params)
+        const data =
+          params.has("q") || params.has("warranty_status")
+            ? []
+            : [
+                {
+                  id: "c1",
+                  type: "commodities",
+                  attributes: { id: "c1", name: "Clock", area_id: "a1", tags: ["new"] },
+                },
+              ]
+        return HttpResponse.json({
+          data,
+          meta: { commodities: data.length ? 50 : 0, selection_digest: "kitchen-items" },
+        })
+      })
+    )
+    renderDetail(`/g/${SLUG}/areas/a1?q=absent&area=a2&location=bad&unassigned=1&per_page=48`)
+    await screen.findByTestId("commodities-empty-filtered")
+    expect(screen.queryByTestId("commodities-filter-location")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("commodities-filter-area")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("commodities-filter-unassigned")).not.toBeInTheDocument()
+    await user.click(screen.getByTestId("commodities-clear-filters"))
+    await screen.findByTestId("commodity-row")
+    expect(screen.queryByTestId("commodities-clear-filters")).not.toBeInTheDocument()
+    await user.click(screen.getByTestId("commodities-view-grid"))
+    const tag = await screen.findByTestId("commodity-card-tag")
+    expect(tag.getAttribute("href")).toContain(`/g/${SLUG}/areas/a1?`)
+    await user.click(tag)
+    await waitFor(() => expect(requests.some((p) => p.get("tags") === "new")).toBe(true))
+    expect(requests.some((p) => p.get("per_page") === "48" && !p.has("q"))).toBe(true)
+    await user.click(screen.getByTestId("commodity-select"))
+    await user.click(await screen.findByTestId("commodities-select-all-matching"))
+    await user.click(screen.getByTestId("commodities-bulk-edit"))
+    await user.click(await screen.findByTestId("commodities-bulk-edit-type"))
+    await screen.findByTestId("bulk-type-dialog")
+    await pickRadixSelect(user, /^Type$/i, { optionLabel: /^Electronics$/i })
+    await user.click(screen.getByTestId("bulk-type-confirm"))
+    await waitFor(() => expect(edits).toHaveLength(1))
+    expect(edits[0].expected_digest).toBe("kitchen-items")
+    const bulkQuery = new URLSearchParams(edits[0].query as string)
+    expect(bulkQuery.get("area_id")).toBe("a1")
+    expect(bulkQuery.get("tags")).toBe("new")
+    for (const params of requests) {
+      expect(params.get("area_id")).toBe("a1")
+      expect(params.has("location_id")).toBe(false)
+      expect(params.has("unassigned")).toBe(false)
+    }
   })
 
   it("renders the Area Files panel under the items section (linked_entity_type=area)", async () => {
@@ -409,23 +499,21 @@ describe("<AreaDetailPage />", () => {
       }),
       ...fileHandlers.list(SLUG, [])
     )
-    renderDetail(`/g/${SLUG}/areas/a1`)
-    // Default view is list; rows are rendered, grid is not yet.
-    await screen.findByTestId("area-detail-items-list")
-    expect(screen.queryByTestId("area-detail-items-grid")).not.toBeInTheDocument()
+    renderDetail(`/g/${SLUG}/areas/a1?view=list`)
+    // The URL explicitly requests rows.
+    await screen.findByTestId("commodities-table")
+    expect(screen.queryByTestId("commodities-grid")).not.toBeInTheDocument()
     // Click the grid toggle; renderer flips. The same backing rows are
     // re-rendered as cards, so the count must match.
     const user = userEvent.setup()
-    await user.click(screen.getByTestId("area-detail-items-view-grid"))
-    const grid = await screen.findByTestId("area-detail-items-grid")
-    expect(within(grid).getAllByTestId("area-detail-items-card")).toHaveLength(2)
-    expect(screen.queryByTestId("area-detail-items-list")).not.toBeInTheDocument()
+    await user.click(screen.getByTestId("commodities-view-grid"))
+    const grid = await screen.findByTestId("commodities-grid")
+    expect(within(grid).getAllByTestId("commodity-card")).toHaveLength(2)
+    expect(screen.queryByTestId("commodities-table")).not.toBeInTheDocument()
   })
 
-  it("renders pagination + bumps page= on Next when total > the page size", async () => {
-    // Server-side pagination: BE reports total=50 (≥ PER_PAGE of 24), so
-    // the panel ships 2 pages of controls and the Next button rolls the
-    // URL forward, which fires a refetch with page=2.
+  it("requests the selected page when the total exceeds the page size", async () => {
+    // The server reports 50 items, so the first page of 24 has a successor.
     const items = Array.from({ length: 24 }).map((_, i) =>
       commodityResource(`c${i}`, {
         name: `Item ${i}`,
@@ -459,9 +547,9 @@ describe("<AreaDetailPage />", () => {
       ...fileHandlers.list(SLUG, [])
     )
     renderDetail(`/g/${SLUG}/areas/a1`)
-    await screen.findByTestId("area-detail-items-pagination")
+    await screen.findByTestId("commodities-pagination")
     const user = userEvent.setup()
-    await user.click(screen.getByTestId("area-detail-items-pagination-next"))
+    await user.click(screen.getByTestId("commodities-pagination-page-2"))
     await waitFor(
       () => {
         expect(commodityRequestQueries.some((q) => /[?&]page=2\b/.test(q))).toBe(true)
@@ -538,7 +626,7 @@ describe("<AreaDetailPage /> in a group that hides warranties (#1607)", () => {
     )
     renderDetail(`/g/${SLUG}/areas/a1`)
     const stats = await screen.findByTestId("area-detail-items-stats")
-    await waitFor(() => expect(stats).toHaveClass("grid-cols-2"))
+    await waitFor(() => expect(stats).toHaveClass("sm:grid-cols-2"))
     expect(screen.queryByTestId("area-detail-items-active-warranties")).not.toBeInTheDocument()
     expect(screen.getByTestId("area-detail-items-value")).toBeInTheDocument()
   })
@@ -573,6 +661,8 @@ describe("<AreaDetailPage /> by role (#2886)", () => {
     expect(screen.queryByTestId("area-detail-edit")).not.toBeInTheDocument()
     expect(screen.queryByTestId("area-detail-delete")).not.toBeInTheDocument()
     expect(screen.queryByTestId("entity-files-panel-attach")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("commodities-add-button")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Add item" })).not.toBeInTheDocument()
   })
 
   it("offers a user the files but not the area's edit or delete", async () => {
@@ -580,6 +670,7 @@ describe("<AreaDetailPage /> by role (#2886)", () => {
     seedShelf()
     renderDetail(`/g/${SLUG}/areas/a1`)
     expect(await screen.findByTestId("entity-files-panel-attach")).toBeVisible()
+    expect(await screen.findByTestId("commodities-add-button")).toBeVisible()
     expect(screen.queryByTestId("area-detail-edit")).not.toBeInTheDocument()
     expect(screen.queryByTestId("area-detail-delete")).not.toBeInTheDocument()
   })

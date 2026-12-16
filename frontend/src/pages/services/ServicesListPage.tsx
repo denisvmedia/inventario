@@ -44,7 +44,7 @@ export function ServicesListPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-in-service">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-in-service">
       <RouteTitle title={t("services:list.title")} />
       <PageHeader title={t("services:list.title")} subtitle={t("services:list.subtitle")} />
 

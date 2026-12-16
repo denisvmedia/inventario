@@ -35,10 +35,9 @@ To add several items from a pile of receipts or photos at once, see
 [Add items from files](#add-items-from-files).
 
 :::tip
-Items don't have to be placed in a location to be saved. If you skip the area,
-the item shows a small banner offering to **Place in location** — do that
-whenever you like, or leave it unassigned. See
-[Locations & areas](../locations-and-areas/).
+To file an item as you add it, open its [area](../locations-and-areas/)
+and choose **Add item** above the area's search box. You can also add an
+item from **All Items** and assign a location later.
 :::
 
 ## The Add item dialog, step by step
@@ -250,7 +249,7 @@ The form is split across the five steps. Only a handful of fields are required
 | **Product URLs** | Links to the product page, support, or docs. Add as many as you like. |
 | **Type** * | One of your group's [item types](../item-types/). A new group starts with **Appliance**, **Electronics**, **Equipment**, **Furniture**, **Clothes**, and **Other**. Choose **New type** at the end of the list to add one without leaving the form. |
 | **Quantity** * | How many you own (see [Quantity and bundles](#quantity-and-bundles)). |
-| **Location** / **Area** | Only when you edit an item; a new item is placed after it is saved. Where the item lives: pick a location first, then an area. Both are optional. Owners and administrators can also add a new location or area from the pickers. See [Locations & areas](../locations-and-areas/). |
+| **Location** / **Area** | The pickers appear when you edit. Adding an item from an area's own list files it there automatically. Where the item lives: pick a location first, then an area. Both are optional. Owners and administrators can also add a new location or area from the pickers. See [Locations & areas](../locations-and-areas/). |
 | **Status** | Only when you edit an item, and only shown: change it with **Change Status** on the item page (see [Status lifecycle](#status-lifecycle)). A new item starts as **In Use**. |
 
 ### Purchase
@@ -840,8 +839,9 @@ The **All Items** page lists every item in your group. Across the top you have:
 
 - **Search** — type in the search box to find items by name, short name, brand,
   model, serial number (including extra serial numbers), part number, tag,
-  notes, warranty notes, status note, or asset ID (`A-0042`). See [Searching for
-  items](#searching-for-items).
+  notes, warranty notes, status note, custom field text or options, or asset ID
+  (`A-0042`). The question mark in the box shows which fields you can search.
+  See [Searching for items](#searching-for-items).
 - **Type** — filter by one or more of your group's [item types](../item-types/).
 - **Status** — filter by **In Use**, **Sold**, **Lost**, **Disposed**,
   **Written Off**, **Donated**, or **Stolen**.
@@ -876,12 +876,22 @@ The **All Items** page lists every item in your group. Across the top you have:
 Three buttons at the right of the toolbar switch the layout:
 
 - **Photo cards** (the default) — a card per item with its cover photo on top,
-  then the name, area, status, tags, purchase date, and value. Two cards per row
-  on a phone, up to six on a wide screen.
-- **Compact cards** — the same facts with a small photo beside the name, three
-  cards per row at most.
-- **List** — a table with one row per item. **Columns** adds up to four of
-  your group's custom fields to the table.
+  then the name, area, status, tags, purchase date, and value. The grid fits
+  up to six cards per row on a wide screen.
+- **Compact cards** — a thumbnail beside the name, area, and value. A search
+  match can take the place of the area line. Use the down arrow below
+  **Details** to read the full text, check status labels, or see tags and
+  the purchase date.
+- **List** — one row per item. **Columns** adds up to four of your group's
+  custom fields. On narrow screens the area, value, and status move under
+  the item name. Custom fields that need more room appear with their labels
+  below the row.
+
+In any layout, select a card or row for **Quick view**, or choose **Details**
+to go straight to the item page. Both links can also open in a new tab.
+Use the checkbox to select items for bulk actions. Browser Back returns
+you to the same search and page. These controls also work inside an
+[area](../locations-and-areas/).
 
 When there are more than 24 items, **Items per page** under the list shows
 **24**, **48**, or **96** items per page. Inventario remembers the layout and

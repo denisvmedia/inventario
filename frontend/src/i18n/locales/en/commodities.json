@@ -754,6 +754,7 @@
   "list": {
     "addItem": "Add item",
     "clearLocation": "Clear location",
+    "details": "Details",
     "documentTitle": "All Items",
     "draftBadge": "Draft",
     "emptyDescription": "Add your first inventory item to start tracking what you own.",
@@ -764,6 +765,7 @@
     "errorTitle": "Could not load items",
     "expiring_one": "{{count}} warranty expiring soon",
     "expiring_other": "{{count}} warranties expiring soon",
+    "fullPage": "Details for {{name}}",
     "headerArea": "Area",
     "headerName": "Item",
     "headerStatus": "Status",
@@ -773,10 +775,15 @@
     "hiddenDraft": "“{{name}}” is saved as a draft. Open it to review its details.",
     "hiddenTitle_one": "{{count}} hidden item",
     "hiddenTitle_other": "{{count}} hidden items",
+    "inspect": "Show all values for {{name}}",
     "invalidQueryDescription": "The link asks for a filter the item list cannot apply ({{parameter}}). Clear the filters to see your items.",
     "invalidQueryTitle": "This filter is not supported",
     "pageSize": "Items per page",
-    "searchPlaceholder": "Search by name, brand, model, serial or part number, tag, notes or asset ID…",
+    "quickView": "Quick view of {{name}}",
+    "searchFields": "Search by name, short name, brand, model, serial or part number, tag, notes (including warranty and status notes), custom field text or options, or asset ID.",
+    "searchHelp": "What can I search for?",
+    "searchLabel": "Search items",
+    "searchPlaceholder": "Search items…",
     "selectAll": "Select all visible",
     "selectItem": "Select {{name}}",
     "showHidden": "Show hidden items",
@@ -830,11 +837,6 @@
     "title": "Move “{{name}}” to another group",
     "titleMany_one": "Move {{count}} item to another group",
     "titleMany_other": "Move {{count}} items to another group"
-  },
-  "pagination": {
-    "next": "Next page",
-    "pageOf": "Page {{page}} of {{total}}",
-    "previous": "Previous page"
   },
   "print": {
     "back": "Back",

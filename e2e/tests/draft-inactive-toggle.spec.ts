@@ -47,15 +47,7 @@ test.describe('Draft and Inactive Items Toggle Functionality', () => {
     expect(finalCount).toBeLessThanOrEqual(beforeCount);
   });
 
-  test('Area Detail embeds the per-area items list (#1531 item 1, v1)', async ({ page, recorder }) => {
-    // The placeholder "items coming soon" Alert was replaced under
-    // #1531 (v1) by an inline list of commodities scoped to the area —
-    // see frontend/src/pages/areas/AreaDetailPage.tsx. The toolbar +
-    // draft/inactive toggle are deferred follow-ups inside the same
-    // umbrella, so this guard only asserts that the new list surface
-    // is mounted. When the toolbar lands, the original toggle-and-count
-    // assertion above can be reinstated here against the area-scoped
-    // toggle.
+  test('Area Detail uses the shared item browser and keeps its area on toggle', async ({ page, recorder }) => {
     await navigateTo(page, recorder, TO_LOCATIONS);
 
     await page.locator('[data-testid="location-card"]').first().waitFor();
@@ -71,19 +63,18 @@ test.describe('Draft and Inactive Items Toggle Functionality', () => {
       .click();
 
     await expect(page.locator('[data-testid="page-area-detail"]')).toBeVisible();
-    // Stats strip is unconditional; the list / empty state depends on
-    // whether the seeded area carries commodities — accept either.
-    await expect(page.locator('[data-testid="area-detail-items-stats"]')).toBeVisible();
-    await expect(
-      page.locator(
-        '[data-testid="area-detail-items-list"], [data-testid="area-detail-items-empty"]'
-      )
-    ).toBeVisible();
-    // The placeholder testid must be gone.
-    await expect(page.locator('[data-testid="area-detail-items-soon"]')).toHaveCount(0);
-    // The list-page commodity-card class isn't reused here; the area
-    // list uses its own row testid (`area-detail-items-row`).
-    await expect(page.locator(CARD)).toHaveCount(0);
+    await expect(page.getByTestId('area-detail-items-stats')).toBeVisible();
+    const areaPath = new URL(page.url()).pathname;
+    await expect(page.getByTestId('commodities-toolbar')).toBeVisible();
+    await expect(page.getByTestId('commodities-filter-area')).toHaveCount(0);
+    await page.getByTestId('commodities-view-list').click();
+    await page.locator(TOGGLE).click();
+    await expect(page.getByTestId('commodities-table').or(page.getByTestId('commodities-empty-filtered'))).toBeVisible();
+    const url = new URL(page.url());
+    expect(url.pathname).toBe(areaPath);
+    expect(url.searchParams.get('inactive')).toBe('1');
+    await page.locator(TOGGLE).click();
+    await expect(page).not.toHaveURL(/inactive=1/);
     await recorder.takeScreenshot('area-detail-items-list');
   });
 });

@@ -185,7 +185,7 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
       <RouteTitle title={area.data?.name ?? t("locations:areaDetail.fallbackTitle")} />
       <Page
         width="wide"
-        className="relative"
+        className="relative min-w-0 max-sm:px-0"
         data-testid="page-area-detail"
         {...dropZone.bindProps}
       >
@@ -221,7 +221,7 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
         {area.isLoading ? (
           <div className="space-y-3" data-testid="area-detail-loading">
             <Skeleton className="h-8 w-64" />
-            <Skeleton className="h-4 w-96" />
+            <Skeleton className="h-4 w-full max-w-96" />
           </div>
         ) : area.data ? (
           <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -241,7 +241,7 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
                 <span className="truncate">{area.data.name}</span>
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
               {/* Print labels (#2807): the box label, or the box plus one
                   label per item in it. Not in the mock; see
                   design-deviations. */}

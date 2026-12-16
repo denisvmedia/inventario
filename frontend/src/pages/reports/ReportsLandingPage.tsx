@@ -20,7 +20,7 @@ export function ReportsLandingPage() {
   const insuranceHref = slug ? `/g/${encodeURIComponent(slug)}/reports/insurance` : "#"
 
   return (
-    <Page width="wide" data-testid="page-reports">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-reports">
       <RouteTitle title={t("reports:landing.title")} />
       <PageHeader title={t("reports:landing.title")} subtitle={t("reports:landing.description")} />
 

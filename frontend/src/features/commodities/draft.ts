@@ -174,8 +174,10 @@ const ANON_PREFIX = `${SLOT_PREFIX}anon:`
 // addItemSlot is the slot of the Add item form of a user in a group. It
 // names the user, so the next person to sign in on this browser starts
 // with a form of their own (#2920).
-export function addItemSlot(userId: string, slug: string): string {
-  return `${SLOT_PREFIX}${userId}:${slug}:create`
+export function addItemSlot(userId: string, slug: string, areaId?: string): string {
+  // An area draft must not resume a group-wide form or another area’s files.
+  const scope = areaId ? `:area:${areaId}` : ""
+  return `${SLOT_PREFIX}${userId}:${slug}${scope}:create`
 }
 
 function isUserSlotKey(key: string): boolean {

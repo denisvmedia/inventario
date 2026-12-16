@@ -52,7 +52,7 @@ export function LoansListPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-lent">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-lent">
       <RouteTitle title={t("loans:list.title")} />
       <PageHeader title={t("loans:list.title")} subtitle={t("loans:list.subtitle")} />
 

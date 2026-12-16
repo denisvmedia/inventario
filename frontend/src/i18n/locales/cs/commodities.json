@@ -619,7 +619,7 @@
     "invalidQueryDescription": "Odkaz žádá filtr, který seznam položek neumí použít ({{parameter}}). Vymažte filtry a zobrazte své položky.",
     "invalidQueryTitle": "Tento filtr není podporován",
     "pageSize": "Položek na stránku",
-    "searchPlaceholder": "Hledat podle názvu, značky, modelu, sériového čísla, čísla dílu, štítku, poznámek nebo inventárního čísla…",
+    "searchPlaceholder": "Hledat položky…",
     "selectAll": "Vybrat vše viditelné",
     "selectItem": "Vybrat {{name}}",
     "showHidden": "Zobrazit skryté položky",
@@ -638,13 +638,14 @@
     "expiring_few": "Brzy končí {{count}} záruky",
     "expiring_many": "Brzy končí {{count}} záruk",
     "unplaced_few": "{{count}} bez umístění",
-    "unplaced_many": "{{count}} bez umístění"
-  },
-  "pagination": {
-    "label": "Stránkování",
-    "next": "Další stránka",
-    "pageOf": "Stránka {{page}} z {{total}}",
-    "previous": "Předchozí stránka"
+    "unplaced_many": "{{count}} bez umístění",
+    "details": "Detail",
+    "fullPage": "Detail položky {{name}}",
+    "inspect": "Zobrazit všechny údaje o položce {{name}}",
+    "quickView": "Rychlý náhled položky {{name}}",
+    "searchFields": "Hledejte podle názvu, krátkého názvu, značky, modelu, sériového čísla, čísla dílu, štítku, poznámek (včetně poznámek k záruce a stavu), textu nebo možností vlastních polí či inventárního čísla.",
+    "searchHelp": "Podle čeho lze hledat?",
+    "searchLabel": "Hledat položky"
   },
   "print": {
     "back": "Zpět",

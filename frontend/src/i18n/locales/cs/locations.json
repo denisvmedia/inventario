@@ -6,9 +6,6 @@
     "fallbackTitle": "Oblast",
     "items": {
       "empty": "V této oblasti zatím nejsou žádné položky.",
-      "emptyFiltered": "Žádné položky neodpovídají těmto filtrům.",
-      "errorDescription": "Položky v této oblasti se nepodařilo načíst. Obnovte stránku a zkuste to znovu.",
-      "errorTitle": "Položky nelze načíst",
       "statsActiveWarranties": "Aktivní záruky",
       "statsItems": "Položky",
       "statsValue": "Odhad. hodnota",

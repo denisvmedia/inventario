@@ -188,8 +188,8 @@ change applies immediately.
   you. A new account starts with the language the app showed when you signed
   up, so the verification and welcome emails are already in it.
 - **Default view** — whether the Items list opens as **Photo cards**,
-  **Compact cards**, or a **List**. A layout you pick from the Items list
-  toolbar wins on that device until you change this setting there.
+  **Compact cards**, or a **List**. A layout you pick from **All Items** or
+  an area applies to both on that device until you change this setting there.
 - **Preferred currency** — a saved preference for how currency should be
   displayed. It's stored on your account, but display conversion isn't wired up
   yet, so amounts still show in their stored currency for now.

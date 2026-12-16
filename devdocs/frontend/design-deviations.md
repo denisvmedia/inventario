@@ -35,6 +35,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-17 — Shared item browser, search, compact cards, and direct item links
+
+- **Issue/PR**: #3250, #3251, #3252, #3253, #3255 under #3247
+- **Mock**: [ItemsPanel](../../design-mocks/src/components/ItemsPanel.tsx) shares a grid and list between All Items and an area. The grid stacks the name and badges under an icon. One click opens the item.
+- **Reality**: Both routes share all three layouts, search help, filters, selection, and pagination. The area fixes the scope, offers **Add item** above the list, and counts active warranties across matching pages. The [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) button and popover patterns cover the search help and compact disclosure. The list wraps values, aligns its header and rows by container width, and moves extra columns to labeled fields. Compact cards place the thumbnail beside the name, one identifying line and the value. The status icons and down arrow open the complete values. **Details** opens the full page in each layout.
+- **Why**: We compared an underlined name with a separate **Quick view** button against a card-wide preview with **Details** on populated desktop and phone layouts. The name link was a small touch target on short names and the longer preview button left less room for identifying text. Both designs took two keyboard stops for the two destinations. Keeping the card-wide preview maintains the first stop and familiar tap target. The explicit page link costs space on each card but needs no hover or modifier. With the same 24 synthetic items in both themes, the number of fully visible compact cards rose from 9 to 21 at 1440 × 900 and from 3 to 7 at 390 × 844. Photo mode fit 10 and 4 respectively.
+- **Approved by**: user (explicit) for the #3247 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile the responsive rows, compact disclosure, and direct links when the design mock covers these flows.
+
 #### 2026-12-16 — Find and review an item saved as a draft
 
 - **Issue/PR**: #3286
@@ -1394,7 +1403,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 - **Issue/PR**: #3254, #3277, #3278, #3248
 - **Mock**: [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) links to a separate dashboard and omits the tracking totals.
-- **Reality**: All Items comes first. The sidebar, tour and command palette point to Reports & Analytics. Areas keep Locations current. Inbox, Warranties, Lent out and In service show group counts. On phones the sticky header keeps both rows above the content and the page provides its own padding.
+- **Reality**: All Items comes first. The sidebar, tour and command palette point to Reports & Analytics. Areas keep Locations current. Inbox, Warranties, Lent out and In service show group counts. On phones the sticky header keeps both rows above the content and list and report pages use a single horizontal inset.
 - **Why**: The current section stays clear. Pending work and deadlines are visible before opening a page. A single inset leaves room for search and actions on narrow screens.
 - **Approved by**: user (explicit) for #3247, retaining the existing visual language.
 - **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.

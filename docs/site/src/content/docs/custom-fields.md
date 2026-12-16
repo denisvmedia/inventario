@@ -165,8 +165,10 @@ On **All Items** (see [Items](../items/#the-all-items-page-search-filter-sort)):
   once to sort by it, and again to reverse the order. Items without a value
   come last in both directions. Long text and **Link to an item** fields do
   not sort.
-- In the **List** layout, **Columns** shows up to four custom fields as
-  columns. The choice is kept on this device, for each group.
+- In **List**, choose **Columns** to show up to four custom fields. One or
+  two fields can fit alongside the item on wide screens. With more fields or
+  less room, their labels and values appear below each item. The choice is
+  kept on this device for each group and applies inside areas too.
 
 The comparisons a field offers depend on its type:
 
