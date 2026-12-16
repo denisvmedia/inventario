@@ -18,6 +18,45 @@ test.describe('Home Page', () => {
     await expect(page.getByTestId('dashboard-total-value')).toHaveCount(0);
   });
 
+  test('narrow translated headers leave room for their actions and tabs', async ({ page }) => {
+    await expect(page).toHaveURL(/\/commodities$/);
+    const root = page.url().replace(/\/commodities$/, '');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.evaluate(() => localStorage.setItem('inventario-language', 'ru'));
+    for (const [route, ready] of [
+      ['commodities', 'commodities-add-button'],
+      ['files', 'files-upload-cta'],
+      ['locations', 'locations-add-button'],
+      ['inbox', 'inbox-tabs'],
+      ['warranties', 'warranties-tabs'],
+      ['reports', 'dashboard-total-value'],
+    ]) {
+      await page.goto(root + '/' + route);
+      await expect(page.getByTestId(ready)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const header = page.locator('[data-slot="page-header"]').first();
+      await expect(header.locator('h1')).toBeVisible();
+      const overlaps = await header.evaluate((node) => {
+        const title = node.querySelector('h1')!.getBoundingClientRect();
+        return Array.from(node.querySelectorAll('button,a')).some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.left < title.right && r.right > title.left &&
+            r.top < title.bottom && r.bottom > title.top;
+        });
+      });
+      expect(overlaps, route).toBe(false);
+      const clipped = await page.locator('main [role="tab"], main [data-testid="recently-added-row"], main [data-testid="dashboard-expiring-warranty-row"]').evaluateAll((nodes) =>
+        nodes.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+          .map((el) => el.getAttribute('data-testid'))
+      );
+      expect(clipped, route).toEqual([]);
+      if (route === 'commodities') {
+        await expect(page.getByTestId('commodities-toggle-filters')).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.getByTestId('commodities-search')).toBeInViewport();
+      }
+    }
+  });
+
   test('keeps location and search on group bookmarks and clears just the location', async ({ page }) => {
     await expect(page).toHaveURL(/\/commodities$/);
     const group = page.url().replace(/\/commodities$/, '');

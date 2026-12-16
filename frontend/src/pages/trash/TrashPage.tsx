@@ -66,7 +66,7 @@ export function TrashPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-trash">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-trash">
       <RouteTitle title={t("trash:title")} />
       <PageHeader
         title={t("trash:title")}

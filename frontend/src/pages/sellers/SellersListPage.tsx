@@ -135,7 +135,7 @@ export function SellersListPage() {
     </Button>
   ) : undefined
   return (
-    <Page width="wide" data-testid="page-sellers">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-sellers">
       <RouteTitle title={t("sellers:title")} />
       <PageHeader
         title={t("sellers:title")}

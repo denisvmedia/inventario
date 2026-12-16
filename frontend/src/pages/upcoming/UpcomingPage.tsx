@@ -124,7 +124,7 @@ export function UpcomingPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-upcoming">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-upcoming">
       <RouteTitle title={t("reminders:upcoming.title")} />
       <PageHeader
         title={t("reminders:upcoming.title")}

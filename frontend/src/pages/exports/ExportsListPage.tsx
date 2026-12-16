@@ -85,7 +85,7 @@ export function ExportsListPage() {
   }
 
   return (
-    <Page width="wide" className="gap-8" data-testid="page-exports">
+    <Page width="wide" className="gap-8 max-sm:px-0" data-testid="page-exports">
       <RouteTitle title={t("exports:list.title")} />
       <PageHeader
         title={

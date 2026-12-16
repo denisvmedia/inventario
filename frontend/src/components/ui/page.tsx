@@ -102,7 +102,7 @@ export function PageHeader({
     >
       {backLink ? <div className="text-sm">{backLink}</div> : null}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-[min(100%,15rem)] flex-1 flex-col wrap-anywhere">
           <h1 className={cn(TITLE_BASE, TITLE_SIZE[size], titleClassName)}>
             {icon ? (
               <span aria-hidden="true" className="inline-flex shrink-0 items-center">
@@ -116,7 +116,7 @@ export function PageHeader({
           ) : null}
         </div>
         {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>
         ) : null}
       </div>
     </header>

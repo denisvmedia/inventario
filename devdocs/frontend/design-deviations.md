@@ -1233,6 +1233,16 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Layout & Page chrome
 
+#### 2026-12-17 — Narrow page headers and item filters
+
+- **Issue/PR**: #3248, #3249, #3250, #3253, #3276, #3277, #3280, #3284
+- **Mock**: [ItemsPanel](../../design-mocks/src/components/ItemsPanel.tsx) presents filters inline. The desktop layout assumes room for actions beside the page title.
+- **Reality**: Headers wrap actions before the title loses space. Phone inventory pages avoid a second horizontal inset. Below 640px the shared browser puts filters and sorting behind a disclosure, leaving search, clear and view controls reachable. Files uses the picker's short search hint with the full description as its accessible name. Inbox and warranty tabs wrap. Report rows stack the badge below the item on narrow containers.
+- **Why**: At 320px translated actions overlapped the heading and several rows of controls pushed the first item off the screen.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile when the mock covers short and narrow translated layouts.
+
+
 #### 2026-05-25 — Canonical page widths + PageHeader: two named tokens (narrow / wide) instead of the mock's case-by-case max-w-\*
 
 - **Issue/PR**: #1889 / PR #1895

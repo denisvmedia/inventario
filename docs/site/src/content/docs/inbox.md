@@ -24,7 +24,7 @@ The card, the line and the number are hidden while there is nothing for them
 to show. If the number cannot be loaded, the overview card says so, with
 **Retry** and a link to the inbox.
 
-![The Inbox with two drafts, three items marked as draft and a batch of files, and the Missing details card below](../../assets/screenshots/inbox.png)
+![The Inbox with three items to review and a separate check for items without tags](../../assets/screenshots/inbox.png)
 
 ## What is in the inbox
 

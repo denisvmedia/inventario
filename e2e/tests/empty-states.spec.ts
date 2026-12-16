@@ -33,6 +33,8 @@ for (const theme of ['light', 'dark'] as const) {
         await locations.getByTestId('locations-add-button').press('Enter')
         await expect(page.getByTestId('location-name-input')).toBeVisible()
         await page.keyboard.press('Escape')
+        await expect(page).toHaveURL(root + '/locations')
+        await expect(page.getByTestId('location-name-input')).toBeHidden()
 
         await page.goto(root + '/trash')
         await expect(page.getByTestId('trash-items-empty')).toBeVisible()

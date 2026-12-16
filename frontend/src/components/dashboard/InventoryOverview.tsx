@@ -141,7 +141,12 @@ export function InventoryOverview() {
         </>
       ) : (
         <>
-          <div className={cn("grid gap-4 @md:grid-cols-2", showWarranties && "@4xl:grid-cols-4")}>
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-4 @md:grid-cols-2",
+              showWarranties && "@4xl:grid-cols-4"
+            )}
+          >
             <StatCard
               label={t("dashboard:stats.totalItems")}
               value={data.isLoading ? "—" : data.totalItems}
@@ -201,7 +206,7 @@ export function InventoryOverview() {
           {slug && data.types.length ? <Types slug={slug} types={data.types} /> : null}
           {showWarranties ? (
             <>
-              <div className="grid gap-6 @3xl:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
                 <ExpiringWarranties items={data.expiringWarranties} isLoading={data.isLoading} />
                 <RecentlyAdded items={data.recent} isLoading={data.isLoading} />
               </div>

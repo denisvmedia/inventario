@@ -2087,6 +2087,8 @@ describe("<CommodityDetailPage /> by role (#2886)", () => {
     const user = userEvent.setup()
     server.use(
       ...memberHandlers.asRole("g1", "viewer"),
+      ...locationHandlers.list(SLUG, []),
+      ...tagHandlers.list(SLUG, []),
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       ...commodityHandlers.detail(SLUG, ID, commodityFixture),
@@ -2097,7 +2099,8 @@ describe("<CommodityDetailPage /> by role (#2886)", () => {
     expect(await screen.findByTestId("commodity-detail-warranty-status")).toBeInTheDocument()
     expect(screen.queryByTestId("commodity-detail-warranty-upload-receipt")).not.toBeInTheDocument()
     await user.click(screen.getByTestId("commodity-detail-tab-files"))
-    expect(await screen.findByTestId("commodity-files-chip-bar")).toBeInTheDocument()
+    expect(await screen.findByTestId("commodity-files-empty")).toBeVisible()
+    expect(screen.queryByTestId("commodity-files-chip-bar")).not.toBeInTheDocument()
     expect(screen.queryByTestId("commodity-files-upload-zone")).not.toBeInTheDocument()
     expect(screen.queryByTestId("commodity-files-attach-existing")).not.toBeInTheDocument()
   })

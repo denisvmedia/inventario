@@ -18,6 +18,10 @@ appear only when there are matches. The warranty link also depends on the
 group showing Warranties. Use **Clear location** beside a selected location
 to include every location and unplaced items again, keeping your search.
 
+On a phone, use **Filters and sort** below the search box to open or
+collapse the controls. Closing them keeps your filters. **Clear filters**
+stays visible while a filter is active. The same controls work inside an area.
+
 ## Add an item
 
 1. Click **Add item** in the sidebar or on **All Items**.
@@ -527,7 +531,7 @@ stay at the top as you scroll. If the item has no area, choose **Place in
 location** to assign one. The × inside the suggestion hides it for this visit.
 The × at the top closes Quick view and returns to the list.
 
-![Quick view with View full details and Edit above the location suggestion](../../assets/screenshots/item-quick-view.png)
+![Quick view with View full details and Edit above the item properties](../../assets/screenshots/item-quick-view.png)
 
 Choose **View full details** for the full page and all its tabs. Browser
 **Back** then returns to the collection in one step. **Forward** opens the
@@ -559,7 +563,7 @@ its type icon instead.
 - **Supplies** — consumables associated with the item.
 - **Maintenance** — maintenance schedule and history.
 
-![The Files tab of an item showing attached photos and documents with a grid/list toggle](../../assets/screenshots/item-files.png)
+![The Files tab of an item with a linked photo, upload and attach actions, and a grid or list toggle](../../assets/screenshots/item-files.png)
 
 The header also has:
 

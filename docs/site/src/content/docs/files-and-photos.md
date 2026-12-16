@@ -327,9 +327,10 @@ in Inventario. Editing the file's details leaves the original unchanged.
 
 **Not recorded** marks a missing field. Other formats, including GIF, WebP,
 text files, spreadsheets and Office documents, have no metadata viewer.
-You can inspect files up to 16 MiB. If the file is damaged, locked or
-unavailable, try reopening it or download the original to inspect it on your
-device. Inventario sends no files to a third-party metadata service.
+You can inspect files up to 16 MiB. The browser stops waiting for metadata
+after 15 seconds. If the file is damaged, locked or unavailable, try reopening
+it or download the original to inspect it on your device. Inventario sends
+no files to a third-party metadata service.
 
 ### Edit a file's details
 

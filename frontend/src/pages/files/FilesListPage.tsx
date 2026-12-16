@@ -337,7 +337,7 @@ export function FilesListPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-files">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-files">
       <RouteTitle title={t("files:title", { defaultValue: "Files" })} />
       <PageHeader
         title={t("files:title", { defaultValue: "Files" })}
@@ -404,7 +404,9 @@ export function FilesListPage() {
                 type="search"
                 value={pendingSearch}
                 onChange={(e) => setPendingSearch(e.target.value)}
-                placeholder={t("files:searchPlaceholder")}
+                placeholder={t("files:attachExisting.searchPlaceholder")}
+                aria-label={t("files:searchPlaceholder")}
+                title={t("files:searchPlaceholder")}
                 className="pl-8"
                 data-testid="files-search-input"
               />
@@ -627,7 +629,7 @@ export function FilesListPage() {
 
       {total > PAGE_SIZE ? (
         <nav
-          className="flex items-center justify-between"
+          className="flex flex-wrap items-center justify-between gap-2"
           aria-label="Pagination"
           data-testid="files-pagination"
         >

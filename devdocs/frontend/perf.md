@@ -9,7 +9,7 @@ Config: `frontend/.size-limit.json`. Three groups:
 | Group                                   | Limit (gzip) | Why                                                                                              |
 | --------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------ |
 | Initial JS (entry chunk — all eager code) | 230 KB       | First-paint cost. Headroom for items list (#1410) + widgets. |
-| CSS                                     | 23 KB        | Tailwind v4 + tokens. About 22.2 KB, including the responsive two-pane layout of the file edit page (#2814), the phone full-screen dialog layout (#1627) and the item status colors (#2926). |
+| CSS                                     | 24 KB        | About 23.68 KB gzipped with the shared item browser's container queries, compact layouts, short-window preview controls, file picker and responsive print thumbnails (#3247). The previous budget was 23 KB. |
 | Lazy real pages (InventoryOverview / NotFound / RootRedirect) | 6 KB | Code-split chunks. The reports overview (#3249) loads on demand. Its chunk name is distinct from the dashboard translation files even on case-insensitive file systems. |
 
 Run locally:

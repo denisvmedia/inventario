@@ -109,6 +109,13 @@ test.describe('Item browser (#3250–3253, #3255)', () => {
           const search = page.getByTestId('commodities-search');
           await expect(search).toHaveAttribute('placeholder', hint);
           await expect(search).toHaveAccessibleName(hint.slice(0, -1));
+          const toggleFilters = page.getByTestId('commodities-toggle-filters');
+          await expect(toggleFilters).toHaveAttribute('aria-expanded', 'true');
+          await toggleFilters.tap();
+          await expect(page.getByTestId('commodities-filter-type')).toBeHidden();
+          await expect(page.getByTestId('commodities-clear-filters')).toBeVisible();
+          await toggleFilters.press('Enter');
+          await expect(page.getByTestId('commodities-filter-type')).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           for (const width of [320, 768, 1440]) {
             await page.setViewportSize({ width, height: 640 });

@@ -147,7 +147,7 @@ export function WarrantiesListPage() {
   const rows = buckets[tab]
 
   return (
-    <Page width="wide" data-testid="page-warranties">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-warranties">
       <RouteTitle title={t("warranties:list.title")} />
       <PageHeader title={t("warranties:list.title")} subtitle={t("warranties:list.subtitle")} />
 
@@ -195,7 +195,7 @@ export function WarrantiesListPage() {
 
           <div
             role="tablist"
-            className="flex gap-1 border-b border-border"
+            className="flex flex-wrap gap-1 border-b border-border"
             data-testid="warranties-tabs"
           >
             {VALID_TABS.map((s) => {

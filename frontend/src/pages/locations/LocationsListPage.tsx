@@ -307,7 +307,7 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
   return (
     <>
       <RouteTitle title={t("locations:list.documentTitle")} />
-      <Page width="wide" data-testid="page-locations">
+      <Page width="wide" className="max-sm:px-0" data-testid="page-locations">
         <PageHeader
           title={t("locations:list.heading")}
           subtitle={t("locations:list.subtitle")}

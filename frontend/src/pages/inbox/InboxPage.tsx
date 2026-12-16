@@ -129,7 +129,7 @@ export function InboxPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-inbox">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-inbox">
       <RouteTitle title={t("inbox:title")} />
       <PageHeader
         title={t("inbox:title")}
@@ -143,9 +143,14 @@ export function InboxPage() {
       />
 
       <Tabs value={reason} onValueChange={setReason} data-testid="inbox-tabs">
-        <TabsList variant="line" className="justify-start">
+        <TabsList variant="line" className="h-auto! w-full flex-wrap justify-start">
           {REASON_FILTERS.map((r) => (
-            <TabsTrigger key={r} value={r} data-testid={`inbox-tab-${r}`}>
+            <TabsTrigger
+              className="min-h-9 flex-none"
+              key={r}
+              value={r}
+              data-testid={`inbox-tab-${r}`}
+            >
               {tabLabel(t, r, countFor(counts, r))}
             </TabsTrigger>
           ))}

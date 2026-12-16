@@ -111,7 +111,7 @@ export function ItemTypesListPage() {
     </Button>
   ) : undefined
   return (
-    <Page width="wide" data-testid="page-item-types">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-item-types">
       <RouteTitle title={t("itemTypes:title")} />
       <PageHeader
         title={t("itemTypes:title")}

@@ -389,7 +389,8 @@
     "tags": "Štítky",
     "type": "Typ",
     "unassigned": "Bez umístění",
-    "warranty": "Záruka"
+    "warranty": "Záruka",
+    "controls": "Filtry a řazení"
   },
   "form": {
     "addFailed": "Položku se nepodařilo přidat.",

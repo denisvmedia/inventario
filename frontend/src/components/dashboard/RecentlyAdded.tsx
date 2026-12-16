@@ -86,7 +86,7 @@ export function RecentlyAdded({ items, isLoading = false }: RecentlyAddedProps) 
                       { state: { background: location } }
                     )
                   }}
-                  className="flex w-full items-center justify-between gap-3 px-6 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 outline-none"
+                  className="flex w-full items-center justify-between @max-sm:flex-col @max-sm:items-start @max-sm:gap-2 @max-sm:[&>*]:max-w-full gap-3 px-6 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 outline-none"
                   data-testid="recently-added-row"
                 >
                   <div className="flex items-center gap-3 min-w-0">
