@@ -33,7 +33,11 @@ Use this when you need a detailed write-up of one thing — a laptop, a watch, a
 
 1. In the toolbar, choose **Item**.
 2. Pick the thing you want from the **Select item…** dropdown.
-3. The report fills in with everything Inventario knows about that item.
+3. Check that the selected name matches the report heading. The link keeps your selection, so you can reload the page or use your browser’s Back button to return to the previous report. **Print / Save PDF** becomes available once the item and its photo list have finished loading.
+
+If you open a draft or an inactive item from its own page, the selector includes it while you view that report. If the item is unavailable, choose another item to continue. Inventario never substitutes a different item for the one in the link.
+
+If the photo list fails to load, choose **Try again**. You can print a report for an item with no photos once Inventario confirms the list is empty.
 
 ![A single-item insurance report showing value cards, item details, warranty status, and photos](../../assets/screenshots/insurance-item.png)
 
@@ -112,6 +116,6 @@ A few tips for a clean result:
 - **Currencies.** Totals and estimated values are shown in your **group currency**. An item's purchase price is shown in the currency you recorded it in. You set your group currency when you create a group, and change it later via **Group settings → Info** — see [Groups & sharing](../groups-and-sharing/).
 - **Estimated value** is the item's current value, separate from what you originally paid; the purchase price stands in only while the current value is unknown. Keeping it up to date makes the report more useful at claim time.
 - **Unknown prices.** An item whose price you don't know shows **—** for it, and a free item shows a zero. Totals leave out unknown prices instead of counting them as zero; see [Unknown is not zero](../items/#unknown-is-not-zero).
-- **Items you no longer have** (sold, lost, disposed, written off, donated, or stolen) are left out of the location report and of every total, which only cover items you currently own. The **Select item…** dropdown does not list them either, but the **Insurance Report** button on such an item's page still opens its single-item report with the item's details, prices, warranty and photos. That report does not show the item's status, its date or its note.
+- **Items you no longer have** (sold, lost, disposed, written off, donated, or stolen) are left out of the location report and of every total, which only cover items you currently own. They are omitted from the regular list of choices, but the **Insurance Report** button on such an item's page still opens its single-item report with the item's details, prices, warranty and photos. That report does not show the item's status, its date or its note.
 - **Share a report.** Saving as a PDF (above) is the simplest way to hand a copy to an insurer. To export your underlying data instead, see [Backup & restore](../backup-and-restore/).
 - **More report types** can appear on the Reports page over time; the Insurance Report is the one available today.

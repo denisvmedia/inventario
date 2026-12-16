@@ -82,6 +82,43 @@ test.describe("Insurance report (#1370)", () => {
     }
   });
 
+  test("a linked draft stays selected through switching items, Back and reload", async ({ page, request }) => {
+    const auth = await extractApiAuth(page);
+    const { slug, groupCurrency } = await resolveActiveGroup(request, auth);
+    const { areaId } = await ensureLocationAndArea(request, auth, slug);
+    const suffix = Date.now();
+    const ids: string[] = [];
+    try {
+      const create = async (name: string, draft: boolean) => {
+        const row = await createCommodityViaAPI(request, auth, slug,
+          { name, areaId, draft, serialNumber: `SN-${name}` }, groupCurrency);
+        ids.push(row.id);
+        return row;
+      };
+      const scale = await create(`Scale ${suffix}`, false);
+      const grinder = await create(`Grinder ${suffix}`, true);
+      const picker = page.getByTestId("insurance-report-item-select");
+      const checkSubject = async (row: typeof scale) => {
+        await expect(page).toHaveURL(new RegExp(`[?&]item=${row.id}(?:&|$)`));
+        await expect(picker).toHaveText(row.name);
+        await expect(page.getByTestId("report-item").getByRole("heading", { level: 1 })).toHaveText(row.name);
+        await expect(page.getByTestId("report-item")).toContainText(`SN-${row.name}`);
+        await expect(page.getByTestId("insurance-report-print")).toBeEnabled();
+      };
+      await page.goto(`/g/${encodeURIComponent(slug)}/reports/insurance?mode=item&item=${grinder.id}`);
+      await checkSubject(grinder);
+      await picker.click();
+      await page.getByRole("option", { name: scale.name, exact: true }).click();
+      await checkSubject(scale);
+      await page.goBack();
+      await checkSubject(grinder);
+      await page.reload();
+      await checkSubject(grinder);
+    } finally {
+      for (const id of ids) await deleteCommodityViaAPI(request, auth, slug, id);
+    }
+  });
+
   test("location detail deep-links into location mode", async ({
     page,
     request,

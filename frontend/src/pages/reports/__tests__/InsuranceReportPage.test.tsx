@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -100,6 +101,7 @@ function baseHooks() {
   } as unknown as ReturnType<typeof useLocations>)
   mockUseFiles.mockReturnValue({
     data: { files: [], total: 0 },
+    isSuccess: true,
     isLoading: false,
     isError: false,
   } as unknown as ReturnType<typeof useFiles>)
@@ -241,6 +243,86 @@ describe("<InsuranceReportPage /> — item mode", () => {
     // And the rendered subject is c9, not the first list entry.
     const report = screen.getByTestId("report-item")
     expect(within(report).getByText("Retired Projector")).toBeInTheDocument()
+    expect(screen.getByTestId("insurance-report-item-select")).toHaveTextContent(
+      "Retired Projector"
+    )
+    expect(screen.getByTestId("insurance-report-print")).toBeEnabled()
+    expect(mockUseFiles).toHaveBeenCalledWith(expect.objectContaining({ linkedEntityId: "c9" }), {
+      enabled: true,
+    })
+  })
+
+  it("shows a linked draft even when there are no regular items", () => {
+    mockUseAllCommodities.mockReturnValue({
+      data: { commodities: [], total: 0, covers: {} },
+    } as unknown as ReturnType<typeof useAllCommodities>)
+    mockUseCommodity.mockReturnValue({
+      data: { commodity: { ...itemC1, draft: true } },
+    } as unknown as ReturnType<typeof useCommodity>)
+    renderPage("?mode=item&item=c1")
+    expect(screen.getByTestId("insurance-report-item-select")).toHaveTextContent("Espresso Machine")
+    expect(screen.getByTestId("insurance-report-print")).toBeEnabled()
+  })
+
+  it.each(["loading", "error"])(
+    "never substitutes a regular item during a deep link %s",
+    (state) => {
+      mockUseCommodity.mockReturnValue({
+        isLoading: state === "loading",
+        isError: state === "error",
+      } as unknown as ReturnType<typeof useCommodity>)
+      renderPage("?mode=item&item=absent")
+      expect(screen.getByTestId("insurance-report-item-select")).not.toHaveTextContent(
+        "Espresso Machine"
+      )
+      expect(screen.getByTestId(`insurance-report-${state}`)).toBeInTheDocument()
+      expect(screen.queryByTestId("report-item")).not.toBeInTheDocument()
+      expect(screen.getByTestId("insurance-report-print")).toBeDisabled()
+    }
+  )
+
+  it("keeps a paused first photo request out of the printable sheet", () => {
+    mockUseFiles.mockReturnValue({
+      fetchStatus: "paused",
+      isLoading: false,
+      isSuccess: false,
+    } as unknown as ReturnType<typeof useFiles>)
+    renderPage("?mode=item&item=c1")
+    expect(screen.getByTestId("insurance-report-print")).toBeDisabled()
+    expect(screen.queryByTestId("report-item")).not.toBeInTheDocument()
+  })
+
+  it("offers a retry instead of printing without photos after a failed request", async () => {
+    const user = userEvent.setup()
+    const refetch = vi.fn()
+    mockUseFiles.mockReturnValue({
+      isError: true,
+      refetch,
+    } as unknown as ReturnType<typeof useFiles>)
+    renderPage("?mode=item&item=c1")
+    expect(screen.getByTestId("insurance-report-print")).toBeDisabled()
+    expect(screen.queryByTestId("report-item")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it("withholds the previous item's pictures and printing while the new photos load", () => {
+    mockUseFiles.mockReturnValue({
+      isSuccess: true,
+      isPlaceholderData: true,
+      data: {
+        files: [
+          {
+            file: { id: "previous", title: "Previous photo" },
+            signedUrl: { url: "/previous.jpg" },
+          },
+        ],
+        total: 1,
+      },
+    } as unknown as ReturnType<typeof useFiles>)
+    renderPage("?mode=item&item=c1")
+    expect(screen.getByTestId("insurance-report-print")).toBeDisabled()
+    expect(screen.queryByAltText("Previous photo")).not.toBeInTheDocument()
   })
 })
 
