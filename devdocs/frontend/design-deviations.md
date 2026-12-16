@@ -644,6 +644,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2897 by the 2026-11-27 goal to work through the backlog
 - **Reversion plan**: Follow the mock if `inventario-design` draws a location filter; otherwise permanent.
 
+#### 2026-12-17 — Quick view and the full-page item editor
+
+- **Issue/PR**: #3256, #3257, #3258, #3259, #3260
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) scrolls the entire sheet and replaces its contents with the editing form.
+- **Reality**: The sheet keeps the cover, title, status, Close, **View full details** and **Edit** above one scrollable area. The header shrinks on short screens. An unplaced item's prompt wraps and has its own dismiss button. Opening full details or the editor replaces the preview in history. Item pages and the editor retain the originating URL without the generic pager or **Save and next** introduced by #2795. Only Inbox review advances through items.
+- **Why**: Users can reach either destination immediately, edit on a full page, and return to the collection without reopening a preview. The editor asks before losing changes on Back.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Reconcile the layout when the mock separates preview and editing. Keep the history behavior and the dedicated Inbox review controls.
+
 ### Dashboard / Overview
 
 #### 2026-12-17 — All Items at group home, overview in reports
@@ -1111,6 +1120,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Why**: Not present in mock. #2909 asks for the currency picker every other currency field uses; the row copies the mock's money field.
 - **Approved by**: user (explicit) — pre-approved for #2909 by the 2026-11-27 goal to work through the backlog
 - **Reversion plan**: Follow the mock if `inventario-design` adds a service dialog.
+
+#### 2026-12-17 — Editable field surfaces and price prefixes
+
+- **Issue/PR**: #3261, #3262
+- **Mock**: [UI Showcase](../../design-mocks/src/views/UIShowcaseView.tsx) uses transparent controls with a faint border. [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) pairs the purchase amounts in two columns.
+- **Reality**: Shared text, numeric, select and multiline controls use field surface and border tokens. Read-only text has a dashed boundary and muted fill. Disabled controls have a muted fill and reduced opacity. The editor stacks price fields on small screens and centers each currency symbol within its own input.
+- **Why**: Inputs stay recognizable in either theme. Wrapped help and validation messages no longer shift a neighboring prefix.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Adopt equivalent mock tokens when available and retain coverage for long currency codes and narrow screens.
 
 ### Auth & Profile
 

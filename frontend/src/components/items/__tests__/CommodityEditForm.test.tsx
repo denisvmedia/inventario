@@ -14,7 +14,6 @@ import {
 } from "@/features/commodities/api"
 import { CUSTOM_FIELD_INVALID_VALUE } from "@/features/customFields/api"
 import { GroupProvider } from "@/features/group/GroupContext"
-import type { ListNavigation } from "@/hooks/useListNavigation"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { HttpError, __resetHttpForTests } from "@/lib/http"
@@ -59,18 +58,6 @@ const commodity: Commodity = {
   urls: ["https://example.com/lamp"] as unknown as string,
 }
 
-const noList: ListNavigation = {
-  active: false,
-  loading: false,
-  error: false,
-  inList: false,
-  position: null,
-  total: null,
-  page: 1,
-  previous: null,
-  next: null,
-}
-
 function renderForm(
   overrides: Partial<Commodity> = {},
   // `role` signs a member in with that role in the group.
@@ -94,7 +81,6 @@ function renderForm(
     onSubmit: vi.fn(props.onSubmit ?? (async () => ({}))),
     onReload: vi.fn(),
     onExit: vi.fn(),
-    onGoTo: vi.fn(),
     onAllFields: vi.fn(),
   }
   const utils = renderWithProviders({
@@ -113,8 +99,7 @@ function renderForm(
               ]}
               locations={[{ id: "l1", name: "Home" }]}
               groupCurrency="USD"
-              nav={noList}
-              hrefFor={() => "#"}
+              leaving={{ current: false }}
               {...handlers}
             />
           </GroupProvider>

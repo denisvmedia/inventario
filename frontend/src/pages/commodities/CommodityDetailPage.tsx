@@ -55,9 +55,9 @@ import { useFileDropZone } from "@/components/files/useFileDropZone"
 import { AssignLocationBanner } from "@/components/items/AssignLocationBanner"
 import { CommodityCoverPanel } from "@/components/items/CommodityCoverPanel"
 import { CommodityEditForm } from "@/components/items/CommodityEditForm"
+import { takePageBackSteps } from "@/components/ui/dialog-phone"
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
 import { DocumentSource } from "@/components/items/DocumentSource"
-import { ListPager } from "@/components/ListPager"
 import {
   LocationAreaFields,
   type AreaOption,
@@ -131,11 +131,7 @@ import { useMaintenanceForCommodity } from "@/features/maintenance/hooks"
 import { useServicesForCommodity } from "@/features/services/hooks"
 import { useItemTypeLookup } from "@/features/itemTypes/hooks"
 import { useUndoItemDelete } from "@/features/trash/useUndoItemDelete"
-import {
-  commodityHref,
-  commoditiesListSource,
-  isCommoditiesListContext,
-} from "@/features/commodities/listContext"
+import { commodityHref } from "@/features/commodities/listContext"
 import { commodityKeys } from "@/features/commodities/keys"
 import { useGroupPermissions } from "@/features/group/roles"
 import { setCommodityDraft } from "@/features/inbox/api"
@@ -198,24 +194,25 @@ function parseTab(raw: string | null): TabKey {
 //     back/forward and `?tab=` deep-links work, but the list page
 //     stays mounted behind the sheet (#1546 AC1).
 //
-// Tabs: Details, Warranty, Files, Lend, Service. The same hooks /
-// query-string mirror / edit dialog / drop zone all run in both
-// variants — the only difference is the outer chrome and a "Back to
-// list" affordance vs. the Sheet's built-in close button.
-// PageFrame swaps between a plain sheet body and the canonical Page wrapper.
-// Keeps every render site (loading / error / not-found / main) routed through
-// the same width token without duplicating the branching. Hoisted to module
-// scope to satisfy react-hooks/static-components.
+// Full pages provide the tabs and editing. Quick view keeps its identity
+// card outside the scrollable properties and replaces itself on expansion.
 function PageFrame({
   isSheet,
+  previewHeader,
   className,
   children,
   ...rest
-}: React.ComponentProps<"div"> & { isSheet: boolean }) {
+}: React.ComponentProps<"div"> & { isSheet: boolean; previewHeader?: ReactNode }) {
   if (isSheet) {
     return (
       <div className={className} {...rest}>
-        {children}
+        {previewHeader}
+        <div
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [overflow-wrap:anywhere]"
+          data-testid="commodity-preview-properties"
+        >
+          {children}
+        </div>
       </div>
     )
   }
@@ -233,10 +230,8 @@ export interface CommodityDetailContentProps {
    */
   id: string
   /**
-   * Outer-frame variant. Default `"page"`. `"sheet"` drops the
-   * page-level max-width wrapper and the "Back to list" link (the
-   * Sheet provides its own X close button), but otherwise renders
-   * the same content with the same hooks and behaviour.
+   * A sheet shows the identity card and properties over the current
+   * collection. Full pages also own the editor, tabs and history.
    */
   variant?: "page" | "sheet"
 }
@@ -244,22 +239,13 @@ export interface CommodityDetailContentProps {
 export function CommodityDetailContent({ id, variant = "page" }: CommodityDetailContentProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  // Outer-frame classes match the design mock 1:1
-  // (`denisvmedia/inventario-design/src/components/ItemDetail.tsx`):
-  // sheet mode uses `flex flex-col gap-0 px-5 pb-5` with each section
-  // owning its own vertical padding (the mock's `<SheetHeader pt-6
-  // pb-4>` + `flex gap-2 pb-4` + `mb-4 rounded-xl …` pattern). Page
-  // mode keeps the wider 4xl centered-column layout that direct
-  // landings expect. Scroll is owned by `<SheetContent
-  // overflow-y-auto>` — leaving it off the inner wrapper avoids the
-  // double-scrollbar bug copilot flagged.
   const isSheet = variant === "sheet"
   // Page-mode width comes from the canonical wide token via <Page width="wide">
   // (`PageFrame` below). The literal class strings here stay scoped to the sheet
   // variant so the page-layout convention guard's `max-w-*` check never trips
   // on a top-level page wrapper.
-  const errorWrapperClass = isSheet ? "px-5 py-6" : undefined
-  const mainWrapperClass = isSheet ? "relative flex flex-col gap-0 px-5 pb-5" : "relative"
+  const errorWrapperClass = isSheet ? "min-h-0 flex flex-col pr-7" : undefined
+  const mainWrapperClass = isSheet ? "relative flex min-h-0 flex-1 flex-col" : "relative"
   const { currentGroup } = useCurrentGroup()
   const migrationLock = useGroupMigrationLock()
   const slug = currentGroup?.slug
@@ -306,13 +292,12 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     const params = new URLSearchParams(searchParams)
     if (next === "details") params.delete("tab")
     else params.set("tab", next)
-    setSearchParams(params, { replace: true })
+    setSearchParams(params, { replace: true, state: location.state })
   }
-  // /commodities/:id/edit is the item's edit form, in place of the read
-  // view (the mock's ItemEditForm). Being a URL, it survives a reload and
-  // "Save and next" can land on the next item's form.
+  // The editor always owns the whole page, including after reload.
   const editMatch = useMatch({ path: "/g/:groupSlug/commodities/:id/edit", end: true })
-  const editing = !!editMatch
+  const editing = !isSheet && !!editMatch
+  const leaving = useRef(false)
   // Each dialog of the page keeps the item it was opened on and writes to
   // that item alone. Moving to another item, even one already loaded,
   // closes it, so what was entered never lands on the wrong item.
@@ -329,10 +314,11 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   const [formLoad, setFormLoad] = useState(0)
   const [reloadingForm, setReloadingForm] = useState(false)
   // The refusal belongs to the edit form it happened in. Leaving that form
-  // by any way (Cancel, Back, Save and next) forgets it: the refused save
+  // by any way (Cancel, Back, Save) forgets it: the refused save
   // read the item again, so the next form opens on the item as it is.
   useEffect(() => {
     if (!editing) return
+    leaving.current = false
     return () => setStaleEditOn(null)
   }, [editing, id])
   // The Details tab field being edited in place (#2795), if any.
@@ -402,32 +388,21 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     disabled: uploadOpen || !canWrite,
   })
 
-  // Opened from the Items list, the item carries that list in `?from=`
-  // (lib/list-context.ts): Back returns to it, and Previous / Next / Save
-  // and next walk it in its filters and order (hooks/useListNavigation.ts).
-  // The list queries wait for the group, as the list page does, so both
-  // build the same query keys and share the cached pages. Opened from the
-  // inbox, it walks the items to review the same way, and the review bar
-  // marks each one as reviewed (features/inbox/listContext.ts).
+  // Only an explicit Inbox review loads neighbors. For every other
+  // collection the original URL (including the page) stays intact.
   const location = useLocation()
-  const groupReady = !!currentGroup?.slug
+  const origin = location.state as { editEntered?: boolean; fromCollection?: boolean } | null
   const from = useMemo(
     () => (slug ? readListContext(searchParams, `/g/${encodeURIComponent(slug)}`) : null),
     [searchParams, slug]
   )
-  const itemsList = from && slug && isCommoditiesListContext(from, slug) ? from : null
   const reviewList = from && slug && isInboxReviewContext(from, slug) ? from : null
-  const walked = itemsList ?? reviewList
-  const source = useMemo(() => {
-    if (!groupReady || !slug) return null
-    if (itemsList) return commoditiesListSource(itemsList, slug)
-    if (reviewList) return inboxReviewSource(reviewList, slug)
-    return null
-  }, [itemsList, reviewList, groupReady, slug])
+  const source = useMemo(
+    () => (reviewList && slug ? inboxReviewSource(reviewList, slug) : null),
+    [reviewList, slug]
+  )
   const nav = useListNavigation({ source, currentId: id || undefined })
-  // The list context to carry: on the list page that holds the item.
-  const currentContext = walked ? withListContextPage(walked, nav.page) : from
-  const contextAt = (page: number) => (walked ? withListContextPage(walked, page) : currentContext)
+  const currentContext = reviewList ? withListContextPage(reviewList, nav.page) : from
   const setDraft = useSetItemDraft()
   // A review and the item's own saves are not started together: a quick
   // save sends the item as the page last read it, draft mark included, and
@@ -435,61 +410,40 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   const itemSaving = update.isPending || setDraft.isPending
   const guardLocation = useLocationGuard()
 
-  // Navigates without leaving the sheet: the sheet's background (the list
-  // behind it) moves along to the list page the context now points at.
-  // `editEntered` marks an edit form opened with Edit from this item's read
-  // view, the entry just before it in the history.
-  function go(
-    to: string,
-    ctx: ListContext | null,
-    opts: { replace?: boolean; editEntered?: boolean } = {}
-  ) {
-    const state: Record<string, unknown> = { ...(location.state as object | null) }
-    delete state.editEntered
-    if (state.background && ctx) {
-      state.background = {
-        pathname: ctx.pathname,
-        search: ctx.search ? `?${ctx.search}` : "",
-        hash: "",
-      }
-    }
-    if (opts.editEntered) state.editEntered = true
-    navigate(to, {
-      replace: opts.replace,
-      state: Object.keys(state).length > 0 ? state : undefined,
-    })
-  }
   function itemHref(targetId: string, ctx: ListContext | null, edit = false) {
     return slug ? commodityHref(slug, targetId, ctx, { edit }) : "#"
   }
-  // Walking to another item keeps the tab and the Files chip as chosen, so a
-  // member who checks the photos of each item stays on them.
-  function walkHref(targetId: string, ctx: ListContext | null) {
-    if (!slug) return "#"
+  function startEditing() {
+    setQuickEdit(null)
+    // Quick view is transient. Replace it so Back (and Save or Cancel)
+    // returns to the collection. Editing a full page keeps that page,
+    // including the selected tab, immediately before the form.
+    navigate(itemHref(id, currentContext, true), {
+      replace: isSheet,
+      state: isSheet ? { fromCollection: true } : { editEntered: true },
+    })
+  }
+  function stopEditing() {
+    leaving.current = true
+    if (origin?.editEntered || origin?.fromCollection) navigate(-takePageBackSteps())
+    else navigate(itemHref(id, currentContext), { replace: true })
+  }
+  function goToReviewItem(target: ListNeighbor) {
+    if (!slug || !reviewList) return
     const view = new URLSearchParams()
     for (const key of ["tab", FILES_CHIP_PARAM]) {
       const value = searchParams.get(key)
       if (value) view.set(key, value)
     }
-    return commodityHref(slug, targetId, ctx, { view })
-  }
-  function startEditing() {
-    setQuickEdit(null)
-    go(itemHref(id, currentContext, true), currentContext, { editEntered: true })
-  }
-  function stopEditing() {
-    // Back to the read view the Edit button was pressed on, so the history
-    // holds the item once. A form reached by a link, a reload of a typed
-    // URL, or "Save and next" swaps itself for the item's read view.
-    if ((location.state as { editEntered?: boolean } | null)?.editEntered) {
-      navigate(-1)
-      return
-    }
-    go(itemHref(id, currentContext), currentContext, { replace: true })
-  }
-  function goToNeighbor(target: ListNeighbor, edit: boolean) {
-    const ctx = contextAt(target.page)
-    go(edit ? itemHref(target.id, ctx, true) : walkHref(target.id, ctx), ctx)
+    navigate(
+      commodityHref(slug, target.id, withListContextPage(reviewList, target.page), { view }),
+      {
+        // Skip and Review advance the open review, without stacking more
+        // previews or losing the Inbox underneath it.
+        replace: true,
+        state: location.state,
+      }
+    )
   }
   // Clears the draft mark in place. Only an Inbox walk moves to the
   // next item to review, or back to the inbox after the last one. The
@@ -532,8 +486,9 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       return
     }
     if (!stillHere() || holdsItem()) return
-    if (next) goToNeighbor(next, false)
-    else if (backToList) navigate(listContextHref(backToList))
+    if (next) goToReviewItem(next)
+    else if (isSheet || origin?.fromCollection) navigate(-1)
+    else if (backToList) navigate(listContextHref(backToList), { replace: true })
   }
 
   const commodity = detail.data?.commodity
@@ -868,12 +823,35 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     }
   }
 
-  const pagerLabels = {
-    pager: t("commodities:listNav.label"),
-    previous: t("commodities:listNav.previous"),
-    next: t("commodities:listNav.next"),
-  }
-
+  const statusPill = status ? (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium border",
+        tone || "border-border text-foreground"
+      )}
+      data-testid="commodity-detail-status-pill"
+    >
+      <CircleDot className="size-3" aria-hidden="true" />
+      {t(`commodities:status.${status}`)}
+    </span>
+  ) : null
+  const editButton = canWrite ? (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      data-item-edit=""
+      onClick={startEditing}
+      data-testid="commodity-detail-edit"
+      className={cn("gap-1.5", !isSheet && "flex-1")}
+      disabled={migrationLock.locked || itemSaving}
+      title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
+      aria-disabled={migrationLock.locked || undefined}
+    >
+      <Pencil className="size-3.5" aria-hidden="true" />
+      {t("commodities:detail.edit")}
+    </Button>
+  ) : null
   const allFieldsDialog = (
     <CommodityFormDialog
       open={dialogDraft !== null}
@@ -881,6 +859,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
         if (!open) setAllFieldsOn(null)
       }}
       mode="edit"
+      editLeaving={leaving}
       initialValues={dialogDraft ?? commodity}
       linkedItems={detail.data?.linkedItems}
       areas={areas.data ?? []}
@@ -896,16 +875,9 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   if (editing && canWrite && !migrationLock.locked) {
     return (
       <>
-        {isSheet ? null : <RouteTitle title={t("commodities:detail.documentTitle")} />}
-        <PageFrame
-          isSheet={isSheet}
-          className={mainWrapperClass}
-          data-testid={isSheet ? "sheet-commodity-detail" : "page-commodity-detail"}
-        >
+        <RouteTitle title={t("commodities:detail.documentTitle")} />
+        <PageFrame isSheet={false} className={mainWrapperClass} data-testid="page-commodity-detail">
           <CommodityEditForm
-            // A fresh form per item: "Save and next" lands here with the
-            // next item's values. A reload after a refused save opens a
-            // fresh one too.
             key={`${commodity.id}:${formLoad}`}
             commodity={commodity}
             areas={areas.data ?? []}
@@ -916,17 +888,12 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             stale={staleEditOn === id}
             onReload={() => void reloadEditForm()}
             reloading={reloadingForm}
-            nav={nav}
-            hrefFor={(target) => itemHref(target.id, contextAt(target.page), true)}
+            leaving={leaving}
+            allFieldsOpen={!!dialogDraft}
             onExit={stopEditing}
-            onGoTo={(target) => goToNeighbor(target, true)}
             onAllFields={(values) => setAllFieldsOn({ id, values })}
             linkedItems={detail.data?.linkedItems}
-            // The mock's form is sized for the side panel; on the full page
-            // it keeps a readable column.
-            className={isSheet ? undefined : "mx-auto w-full max-w-2xl"}
-            // The sheet's close button sits over the header's right end.
-            headerClassName={isSheet ? "pr-8" : undefined}
+            className="mx-auto w-full max-w-2xl"
           />
         </PageFrame>
         {allFieldsDialog}
@@ -944,6 +911,58 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
         isSheet={isSheet}
         className={mainWrapperClass}
         data-testid={isSheet ? "sheet-commodity-detail" : "page-commodity-detail"}
+        previewHeader={
+          isSheet && (
+            <header
+              className="shrink-0 space-y-3 border-b border-border px-5 py-4 [@media(max-height:500px)]:space-y-1.5 [@media(max-height:500px)]:py-2"
+              data-testid="commodity-preview-header"
+            >
+              <div className="flex items-start gap-3 pr-9">
+                <div className="shrink-0 [@media(max-height:500px)]:[&>*]:!size-12">
+                  <CommodityThumb
+                    cover={commodity.cover}
+                    type={type}
+                    icon={itemTypes.get(type)?.Icon}
+                    name={commodity.name}
+                    size={commodity.cover ? 96 : 48}
+                    testId="commodity-detail-thumb"
+                  />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <h1
+                    className="line-clamp-2 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] [@media(max-height:500px)]:line-clamp-1 [@media(max-height:500px)]:text-base"
+                    title={commodity.name}
+                    data-testid="commodity-detail-name"
+                  >
+                    {commodity.name}
+                  </h1>
+                  {statusPill}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {detailHref && (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="min-h-8 h-auto min-w-0 flex-1 gap-1.5 whitespace-normal py-1 text-center"
+                  >
+                    <Link
+                      to={detailHref}
+                      replace
+                      state={{ fromCollection: true }}
+                      data-testid="commodity-detail-view-full"
+                    >
+                      <Maximize2 className="size-3.5" aria-hidden="true" />
+                      {t("commodities:detail.viewFullDetails")}
+                    </Link>
+                  </Button>
+                )}
+                {editButton}
+              </div>
+            </header>
+          )
+        }
         {...dropZone.bindProps}
       >
         {dropZone.isDragging ? (
@@ -952,13 +971,6 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             hint={t("files:entityPanel.dropHint")}
           />
         ) : null}
-        {/* Non-blocking nudge to file an unassigned item under a
-            location (#1987). Shows only when the item has no area and
-            the group actually has locations to choose from. Hidden while
-            a currency migration holds the group lock — its CTA opens the
-            same edit dialog the main Edit button gates on the lock, so
-            hiding it keeps the banner from being a lock-bypass path. A role
-            that cannot change the item gets no banner either (#3038). */}
         <AssignLocationBanner
           // Key by commodity id so the banner remounts when the user
           // navigates between items on the same CommodityDetailContent
@@ -976,49 +988,29 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             setQuickEdit("location")
           }}
         />
-        {/* The Sheet variant renders its own X close button (top-right
-            of the panel), so the explicit "Back to list" Link is
-            page-only — clicking the X dismisses the overlay and lands
-            the user back on the list URL the sheet opened over. */}
-        {isSheet ? (
-          nav.active ? (
-            // The sheet's own close button sits top-right; Previous / Next
-            // go on the left of the same strip.
-            <div className="flex items-center gap-2 pt-4 pr-8">
-              <ListPager
-                nav={nav}
-                hrefFor={(target) => walkHref(target.id, contextAt(target.page))}
-                onNavigate={(target) => goToNeighbor(target, false)}
-                labels={pagerLabels}
-                testIdPrefix="commodity-detail"
-              />
-            </div>
-          ) : null
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link
-              to={backHref}
-              className="text-sm text-muted-foreground hover:underline inline-flex items-center gap-1"
-              data-testid="commodity-detail-back"
-            >
-              <ArrowLeft className="size-3.5" aria-hidden="true" />
-              {reviewList ? t("inbox:walk.back") : t("commodities:detail.backToList")}
-            </Link>
-            {nav.active ? (
-              <ListPager
-                nav={nav}
-                hrefFor={(target) => walkHref(target.id, contextAt(target.page))}
-                labels={pagerLabels}
-                testIdPrefix="commodity-detail"
-              />
-            ) : null}
-          </div>
+        {!isSheet && (
+          <Link
+            to={backHref}
+            onClick={(event) => {
+              if (
+                !origin?.fromCollection ||
+                event.button ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return
+              event.preventDefault()
+              navigate(-1)
+            }}
+            className="self-start text-sm text-muted-foreground hover:underline inline-flex items-center gap-1"
+            data-testid="commodity-detail-back"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            {reviewList ? t("inbox:walk.back") : t("commodities:detail.backToList")}
+          </Link>
         )}
-        {nav.active && !nav.loading && !nav.inList ? (
-          <p className="text-sm text-muted-foreground" data-testid="commodity-detail-not-in-list">
-            {t("commodities:listNav.notInList")}
-          </p>
-        ) : null}
         {canWrite && commodity.draft ? (
           <InboxReviewBar
             position={reviewList ? nav.position : null}
@@ -1031,27 +1023,17 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               migrationLock.locked ? t("errors:lockedDuringMigration") : t("inbox:walk.finishEdit")
             }
             onSkip={() => {
-              if (nav.next) goToNeighbor(nav.next, false)
+              if (nav.next) goToReviewItem(nav.next)
             }}
             onReview={() => void markReviewed(commodity.name ?? "")}
             className={isSheet ? "mt-3" : undefined}
           />
         ) : null}
 
-        {/* Header (mock parity: `<SheetHeader pt-6 pb-4 px-0>`). The
-            title block + status pills row both live inside the
-            header in the mock. We do the same shape: avatar +
-            title + short_name + type subtitle, then status pills
-            below. Page mode keeps `gap-6` flow above so the
-            existing visual rhythm is unchanged.
-            An item with a cover photo shows it larger than the mock's
-            48px tile (#2797, see design-deviations): beside the title
-            on the page, from `sm` up, above it on a phone; at 96px in
-            the sheet. */}
         <header
           className={
             isSheet
-              ? "pt-6 pb-4"
+              ? "py-3"
               : commodity.cover
                 ? "flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6"
                 : ""
@@ -1065,26 +1047,25 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
           ) : null}
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-3">
-              {isSheet || !commodity.cover ? (
+              {!isSheet && !commodity.cover ? (
                 <CommodityThumb
                   cover={commodity.cover}
                   type={type}
                   icon={itemTypes.get(type)?.Icon}
                   name={commodity.name}
-                  size={isSheet && commodity.cover ? 96 : 48}
+                  size={48}
                   testId="commodity-detail-thumb"
                 />
               ) : null}
               <div className="min-w-0 flex-1 pr-6">
-                <h1
-                  className={cn(
-                    "font-semibold leading-tight tracking-tight",
-                    isSheet ? "text-lg" : "text-2xl"
-                  )}
-                  data-testid="commodity-detail-name"
-                >
-                  {commodity.name}
-                </h1>
+                {!isSheet && (
+                  <h1
+                    className="text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]"
+                    data-testid="commodity-detail-name"
+                  >
+                    {commodity.name}
+                  </h1>
+                )}
                 {commodity.short_name && commodity.short_name !== commodity.name ? (
                   <p
                     className="text-xs font-mono text-muted-foreground mt-0.5"
@@ -1141,18 +1122,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
                   {assetId}
                 </Badge>
               ) : null}
-              {status ? (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium border",
-                    tone || "border-border text-foreground"
-                  )}
-                  data-testid="commodity-detail-status-pill"
-                >
-                  <CircleDot className="size-3" aria-hidden="true" />
-                  {t(`commodities:status.${status}`)}
-                </span>
-              ) : null}
+              {!isSheet && statusPill}
               {commodity.draft ? (
                 <Badge variant="outline" className="border-dashed text-xs">
                   {t("commodities:list.draftBadge")}
@@ -1188,22 +1158,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             button); direct landings still have it on the page
             chrome where it doesn't crowd the action row. */}
         <div className={cn("flex flex-wrap items-center gap-2", isSheet && "pb-4")}>
-          {canWrite ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={startEditing}
-              data-testid="commodity-detail-edit"
-              className="flex-1 gap-1.5"
-              disabled={migrationLock.locked || setDraft.isPending}
-              title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
-              aria-disabled={migrationLock.locked || undefined}
-            >
-              <Pencil className="size-3.5" aria-hidden="true" />
-              {t("commodities:detail.edit")}
-            </Button>
-          ) : null}
+          {!isSheet && editButton}
           {slug && commodity.id ? (
             <Button
               asChild
@@ -1427,14 +1382,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             mock's `<TabsContent className="mt-4 space-y-0">`. Page
             mode keeps its parent `gap-6` flow. */}
         <div className={isSheet ? "mt-4" : ""}>
-          {isSheet ? (
-            // Sheet = slim quick-peek: just the Details fields plus a
-            // CTA into the full tabbed page. We deliberately skip the
-            // `CommodityHistoryTimeline` here (page-only) so the peek
-            // stays short. The "View full details" button navigates to
-            // the BARE detail href with NO `state.background` so the
-            // router mounts the full-page <CommodityDetailPage> (all 7
-            // tabs) instead of re-opening this sheet — see app/router.tsx.
+          {isSheet || tab === "details" ? (
             <>
               <DetailsTab
                 key={commodity.id}
@@ -1452,39 +1400,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
                 locations={locations.data ?? []}
                 linkedItems={detail.data?.linkedItems}
               />
-              {detailHref ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mt-4 w-full gap-1.5"
-                  data-testid="commodity-detail-view-full"
-                  onClick={() => navigate(detailHref)}
-                >
-                  <Maximize2 className="size-3.5" aria-hidden="true" />
-                  {t("commodities:detail.viewFullDetails")}
-                </Button>
-              ) : null}
-            </>
-          ) : tab === "details" ? (
-            <>
-              <DetailsTab
-                key={commodity.id}
-                commodity={commodity}
-                groupCurrency={groupCurrency}
-                purchaseCurrency={purchaseCurrency}
-                areaName={areaName(commodity.area_id)}
-                areaLabel={areaLabel(commodity.area_id)}
-                variant={variant}
-                quickEdit={migrationLock.locked || !canWrite ? null : quickEdit}
-                onQuickEdit={migrationLock.locked || !canWrite ? undefined : setQuickEdit}
-                onQuickSave={handleQuickSave}
-                saving={itemSaving}
-                areas={areas.data ?? []}
-                locations={locations.data ?? []}
-                linkedItems={detail.data?.linkedItems}
-              />
-              {commodity.id ? (
+              {!isSheet && commodity.id ? (
                 // One instance per item, as the tabs below; the key differs
                 // from the Details tab's beside it.
                 <CommodityRemindersSection
@@ -1494,7 +1410,9 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
                   canEdit={canWrite}
                 />
               ) : null}
-              {commodity.id ? <CommodityHistoryTimeline commodityId={commodity.id} /> : null}
+              {!isSheet && commodity.id ? (
+                <CommodityHistoryTimeline commodityId={commodity.id} />
+              ) : null}
             </>
           ) : tab === "warranty" ? (
             <WarrantyTab
@@ -1600,8 +1518,6 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
           )}
         </div>
       </PageFrame>
-
-      {allFieldsDialog}
 
       <MoveToGroupDialog
         open={moveOpen}
@@ -2403,6 +2319,9 @@ function LocationQuickEditor({
 }: QuickEditorProps & { areas: AreaOption[]; locations: LocationOption[] }) {
   const initial = commodity.area_id ?? ""
   const [areaId, setAreaId] = useState(initial)
+  useEffect(() => {
+    document.getElementById("quick-location")?.focus()
+  }, [])
   return (
     <div className="flex flex-col gap-3 pt-1 font-normal" data-testid="commodity-quick-location">
       <LocationAreaFields
@@ -2688,45 +2607,18 @@ export function CommodityDetailPage() {
 // mounted underneath so closing the sheet just dismisses the overlay
 // without a route transition.
 //
-// Closing the sheet (X / Esc / outside click) navigates to the
-// `state.background` URL — that drops the `:id` from the path and
-// returns the user to the list they came from. If we can't resolve a
-// background (e.g. the user reloaded with a stale state), we fall
-// back to going back in history; if even that fails, the route's
-// catch-all `<NotFoundPage>` would handle it after the page reloads.
+// The preview is pushed over the originating collection. Pop it when
+// dismissed so repeated opens do not stack duplicate list entries.
 export function CommodityDetailSheet() {
   const { t } = useTranslation()
   const { id = "" } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const location = useLocation()
-  const background = (
-    location.state as { background?: { pathname: string; search?: string; hash?: string } } | null
-  )?.background
-
-  function handleClose() {
-    if (background) {
-      navigate(`${background.pathname}${background.search ?? ""}${background.hash ?? ""}`, {
-        replace: true,
-      })
-    } else {
-      navigate(-1)
-    }
-  }
 
   return (
-    <Sheet open onOpenChange={(open) => !open && handleClose()}>
+    <Sheet open onOpenChange={(open) => !open && navigate(-1)}>
       <SheetContent
         side="right"
-        // Width + flex shape lifted verbatim from the design mock
-        // (`denisvmedia/inventario-design/src/components/ItemDetail.tsx`).
-        // `flex flex-col gap-0` overrides the SheetContent default
-        // `gap-4` so children layout flush against the header — each
-        // section owns its own padding (header `pt-6 pb-4`, action
-        // row `pb-4`, status card `mb-4`, tab body `mt-4`). `p-0`
-        // lets the inner wrapper supply `px-5 pb-5`. Below `sm` the
-        // Sheet primitive falls back to `w-3/4` so the panel takes
-        // the whole viewport on narrow screens.
-        className="w-full sm:max-w-lg flex flex-col gap-0 overflow-y-auto p-0"
+        className="w-full sm:max-w-lg flex flex-col gap-0 overflow-hidden p-0 [&>button]:right-2 [&>button]:top-2 [&>button]:grid [&>button]:size-8 [&>button]:place-items-center"
         data-testid="commodity-detail-sheet"
       >
         {/* Radix Dialog (which Sheet wraps) emits a console warning

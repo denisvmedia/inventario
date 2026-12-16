@@ -512,7 +512,7 @@ describe("<CommodityDetailPage />", () => {
     expect(await screen.findByTestId("commodity-detail-warranty")).toBeInTheDocument()
   })
 
-  it("opens the edit form in place when the Edit button is clicked (#2795)", async () => {
+  it("opens the full-page editor when Edit is clicked", async () => {
     const user = userEvent.setup()
     serveItems([itemRow(ID, "MacBook Pro 16")])
     renderItemRoutes(`/g/${SLUG}/commodities/${ID}`)
@@ -533,7 +533,7 @@ describe("<CommodityDetailPage />", () => {
     )
   })
 
-  it("saves the in-place form and returns to the read view (#2795)", async () => {
+  it("saves the full-page form and returns to the read view", async () => {
     const user = userEvent.setup()
     const puts = serveItems([itemRow(ID, "MacBook Pro 16")])
     renderItemRoutes(`/g/${SLUG}/commodities/${ID}/edit`)
@@ -777,25 +777,19 @@ describe("<CommodityDetailPage />", () => {
     expect(screen.queryByTestId("commodity-edit-save-next")).toBeNull()
   })
 
-  it("walks the list the item was opened from (#2795)", async () => {
-    serveItems([itemRow("c0", "Mac mini"), itemRow(ID, "MacBook Pro 16"), itemRow("c2", "iMac")])
+  it("retains the source URL without fetching the list or offering a generic pager", async () => {
+    serveItems([itemRow(ID, "MacBook Pro 16")])
+    const list = vi.fn(() => HttpResponse.json({ data: [] }))
+    server.use(http.get(apiUrl(`/g/${SLUG}/commodities`), list))
     renderItemRoutes(`/g/${SLUG}/commodities/${ID}?${FROM}`)
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("2 of 3")
-    )
-    expect(screen.getByTestId("commodity-detail-previous")).toHaveAttribute(
-      "href",
-      `/g/${SLUG}/commodities/c0?${FROM}`
-    )
-    expect(screen.getByTestId("commodity-detail-next")).toHaveAttribute(
-      "href",
-      `/g/${SLUG}/commodities/c2?${FROM}`
-    )
+    expect(await screen.findByTestId("commodity-detail-name")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodity-detail-pager")).toBeNull()
+    expect(list).not.toHaveBeenCalled()
     // Back returns to the list as the user left it.
     expect(screen.getByTestId("commodity-detail-back")).toHaveAttribute("href", LIST)
   })
 
-  it("saves and moves to the next item's edit form (#2795)", async () => {
+  it("saves only this item and preserves the return URL on a direct edit link", async () => {
     const user = userEvent.setup()
     const puts = serveItems([
       itemRow("c0", "Mac mini"),
@@ -803,25 +797,21 @@ describe("<CommodityDetailPage />", () => {
       itemRow("c2", "iMac"),
     ])
     renderItemRoutes(`/g/${SLUG}/commodities/${ID}/edit?${FROM}`)
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-edit-position")).toHaveTextContent("2 of 3")
-    )
+    expect(await screen.findByTestId("commodity-edit-form")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodity-edit-pager")).toBeNull()
+    expect(screen.queryByTestId("commodity-edit-save-next")).toBeNull()
     const serial = screen.getByLabelText(/serial number/i)
     await user.clear(serial)
     await user.type(serial, "XYZ-9")
-    await user.click(screen.getByTestId("commodity-edit-save-next"))
+    await user.click(screen.getByTestId("commodity-edit-save"))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0]).toMatchObject({ id: ID, attributes: { serial_number: "XYZ-9" } })
     await waitFor(() =>
       expect(screen.getByTestId("location-probe")).toHaveTextContent(
-        `/g/${SLUG}/commodities/c2/edit?${FROM}`
+        `/g/${SLUG}/commodities/${ID}?${FROM}`
       )
     )
-    expect(await screen.findByDisplayValue("iMac")).toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-edit-position")).toHaveTextContent("3 of 3")
-    )
-    expect(screen.getByTestId("commodity-edit-save-next")).toBeDisabled()
+    expect(await screen.findByTestId("commodity-detail-name")).toHaveTextContent("MacBook")
   })
 
   it("adds a tag from the Details tab without opening the edit form (#2795)", async () => {
@@ -864,39 +854,6 @@ describe("<CommodityDetailPage />", () => {
     await user.click(screen.getByTestId("commodity-quick-location-save"))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].attributes).not.toHaveProperty("area_id")
-  })
-
-  it("closes a quick edit when Next opens an item that is already loaded (#2795)", async () => {
-    const user = userEvent.setup()
-    const puts = serveItems([
-      itemRow("c0", "Mac mini"),
-      itemRow(ID, "MacBook Pro 16"),
-      itemRow("c2", "iMac"),
-    ])
-    renderItemRoutes(`/g/${SLUG}/commodities/${ID}?${FROM}`)
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("2 of 3")
-    )
-    // Visit the next item once, so it is in the cache when Next opens it again.
-    await user.click(screen.getByTestId("commodity-detail-next"))
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("3 of 3")
-    )
-    await user.click(screen.getByTestId("commodity-detail-previous"))
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("2 of 3")
-    )
-
-    await user.click(await screen.findByTestId("commodity-quick-edit-notes"))
-    await user.type(screen.getByTestId("commodity-quick-notes-input"), "For the laptop")
-    await user.click(screen.getByTestId("commodity-detail-next"))
-
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("3 of 3")
-    )
-    expect(screen.queryByTestId("commodity-quick-notes")).toBeNull()
-    expect(screen.getByTestId("commodity-quick-edit-notes")).toBeInTheDocument()
-    expect(puts).toHaveLength(0)
   })
 
   it("keeps a notes editor opened while a tags save finishes (#2795)", async () => {
@@ -1307,11 +1264,13 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
       return <div data-testid="list-backdrop">{`${location.pathname}${location.search}`}</div>
     }
     return renderWithProviders({
+      withAuth: true,
       // Pass the full Location-shape so `state.background` carries
       // through and `?tab=...` arrives in `location.search` (the
       // detail page's `useSearchParams` reads it from there, not
       // from the pathname).
       initialEntries: [
+        { pathname: `/g/${SLUG}/commodities` },
         {
           pathname,
           search,
@@ -1326,7 +1285,9 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
             element={
               <GroupProvider>
                 <ConfirmProvider>
-                  <CommodityDetailSheet />
+                  <WhenRoleKnown>
+                    <CommodityDetailSheet />
+                  </WhenRoleKnown>
                 </ConfirmProvider>
               </GroupProvider>
             }
@@ -1427,21 +1388,40 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     expect(screen.queryByTestId("sheet-commodity-detail")).toBeNull()
   })
 
-  it("walks the list inside the sheet and keeps the list behind it in step (#2795)", async () => {
-    const user = userEvent.setup()
-    serveItems([itemRow("c0", "Mac mini"), itemRow(ID, "MacBook Pro 16"), itemRow("c2", "iMac")])
+  it("offers viewers full details without edit or placement actions", async () => {
+    server.use(...memberHandlers.asRole("g1", "viewer"))
+    const item = itemRow(ID, "Unplaced")
+    delete item.attributes.area_id
+    serveItems([item])
+    renderSheet()
+    expect(await screen.findByTestId("commodity-detail-view-full")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodity-detail-edit")).toBeNull()
+    expect(screen.queryByTestId("assign-location-banner")).toBeNull()
+    expect(screen.queryByTestId("commodity-quick-edit-notes")).toBeNull()
+  })
+
+  it.each(["sheet", "page", "edit"])("honors the migration lock in %s", async (entry) => {
+    const item = itemRow(ID, "Unplaced")
+    delete item.attributes.area_id
+    serveItems([item])
+    server.use(...groupHandlers.list([{ ...groupFixture[0], currency_migration_id: "mig-1" }]))
+    if (entry === "sheet") renderSheet()
+    else renderItemRoutes(`/g/${SLUG}/commodities/${ID}${entry === "edit" ? "/edit" : ""}`)
+    expect(await screen.findByTestId("commodity-detail-edit")).toBeDisabled()
+    expect(screen.queryByTestId("assign-location-banner")).toBeNull()
+    expect(screen.queryByTestId("commodity-edit-form")).toBeNull()
+  })
+
+  it("keeps identity and navigation outside the scrolling property area", async () => {
+    serveItems([itemRow(ID, "MacBook Pro 16")])
     renderSheet({ search: `?${FROM}` })
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("2 of 3")
-    )
-    await user.click(screen.getByTestId("commodity-detail-next"))
-    expect(await screen.findByRole("heading", { name: /^imac$/i, level: 1 })).toBeInTheDocument()
-    expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("3 of 3")
-    // Closing goes back to the list the item came from, filters included.
-    await user.keyboard("{Escape}")
-    await waitFor(() =>
-      expect(screen.getByTestId("list-backdrop")).toHaveTextContent(`/g/${SLUG}/commodities?q=mac`)
-    )
+    const header = await screen.findByTestId("commodity-preview-header")
+    for (const id of ["name", "thumb", "status-pill", "view-full", "edit"]) {
+      expect(header).toContainElement(screen.getByTestId("commodity-detail-" + id))
+    }
+    expect(screen.getByTestId("commodity-preview-properties")).not.toContainElement(header)
+    expect(screen.queryByTestId("commodity-detail-pager")).toBeNull()
+    expect(screen.queryByTestId("commodity-edit-form")).toBeNull()
   })
 
   it("navigates back to the backdrop URL when the user closes the sheet (Escape)", async () => {
@@ -1716,13 +1696,11 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     // Nothing else to start while the review saves.
     expect(screen.getByTestId("commodity-review-skip")).toBeDisabled()
     expect(screen.getByTestId("commodity-detail-edit")).toBeDisabled()
-    await user.click(screen.getByTestId("commodity-detail-previous"))
-    await waitFor(() =>
-      expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1?`)
-    )
+    await user.click(screen.getByTestId("commodity-detail-back"))
+    await waitFor(() => expect(screen.getByTestId("location-probe")).toHaveTextContent(REVIEW))
     put.release()
     await waitFor(() => expect(toastSpies.success).toHaveBeenCalled())
-    expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1?`)
+    expect(screen.getByTestId("location-probe")).toHaveTextContent(REVIEW)
   })
 
   it("stays on the item when a quick edit was opened while the next item was looked up", async () => {
@@ -1886,9 +1864,7 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     serveReview([itemRow("c1", "Bike"), draftRow("c2", "Lamp")], "viewer")
     renderReview(`/g/${SLUG}/commodities/c2?${FROM_INBOX}`)
     expect(await screen.findByRole("heading", { name: /^lamp$/i, level: 1 })).toBeInTheDocument()
-    await waitFor(() =>
-      expect(screen.getByTestId("commodity-detail-position")).toHaveTextContent("1 of 1")
-    )
+    expect(screen.queryByTestId("commodity-detail-pager")).toBeNull()
     expect(screen.queryByTestId("commodity-review-bar")).toBeNull()
   })
 })

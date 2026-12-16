@@ -311,7 +311,6 @@
     "hiddenFieldError": "A field this form does not show needs fixing. Open all fields to correct it.",
     "reload": "Reload",
     "save": "Save changes",
-    "saveAndNext": "Save and next",
     "sections": {
       "identity": "Identity",
       "location": "Location",
@@ -419,7 +418,7 @@
     "addRetryHint": "Nothing is added until every file is uploaded. The uploaded files stay under Saved with this draft, where you can remove them, and Retry goes on from where it stopped.",
     "assignLocationBanner": {
       "cta": "Place in location",
-      "dismiss": "Dismiss",
+      "dismiss": "Dismiss location suggestion",
       "title": "Place this item in a location?"
     },
     "back": "Back",
@@ -795,12 +794,6 @@
     "viewCompact": "Compact cards",
     "viewGrid": "Photo cards",
     "viewList": "List"
-  },
-  "listNav": {
-    "label": "Items in this list",
-    "next": "Next item",
-    "notInList": "This item is not in the list's current results.",
-    "previous": "Previous item"
   },
   "moveToGroup": {
     "action": "Move to another group",

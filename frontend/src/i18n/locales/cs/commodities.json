@@ -397,7 +397,7 @@
     "addRetryHint": "Nic se nepřidá, dokud se nenahrají všechny soubory. Nahrané soubory zůstávají v seznamu Uloženo s konceptem, kde je můžete odebrat, a Zkusit znovu pokračuje tam, kde se skončilo.",
     "assignLocationBanner": {
       "cta": "Umístit do umístění",
-      "dismiss": "Zavřít",
+      "dismiss": "Skrýt návrh umístění",
       "title": "Umístit tuto položku do umístění?"
     },
     "back": "Zpět",
@@ -956,7 +956,6 @@
     "hiddenFieldError": "Je třeba opravit pole, které tento formulář nezobrazuje. Otevřete všechna pole a opravte ho.",
     "reload": "Načíst znovu",
     "save": "Uložit změny",
-    "saveAndNext": "Uložit a další",
     "sections": {
       "identity": "Identita",
       "location": "Umístění",
@@ -967,12 +966,6 @@
     "stopEditing": "Ukončit úpravy",
     "warrantyExpiry": "Konec záruky",
     "warrantyExpiryHint": "Nechte prázdné, pokud záruka není"
-  },
-  "listNav": {
-    "label": "Položky v tomto seznamu",
-    "next": "Další položka",
-    "notInList": "Tato položka není mezi aktuálními výsledky seznamu.",
-    "previous": "Předchozí položka"
   },
   "quickEdit": {
     "edit": "Upravit: {{field}}",

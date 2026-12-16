@@ -8,8 +8,7 @@ interface AssignLocationBannerProps {
   // Whether the prompt applies: the commodity has no area AND the group
   // has at least one location to file it under. False hides the banner.
   show: boolean
-  // Opens the assignment surface — the edit dialog, where the
-  // location/area picker lives (#1987).
+  // Opens the inline location and area picker.
   onAssign: () => void
 }
 
@@ -27,30 +26,32 @@ export function AssignLocationBanner({ show, onAssign }: AssignLocationBannerPro
 
   return (
     <div
-      className="flex items-center gap-3 rounded-xl border border-border bg-primary/5 px-4 py-2.5"
+      className="flex items-center gap-2 rounded-xl border border-border bg-primary/5 px-3 py-2.5"
       role="status"
       data-testid="assign-location-banner"
     >
       <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/15">
         <MapPin className="size-3.5 text-primary" />
       </div>
-      <p className="flex-1 text-sm text-foreground">
-        {t("commodities:form.assignLocationBanner.title")}
-      </p>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-7 shrink-0 gap-1.5 text-xs"
-        onClick={onAssign}
-        data-testid="assign-location-banner-cta"
-      >
-        {t("commodities:form.assignLocationBanner.cta")}
-        <ArrowRight className="size-3" />
-      </Button>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <p className="flex-auto text-sm text-foreground [overflow-wrap:anywhere]">
+          {t("commodities:form.assignLocationBanner.title")}
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-auto min-h-8 max-w-full gap-1.5 text-left text-xs whitespace-normal"
+          onClick={onAssign}
+          data-testid="assign-location-banner-cta"
+        >
+          {t("commodities:form.assignLocationBanner.cta")}
+          <ArrowRight className="size-3" />
+        </Button>
+      </div>
       <button
         type="button"
         onClick={() => setDismissed(true)}
-        className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+        className="flex size-8 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground transition-colors hover:text-foreground"
         aria-label={t("commodities:form.assignLocationBanner.dismiss")}
       >
         <X className="size-4" />

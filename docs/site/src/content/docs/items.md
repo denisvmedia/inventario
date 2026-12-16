@@ -354,10 +354,9 @@ shows each file's state, as for **Add item**.
 - A file that was uploaded but could not be attached to the item goes to the
   [Trash](../trash/) when you close the dialog without retrying, or remove the
   file from the list.
-- If you leave the dialog while a file is still being sent, for example with
-  the browser's Back button, that file is not attached to the item: once its
-  upload finishes it goes to the [Trash](../trash/). Files attached before you
-  left stay on the item, and your changes are not saved.
+- While files are uploading and the edit is being saved, **Back** within
+  Inventario keeps the editor open. If a save fails, **Discard** leaves any
+  files that were already attached on the item.
 
 ## Quantity and bundles
 
@@ -523,8 +522,16 @@ the dialog uploaded for an item it did not create to the [Trash](../trash/).
 
 ## The item detail page
 
-Opening an item shows its detail page, with the cover photo, key facts, and a
-row of tabs.
+In **Quick view**, the name, status, cover, **View full details**, and **Edit**
+stay at the top as you scroll. If the item has no area, choose **Place in
+location** to assign one. The × inside the suggestion hides it for this visit.
+The × at the top closes Quick view and returns to the list.
+
+![Quick view with View full details and Edit above the location suggestion](../../assets/screenshots/item-quick-view.png)
+
+Choose **View full details** for the full page and all its tabs. Browser
+**Back** then returns to the collection in one step. **Forward** opens the
+full page again. A link opened in a new tab goes straight to the full page.
 
 When the item has a photo, its [cover photo](#the-cover-photo) sits beside the
 name and key facts (above them on a phone). When the item has more than one
@@ -556,7 +563,7 @@ its type icon instead.
 
 The header also has:
 
-- **Edit** — turns the details into an edit form (see
+- **Edit** opens the full-page editor (see
   [Edit an item](#edit-an-item)).
 - **Insurance Report** and **Print** — printable views (see [Reports](../reports/)
   and [Print an item](#print-an-item)).
@@ -606,9 +613,10 @@ or save it as a PDF; the buttons don't appear on paper.
 
 ## Edit an item
 
-Click **Edit** on the item page, or in the side panel that opens from the
-**All Items** page. The details give way to an edit form in the same place,
-grouped into sections:
+Choose **Edit** in Quick view or on the item page. Both open the same
+full-page form. You can also bookmark the item address followed by `/edit`.
+
+The form groups related fields together.
 
 - **Identity** — name, brand, model, short name, quantity, type, and serial
   number. The brand suggests the brands already used in your group, as in the
@@ -629,22 +637,24 @@ grouped into sections:
 - **Custom fields** — when the group has [custom fields](../custom-fields/),
   the ones the item has a value for, and **Add field** for the others.
 
-**Save changes** and **Cancel** stay at the bottom of the view while you
-scroll. The arrow at the top also leaves the form. If you have unsaved changes,
-Inventario asks whether to **Save** them, **Discard** them, or **Keep editing**.
-Reloading or closing the tab asks your browser to confirm.
+![Purchase fields in light and dark themes with an original USD price and the current value in Czech korunas](../../assets/screenshots/item-edit-fields.png)
 
-:::caution
-The browser's own **Back** button does not ask first. Unsaved changes are lost
-if you use it.
-:::
+**Save changes** and **Cancel** stay at the bottom as you scroll. From Quick
+view they return to the collection. From the full item page they return to
+the tab you were on. If you opened the editor directly, they show that
+item's full page.
+
+When you leave with unsaved edits, including with the back arrow or the
+browser's **Back** button within Inventario, choose **Save**, **Discard**,
+or **Keep editing**. Reloading or closing the tab asks your browser to
+confirm.
 
 Links, extra serial numbers, part numbers, status, and the draft switch are not
 on this form. **All fields** opens the step-by-step dialog with everything you
 have typed so far. The dialog shows the status but does not change it.
-
-The edit form has its own address (the item's address followed by `/edit`), so
-reloading the page keeps you in it.
+If you close the dialog after making changes, **Discard** keeps the edits
+you made on the main form before opening **All fields**. Saving in the
+dialog saves both sets of edits and closes the editor.
 
 If the item changes after you open the edit form, for example because a bulk
 action added a tag to it or someone saved it on another device, **Save
@@ -667,27 +677,14 @@ stays as it is.
 **Place in location** on the placement banner opens the same location quick
 edit.
 
-### Go through a list one item at a time
+### Return to your collection
 
-When you open an item from the **All Items** page, it keeps the list you came
-from, with its search, filters, sort, and page:
+**Back to items** takes you to the collection you opened the item from,
+including its area or saved view, search, filters, sort order, layout and
+page. If the item still matches, you can continue from its card or row.
 
-- The item page, the side panel, and the edit form show the item's place in
-  that list (for example, "4 of 17") and arrows to the previous and next item.
-- Moving to the previous or next item keeps the tab you are on, and on the
-  **Files** tab the filter you picked, so you can check the photos of each item
-  in turn.
-- **Back to items** returns to that list, on the page you reached.
-- On the edit form, **Save and next** saves the item and opens the next item's
-  edit form. It moves on to the list's next page when needed.
-
-If an edit takes an item out of the list, for example because you renamed it so
-it no longer matches the search, the page says so. **Save and next** still opens
-the item that came after it.
-
-An item opened from the [Inbox](../inbox/#review-the-items-one-by-one) walks
-the inbox's items to review the same way, and **Back to inbox** returns to the
-inbox.
+To work through draft items without picking each one from the list, use
+[Review one by one in the Inbox](../inbox/#review-the-items-one-by-one).
 
 ## Move an item to another group
 

@@ -15,6 +15,7 @@ import { UngroupedRedirect } from "@/components/routing/UngroupedRedirect"
 import { PlansRoute } from "@/components/routing/PlansRoute"
 import { AdminShell } from "@/app/AdminShell"
 import { Shell } from "@/app/Shell"
+import { useItemReturn } from "@/hooks/useItemReturn"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 
 // Real pages are code-split — each one becomes its own chunk so adding a
@@ -297,7 +298,12 @@ export function AppRoutes() {
   // is undefined and the page tree resolves against the current
   // location as today, falling through to the full-page detail.
   const location = useLocation()
-  const background = (location.state as { background?: Location } | null)?.background
+  useItemReturn(location)
+  // Older history entries can still carry a background on an edit URL.
+  // Never resolve the main tree against it for a full-page editor.
+  const background = /\/commodities\/[^/]+\/edit\/?$/.test(location.pathname)
+    ? undefined
+    : (location.state as { background?: Location } | null)?.background
   return (
     <Suspense fallback={null}>
       <Routes location={background ?? location}>
@@ -611,7 +617,6 @@ export function AppRoutes() {
               }
             >
               <Route path="/g/:groupSlug/commodities/:id" element={<CommodityDetailSheet />} />
-              <Route path="/g/:groupSlug/commodities/:id/edit" element={<CommodityDetailSheet />} />
               <Route path="/g/:groupSlug/commodities/new" element={<CommodityCreateModalRoute />} />
             </Route>
           </Route>

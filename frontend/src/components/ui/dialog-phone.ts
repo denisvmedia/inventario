@@ -104,6 +104,17 @@ function dialogStack(state: unknown): string[] {
     : []
 }
 
+/**
+ * A saved editor can step back past the page and its open dialogs at once.
+ * Retire their markers first so their deferred cleanup cannot race the
+ * traversal and take a second step back.
+ */
+export function takePageBackSteps(): number {
+  const entries = dialogStack(window.history.state)
+  for (const id of entries) liveDialogs.delete(id)
+  return 1 + entries.length
+}
+
 function withStack(state: unknown, stack: string[]): Record<string, unknown> {
   const next = asRecord(state)
   if (stack.length > 0) next[DIALOG_STACK_KEY] = stack

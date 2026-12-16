@@ -79,6 +79,7 @@ import { draftKeys } from "@/features/drafts/keys"
 import { storageKeys } from "@/features/storage/keys"
 import { trashKeys } from "@/features/trash/keys"
 import { useTagAutocomplete, useTagLabel } from "@/features/tags/hooks"
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { useAppToast } from "@/hooks/useAppToast"
 import { CurrencyCombobox } from "@/components/CurrencyCombobox"
 import { currencyMeta, priceInputPaddingClass } from "@/lib/currency-meta"
@@ -188,6 +189,8 @@ interface CommodityFormDialogProps {
   // "create" hides the status field (defaults to in_use), "edit"
   // surfaces it so the user can roll over a commodity to sold/lost/etc.
   mode: "create" | "edit"
+  /** Shared with the page editor. A successful save exits both forms. */
+  editLeaving?: React.RefObject<boolean>
   // Edit mode prefills from this object — `id` is preserved by the
   // caller, the dialog only consumes the attributes.
   initialValues?: Commodity
@@ -423,6 +426,7 @@ export function CommodityFormDialog({
   areas,
   locations,
   defaultCurrency,
+  editLeaving,
   onSubmit,
   isPending,
   draftKey,
@@ -978,6 +982,10 @@ export function CommodityFormDialog({
   // close), Discard (clear draft, close), Keep editing (do nothing).
   function requestClose() {
     if (draftSave.kind === "saving" || addingRef.current || discarding) return
+    if (mode === "edit") {
+      editGuard.guard(() => onOpenChange(false))
+      return
+    }
     const carriesFiles = serverMode && pendingFiles.length > 0
     if (mode === "create" && persistDrafts && (isDirty || draftRehydrated || carriesFiles)) {
       setCloseConfirmOpen(true)
@@ -1835,6 +1843,26 @@ export function CommodityFormDialog({
   // A save, Add item or Discard runs: the form and its files stay as they
   // are until it ends.
   const busy = draftSaving || submitting || discarding
+  // While All fields is open it owns Back and the unsaved-changes
+  // prompt. Keep the parent editor's draft untouched on Discard.
+  const editing = open && mode === "edit"
+  const editGuard = useUnsavedChangesGuard({
+    dirty: editing && (isDirty || pendingFiles.length > 0),
+    history:
+      editing && editLeaving
+        ? {
+            leaving: editLeaving,
+            pending: busy,
+            closeDialog: () => onOpenChange(false),
+          }
+        : undefined,
+    onSave: async () => {
+      await handleSubmit(submit, onInvalid)()
+      // The parent navigates on success. Never run a second navigation
+      // or dismiss the dialog after validation or server errors.
+      return false
+    },
+  })
   // How far the save that runs is with the staged files (#1626), for the
   // busy button and screen readers. An edit save uploads them first (#2916).
   const uploadTotal = draftSaving || (adding && mode === "edit") ? pendingFiles.length : 0
@@ -2338,6 +2366,7 @@ export function CommodityFormDialog({
         )}
       </DialogContent>
 
+      {editing && editGuard.dialog}
       {/* Save-as-draft confirmation. Three outcomes: Save as draft
           (preserve localStorage + close), Discard (clear + close),
           Keep editing (Escape / Cancel button → keep wizard open).
@@ -2794,7 +2823,7 @@ function PurchaseStep(props: any) {
                 step="0.01"
                 min={0}
                 placeholder="0"
-                className={cn("bg-background", groupPadClass)}
+                className={groupPadClass}
                 {...register("converted_original_price")}
                 aria-invalid={!!errors.converted_original_price}
               />
@@ -2831,7 +2860,7 @@ function PurchaseStep(props: any) {
                 step="0.01"
                 min={0}
                 placeholder="0"
-                className={cn("bg-background", groupPadClass)}
+                className={groupPadClass}
                 {...register("current_price")}
                 aria-invalid={!!errors.current_price}
               />
@@ -3698,7 +3727,7 @@ function ChipInput({ label, helper, placeholder, values, onChange, testId }: Chi
   return (
     <div className="flex flex-col gap-1.5" data-testid={testId}>
       <Label>{label}</Label>
-      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-input px-2 py-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-field-border bg-field px-2 py-1.5 focus-within:ring-[3px] focus-within:ring-ring">
         {values.map((v) => (
           <Badge
             key={v}
