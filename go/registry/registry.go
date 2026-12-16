@@ -762,7 +762,7 @@ type StalledJobs struct {
 // Trash: a file moved to Trash keeps its row, links and blob with deleted_at
 // set (models.FileEntity.IsTrashed). The ordinary reads return live files
 // only — Get, List, Count, ListByType, ListByLinkedEntity,
-// ListByLinkedEntityAndMeta, ListByChecksum, Search, ListPaginated and
+// ListByLinkedEntityAndMeta, ListByChecksum, Search, ListForAttachment, ListPaginated and
 // CountByCategory. The reads that guard bytes or sweep whole groups see
 // trashed files too, because a trashed file still owns its blob:
 // ListByGroup, ListByTenant, ListPendingChecksum, ListPendingSizeBackfill,
@@ -974,6 +974,11 @@ type FileRegistry interface {
 	//   - linkedEntityType / linkedEntityID narrow to files linked to a
 	//     specific commodity/location/export (both required together).
 	ListPaginated(ctx context.Context, offset, limit int, fileType *models.FileType, fileCategory *models.FileCategory, linkedEntityType, linkedEntityID *string) ([]*models.FileEntity, int, error)
+
+	// ListForAttachment pages the current group's live, non-export files.
+	// Rank the complete set by match strength, then unattached first, then
+	// newest first (id descending for ties). Only ordinary links count.
+	ListForAttachment(ctx context.Context, query AttachmentQuery, offset, limit int) ([]*models.FileEntity, int, error)
 
 	// CountByCategory returns the per-category file count and total byte
 	// size, scoped to the current group via RLS and constrained by the

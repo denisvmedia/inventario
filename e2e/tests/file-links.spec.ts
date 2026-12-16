@@ -109,7 +109,10 @@ test.describe("One file, several items (#2806)", () => {
       fs.readFileSync(path.join("fixtures", "files", "invoice.pdf")),
       Buffer.from(`\n% e2e ${run}\n`),
     ]);
-    const receiptTitle = `shared-receipt-${run}`;
+    // The upload starts with the filename stem as its title. Change the
+    // display title so searching it cannot mask a filename match.
+    const receiptTitle = `Kuchyň receipt.v2 ${run}`;
+    const editedTitle = `shared-receipt-${run}`;
 
     const openFilesTab = async (p: Page, id: string) => {
       await p.goto(
@@ -128,6 +131,7 @@ test.describe("One file, several items (#2806)", () => {
       });
       await p.getByTestId("files-upload-next").click();
       await expect(p.getByTestId("files-upload-metadata-list")).toBeVisible();
+      await p.getByTestId(/^files-upload-meta-title-/).fill(editedTitle);
       await p.getByTestId("files-upload-start").click();
       await expect(p.getByTestId("files-upload-close")).toBeEnabled({
         timeout: 30_000,
@@ -168,7 +172,7 @@ test.describe("One file, several items (#2806)", () => {
     await uploadReceipt(page);
     const notice = page.getByTestId("files-upload-duplicate");
     await expect(notice).toBeVisible();
-    await expect(notice).toContainText(receiptTitle);
+    await expect(notice).toContainText(editedTitle);
     await recorder.takeScreenshot("file-links-duplicate-offer");
     await page.getByTestId("files-upload-duplicate-use-existing").click();
     await expect(page.getByTestId("files-upload-duplicate-done")).toBeVisible();
@@ -180,7 +184,15 @@ test.describe("One file, several items (#2806)", () => {
     await page.getByTestId("commodity-files-attach-existing").click();
     const dialog = page.getByTestId("attach-existing-dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByTestId("attach-existing-search").fill(receiptTitle);
+    await dialog
+      .getByTestId("attach-existing-search")
+      .fill(`KUCHYN receipt.v2 ${run}.PDF`);
+    await expect(
+      dialog.getByTestId(`attach-existing-row-${receiptId}`),
+    ).toContainText(`${receiptTitle}.pdf`);
+    await expect(
+      dialog.getByTestId(`attach-existing-row-${receiptId}`),
+    ).toContainText(editedTitle);
     await dialog.getByTestId(`attach-existing-attach-${receiptId}`).click();
     await expect(
       dialog.getByTestId(`attach-existing-row-${receiptId}`),

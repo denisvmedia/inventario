@@ -47,10 +47,29 @@ Upload it once, then attach it wherever it belongs:
   upload zone.
 - On a location's or area's **Files** panel, click **Attach existing**.
 
-A dialog lists the files in your group. Search by title, description, or
-filename, and click **Attach** next to the file you want. Files already attached
-here show **Attached** instead. The dialog stays open, so you can attach several
-files in a row; click **Done** when you are finished.
+The dialog lists your group's files in pages of 20. Files without links to
+items, locations, or areas come first, newest first within each group. Use the
+page numbers or the arrows to browse. The range above the list tells you how
+far you've come and when you've reached the end. If a page fails to load,
+click **Try again**.
+
+Search by filename with or without the extension, even after changing the
+title. For example, “Kitchen receipt 2026.pdf” still finds the file you titled
+“Dishwasher”. The filename appears beneath the title. Search ignores case and
+accents and recognizes equivalent extensions such as `.jpg` and `.jpeg`.
+It uses the filename on record. If you also changed that name, or an older
+upload lost its original name, Inventario can't recover it from storage.
+
+Each search starts on the first page. Exact filename or title matches come
+first, followed by names that start with your text, then names containing it.
+Next come descriptions, tags, categories, file types, and the names of linked
+items, locations, and areas. A single typo in a name of at least five
+characters can still bring it up at the end. Among equally strong matches,
+files without inventory links come first.
+
+Click **Attach** next to the file you want. Files already attached here show
+**Attached** instead. The dialog stays open so you can attach several files
+in a row. Click **Done** when you are finished.
 
 Attaching does not copy anything. It stays one file wherever it is attached:
 edit its title or tags once and every place shows the change, and it counts

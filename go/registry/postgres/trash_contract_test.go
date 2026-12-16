@@ -12,6 +12,10 @@ func TestTrashContract_Postgres(t *testing.T) {
 	registrytest.RunTrashContract(t, newPostgresTrashEnv)
 }
 
+func TestFilePickerContract_Postgres(t *testing.T) {
+	registrytest.RunFilePickerContract(t, newPostgresTrashEnv)
+}
+
 func TestCoverPhotoContract_Postgres(t *testing.T) {
 	registrytest.RunCoverPhotoContract(t, newPostgresTrashEnv)
 }

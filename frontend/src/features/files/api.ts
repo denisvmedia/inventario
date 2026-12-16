@@ -73,6 +73,8 @@ interface CategoryCountsEnvelope {
 // pairs with 400 — both must be supplied together. Used by the
 // EntityFilesPanel on commodity / location detail pages.
 export interface ListFilesOptions {
+  /** Search and rank the complete attachment picker separately from Files. */
+  picker?: boolean
   page?: number
   perPage?: number
   category?: FileCategory
@@ -96,6 +98,7 @@ export async function listFiles(
   options: ListFilesOptions = {}
 ): Promise<{ files: ListedFile[]; total: number }> {
   const params = new URLSearchParams()
+  if (options.picker) params.set("picker", "true")
   if (options.page !== undefined) params.set("page", String(options.page))
   if (options.perPage !== undefined) params.set("limit", String(options.perPage))
   if (options.category) params.set("category", options.category)

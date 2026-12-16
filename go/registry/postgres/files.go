@@ -536,7 +536,7 @@ func fileWhere(tables store.TableNames, query string, fileType *models.FileType,
 	return andWhere(cond, exprs...)
 }
 
-// orderFilesNewestFirst is the one order of every file list: newest first,
+// orderFilesNewestFirst is the order of the file library: newest first,
 // then by id. Rows created in the same instant (a bulk upload, a restore)
 // share created_at; without the id tiebreaker postgres may return them in a
 // different order on each query, and a file can repeat on two pages or be

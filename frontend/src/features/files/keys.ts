@@ -8,6 +8,7 @@ import type { ListFilesOptions } from "./api"
 function listKeySuffix(opts: ListFilesOptions | undefined): string {
   if (!opts) return ""
   const params = new URLSearchParams()
+  if (opts.picker) params.set("picker", "true")
   if (opts.page !== undefined) params.set("page", String(opts.page))
   if (opts.perPage !== undefined) params.set("limit", String(opts.perPage))
   if (opts.category) params.set("category", opts.category)

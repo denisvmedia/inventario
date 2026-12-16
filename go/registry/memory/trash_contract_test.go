@@ -15,6 +15,10 @@ func TestTrashContract_Memory(t *testing.T) {
 	registrytest.RunTrashContract(t, newMemoryTrashEnv)
 }
 
+func TestFilePickerContract_Memory(t *testing.T) {
+	registrytest.RunFilePickerContract(t, newMemoryTrashEnv)
+}
+
 func TestCoverPhotoContract_Memory(t *testing.T) {
 	registrytest.RunCoverPhotoContract(t, newMemoryTrashEnv)
 }

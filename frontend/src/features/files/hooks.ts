@@ -45,7 +45,8 @@ export function useFiles(opts: ListFilesOptions = {}, query: QueryOptions = {}) 
     queryKey: fileKeys.list(slug, opts),
     queryFn: ({ signal }) => listFiles({ ...opts, signal }),
     enabled,
-    placeholderData: (prev) => prev,
+    // Never leave an Attach action for a previous search or page enabled.
+    placeholderData: opts.picker ? undefined : (prev) => prev,
   })
 }
 

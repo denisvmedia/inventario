@@ -9089,6 +9089,8 @@ export type paths = {
                     category?: "images" | "documents" | "other";
                     /** @description Search in title, description, and file paths */
                     search?: string;
+                    /** @description Attach existing: search filenames, titles, descriptions, tags, types, categories and linked inventory names. Rank by relevance, unattached first within ties. Accepts only search, page and limit. */
+                    picker?: boolean;
                     /** @description Filter by tags (comma-separated) */
                     tags?: string;
                     /** @description Filter by a single tag (alias for ?tags=, repeatable; backs the Files page tag chips) */

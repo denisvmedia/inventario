@@ -44,6 +44,21 @@ func newLinkTestFile(name string, size int64, links ...models.FileLink) models.F
 	}
 }
 
+func TestFilePicker_MemoryGroupScope(t *testing.T) {
+	c := qt.New(t)
+	fs := memory.NewFactorySet()
+	ctx := fileLinkTestContext(c, "one")
+	_, err := fs.FileRegistryFactory.MustCreateUserRegistry(ctx).Create(ctx, newLinkTestFile("private-receipt", 1))
+	c.Assert(err, qt.IsNil)
+	other := fileLinkTestContext(c, "two")
+	files := fs.FileRegistryFactory.MustCreateUserRegistry(other)
+	for _, search := range []string{"", "private-receipt"} {
+		_, total, err := files.ListForAttachment(other, registry.AttachmentQuery{Search: search}, 0, 20)
+		c.Assert(err, qt.IsNil)
+		c.Assert(total, qt.Equals, 0)
+	}
+}
+
 func commodityLink(id, meta string) models.FileLink {
 	return models.FileLink{EntityType: models.FileLinkCommodity, EntityID: id, Meta: meta}
 }
