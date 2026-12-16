@@ -218,13 +218,21 @@ to the Files page filtered to that tag.
 name opens that page. A file saved with a
 [draft of a new item](../items/#drafts-of-a-new-item) lists the draft as
 **Draft:** and its name (just **Draft** when it has none); that link opens the
-draft in the **Add item** dialog. The **×** next to a name removes that
-attachment and nothing else: the file stays attached everywhere else, and once
-nothing is left it stays on the Files page as **Not attached to anything**
-until you delete it. A file you dropped for
+draft in the **Add item** dialog. A file you dropped for
 [Add items from files](../items/#add-items-from-files) shows **Added from
 files** while its batch holds it. That entry has no **×**: the file is released
 when the batch is removed.
+
+To remove one attachment, click the **×** beside the name. Check the file and
+the object in the confirmation, then click **Detach**. **Cancel** or Escape
+leaves the attachment in place. The file stays in **Files** and on every other
+object. When you remove the last link, the panel says **Not attached to anything**.
+
+Click **Reattach** in the open panel to restore the link. After you close the
+panel, you can still find the file in **Files** and use **Attach existing**
+on the original item, location or area. Detaching a cover photo clears that
+choice. Reattaching leaves any newer choice in place. To use the photo again,
+[select its star in grid view](#set-a-cover-photo).
 
 The action row gives you:
 
