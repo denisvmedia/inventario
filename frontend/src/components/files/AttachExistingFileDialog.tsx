@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, File as FileIcon, FileImage, FileText, Search } from "lucide-react"
 
+import { Pagination, pageWithin } from "@/components/common/Pagination"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +20,7 @@ import { useAttachFile, useFiles } from "@/features/files/hooks"
 import { useLinkSummary } from "@/features/files/labels"
 import { useAppToast } from "@/hooks/useAppToast"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
+import { appendExt } from "@/lib/filename"
 
 const PAGE_SIZE = 20
 
@@ -47,6 +49,8 @@ export function AttachExistingFileDialog({
   const { t } = useTranslation()
   const toast = useAppToast()
   const [search, setSearch] = useState("")
+  const [requestedPage, setPage] = useState(1)
+  const results = useRef<HTMLDivElement>(null)
   const debounced = useDebouncedValue(search)
   const linkSummary = useLinkSummary()
   const attach = useAttachFile()
@@ -54,13 +58,30 @@ export function AttachExistingFileDialog({
 
   useEffect(() => {
     // Start from an empty search every time the dialog opens.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!open) setSearch("")
+    if (!open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSearch("")
+      setPage(1)
+    }
   }, [open])
 
-  const query = useFiles({ search: debounced, perPage: PAGE_SIZE }, { enabled: open })
+  const typing = search !== debounced
+  const query = useFiles(
+    { picker: true, search: debounced, page: requestedPage, perPage: PAGE_SIZE },
+    { enabled: open && !typing }
+  )
+  const loading = typing || query.isLoading
+  const { page, totalPages } = pageWithin(requestedPage, setPage, query.data?.total, PAGE_SIZE)
   const rows = query.data?.files ?? []
   const total = query.data?.total ?? 0
+  const start = (page - 1) * PAGE_SIZE
+
+  function changePage(next: number) {
+    setPage(next)
+    // Return keyboard and scroll position to the first result on the new page.
+    results.current?.focus()
+    if (results.current) results.current.scrollTop = 0
+  }
 
   async function onAttach(file: FileEntity & { id: string }) {
     setPendingId(file.id)
@@ -115,7 +136,11 @@ export function AttachExistingFileDialog({
           <Input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+              if (results.current) results.current.scrollTop = 0
+            }}
             placeholder={t("files:attachExisting.searchPlaceholder", {
               defaultValue: "Search files…",
             })}
@@ -127,20 +152,42 @@ export function AttachExistingFileDialog({
           />
         </div>
 
-        <div className="max-h-80 min-h-24 overflow-y-auto rounded-md border max-sm:max-h-none">
-          {query.isLoading ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {loading ? (
+            t("common:loading")
+          ) : query.isError ? (
+            t("files:attachExisting.failed")
+          ) : total > 0 ? (
+            t("files:attachExisting.range", { start: start + 1, end: start + rows.length, total })
+          ) : (
+            <span data-testid="attach-existing-empty">{t("files:attachExisting.empty")}</span>
+          )}
+          {!loading && !query.isError && total > 0 && page === totalPages
+            ? " " + t("files:attachExisting.end")
+            : null}
+        </p>
+        <div
+          ref={results}
+          hidden={!loading && !query.isError && !rows.length}
+          tabIndex={-1}
+          className="max-h-80 min-h-24 overflow-y-auto rounded-md border focus-visible:ring-2 focus-visible:ring-ring max-sm:max-h-none"
+        >
+          {loading ? (
             <div className="flex flex-col gap-2 p-3">
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
               <Skeleton className="h-8 w-full" />
             </div>
-          ) : rows.length === 0 ? (
-            <p
-              className="p-6 text-center text-sm text-muted-foreground"
-              data-testid="attach-existing-empty"
-            >
-              {t("files:attachExisting.empty", { defaultValue: "No files match." })}
-            </p>
+          ) : query.isError ? (
+            <div className="flex justify-center p-6">
+              <Button
+                variant="outline"
+                onClick={() => void query.refetch()}
+                disabled={query.isFetching}
+              >
+                {t("common:serverError.retry")}
+              </Button>
+            </div>
           ) : (
             <ul className="divide-y">
               {rows.map(({ file }) => {
@@ -150,6 +197,7 @@ export function AttachExistingFileDialog({
                 )
                 const summary = linkSummary(links)
                 const title = file.title || file.path || file.id
+                const filename = appendExt(file.path ?? "", file.ext)
                 return (
                   <li
                     key={file.id}
@@ -161,6 +209,11 @@ export function AttachExistingFileDialog({
                       <p className="truncate font-medium" title={title}>
                         {title}
                       </p>
+                      {filename && filename !== title ? (
+                        <p className="truncate text-xs text-muted-foreground" title={filename}>
+                          {filename}
+                        </p>
+                      ) : null}
                       <p className="truncate text-xs text-muted-foreground">
                         {summary ||
                           t("files:links.standalone", { defaultValue: "Not attached to anything" })}
@@ -192,13 +245,15 @@ export function AttachExistingFileDialog({
             </ul>
           )}
         </div>
-        {total > rows.length ? (
-          <p className="text-xs text-muted-foreground">
-            {t("files:attachExisting.more", {
-              count: total - rows.length,
-              defaultValue: "{{count}} more files — refine the search to find them.",
-            })}
-          </p>
+        {!loading && !query.isError && totalPages > 1 ? (
+          <div className="*:flex-wrap">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onChange={changePage}
+              testId="attach-existing-pagination"
+            />
+          </div>
         ) : null}
 
         <DialogFooter>

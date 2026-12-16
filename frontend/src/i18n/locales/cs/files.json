@@ -244,10 +244,9 @@
     "description": "Soubor se jen propojí, nezkopíruje: všude, kde je připojen, zůstává jedním souborem a nezabírá další místo.",
     "done": "Hotovo",
     "empty": "Žádné odpovídající soubory.",
-    "more_one": "Další {{count}} soubor — upřesněte hledání.",
-    "more_few": "Další {{count}} soubory — upřesněte hledání.",
-    "more_many": "Dalších {{count}} souboru — upřesněte hledání.",
-    "more_other": "Dalších {{count}} souborů — upřesněte hledání.",
+    "end": "Konec výsledků.",
+    "failed": "Soubory se nepodařilo načíst.",
+    "range": "{{start}}–{{end}} z {{total}}",
     "searchPlaceholder": "Hledat soubory…",
     "title": "Připojit existující soubor",
     "titleWithName": "Připojit existující soubor k {{name}}"

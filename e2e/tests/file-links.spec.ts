@@ -110,6 +110,7 @@ test.describe("One file, several items (#2806)", () => {
       Buffer.from(`\n% e2e ${run}\n`),
     ]);
     const receiptTitle = `shared-receipt-${run}`;
+    const receiptStem = `Kuchyň receipt.v2 ${run}`;
 
     const openFilesTab = async (p: Page, id: string) => {
       await p.goto(
@@ -122,12 +123,13 @@ test.describe("One file, several items (#2806)", () => {
       await p.getByTestId("commodity-files-upload-zone").click();
       await expect(p.getByTestId("files-upload-dialog")).toBeVisible();
       await p.getByTestId("files-upload-input").setInputFiles({
-        name: `${receiptTitle}.pdf`,
+        name: `${receiptStem}.pdf`,
         mimeType: "application/pdf",
         buffer: receiptBytes,
       });
       await p.getByTestId("files-upload-next").click();
       await expect(p.getByTestId("files-upload-metadata-list")).toBeVisible();
+      await p.getByTestId(/^files-upload-meta-title-/).fill(receiptTitle);
       await p.getByTestId("files-upload-start").click();
       await expect(p.getByTestId("files-upload-close")).toBeEnabled({
         timeout: 30_000,
@@ -180,7 +182,15 @@ test.describe("One file, several items (#2806)", () => {
     await page.getByTestId("commodity-files-attach-existing").click();
     const dialog = page.getByTestId("attach-existing-dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByTestId("attach-existing-search").fill(receiptTitle);
+    await dialog
+      .getByTestId("attach-existing-search")
+      .fill(`KUCHYN receipt.v2 ${run}.PDF`);
+    await expect(
+      dialog.getByTestId(`attach-existing-row-${receiptId}`),
+    ).toContainText(`${receiptStem}.pdf`);
+    await expect(
+      dialog.getByTestId(`attach-existing-row-${receiptId}`),
+    ).toContainText(receiptTitle);
     await dialog.getByTestId(`attach-existing-attach-${receiptId}`).click();
     await expect(
       dialog.getByTestId(`attach-existing-row-${receiptId}`),

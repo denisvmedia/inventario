@@ -127,6 +127,23 @@ func (e *filesListEnv) get(c *qt.C, query string) *httptest.ResponseRecorder {
 	return rr
 }
 
+func TestFilesList_AttachmentPicker(t *testing.T) {
+	c := qt.New(t)
+	env := newFilesListEnv(c)
+	c.Assert(env.titles(c, "?picker=true&search=PHOTO-shelf.jpeg"), qt.DeepEquals, []string{"photo-shelf"})
+	all := env.total(c, "?picker=true&search=pdf")
+	c.Assert(all >= 3, qt.IsTrue)
+	c.Assert(env.total(c, "?picker=true&search=pdf&limit=1&page=2"), qt.Equals, all)
+	c.Assert(env.titles(c, "?picker=true&search=workshop"), qt.Contains, "photo-shelf")
+	c.Assert(env.get(c, "?picker=true&category=images").Code, qt.Equals, http.StatusBadRequest)
+	c.Assert(env.get(c, "?picker=maybe").Code, qt.Equals, http.StatusBadRequest)
+	c.Assert(env.get(c, "?picker=true&page=9223372036854775807").Code, qt.Equals, http.StatusBadRequest)
+	c.Assert(env.get(c, "?picker=true").Body.String(), qt.Not(qt.Contains), "photo-shelf.jpg")
+	// No picker-only search or redaction on the library endpoint.
+	c.Assert(env.total(c, "?search=PHOTO-shelf.jpeg"), qt.Equals, 0)
+	c.Assert(env.get(c, "?picker=false").Body.String(), qt.Contains, "photo-shelf.jpg")
+}
+
 func TestFilesList_ReturnsEverythingUnfiltered(t *testing.T) {
 	c := qt.New(t)
 	env := newFilesListEnv(c)

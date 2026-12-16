@@ -8,8 +8,9 @@
     "description": "The file is linked, not copied: it stays one file wherever it is attached and uses no extra storage.",
     "done": "Done",
     "empty": "No files match.",
-    "more_one": "{{count}} more files — refine the search to find them.",
-    "more_other": "{{count}} more files — refine the search to find them.",
+    "end": "End of results.",
+    "failed": "Couldn’t load files.",
+    "range": "{{start}}–{{end}} of {{total}}",
     "searchPlaceholder": "Search files…",
     "title": "Attach an existing file",
     "titleWithName": "Attach an existing file to {{name}}"

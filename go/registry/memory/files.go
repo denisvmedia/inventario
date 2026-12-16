@@ -22,7 +22,7 @@ type FileRegistryFactory struct {
 	baseFileRegistry *Registry[models.FileEntity, *models.FileEntity]
 	links            *fileLinkStore
 
-	// Sibling factories used ONLY by ListOrphanCandidates (#2237) to answer
+	// Sibling factories for attachment search and ListOrphanCandidates:
 	// "does the entity this file is linked to still exist?". Postgres asks
 	// that with a SQL anti-join; the memory backend has no planner, so it
 	// has to hold the other registries. Wired by NewFactorySet via
@@ -42,8 +42,7 @@ type FileRegistry struct {
 	userID string
 	links  *fileLinkStore
 
-	// Carried from the factory; see FileRegistryFactory. Only read by
-	// ListOrphanCandidates.
+	// Shared with ListOrphanCandidates and the attachment name search.
 	commodityFactory *CommodityRegistryFactory
 	areaFactory      *AreaRegistryFactory
 	locationFactory  *LocationRegistryFactory
@@ -59,7 +58,8 @@ func NewFileRegistryFactory() *FileRegistryFactory {
 	}
 }
 
-// SetLinkedEntityFactories wires the sibling registries the orphan-candidate
+// SetLinkedEntityFactories wires the sibling registries attachment search
+// uses for linked names and the orphan-candidate
 // scan (#2237) probes for existence. Called once from NewFactorySet, after
 // all three factories exist. Leaving them unset is safe: ListOrphanCandidates
 // refuses to run rather than mis-report a live entity as missing.

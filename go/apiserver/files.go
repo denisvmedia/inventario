@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"mime"
 	"net/http"
 	"path/filepath"
@@ -99,6 +100,7 @@ func parseFileCategoryParam(values []string) (*models.FileCategory, error) {
 // @Param type query string false "Filter by file type" Enums(image,document,video,audio,archive,other)
 // @Param category query string false "Filter by file category" Enums(images,documents,other)
 // @Param search query string false "Search in title, description, and file paths"
+// @Param picker query bool false "Attach existing: search filenames, titles, descriptions, tags, types, categories and linked inventory names. Rank by relevance, unattached first within ties. Accepts only search, page and limit."
 // @Param tags query string false "Filter by tags (comma-separated)"
 // @Param tag query string false "Filter by a single tag (alias for ?tags=, repeatable; backs the Files page tag chips)"
 // @Param linked_entity_type query string false "Filter by linked entity type (e.g. commodity, location, area, export). Must be supplied together with linked_entity_id."
@@ -132,22 +134,11 @@ func (api *filesAPI) listFiles(w http.ResponseWriter, r *http.Request) {
 	linkedEntityTypeParam := r.URL.Query().Get("linked_entity_type")
 	linkedEntityIDParam := r.URL.Query().Get("linked_entity_id")
 
-	// Parse pagination
-	page := 1
-	if pageParam != "" {
-		if p, err := strconv.Atoi(pageParam); err == nil && p > 0 {
-			page = p
-		}
+	offset, limit, err := filePagination(pageParam, limitParam)
+	if err != nil {
+		badRequest(w, r, err)
+		return
 	}
-
-	limit := 20
-	if limitParam != "" {
-		if l, err := strconv.Atoi(limitParam); err == nil && l > 0 && l <= 100 {
-			limit = l
-		}
-	}
-
-	offset := (page - 1) * limit
 
 	var fileType *models.FileType
 	if typeParam != "" {
@@ -172,26 +163,25 @@ func (api *filesAPI) listFiles(w http.ResponseWriter, r *http.Request) {
 	var files []*models.FileEntity
 	var total int
 
-	if searchParam != "" || len(tags) > 0 {
-		// Use search if search query or tags are provided
+	picker, err := parsePicker(r.URL.Query().Get("picker"), fileType != nil || fileCategory != nil || linkedEntityType != nil || len(tags) > 0)
+	if err != nil {
+		badRequest(w, r, err)
+		return
+	}
+	switch {
+	case picker:
+		files, total, err = attachmentPage(r.Context(), registrySet, strings.TrimSpace(searchParam), offset, limit)
+	case searchParam != "" || len(tags) > 0:
 		files, err = fileReg.Search(r.Context(), searchParam, fileType, fileCategory, tags, linkedEntityType, linkedEntityID)
-		if err != nil {
-			renderEntityError(w, r, err)
-			return
-		}
 		total = len(files)
-
-		// Apply pagination manually for search results
 		start := min(offset, total)
-		end := min(start+limit, total)
-		files = files[start:end]
-	} else {
-		// Use paginated list for simple queries
+		files = files[start:min(start+limit, total)]
+	default:
 		files, total, err = fileReg.ListPaginated(r.Context(), offset, limit, fileType, fileCategory, linkedEntityType, linkedEntityID)
-		if err != nil {
-			renderEntityError(w, r, err)
-			return
-		}
+	}
+	if err != nil {
+		renderEntityError(w, r, err)
+		return
 	}
 
 	// Cards and rows show where each file is attached.
@@ -205,6 +195,57 @@ func (api *filesAPI) listFiles(w http.ResponseWriter, r *http.Request) {
 		internalServerError(w, r, err)
 		return
 	}
+}
+
+// The Files endpoint predates parsePagination's per_page=50 default
+// and uses limit=20 in both the picker and the library.
+func filePagination(pageParam, limitParam string) (offset, limit int, err error) {
+	page, err := strconv.Atoi(pageParam)
+	if err != nil || page < 1 {
+		page = 1
+	}
+	limit, err = strconv.Atoi(limitParam)
+	if err != nil || limit < 1 || limit > 100 {
+		limit = 20
+	}
+	if page-1 > math.MaxInt/limit {
+		return 0, 0, fmt.Errorf("page is out of range")
+	}
+	return (page - 1) * limit, limit, nil
+}
+
+func parsePicker(raw string, filtered bool) (bool, error) {
+	if raw == "" {
+		return false, nil
+	}
+	picker, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("picker must be a boolean")
+	}
+	if picker && filtered {
+		return false, fmt.Errorf("picker accepts only search, page and limit")
+	}
+	return picker, nil
+}
+
+func attachmentPage(ctx context.Context, set *registry.Set, search string, offset, limit int) ([]*models.FileEntity, int, error) {
+	slugs, err := set.TagRegistry.SlugsByLabel(ctx, models.TagKindFile, search)
+	if err != nil {
+		return nil, 0, err
+	}
+	query := registry.AttachmentQuery{Search: search, TagSlugs: slugs}
+	files, total, err := set.FileRegistry.ListForAttachment(ctx, query, offset, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, file := range files {
+		if file.File != nil {
+			// The upload key is neither a filename nor part of the picker.
+			file.File = new(*file.File)
+			file.OriginalPath = ""
+		}
+	}
+	return files, total, nil
 }
 
 // parseLinkedEntityParams reads the linked_entity_type / linked_entity_id

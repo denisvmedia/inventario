@@ -72,6 +72,18 @@ func (fx fileLinkPGFixture) file(c *qt.C, name string, size int64, links ...mode
 	return file
 }
 
+func TestFilePicker_PostgresGroupScope(t *testing.T) {
+	c := qt.New(t)
+	fx := newFileLinkPGFixture(t)
+	fx.file(c, "private-receipt", 1)
+	other, group := newSecondGroupSet(t, fx.user)
+	for _, search := range []string{"", "private-receipt"} {
+		_, total, err := other.FileRegistry.ListForAttachment(tagCtxFor(fx.user, group), registry.AttachmentQuery{Search: search}, 0, 20)
+		c.Assert(err, qt.IsNil)
+		c.Assert(total, qt.Equals, 0)
+	}
+}
+
 func pgCommodityLink(id, meta string) models.FileLink {
 	return models.FileLink{EntityType: models.FileLinkCommodity, EntityID: id, Meta: meta}
 }

@@ -7747,6 +7747,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "boolean",
+                        "description": "Attach existing: search filenames, titles, descriptions, tags, types, categories and linked inventory names. Rank by relevance, unattached first within ties. Accepts only search, page and limit.",
+                        "name": "picker",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "Filter by tags (comma-separated)",
                         "name": "tags",

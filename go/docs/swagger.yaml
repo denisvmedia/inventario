@@ -13910,6 +13910,12 @@ paths:
         in: query
         name: search
         type: string
+      - description: 'Attach existing: search filenames, titles, descriptions, tags,
+          types, categories and linked inventory names. Rank by relevance, unattached
+          first within ties. Accepts only search, page and limit.'
+        in: query
+        name: picker
+        type: boolean
       - description: Filter by tags (comma-separated)
         in: query
         name: tags

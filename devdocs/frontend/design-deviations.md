@@ -759,6 +759,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Files & Attachments
 
+#### 2026-12-16 — Browse and search every file in Attach existing
+
+- **Issue/PR**: [#3272](https://github.com/denisvmedia/inventario/issues/3272), [#3273](https://github.com/denisvmedia/inventario/issues/3273)
+- **Mock**: No attachment picker in the mock. The pagination example in `design-mocks/src/views/UIShowcaseView.tsx` shows arrows and numbered pages.
+- **Reality**: The dialog uses the shared `Pagination` from the Files panel. It announces the result range and end, offers a retry on failure, and shows the filename under the title when they differ.
+- **Why**: Users need to reach every match and recognize a file after editing its title.
+- **Approved by**: user (explicit)
+- **Reversion plan**: Reconcile with the mock when it includes the picker.
+
 #### 2026-11-25 — "Added from files" link on the file detail
 
 - **Issue/PR**: #2810 / #2869

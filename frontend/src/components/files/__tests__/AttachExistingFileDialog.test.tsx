@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
+import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -7,7 +8,7 @@ import { AttachExistingFileDialog } from "@/components/files/AttachExistingFileD
 import { GroupProvider } from "@/features/group/GroupContext"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
-import { fileHandlers, groupHandlers } from "@/test/handlers"
+import { apiUrl, fileHandlers, groupHandlers } from "@/test/handlers"
 import { setAccessToken, clearAuth } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
@@ -57,6 +58,13 @@ function renderDialog() {
       />
     ),
   })
+}
+
+function makeFiles(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: String(i + 1),
+    attributes: { title: `Receipt ${i + 1}`, path: `Store ${i + 1}`, ext: ".pdf", links: [] },
+  }))
 }
 
 beforeEach(() => {
@@ -109,6 +117,76 @@ describe("<AttachExistingFileDialog />", () => {
     await waitFor(() =>
       expect(screen.queryByTestId("attach-existing-row-receipt")).not.toBeInTheDocument()
     )
-    expect(screen.getByTestId("attach-existing-row-loose")).toBeInTheDocument()
+    expect(await screen.findByTestId("attach-existing-row-loose")).toBeInTheDocument()
+  })
+
+  it.each([0, 20, 21, 41, 161])("can reach the end of %i files by keyboard", async (count) => {
+    server.use(...groupHandlers.list(groupFixture), ...fileHandlers.list(SLUG, makeFiles(count)))
+    const user = userEvent.setup()
+    renderDialog()
+    if (count === 0) {
+      expect(await screen.findByTestId("attach-existing-empty")).toHaveTextContent(
+        "No files match."
+      )
+    } else {
+      expect(await screen.findByTestId("attach-existing-row-1")).toHaveTextContent("Store 1.pdf")
+      if (count > 20) {
+        const last = Math.ceil(count / 20)
+        const page = screen.getByTestId(`attach-existing-pagination-page-${last}`)
+        page.focus()
+        await user.keyboard("{Enter}")
+        expect(await screen.findByTestId(`attach-existing-row-${count}`)).toBeInTheDocument()
+        expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled()
+        expect(screen.getByTestId(`attach-existing-pagination-page-${last}`)).toHaveAttribute(
+          "aria-current",
+          "page"
+        )
+      }
+      expect(screen.getByRole("status")).toHaveTextContent(`${count} of ${count} End of results.`)
+    }
+    if (count <= 20)
+      expect(screen.queryByTestId("attach-existing-pagination")).not.toBeInTheDocument()
+  })
+
+  it("resets the page immediately while typing and pages the new results", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(SLUG, [...makeFiles(41), ...files])
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-pagination-page-3"))
+    await screen.findByTestId("attach-existing-attach-41")
+    await user.type(screen.getByTestId("attach-existing-search"), "receipt")
+    expect(screen.queryByTestId("attach-existing-attach-41")).not.toBeInTheDocument()
+    expect(await screen.findByText("1–20 of 42")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Next page" }))
+    expect(await screen.findByText("21–40 of 42")).toBeInTheDocument()
+    expect(screen.getByTestId("attach-existing-row-21")).toBeInTheDocument()
+    expect(screen.queryByTestId("attach-existing-row-20")).not.toBeInTheDocument()
+  })
+
+  it("retries the failed page without offering stale actions", async () => {
+    let failed = false
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      http.get(apiUrl(`/g/${SLUG}/files`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        if (params.get("picker") !== "true") return HttpResponse.json({ data: [] })
+        const second = params.get("page") === "2"
+        if (second && !failed) {
+          failed = true
+          return new HttpResponse(null, { status: 500 })
+        }
+        return HttpResponse.json({ data: [{ id: second ? "last" : "first" }], meta: { total: 21 } })
+      })
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByRole("button", { name: "Next page" }))
+    expect(await screen.findByText("Couldn’t load files.")).toBeInTheDocument()
+    expect(screen.queryByTestId("attach-existing-attach-first")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByTestId("attach-existing-row-last")).toBeInTheDocument()
   })
 })
