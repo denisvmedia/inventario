@@ -12,6 +12,11 @@ those.
 
 ![The Files page showing attached files in a grid of thumbnails](../../assets/screenshots/files-list.png)
 
+In **Files**, use **Upload your first file** to start a new library.
+If a search or category returns no results, choose **Clear filters** to
+see all your files. Viewers can browse and preview files. A group member
+with permission to add files can upload or attach them.
+
 ## Attach files to an item
 
 You can attach files — photos, receipts, manuals, warranty certificates,
@@ -32,8 +37,15 @@ upload dialog, or just drag files anywhere onto the item page to drop them in.
 
 ![An item's Files tab showing its attached files](../../assets/screenshots/item-files.png)
 
-**From a location or area**, open it and use its **Files** panel — same idea,
-with an **Attach files** button.
+Before the first attachment, the tab gives examples of useful files. Category
+filters appear once the item has files. If a category is empty, choose
+**Show all files** to see the other attachments. **Invoices** shows files
+with the invoice tag.
+
+**From a location or area**, open its **Files** panel. Choose **Add files**
+for the first attachment. Then choose **Upload from device** to upload a
+new file or **Choose from Files** to link a file your group already has.
+Once the panel has files, both choices appear directly in its header.
 
 ![The attach files panel for adding files to an item, location, or area](../../assets/screenshots/attach-files.png)
 
@@ -45,7 +57,19 @@ Upload it once, then attach it wherever it belongs:
 
 - On an item's **Files** tab, click **Attach an existing file** next to the
   upload zone.
-- On a location's or area's **Files** panel, click **Attach existing**.
+- On a location's or area's **Files** panel, click **Choose from Files**.
+  Open **Add files** first if the panel is empty.
+
+Check the destination at the top of the dialog. If your group has no files
+yet, choose **Upload from device** here to upload directly to that destination.
+
+Switch between **Grid view** for thumbnails and **List view** to compare
+filenames, sizes and links. Click **Preview** on an image or PDF to inspect
+it without attaching it. **Fullscreen** enlarges the preview. Escape leaves
+fullscreen, then closes the preview and returns focus to the same file.
+Other file types show their details without a preview.
+
+![Choosing a photo for the Living Room with separate Preview and Attach controls](../../assets/screenshots/area-picker.png)
 
 The dialog lists your group's files in pages of 20. Files without links to
 items, locations, or areas come first, newest first within each group. Use the
@@ -65,7 +89,8 @@ first, followed by names that start with your text, then names containing it.
 Next come descriptions, tags, categories, file types, and the names of linked
 items, locations, and areas. A single typo in a name of at least five
 characters can still bring it up at the end. Among equally strong matches,
-files without inventory links come first.
+files without inventory links come first. If nothing matches, click **Clear
+search** to see the full library again.
 
 Click **Attach** next to the file you want. Files already attached here show
 **Attached** instead. The dialog stays open so you can attach several files
@@ -257,8 +282,8 @@ leaves the attachment in place. The file stays in **Files** and on every other
 object. When you remove the last link, the panel says **Not attached to anything**.
 
 Click **Reattach** in the open panel to restore the link. After you close the
-panel, you can still find the file in **Files** and use **Attach existing**
-on the original item, location or area. Detaching a cover photo clears that
+panel, use **Attach an existing file** on the original item or
+**Choose from Files** on the original location or area. Detaching a cover photo clears that
 choice. Reattaching leaves any newer choice in place. To use the photo again,
 [select its star in grid view](#set-a-cover-photo).
 

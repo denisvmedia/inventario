@@ -294,6 +294,7 @@ describe("<LocationDetailPage />", () => {
       ...commodityHandlers.list(SLUG, [])
     )
     renderDetail(`/g/${SLUG}/locations/loc1`)
+    await user.click(await screen.findByTestId("entity-files-panel-add"))
     const attach = await screen.findByTestId("entity-files-panel-attach")
     await user.click(attach)
     expect(
@@ -491,6 +492,7 @@ describe("<LocationDetailPage /> by role (#2886)", () => {
     const tile = await screen.findByTestId("location-detail-area")
     expectNoLocationWrites(tile)
     expect(await screen.findByText(/no files attached/i)).toBeInTheDocument()
+    expect(screen.queryByTestId("entity-files-panel-add")).not.toBeInTheDocument()
     expect(screen.queryByTestId("entity-files-panel-attach")).not.toBeInTheDocument()
   })
 
@@ -499,7 +501,7 @@ describe("<LocationDetailPage /> by role (#2886)", () => {
     seedGarage()
     renderDetail(`/g/${SLUG}/locations/loc1`)
     const tile = await screen.findByTestId("location-detail-area")
-    expect(await screen.findByTestId("entity-files-panel-attach")).toBeVisible()
+    expect(await screen.findByTestId("entity-files-panel-add")).toBeVisible()
     expectNoLocationWrites(tile)
   })
 

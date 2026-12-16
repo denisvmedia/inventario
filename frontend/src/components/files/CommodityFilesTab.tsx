@@ -226,6 +226,11 @@ export function CommodityFilesTab({
 
   const activeChipDef = CHIPS.find((c) => c.id === activeChip) ?? CHIPS[0]
   const ActiveEmptyIcon = activeChipDef.icon
+  const firstUse =
+    filesQuery.isSuccess &&
+    !filesQuery.isPlaceholderData &&
+    filesQuery.data.total === 0 &&
+    activeChip === "all"
 
   return (
     <>
@@ -233,60 +238,76 @@ export function CommodityFilesTab({
         {/* Chip bar — `flex items-center gap-1 rounded-lg bg-muted/50 p-1`
           segmented control lifted from the mock. Each chip renders an
           icon + (responsive) label + count badge. */}
-        <div
-          role="tablist"
-          aria-label={t("commodities:detail.tabs.files")}
-          className="flex items-center gap-1 rounded-lg bg-muted/50 p-1"
-          data-testid="commodity-files-chip-bar"
-        >
-          {CHIPS.map((chip) => {
-            const Icon = chip.icon
-            const count = counts[chip.id] ?? 0
-            const selected = activeChip === chip.id
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setActiveChip(chip.id)}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-all",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-                data-testid={`commodity-files-chip-${chip.id}`}
-                data-state={selected ? "active" : "inactive"}
-              >
-                <Icon className="size-3" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {t(`commodities:detail.filesTab.chip.${chip.labelKey}`)}
-                </span>
-                {count > 0 ? (
-                  <span
-                    className={cn(
-                      "flex size-4 items-center justify-center rounded-full text-[10px] font-semibold",
-                      selected ? "bg-muted text-foreground" : "bg-muted/60 text-muted-foreground"
-                    )}
-                    data-testid={`commodity-files-chip-${chip.id}-count`}
-                  >
-                    {count}
+        {!firstUse ? (
+          <div
+            role="tablist"
+            aria-label={t("commodities:detail.tabs.files")}
+            className="flex items-center gap-1 rounded-lg bg-muted/50 p-1"
+            data-testid="commodity-files-chip-bar"
+          >
+            {CHIPS.map((chip, index) => {
+              const Icon = chip.icon
+              const count = counts[chip.id] ?? 0
+              const selected = activeChip === chip.id
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActiveChip(chip.id)}
+                  onKeyDown={(event) => {
+                    const next = {
+                      ArrowLeft: (index + CHIPS.length - 1) % CHIPS.length,
+                      ArrowRight: (index + 1) % CHIPS.length,
+                      Home: 0,
+                      End: CHIPS.length - 1,
+                    }[event.key]
+                    if (next === undefined) return
+                    event.preventDefault()
+                    event.currentTarget.parentElement
+                      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                      [next]?.focus()
+                    setActiveChip(CHIPS[next].id)
+                  }}
+                  className={cn(
+                    "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-all",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    selected
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  data-testid={`commodity-files-chip-${chip.id}`}
+                  data-state={selected ? "active" : "inactive"}
+                >
+                  <Icon className="size-3" aria-hidden="true" />
+                  <span className="sr-only sm:not-sr-only">
+                    {t(`commodities:detail.filesTab.chip.${chip.labelKey}`)}
                   </span>
-                ) : null}
-              </button>
-            )
-          })}
-        </div>
+                  {count > 0 ? (
+                    <span
+                      className={cn(
+                        "flex size-4 items-center justify-center rounded-full text-[10px] font-semibold",
+                        selected ? "bg-muted text-foreground" : "bg-muted/60 text-muted-foreground"
+                      )}
+                      data-testid={`commodity-files-chip-${chip.id}-count`}
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
 
         {/* Upload zone — dashed-border CTA. Click opens the upload dialog
           via the parent. Drop is owned by the page-level `<DropOverlay>`
           wired in CommodityDetailPage so a second drop catcher here would
           just fight that one. Beside it, "Attach an existing file" links a
           file the group already holds (#2806). */}
-        {onAttachClick ? (
+        {canEdit && onAttachClick ? (
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
@@ -322,9 +343,19 @@ export function CommodityFilesTab({
         {filesQuery.isError ? (
           <Alert variant="destructive" data-testid="commodity-files-error">
             <AlertTitle>{t("files:entityPanel.errorTitle")}</AlertTitle>
-            <AlertDescription>{t("files:entityPanel.errorDescription")}</AlertDescription>
+            <AlertDescription>
+              {t("files:entityPanel.errorDescription")}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void filesQuery.refetch()}
+                disabled={filesQuery.isFetching}
+              >
+                {t("common:serverError.retry")}
+              </Button>
+            </AlertDescription>
           </Alert>
-        ) : filesQuery.isLoading ? (
+        ) : filesQuery.isPending || filesQuery.isPlaceholderData ? (
           <div
             className={cn(
               viewMode === "grid"
@@ -343,12 +374,25 @@ export function CommodityFilesTab({
           </div>
         ) : files.length === 0 ? (
           <div
-            className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-8 text-center"
+            className="flex items-start gap-2 rounded-lg bg-muted/40 p-3"
             data-testid="commodity-files-empty"
           >
-            <ActiveEmptyIcon className="size-7 text-muted-foreground/30" aria-hidden="true" />
-            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-              {t(`commodities:detail.filesTab.${activeChipDef.emptyKey}`)}
+            <ActiveEmptyIcon
+              className="mt-1 size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {t(`commodities:detail.filesTab.${activeChipDef.emptyKey}`)}{" "}
+              {activeChip !== "all" ? (
+                <Button
+                  type="button"
+                  className="h-auto p-0"
+                  variant="link"
+                  onClick={() => setActiveChip("all")}
+                >
+                  {t("files:empty.showAll")}
+                </Button>
+              ) : null}
             </p>
           </div>
         ) : (
@@ -392,10 +436,11 @@ export function CommodityFilesTab({
         commodityId={commodityId}
         onSelectSibling={(id) => setSelectedId(id)}
       />
-      {onAttachClick ? (
+      {canEdit && onAttachClick ? (
         <AttachExistingFileDialog
           open={attachExistingOpen}
           onOpenChange={setAttachExistingOpen}
+          onUpload={onAttachClick}
           entity={{ type: "commodity", id: commodityId, name: commodityName }}
         />
       ) : null}

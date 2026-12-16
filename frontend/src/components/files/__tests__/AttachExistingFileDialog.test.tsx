@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
-import { screen, waitFor } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { AttachExistingFileDialog } from "@/components/files/AttachExistingFileDialog"
@@ -39,7 +39,7 @@ const files = [
   { id: "loose", attributes: { title: "Loose scan", category: "other", links: [] } },
 ]
 
-function renderDialog() {
+function renderDialog(onUpload = vi.fn()) {
   setAccessToken("good-token")
   return renderWithProviders({
     initialPath: `/g/${SLUG}/commodities/soundbar`,
@@ -50,6 +50,7 @@ function renderDialog() {
           <GroupProvider>
             <AttachExistingFileDialog
               open
+              onUpload={onUpload}
               onOpenChange={() => {}}
               entity={{ type: "commodity", id: "soundbar", name: "Soundbar" }}
             />
@@ -108,6 +109,112 @@ describe("<AttachExistingFileDialog />", () => {
     expect(bodies[0]).toEqual({ entity_type: "commodity", entity_id: "soundbar" })
   })
 
+  it("previews a specific file by keyboard without linking it and preserves selection across layouts", async () => {
+    const link = vi.fn()
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(
+        SLUG,
+        ["1", "2"].map((id) => ({
+          id,
+          attributes: {
+            title: "Receipt",
+            path: "receipt-" + id,
+            ext: ".png",
+            mime_type: "image/png",
+            size_bytes: 128,
+          },
+        })),
+        {
+          signed_urls: {
+            "2": { url: "/download", inline_url: "/image", thumbnails: { medium: "/thumbnail" } },
+          },
+        }
+      ),
+      ...fileHandlers.attach(SLUG, "2", { onBody: link })
+    )
+    renderDialog()
+    const open = await screen.findByRole("button", { name: /preview receipt · receipt-2.png/i })
+    const thumb = open.querySelector("img")!
+    expect(thumb).toHaveAttribute("src", "/thumbnail")
+    fireEvent.error(thumb)
+    expect(open.querySelector("img")).toBeNull()
+    open.focus()
+    await user.keyboard(" ")
+    expect(await screen.findByRole("img", { name: "receipt-2.png" })).toHaveAttribute(
+      "src",
+      "/image"
+    )
+    await user.click(screen.getByTestId("attach-existing-expand"))
+    await user.keyboard("{Escape}")
+    expect(screen.getByTestId("attach-existing-preview")).toHaveTextContent("Soundbar")
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(open).toHaveFocus())
+    await user.click(screen.getByTestId("attach-existing-view-list"))
+    expect(screen.getByTestId("attach-existing-row-2")).toHaveAttribute("aria-current", "true")
+    open.focus()
+    await user.keyboard("{Enter}")
+    const preview = await screen.findByTestId("attach-existing-preview")
+    await user.click(within(preview).getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(open).toHaveFocus())
+    expect(link).not.toHaveBeenCalled()
+  })
+
+  it("shows a retry on a broken preview while retaining a readable filename", async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(
+        SLUG,
+        [
+          {
+            id: "scan",
+            attributes: { path: "scan", ext: ".tiff", mime_type: "image/tiff", category: "images" },
+          },
+          {
+            id: "photo",
+            attributes: { path: "photo", ext: ".jpg", mime_type: "image/jpeg", category: "images" },
+          },
+        ],
+        { signed_urls: { photo: { url: "/download", inline_url: "/image" } } }
+      )
+    )
+    renderDialog()
+    expect(await screen.findByTestId("attach-existing-row-scan")).toHaveTextContent("No preview")
+    expect(screen.queryByTestId("attach-existing-preview-scan")).toBeNull()
+    await user.click(screen.getByTestId("attach-existing-preview-photo"))
+    fireEvent.error(await screen.findByRole("img", { name: "photo.jpg" }))
+    const preview = screen.getByTestId("attach-existing-preview")
+    expect(preview).toHaveTextContent("photo.jpg")
+    await user.click(within(preview).getByRole("button", { name: "Try again" }))
+    expect(await within(preview).findByRole("img", { name: "photo.jpg" })).toHaveAttribute(
+      "src",
+      "/image"
+    )
+  })
+
+  it("offers a direct upload for an empty library", async () => {
+    const user = userEvent.setup()
+    const upload = vi.fn()
+    server.use(...groupHandlers.list(groupFixture), ...fileHandlers.list(SLUG, []))
+    renderDialog(upload)
+    await user.click(await screen.findByTestId("attach-existing-upload"))
+    expect(upload).toHaveBeenCalledOnce()
+  })
+
+  it("clears a miss without offering upload or an unsupported preview", async () => {
+    const user = userEvent.setup()
+    server.use(...groupHandlers.list(groupFixture), ...fileHandlers.list(SLUG, files))
+    renderDialog()
+    expect(await screen.findByTestId("attach-existing-row-loose")).toHaveTextContent("No preview")
+    await user.type(screen.getByTestId("attach-existing-search"), "no matches")
+    await screen.findByText("No files match.")
+    expect(screen.queryByTestId("attach-existing-upload")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Clear search" }))
+    expect(await screen.findByTestId("attach-existing-row-loose")).toBeInTheDocument()
+  })
+
   it("searches the group's files", async () => {
     server.use(...groupHandlers.list(groupFixture), ...fileHandlers.list(SLUG, files))
     const user = userEvent.setup()
@@ -126,7 +233,7 @@ describe("<AttachExistingFileDialog />", () => {
     renderDialog()
     if (count === 0) {
       expect(await screen.findByTestId("attach-existing-empty")).toHaveTextContent(
-        "No files match."
+        "Files library is empty"
       )
     } else {
       expect(await screen.findByTestId("attach-existing-row-1")).toHaveTextContent("Store 1.pdf")

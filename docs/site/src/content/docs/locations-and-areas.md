@@ -69,6 +69,12 @@ item page. Browser Back returns to this area with its search and page intact.
 
 ![An area with compact cards, item counts, search, filters, and layout choices](../../assets/screenshots/area-detail.png)
 
+To save a floor plan or a room photo, open the **Files** panel and click
+**Add files**. Choose **Upload from device** for a new file or
+[**Choose from Files**](../files-and-photos/#attach-a-file-you-already-have)
+to link an existing one. Both options appear directly in the panel once
+it has an attachment.
+
 ## Create a place from an item
 
 Owners and administrators don't have to leave an item to add the place it belongs in. The **Location** and **Area** pickers on the item's edit form, in its **All fields** dialog, and in the location quick edit on the **Details** tab end with **New location** and **New area**:

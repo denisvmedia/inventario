@@ -1,22 +1,16 @@
 import type { ListedFile, URLData } from "./api"
 import { isImageMime } from "./constants"
 
+export function isInlineImage(mime: string | undefined) {
+  const type = mime?.split(";")[0].trim().toLowerCase()
+  return !!type && ["image/jpeg", "image/png", "image/gif", "image/webp"].includes(type)
+}
+
 // The signer can issue an inline URL even when the download handler must
 // send an attachment. Only offer Open for go/internal/mimekit.IsInlineSafe.
 export function inlinePreviewUrl(mime: string | undefined, signed?: URLData) {
   const type = mime?.split(";")[0].trim().toLowerCase()
-  if (
-    !type ||
-    ![
-      "image/gif",
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "application/pdf",
-      "text/plain",
-    ].includes(type)
-  )
-    return undefined
+  if (!isInlineImage(type) && type !== "application/pdf" && type !== "text/plain") return undefined
   return signed?.inline_url || undefined
 }
 

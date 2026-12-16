@@ -156,11 +156,11 @@
       "dropFiles": "Přetáhněte soubory nebo",
       "dropImages": "Přetáhněte obrázky nebo",
       "dropInvoices": "Přetáhněte faktury nebo",
-      "emptyAll": "Zatím nejsou připojeny žádné soubory.",
-      "emptyDocuments": "Zatím žádné dokumenty. Návody, záruky, certifikáty.",
-      "emptyImages": "Zatím žádné obrázky. Přidejte obrázky položky, abyste je mohli použít na kartách.",
-      "emptyInvoices": "Zatím žádné faktury. Přidejte doklady o nákupu, aby se zobrazily v reportech.",
-      "emptyOther": "Zatím žádné další soubory."
+      "emptyAll": "Fotka pomůže položku rozpoznat. Díky účtence nebo návodu budou údaje o nákupu a údržbě po ruce.",
+      "emptyDocuments": "Tady se zobrazí návody, záruční listy a certifikáty k položce.",
+      "emptyImages": "Zatím žádné obrázky. Fotka položky nebo sériového čísla ji pomůže rozpoznat.",
+      "emptyInvoices": "Tady se zobrazí účtenky a faktury se štítkem faktura.",
+      "emptyOther": "Tady se zobrazí ostatní přílohy, například ZIP archiv projektu."
     },
     "historyDescription": "Každá změna této položky — kdo, kdy a co se změnilo.",
     "historyEmpty": "Zatím žádná aktivita.",

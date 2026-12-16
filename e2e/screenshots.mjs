@@ -189,6 +189,13 @@ async function captureQuickAttach(pageTestId, prefix, entityName) {
   const postUploadSelector = isCommodity
     ? '[data-testid="commodity-files-grid"], [data-testid="commodity-files-list"]'
     : '[data-testid="entity-files-panel-grid"]'
+  const addFiles = page.getByTestId("entity-files-panel-add")
+  if (!isCommodity && (await addFiles.isVisible())) {
+    await addFiles.click()
+    await page.locator(attachSelector).waitFor()
+    await settle()
+    await shoot(`${prefix}-add-files`, false)
+  }
   const attachBtn = page.locator(attachSelector)
   if ((await attachBtn.count()) === 0) {
     console.warn(`   ${prefix}: attach affordance missing on ${pageTestId}; skipping`)
@@ -236,6 +243,7 @@ async function captureQuickAttach(pageTestId, prefix, entityName) {
   // than synthesising a real drop, which jsdom and headless Chromium
   // both treat differently from a user gesture).
   console.log(`-> ${prefix}c: ${entityName} dialog with file queued`)
+  if (!isCommodity && (await addFiles.isVisible())) await addFiles.click()
   await attachBtn.click()
   await page.waitForSelector('[data-testid="files-upload-dropzone"]')
   await page.setInputFiles('[data-testid="files-upload-input"]', {

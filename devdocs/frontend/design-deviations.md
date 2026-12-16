@@ -813,6 +813,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) for #3247.
 - **Reversion plan**: Reconcile when the mock includes live previews and separate browser and download actions.
 
+#### 2026-12-17 — Inspect a file before linking it and guide the first attachment
+
+- **Issue/PR**: [#3271](https://github.com/denisvmedia/inventario/issues/3271), [#3274](https://github.com/denisvmedia/inventario/issues/3274), [#3284](https://github.com/denisvmedia/inventario/issues/3284)
+- **Mock**: `FileBrowserView`, `FilePreviewDialog` and `EmptyStatesView` show the library, preview and first-use layouts. The mock omits the attachment picker and the upload or link menu for an empty place.
+- **Reality**: The picker offers grid and list views with separate preview and attach buttons. A preview keeps the target visible when expanded. Empty locations and areas offer one Add files menu. The library and item tab hide empty filters and give examples. Filtered misses have a reset action.
+- **Why**: Users can distinguish files before attaching them, reuse a single copy and upload a first file directly to the intended destination.
+- **Approved by**: user (explicit, epic #3247)
+- **Reversion plan**: Align with the mock when it includes the picker, attachment choices and empty sections.
+
 #### 2026-12-16 — Browse and search every file in Attach existing
 
 - **Issue/PR**: [#3272](https://github.com/denisvmedia/inventario/issues/3272), [#3273](https://github.com/denisvmedia/inventario/issues/3273)

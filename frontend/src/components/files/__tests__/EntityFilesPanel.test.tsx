@@ -23,7 +23,7 @@ const groupFixture: Schema<"models.LocationGroup">[] = [
 ]
 
 function renderPanel(
-  linkedEntityType: "commodity" | "location" = "commodity",
+  linkedEntityType: "commodity" | "location" | "area" = "commodity",
   options: { onAttachClick?: () => void; canEdit?: boolean } = {}
 ) {
   setAccessToken("good-token")
@@ -38,6 +38,7 @@ function renderPanel(
               <EntityFilesPanel
                 linkedEntityType={linkedEntityType}
                 linkedEntityId={COMMODITY}
+                entityName="Studio"
                 onAttachClick={options.onAttachClick}
                 canEdit={options.canEdit ?? true}
               />
@@ -125,18 +126,33 @@ describe("<EntityFilesPanel />", () => {
     const user = userEvent.setup()
     server.use(...groupHandlers.list(groupFixture), ...fileHandlers.list(SLUG, []))
     renderPanel("location", { onAttachClick: vi.fn() })
-    await user.click(await screen.findByTestId("entity-files-panel-attach-existing"))
-    expect(await screen.findByTestId("attach-existing-dialog")).toBeInTheDocument()
+    const trigger = await screen.findByRole("button", { name: "Add files" })
+    expect(screen.getByTestId("entity-files-panel-empty")).toHaveTextContent("lease")
+    expect(screen.queryByTestId("entity-files-panel-attach-existing")).toBeNull()
+    await user.click(trigger)
+    await user.click(await screen.findByRole("menuitem", { name: /Choose from Files.*link/i }))
+    expect(await screen.findByTestId("attach-existing-dialog")).toHaveTextContent("Studio")
+    await user.keyboard("{Escape}")
+    expect(await screen.findByRole("button", { name: "Add files" })).toBeVisible()
   })
 
-  it("renders the Attach files button and fires onAttachClick when clicked", async () => {
+  it("offers an upload from the empty area menu", async () => {
     const user = userEvent.setup()
     const onAttachClick = vi.fn()
     server.use(...groupHandlers.list(groupFixture), ...fileHandlers.list(SLUG, []))
-    renderPanel("commodity", { onAttachClick })
+    renderPanel("area", { onAttachClick })
+    await user.click(await screen.findByRole("button", { name: "Add files" }))
+    expect(screen.getByTestId("entity-files-panel-empty")).toHaveTextContent("repair receipt")
     const btn = await screen.findByTestId("entity-files-panel-attach")
     await user.click(btn)
     expect(onAttachClick).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the subject-specific guidance for a viewer without offering writes", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...fileHandlers.list(SLUG, []))
+    renderPanel("area", { onAttachClick: vi.fn(), canEdit: false })
+    expect(await screen.findByTestId("entity-files-panel-empty")).toHaveTextContent("room photo")
+    expect(screen.queryByTestId("entity-files-panel-add")).toBeNull()
   })
 
   it("opens a clicked file in the side detail panel in place, not routing away (#1963)", async () => {
