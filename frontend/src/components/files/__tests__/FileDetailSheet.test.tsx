@@ -162,7 +162,7 @@ describe("<FileDetailSheet />", () => {
       expect(await screen.findByTestId("file-links-standalone")).toBeInTheDocument()
     })
 
-    it("removes one attachment without deleting the file", async () => {
+    it("names the file and target, allows dismissal and detaches only on confirmation", async () => {
       const user = userEvent.setup()
       let detached = 0
       let deleted = false
@@ -182,11 +182,149 @@ describe("<FileDetailSheet />", () => {
         })
       )
       renderSheet("f1")
-      await user.click(await screen.findByRole("button", { name: /remove attachment to lens/i }))
+      const remove = await screen.findByRole("button", { name: /remove attachment to lens/i })
+      await user.click(remove)
+      const dialog = await screen.findByTestId("detach-dialog")
+      expect(dialog).toHaveTextContent("Receipt (rec.pdf)")
+      expect(dialog).toHaveTextContent("Lens")
+      expect(dialog).toHaveTextContent(/stays in Files and on every other object/)
+      await user.keyboard("{Escape}")
+      expect(screen.queryByTestId("detach-dialog")).not.toBeInTheDocument()
+      await user.click(remove)
+      await user.click(screen.getByRole("button", { name: "Cancel" }))
+      expect(detached).toBe(0)
+      await user.click(remove)
+      await user.dblClick(screen.getByTestId("detach-confirm"))
       await waitFor(() => expect(detached).toBe(1))
       expect(deleted).toBe(false)
-      expect(screen.queryByTestId("confirm-dialog")).not.toBeInTheDocument()
+      expect(screen.queryByTestId("detach-dialog")).not.toBeInTheDocument()
     })
+
+    it.each([
+      ["location", "files"],
+      ["area", "images"],
+      ["commodity", "documents"],
+      ["draft", "documents"],
+    ])("restores the only link to a %s in its original bucket", async (entityType, meta) => {
+      const user = userEvent.setup()
+      const link = {
+        id: "only",
+        entity_id: "target",
+        entity_name: "Test",
+        entity_type: entityType,
+        meta,
+      }
+      const linked = { ...receipt, links: [link] }
+      let linkedNow = true
+      const attached = vi.fn()
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        http.get(apiUrl(`/g/${SLUG}/files/f1`), () =>
+          HttpResponse.json({
+            id: "f1",
+            attributes: linkedNow ? linked : { ...linked, links: [] },
+          })
+        ),
+        ...fileHandlers.detach(SLUG, "f1", "only", { ...linked, links: [] }, () => {
+          linkedNow = false
+        }),
+        ...fileHandlers.attach(SLUG, "f1", {
+          attributes: linked,
+          onBody: (attrs) => {
+            linkedNow = true
+            attached(attrs)
+          },
+        })
+      )
+      renderSheet()
+      await user.click(await screen.findByTestId(`file-link-remove-${entityType}-target`))
+      await user.click(screen.getByTestId("detach-confirm"))
+      expect(await screen.findByTestId("file-links-standalone")).toBeInTheDocument()
+      await user.dblClick(await screen.findByRole("button", { name: /reattach to .*Test/i }))
+      await screen.findByTestId(`file-link-${entityType}-target`)
+      expect(attached).toHaveBeenCalledExactlyOnceWith({
+        entity_type: entityType,
+        entity_id: "target",
+        meta,
+      })
+      expect(screen.queryByRole("button", { name: /reattach to/i })).not.toBeInTheDocument()
+    })
+
+    it("warns before clearing a cover and restores just the photo, preserving any new cover", async () => {
+      const user = userEvent.setup()
+      const photo = {
+        ...receipt,
+        category: "images",
+        type: "image",
+        links: [{ ...receipt.links[0], meta: "images" }],
+      }
+      const updateItem = vi.fn()
+      const reattached = vi.fn()
+      const itemUrl = apiUrl(`/g/${SLUG}/commodities/c1`)
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...fileHandlers.detail(SLUG, "f1", photo),
+        http.get(itemUrl, () =>
+          HttpResponse.json({ data: { id: "c1", attributes: { cover_file_id: "f1" } } })
+        ),
+        http.put(itemUrl, () => {
+          updateItem()
+          return HttpResponse.json({})
+        }),
+        http.patch(itemUrl, () => {
+          updateItem()
+          return HttpResponse.json({})
+        }),
+        ...fileHandlers.detach(SLUG, "f1", "l1", { ...photo, links: [] }),
+        ...fileHandlers.attach(SLUG, "f1", { attributes: photo, onBody: reattached })
+      )
+      renderSheet()
+      await user.click(await screen.findByTestId("file-link-remove-commodity-c1"))
+      expect(await screen.findByText(/this photo is the cover/i)).toBeInTheDocument()
+      await user.click(screen.getByTestId("detach-confirm"))
+      const restore = await screen.findByRole("button", { name: /reattach to camera/i })
+      expect(screen.getByText(/use the star/i)).toBeInTheDocument()
+      await user.click(restore)
+      await waitFor(() =>
+        expect(reattached).toHaveBeenCalledExactlyOnceWith({
+          entity_type: "commodity",
+          entity_id: "c1",
+          meta: "images",
+        })
+      )
+      expect(updateItem).not.toHaveBeenCalled()
+    })
+
+    it.each([403, 500])(
+      "keeps the link and does not refresh on detach error %i",
+      async (status) => {
+        const user = userEvent.setup()
+        const read = vi.fn()
+        const attempt = vi.fn()
+        const url = apiUrl(`/g/${SLUG}/files/f1`)
+        server.use(
+          ...groupHandlers.list(groupFixture),
+          http.get(url, () => {
+            read()
+            return HttpResponse.json({ id: "f1", attributes: receipt })
+          }),
+          http.delete(`${url}/links/l2`, () => {
+            attempt()
+            return HttpResponse.json({}, { status })
+          })
+        )
+        renderSheet()
+        await user.click(await screen.findByTestId("file-link-remove-commodity-c2"))
+        const prior = read.mock.calls.length
+        await user.click(screen.getByTestId("detach-confirm"))
+        await waitFor(() => expect(attempt).toHaveBeenCalledOnce())
+        await waitFor(() =>
+          expect(screen.getByTestId("file-link-remove-commodity-c2")).toBeEnabled()
+        )
+        expect(read).toHaveBeenCalledTimes(prior)
+        expect(screen.queryByRole("button", { name: /reattach to/i })).not.toBeInTheDocument()
+      }
+    )
 
     it("names every attachment in the delete confirmation", async () => {
       const user = userEvent.setup()

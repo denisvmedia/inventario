@@ -867,6 +867,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: agent-suggested-then-user-confirmed — issue #1538 §3 specifies replacing the freeform input with curated pills and notes the #1400 coordination.
 - **Reversion plan**: Resolve when #1400 lands a proper Tags entity — pills then match by id again, and the i18n keys become tag-record labels.
 
+#### 2026-12-16 — Confirm and restore a file attachment
+
+- **Issue/PR**: #3270
+- **Mock**: [File detail](../../design-mocks/src/components/FileDetail.tsx) shows the attached object's name. It has no flow for removing or restoring individual links.
+- **Reality**: The × beside a link opens a confirmation that names the file and object and warns about a cover change. The file panel offers Reattach for each removed link while it stays open.
+- **Why**: Detaching leaves the file and its other links in place. An inline action keeps recovery accessible after the toast disappears and avoids overwriting a newer cover.
+- **Approved by**: user (explicit) for #3270 on 2026-12-16.
+- **Reversion plan**: Follow the mock once it includes attachment recovery.
+
 ### Tags
 
 #### 2026-11-29 — Tag colors reach 4.5:1 on their tint

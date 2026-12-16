@@ -112,6 +112,12 @@ export function FileDetailSheet({
   // flow (#1448), so gate on path being truthy — an empty path means we have no
   // displayable filename even if `ext` is set (otherwise we'd render a stray ".pdf").
   const filename = file?.path ? appendExt(file.path, file.ext) : ""
+  const fileLabel =
+    !filename || filename === title
+      ? title
+      : file?.path === title
+        ? filename
+        : `${title} (${filename})`
 
   async function onDelete() {
     if (!file) return
@@ -192,7 +198,12 @@ export function FileDetailSheet({
 
                   <dt className="text-muted-foreground">{t("files:detail.linkedEntity")}</dt>
                   <dd className="min-w-0">
-                    <FileLinksList file={file} canEdit={canEdit} />
+                    <FileLinksList
+                      key={file.id}
+                      file={file}
+                      fileLabel={fileLabel}
+                      canEdit={canEdit}
+                    />
                   </dd>
 
                   {file.created_at ? (

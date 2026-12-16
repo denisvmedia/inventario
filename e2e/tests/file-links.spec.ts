@@ -202,7 +202,22 @@ test.describe("One file, several items (#2806)", () => {
     await recorder.takeScreenshot("file-links-linked-to");
 
     recorder.log(`Step ${step++}: remove the attachment to item A`);
-    await sheet.getByTestId(`file-link-remove-commodity-${itemA.id}`).click();
+    const remove = sheet.getByTestId(`file-link-remove-commodity-${itemA.id}`);
+    const confirmation = page.getByTestId("detach-dialog");
+    await remove.click();
+    await expect(confirmation).toContainText(itemA.name);
+    await expect(confirmation).toContainText(`${receiptTitle}.pdf`);
+    await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
+    await expect(links.locator("li")).toHaveCount(3);
+    await remove.click();
+    await confirmation.getByTestId("detach-confirm").click();
+    await expect(links.locator("li")).toHaveCount(2);
+    await sheet.getByRole("button", { name: `Reattach to ${itemA.name}` }).click();
+    await expect(links.locator("li")).toHaveCount(3);
+    await remove.click();
+    await confirmation.getByTestId("detach-confirm").click();
     await expect(links.locator("li")).toHaveCount(2);
     await expect(
       links.getByTestId(`file-link-commodity-${itemA.id}`),
