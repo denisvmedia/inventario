@@ -194,27 +194,37 @@ The star only shows in grid view, and only on photos.
 
 ## View images and PDFs
 
-Open any file from the Files page or an item's **Files** tab to see its details
-panel, which includes an inline preview for images and PDFs. From there you can
-expand to a full-screen viewer.
+Open a file from **Files** or an item's **Files** tab. The panel fits the
+whole image or PDF page between the title and the actions. Scroll the details
+below it to check a long filename, description or list of attachments.
 
 ### Images
 
-Click an image preview (or the expand icon) to open the full-screen viewer:
+Select the image to expand it. You can also open an item's gallery directly
+from its cover in Quick view or on the item page. It opens on the cover,
+including one you picked yourself.
 
-- **Zoom** with the **+** / **−** buttons, the mouse wheel, or the `+` / `−`
-  keys.
-- **Pan** by clicking and dragging.
-- **Reset zoom** with the reset button or the `0` key.
-- **Fullscreen** fills your whole screen.
-- When you opened the image from a list of photos, **←** / **→** (or the
-  on-screen arrows) step through the other images in that view, with a position
-  counter (for example, "2 / 7").
-- Close with the **×** button or `Esc`.
+![An item gallery with the cover selected and three thumbnails along the bottom](../../assets/screenshots/item-gallery.png)
+
+- Select a thumbnail or use the left and right arrow keys to change photos.
+  Swipe the strip or use the arrows beside it to see more thumbnails. A
+  single photo has no strip.
+- **Fit** (`F`) shows the whole photo, even a very tall scan. Each new photo
+  starts in Fit. **100%** (`0`) shows it at its original size.
+- Zoom from 10% to 300% with **+** and **−**, the keyboard or the mouse
+  wheel. Drag an enlarged photo to inspect the edges.
+- **Open in new tab** shows the original in another tab. **Download** saves
+  a copy. You can also use your browser's image menu on the preview.
+- Close with **×** or `Esc`. If you opened the gallery from Quick view,
+  you're back in the same panel. Press `Esc` again to return to the list.
 
 ### PDFs
 
-PDFs preview inline too, and expand to a full reader with:
+Use the arrows above the page to turn pages. The preview adjusts to portrait
+and landscape pages. Choose **Fullscreen** to read more closely. The reader
+opens on your current page and the panel keeps your place when you return.
+
+The full reader includes
 
 - A **page thumbnail** rail you can toggle, plus previous/next page buttons and
   a page-number box to jump straight to a page.
@@ -223,9 +233,8 @@ PDFs preview inline too, and expand to a full reader with:
 - **Click-and-drag panning** when the page is bigger than the window.
 - **Download** and **Close** buttons in the toolbar.
 
-Files that aren't images or PDFs can't be previewed — the panel shows a "Preview
-not available. Download to view." message, and you can open or download the file
-from there.
+If a file has no preview, choose **Download** to view it with an app on your
+device. **Open in new tab** appears only when a browser view is available.
 
 ## File details: edit, download, delete
 
@@ -255,7 +264,8 @@ choice. Reattaching leaves any newer choice in place. To use the photo again,
 
 The action row gives you:
 
-- **Open in new tab** — opens the file in your browser.
+- **Open in new tab** — available for JPEG, PNG, GIF, WebP, PDF and plain text
+  when Inventario can provide a preview link.
 - **Download** — saves a copy.
 - **Edit metadata** — opens the file's edit page, described below.
 - **Delete file** — moves the file to the [Trash](../trash/) after a

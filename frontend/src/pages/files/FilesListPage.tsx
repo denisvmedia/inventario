@@ -5,9 +5,9 @@ import { ChevronLeft, ChevronRight, Search, Tag, Trash2, Upload, X } from "lucid
 
 import { CategoryTiles } from "@/components/files/CategoryTiles"
 import { FileCollection } from "@/components/files/FileCollection"
+import { galleryImages } from "@/features/files/gallery"
 import { FileDetailSheet } from "@/components/files/FileDetailSheet"
 import { FileViewToggle } from "@/components/files/FileViewToggle"
-import type { GalleryImage } from "@/components/files/ImageViewer"
 import { UploadFilesDialog } from "@/components/files/UploadFilesDialog"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -137,21 +137,7 @@ export function FilesListPage() {
   const allSelectedOnPage = items.length > 0 && items.every((it) => selected.has(it.file.id))
   const hasFilters = !!search || tags.length > 0 || activeTile !== "all"
 
-  // Image siblings for the fullscreen viewer's gallery navigation. We
-  // include only files with a signed URL (no URL = no rendered image)
-  // and the matching MIME prefix; the order matches the list grid so
-  // ←/→ in the viewer feels like "next card".
-  const imageSiblings: GalleryImage[] = useMemo(
-    () =>
-      items
-        .filter((it) => it.signedUrl?.url && it.file.mime_type?.startsWith("image/"))
-        .map((it) => ({
-          id: it.file.id,
-          url: it.signedUrl!.url,
-          alt: it.file.title?.trim() || it.file.path?.trim() || it.file.id,
-        })),
-    [items]
-  )
+  const imageSiblings = useMemo(() => galleryImages(items), [items])
 
   const activeTileMeta =
     FILE_CATEGORY_TILES.find((c) => c.key === activeTile) ?? FILE_CATEGORY_TILES[0]

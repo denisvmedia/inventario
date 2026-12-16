@@ -6,14 +6,13 @@ import { Link2, Upload } from "lucide-react"
 import { AttachExistingFileDialog } from "@/components/files/AttachExistingFileDialog"
 import type { FileCardCoverState } from "@/components/files/FileCard"
 import { FileCollection } from "@/components/files/FileCollection"
+import { galleryImages } from "@/features/files/gallery"
 import { FileDetailSheet } from "@/components/files/FileDetailSheet"
 import { FileViewToggle } from "@/components/files/FileViewToggle"
-import type { GalleryImage } from "@/components/files/ImageViewer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { isImageMime } from "@/features/files/constants"
 import { useFiles } from "@/features/files/hooks"
 import { fileReviewHref } from "@/features/files/listContext"
 import { useFilesViewMode } from "@/features/files/useFilesViewMode"
@@ -112,13 +111,7 @@ export function EntityFilesPanel({
   const { page, totalPages } = pageWithin(requestedPage, setPage, filesQuery.data?.total, pageSize)
 
   // This entity's photos, in grid order, for the fullscreen viewer's gallery.
-  const imageSiblings: GalleryImage[] = files
-    .filter(({ file, signedUrl }) => isImageMime(file.mime_type) && !!signedUrl?.url)
-    .map(({ file, signedUrl }) => ({
-      id: file.id,
-      url: signedUrl?.url ?? "",
-      alt: file.title?.trim() || file.path?.trim() || file.id,
-    }))
+  const imageSiblings = galleryImages(files)
 
   return (
     <Card data-testid="entity-files-panel">

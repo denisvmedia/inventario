@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
+  ExternalLink,
   Loader2,
   Maximize2,
   Minus,
   Plus,
-  RotateCcw,
   Trash2,
   X,
 } from "lucide-react"
@@ -21,331 +22,397 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useImageFadeIn } from "@/components/ui/fade-in-image"
-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion"
+import type { GalleryImage } from "@/features/files/gallery"
+import { cn } from "@/lib/utils"
+import { ImageStrip } from "./ImageStrip"
+import { usePreviewSize } from "./usePreviewSize"
 
-const MIN_SCALE = 0.5
-const MAX_SCALE = 6
-const STEP = 0.25
-// Wheel deltaY arrives in pixels; tame it so a normal mouse-wheel
-// flick doesn't snap to MAX_SCALE. The legacy Vue viewer used the
-// same coefficient.
-const WHEEL_COEFFICIENT = 0.0015
+const MIN_SCALE = 0.1
+const MAX_SCALE = 3
 
-// One image in the gallery navigator — id is used by the parent to map
-// the view-changed notification back to a route param so deep-links
-// stay in sync.
-export interface GalleryImage {
-  id: string
-  url: string
-  alt: string
+interface ViewerProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDelete?: () => void
+  returnFocus?: RefObject<HTMLElement | null>
+  retry?: () => void
 }
 
-// Lightweight image viewer: fullscreen <img> with mouse-wheel zoom +
-// click-and-drag pan (kept off the main thread by translating in CSS,
-// not React state on every mousemove). Replaces the legacy
-// `frontend/src/components/ImageViewerView.vue` for the React stack.
-//
-// Two callable shapes:
-//   1. Single — pass `url` + `alt`. The arrow keys are no-ops.
-//   2. Gallery — pass `siblings` + `index` + `onIndexChange`. ←/→
-//      cycle through siblings (with wrap-around), the toolbar surfaces
-//      previous/next buttons, and the parent gets notified so it can
-//      sync the route or its own selection state.
-// `onDelete` is optional. When wired, the toolbar surfaces an extra
-// destructive pill before the close button. The caller owns the
-// confirm + mutation; the viewer fires the callback and lets the
-// caller decide whether to close the overlay (the catch-all
-// `FilePreviewDialog.handleDelete` does close it).
-export type ImageViewerProps =
-  | {
-      open: boolean
-      onOpenChange: (open: boolean) => void
-      url: string
-      alt: string
-      onDelete?: () => void
-      siblings?: never
-      index?: never
-      onIndexChange?: never
-    }
-  | {
-      open: boolean
-      onOpenChange: (open: boolean) => void
-      url?: never
-      alt?: never
-      onDelete?: () => void
-      siblings: GalleryImage[]
-      index: number
-      onIndexChange?: (next: number) => void
-    }
+export type ImageViewerProps = ViewerProps &
+  (
+    | {
+        url: string
+        alt: string
+        downloadUrl?: string
+        siblings?: never
+        index?: never
+        onIndexChange?: never
+      }
+    | { siblings: GalleryImage[]; index: number; onIndexChange?: (next: number) => void }
+  )
+
+const control = "size-9 shrink-0 hover:bg-white/10 hover:text-white dark:hover:bg-white/10"
 
 export function ImageViewer(props: ImageViewerProps) {
-  const { open, onOpenChange } = props
-  const isGallery = "siblings" in props && Array.isArray(props.siblings)
-  const siblings = isGallery ? (props.siblings as GalleryImage[]) : []
-  const index = isGallery ? (props.index as number) : 0
-  const safeIndex = siblings.length > 0 ? Math.max(0, Math.min(index, siblings.length - 1)) : 0
-  const current = isGallery ? siblings[safeIndex] : null
-  const url = current?.url ?? props.url ?? ""
-  const alt = current?.alt ?? props.alt ?? ""
   const { t } = useTranslation()
-  const [scale, setScale] = useState(1)
-  const [offset, setOffset] = useState({ x: 0, y: 0 })
-  const draggingRef = useRef<{ x: number; y: number } | null>(null)
-  const containerRef = useRef<HTMLDivElement>(null)
-  // Fade the image in once it decodes instead of letting it snap onto
-  // the black backdrop (#1961). `useImageFadeIn` resets on `url`, so
-  // gallery navigation re-runs the fade. The opacity transition lives in
-  // the inline style next to the transform transition, so reduced-motion
-  // can't be a CSS variant here — gate it in JS instead.
-  const {
-    ref: imgRef,
-    status: imgStatus,
-    onLoad: onImgLoad,
-    onError: onImgError,
-  } = useImageFadeIn(url)
-  const prefersReducedMotion = usePrefersReducedMotion()
-  const imgSettled = imgStatus !== "loading"
-
-  const reset = useCallback(() => {
-    setScale(1)
-    setOffset({ x: 0, y: 0 })
-  }, [])
-
-  const onIndexChange = isGallery ? props.onIndexChange : undefined
-  const goPrev = useCallback(() => {
-    if (!isGallery || siblings.length === 0) return
-    const next = (safeIndex - 1 + siblings.length) % siblings.length
-    onIndexChange?.(next)
-  }, [isGallery, siblings.length, safeIndex, onIndexChange])
-  const goNext = useCallback(() => {
-    if (!isGallery || siblings.length === 0) return
-    const next = (safeIndex + 1) % siblings.length
-    onIndexChange?.(next)
-  }, [isGallery, siblings.length, safeIndex, onIndexChange])
-
-  // Reset zoom + pan whenever a fresh image opens; without this, a
-  // previous file's zoom state would carry over and the new image
-  // would render off-centre. URL is the dependency because gallery
-  // navigation swaps the underlying url without unmounting.
-  useEffect(() => {
-    // Sync external (open, url) props → local zoom/pan state.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (open) reset()
-  }, [open, url, reset])
-
-  // The wrapping Radix Dialog already traps focus and closes on Esc; this
-  // handler adds the viewer-specific shortcuts the Dialog doesn't know about
-  // — +/-/0 zoom and ←/→ gallery cycling. Esc stays here too as harmless
-  // defence-in-depth for the gallery/single modes.
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onOpenChange(false)
-      else if (e.key === "+" || e.key === "=") setScale((s) => clamp(s + STEP))
-      else if (e.key === "-") setScale((s) => clamp(s - STEP))
-      else if (e.key === "0") reset()
-      else if (e.key === "ArrowLeft") goPrev()
-      else if (e.key === "ArrowRight") goNext()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [open, onOpenChange, reset, goPrev, goNext])
-
+  const dialog = useRef<HTMLDivElement>(null)
+  const count = props.siblings?.length ?? 0
+  const index = Math.max(0, Math.min(props.index ?? 0, count - 1))
+  const current: GalleryImage | undefined = props.siblings
+    ? props.siblings[index]
+    : { id: props.url, alt: props.alt, url: props.url, downloadUrl: props.downloadUrl }
+  if (!current) return null
+  const select = (i: number) => props.onIndexChange?.((i + count) % count)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* Radix Dialog (modal, portalled) rather than a bare fixed overlay:
-          when this viewer is opened from inside the file-detail Sheet, a
-          plain peer overlay registered every click/drag as an "interaction
-          outside" the Sheet and dismissed it (#1962). As a stacked Dialog
-          layer, interactions land inside this content and leave the Sheet
-          underneath intact, so the toolbar, drag-to-pan, and the close
-          button all return to the panel instead of tearing it down. */}
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      {/* Radix owns Escape and the focus trap, including above an open sheet. */}
       <DialogContent
-        aria-label={alt}
+        ref={dialog}
+        showCloseButton={false}
+        onCloseAutoFocus={(event) => {
+          if (props.returnFocus?.current) {
+            event.preventDefault()
+            props.returnFocus.current.focus({ preventScroll: true })
+          }
+        }}
         data-testid="file-image-viewer"
-        className="flex h-screen max-h-none w-screen max-w-none flex-col gap-0 overflow-visible rounded-none border-0 bg-black/90 p-0 text-white [&>button]:hidden sm:max-w-none"
+        className="flex h-dvh max-h-none w-screen max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-black p-0 text-white sm:max-w-none"
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>{alt || t("files:detail.metadataTitle")}</DialogTitle>
-          <DialogDescription>{t("files:detail.metadataTitle")}</DialogDescription>
+          <DialogTitle>{current.alt || t("files:detail.metadataTitle")}</DialogTitle>
+          <DialogDescription>{t("files:viewer.shortcuts")}</DialogDescription>
         </DialogHeader>
-        <div className="flex items-center justify-between gap-2 p-3">
-          <p className="line-clamp-1 max-w-[60vw] text-sm">
-            {alt}
-            {isGallery && siblings.length > 1 ? (
-              <span
-                className="ml-2 text-xs text-white/60 tabular-nums"
-                data-testid="image-viewer-position"
-              >
-                {safeIndex + 1} / {siblings.length}
-              </span>
-            ) : null}
-          </p>
-          <div className="flex items-center gap-1">
-            {isGallery && siblings.length > 1 ? (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-white hover:bg-white/10 hover:text-white"
-                  onClick={goPrev}
-                  aria-label={t("files:viewer.prevImage", { defaultValue: "Previous image" })}
-                  data-testid="image-viewer-prev"
-                >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-white hover:bg-white/10 hover:text-white"
-                  onClick={goNext}
-                  aria-label={t("files:viewer.nextImage", { defaultValue: "Next image" })}
-                  data-testid="image-viewer-next"
-                >
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Button>
-                <span className="mx-1 h-4 w-px bg-white/20" aria-hidden="true" />
-              </>
-            ) : null}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-white hover:text-white hover:bg-white/10"
-              onClick={() => setScale((s) => clamp(s - STEP))}
-              aria-label={t("files:viewer.zoomOut", { defaultValue: "Zoom out" })}
-              data-testid="image-viewer-zoom-out"
-            >
-              <Minus className="size-4" aria-hidden="true" />
-            </Button>
-            <span
-              className="min-w-12 text-center text-xs tabular-nums"
-              data-testid="image-viewer-zoom-level"
-            >
-              {Math.round(scale * 100)}%
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-white hover:text-white hover:bg-white/10"
-              onClick={() => setScale((s) => clamp(s + STEP))}
-              aria-label={t("files:viewer.zoomIn", { defaultValue: "Zoom in" })}
-              data-testid="image-viewer-zoom-in"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-white hover:text-white hover:bg-white/10"
-              onClick={reset}
-              aria-label={t("files:viewer.reset", { defaultValue: "Reset zoom" })}
-              data-testid="image-viewer-reset"
-            >
-              <RotateCcw className="size-4" aria-hidden="true" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-white hover:text-white hover:bg-white/10"
-              onClick={() => containerRef.current?.requestFullscreen?.()}
-              aria-label={t("files:viewer.fullscreen", { defaultValue: "Fullscreen" })}
-              data-testid="image-viewer-fullscreen"
-            >
-              <Maximize2 className="size-4" aria-hidden="true" />
-            </Button>
-            {props.onDelete ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-white hover:bg-destructive/30 hover:text-white"
-                onClick={props.onDelete}
-                aria-label={t("files:detail.delete")}
-                title={t("files:detail.delete")}
-                data-testid="image-viewer-delete"
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-              </Button>
-            ) : null}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-white hover:text-white hover:bg-white/10"
-              onClick={() => onOpenChange(false)}
-              aria-label={t("files:viewer.close", { defaultValue: "Close" })}
-              data-testid="image-viewer-close"
-            >
-              <X className="size-5" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        {/* The viewport is mouse-only sugar — keyboard zoom (+/-/0) and Esc
-          are bound at the document level above, the toolbar covers the
-          accessible action set, so the static-div interactions are an
-          intentional enhancement, not the only path. */}
-        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-        <div
-          ref={containerRef}
-          className="relative flex flex-1 cursor-grab items-center justify-center overflow-hidden active:cursor-grabbing"
-          onWheel={(e) => {
-            e.preventDefault()
-            setScale((s) => clamp(s - e.deltaY * WHEEL_COEFFICIENT * s))
+        <ImageStage
+          image={current}
+          index={index}
+          count={count}
+          select={select}
+          close={() => props.onOpenChange(false)}
+          onDelete={props.onDelete}
+          retry={props.retry}
+          fullscreen={() => {
+            if (document.fullscreenElement === dialog.current) void document.exitFullscreen()
+            else void dialog.current?.requestFullscreen?.()
           }}
-          onMouseDown={(e) => {
-            draggingRef.current = { x: e.clientX - offset.x, y: e.clientY - offset.y }
-          }}
-          onMouseMove={(e) => {
-            if (!draggingRef.current) return
-            setOffset({
-              x: e.clientX - draggingRef.current.x,
-              y: e.clientY - draggingRef.current.y,
-            })
-          }}
-          onMouseUp={() => {
-            draggingRef.current = null
-          }}
-          onMouseLeave={() => {
-            draggingRef.current = null
-          }}
-        >
-          {imgStatus === "loading" ? (
-            <div
-              className="pointer-events-none absolute inset-0 flex items-center justify-center"
-              aria-hidden="true"
-              data-testid="image-viewer-loading"
-            >
-              <Loader2 className="size-8 animate-spin text-white/70" />
-            </div>
-          ) : null}
-          <img
-            ref={imgRef}
-            src={url}
-            alt={alt}
-            draggable={false}
-            decoding="async"
-            onLoad={onImgLoad}
-            onError={onImgError}
-            data-testid="image-viewer-img"
-            className="max-h-none max-w-none select-none"
-            style={{
-              transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-              transformOrigin: "center center",
-              // Skip the opacity fade entirely under reduced motion; the
-              // image just appears once decoded.
-              opacity: prefersReducedMotion || imgSettled ? 1 : 0,
-              // eslint-disable-next-line react-hooks/refs -- read during render is intentional: this only toggles a CSS transition string, not behaviour. Using state would cause an extra re-render per dragstart/dragend.
-              transition: draggingRef.current
-                ? "none"
-                : prefersReducedMotion
-                  ? "transform 80ms ease-out"
-                  : "transform 80ms ease-out, opacity 200ms ease-out",
-            }}
-          />
-        </div>
+        />
+        {props.siblings && count > 1 ? (
+          <ImageStrip images={props.siblings} index={index} select={select} />
+        ) : null}
       </DialogContent>
     </Dialog>
   )
 }
 
-function clamp(v: number) {
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, v))
+interface StageProps {
+  image: GalleryImage
+  index: number
+  count: number
+  select: (index: number) => void
+  close: () => void
+  fullscreen: () => void
+  onDelete?: () => void
+  retry?: () => void
+}
+
+function clamp(value: number, bound: number) {
+  return Math.max(-bound, Math.min(bound, value))
+}
+
+// Keep the toolbar mounted across photo changes so its controls retain focus.
+// Fit uses intrinsic pixels and never stretches a small photo.
+function ImageStage({
+  image,
+  index,
+  count,
+  select,
+  close,
+  fullscreen,
+  onDelete,
+  retry,
+}: StageProps) {
+  const { t } = useTranslation()
+  const { ref: imgRef, status, onLoad, onError } = useImageFadeIn(image.url)
+  const { ref, node, width, height } = usePreviewSize()
+  const [natural, setNatural] = useState({ width: 0, height: 0 })
+  const [manual, setManual] = useState<number | null>(null)
+  const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [tracked, setTracked] = useState(image.id)
+  if (tracked !== image.id) {
+    setTracked(image.id)
+    setNatural({ width: 0, height: 0 })
+    setManual(null)
+    setOffset({ x: 0, y: 0 })
+  }
+  const drag = useRef<{ x: number; y: number } | null>(null)
+  useLayoutEffect(() => {
+    const img = imgRef.current
+    if (status === "loaded" && img) {
+      setNatural({ width: img.naturalWidth, height: img.naturalHeight })
+    }
+  }, [imgRef, status, image.id])
+  const fit =
+    natural.width && natural.height && width && height
+      ? Math.min(1, width / natural.width, height / natural.height)
+      : 1
+  const scale = manual ?? fit
+  const boundX = Math.max(0, (natural.width * scale - width) / 2)
+  const boundY = Math.max(0, (natural.height * scale - height) / 2)
+  const x = clamp(offset.x, boundX)
+  const y = clamp(offset.y, boundY)
+  const zoom = useCallback((value: number | null) => {
+    setManual(value === null ? null : Math.max(MIN_SCALE, Math.min(MAX_SCALE, value)))
+    setOffset({ x: 0, y: 0 })
+  }, [])
+  const step = useCallback(
+    (direction: number) => zoom((Math.round(scale * 10) + direction) / 10),
+    [zoom, scale]
+  )
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
+      if (e.key === "+" || e.key === "=") step(1)
+      else if (e.key === "-" && scale > MIN_SCALE) step(-1)
+      else if (e.key === "0") zoom(1)
+      else if (e.key.toLowerCase() === "f") zoom(null)
+      else if (count > 1 && e.key === "ArrowLeft") select(index - 1)
+      else if (count > 1 && e.key === "ArrowRight") select(index + 1)
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener("keydown", shortcut)
+    return () => window.removeEventListener("keydown", shortcut)
+  }, [count, index, scale, select, zoom, step])
+
+  useEffect(() => {
+    if (!node) return
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault()
+      if (!event.deltaY || (event.deltaY > 0 && scale <= MIN_SCALE)) return
+      zoom(scale * Math.exp(-event.deltaY * (event.deltaMode ? 0.05 : 0.002)))
+    }
+    node.addEventListener("wheel", wheel, { passive: false })
+    return () => node.removeEventListener("wheel", wheel)
+  }, [node, scale, zoom])
+
+  const failed = !image.loading && (!image.url || status === "error")
+  const loading = image.loading || (image.url && status === "loading")
+  return (
+    <>
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-1 p-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 max-md:basis-full md:contents">
+          <p className="min-w-0 flex-1 truncate px-1 text-sm">{image.alt}</p>
+          {count > 1 ? (
+            <>
+              <span
+                className="text-xs text-white/80 tabular-nums"
+                aria-live="polite"
+                data-testid="image-viewer-position"
+              >
+                {index + 1} / {count}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={control}
+                onClick={() => select(index - 1)}
+                aria-label={t("files:viewer.prevImage")}
+                data-testid="image-viewer-prev"
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={control}
+                onClick={() => select(index + 1)}
+                aria-label={t("files:viewer.nextImage")}
+                data-testid="image-viewer-next"
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </>
+          ) : null}
+          {image.url && !failed ? (
+            <Button asChild variant="ghost" size="icon" className={control}>
+              <a
+                href={image.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t("files:detail.openInNewTab")}
+                title={t("files:detail.openInNewTab")}
+                data-testid="image-viewer-open"
+              >
+                <ExternalLink aria-hidden="true" />
+              </a>
+            </Button>
+          ) : null}
+          {image.downloadUrl ? (
+            <Button asChild variant="ghost" size="icon" className={control}>
+              <a
+                href={image.downloadUrl}
+                download
+                aria-label={t("files:detail.download")}
+                title={t("files:detail.download")}
+                data-testid="image-viewer-download"
+              >
+                <Download aria-hidden="true" />
+              </a>
+            </Button>
+          ) : null}
+          {onDelete ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={control}
+              onClick={onDelete}
+              aria-label={t("files:detail.delete")}
+              data-testid="image-viewer-delete"
+            >
+              <Trash2 aria-hidden="true" />
+            </Button>
+          ) : null}
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(control, "md:order-last")}
+            onClick={close}
+            aria-label={t("files:viewer.close")}
+            data-testid="image-viewer-close"
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+        {!failed ? (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={control}
+              onClick={() => step(-1)}
+              disabled={scale <= MIN_SCALE}
+              aria-label={t("files:viewer.zoomOut")}
+              data-testid="image-viewer-zoom-out"
+            >
+              <Minus aria-hidden="true" />
+            </Button>
+            <span
+              className="min-w-12 text-center text-xs tabular-nums"
+              data-testid="image-viewer-zoom-level"
+            >
+              {scale < 0.005 ? "<1" : Math.round(scale * 100)}%
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={control}
+              onClick={() => step(1)}
+              disabled={scale >= MAX_SCALE}
+              aria-label={t("files:viewer.zoomIn")}
+              data-testid="image-viewer-zoom-in"
+            >
+              <Plus aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="hover:bg-white/10 hover:text-white aria-pressed:bg-white/20"
+              aria-pressed={manual === null}
+              onClick={() => zoom(null)}
+              data-testid="image-viewer-fit"
+            >
+              {t("files:viewer.fit")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="hover:bg-white/10 hover:text-white aria-pressed:bg-white/20"
+              title={t("files:viewer.reset")}
+              aria-pressed={manual === 1}
+              onClick={() => zoom(1)}
+              data-testid="image-viewer-reset"
+            >
+              100%
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className={control}
+              onClick={fullscreen}
+              aria-label={t("files:viewer.fullscreen")}
+              data-testid="image-viewer-fullscreen"
+            >
+              <Maximize2 aria-hidden="true" />
+            </Button>
+          </>
+        ) : null}
+      </div>
+      {retry ? (
+        <Button className="self-center" variant="secondary" onClick={retry}>
+          {t("files:viewer.retry")}
+        </Button>
+      ) : null}
+      <div
+        ref={ref}
+        data-testid="image-viewer-viewport"
+        className={cn(
+          "relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden",
+          (boundX > 0 || boundY > 0) && "cursor-grab active:cursor-grabbing"
+        )}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || (!boundX && !boundY)) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          drag.current = { x: e.clientX - x, y: e.clientY - y }
+        }}
+        onPointerMove={(e) => {
+          if (!drag.current) return
+          setOffset({
+            x: clamp(e.clientX - drag.current.x, boundX),
+            y: clamp(e.clientY - drag.current.y, boundY),
+          })
+        }}
+        onPointerUp={(event) => {
+          if (
+            event.button === 0 &&
+            event.target === event.currentTarget &&
+            !drag.current &&
+            !boundX &&
+            !boundY
+          )
+            close()
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null
+        }}
+      >
+        {loading ? (
+          <Loader2
+            className="absolute size-8 motion-safe:animate-spin"
+            aria-hidden="true"
+            data-testid="image-viewer-loading"
+          />
+        ) : null}
+        {failed ? (
+          <p role="status" className="px-4 text-sm">
+            {t(image.downloadUrl ? "files:detail.noPreview" : "files:detail.previewLoadError")}
+          </p>
+        ) : image.url ? (
+          <img
+            ref={imgRef}
+            src={image.url}
+            alt={image.alt}
+            draggable={false}
+            decoding="async"
+            onLoad={onLoad}
+            onError={onError}
+            data-testid="image-viewer-img"
+            className="max-h-none max-w-none shrink-0 select-none motion-safe:transition-opacity"
+            style={{
+              transform: `translate(${x}px, ${y}px) scale(${scale})`,
+              opacity: loading ? 0 : 1,
+            }}
+          />
+        ) : null}
+      </div>
+    </>
+  )
 }

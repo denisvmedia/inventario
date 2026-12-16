@@ -42,6 +42,7 @@ interface LocationReportProps {
   // the sellers could not be loaded (the cell stays empty with a note).
   sellerNameFor?: (sellerId?: string) => string | null
   imageSize: PhotoSize
+  forPrint?: boolean
   groupCurrency: string
   generatedDate: string
 }
@@ -55,6 +56,7 @@ export function LocationReport({
   areaLabelFor,
   sellerNameFor = () => "",
   imageSize,
+  forPrint,
   groupCurrency,
   generatedDate,
 }: LocationReportProps) {
@@ -246,7 +248,7 @@ export function LocationReport({
             ) : null}
 
             {/* Photos */}
-            <PhotoSection photos={photos} imageSize={imageSize} />
+            <PhotoSection photos={photos} imageSize={imageSize} forPrint={forPrint} />
           </div>
         )
       })}

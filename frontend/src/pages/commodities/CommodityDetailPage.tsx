@@ -919,14 +919,21 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             >
               <div className="flex items-start gap-3 pr-9">
                 <div className="shrink-0 [@media(max-height:500px)]:[&>*]:!size-12">
-                  <CommodityThumb
-                    cover={commodity.cover}
-                    type={type}
-                    icon={itemTypes.get(type)?.Icon}
-                    name={commodity.name}
-                    size={commodity.cover ? 96 : 48}
-                    testId="commodity-detail-thumb"
-                  />
+                  {commodity.cover ? (
+                    <CommodityCoverPanel
+                      compact
+                      commodity={commodity}
+                      className="[@media(max-height:500px)]:[&>*]:!size-12"
+                    />
+                  ) : (
+                    <CommodityThumb
+                      type={type}
+                      icon={itemTypes.get(type)?.Icon}
+                      name={commodity.name}
+                      size={48}
+                      testId="commodity-detail-thumb"
+                    />
+                  )}
                 </div>
                 <div className="min-w-0 space-y-1">
                   <h1

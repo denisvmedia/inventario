@@ -15,11 +15,9 @@ import { AttachExistingFileDialog } from "@/components/files/AttachExistingFileD
 import { FileCollection } from "@/components/files/FileCollection"
 import { FileDetailSheet } from "@/components/files/FileDetailSheet"
 import { FileViewToggle } from "@/components/files/FileViewToggle"
-import type { GalleryImage } from "@/components/files/ImageViewer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { isImageMime } from "@/features/files/constants"
 import { useFileCategoryCounts, useFiles } from "@/features/files/hooks"
 import { fileReviewHref } from "@/features/files/listContext"
 import { useFilesViewMode } from "@/features/files/useFilesViewMode"
@@ -226,22 +224,6 @@ export function CommodityFilesTab({
   )
   const { page, totalPages } = pageWithin(requestedPage, setPage, filesQuery.data?.total, PAGE_SIZE)
 
-  // This commodity's photos, in grid order, for the fullscreen viewer's
-  // gallery navigation inside the detail sheet. Memoized like `files` /
-  // `counts` so a re-render doesn't hand FileDetailSheet a fresh array
-  // reference each time.
-  const imageSiblings: GalleryImage[] = useMemo(
-    () =>
-      files
-        .filter(({ file, signedUrl }) => isImageMime(file.mime_type) && !!signedUrl?.url)
-        .map(({ file, signedUrl }) => ({
-          id: file.id,
-          url: signedUrl?.url ?? "",
-          alt: file.title?.trim() || file.path?.trim() || file.id,
-        })),
-    [files]
-  )
-
   const activeChipDef = CHIPS.find((c) => c.id === activeChip) ?? CHIPS[0]
   const ActiveEmptyIcon = activeChipDef.icon
 
@@ -407,7 +389,7 @@ export function CommodityFilesTab({
         // The review page returns here when the user is done.
         onEdit={(id) => navigate(fileReviewHref(slug, id, listContextFromLocation(location)))}
         canEdit={canEdit}
-        imageSiblings={imageSiblings}
+        commodityId={commodityId}
         onSelectSibling={(id) => setSelectedId(id)}
       />
       {onAttachClick ? (

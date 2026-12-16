@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { ArrowLeft, Building2, LayoutGrid, MapPin, Package, Printer, Rows3 } from "lucide-react"
@@ -231,9 +231,40 @@ export function InsuranceReportPage() {
       ? detail.isError || commoditiesQuery.isError || areas.isError
       : commoditiesQuery.isError || locations.isError || areas.isError
 
+  const sheetRef = useRef<HTMLElement>(null)
   const photosReady = imageFilesQuery.isSuccess && !imageFilesQuery.isPlaceholderData
   const canPrint =
     !isLoading && !isError && (mode === "item" ? !!commodity && photosReady : !!selectedLocation)
+
+  // Print media can switch a picture's source after the browser has
+  // already taken its snapshot. Request the print variants first and
+  // wait for them before opening the dialog. Cancel on a subject change.
+  const [printSubject, setPrintSubject] = useState<URLSearchParams>()
+  const preparing = printSubject === searchParams && canPrint
+  if (printSubject && !preparing) setPrintSubject(undefined)
+  useEffect(() => {
+    if (!preparing || !sheetRef.current) return
+    const sheet = sheetRef.current
+    let canceled = false
+    async function print() {
+      // A failed size may switch to a smaller variant. Wait for that
+      // fallback too, bounded by the original and three thumbnail sizes.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const images = Array.from(sheet.querySelectorAll("img"))
+        const ready = await Promise.allSettled(images.map((img) => img.decode()))
+        if (canceled) return
+        if (ready.every((result) => result.status === "fulfilled")) break
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        if (canceled) return
+      }
+      window.print()
+      setPrintSubject(undefined)
+    }
+    void print()
+    return () => {
+      canceled = true
+    }
+  }, [preparing])
 
   return (
     <>
@@ -366,8 +397,9 @@ export function InsuranceReportPage() {
                 type="button"
                 size="sm"
                 className="gap-1.5"
-                disabled={!canPrint}
-                onClick={() => window.print()}
+                disabled={!canPrint || preparing}
+                aria-busy={preparing}
+                onClick={() => setPrintSubject(searchParams)}
                 data-testid="insurance-report-print"
               >
                 <Printer className="size-4" aria-hidden="true" />
@@ -378,6 +410,7 @@ export function InsuranceReportPage() {
 
           {/* Report sheet */}
           <article
+            ref={sheetRef}
             className="print-sheet overflow-hidden rounded-2xl border border-border bg-card shadow-sm print:rounded-none print:border-0 print:shadow-none"
             data-testid="insurance-report-sheet"
           >
@@ -418,6 +451,7 @@ export function InsuranceReportPage() {
                     commodity={commodity}
                     imageFiles={imageFilesQuery.data?.files ?? []}
                     imageSize={photoSize}
+                    forPrint={preparing}
                     areaLabel={areaLabelFor(commodity.area_id)}
                     sellerName={sellerNameFor(commodity.seller_id)}
                     groupCurrency={groupCurrency}
@@ -438,6 +472,7 @@ export function InsuranceReportPage() {
                   areaLabelFor={areaLabelFor}
                   sellerNameFor={sellerNameFor}
                   imageSize={photoSize}
+                  forPrint={preparing}
                   groupCurrency={groupCurrency}
                   generatedDate={generatedDate}
                 />

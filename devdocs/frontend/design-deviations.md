@@ -44,6 +44,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) for the #3247 acceptance criteria using the existing visual language.
 - **Reversion plan**: Reconcile the responsive rows, compact disclosure, and direct links when the design mock covers these flows.
 
+#### 2026-12-17 — Item gallery in Quick view and full details
+
+- **Issue/PR**: #3263, #3264, #3265
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) shows a photo grid. [ImageViewerView](../../design-mocks/src/views/ImageViewerView.tsx) starts at 100% and puts zoom and thumbnails together.
+- **Reality**: The existing cover in Quick view opens the same gallery as full details. Both use a dark viewer with a responsive toolbar, Fit and 100% actions, 10% to 300% manual zoom, bounded dragging and a separate scrollable thumbnail strip for multiple photos. Escape restores the cover's focus without moving the panel.
+- **Why**: A large photo must fit above the strip at any window size. Paging the item photos keeps the full count reachable, including a pinned cover beyond the first batch.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Reconcile when the mock includes the shared gallery and Quick view interactions.
+
 #### 2026-12-16 — Find and review an item saved as a draft
 
 - **Issue/PR**: #3286
@@ -794,6 +803,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock once `inventario-design` shows valuation coverage in the stats strip.
 
 ### Files & Attachments
+
+#### 2026-12-17 — File preview controls and available height
+
+- **Issue/PR**: #3266, #3267, #3268
+- **Mock**: [FileDetail](../../design-mocks/src/components/FileDetail.tsx) uses a static preview. [PdfViewerView](../../design-mocks/src/views/PdfViewerView.tsx) starts at 100%.
+- **Reality**: The sheet uses the space between the header, metadata and actions to fit each image or PDF page. Metadata scrolls separately. The small expand icon has a neutral background on hover, focus and touch. The full reader and preview share the page number. Photo previews and Open use the inline URL. Download keeps the original. Files without a browser view omit Open.
+- **Why**: Users need to read a complete page on short screens and open a photo in a tab without starting a download.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Reconcile when the mock includes live previews and separate browser and download actions.
 
 #### 2026-12-16 — Browse and search every file in Attach existing
 
@@ -2070,6 +2088,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws tenant actions; otherwise permanent.
 
 ### Reports
+
+#### 2026-12-17 — Insurance report thumbnails
+
+- **Issue/PR**: #3269
+- **Mock**: [InsuranceReportView](../../design-mocks/src/views/InsuranceReportView.tsx) uses a three-column square photo grid.
+- **Reality**: Both report modes use an adaptive grid of uncropped photos up to 300 CSS pixels wide. Print uses two columns and waits for higher-resolution images where available.
+- **Why**: A small square crop can hide the ends of an item or cut off its label. The largest thumbnail preserves detail on dense displays and paper without loading each original.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Reconcile when the mock includes adaptive thumbnails and print sizes.
 
 #### 2026-12-16 — Wait for the selected item's photo list before printing
 

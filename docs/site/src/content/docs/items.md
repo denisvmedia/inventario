@@ -789,6 +789,10 @@ the first photo you attached. To set or change it, open the **Files** tab, find
 the image you want, and choose to set it as the cover. You can also clear the
 cover to fall back to the first photo.
 
+In Quick view, click the cover or focus it and press Enter to open the
+[photo gallery](../files-and-photos/#images). Choose a thumbnail to change
+photos. Press Esc to return to Quick view at the same place.
+
 Only an image attached to the item as one of its photos can be the cover. An
 image the item holds as a document, for example one first attached to another
 item and then attached here as a document, has no cover button.

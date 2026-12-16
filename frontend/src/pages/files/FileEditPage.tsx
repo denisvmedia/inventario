@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, ChevronRight, Download, ExternalLink } from "lucide-react"
 
 import { FieldError } from "@/components/FieldError"
+import { inlinePreviewUrl } from "@/features/files/gallery"
 import { FilePreview } from "@/components/files/FilePreview"
 import { ListPager } from "@/components/ListPager"
 import { ImageViewer } from "@/components/files/ImageViewer"
@@ -225,7 +226,9 @@ function FileReview({
 
   const title = file.title?.trim() || file.path?.trim() || file.id
   const url = signedUrl?.url
-  const inlineUrl = signedUrl?.inline_url ?? url
+  const [failedPreview, setFailedPreview] = useState<string>()
+  const preview = inlinePreviewUrl(file.mime_type, signedUrl)
+  const inlineUrl = failedPreview === preview ? undefined : preview
 
   function recordHref(target: ListNeighbor): string {
     return fileReviewHref(slug, target.id, filesList && withListContextPage(filesList, target.page))
@@ -353,25 +356,28 @@ function FileReview({
               <FilePreview
                 variant="pane"
                 mime={file.mime_type}
-                url={url}
+                url={isPdfMime(file.mime_type) ? url : inlineUrl}
                 alt={title}
+                onPreviewError={setFailedPreview}
                 onExpandImage={() => setImageViewerOpen(true)}
                 onExpandPdf={() => setPdfViewerOpen(true)}
               />
             ) : null}
             {url ? (
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm" className="gap-1.5">
-                  <a
-                    href={inlineUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-testid="file-review-open"
-                  >
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
-                    {t("files:detail.openInNewTab")}
-                  </a>
-                </Button>
+                {inlineUrl ? (
+                  <Button asChild variant="outline" size="sm" className="gap-1.5">
+                    <a
+                      href={inlineUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="file-review-open"
+                    >
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                      {t("files:detail.openInNewTab")}
+                    </a>
+                  </Button>
+                ) : null}
                 <Button asChild variant="outline" size="sm" className="gap-1.5">
                   <a href={url} download data-testid="file-review-download">
                     <Download className="size-3.5" aria-hidden="true" />
@@ -530,11 +536,12 @@ function FileReview({
 
       {dialog}
 
-      {url && isImageMime(file.mime_type) ? (
+      {inlineUrl && isImageMime(file.mime_type) ? (
         <ImageViewer
           open={imageViewerOpen}
           onOpenChange={setImageViewerOpen}
-          url={url}
+          url={inlineUrl}
+          downloadUrl={url}
           alt={title}
         />
       ) : null}

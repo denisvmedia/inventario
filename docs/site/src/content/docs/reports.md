@@ -101,7 +101,7 @@ Items are grouped by **location**, which is made up of its **areas**. An item on
 
 The **photo size** toggle in the toolbar controls how images appear in the report:
 
-- **Thumbnails** — compact, in a tidy grid. Best for fitting more on a page.
+- **Thumbnails** — shows each whole photo in a grid that adapts to the available width. Print uses larger copies when available and keeps each photo together on the page.
 - **Full size** — larger, stacked images. Best when the detail matters.
 
 This setting applies to both modes. If an item has no photos, its photo block is simply left out.
@@ -115,7 +115,7 @@ In the **single-item** report, the photo block shows all of the item's attached 
 The report is designed to print beautifully — the toolbar disappears and only the report sheet remains.
 
 1. Set up the report the way you want it (mode, item/location, photo size).
-2. Click **Print / Save PDF**.
+2. Click **Print / Save PDF**. The report waits for the photos before opening the print dialog.
 3. Your browser's print dialog opens. From here you can:
    - Send it to a printer, or
    - Choose **Save as PDF** (or "Print to PDF") as the destination to keep a digital copy.

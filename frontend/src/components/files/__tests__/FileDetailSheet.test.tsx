@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { FileDetailSheet } from "@/components/files/FileDetailSheet"
@@ -611,7 +611,7 @@ describe("<FileDetailSheet />", () => {
     expect(download).toHaveAttribute("download")
   })
 
-  it("'Open in new tab' falls back to the attachment URL when no inline URL is provided", async () => {
+  it("omits Open when there is no inline URL", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...fileHandlers.detail(
@@ -630,36 +630,101 @@ describe("<FileDetailSheet />", () => {
       )
     )
     renderSheet("f1")
-    const open = await screen.findByTestId("file-detail-open")
-    expect(open).toHaveAttribute("href", "https://cdn.example/rec.pdf")
+    expect(await screen.findByTestId("file-detail-download")).toHaveAttribute(
+      "href",
+      "https://cdn.example/rec.pdf"
+    )
+    expect(screen.queryByTestId("file-detail-open")).toBeNull()
   })
 
-  it("opens the fullscreen image viewer above the Sheet on image preview click (#1962)", async () => {
-    const user = userEvent.setup()
+  it("removes Open when a signed image cannot be displayed", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...fileHandlers.detail(
         SLUG,
         "f1",
-        {
-          id: "f1",
-          title: "Living room",
-          category: "images",
-          type: "image",
-          path: "photo-livingroom",
-          ext: ".jpg",
-          mime_type: "image/jpeg",
-        },
-        { url: "https://cdn.example/photo-livingroom.jpg" }
+        { id: "f1", mime_type: "image/png" },
+        { url: "/download", inline_url: "/inline" }
       )
     )
-    renderSheet("f1")
-    const trigger = await screen.findByTestId("file-preview-image-trigger")
-    expect(screen.queryByTestId("file-image-viewer")).not.toBeInTheDocument()
-    await user.click(trigger)
-    // The viewer (a stacked Radix Dialog) portals to document.body so it
-    // paints above the Sheet; screen queries the whole document, so it's
-    // found here.
-    expect(await screen.findByTestId("file-image-viewer")).toBeInTheDocument()
+    renderSheet()
+    fireEvent.error(await screen.findByTestId("file-preview-image"))
+    expect(screen.getByTestId("file-detail-no-preview")).toBeVisible()
+    expect(screen.queryByTestId("file-detail-open")).toBeNull()
+    expect(screen.getByTestId("file-detail-download")).toHaveAttribute("href", "/download")
   })
+
+  it.each(["image/svg+xml", "image/png"])(
+    "offers Download only for %s without a usable inline preview",
+    async (mime) => {
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...fileHandlers.detail(
+          SLUG,
+          "f1",
+          { id: "f1", mime_type: mime },
+          { url: "/download", inline_url: mime === "image/svg+xml" ? "/inline" : undefined }
+        )
+      )
+      renderSheet()
+      expect(await screen.findByTestId("file-detail-no-preview")).toBeVisible()
+      expect(screen.queryByTestId("file-detail-open")).toBeNull()
+      expect(screen.getByTestId("file-detail-download")).toHaveAttribute("href", "/download")
+    }
+  )
+
+  it.each(["image/jpeg", "image/png"])(
+    "opens the inline %s in the sheet, viewer and new tab",
+    async (mime) => {
+      const user = userEvent.setup()
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...fileHandlers.detail(
+          SLUG,
+          "f1",
+          {
+            id: "f1",
+            title: "Living room",
+            category: "images",
+            type: "image",
+            path: "photo-livingroom",
+            ext: ".jpg",
+            mime_type: mime,
+          },
+          {
+            url: "https://cdn.example/photo-livingroom.jpg",
+            inline_url: "https://cdn.example/inline",
+          }
+        )
+      )
+      renderSheet("f1")
+      const trigger = await screen.findByTestId("file-preview-image-trigger")
+      expect(screen.getByTestId("file-preview-image")).toHaveAttribute(
+        "src",
+        "https://cdn.example/inline"
+      )
+      expect(screen.getByTestId("file-detail-open")).toHaveAttribute(
+        "href",
+        "https://cdn.example/inline"
+      )
+      expect(screen.queryByTestId("file-image-viewer")).not.toBeInTheDocument()
+      await user.click(trigger)
+      // The viewer (a stacked Radix Dialog) portals to document.body so it
+      // paints above the Sheet; screen queries the whole document, so it's
+      // found here.
+      expect(await screen.findByTestId("file-image-viewer")).toBeInTheDocument()
+      expect(screen.getByTestId("image-viewer-img")).toHaveAttribute(
+        "src",
+        "https://cdn.example/inline"
+      )
+      expect(screen.getByTestId("image-viewer-open")).toHaveAttribute(
+        "href",
+        "https://cdn.example/inline"
+      )
+      expect(screen.getByTestId("image-viewer-download")).toHaveAttribute(
+        "href",
+        "https://cdn.example/photo-livingroom.jpg"
+      )
+    }
+  )
 })
