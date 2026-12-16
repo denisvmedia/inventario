@@ -2,6 +2,7 @@ import { CheckCircle2, Pencil, Plus, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { ListLoadError } from "@/components/common/ListLoadError"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -56,7 +57,8 @@ export function MaintenanceTab({
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<ScheduleRow | null>(null)
   // A dialog stays open only while the role may write (#3038), and so does the hold.
-  useHoldItem(canEdit && dialogOpen)
+  const allowDialog = canEdit && (canStart || editing !== null)
+  useHoldItem(allowDialog && dialogOpen)
 
   const isBundle = (commodityCount ?? 0) > 1
   const list = useMaintenanceForCommodity(commodityId, { enabled: !!commodityId && !isBundle })
@@ -131,80 +133,78 @@ export function MaintenanceTab({
     }
   }
 
+  const addSchedule =
+    canEdit && canStart ? (
+      <Button
+        size="sm"
+        onClick={() => {
+          setEditing(null)
+          setDialogOpen(true)
+        }}
+        data-testid="maintenance-add"
+      >
+        <Plus className="size-4" aria-hidden="true" />
+        {t("maintenance:tab.add")}
+      </Button>
+    ) : null
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {t("maintenance:tab.heading", { defaultValue: "Maintenance" })}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t("maintenance:tab.subheading", {
-              defaultValue:
-                "Recurring care reminders. We'll email you 14, 7, and 1 day before each due date.",
-            })}
-          </p>
-        </div>
-        {canEdit && canStart ? (
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => {
-              setEditing(null)
-              setDialogOpen(true)
-            }}
-            data-testid="maintenance-add"
-          >
-            <Plus className="size-4" />
-            {t("maintenance:tab.add", { defaultValue: "Add schedule" })}
-          </Button>
-        ) : null}
-      </div>
-
-      {list.isLoading ? (
+      {list.isPending ? (
         <div className="space-y-2">
           <Skeleton className="h-20 w-full" />
           <Skeleton className="h-20 w-full" />
         </div>
+      ) : list.isError ? (
+        <ListLoadError testId="maintenance-tab-error" onRetry={() => void list.refetch()} />
       ) : schedules.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-muted-foreground text-sm">
-            {/* A viewer cannot add a schedule, so the line says only the state (#3038). */}
-            {canEdit
-              ? t("maintenance:tab.empty", {
-                  defaultValue:
-                    "No maintenance schedules yet. Add one to track recurring care like filter changes, oil changes, or descaling.",
-                })
-              : t("maintenance:tab.emptyReadOnly", {
-                  defaultValue: "No maintenance schedules yet.",
-                })}
+        <Card data-testid="maintenance-tab-empty">
+          <CardContent className="space-y-3 text-center">
+            <h2 className="font-semibold">{t("maintenance:tab.empty")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {!canStart
+                ? t("maintenance:tab.hidden")
+                : canEdit
+                  ? t("maintenance:tab.example")
+                  : t("maintenance:tab.emptyReadOnly")}
+            </p>
+            {addSchedule}
           </CardContent>
         </Card>
       ) : (
-        <ul className="space-y-3" data-testid="maintenance-list">
-          {schedules.map((s) => (
-            <ScheduleCard
-              key={s.id}
-              schedule={s}
-              onDone={canEdit ? () => handleDone(s) : undefined}
-              onEdit={
-                canEdit
-                  ? () => {
-                      setEditing(s)
-                      setDialogOpen(true)
-                    }
-                  : undefined
-              }
-              onDelete={canEdit ? () => handleDelete(s) : undefined}
-              onToggleEnabled={canEdit ? (enabled) => handleToggleEnabled(s, enabled) : undefined}
-              busyDone={done.isPending}
-            />
-          ))}
-        </ul>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">{t("maintenance:tab.heading")}</h2>
+              <p className="text-sm text-muted-foreground">{t("maintenance:tab.subheading")}</p>
+            </div>
+            {addSchedule}
+          </div>
+          <ul className="space-y-3" data-testid="maintenance-list">
+            {schedules.map((s) => (
+              <ScheduleCard
+                key={s.id}
+                schedule={s}
+                onDone={canEdit ? () => handleDone(s) : undefined}
+                onEdit={
+                  canEdit
+                    ? () => {
+                        setEditing(s)
+                        setDialogOpen(true)
+                      }
+                    : undefined
+                }
+                onDelete={canEdit ? () => handleDelete(s) : undefined}
+                onToggleEnabled={canEdit ? (enabled) => handleToggleEnabled(s, enabled) : undefined}
+                busyDone={done.isPending}
+              />
+            ))}
+          </ul>
+        </>
       )}
 
       <MaintenanceScheduleDialog
-        open={canEdit && dialogOpen}
+        open={allowDialog && dialogOpen}
         onOpenChange={(o) => {
           setDialogOpen(o)
           if (!o) setEditing(null)
@@ -281,9 +281,9 @@ function ScheduleCard({
       <Card
         className={overdue ? "border-destructive/40" : dueSoon ? "border-amber-400/40" : undefined}
       >
-        <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
+        <CardHeader className="pb-2 flex flex-row flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle className="text-base">{schedule.title}</CardTitle>
+            <CardTitle className="text-base wrap-anywhere">{schedule.title}</CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
               {t("maintenance:row.intervalLabel", {
                 defaultValue: "Every {{count}} days",

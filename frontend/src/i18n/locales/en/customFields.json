@@ -22,7 +22,7 @@
     "trashed_one": "This includes {{count}} item in Trash.",
     "trashed_other": "This includes {{count}} items in Trash."
   },
-  "description": "Fields the group adds to its items, such as a license plate or a lens mount. A field's type never changes; its name and options can.",
+  "description": "A field belongs to the whole group. For example, cameras can have a lens mount and vehicles a license plate. Each item has its own value.",
   "detail": {
     "no": "No",
     "trashed": "in Trash",
@@ -96,6 +96,7 @@
     "value": "Value"
   },
   "list": {
+    "backToItems": "Back to items",
     "delete": "Delete {{name}}",
     "edit": "Edit {{name}}",
     "empty": "No custom fields yet.",
@@ -111,7 +112,8 @@
     "usageItems_other": "{{count}} items",
     "usageNone": "No values yet",
     "usageTrashed_one": "{{count}} in Trash",
-    "usageTrashed_other": "{{count}} in Trash"
+    "usageTrashed_other": "{{count}} in Trash",
+    "useField": "To enter a value, edit an item and choose Add field under Custom fields."
   },
   "search": {
     "clear": "Clear search",

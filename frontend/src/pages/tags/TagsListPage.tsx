@@ -1,12 +1,14 @@
 import { Boxes, FileText, Plus, Search, Tag as TagIcon, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
+import { Pagination, pageWithin } from "@/components/common/Pagination"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { TagFormDialog } from "@/components/tags/TagFormDialog"
 import { TagInlineCreate } from "@/components/tags/TagInlineCreate"
-import { TagRow, type TagRowPreviewItem } from "@/components/tags/TagRow"
+import { TagRow } from "@/components/tags/TagRow"
 import { TagsStatsBar } from "@/components/tags/TagsStatsBar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,7 +17,6 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Page, PageHeader } from "@/components/ui/page"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useCommodities } from "@/features/commodities/hooks"
 import { commodityTagHref } from "@/features/commodities/query"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
@@ -31,6 +32,7 @@ import {
 import {
   useCreateTag,
   useDeleteTag,
+  useTagCatalog,
   useTagStats,
   useTags,
   useUpdateTag,
@@ -45,6 +47,7 @@ import { cn } from "@/lib/utils"
 // shareable links survive). 250ms is the same delay other "as-you-type"
 // surfaces in this codebase use.
 const SEARCH_DEBOUNCE_MS = 250
+const PAGE_SIZE = 100
 
 // Allowlist for ?sort= / ?order= query params — guards against a
 // hand-edited URL or a stale shared link slipping an unsupported value
@@ -55,25 +58,6 @@ const VALID_SORT_FIELDS = [
   "usage",
 ] as const satisfies readonly TagSortField[]
 const VALID_SORT_ORDERS = ["asc", "desc"] as const satisfies readonly TagSortOrder[]
-
-// Cap on commodities pulled for preview-chip aggregation. Each tag row
-// surfaces up to 2 sample items + an overflow count from `usage`, so we
-// only need enough rows to find a hit for each tag. The BE's
-// `parsePagination` (go/apiserver/apiserver.go) caps `per_page` at 100
-// — anything higher silently falls back to the default 50, so 100 is
-// the practical upper bound. Groups with more than 100 commodities will
-// see empty chip strips on rows whose tagged commodities all sit
-// outside the first page; the authoritative count still surfaces via
-// `usage.commodities` (so "no chips but N items" still tells the truth).
-// We send `include_inactive=true` because tags can be attached to draft
-// or written-off items too.
-const PREVIEW_COMMODITIES_LIMIT = 100
-const PREVIEW_ITEMS_PER_TAG = 2
-
-// Cap on the same-kind companion query that backs the inline-create
-// duplicate-slug check. 100 matches the BE's per_page ceiling; realistic
-// per-group/per-kind tag counts (typically < 30) sit comfortably below it.
-const ALL_TAGS_FETCH_LIMIT = 100
 
 // localStorage key for the last-used view kind, mirroring Files'
 // `files:viewMode`. Lets the page reopen on the kind the user left on.
@@ -108,8 +92,7 @@ interface DialogState {
 
 // The list a tag row links to: the items list filtered by an item tag, the
 // files list filtered by a file tag.
-function tagListHref(groupSlug: string, kind: TagKind, slug: string): string | undefined {
-  if (!groupSlug || !slug) return undefined
+function tagListHref(groupSlug: string, kind: TagKind, slug: string): string {
   if (kind === "file") {
     return `/g/${encodeURIComponent(groupSlug)}/files?${new URLSearchParams({ tags: slug })}`
   }
@@ -142,6 +125,7 @@ export function TagsListPage() {
   })
   const viewKind: TagKind = urlKind ?? storedKind
 
+  const [requestedPage, setPage] = useState(1)
   const [pendingSearch, setPendingSearch] = useState(urlQuery)
   // Re-seed the input when the URL query changes via back/forward — this
   // is a controlled-input sync from URL state. The cascading render is
@@ -162,6 +146,7 @@ export function TagsListPage() {
       } else {
         next.delete("q")
       }
+      setPage(1)
       setSearchParams(next, { replace: true })
     }, SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
@@ -173,59 +158,16 @@ export function TagsListPage() {
       sort: urlSort,
       order: urlOrder,
       includeUsage: true,
-      // BE caps per_page at 100 (parsePagination); ask for the max so
-      // small/medium groups render in one page. Paging arrives in a
-      // follow-up if real groups exceed 100 tags.
-      perPage: 100,
+      page: requestedPage,
+      perPage: PAGE_SIZE,
       kind: viewKind,
     }),
-    [urlQuery, urlSort, urlOrder, viewKind]
+    [urlQuery, urlSort, urlOrder, viewKind, requestedPage]
   )
   const tagsQuery = useTags(listOpts)
-  // Same-kind companion query — backs the duplicate-slug check inside the
-  // inline-create row. Scoped to the current kind because uniqueness is
-  // per (group, kind, slug): a slug that exists as a file tag must not
-  // block creating the same slug as an item tag.
-  const allTagsQuery = useTags(
-    useMemo(
-      () => ({
-        sort: "label" as TagSortField,
-        order: "asc" as TagSortOrder,
-        perPage: ALL_TAGS_FETCH_LIMIT,
-        kind: viewKind,
-      }),
-      [viewKind]
-    )
-  )
+  const { page, totalPages } = pageWithin(requestedPage, setPage, tagsQuery.data?.total, PAGE_SIZE)
+  const catalog = useTagCatalog(viewKind)
   const statsQuery = useTagStats()
-
-  // Commodities pull powers the per-row preview chips. We aggregate
-  // client-side because the BE doesn't expose a tag-filtered commodities
-  // index — same trade-off as #1531 area-count aggregation. The query
-  // is non-blocking: chips simply don't render until the data lands.
-  const previewCommoditiesQuery = useCommodities({
-    perPage: PREVIEW_COMMODITIES_LIMIT,
-    includeInactive: true,
-  })
-
-  const previewByTag = useMemo(() => {
-    const map = new Map<string, TagRowPreviewItem[]>()
-    const items = previewCommoditiesQuery.data?.commodities ?? []
-    for (const c of items) {
-      const slugs = (c.tags as string[] | undefined) ?? []
-      const display = c.short_name?.trim() || c.name?.trim() || ""
-      if (!display || !c.id) continue
-      for (const slug of slugs) {
-        if (!slug) continue
-        const bucket = map.get(slug)
-        if (bucket && bucket.length >= PREVIEW_ITEMS_PER_TAG) continue
-        const entry: TagRowPreviewItem = { id: c.id, name: display }
-        if (bucket) bucket.push(entry)
-        else map.set(slug, [entry])
-      }
-    }
-    return map
-  }, [previewCommoditiesQuery.data])
 
   const createMutation = useCreateTag()
   const updateMutation = useUpdateTag()
@@ -235,22 +177,19 @@ export function TagsListPage() {
 
   const items = useMemo(() => tagsQuery.data?.tags ?? [], [tagsQuery.data])
   const totalMatches = tagsQuery.data?.total ?? items.length
-  const isInitialLoading = tagsQuery.isLoading && !tagsQuery.data
+  // Do not link the previous scope's placeholder rows to this scope's list.
+  const loading = tagsQuery.isPending || tagsQuery.isPlaceholderData
+  const empty = tagsQuery.isSuccess && !loading && !urlQuery && totalMatches === 0
 
-  const allTags = useMemo(
-    () => allTagsQuery.data?.tags?.map(({ tag }) => tag) ?? [],
-    [allTagsQuery.data]
-  )
-  // existingSlugs comes from the unfiltered tag set, not from `items`,
-  // so the duplicate-slug check inside the inline-create row catches
-  // collisions even when the search filter, scope tab, or perPage cap
-  // hides the existing tag from the current view.
+  // Check inline duplicates against the entire catalog in this scope,
+  // including tags outside the current search or page.
   const existingSlugs = useMemo(
-    () => new Set(allTags.map((tag) => tag.slug ?? "").filter(Boolean)),
-    [allTags]
+    () => new Set(catalog.isPlaceholderData ? [] : catalog.data?.map((tag) => tag.slug ?? "")),
+    [catalog.data, catalog.isPlaceholderData]
   )
 
   function patchSort(value: string) {
+    setPage(1)
     const [field, order] = value.split(".") as [TagSortField, TagSortOrder]
     const next = new URLSearchParams(searchParams)
     next.set("sort", field)
@@ -259,6 +198,7 @@ export function TagsListPage() {
   }
 
   function setViewKind(kind: TagKind) {
+    setPage(1)
     setStoredKind(kind)
     if (typeof window !== "undefined") {
       window.localStorage.setItem(VIEW_KIND_KEY, kind)
@@ -344,26 +284,43 @@ export function TagsListPage() {
     }
   }
 
-  // The count line reflects the server-reported total (not `items.length`,
-  // which is capped by perPage).
-  const filteredCount = totalMatches
-
-  // emptyMessage picks the right key for the empty list — scope-aware
-  // when no search query is set so users on the commodity/file tab see
-  // a "no tags here yet for this scope" message rather than the
-  // generic empty state.
-  function emptyMessage(): string {
-    if (urlQuery) return t("tags:list.emptyFiltered", { query: urlQuery })
-    return viewKind === "file" ? t("tags:list.emptyScopeFile") : t("tags:list.emptyScopeCommodity")
-  }
+  const createTag = canEditContent ? (
+    <Button
+      type="button"
+      onClick={() => setDialog({ open: true, mode: "create" })}
+      data-testid="tags-create-button"
+    >
+      <Plus className="mr-1.5 size-4" aria-hidden="true" />
+      {t("tags:create.button")}
+    </Button>
+  ) : null
 
   // tabBody is the toolbar + list payload rendered under the kind
   // switcher. The list query is keyed by viewKind, so switching kinds
   // re-fetches the right slice.
-  const tabBody = (
-    <div className="flex flex-col gap-4 pt-3">
+  const tabBody = empty ? (
+    <GuidedEmpty
+      testId="tags-list-empty"
+      icon={TagIcon}
+      title={
+        viewKind === "file" ? t("tags:list.emptyScopeFile") : t("tags:list.emptyScopeCommodity")
+      }
+      description={viewKind === "file" ? t("tags:list.fileExample") : t("tags:list.itemExample")}
+    >
+      {createTag ?? (
+        <Button size="sm" variant="outline" asChild>
+          <Link
+            to={`/g/${encodeURIComponent(groupSlug)}/${viewKind === "file" ? "files" : "commodities"}`}
+          >
+            {viewKind === "file" ? t("tags:list.openFiles") : t("tags:list.openItems")}
+          </Link>
+        </Button>
+      )}
+    </GuidedEmpty>
+  ) : (
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="relative min-w-64 flex-1">
+        <div className="relative min-w-0 w-full sm:flex-1">
           <Label htmlFor="tags-search-input" className="sr-only">
             {t("tags:search.label")}
           </Label>
@@ -398,7 +355,7 @@ export function TagsListPage() {
         <div className="flex flex-col gap-1.5">
           <Label
             htmlFor="tags-sort-select"
-            className="text-xs uppercase tracking-wide text-muted-foreground"
+            className="text-xs uppercase tracking-wide text-muted-foreground max-sm:sr-only"
           >
             {t("tags:sort.label")}
           </Label>
@@ -431,18 +388,20 @@ export function TagsListPage() {
           className="rounded-xl border border-border bg-card overflow-hidden"
           data-testid="tags-list-container"
         >
-          <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-            <p
-              className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
-              data-testid="tags-list-count"
-            >
-              {urlQuery
-                ? t("tags:list.results", { count: filteredCount })
-                : t("tags:list.totalTags", { count: totalMatches })}
-            </p>
-          </div>
+          {!loading ? (
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+              <p
+                className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
+                data-testid="tags-list-count"
+              >
+                {urlQuery
+                  ? t("tags:list.results", { count: totalMatches })
+                  : t("tags:list.totalTags", { count: totalMatches })}
+              </p>
+            </div>
+          ) : null}
 
-          {isInitialLoading ? (
+          {loading ? (
             <div className="flex flex-col gap-2 p-4" data-testid="tags-list-loading">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <Skeleton key={idx} className="h-10 w-full" />
@@ -454,7 +413,12 @@ export function TagsListPage() {
               data-testid="tags-list-empty"
             >
               <TagIcon aria-hidden="true" className="size-8 text-muted-foreground/30" />
-              <p className="text-sm text-muted-foreground">{emptyMessage()}</p>
+              <p className="text-sm text-muted-foreground wrap-anywhere">
+                {t("tags:list.emptyFiltered", { query: urlQuery })}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setPendingSearch("")}>
+                {t("tags:search.clear")}
+              </Button>
             </div>
           ) : (
             <ul className="divide-y divide-border" data-testid="tags-list">
@@ -462,11 +426,9 @@ export function TagsListPage() {
                 <li key={tag.id}>
                   <TagRow
                     tag={tag}
-                    usage={usage}
+                    kind={viewKind}
+                    count={viewKind === "file" ? (usage?.files ?? 0) : (usage?.commodities ?? 0)}
                     href={tagListHref(groupSlug, viewKind, tag.slug ?? "")}
-                    previewItems={
-                      viewKind === "commodity" ? (previewByTag.get(tag.slug ?? "") ?? []) : []
-                    }
                     onEdit={
                       canEditContent
                         ? () =>
@@ -488,11 +450,22 @@ export function TagsListPage() {
             </ul>
           )}
 
-          {canEditContent ? (
+          {!loading && totalPages > 1 ? (
+            <div className="overflow-x-auto py-3">
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                onChange={setPage}
+                testId="tags-pagination"
+              />
+            </div>
+          ) : null}
+          {canEditContent && !loading ? (
             <>
               <Separator />
               <div className="px-4 py-3">
                 <TagInlineCreate
+                  key={viewKind}
                   existingSlugs={existingSlugs}
                   onCreate={onInlineCreate}
                   isPending={createMutation.isPending}
@@ -506,32 +479,25 @@ export function TagsListPage() {
   )
 
   return (
-    <Page width="wide" data-testid="page-tags">
+    <Page width="wide" className="gap-4 max-sm:px-0" data-testid="page-tags">
       <RouteTitle title={t("tags:title")} />
-      <PageHeader
-        title={t("tags:title")}
-        subtitle={t("tags:description")}
-        actions={
-          canEditContent ? (
-            <Button
-              type="button"
-              onClick={() => setDialog({ open: true, mode: "create" })}
-              data-testid="tags-create-button"
-            >
-              <Plus className="mr-1.5 size-4" aria-hidden="true" />
-              {t("tags:create.button")}
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <TagsStatsBar stats={statsQuery.data} kind={viewKind} loading={statsQuery.isLoading} />
+      <PageHeader title={t("tags:title")} actions={!empty && !loading ? createTag : undefined} />
+      {empty ? null : (
+        <>
+          <p className="text-sm text-muted-foreground">{t("tags:list.browse")}</p>
+          <TagsStatsBar
+            stats={statsQuery.isPlaceholderData ? undefined : statsQuery.data}
+            kind={viewKind}
+            loading={statsQuery.isLoading}
+          />
+        </>
+      )}
 
       {/* Item-tags and file-tags are separate entities, switched with a
           Files-style icon+label toggle (active = secondary, inactive =
           ghost). There is no combined "All" view. */}
       <div
-        className="flex items-center gap-1"
+        className="flex flex-wrap items-center gap-1"
         role="group"
         aria-label={t("tags:views.label")}
         data-testid="tags-view-switcher"
@@ -544,7 +510,7 @@ export function TagsListPage() {
           aria-pressed={viewKind === "commodity"}
           data-testid="tags-view-commodity"
         >
-          <Boxes className="mr-1.5 size-4" aria-hidden="true" />
+          <Boxes className="hidden size-4 sm:block" aria-hidden="true" />
           {t("tags:views.commodity")}
         </Button>
         <Button
@@ -555,7 +521,7 @@ export function TagsListPage() {
           aria-pressed={viewKind === "file"}
           data-testid="tags-view-file"
         >
-          <FileText className="mr-1.5 size-4" aria-hidden="true" />
+          <FileText className="hidden size-4 sm:block" aria-hidden="true" />
           {t("tags:views.file")}
         </Button>
       </div>

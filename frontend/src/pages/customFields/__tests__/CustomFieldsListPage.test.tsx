@@ -100,12 +100,47 @@ describe("<CustomFieldsListPage />", () => {
     expect(screen.getByTestId("custom-fields-list-count")).toHaveTextContent("2 fields")
   })
 
-  it("explains an empty group", async () => {
+  it("guides the first creation, cancel and final removal, even with a stale query", async () => {
     seed([])
-    renderPage()
-    expect(await screen.findByTestId("custom-fields-list-empty")).toHaveTextContent(
-      "No custom fields yet."
+    const user = userEvent.setup()
+    renderPage(`/g/${SLUG}/custom-fields?q=old`)
+    const empty = await screen.findByTestId("custom-fields-list-empty")
+    expect(empty).toHaveTextContent("lens mount")
+    expect(screen.getByRole("link", { name: "Back to items" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities`
     )
+    expect(screen.queryByTestId("custom-fields-search-input")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("custom-fields-list-count")).not.toBeInTheDocument()
+    const start = within(empty).getByRole("button", { name: "Create field" })
+    await user.click(start)
+    await user.click(await screen.findByRole("button", { name: "Cancel" }))
+    expect(await screen.findByTestId("custom-fields-list-empty")).toBeVisible()
+    await user.click(start)
+    const field = customFieldHandlers.field({ id: "cf-mount", name: "Mount", type: "text" })
+    server.use(
+      ...customFieldHandlers.create(SLUG, field),
+      ...customFieldHandlers.list(SLUG, [field])
+    )
+    await user.type(await screen.findByTestId("custom-field-name-input"), "Mount")
+    await user.click(screen.getByTestId("custom-field-form-submit"))
+    expect(await screen.findByTestId("custom-field-row-cf-mount")).toBeVisible()
+    expect(screen.getByTestId("custom-fields-search-input")).toHaveValue("")
+    expect(screen.getByText(/edit an item and choose Add field/)).toBeVisible()
+    server.use(...customFieldHandlers.remove(SLUG, field.id), ...customFieldHandlers.list(SLUG, []))
+    await user.click(screen.getByTestId("custom-field-row-cf-mount-delete"))
+    await user.click(await screen.findByTestId("custom-field-delete-confirm"))
+    expect(await screen.findByTestId("custom-fields-list-empty")).toBeVisible()
+  })
+
+  it("keeps the search field and offers to clear a miss", async () => {
+    seed()
+    const user = userEvent.setup()
+    renderPage(`/g/${SLUG}/custom-fields?q=missing`)
+    const miss = await screen.findByTestId("custom-fields-list-empty")
+    expect(screen.getByTestId("custom-fields-search-input")).toHaveValue("missing")
+    await user.click(within(miss).getByRole("button", { name: "Clear search" }))
+    expect(await screen.findByTestId("custom-field-row-cf-fuel")).toBeVisible()
   })
 
   it("filters by name", async () => {
@@ -410,6 +445,16 @@ describe("<CustomFieldsListPage />", () => {
 })
 
 describe("<CustomFieldsListPage /> as a viewer (#2886)", () => {
+  it("explains where the values live and offers only a way back to items", async () => {
+    server.use(...memberHandlers.asRole("g1", "viewer"))
+    seed([])
+    renderPage()
+    expect(await screen.findByTestId("custom-fields-list-empty")).toHaveTextContent(
+      "Each item has its own value"
+    )
+    expect(screen.getByRole("link", { name: "Back to items" })).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Create field" })).not.toBeInTheDocument()
+  })
   // The server takes custom field writes from users, admins and owners only.
   it("offers no create, edit or delete", async () => {
     server.use(...memberHandlers.asRole("g1", "viewer"))

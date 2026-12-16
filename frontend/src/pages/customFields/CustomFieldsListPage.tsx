@@ -1,8 +1,9 @@
 import { ListPlus, Plus, Search, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { CustomFieldDeleteDialog } from "@/components/customFields/CustomFieldDeleteDialog"
 import { CustomFieldFormDialog } from "@/components/customFields/CustomFieldFormDialog"
 import { CustomFieldRow } from "@/components/customFields/CustomFieldRow"
@@ -19,6 +20,7 @@ import {
   useUpdateCustomField,
 } from "@/features/customFields/hooks"
 import type { CustomFieldFormValues } from "@/features/customFields/schemas"
+import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
 import { useAppToast } from "@/hooks/useAppToast"
 import { nameKey } from "@/lib/name-key"
@@ -43,6 +45,7 @@ export function CustomFieldsListPage() {
   // Viewers read this page; creating, renaming and deleting need the user
   // role, so they get it without those actions.
   const { canEditContent } = useGroupPermissions()
+  const { currentGroup } = useCurrentGroup()
   const toast = useAppToast()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -76,7 +79,8 @@ export function CustomFieldsListPage() {
     if (!key) return all
     return all.filter((field) => nameKey(field.name).includes(key))
   }, [all, urlQuery])
-  const isInitialLoading = fieldsQuery.isLoading && !fieldsQuery.data
+  const empty = fieldsQuery.isSuccess && all.length === 0
+  const itemsHref = `/g/${encodeURIComponent(currentGroup?.slug ?? "")}/commodities`
 
   // A failure rejects, and the dialog maps a duplicate name and field errors
   // onto its inputs. An edit sends no type: the server keeps it.
@@ -99,70 +103,92 @@ export function CustomFieldsListPage() {
         options,
         templates,
       })
+      // A stale search must not hide the first field just created.
+      if (empty && urlQuery) setPendingSearch("")
       toast.success(t("customFields:toast.created"))
     }
   }
 
+  const createField =
+    canEditContent && fieldsQuery.isSuccess ? (
+      <Button
+        type="button"
+        onClick={() => setDialog({ open: true, field: null })}
+        data-testid="custom-fields-create-button"
+      >
+        <Plus className="mr-1.5 size-4" aria-hidden="true" />
+        {empty ? t("customFields:dialog.createSubmit") : t("customFields:create")}
+      </Button>
+    ) : null
+
   return (
-    <Page width="wide" data-testid="page-custom-fields">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-custom-fields">
       <RouteTitle title={t("customFields:title")} />
-      <PageHeader
-        title={t("customFields:title")}
-        subtitle={t("customFields:description")}
-        actions={
-          canEditContent ? (
-            <Button
-              type="button"
-              onClick={() => setDialog({ open: true, field: null })}
-              data-testid="custom-fields-create-button"
-            >
-              <Plus className="mr-1.5 size-4" aria-hidden="true" />
-              {t("customFields:create")}
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <div className="flex flex-col gap-4">
-        <div className="relative max-w-md">
-          <Label htmlFor="custom-fields-search-input" className="sr-only">
-            {t("customFields:search.label")}
-          </Label>
-          <Search
-            className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            id="custom-fields-search-input"
-            type="search"
-            value={pendingSearch}
-            onChange={(e) => setPendingSearch(e.target.value)}
-            placeholder={t("customFields:search.placeholder")}
-            className={cn("pl-8", pendingSearch ? "pr-8" : undefined)}
-            data-testid="custom-fields-search-input"
-          />
-          {pendingSearch ? (
-            <button
-              type="button"
-              onClick={() => setPendingSearch("")}
-              aria-label={t("customFields:search.clear")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              data-testid="custom-fields-search-clear"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </button>
-          ) : null}
+      <PageHeader title={t("customFields:title")} actions={empty ? undefined : createField} />
+      {fieldsQuery.isPending ? (
+        <div className="flex flex-col gap-2 p-4" data-testid="custom-fields-list-loading">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <Skeleton key={idx} className="h-10 w-full" />
+          ))}
         </div>
-
-        {fieldsQuery.isError ? (
-          <div
-            className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
-            role="alert"
-            data-testid="custom-fields-list-error"
-          >
-            {parseServerError(fieldsQuery.error, t("customFields:list.loadError"))}
+      ) : fieldsQuery.isError ? (
+        <div
+          className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+          role="alert"
+          data-testid="custom-fields-list-error"
+        >
+          {parseServerError(fieldsQuery.error, t("customFields:list.loadError"))}
+        </div>
+      ) : empty ? (
+        <GuidedEmpty
+          icon={ListPlus}
+          title={t("customFields:list.empty")}
+          description={t("customFields:description")}
+          testId="custom-fields-list-empty"
+        >
+          {createField}
+          <Button variant="outline" asChild>
+            <Link to={itemsHref}>{t("customFields:list.backToItems")}</Link>
+          </Button>
+        </GuidedEmpty>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            {canEditContent ? t("customFields:list.useField") : t("customFields:description")}{" "}
+            <Link className="text-foreground underline underline-offset-4" to={itemsHref}>
+              {t("customFields:list.backToItems")}
+            </Link>
+          </p>
+          <div className="relative max-w-md">
+            <Label htmlFor="custom-fields-search-input" className="sr-only">
+              {t("customFields:search.label")}
+            </Label>
+            <Search
+              className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="custom-fields-search-input"
+              type="search"
+              value={pendingSearch}
+              onChange={(e) => setPendingSearch(e.target.value)}
+              placeholder={t("customFields:search.placeholder")}
+              className={cn("pl-8", pendingSearch ? "pr-8" : undefined)}
+              data-testid="custom-fields-search-input"
+            />
+            {pendingSearch ? (
+              <button
+                type="button"
+                onClick={() => setPendingSearch("")}
+                aria-label={t("customFields:search.clear")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                data-testid="custom-fields-search-clear"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : null}
           </div>
-        ) : (
+
           <div
             className="overflow-hidden rounded-xl border border-border bg-card"
             data-testid="custom-fields-list-container"
@@ -178,23 +204,17 @@ export function CustomFieldsListPage() {
               </p>
             </div>
 
-            {isInitialLoading ? (
-              <div className="flex flex-col gap-2 p-4" data-testid="custom-fields-list-loading">
-                {Array.from({ length: 6 }).map((_, idx) => (
-                  <Skeleton key={idx} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : visible.length === 0 ? (
+            {visible.length === 0 ? (
               <div
-                className="flex flex-col items-center justify-center gap-3 py-16 text-center"
+                className="flex flex-col items-center justify-center gap-3 p-6 text-center"
                 data-testid="custom-fields-list-empty"
               >
-                <ListPlus aria-hidden="true" className="size-8 text-muted-foreground/30" />
-                <p className="text-sm text-muted-foreground">
-                  {urlQuery
-                    ? t("customFields:list.emptyFiltered", { query: urlQuery })
-                    : t("customFields:list.empty")}
+                <p className="text-sm text-muted-foreground wrap-anywhere">
+                  {t("customFields:list.emptyFiltered", { query: urlQuery })}
                 </p>
+                <Button variant="outline" size="sm" onClick={() => setPendingSearch("")}>
+                  {t("customFields:search.clear")}
+                </Button>
               </div>
             ) : (
               <ul className="divide-y divide-border" data-testid="custom-fields-list">
@@ -210,8 +230,8 @@ export function CustomFieldsListPage() {
               </ul>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <CustomFieldFormDialog
         open={canEditContent && dialog.open}

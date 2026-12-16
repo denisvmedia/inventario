@@ -148,7 +148,9 @@ Open **In service** in the sidebar for a group-wide table of every service recor
 
 A maintenance schedule is recurring care attached to an item — replacing a water filter, an oil change, descaling a machine. You set how often it's due, and Inventario tracks the next due date and reminds you before it arrives.
 
-![The Maintenance page listing schedules sorted by next-due date, with Overdue and Due soon badges](../../assets/screenshots/maintenance.png)
+If your group has no schedules, choose **Open items** on the **Maintenance** page. Members who can edit items can add schedules.
+
+![The Maintenance page before the first schedule, with an Open items button](../../assets/screenshots/maintenance.png)
 
 ### Add a schedule
 
@@ -157,9 +159,9 @@ A maintenance schedule is recurring care attached to an item — replacing a wat
 3. Fill in the **Add maintenance schedule** dialog:
    - **Title** — what the task is, for example "Replace water filter".
    - **Every (days)** — how often the task recurs.
-   - **Next due (optional)** — a starting due date. Leave it blank to start the clock from when you first mark it done.
+   - **Next due (optional)** — a starting due date. Leave it blank to set the first due date one interval from today.
    - **Notes** — optional details, like "Use NSF-53 filter, comes in 2-packs".
-4. Click **Create**. The schedule appears as a card with its next-due date.
+4. Click **Create**. The schedule appears on the item and on the group’s **Maintenance** page.
 
 :::note
 Like warranties and loans, maintenance can't be set on a bundle (quantity greater than 1). Split it into separate items first.
@@ -178,7 +180,7 @@ Cards are tinted and badged by urgency: **Overdue** (with how many days) or **Du
 
 ### The Maintenance page
 
-Open **Maintenance** in the sidebar for a group-wide table of every schedule, sorted by next-due date. Each row shows the item, the schedule title and its interval, the next-due date (with an **Overdue** or **Due soon** badge), and when it was last done. Click an item name to open its **Maintenance** tab. Rows that are overdue or due soon are highlighted so the urgent ones stand out.
+Open **Maintenance** in the sidebar for a group-wide table of every schedule, sorted by next-due date. Each row shows the item, the schedule title and its interval, the next-due date (with an **Overdue** or **Due soon** badge), and when it was last done. Click an item name to open its **Maintenance** tab. Rows that are overdue or due soon are highlighted. Paused schedules stay in the list. When there are more than 100 schedules, use the page numbers below the table.
 
 ## Item reminders
 

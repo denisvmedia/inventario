@@ -16,7 +16,7 @@
   "create": {
     "button": "Create tag"
   },
-  "description": "Manage labels you can attach to items and files. Renaming a tag rewrites its references everywhere; deleting one in use prompts you for confirmation.",
+  "description": "Choose a label and color for the tag. Changes apply everywhere this tag is used.",
   "filter": {
     "clear": "Clear",
     "empty": "No tags found.",
@@ -54,12 +54,17 @@
     "toggle": "New tag"
   },
   "list": {
-    "delete": "Delete tag",
-    "edit": "Edit tag",
+    "browse": "Select a tag or its count to see all matching items or files.",
+    "delete": "Delete tag {{label}}",
+    "edit": "Edit tag {{label}}",
     "emptyFiltered": "No tags match \"{{query}}\".",
-    "emptyScopeCommodity": "No tags used on items yet — apply one from the Add Item dialog's Extras step to seed this list.",
-    "emptyScopeFile": "No tags used on files yet — apply one from a file's tag input to seed this list.",
+    "emptyScopeCommodity": "No item tags yet",
+    "emptyScopeFile": "No file tags yet",
+    "fileExample": "A tag like “Receipt” makes it easy to find purchase records across all your files.",
+    "itemExample": "A tag like “Fragile” groups items across locations so you can find them before a move.",
     "loadError": "Could not load tags: {{error}}",
+    "openFiles": "Open files",
+    "openItems": "Open items",
     "results_one": "{{count}} result",
     "results_other": "{{count}} results",
     "totalTags_one": "{{count}} tag",
@@ -67,8 +72,7 @@
     "usageFiles_one": "{{count}} file",
     "usageFiles_other": "{{count}} files",
     "usageItems_one": "{{count}} item",
-    "usageItems_other": "{{count}} items",
-    "usageNone": "Not used yet"
+    "usageItems_other": "{{count}} items"
   },
   "palette": {
     "add": "Add",

@@ -68,7 +68,13 @@ test.describe("Maintenance reminders — schedule + mark-done round-trip", () =>
       )
       await expect(page.getByTestId("commodity-detail-tabs")).toBeVisible()
       await page.getByRole("tab", { name: /^Maintenance$/ }).click()
-      await expect(page.getByTestId("maintenance-add")).toBeVisible()
+      const empty = page.getByTestId("maintenance-tab-empty")
+      await expect(empty).toBeVisible()
+      await expect(page.getByTestId("maintenance-add")).toHaveCount(1)
+      await empty.getByTestId("maintenance-add").click()
+      await page.getByRole("button", { name: "Cancel", exact: true }).click()
+      await expect(page.getByTestId("maintenance-submit")).toHaveCount(0)
+      await expect(empty).toBeVisible()
 
       // 2) Open the dialog, fill title + interval (default is 90) + a
       // tomorrow-anchored next_due_at, then submit. The explicit
@@ -193,6 +199,13 @@ test.describe("Maintenance reminders — schedule + mark-done round-trip", () =>
       expect(days).toBeGreaterThanOrEqual(85)
       expect(days).toBeLessThanOrEqual(95)
       expect(ours!.last_done_at).toBeTruthy()
+
+      // Removing the final schedule brings back the same first action.
+      await page.locator('[data-testid^="schedule-"][data-testid$="-delete"]').click()
+      await page.getByTestId("confirm-accept").click()
+      await expect(empty).toBeVisible()
+      await expect(empty.getByTestId("maintenance-add")).toBeVisible()
+      await expect(page.getByTestId("maintenance-list")).toHaveCount(0)
     } finally {
       await cleanup()
     }

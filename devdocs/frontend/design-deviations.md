@@ -959,6 +959,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Tags
 
+#### 2026-12-17 — Linked usage counts on the Tags page
+
+- **Issue/PR**: #3279
+- **Mock**: [TagsView](../../design-mocks/src/views/TagsView.tsx) shows two sample item names, a remainder and actions on hover.
+- **Reality**: The name and count form one link to the filtered items or files. Item counts include inactive items. The label wraps, the edit and delete buttons stay visible for editors, and the count moves below the label on a phone. An empty scope offers its own example. A filtered miss offers **Clear search**.
+- **Why**: Sampling the first page of items hid associations and the preview pills wrapped unevenly. The server counts the entire group by kind.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Keep the complete counts and adopt the mock once it supports both kinds and touch controls.
+
 #### 2026-11-29 — Tag colors reach 4.5:1 on their tint
 
 - **Issue/PR**: #3107 / PR _pending_
@@ -1045,6 +1054,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock once `inventario-design` adds an item types view.
 
 ### Custom fields
+
+#### 2026-12-17 — First field in a group
+
+- **Issue/PR**: #3283
+- **Mock**: No custom fields view. [EmptyStatesView](../../design-mocks/src/views/EmptyStatesView.tsx) pairs an icon with primary and secondary actions.
+- **Reality**: **Create field** and **Back to items** follow two examples. Viewers get the link only. After creation the list explains where to add a value. The pencil and trash icons stay visible for editors, and a search miss offers **Clear search**.
+- **Why**: Not present in mock. New members need to see how a group field relates to an individual item.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Follow the mock once it includes custom fields and the viewer role.
 
 #### 2026-11-27 — Custom field delete: drafts counted
 
@@ -2059,6 +2077,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Permanent — the XML format is gone. If `inventario-design` re-syncs `BackupView.tsx` to `accept=".inb"`, drop this entry. When the signature/verification badge + public-key surface lands (follow-up), add its own entry rather than amending this one.
 
 ### Other
+
+#### 2026-12-17 — First maintenance schedule
+
+- **Issue/PR**: #3282
+- **Mock**: No inventory maintenance page or tab. The [showcase empty state](../../design-mocks/src/views/UIShowcaseView.tsx) pairs an explanation with a button.
+- **Reality**: A calendar icon and **Open items** point to the current group’s items. The item tab places one **Add schedule** action next to a filter example when allowed. Viewers and ineligible items get guidance. The group table includes paused schedules and page controls for more than 100 rows.
+- **Why**: Not present in mock. The group overview needs a route to the item where a schedule starts. The absence of upcoming work alone says nothing about existing schedules.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Align with the mock when it covers the group overview and the item tab.
 
 #### 2026-05-17 — Maintenance reminders surface (#1368) has no design mock
 

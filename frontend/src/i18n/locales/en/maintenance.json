@@ -16,11 +16,14 @@
   },
   "list": {
     "commodity": "Item",
-    "empty": "No upcoming maintenance. Add schedules on items to track recurring care.",
+    "empty": "No maintenance schedules yet",
+    "firstSchedule": "Get a reminder when it’s time to replace a water filter. Open an item, choose Maintenance, then select Add schedule.",
     "heading": "Maintenance",
     "lastDone": "Last done",
     "nextDue": "Next due",
     "noCommodity": "—",
+    "openItems": "Open items",
+    "readOnly": "Schedules help track tasks like changing a water filter. Members who can edit items can add schedules on each item’s Maintenance tab.",
     "schedule": "Schedule",
     "subheading": "Recurring care alerts across your inventory, sorted by next due date."
   },
@@ -41,9 +44,11 @@
   },
   "tab": {
     "add": "Add schedule",
-    "empty": "No maintenance schedules yet. Add one to track recurring care like filter changes, oil changes, or descaling.",
-    "emptyReadOnly": "No maintenance schedules yet.",
+    "empty": "No maintenance schedules yet",
+    "emptyReadOnly": "A member who can edit this item can schedule recurring care, like replacing a filter.",
+    "example": "Set a reminder for recurring care, like replacing a filter every 90 days.",
     "heading": "Maintenance",
+    "hidden": "This group has hidden Maintenance. An admin can turn it back on in group settings.",
     "subheading": "Recurring care reminders. We'll email you 14, 7, and 1 day before each due date."
   },
   "toast": {

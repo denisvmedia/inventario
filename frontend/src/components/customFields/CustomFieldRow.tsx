@@ -17,7 +17,7 @@ export interface CustomFieldRowProps {
 
 // One row of the Custom fields page (#2803). The mock has no custom fields;
 // the row follows ItemTypeRow: the name with its type badge, the item
-// counts beneath, and edit and delete buttons that fade in on hover.
+// counts beneath, and visible edit and delete buttons.
 export function CustomFieldRow({ field, onEdit, onDelete, className }: CustomFieldRowProps) {
   const { t } = useTranslation()
   const items = field.item_count ?? 0
@@ -33,17 +33,17 @@ export function CustomFieldRow({ field, onEdit, onDelete, className }: CustomFie
   return (
     <div
       data-testid={`custom-field-row-${field.id}`}
-      className={cn("group flex items-center gap-3 px-4 py-3", className)}
+      className={cn("flex items-center gap-3 px-4 py-3", className)}
     >
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-medium">{field.name}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="text-sm font-medium wrap-anywhere">{field.name}</span>
           <Badge variant="secondary" className="shrink-0 text-[10px]">
             {t(`customFields:types.${field.type}`)}
           </Badge>
         </div>
         <p
-          className="mt-0.5 truncate text-xs text-muted-foreground"
+          className="mt-0.5 text-xs text-muted-foreground"
           data-testid={`custom-field-row-${field.id}-usage`}
         >
           {usage.join(" · ")}
@@ -51,7 +51,7 @@ export function CustomFieldRow({ field, onEdit, onDelete, className }: CustomFie
       </div>
 
       {onEdit || onDelete ? (
-        <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <div className="flex shrink-0 gap-0.5 ">
           {onEdit ? (
             <Button
               type="button"
