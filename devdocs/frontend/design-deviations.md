@@ -1963,6 +1963,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Reports
 
+#### 2026-12-16 — Wait for the selected item's photo list before printing
+
+- **Issue/PR**: #3285 / PR #3304
+- **Mock**: [Insurance report](../../design-mocks/src/views/InsuranceReportView.tsx) shows an already loaded sheet.
+- **Reality**: The selector includes the current draft or inactive item. The sheet and Print action wait for its photo list. A failed request shows the standard alert and Try again button.
+- **Why**: A report prepared for an insurance claim must not silently omit the item's photos or borrow them from a different item.
+- **Approved by**: user (explicit) for P1 user interface fixes on 2026-12-16.
+- **Reversion plan**: Follow the mock when it covers unavailable report data.
+
 #### 2026-11-29 — Insurance report header labels at 70%
 
 - **Issue/PR**: #3110 / PR _pending_

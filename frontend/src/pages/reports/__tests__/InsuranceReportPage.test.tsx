@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -100,6 +101,7 @@ function baseHooks() {
   } as unknown as ReturnType<typeof useLocations>)
   mockUseFiles.mockReturnValue({
     data: { files: [], total: 0 },
+    isSuccess: true,
     isLoading: false,
     isError: false,
   } as unknown as ReturnType<typeof useFiles>)
@@ -279,8 +281,34 @@ describe("<InsuranceReportPage /> — item mode", () => {
     }
   )
 
+  it("keeps a paused first photo request out of the printable sheet", () => {
+    mockUseFiles.mockReturnValue({
+      fetchStatus: "paused",
+      isLoading: false,
+      isSuccess: false,
+    } as unknown as ReturnType<typeof useFiles>)
+    renderPage("?mode=item&item=c1")
+    expect(screen.getByTestId("insurance-report-print")).toBeDisabled()
+    expect(screen.queryByTestId("report-item")).not.toBeInTheDocument()
+  })
+
+  it("offers a retry instead of printing without photos after a failed request", async () => {
+    const user = userEvent.setup()
+    const refetch = vi.fn()
+    mockUseFiles.mockReturnValue({
+      isError: true,
+      refetch,
+    } as unknown as ReturnType<typeof useFiles>)
+    renderPage("?mode=item&item=c1")
+    expect(screen.getByTestId("insurance-report-print")).toBeDisabled()
+    expect(screen.queryByTestId("report-item")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+
   it("withholds the previous item's pictures and printing while the new photos load", () => {
     mockUseFiles.mockReturnValue({
+      isSuccess: true,
       isPlaceholderData: true,
       data: {
         files: [

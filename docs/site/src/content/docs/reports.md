@@ -37,6 +37,8 @@ Use this when you need a detailed write-up of one thing — a laptop, a watch, a
 
 If you open a draft or an inactive item from its own page, the selector includes it while you view that report. If the item is unavailable, choose another item to continue. Inventario never substitutes a different item for the one in the link.
 
+If the photo list fails to load, choose **Try again**. You can print a report for an item with no photos once Inventario confirms the list is empty.
+
 ![A single-item insurance report showing value cards, item details, warranty status, and photos](../../assets/screenshots/insurance-item.png)
 
 A single-item report shows:

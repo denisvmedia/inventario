@@ -101,7 +101,7 @@ export function InsuranceReportPage() {
       category: "images",
       perPage: 100,
     },
-    // Render the sheet while its photos load. Printing waits for them.
+    // A successful empty list is printable. A failed or paused request isn't.
     { enabled: enabled && mode === "item" && !!selectedItemId }
   )
 
@@ -231,9 +231,9 @@ export function InsuranceReportPage() {
       ? detail.isError || commoditiesQuery.isError || areas.isError
       : commoditiesQuery.isError || locations.isError || areas.isError
 
-  const photosPending = imageFilesQuery.isPlaceholderData || imageFilesQuery.isLoading
+  const photosReady = imageFilesQuery.isSuccess && !imageFilesQuery.isPlaceholderData
   const canPrint =
-    !isLoading && !isError && (mode === "item" ? !!commodity && !photosPending : !!selectedLocation)
+    !isLoading && !isError && (mode === "item" ? !!commodity && photosReady : !!selectedLocation)
 
   return (
     <>
@@ -387,7 +387,22 @@ export function InsuranceReportPage() {
                   <AlertTitle>{t("commodities:detail.errorTitle")}</AlertTitle>
                   <AlertDescription>{t("commodities:detail.errorDescription")}</AlertDescription>
                 </Alert>
-              ) : isLoading ? (
+              ) : mode === "item" && commodity && imageFilesQuery.isError ? (
+                <Alert variant="destructive" data-testid="insurance-report-photos-error">
+                  <AlertTitle>{t("files:entityPanel.errorTitle")}</AlertTitle>
+                  <AlertDescription>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={imageFilesQuery.isFetching}
+                      onClick={() => void imageFilesQuery.refetch()}
+                    >
+                      {t("common:serverError.retry")}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              ) : isLoading || (mode === "item" && commodity && !photosReady) ? (
                 <div data-testid="insurance-report-loading">
                   <Skeleton className="h-8 w-64" />
                   <Skeleton className="mt-3 h-4 w-40" />
@@ -401,7 +416,7 @@ export function InsuranceReportPage() {
                 commodity ? (
                   <ItemReport
                     commodity={commodity}
-                    imageFiles={photosPending ? [] : (imageFilesQuery.data?.files ?? [])}
+                    imageFiles={imageFilesQuery.data?.files ?? []}
                     imageSize={photoSize}
                     areaLabel={areaLabelFor(commodity.area_id)}
                     sellerName={sellerNameFor(commodity.seller_id)}
