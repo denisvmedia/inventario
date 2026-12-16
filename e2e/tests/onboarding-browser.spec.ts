@@ -63,6 +63,95 @@ test.describe('Onboarding through the browser', () => {
   // The whole loop is one navigation-heavy pass over two mail round-trips.
   test.slow();
 
+  test('review a first item saved with a photo after verifying in another tab (#3286)', async ({
+    page,
+    context,
+    request,
+  }) => {
+    const email = freshEmail();
+    const password = 'Password123!';
+    const name = 'Studio camera';
+    const serial = 'SNC8286';
+
+    await page.goto('/');
+    await page.getByTestId('landing-add-item').click();
+    const manual = page.getByTestId('commodity-form-ai-fill-manually');
+    const itemName = page.locator('#commodity-name');
+    await expect(manual.or(itemName)).toBeVisible();
+    if (await manual.isVisible()) await manual.click();
+    await expect(page.locator('#commodity-draft')).toBeChecked();
+    await itemName.fill(name);
+    await page.locator('#commodity-type').click();
+    await page.getByRole('option', { name: /electronics/i }).click();
+    await page.getByTestId('commodity-form-next').click();
+    await page.locator('#commodity-current-price').fill('240');
+    await page.locator('#commodity-serial').fill(serial);
+    const files = page.getByTestId('commodity-form-files-step');
+    for (let i = 0; i < 4 && !(await files.isVisible()); ++i) {
+      await page.getByTestId('commodity-form-next').click();
+    }
+    await files.locator('input[type="file"]').setInputFiles('fixtures/files/image.jpg');
+    await page.getByTestId('commodity-form-submit').click();
+    await page.getByTestId('pending-first-item-drawer-ok').click();
+    await page.getByTestId('name').fill('First item owner');
+    await page.getByTestId('email').fill(email);
+    await page.getByTestId('password').fill(password);
+    await page.getByTestId('terms').click();
+    await page.getByTestId('register-button').click();
+    await expect(page.getByTestId('register-success')).toBeVisible({ timeout: 15_000 });
+
+    const msg = await waitForEmailTo(request, email, { subject: /verify your inventario account/i });
+    const tab = await context.newPage();
+    await tab.goto(extractLink(msg.Text, /https?:\/\/\S+\/verify-email\?token=\S+/));
+    await tab.getByTestId('verify-success').getByRole('link').click();
+    await tab.getByTestId('pending-first-item-drawer-ok').click();
+    await tab.getByTestId('email').fill(email);
+    await tab.getByTestId('password').fill(password);
+    await tab.getByTestId('login-button').click();
+    // Both direct handoff and a first-group setup step (#3295) must
+    // preserve the same item and the photo staged before registration.
+    const createGroup = tab.getByTestId('first-item-create-group');
+    const detail = tab.getByTestId('page-commodity-detail');
+    await expect(createGroup.or(detail)).toBeVisible({ timeout: 30_000 });
+    if (await createGroup.isVisible()) await createGroup.click();
+    await expect(detail).toContainText(serial);
+    await expect(detail).toContainText('240');
+    const itemPath = new URL(tab.url()).pathname;
+    const photo = tab.getByTestId('commodity-detail-cover').locator('img');
+    await expect(photo).toBeVisible();
+    await expect(tab.getByTestId('commodity-review-mark')).toBeVisible();
+    await tab.getByTestId('commodity-detail-back').click();
+
+    const reveal = tab.getByTestId('commodities-show-hidden');
+    await expect(reveal).toBeVisible();
+    await expect(tab.getByTestId('commodities-empty')).toHaveCount(0);
+    await tab.getByTestId('commodities-search').fill(serial);
+    await expect(tab).toHaveURL(new RegExp('q=' + serial));
+    await reveal.click();
+    const card = tab.getByTestId('commodity-card');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(name);
+    await expect(card).toContainText(serial);
+    await card.getByTestId('commodity-card-link').click();
+    await expect(tab).toHaveURL(url => url.pathname === itemPath);
+    await tab.getByTestId('commodity-review-mark').click();
+    await expect(tab.getByTestId('commodity-review-bar')).toBeHidden();
+    await tab.getByTestId('commodity-detail-view-full').click();
+    await expect(tab).toHaveURL(url => url.pathname === itemPath);
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await tab.goto(itemPath.substring(0, itemPath.lastIndexOf('/')));
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(name);
+    await expect(tab.getByTestId('items-inbox-notice')).toHaveCount(0);
+    await tab.getByTestId('commodities-toggle-inactive').click();
+    await expect(tab).toHaveURL(/[?&]inactive=1/);
+    // The list keeps the previous page while loading. Reload before
+    // counting to catch a second copy still marked as a draft.
+    await tab.reload();
+    await expect(card).toHaveCount(1);
+  });
+
   test('register, verify, sign in, reset the password, sign in again', async ({
     page,
     request,

@@ -65,9 +65,10 @@ system sent its address. See
 
 ## Review an item
 
-An item marked as draft is hidden from **All Items** until **Show inactive**
-is on, so the inbox is where you find it. Click its name to open it on top of
-the inbox and check its details.
+An item marked as draft is already saved. Click its name to check the details
+in a side panel over the inbox. You can also find it in **All Items** with
+**Show hidden items**. From there or from the page that opens after you save
+your first item, **Mark as reviewed** at the top keeps that item open.
 
 **Mark as reviewed** turns the item's **Save as draft** switch off, and the
 item leaves the inbox. The message at the bottom of the screen has an **Undo**

@@ -491,16 +491,16 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     const ctx = contextAt(target.page)
     go(edit ? itemHref(target.id, ctx, true) : walkHref(target.id, ctx), ctx)
   }
-  // Clears the draft mark of an item opened from the inbox, then moves to
-  // the next item to review, or back to the inbox after the last one. The
+  // Clears the draft mark in place. Only an Inbox walk moves to the
+  // next item to review, or back to the inbox after the last one. The
   // next item is read from the list after the save: the one that followed
   // this item while the list still holds it, else the one now in this
   // item's place (hooks/useListNavigation.ts, fetchRecordAfter). A user who
   // moved on while the save ran stays where they went, one who opened a
   // dialog or a confirm stays on the item, and a list that could not be
   // read is not taken for one that ended: the page stays on the item.
-  async function markReviewedAndNext(title: string) {
-    const walk = source
+  async function markReviewed(title: string) {
+    const walk = reviewList ? source : null
     const offset = nav.position === null ? null : nav.position - 1
     const followed = nav.next?.id ?? null
     const backToList = currentContext
@@ -1019,12 +1019,13 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             {t("commodities:listNav.notInList")}
           </p>
         ) : null}
-        {reviewList && canWrite && commodity.draft ? (
+        {canWrite && commodity.draft ? (
           <InboxReviewBar
-            position={nav.position}
-            total={nav.total}
-            hasNext={!!nav.next}
-            pending={itemSaving || nav.loading}
+            position={reviewList ? nav.position : null}
+            total={reviewList ? nav.total : null}
+            hasNext={!!reviewList && !!nav.next}
+            pending={itemSaving || (!!reviewList && nav.loading)}
+            hint={reviewList ? undefined : t("inbox:savedItemHint")}
             disabled={migrationLock.locked || quickEdit !== null}
             disabledReason={
               migrationLock.locked ? t("errors:lockedDuringMigration") : t("inbox:walk.finishEdit")
@@ -1032,7 +1033,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             onSkip={() => {
               if (nav.next) goToNeighbor(nav.next, false)
             }}
-            onReview={() => void markReviewedAndNext(commodity.name ?? "")}
+            onReview={() => void markReviewed(commodity.name ?? "")}
             className={isSheet ? "mt-3" : undefined}
           />
         ) : null}

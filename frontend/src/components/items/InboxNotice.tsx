@@ -16,8 +16,8 @@ const NOTICE_REASONS: readonly InboxReason[] = ["draft", "item_draft"]
 // hides. The notice renders nothing while neither kind exists. Batches of
 // files are in the inbox too, but the Items page lists them in its own card,
 // so the notice leaves them out.
-export function InboxNotice() {
-  const { t } = useTranslation(["inbox"])
+export function InboxNotice({ onShowHidden }: { onShowHidden?: () => void }) {
+  const { t } = useTranslation(["inbox", "commodities"])
   const { currentGroup } = useCurrentGroup()
   const slug = currentGroup?.slug ?? ""
   const count = useInboxCount()
@@ -36,9 +36,14 @@ export function InboxNotice() {
       data-testid="items-inbox-notice"
     >
       <Inbox className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-sm" data-testid="items-inbox-notice-summary">
+      <p className="min-w-0 flex-1 basis-48 text-sm" data-testid="items-inbox-notice-summary">
         {summary}
       </p>
+      {review > 0 && onShowHidden ? (
+        <Button type="button" variant="outline" size="sm" onClick={onShowHidden}>
+          {t("commodities:list.showHidden")}
+        </Button>
+      ) : null}
       <Button asChild variant="outline" size="sm">
         <Link to={href} data-testid="items-inbox-notice-open">
           {t("inbox:openInbox")}

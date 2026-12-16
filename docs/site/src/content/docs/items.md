@@ -473,9 +473,18 @@ check that a price in another currency has an amount in the group currency.
 An unknown purchase date or price doesn't make an item a draft: you can leave
 those fields blank on a finished item too.
 
-**All Items** hides an item marked as draft until **Show inactive** is on. The
-[Inbox](../inbox/#review-an-item) lists it under **Items to review**, where
-**Mark as reviewed** turns the switch off.
+If you left **Save as draft** on while adding your first item on the public
+landing page, the item that opens after sign-in is already in your group.
+Check the details and choose **Mark as reviewed** at the top of the item.
+The item stays open, keeps its photos and loses the **Draft** badge.
+You can undo the review from the confirmation message.
+
+To find the item later, choose **Show hidden items** in **All Items** or
+open **Items to review** in the [Inbox](../inbox/#review-an-item). An item
+marked as draft is hidden from the default list. If it's the only hidden
+match, the list names it. **Show hidden items** keeps your search and filters
+and includes items no longer in use too. To resume an unfinished **Add item**
+form instead, use **Drafts** in the Inbox.
 
 ### Saved on this device
 
@@ -527,7 +536,7 @@ its type icon instead.
   and its history. An item made from a
   [document another system sent](../documents-from-other-systems/) also has a
   **Source** row that names the system and links to the document there. Click a tag, the seller, the area, or the type (under the
-  name) to open **All Items** filtered by it alone, with **Show inactive** on.
+  name) to open **All Items** filtered by it alone, including hidden items.
 - **Warranty** — expiry, notes, and a reminder of how long is left. See
   [Warranties, loans & maintenance](../warranties-loans-maintenance/).
 - **Files** — every file attached to this item, filterable by **All**,
@@ -855,7 +864,8 @@ The **All Items** page lists every item in your group. Across the top you have:
   Items with an unknown date, price or custom field value come last in either
   direction.
 - **Clear filters** — reset everything back to the default view.
-- **Show inactive / Hide inactive** — include or hide items in an end status.
+- **Hide inactive / Showing inactive** — switch between the default list
+  and a list that also includes items marked as drafts and items in an end status.
 
 Three buttons at the right of the toolbar switch the layout:
 
@@ -907,10 +917,10 @@ When an item matched on something other than its name, a line under the name
 says where, for example **Serial number: SN-1234**, **Model: SMV6ZCX42E**,
 **Tag: Garage**, or a short piece of the notes.
 
-The **All Items** page hides inactive items unless **Show inactive** is on, so
-it can show fewer results than the search page, which includes them. The
-search page's link to all matching items turns **Show inactive** on, so it
-lists the same items.
+**All Items** hides items marked as drafts and items no longer in use by
+default. If all matches are hidden, **Show hidden items** reveals them
+without clearing your search. The [search page](../getting-started/#find-anything)
+includes them from the start, and its link to all matching items does too.
 
 Searching for a specific field, such as `serial:ABC123`, and searching the text
 inside attached PDFs are not available yet.
@@ -936,8 +946,7 @@ the other filters.
 Tags are links. A tag on an item card adds that tag to the filters the list
 already has: the search and the other filters stay, and the list goes back to
 the first page. A tag on the item page, or a tag's name on the [Tags](../tags/)
-page, opens **All Items** filtered by that tag alone, with **Show inactive**
-on, so it lists every item that has the tag.
+page, opens **All Items** filtered by that tag alone, including hidden items.
 
 ### Saved views
 

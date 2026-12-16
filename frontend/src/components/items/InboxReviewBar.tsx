@@ -10,6 +10,7 @@ interface InboxReviewBarProps {
   position: number | null
   total: number | null
   hasNext: boolean
+  hint?: string
   // A save of the item runs, or the list is still loading: both actions wait.
   pending: boolean
   disabled: boolean
@@ -19,15 +20,13 @@ interface InboxReviewBarProps {
   className?: string
 }
 
-// InboxReviewBar sits on the page of an item opened from the inbox while the
-// item is marked as draft (#2794). Mark as reviewed clears the mark and moves
-// to the next item to review; Skip moves on without changing anything. With
-// the item page's own editing in between, the items to review can be checked
-// one after another without going back to the inbox.
+// Only an Inbox walk supplies a position and a next item. From anywhere
+// else, explain how the mark affects the list and review this item in place.
 export function InboxReviewBar({
   position,
   total,
   hasNext,
+  hint,
   pending,
   disabled,
   disabledReason,
@@ -52,7 +51,7 @@ export function InboxReviewBar({
             {t("inbox:walk.position", { position, total })}
           </span>
         ) : null}{" "}
-        <span className="text-muted-foreground">{t("inbox:itemDraftHint")}</span>
+        <span className="text-muted-foreground">{hint ?? t("inbox:itemDraftHint")}</span>
       </p>
       <div className="flex shrink-0 items-center gap-2">
         {hasNext ? (
