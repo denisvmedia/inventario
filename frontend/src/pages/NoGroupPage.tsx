@@ -4,14 +4,9 @@ import { useNavigate } from "react-router-dom"
 import { ArrowRight, Building2, Package, Plus, ShieldCheck, TrendingUp } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { CreateGroupForm } from "@/components/groups/CreateGroupForm"
 import { StatTeaserCard } from "@/components/StatTeaserCard"
 import { useLogout } from "@/features/auth/hooks"
-import { useCreateGroup } from "@/features/group/hooks"
-import { useAppToast } from "@/hooks/useAppToast"
-import { parseServerError } from "@/lib/server-error"
-import { capCodePoints } from "@/lib/text-length"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 
 // NoGroupPage — onboarding landing for an authenticated user with zero
@@ -35,41 +30,7 @@ export function NoGroupPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const logoutMutation = useLogout()
-  const createMutation = useCreateGroup()
-  const toast = useAppToast()
   const [formOpen, setFormOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [serverError, setServerError] = useState<string | null>(null)
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault()
-    const trimmed = name.trim()
-    if (!trimmed) return
-    setServerError(null)
-    try {
-      const created = await createMutation.mutateAsync({ name: trimmed })
-      // Created group has a slug 22+ chars per the BE invariant, but the
-      // generated LocationGroup type marks it optional — guard so we
-      // never construct "/g/" and drop into the 404. Treat the missing
-      // slug as an error path (#1886) so the user keeps the form open
-      // with feedback rather than seeing a toast + a stuck page; the
-      // earlier `navigate("/")` fallback hid the real symptom because
-      // RootRedirect would race the invalidated cache and sometimes
-      // leave the user back on /no-group.
-      if (!created.slug) {
-        // Dedicated key so the user isn't told to "try again" (the group
-        // exists; a retry would duplicate it) — they need to reload so
-        // RootRedirect can resolve the freshly-created group via the
-        // invalidated /groups cache.
-        setServerError(t("groups:create.errorMissingSlug"))
-        return
-      }
-      toast.success(t("groups:create.successToast"))
-      navigate(`/g/${encodeURIComponent(created.slug)}`)
-    } catch (err) {
-      setServerError(parseServerError(err, t("groups:create.errorGeneric")))
-    }
-  }
 
   return (
     <>
@@ -155,50 +116,11 @@ export function NoGroupPage() {
                 <ArrowRight className="size-4" />
               </Button>
             ) : (
-              <form className="space-y-3" onSubmit={handleSubmit} noValidate>
-                <div className="space-y-1.5">
-                  <Label htmlFor="no-group-name">{t("groups:create.nameLabel")}</Label>
-                  <Input
-                    id="no-group-name"
-                    autoComplete="off"
-                    disabled={createMutation.isPending}
-                    value={name}
-                    onChange={(e) => setName(capCodePoints(e.target.value, 100))}
-                    placeholder={t("groups:create.namePlaceholder")}
-                    data-testid="no-group-name-input"
-                  />
-                </div>
-                {serverError ? (
-                  <p className="text-xs text-destructive" data-testid="no-group-server-error">
-                    {serverError}
-                  </p>
-                ) : null}
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setFormOpen(false)
-                      setServerError(null)
-                      setName("")
-                    }}
-                    disabled={createMutation.isPending}
-                  >
-                    {t("common:actions.cancel")}
-                  </Button>
-                  <Button
-                    type="submit"
-                    className="ml-auto gap-2"
-                    disabled={createMutation.isPending || !name.trim()}
-                    data-testid="no-group-submit"
-                  >
-                    {createMutation.isPending
-                      ? t("groups:create.submitting")
-                      : t("groups:create.submit")}
-                    {!createMutation.isPending ? <ArrowRight className="size-4" /> : null}
-                  </Button>
-                </div>
-              </form>
+              <CreateGroupForm
+                mode="welcome"
+                onCancel={() => setFormOpen(false)}
+                onCreated={({ slug }) => navigate(`/g/${encodeURIComponent(slug)}`)}
+              />
             )}
           </div>
 

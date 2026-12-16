@@ -17,7 +17,14 @@ The sidebar always shows which group you're currently working in. If you don't b
 
 ## Create a group
 
-You can create as many groups as you need.
+To set up your first group after signing up, click **Create group** on the
+welcome page. If you started an item before signing in, the form opens
+automatically with a suggested name and currency. Check the name, currency
+and inventory type described below, then click **Create group**. You can
+[finish saving the item](../getting-started/#set-up-your-first-group)
+without entering its details again.
+
+To create another group or pick an icon during setup, use the sidebar.
 
 1. Open the group selector at the top of the sidebar (it shows the current group's name and member count).
 2. Choose **Create new group**.

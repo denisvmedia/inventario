@@ -47,6 +47,7 @@ const baseHandlers = [
   msw.get(api("/auth/me"), () =>
     HttpResponse.json({ id: "u1", email: "alex@example.com", name: "Alex" })
   ),
+  msw.get(api("/currencies"), () => HttpResponse.json(["USD", "CZK"])),
   msw.get(api("/groups"), () => HttpResponse.json({ data: [] })),
 ]
 
@@ -107,7 +108,7 @@ describe("<NoGroupPage />", () => {
     expect(input).toHaveValue("🏠".repeat(100))
   })
 
-  it("submits the new group and navigates directly to /g/<new-slug>", async () => {
+  it("creates the first group in CZK with the Collection preset and opens it directly", async () => {
     const captured = capture<{ data?: { attributes?: { name?: string } } }>()
     server.use(
       ...baseHandlers,
@@ -123,7 +124,7 @@ describe("<NoGroupPage />", () => {
                 id: "g-new",
                 slug: "household",
                 name,
-                group_currency: "USD",
+                group_currency: "CZK",
                 icon: "",
               },
             },
@@ -136,6 +137,13 @@ describe("<NoGroupPage />", () => {
     renderNoGroup()
     await user.click(await screen.findByTestId("no-group-create-button"))
     await user.type(await screen.findByTestId("no-group-name-input"), "Household")
+    const currency = screen.getByRole("combobox", { name: /group currency/i })
+    expect(currency).toHaveTextContent("USD")
+    expect(currency).toHaveAccessibleDescription(/currency migration/)
+    expect(screen.getByTestId("group-kind-household")).toBeChecked()
+    await user.click(currency)
+    await user.click(await screen.findByRole("option", { name: /^CZK/ }))
+    await user.click(screen.getByTestId("group-kind-collection"))
     await user.click(screen.getByTestId("no-group-submit"))
     // Direct nav to /g/<slug> bypasses the navigate("/") → RootRedirect
     // bounce that raced firefox + webkit (see NoGroupPage comment); the
@@ -144,7 +152,12 @@ describe("<NoGroupPage />", () => {
     await waitFor(() =>
       expect(screen.getByTestId("loc").getAttribute("data-pathname")).toBe("/g/household")
     )
-    expect(captured.value?.data?.attributes?.name).toBe("Household")
+    expect(captured.value?.data?.attributes).toMatchObject({
+      name: "Household",
+      group_currency: "CZK",
+      collection_set: true,
+      hidden_sections: ["warranties"],
+    })
   })
 
   it("surfaces an inline server error on POST failure", async () => {

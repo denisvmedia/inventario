@@ -1021,6 +1021,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #1607 by the 2026-11-26 owner decisions; the icons, descriptions and the partial-create toast agent-suggested, listed in the PR for the owner.
 - **Reversion plan**: Follow the mock once `inventario-design` draws the create group page.
 
+#### 2026-12-16 — First group currency and inventory type
+
+- **Issue/PR**: #3295
+- **Mock**: [NoGroupOnboardingView](../../design-mocks/src/views/EmptyStatesView.tsx) shows a create button. [CreateGroupDialog](../../design-mocks/src/views/MembersView.tsx) has a currency picker. The mock has no first-item handoff.
+- **Reality**: The inline welcome form and the group form after starting an item use the same currency picker and Household items / Collection cards as the regular create page. Both omit the optional icon. The handoff suggests a name and currency. When a saved amount needs a different currency, a second card shows the previous amount and asks for its replacement using the labeled inputs and primary button from [UIShowcaseView](../../design-mocks/src/views/UIShowcaseView.tsx).
+- **Why**: The first group needs an explicit currency choice before creation. Purchase currency can differ from the currency of current and converted values.
+- **Approved by**: user (explicit), 2026-12-16.
+- **Reversion plan**: Align with the mock when it covers these first-group and price review steps.
+
 #### 2026-05-29 — Design-system "start": blessed FieldError + dropdown policy with annotated native-`<select>` exceptions
 
 - **Issue/PR**: #1264 / PR (this branch)

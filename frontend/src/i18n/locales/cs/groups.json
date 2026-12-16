@@ -2,7 +2,7 @@
   "create": {
     "cancel": "Zrušit",
     "currencyAriaLabel": "Měna",
-    "currencyHelp": "Nastavuje se jednorázově při vytvoření a poté ji nelze změnit — viz #202 pro nástroj migrace měny.",
+    "currencyHelp": "Součty a aktuální hodnoty se zobrazí v této měně. Později ji můžete změnit migrací měny v nastavení skupiny, pokud je tato možnost povolena.",
     "currencyLabel": "Měna skupiny",
     "currencyNoMatch": "Žádná měna neodpovídá.",
     "currencyPlaceholder": "Vyberte měnu",

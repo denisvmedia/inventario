@@ -3,78 +3,58 @@ import { useTranslation } from "react-i18next"
 import { Navigate, useNavigate } from "react-router-dom"
 import { AlertTriangle, Building2, Loader2 } from "lucide-react"
 
+import { CreateGroupForm } from "@/components/groups/CreateGroupForm"
+import { FirstItemPriceReview, type ReviewedPrices } from "@/components/items/FirstItemPriceReview"
 import { Button } from "@/components/ui/button"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { createCommodity } from "@/features/commodities/api"
 import { clearDraft, readDraft, toRequest, uploadPendingFiles } from "@/features/commodities/draft"
 import {
   clearPendingFirstItem,
-  consumePendingFirstItem,
-  savePendingFirstItem,
-  type PendingFirstItem,
+  firstItemPriceReview,
+  peekPendingFirstItem,
+  type PriceReview,
 } from "@/features/auth/firstItemHandoff"
-import { useCreateGroup, useGroups } from "@/features/group/hooks"
+import { useGroups } from "@/features/group/hooks"
 import type { LocationGroup } from "@/features/group/api"
 import { clearPendingFiles, loadPendingFiles } from "@/lib/pending-files-store"
 import { setCurrentGroupSlug } from "@/lib/group-context"
 
-// FirstItemResolver runs after an anonymous visitor logs in, replaying the
-// item they drafted on the landing page into a real group (#1988).
-//
-// The hard requirement is NO DATA LOSS. The flow:
-//
-//   1. consume the pending-first-item marker once (ref-stable so a
-//      re-render can't double-consume). No marker → bounce to "/".
-//   2. resolve a target group:
-//        - >1 groups → in-page picker (the user chooses where it lands)
-//        - exactly 1 → use it silently
-//        - 0 groups   → create a "Main" group seeded with the stashed
-//          currency
-//   3. with the target slug pinned on the http client, read the stashed
-//      draft, POST the commodity, upload its IndexedDB pending files,
-//      and ONLY THEN clear the draft + files + marker.
-//   4. navigate to the created item's detail page.
-//
-// Failure handling: any error in step 3 re-saves the marker (it was
-// already consumed) and surfaces a Retry button — the draft + pending
-// files are never cleared on a failed attempt, so nothing is lost. A
-// "marker present but draft empty/missing" (stale — e.g. the user cleared
-// site data) falls through to "/" without an error.
-type Phase = "resolving" | "picking" | "submitting" | "error"
+// Keep the marker, draft and files through group setup and price review,
+// including a page reload or failed submit. Clear them only on success
+// or when a stale marker points to a missing draft.
+type Phase =
+  | "resolving"
+  | "creating"
+  | "picking"
+  | "submitting"
+  | "error"
+  | { group: LocationGroup; review: PriceReview }
 
 export function FirstItemResolver() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { data: groups, isLoading: groupsLoading, isError: groupsError } = useGroups()
-  const createGroup = useCreateGroup()
-
-  // Consume the marker exactly once via a lazy state initializer — runs on
-  // the first render only, so a re-render (groups query settling, etc.)
-  // never re-reads/re-clears it. `setPending` is used by the retry button
-  // to re-consume the marker it re-saved on failure.
-  const [pending, setPending] = useState<PendingFirstItem | null>(() => consumePendingFirstItem())
-
+  const { data: groups, isLoading: groupsLoading, isError: groupsError, refetch } = useGroups()
+  const [pending] = useState(peekPendingFirstItem)
+  const target = useRef<{ group: LocationGroup; prices?: ReviewedPrices } | null>(null)
   const [phase, setPhase] = useState<Phase>("resolving")
   // Guards the replay so it fires exactly once even though `groups`
   // settling re-renders the component. A ref (read/written only inside the
   // effect, never during render) is the right tool — it doesn't need to
-  // trigger a re-render. Retry resets it.
+  // trigger a re-render.
   const startedRef = useRef(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  // replay performs steps 3-4 against the chosen group. Pulled out so both
-  // the auto-resolve path (0/1 group) and the picker path call into it.
   const replay = useCallback(
-    async (group: LocationGroup) => {
+    async (group: LocationGroup, prices?: ReviewedPrices) => {
       if (!pending) return
-      if (!group.slug) {
-        // A slug-less group can't be a POST target (would build "/g/").
-        // Treat as a soft failure with retry rather than losing data.
-        savePendingFirstItem(pending)
-        setErrorMessage(t("landing:resolver.errorGeneric"))
+      target.current = null
+      if (!group.slug || !group.group_currency) {
+        // Never guess the group currency or build a slug-less POST URL.
+        // Retry refetches the group before it uses any prices.
         setPhase("error")
         return
       }
+      target.current = { group, prices }
       setPhase("submitting")
       // Pin the slug on the http client so createCommodity's "/commodities"
       // POST rewrites to "/g/{slug}/commodities".
@@ -90,6 +70,7 @@ export function FirstItemResolver() {
           navigate("/", { replace: true })
           return
         }
+        const groupCurrency = group.group_currency
         const request = toRequest(
           // readDraft returns Partial<CommodityFormInput>; the dialog only
           // ever persists a full input, so the cast is safe. A genuinely
@@ -97,9 +78,16 @@ export function FirstItemResolver() {
           // and any 422 surfaces via the catch below (data preserved). A
           // draft saved before the form had a brand and a model lacks
           // them, so they default to empty.
-          { brand: "", model: "", ...draft } as Parameters<typeof toRequest>[0],
-          group.group_currency ?? pending.currency
+          { brand: "", model: "", ...draft, ...prices } as Parameters<typeof toRequest>[0],
+          groupCurrency
         )
+        if (!prices) {
+          const review = firstItemPriceReview(request, pending.valueCurrency, groupCurrency)
+          if (review) {
+            setPhase({ group, review })
+            return
+          }
+        }
         const created = await createCommodity(request)
         // The generated Commodity type marks `id` optional; createCommodity
         // sets it from data.id, but guard so a malformed response is treated
@@ -107,8 +95,6 @@ export function FirstItemResolver() {
         // broken "/commodities/undefined" URL.
         const createdId = created.id
         if (!createdId) {
-          savePendingFirstItem(pending)
-          setErrorMessage(t("landing:resolver.errorGeneric"))
           setPhase("error")
           return
         }
@@ -130,73 +116,67 @@ export function FirstItemResolver() {
           { replace: true }
         )
       } catch (err) {
-        // Never lose data: re-stash the marker (the draft + files were
-        // never cleared) and offer a retry.
-        savePendingFirstItem(pending)
-        setErrorMessage(t("landing:resolver.errorGeneric"))
         setPhase("error")
         console.error("first-item replay failed", err)
       }
     },
-    [pending, navigate, t]
+    [pending, navigate]
   )
 
-  // Auto-resolve when the groups query settles. Picker path is entered
-  // when there's more than one group. The whole body runs inside an async
-  // IIFE so the phase transitions are never synchronous setState in the
-  // effect body (which cascades renders) — they all happen after at least
-  // one microtask boundary.
+  const resolveGroup = useCallback(
+    (available: LocationGroup[] | undefined) => {
+      if (!available) setPhase("error")
+      else if (available.length === 0) setPhase("creating")
+      else if (available.length > 1) setPhase("picking")
+      else void replay(available[0])
+    },
+    [replay]
+  )
+
+  // The create mutation refetches groups before onCreated runs. Resolve
+  // only once, or that refetch would save the same item a second time.
   useEffect(() => {
-    if (!pending) return
-    if (startedRef.current) return
-    if (groupsLoading) return
-    // Mark started synchronously (before any microtask) so two rapid effect
-    // runs can't both launch the replay. Every state transition happens inside
-    // the async IIFE below — one microtask later — to satisfy the
-    // no-synchronous-setState-in-effect rule.
+    if (!pending || startedRef.current || groupsLoading) return
     startedRef.current = true
-    void (async () => {
-      if (groupsError || !groups) {
-        // The groups fetch failed, but the marker was already consumed (lazy
-        // initializer). Leaving the user on the spinner would mean a refresh
-        // drops the only handoff pointer while the draft/files still exist —
-        // data effectively lost. Re-stash and surface the retry UI instead;
-        // Retry resets startedRef so this effect can run again on recovery.
-        savePendingFirstItem(pending)
-        setErrorMessage(t("landing:resolver.errorGeneric"))
-        setPhase("error")
-        return
-      }
-      if (groups.length > 1) {
-        setPhase("picking")
-        return
-      }
-      if (groups.length === 1) {
-        await replay(groups[0])
-        return
-      }
-      // Zero groups — create "Main" seeded with the stashed currency, then
-      // replay into it.
-      setPhase("submitting")
-      try {
-        const created = await createGroup.mutateAsync({
-          name: t("landing:resolver.defaultGroupName"),
-          group_currency: pending.currency,
-        })
-        await replay(created)
-      } catch (err) {
-        savePendingFirstItem(pending)
-        setErrorMessage(t("landing:resolver.errorGeneric"))
-        setPhase("error")
-        console.error("first-item group create failed", err)
-      }
-    })()
-  }, [pending, groups, groupsLoading, groupsError, replay, createGroup, t])
+    resolveGroup(groupsError ? undefined : groups)
+  }, [pending, groups, groupsLoading, groupsError, resolveGroup])
 
   // No marker — nothing to do. Render a redirect (not a side effect) so
   // it commits synchronously without a flash.
   if (!pending) {
     return <Navigate to="/" replace />
+  }
+
+  if (phase === "creating") {
+    return (
+      <ResolverShell>
+        <RouteTitle title={t("groups:create.title")} />
+        <div className="space-y-4">
+          <div className="space-y-1.5 text-center">
+            <h1 className="text-xl font-semibold tracking-tight">{t("groups:create.title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("landing:resolver.createHelp")}</p>
+          </div>
+          <CreateGroupForm
+            mode="first-item"
+            initialName={t("landing:resolver.defaultGroupName")}
+            initialCurrency={pending.currency}
+            onCreated={(group) => void replay(group)}
+          />
+        </div>
+      </ResolverShell>
+    )
+  }
+
+  if (typeof phase === "object") {
+    return (
+      <ResolverShell>
+        <RouteTitle title={t("landing:resolver.title")} />
+        <FirstItemPriceReview
+          review={phase.review}
+          onConfirm={(prices) => void replay(phase.group, prices)}
+        />
+      </ResolverShell>
+    )
   }
 
   if (phase === "picking" && groups) {
@@ -247,9 +227,7 @@ export function FirstItemResolver() {
             <h1 className="text-xl font-semibold tracking-tight">
               {t("landing:resolver.errorTitle")}
             </h1>
-            <p className="text-sm text-muted-foreground">
-              {errorMessage ?? t("landing:resolver.errorGeneric")}
-            </p>
+            <p className="text-sm text-muted-foreground">{t("landing:resolver.errorGeneric")}</p>
           </div>
           <div className="flex justify-center gap-2">
             <Button
@@ -263,12 +241,14 @@ export function FirstItemResolver() {
             <Button
               type="button"
               onClick={() => {
-                // Retry: re-consume the (re-saved) marker and restart the
-                // auto-resolve. Reset the once-guard so the effect re-runs.
-                setErrorMessage(null)
-                startedRef.current = false
-                setPending(consumePendingFirstItem())
+                // Reuse a group we just created even when its refetch
+                // failed. Retrying an item must never create a second group.
+                if (target.current) {
+                  void replay(target.current.group, target.current.prices)
+                  return
+                }
                 setPhase("resolving")
+                void refetch().then(({ data, isError }) => resolveGroup(isError ? undefined : data))
               }}
               data-testid="first-item-resolver-retry"
             >

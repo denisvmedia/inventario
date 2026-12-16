@@ -1511,6 +1511,9 @@ export function CommodityFormDialog({
             group: formGroup(),
           }
         : undefined
+      // Capture the validated form before the anonymous redirect. The
+      // debounced local write can still hold an older currency or price.
+      if (anonymous && persistDrafts && localKey) writeDraft(localKey, values)
       const created = await onSubmit(
         {
           // A save replaces the whole item, so in edit mode what the form

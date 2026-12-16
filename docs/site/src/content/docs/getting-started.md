@@ -13,6 +13,22 @@ The app includes a short product tour of the sidebar: **Add item**, the Dashboar
 To see the tour again, open the user menu (click your name at the bottom of the sidebar) and choose **Restart product tour**, or open **Preferences → Help & support** and choose **Restart product tour**. The tour points at the sidebar, so it is not offered in a window too narrow to show the sidebar.
 :::
 
+## Set up your first group
+
+If you signed up directly, click **Create group** on the welcome page.
+Name the group and check **Group currency**. Choose the currency you want
+for item values and totals. Changing it later requires a
+[currency migration](../groups-and-sharing/#the-group-currency).
+Keep **Household items** or choose **Collection**, then click **Create group**.
+
+If you started with **Add your first item** before signing in, your first
+group form opens with a suggested name and currency. Check both, choose
+the type of inventory and click **Create group**. If prompted, enter your
+item's values in the group currency and click **Save item**. The purchase
+price stays in the currency you paid. Your item opens with its attached
+files. For a draft, check the details and choose
+[**Mark as reviewed**](../items/#drafts-of-an-existing-item).
+
 ## Add your first item
 
 An **item** is anything you want to keep track of — an appliance, a laptop, a piece of furniture, a tool. You can fill in the details by hand, or let AI read a photo or receipt and pre-fill them for you.
@@ -40,7 +56,12 @@ their buttons at the bottom. While you type, the buttons stay above the on-scree
 keyboard. The back gesture closes the form as its close button does and keeps
 you on the page, so **Add item** still asks whether to save what you entered.
 
-If you're trying Inventario from the public landing page before creating an account, you can draft your first item right there. Until you sign up, it is kept in this browser only: closing the form offers **Keep on this device**, which takes you to sign in. After you sign up, the app finishes adding it for you — your draft is never lost.
+Before signing in, you can start an item on the public landing page. If
+you close the form, choose **Keep on this device** to continue to account
+creation. Finish signing in with the same browser so Inventario can find
+your draft and files. If you have no groups yet,
+[set up your first group](#set-up-your-first-group). If you already belong
+to several groups, choose where to save the item.
 
 See [Items](../items/) for a full reference to every field.
 

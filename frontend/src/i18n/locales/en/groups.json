@@ -3,7 +3,7 @@
     "cancel": "Cancel",
     "collectionSetFailed": "The group was created, but the Collection set was not added. Add it from Sections in the group settings.",
     "currencyAriaLabel": "Currency",
-    "currencyHelp": "Set once at creation and immutable after — see #202 for the currency-migration tool.",
+    "currencyHelp": "Totals and current values use this currency. Changing it later requires a currency migration in group settings, if enabled.",
     "currencyLabel": "Group currency",
     "currencyNoMatch": "No currency matches.",
     "currencyPlaceholder": "Pick a currency",

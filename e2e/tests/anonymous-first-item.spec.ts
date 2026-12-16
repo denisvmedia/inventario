@@ -63,8 +63,8 @@ test.describe('Anonymous first-item journey (#1988)', () => {
     // Currency is the seeded e2e group's currency (CZK) on purpose: the
     // anonymous dialog infers USD from the browser locale, so picking CZK
     // exercises the foreign-currency converted-price field pre-login, and
-    // the post-login replay (toRequest re-run against the real CZK group)
-    // collapses to same-currency — no cross-currency validation surprise.
+    // the post-login replay must keep the original CZK price and ask
+    // for the current value again in CZK instead of relabeling USD.
     const commodity: TestCommodity = {
       name: `Anon First Item ${suffix}`,
       shortName: `Anon-${suffix.slice(-6)}`,
@@ -72,8 +72,8 @@ test.describe('Anonymous first-item journey (#1988)', () => {
       count: 1,
       originalPrice: 42,
       originalPriceCurrency: 'CZK',
-      convertedOriginalPrice: 42,
-      currentPrice: 42,
+      convertedOriginalPrice: 2,
+      currentPrice: 1,
       purchaseDate: '2026-01-15',
     };
 
@@ -119,18 +119,27 @@ test.describe('Anonymous first-item journey (#1988)', () => {
     await page.getByTestId('password').fill(TEST_CREDENTIALS.password);
     await page.getByTestId('login-button').click();
 
-    // 5. FirstItemResolver replays the stash. The seeded admin has >1 group,
-    //    so it shows the in-page picker; pick the first group. (Resilient to a
-    //    single-group seed too, where it would silently skip straight to the
-    //    detail page.)
+    // 5. Pick the seeded CZK group. A single-group account skips the picker.
     const picker = page.getByTestId('first-item-resolver-picker');
-    await Promise.race([
-      picker.waitFor({ state: 'visible', timeout: 30000 }),
-      page.waitForURL(DETAIL_URL, { timeout: 30000 }),
-    ]);
-    if (await picker.isVisible().catch(() => false)) {
-      await page.getByTestId('first-item-resolver-group').first().click();
+    const current = page.locator('#first-item-current_price');
+    await expect(picker.or(current)).toBeVisible({ timeout: 30000 });
+    if (await picker.isVisible()) {
+      await picker.getByRole('button', { name: 'Default', exact: true }).click();
     }
+    await expect(current).toHaveAccessibleName(/CZK/);
+    await expect(current).toHaveAccessibleDescription(/1 USD/);
+    await expect(current).toHaveValue('');
+    await current.fill('26');
+    const saved = page.waitForRequest(
+      (req) => req.url().endsWith('/commodities') && req.method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Save item' }).click();
+    expect((await saved).postDataJSON().data.attributes).toMatchObject({
+      current_price: 26,
+      original_price: 42,
+      original_price_currency: 'CZK',
+      converted_original_price: null,
+    });
 
     // 6. Land on the new item's detail page with the entered values intact.
     await page.waitForURL(DETAIL_URL, { timeout: 30000 });
