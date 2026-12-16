@@ -27,6 +27,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ordinaryLinks } from "@/features/files/api"
 import { useDeleteFile, useFile } from "@/features/files/hooks"
 import { useTagLabel } from "@/features/tags/hooks"
 import { isImageMime, isPdfMime } from "@/features/files/constants"
@@ -90,6 +91,7 @@ export function FileDetailSheet({
   // the inline viewer's toolbar button flips this, and a fullscreen Dialog
   // (a stacked layer, so it doesn't dismiss this Sheet) hosts a second viewer.
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false)
+  const [detachLinkId, setDetachLinkId] = useState<string>()
   // The Sheet is always mounted by its callers (FilesListPage, EntityFilesPanel,
   // CommodityFilesTab) and just swaps `fileId`, so a fullscreen viewer left open
   // on one file would otherwise carry over to the next. Reset on file change.
@@ -97,9 +99,14 @@ export function FileDetailSheet({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setImageViewerOpen(false)
     setPdfViewerOpen(false)
+    setDetachLinkId(undefined)
   }, [fileId])
 
   const file = query.data?.file
+  const detachLink =
+    canEdit && file && detachLinkId
+      ? ordinaryLinks(file).find((link) => link.id === detachLinkId)
+      : undefined
   const signedUrl = query.data?.signedUrl?.url
   // Inline URL for "Open in new tab" — the BE serves it with
   // Content-Disposition: inline for preview-safe types (image / PDF /
@@ -148,6 +155,14 @@ export function FileDetailSheet({
           side="right"
           className="flex w-full max-w-xl flex-col gap-4 overflow-y-auto p-0 sm:max-w-2xl"
           data-testid="file-detail-sheet"
+          onEscapeKeyDown={(event) => {
+            // Focus can reach Cancel before the nested dialog takes over
+            // Escape. Dismiss only the confirmation during that handoff.
+            if (detachLink) {
+              event.preventDefault()
+              setDetachLinkId(undefined)
+            }
+          }}
         >
           <SheetHeader className="px-5 pt-5 pb-0">
             <SheetTitle>{t("files:detail.metadataTitle")}</SheetTitle>
@@ -203,6 +218,8 @@ export function FileDetailSheet({
                       file={file}
                       fileLabel={fileLabel}
                       canEdit={canEdit}
+                      selected={detachLink}
+                      setSelectedId={setDetachLinkId}
                     />
                   </dd>
 

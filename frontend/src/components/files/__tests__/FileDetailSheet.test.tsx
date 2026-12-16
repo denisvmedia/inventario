@@ -20,7 +20,12 @@ const groupFixture: Schema<"models.LocationGroup">[] = [
   { id: "g1", slug: SLUG, name: "Household", group_currency: "USD" },
 ]
 
-function renderSheet(fileId: string | null = "f1", onEdit = vi.fn(), canEdit = true) {
+function renderSheet(
+  fileId: string | null = "f1",
+  onEdit = vi.fn(),
+  canEdit = true,
+  onOpenChange = vi.fn()
+) {
   setAccessToken("good-token")
   return renderWithProviders({
     initialPath: `/g/${SLUG}/files`,
@@ -33,7 +38,7 @@ function renderSheet(fileId: string | null = "f1", onEdit = vi.fn(), canEdit = t
               <FileDetailSheet
                 fileId={fileId}
                 open={!!fileId}
-                onOpenChange={() => {}}
+                onOpenChange={onOpenChange}
                 onEdit={onEdit}
                 canEdit={canEdit}
               />
@@ -160,6 +165,33 @@ describe("<FileDetailSheet />", () => {
       )
       renderSheet("f1")
       expect(await screen.findByTestId("file-links-standalone")).toBeInTheDocument()
+    })
+
+    it("keeps the file sheet open when Escape lands as the confirmation receives focus", async () => {
+      const user = userEvent.setup()
+      const onOpenChange = vi.fn()
+      server.use(...groupHandlers.list(groupFixture), ...fileHandlers.detail(SLUG, "f1", receipt))
+      renderSheet("f1", vi.fn(), true, onOpenChange)
+      const remove = await screen.findByRole("button", { name: /remove attachment to lens/i })
+      const escapeOnFocus = (event: FocusEvent) => {
+        const target = event.target
+        if (target instanceof Element && target.closest('[data-testid="detach-dialog"]')) {
+          target.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+          )
+        }
+      }
+      document.addEventListener("focusin", escapeOnFocus)
+      try {
+        await user.click(remove)
+      } finally {
+        document.removeEventListener("focusin", escapeOnFocus)
+      }
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(screen.queryByTestId("detach-dialog")).not.toBeInTheDocument()
+      expect(remove).toBeEnabled()
+      await user.keyboard("{Escape}")
+      expect(onOpenChange).toHaveBeenCalledWith(false)
     })
 
     it("names the file and target, allows dismissal and detaches only on confirmation", async () => {

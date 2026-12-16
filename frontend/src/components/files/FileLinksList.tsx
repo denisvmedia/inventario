@@ -62,6 +62,8 @@ function LinkIcon({ entityType }: { entityType?: string }) {
 export interface FileLinksListProps {
   file: FileEntity & { id: string }
   fileLabel: string
+  selected: FileLink | undefined
+  setSelectedId: (id: string | undefined) => void
   // May the caller remove attachments (features/group/roles.ts)? Without
   // it the list only names and links what the file is attached to.
   canEdit: boolean
@@ -73,7 +75,13 @@ export interface FileLinksListProps {
 // may change files, a "Remove attachment" action. Removing an attachment
 // never deletes the file; after the last one it stays as a standalone file
 // on the Files page.
-export function FileLinksList({ file, fileLabel, canEdit }: FileLinksListProps) {
+export function FileLinksList({
+  file,
+  fileLabel,
+  canEdit,
+  selected,
+  setSelectedId,
+}: FileLinksListProps) {
   const { t } = useTranslation()
   const toast = useAppToast()
   const { currentGroup } = useCurrentGroup()
@@ -83,9 +91,7 @@ export function FileLinksList({ file, fileLabel, canEdit }: FileLinksListProps) 
   const attach = useAttachFile()
   const links = ordinaryLinks(file)
   const slug = currentGroup?.slug ?? ""
-  const [selectedId, setSelectedId] = useState<string>()
   const [removed, setRemoved] = useState<RemovedLink[]>([])
-  const selected = canEdit && selectedId ? links.find((link) => link.id === selectedId) : undefined
   const photoItem =
     selected?.entity_type === "commodity" && selected.meta === "images"
       ? selected.entity_id
