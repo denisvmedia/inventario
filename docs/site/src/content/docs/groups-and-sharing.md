@@ -46,6 +46,8 @@ Once a currency migration of the group has started, **Group settings → Info** 
 
 The active group decides what the whole app shows you.
 
+On a narrow screen, look below the page title for the group selector and your role. Open the selector to read a long group name in full. The density and theme buttons sit on the same row.
+
 1. Open the group selector at the top of the sidebar, or the one with the group's name in the top bar.
 2. Pick the group you want from the list. A check mark shows which one is currently active.
 

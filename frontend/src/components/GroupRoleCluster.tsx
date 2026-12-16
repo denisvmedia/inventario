@@ -45,7 +45,7 @@ export function GroupRoleCluster() {
   if (!groups || groups.length === 0) return null
 
   return (
-    <div className="group-role-cluster flex items-center gap-1.5">
+    <div className="group-role-cluster flex min-w-0 items-center gap-1.5">
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           {/* Named by the group it shows, then the action: the name has to
@@ -53,7 +53,7 @@ export function GroupRoleCluster() {
           <button
             type="button"
             className={cn(
-              "group-selector__trigger inline-flex h-7 max-w-[14rem] items-center gap-1.5 rounded-md border",
+              "group-selector__trigger inline-flex h-7 min-w-0 max-w-[14rem] items-center gap-1.5 rounded-md border",
               "border-border bg-background px-2 text-xs font-medium leading-none",
               "transition-colors hover:bg-accent hover:text-accent-foreground",
               "focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -67,7 +67,13 @@ export function GroupRoleCluster() {
             <ChevronsUpDown className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="min-w-[14rem]" align="start" side="bottom" sideOffset={4}>
+        <DropdownMenuContent
+          className="min-w-56 max-w-[min(24rem,calc(100vw-2rem))]"
+          align="start"
+          side="bottom"
+          sideOffset={4}
+          collisionPadding={8}
+        >
           {groups.map((group) => (
             <DropdownMenuItem
               key={group.id}
@@ -77,7 +83,7 @@ export function GroupRoleCluster() {
               }}
               className="group-selector__item gap-2"
             >
-              <span className="flex-1 truncate">{group.name}</span>
+              <span className="min-w-0 flex-1 wrap-anywhere">{group.name}</span>
               {group.slug === activeSlug ? (
                 <Check className="size-3.5 text-primary shrink-0" aria-hidden="true" />
               ) : null}

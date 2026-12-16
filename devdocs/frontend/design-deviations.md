@@ -1345,6 +1345,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Navigation & App shell
 
+#### 2026-12-16 — Two rows for the top bar on narrow screens
+
+- **Issue/PR**: #3287
+- **Mock**: [The app header](../../design-mocks/src/App.tsx) keeps navigation, title and search in one row. It has no group and role controls in that row.
+- **Reality**: In a narrow header, the group selector, role, density and theme occupy a second row. The selector shortens the visible label and the open menu wraps the full name. On phones the All Items actions sit below the page heading.
+- **Why**: Long translated labels used to push the title and controls off screen and widen the phone layout, including the Add item dialog.
+- **Approved by**: user (explicit) for #3287 on 2026-12-16.
+- **Reversion plan**: Follow the mock when it includes a responsive group and role cluster.
+
 #### 2026-11-26 — Sidebar, command palette and routes follow the group's hidden sections
 
 - **Issue/PR**: #1607

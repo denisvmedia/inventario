@@ -21,19 +21,25 @@ export function TopBar() {
   const title = useCurrentRouteTitle()
   return (
     <CommandPaletteProvider>
-      <header className="flex h-12 items-center gap-2 border-b border-border px-4 sticky top-0 bg-background z-10">
-        <SidebarTrigger className="-ml-1" />
+      {/* An expanded sidebar can leave as little room as a phone. Keep
+          navigation and search beside the title in either case. */}
+      <header className="@container sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-x-2 border-b border-border bg-background px-4">
+        <SidebarTrigger className="-ml-1 shrink-0" />
         <Separator orientation="vertical" className="h-4" />
         <div className="flex items-center gap-2 text-sm min-w-0">
           <span className="font-medium truncate" data-testid="topbar-title">
             {title}
           </span>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex h-12 shrink-0 items-center">
           <HeaderSearch />
+        </div>
+        <div className="flex min-w-0 items-center gap-2 @max-[42rem]:basis-full @max-[42rem]:pb-2">
           <GroupRoleCluster />
-          <DensityToggle />
-          <ModeToggle />
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <DensityToggle />
+            <ModeToggle />
+          </div>
         </div>
       </header>
     </CommandPaletteProvider>
