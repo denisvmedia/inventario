@@ -222,11 +222,21 @@ func filePagination(pageParam, limitParam string) (offset, limit int, err error)
 }
 
 func attachmentPage(ctx context.Context, set *registry.Set, search string, offset, limit int) ([]*models.FileEntity, int, error) {
-	slugs, err := set.TagRegistry.SlugsByLabel(ctx, models.TagKindFile, search)
-	if err != nil {
-		return nil, 0, err
+	query := registry.AttachmentQuery{Search: search}
+	if search != "" {
+		// Match file tag labels with the picker's Unicode rules in both
+		// stores, independent of the database collation.
+		tags, err := set.TagRegistry.List(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+		query.TagLabels = make(map[string]string)
+		for _, tag := range tags {
+			if tag.Kind == models.TagKindFile {
+				query.TagLabels[tag.Slug] = tag.Label
+			}
+		}
 	}
-	query := registry.AttachmentQuery{Search: search, TagSlugs: slugs}
 	files, total, err := set.FileRegistry.ListForAttachment(ctx, query, offset, limit)
 	if err != nil {
 		return nil, 0, err

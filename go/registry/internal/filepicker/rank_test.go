@@ -13,7 +13,7 @@ import (
 func TestRank(t *testing.T) {
 	t.Parallel()
 	c := qt.New(t)
-	r := filepicker.New(registry.AttachmentQuery{Search: "receipt", TagSlugs: []string{"slip"}})
+	r := filepicker.New(registry.AttachmentQuery{Search: "receipt", TagLabels: map[string]string{"slip": "Receipt"}})
 	// Repeated metadata matches do not stack, and a linked exact match
 	// must beat even the strongest unattached prefix.
 	files := []models.FileEntity{
@@ -47,6 +47,9 @@ func TestFilename(t *testing.T) {
 		{"Warranty", ".pdf", "wraranty", 1},
 		{"Warranty", ".pdf", "warrnati", 0},
 		{"Фото", ".jpg", "фото.jpeg", 1},
+		{"Kitchen receipt", ".jpg", "receipt.jpeg", 1},
+		{"Kitchen receipt", ".jpg", ".jpeg", 1},
+		{"Kitchen receipt", ".jpeg", "receipt.jpg", 1},
 		{"Façade", ".jpg", "fac\u0327ade.JPG", 1},
 		{"Číslo 4.v2.PDF", ".pdf", "cislo 4.v2", 1},
 		{"Číslo 4.v2.PDF", ".pdf", "cislo 4.v2.pdf.pdf", 0},

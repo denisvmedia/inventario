@@ -229,7 +229,7 @@ export function AttachExistingFileDialog({
                         size="sm"
                         variant="outline"
                         onClick={() => void onAttach(file)}
-                        disabled={pendingId !== null}
+                        disabled={pendingId !== null || query.isFetching || query.isPaused}
                         aria-label={t("files:attachExisting.attachLabel", {
                           title,
                           defaultValue: "Attach {{title}}",

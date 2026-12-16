@@ -1,8 +1,8 @@
 package registry
 
-// AttachmentQuery searches for a file to attach. TagSlugs holds the group's
-// file tag slugs whose display labels match Search.
+// AttachmentQuery searches for a file to attach. TagLabels maps file tag
+// slugs to their display labels in the current group.
 type AttachmentQuery struct {
-	Search   string
-	TagSlugs []string
+	Search    string
+	TagLabels map[string]string
 }

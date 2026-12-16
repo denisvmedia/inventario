@@ -32,10 +32,12 @@ type Ranking struct {
 }
 
 func New(query registry.AttachmentQuery) *Ranking {
-	r := &Ranking{search: fold(query.Search), tagSlugs: make(map[string]bool, len(query.TagSlugs))}
+	r := &Ranking{search: fold(query.Search), tagSlugs: make(map[string]bool)}
 	r.runes = []rune(r.search)
-	for _, slug := range query.TagSlugs {
-		r.tagSlugs[slug] = true
+	for slug, label := range query.TagLabels {
+		if strings.Contains(fold(label), r.search) {
+			r.tagSlugs[slug] = true
+		}
 	}
 	return r
 }
@@ -109,18 +111,7 @@ func (r *Ranking) score(f *models.FileEntity, names []string) int {
 		filename = fold(filekit.DownloadName(f.Path, f.Ext))
 		stem = strings.TrimSuffix(filename, fold(f.Ext))
 	}
-	best := 0
-	for _, field := range []string{title, filename, stem} {
-		switch {
-		case field == q || canonicalExt(field) == canonicalExt(q):
-			return 5
-		case strings.HasPrefix(field, q):
-			best = max(best, 4)
-		case strings.Contains(field, q):
-			best = max(best, 3)
-		}
-	}
-	if best > 0 {
+	if best := nameScore(q, title, filename, stem); best > 0 {
 		return best
 	}
 	contains := func(s string) bool { return strings.Contains(fold(s), q) }
@@ -138,6 +129,32 @@ func (r *Ranking) score(f *models.FileEntity, names []string) int {
 		return 1
 	}
 	return 0
+}
+
+func nameScore(q, title, filename, stem string) int {
+	best := 0
+	for _, field := range []string{title, filename, stem} {
+		switch {
+		case field == q:
+			return 5
+		case strings.HasPrefix(field, q):
+			best = max(best, 4)
+		case strings.Contains(field, q):
+			best = max(best, 3)
+		}
+	}
+	// Match an equivalent extension even when only the end of the
+	// filename was typed. Keep the title and stem literal.
+	if filename != "" {
+		name, search := canonicalExt(filename), canonicalExt(q)
+		if name == search {
+			return 5
+		}
+		if strings.Contains(name, search) {
+			best = max(best, 3)
+		}
+	}
+	return best
 }
 
 // oneEdit accepts one insertion, deletion, substitution or adjacent

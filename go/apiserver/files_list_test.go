@@ -50,6 +50,8 @@ func newFilesListEnv(c *qt.C) *filesListEnv {
 	}
 
 	byTitle := make(map[string]string, len(seed))
+	must.Must(set.TagRegistry.Create(ownerCtx, models.Tag{Kind: models.TagKindFile, Slug: "workshop", Label: "Příliš žlutý"}))
+	must.Must(set.TagRegistry.Create(ownerCtx, models.Tag{Kind: models.TagKindCommodity, Slug: "workshop", Label: "Paintbrush"}))
 	for _, s := range seed {
 		f := must.Must(set.FileRegistry.Create(ownerCtx, models.FileEntity{
 			Title:    s.title,
@@ -135,6 +137,8 @@ func TestFilesList_AttachmentPicker(t *testing.T) {
 	c.Assert(all >= 3, qt.IsTrue)
 	c.Assert(env.total(c, "?picker=true&search=pdf&limit=1&page=2"), qt.Equals, all)
 	c.Assert(env.titles(c, "?picker=true&search=workshop"), qt.Contains, "photo-shelf")
+	c.Assert(env.titles(c, "?picker=true&search=prilis+zluty"), qt.Contains, "photo-shelf")
+	c.Assert(env.titles(c, "?picker=true&search=paintbrush"), qt.Not(qt.Contains), "photo-shelf")
 	c.Assert(env.get(c, "?picker=true&category=images").Code, qt.Equals, http.StatusBadRequest)
 	c.Assert(env.get(c, "?picker=maybe").Code, qt.Equals, http.StatusBadRequest)
 	c.Assert(env.get(c, "?picker=true&page=9223372036854775807").Code, qt.Equals, http.StatusBadRequest)

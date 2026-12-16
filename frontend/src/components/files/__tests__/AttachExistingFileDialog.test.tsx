@@ -166,6 +166,46 @@ describe("<AttachExistingFileDialog />", () => {
     expect(screen.queryByTestId("attach-existing-row-20")).not.toBeInTheDocument()
   })
 
+  it("blocks reattaching a cached browse result while the link refreshes", async () => {
+    let attached = false
+    let release!: () => void
+    const refreshed = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.attach(SLUG, "receipt", {
+        onBody: () => {
+          attached = true
+        },
+      }),
+      http.get(apiUrl(`/g/${SLUG}/files`), async ({ request }) => {
+        if (attached && !new URL(request.url).searchParams.has("search")) await refreshed
+        const links = attached ? [{ entity_type: "commodity", entity_id: "soundbar" }] : []
+        return HttpResponse.json({
+          data: [{ id: "receipt", title: "Store receipt", links }],
+          meta: { total: 1 },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    const input = screen.getByTestId("attach-existing-search")
+    const action = "attach-existing-attach-receipt"
+    await screen.findByTestId(action)
+    await user.type(input, "receipt")
+    await user.click(await screen.findByTestId(action))
+    await screen.findByText("Attached")
+    await user.clear(input)
+    try {
+      expect(await screen.findByTestId(action)).toBeDisabled()
+    } finally {
+      release()
+    }
+    expect(await screen.findByText("Attached")).toBeInTheDocument()
+    expect(screen.queryByTestId(action)).not.toBeInTheDocument()
+  })
+
   it("retries the failed page without offering stale actions", async () => {
     let failed = false
     server.use(

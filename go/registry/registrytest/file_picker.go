@@ -127,6 +127,14 @@ func checkPickerMetadata(t *testing.T, env TrashEnv) {
 		c.Assert(files, qt.HasLen, 1)
 		c.Assert(files[0].ID, qt.Equals, f.ID)
 	}
+	for _, text := range []string{"prilis zluty", "STRASSE"} {
+		query := registry.AttachmentQuery{Search: text, TagLabels: map[string]string{"expenses": "Příliš žlutý Straße"}}
+		files, total, err := env.Files.ListForAttachment(env.Ctx, query, 0, 20)
+		c.Assert(err, qt.IsNil)
+		c.Assert(total, qt.Equals, 1, qt.Commentf("tag label %q", text))
+		c.Assert(files, qt.HasLen, 1)
+		c.Assert(files[0].ID, qt.Equals, f.ID)
+	}
 	for _, text := range []string{"hidden-key", "unknown", "%%", "___"} {
 		_, total, err := env.Files.ListForAttachment(env.Ctx, registry.AttachmentQuery{Search: text}, 0, 20)
 		c.Assert(err, qt.IsNil)
