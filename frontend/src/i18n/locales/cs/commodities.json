@@ -599,7 +599,7 @@
     "addItem": "Přidat položku",
     "documentTitle": "Všechny položky",
     "draftBadge": "Koncept",
-    "emptyDescription": "Přidejte svou první položku inventáře a začněte sledovat, co vlastníte.",
+    "emptyDescription": "Začněte třeba fotoaparátem. Zadejte název a typ a případně přiložte fotku nebo účtenku.",
     "emptyFilteredDescription": "Zkuste rozšířit vyhledávání nebo vymazat filtry.",
     "emptyFilteredTitle": "Žádné položky neodpovídají těmto filtrům",
     "emptyTitle": "Zatím žádné položky",
@@ -645,7 +645,8 @@
     "quickView": "Rychlý náhled položky {{name}}",
     "searchFields": "Hledejte podle názvu, krátkého názvu, značky, modelu, sériového čísla, čísla dílu, štítku, poznámek (včetně poznámek k záruce a stavu), textu nebo možností vlastních polí či inventárního čísla.",
     "searchHelp": "Podle čeho lze hledat?",
-    "searchLabel": "Hledat položky"
+    "searchLabel": "Hledat položky",
+    "firstViewer": "Zde uvidíte položky přidané členy skupiny. Máte přístup pouze pro čtení."
   },
   "print": {
     "back": "Zpět",

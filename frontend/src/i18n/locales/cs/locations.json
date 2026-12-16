@@ -12,7 +12,8 @@
       "statsValueExcludes_one": "Nezahrnuje {{count}} položku bez hodnoty",
       "statsValueExcludes_few": "Nezahrnuje {{count}} položky bez hodnoty",
       "statsValueExcludes_many": "Nezahrnuje {{count}} položky bez hodnoty",
-      "statsValueExcludes_other": "Nezahrnuje {{count}} položek bez hodnoty"
+      "statsValueExcludes_other": "Nezahrnuje {{count}} položek bez hodnoty",
+      "guide": "Zde najdete položky přiřazené této oblasti. Členové s právem úprav sem mohou přidat položku nebo ji přesunout ze seznamu všech položek."
     },
     "printAreaAndItemLabels": "Štítky pro oblast a její položky",
     "printAreaLabel": "Štítek pro tuto oblast",
@@ -79,7 +80,7 @@
     "areasDescription_few": "{{count}} oblasti",
     "areasDescription_many": "{{count}} oblasti",
     "areasDescription_other": "{{count}} oblastí",
-    "areasEmpty": "Zatím žádné oblasti. Přidejte jednu a začněte organizovat, co je v tomto umístění uloženo.",
+    "areasEmpty": "Pomocí volby Přidat oblast přidejte místnost, polici nebo krabici.",
     "areasEmptyTitle": "Zatím žádné oblasti",
     "areasTitle": "Oblasti",
     "back": "Zpět na umístění",
@@ -87,7 +88,8 @@
     "errorDescription": "Toto umístění se nepodařilo načíst. Obnovte stránku a zkuste to znovu, nebo se vraťte na seznam.",
     "errorTitle": "Umístění nelze načíst",
     "fallbackTitle": "Umístění",
-    "insuranceReport": "Pojistná zpráva"
+    "insuranceReport": "Pojistná zpráva",
+    "areasViewer": "Vlastník nebo správce sem může přidat místnost, polici nebo krabici."
   },
   "dialog": {
     "addressHelp": "Volitelné. Ulice a číslo, umístění v místnosti nebo libovolná textová poznámka.",
@@ -113,7 +115,7 @@
     "addArea": "Přidat oblast",
     "addLocation": "Přidat umístění",
     "documentTitle": "Umístění",
-    "emptyDescription": "Umístění jsou fyzická místa, kde uchováváte věci – domy, byty, vozidla, kdekoli vaše položky žijí. Přidejte své první a začněte organizovat.",
+    "emptyDescription": "Začněte umístěním, třeba Domov. Přidejte oblasti jako kuchyň nebo garáž a přiřaďte jim položky.",
     "emptyTitle": "Zatím žádná umístění",
     "errorDescription": "Vaše umístění se nepodařilo načíst. Obnovte stránku a zkuste to znovu, nebo kontaktujte podporu, pokud problém přetrvává.",
     "errorTitle": "Umístění nelze načíst",
@@ -128,7 +130,8 @@
     "statsItems_few": "{{formatted}} položky",
     "statsItems_many": "{{formatted}} položky",
     "statsItems_other": "{{formatted}} položek",
-    "subtitle": "Kde žije váš inventář – fyzická místa a oblasti uvnitř nich."
+    "subtitle": "Kde žije váš inventář – fyzická místa a oblasti uvnitř nich.",
+    "firstViewer": "Vlastník nebo správce může přidat umístění, třeba Domov. Položky bez umístění si můžete prohlížet už teď."
   },
   "toast": {
     "areaCreated": "Oblast vytvořena.",

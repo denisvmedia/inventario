@@ -13,6 +13,7 @@ import { Link, useSearchParams } from "react-router-dom"
 import { useReminderText } from "@/components/reminders/useReminderText"
 import { ListLoadError } from "@/components/common/ListLoadError"
 import { RouteTitle } from "@/components/routing/RouteTitle"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { Page, PageHeader } from "@/components/ui/page"
@@ -198,6 +199,17 @@ export function UpcomingPage() {
         >
           <CalendarDays className="size-8 text-muted-foreground/30" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">{t("reminders:upcoming.empty")}</p>
+          {kind !== "all" ? (
+            <Button size="sm" variant="outline" onClick={() => setParam("kind", null)}>
+              {t("common:tracking.showAll")}
+            </Button>
+          ) : (
+            <Button size="sm" asChild>
+              <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
+                {t("common:tracking.openItems")}
+              </Link>
+            </Button>
+          )}
         </div>
       ) : (
         <Card className="overflow-hidden p-0" data-testid="upcoming-list">

@@ -13,6 +13,11 @@
   [#3278](https://github.com/denisvmedia/inventario/issues/3278),
   [#3281](https://github.com/denisvmedia/inventario/issues/3281)).
 
+- Empty lists explain how to add the first record or where to look next.
+  Trash distinguishes deleted items from deleted files, and Backup offers
+  write actions in the list only to owners and administrators
+  ([#3280](https://github.com/denisvmedia/inventario/issues/3280)).
+
 ### Fixed
 
 - Locations stays highlighted inside an area. On small screens the group

@@ -1811,6 +1811,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Empty / Error / Loading states
 
+#### 2026-12-17 — First records, clear filters and read-only alternatives
+
+- **Issue/PR**: #3280
+- **Mock**: [EmptyStatesView](../../design-mocks/src/views/EmptyStatesView.tsx) shows first use without the full set of roles, tabs and query states.
+- **Reality**: Items, places, sellers, item types and warranties omit idle search or summaries on first use. Empty tabs in Trash name the collection and link back to its source. Backup offers writes only to owners and administrators. Inbox and Upcoming let a member leave a filter with no results.
+- **Why**: An empty tab can coexist with records elsewhere. Members need a usable next step even when they cannot create a record. See the [coverage checklist](empty-states.md).
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile the corresponding first-use and filtered states when they reach the upstream mock.
+
 #### 2026-12-17 — Only actionable checks and first-use guidance for tracking
 
 - **Issue/PR**: #3276, #3278, #3280, #3281

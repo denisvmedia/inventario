@@ -11,7 +11,9 @@ This page covers creating an export, downloading it, importing a backup file, an
 
 ## Where to find it
 
-Open **Backup** in the sidebar. The page lists every export that belongs to your current group, newest first, with a status badge on each one. While an export is still being built you'll see a small **Live** indicator next to the page title — the list refreshes itself, so you don't need to reload.
+Open **Backup** in the sidebar. Owners and administrators can create, import, restore and delete backups. If your list is empty and you need a backup, ask an owner or administrator to create one.
+
+The page lists every export that belongs to your current group, newest first, with a status badge on each one. While an export is still being built you'll see a small **Live** indicator next to the page title — the list refreshes itself, so you don't need to reload.
 
 Two buttons sit at the top right:
 

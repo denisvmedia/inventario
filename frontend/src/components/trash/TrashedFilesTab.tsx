@@ -156,7 +156,7 @@ export function TrashedFilesTab({ permissions }: { permissions: TrashPermissions
     }
   }
 
-  if (list.isLoading) {
+  if (list.isPending) {
     return (
       <div className="flex flex-col gap-2" data-testid="trash-files-loading">
         <Skeleton className="h-10" />
@@ -169,7 +169,7 @@ export function TrashedFilesTab({ permissions }: { permissions: TrashPermissions
     return <ListLoadError testId="trash-files-error" onRetry={() => void list.refetch()} />
   }
   if (entries.length === 0) {
-    return <TrashEmptyState testId="trash-files-empty" />
+    return <TrashEmptyState tab="files" />
   }
 
   return (

@@ -12,7 +12,8 @@ import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
 import { ExportsListPage } from "@/pages/exports/ExportsListPage"
-import { exportHandlers, groupHandlers } from "@/test/handlers"
+import { exportHandlers, groupHandlers, memberHandlers } from "@/test/handlers"
+import { WhenRoleKnown } from "@/test/role-known"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 
@@ -23,6 +24,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
+  server.use(...memberHandlers.asRole("g1", "owner"))
   clearAuth()
   __resetGroupContextForTests()
   __resetHttpForTests()
@@ -31,6 +33,7 @@ beforeEach(() => {
 
 function renderPage(initialPath = `/g/${SLUG}/exports`) {
   return renderWithProviders({
+    withAuth: true,
     initialPath,
     routes: (
       <Route
@@ -39,7 +42,9 @@ function renderPage(initialPath = `/g/${SLUG}/exports`) {
           <ConfirmProvider>
             <GroupProvider>
               <main>
-                <ExportsListPage />
+                <WhenRoleKnown>
+                  <ExportsListPage />
+                </WhenRoleKnown>
               </main>
             </GroupProvider>
           </ConfirmProvider>
@@ -62,8 +67,23 @@ describe("<ExportsListPage />", () => {
     renderPage()
     // The top bar and the browser tab name the page.
     await waitFor(() => expect(document.title).toBe("Backup & Restore · Inventario"))
-    expect(await screen.findByTestId("exports-list-empty")).toBeVisible()
+    expect(await screen.findByTestId("exports-list-empty")).toHaveTextContent("New export")
+    expect(screen.getByTestId("exports-create-button")).toBeVisible()
+    expect(screen.queryByTestId("exports-section-count")).toBeNull()
   })
+
+  it.each(["viewer", "user"] as const)(
+    "gives a %s a way back without offering writes",
+    async (role) => {
+      seed([])
+      server.use(...memberHandlers.asRole("g1", role))
+      renderPage()
+      expect(await screen.findByTestId("exports-list-empty")).toHaveTextContent("owner")
+      expect(screen.getByRole("link")).toHaveAttribute("href", `/g/${SLUG}/commodities`)
+      expect(screen.queryByTestId("exports-create-button")).toBeNull()
+      expect(screen.queryByTestId("exports-import-button")).toBeNull()
+    }
+  )
 
   it("renders one row per export with status badge and counts", async () => {
     seed([

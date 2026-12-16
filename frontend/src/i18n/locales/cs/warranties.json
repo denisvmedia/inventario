@@ -24,6 +24,9 @@
       "expiring": "Vypršující",
       "none": "Bez záruky"
     },
-    "title": "Záruky"
+    "title": "Záruky",
+    "firstTitle": "Zatím nemáte žádné položky",
+    "firstGuide": "Přidejte položku, třeba notebook, a zadejte datum konce záruky. Zde pak uvidíte, kdy záruka skončí.",
+    "firstViewer": "Jakmile někdo přidá položku, uvidíte zde její záruku."
   }
 }

@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import i18next from "i18next"
 
-import { DashboardPage } from "@/pages/Dashboard"
+import { InventoryOverview } from "@/components/dashboard/Dashboard"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
@@ -46,7 +46,7 @@ function renderDashboard() {
         element={
           <GroupProvider>
             <WhenRoleKnown>
-              <DashboardPage />
+              <InventoryOverview />
             </WhenRoleKnown>
           </GroupProvider>
         }
@@ -64,7 +64,7 @@ beforeEach(() => {
   localStorage.removeItem(`savedViews:suggestionsDismissed:${SLUG}`)
 })
 
-describe("<DashboardPage />", () => {
+describe("<InventoryOverview />", () => {
   it("renders the heading + tagline", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -179,7 +179,7 @@ describe("<DashboardPage />", () => {
             element={
               <GroupProvider>
                 <WhenRoleKnown>
-                  <DashboardPage />
+                  <InventoryOverview />
                 </WhenRoleKnown>
               </GroupProvider>
             }
@@ -362,7 +362,7 @@ describe("<DashboardPage />", () => {
             element={
               <GroupProvider>
                 <WhenRoleKnown>
-                  <DashboardPage />
+                  <InventoryOverview />
                 </WhenRoleKnown>
               </GroupProvider>
             }
@@ -441,7 +441,7 @@ describe("<DashboardPage />", () => {
   })
 })
 
-describe("<DashboardPage /> — saved views", () => {
+describe("<InventoryOverview /> — saved views", () => {
   it("shows each view put on the dashboard with its count and first items", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -513,7 +513,7 @@ describe("<DashboardPage /> — saved views", () => {
   })
 })
 
-describe("<DashboardPage /> in a group that hides sections (#1607)", () => {
+describe("<InventoryOverview /> in a group that hides sections (#1607)", () => {
   it("leaves out the warranty cards while the group hides warranties", async () => {
     server.use(
       ...groupHandlers.list([{ ...groupFixture[0], hidden_sections: ["warranties", "loans"] }]),

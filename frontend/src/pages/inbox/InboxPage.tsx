@@ -157,6 +157,7 @@ export function InboxPage() {
               reason={r}
               page={page}
               onPage={setPage}
+              onShowAll={() => setReason("all")}
               inbox={inbox}
               canWrite={canWrite}
             />
@@ -230,11 +231,12 @@ interface InboxListProps {
   reason: ReasonFilter
   page: number
   onPage: (page: number) => void
+  onShowAll: () => void
   inbox: ReturnType<typeof useInbox>
   canWrite: boolean
 }
 
-function InboxList({ slug, reason, page, onPage, inbox, canWrite }: InboxListProps) {
+function InboxList({ slug, reason, page, onPage, onShowAll, inbox, canWrite }: InboxListProps) {
   const { t } = useTranslation(["inbox"])
   const total = inbox.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / INBOX_PAGE_SIZE))
@@ -274,7 +276,22 @@ function InboxList({ slug, reason, page, onPage, inbox, canWrite }: InboxListPro
         <p className="text-sm font-medium">
           {reason === "all" ? t("inbox:empty.title") : t("inbox:empty.filteredTitle")}
         </p>
-        <p className="max-w-prose text-sm text-muted-foreground">{t("inbox:empty.description")}</p>
+        {reason === "all" ? (
+          <>
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {t("inbox:empty.description")}
+            </p>
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
+                {t("common:tracking.openItems")}
+              </Link>
+            </Button>
+          </>
+        ) : (
+          <Button type="button" size="sm" variant="outline" onClick={onShowAll}>
+            {t("common:tracking.showAll")}
+          </Button>
+        )}
       </div>
     )
   }

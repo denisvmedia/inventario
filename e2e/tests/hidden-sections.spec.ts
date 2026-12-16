@@ -7,45 +7,11 @@
  * The spec works in a throwaway group so a parallel spec that reads the
  * shared group's warranties never sees them hidden.
  */
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 import { test } from '../fixtures/app-fixture.js'
-import { createCommodityViaAPI, ensureLocationAndArea, extractApiAuth, type ApiAuth } from './includes/commodities-api.js'
-
-const ADMIN_PASSWORD = 'TestPassword123'
-
-interface Group {
-  id: string
-  name: string
-  slug: string
-}
-
-function headers(auth: ApiAuth): Record<string, string> {
-  return {
-    'Content-Type': 'application/vnd.api+json',
-    Accept: 'application/vnd.api+json',
-    Authorization: `Bearer ${auth.accessToken}`,
-    'X-CSRF-Token': auth.csrfToken,
-  }
-}
-
-async function createGroup(request: APIRequestContext, auth: ApiAuth): Promise<Group> {
-  const name = `Hidden Sections ${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-  const resp = await request.post('/api/v1/groups', {
-    headers: headers(auth),
-    data: { data: { type: 'groups', attributes: { name, icon: '🧪' } } },
-  })
-  expect(resp.status(), await resp.text()).toBe(201)
-  const body = await resp.json()
-  return { id: body.data.id as string, name, slug: body.data.attributes.slug as string }
-}
-
-async function deleteGroup(request: APIRequestContext, auth: ApiAuth, group: Group) {
-  await request.delete(`/api/v1/groups/${group.id}`, {
-    headers: headers(auth),
-    data: { confirm_word: group.name, password: ADMIN_PASSWORD },
-  })
-}
+import { createCommodityViaAPI, ensureLocationAndArea, extractApiAuth } from './includes/commodities-api.js'
+import { createGroup, deleteGroup, type Group } from './includes/temporary-group.js'
 
 // toggleWarranties flips the Warranties switch on the Sections card and
 // waits for the save, returning the hidden sections the server stored.

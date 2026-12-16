@@ -15,7 +15,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Page } from "@/components/ui/page"
 import {
   DropdownMenu,
@@ -458,22 +458,12 @@ export function LocationDetailPage({ initialMode }: LocationDetailPageProps = {}
                     <CardTitle className="text-base">
                       {t("locations:detail.areasEmptyTitle")}
                     </CardTitle>
-                    <CardDescription>{t("locations:detail.areasEmpty")}</CardDescription>
+                    <CardDescription>
+                      {canManageLocations
+                        ? t("locations:detail.areasEmpty")
+                        : t("locations:detail.areasViewer")}
+                    </CardDescription>
                   </CardHeader>
-                  {canManageLocations ? (
-                    <CardContent>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setDialog({ kind: "create-area" })}
-                        className="gap-2"
-                      >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                        {t("locations:list.addArea")}
-                      </Button>
-                    </CardContent>
-                  ) : null}
                 </Card>
               ) : (
                 <ul className="grid gap-3 sm:grid-cols-2" data-testid="location-detail-areas-grid">

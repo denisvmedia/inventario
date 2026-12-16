@@ -13,11 +13,13 @@ import {
   List,
   ListFilter,
   MapPinOff,
+  Package,
   Plus,
   Search,
   type LucideIcon,
 } from "lucide-react"
 
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -572,6 +574,7 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   const pageIds = rows.map((r) => r.id ?? "").filter(Boolean)
   const checked = selection.checkedOn(pageIds)
   const isLoading =
+    !enabled ||
     list.isLoading ||
     (total === 0 && list.isFetching) ||
     (checkHidden && (inclusive.isFetching || inclusive.isPlaceholderData))
@@ -678,65 +681,77 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
       {t("commodities:list.addItem")}
     </Button>
   ) : null
+  const first =
+    isEmpty &&
+    !hasFilters &&
+    !fixedAreaId &&
+    listEnabled &&
+    !list.isPlaceholderData &&
+    total === 0 &&
+    hidden?.total === 0
   const browser = (
     <>
-      <Toolbar
-        fixedArea={!!fixedAreaId}
-        searchInput={searchInput}
-        onSearchInput={setSearchInput}
-        types={types}
-        typeOptions={typeOptions}
-        statuses={statuses}
-        areaId={areaId}
-        locationId={locationId}
-        locations={locationsQuery.data ?? []}
-        warrantyFilter={warrantyFilter}
-        lentOutOnly={lentOutOnly}
-        unassignedOnly={unassignedOnly}
-        includeInactive={includeInactive}
-        sort={validSort}
-        sortDesc={sortDesc}
-        viewMode={viewMode}
-        areas={areas.data ?? []}
-        sellerIds={query.sellerIds}
-        sellers={sellers.data ?? []}
-        hasFilters={hasFilters}
-        onToggleType={toggleType}
-        onToggleStatus={toggleStatus}
-        onSetArea={setAreaFilter}
-        onSetLocation={setLocationFilter}
-        onToggleSeller={toggleSeller}
-        onToggleWarranty={toggleWarranty}
-        onToggleLentOut={toggleLentOut}
-        onToggleUnassigned={toggleUnassigned}
-        missing={query}
-        onToggleMissing={toggleMissing}
-        tagFilter={query.tags}
-        tagOptions={tagIndex.tags}
-        tagCounts={tagCounts.data}
-        tagFilterUnreadable={unreadableTagParamCount(query)}
-        onSetTagFilter={(tags) => updateQuery(withTagFilter(query, tags))}
-        onTagMenuOpenChange={setTagMenuOpen}
-        onSetSort={setSort}
-        customFields={customFields.data}
-        customFieldConditions={query.customFields}
-        onSetCustomFieldConditions={(conditions) => updateQuery({ customFields: conditions })}
-        customFieldSort={query.customFieldSort}
-        onSetCustomFieldSort={setCustomFieldSort}
-        columnsMenu={
-          viewMode === "list" && (customFields.data?.length ?? 0) > 0 ? (
-            <CustomFieldColumnsMenu
-              fields={customFields.data ?? []}
-              columns={columnIds}
-              onChange={setColumnIds}
-            />
-          ) : undefined
-        }
-        onToggleInactive={toggleInactive}
-        onClearFilters={clearFilters}
-        onSetViewMode={setViewMode}
-        savedViews={fixedAreaId ? undefined : <SavedViewControl query={query} layout={viewMode} />}
-      />
+      {!first && (
+        <Toolbar
+          fixedArea={!!fixedAreaId}
+          searchInput={searchInput}
+          onSearchInput={setSearchInput}
+          types={types}
+          typeOptions={typeOptions}
+          statuses={statuses}
+          areaId={areaId}
+          locationId={locationId}
+          locations={locationsQuery.data ?? []}
+          warrantyFilter={warrantyFilter}
+          lentOutOnly={lentOutOnly}
+          unassignedOnly={unassignedOnly}
+          includeInactive={includeInactive}
+          sort={validSort}
+          sortDesc={sortDesc}
+          viewMode={viewMode}
+          areas={areas.data ?? []}
+          sellerIds={query.sellerIds}
+          sellers={sellers.data ?? []}
+          hasFilters={hasFilters}
+          onToggleType={toggleType}
+          onToggleStatus={toggleStatus}
+          onSetArea={setAreaFilter}
+          onSetLocation={setLocationFilter}
+          onToggleSeller={toggleSeller}
+          onToggleWarranty={toggleWarranty}
+          onToggleLentOut={toggleLentOut}
+          onToggleUnassigned={toggleUnassigned}
+          missing={query}
+          onToggleMissing={toggleMissing}
+          tagFilter={query.tags}
+          tagOptions={tagIndex.tags}
+          tagCounts={tagCounts.data}
+          tagFilterUnreadable={unreadableTagParamCount(query)}
+          onSetTagFilter={(tags) => updateQuery(withTagFilter(query, tags))}
+          onTagMenuOpenChange={setTagMenuOpen}
+          onSetSort={setSort}
+          customFields={customFields.data}
+          customFieldConditions={query.customFields}
+          onSetCustomFieldConditions={(conditions) => updateQuery({ customFields: conditions })}
+          customFieldSort={query.customFieldSort}
+          onSetCustomFieldSort={setCustomFieldSort}
+          columnsMenu={
+            viewMode === "list" && (customFields.data?.length ?? 0) > 0 ? (
+              <CustomFieldColumnsMenu
+                fields={customFields.data ?? []}
+                columns={columnIds}
+                onChange={setColumnIds}
+              />
+            ) : undefined
+          }
+          onToggleInactive={toggleInactive}
+          onClearFilters={clearFilters}
+          onSetViewMode={setViewMode}
+          savedViews={
+            fixedAreaId ? undefined : <SavedViewControl query={query} layout={viewMode} />
+          }
+        />
+      )}
 
       <CommodityBulkActions
         selection={selection}
@@ -794,13 +809,17 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
             </Button>
           </CardContent>
         </Card>
+      ) : first ? (
+        <GuidedEmpty
+          icon={Package}
+          title={t("commodities:list.emptyTitle")}
+          testId="commodities-empty"
+          description={
+            canWrite ? t("commodities:list.emptyDescription") : t("commodities:list.firstViewer")
+          }
+        ></GuidedEmpty>
       ) : isEmpty ? (
-        <EmptyState
-          hasFilters={hasFilters}
-          onClear={clearFilters}
-          inArea={!!fixedAreaId}
-          onAdd={canWrite && !migrationLock.locked ? () => setCreateOpen(true) : undefined}
-        />
+        <EmptyState hasFilters={hasFilters} onClear={clearFilters} inArea={!!fixedAreaId} />
       ) : viewMode !== "list" ? (
         <CommoditiesGrid
           variant={viewMode === "grid" ? "photo" : "compact"}
@@ -1603,11 +1622,9 @@ interface EmptyStateProps {
   inArea: boolean
   hasFilters: boolean
   onClear: () => void
-  // Absent for a member who may not add items; the card then has no button.
-  onAdd?: () => void
 }
 
-function EmptyState({ inArea, hasFilters, onClear, onAdd }: EmptyStateProps) {
+function EmptyState({ inArea, hasFilters, onClear }: EmptyStateProps) {
   const { t } = useTranslation()
   if (hasFilters) {
     return (
@@ -1630,16 +1647,10 @@ function EmptyState({ inArea, hasFilters, onClear, onAdd }: EmptyStateProps) {
         <CardTitle>
           {inArea ? t("locations:areaDetail.items.empty") : t("commodities:list.emptyTitle")}
         </CardTitle>
-        {!inArea && <CardDescription>{t("commodities:list.emptyDescription")}</CardDescription>}
+        <CardDescription>
+          {inArea ? t("locations:areaDetail.items.guide") : t("commodities:list.emptyDescription")}
+        </CardDescription>
       </CardHeader>
-      {onAdd ? (
-        <CardContent>
-          <Button onClick={onAdd} className="gap-2">
-            <Plus className="size-4" aria-hidden="true" />
-            {t("commodities:list.addItem")}
-          </Button>
-        </CardContent>
-      ) : null}
     </Card>
   )
 }

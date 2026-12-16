@@ -65,8 +65,9 @@
     "countLabel_other": "{{count}} exports",
     "deletedBadge": "Deleted",
     "description": "Generate downloadable backups of your inventory and use existing exports to restore data into this group.",
-    "empty": "No exports yet — create your first one to keep a backup of this group.",
-    "emptyFiltered": "No deleted exports.",
+    "empty": "No backups to display",
+    "emptyGuide": "Choose “New export” to save a copy of this group before a move.",
+    "emptyViewer": "Ask an owner or administrator for a backup of this group.",
     "imported": "Imported",
     "sectionHeader": "Exports",
     "title": "Backup & Restore"

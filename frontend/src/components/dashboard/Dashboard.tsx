@@ -20,7 +20,7 @@ import { useGroupMigrationLock } from "@/features/currency-migration/lock"
 import { formatCurrency } from "@/lib/intl"
 import { cn } from "@/lib/utils"
 
-export function DashboardPage() {
+export function InventoryOverview() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()

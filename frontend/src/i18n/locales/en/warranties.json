@@ -6,6 +6,9 @@
       "expiring": "No warranties are expiring in the next 60 days.",
       "none": "Every tracked item already has a warranty date set."
     },
+    "firstGuide": "Add an item, such as a laptop, and enter its warranty end date to see when coverage expires.",
+    "firstTitle": "No items to track yet",
+    "firstViewer": "Once someone adds an item, you can check its warranty here.",
     "row": {
       "daysAgo_one": "{{count}} day ago",
       "daysAgo_other": "{{count}} days ago",

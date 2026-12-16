@@ -79,6 +79,21 @@ function seed(sellers = [market, hardware]) {
 }
 
 describe("<SellersListPage />", () => {
+  it.each(["owner", "viewer"] as const)("guides a %s in an empty group", async (role) => {
+    server.use(...memberHandlers.asRole("g1", role))
+    seed([])
+    renderPage()
+    const empty = await screen.findByTestId("sellers-list-empty")
+    expect(screen.queryByTestId("sellers-search-input")).toBeNull()
+    if (role === "owner") {
+      expect(screen.getAllByTestId("sellers-create-button")).toHaveLength(1)
+      expect(empty).toContainElement(screen.getByTestId("sellers-create-button"))
+    } else {
+      expect(screen.queryByTestId("sellers-create-button")).toBeNull()
+      expect(empty.querySelector("a")).toHaveAttribute("href", `/g/${SLUG}/commodities`)
+    }
+  })
+
   it("lists the sellers with their item counts and details", async () => {
     seed()
     renderPage()

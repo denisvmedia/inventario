@@ -156,6 +156,17 @@ describe("<TrashPage />", () => {
     await waitFor(() => expect(screen.getByTestId("trash-empty")).toBeInTheDocument())
   })
 
+  it("explains an empty tab without declaring the entire trash empty", async () => {
+    setup("viewer", trashLists({ items: [] }))
+    renderPage()
+    const empty = await screen.findByTestId("trash-items-empty")
+    expect(empty).toHaveTextContent("No deleted items")
+    expect(within(empty).getByRole("link")).toHaveAttribute("href", `/g/${SLUG}/commodities`)
+    await waitFor(() =>
+      expect(screen.getByTestId("trash-tab-files")).toHaveTextContent("Files (1)")
+    )
+  })
+
   it("shows the empty state when nothing is in the trash", async () => {
     setup("admin", trashLists({ items: [], files: [] }))
     renderPage()

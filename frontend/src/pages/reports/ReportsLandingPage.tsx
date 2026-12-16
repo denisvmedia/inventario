@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils"
 
 // Keep report generation available even while the overview loads. The
 // standalone insurance route and its print layout never mount analytics.
-const Overview = lazy(() => import("@/pages/Dashboard").then((m) => ({ default: m.DashboardPage })))
+const Overview = lazy(() =>
+  import("@/components/dashboard/Dashboard").then((m) => ({ default: m.InventoryOverview }))
+)
 
 export function ReportsLandingPage() {
   const { t } = useTranslation()
