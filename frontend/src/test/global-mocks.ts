@@ -44,6 +44,7 @@ function create(): GlobalMocks {
       loading: toastSpy(),
       custom: toastSpy(),
       dismiss: vi.fn(),
+      getToasts: vi.fn(() => []),
     },
     zxcvbn: {
       factory: vi.fn<(...args: unknown[]) => void>(),

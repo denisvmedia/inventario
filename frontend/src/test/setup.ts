@@ -73,6 +73,7 @@ vi.mock("sonner", async () => {
       dismiss: toastSpies.dismiss,
       loading: toastSpies.loading,
       custom: toastSpies.custom,
+      getToasts: toastSpies.getToasts,
     }),
   }
 })
