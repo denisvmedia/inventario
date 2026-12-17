@@ -70,7 +70,8 @@ const RESULT_PREFIX = "result:"
 // match narrows.
 const PAGE_PREFIX = "page:"
 
-// cmdk sorts the rows by this score and the groups by their best row.
+// cmdk sorts the rows inside each group by this score. It does not reorder
+// the groups; see pagesFirst in PaletteBody.
 function paletteFilter(value: string, search: string, keywords?: string[]): number {
   if (value.startsWith(RESULT_PREFIX)) return 1
   if (value.startsWith(PAGE_PREFIX)) {

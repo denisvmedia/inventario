@@ -71,11 +71,24 @@ async function pinSavedViews(request: APIRequestContext, auth: ApiAuth, group: G
   }
 }
 
+// A group of its own with a few items and five saved views in the sidebar,
+// so the list is taller than a laptop window.
+async function createEstablishedGroup(request: APIRequestContext, auth: ApiAuth): Promise<Group> {
+  const group = await createGroup(request, auth)
+  const { areaId } = await ensureLocationAndArea(request, auth, group.slug)
+  for (const name of ['Drill', 'Ladder', 'Kettle']) {
+    await createCommodityViaAPI(request, auth, group.slug, { name, areaId })
+  }
+  await pinSavedViews(request, auth, group, 5)
+  return group
+}
+
 // The sidebar's rows and Help as id → visible label, after unfolding every
-// folded section by its toggle.
-async function sidebarPages(sidebar: Locator): Promise<Record<string, string>> {
+// folded section by its toggle. Personal renders before the group loads, so
+// the wait is for a row that only the loaded group has (`firstId`).
+async function sidebarPages(sidebar: Locator, firstId: string): Promise<Record<string, string>> {
   const nav = sidebar.getByTestId('sidebar-nav')
-  await expect(nav.locator('a[data-nav-id]').first()).toBeVisible()
+  await expect(nav.locator(`a[data-nav-id="${firstId}"]`)).toBeVisible()
   for (const toggle of await nav.locator('button[data-testid$="-toggle"]').all()) {
     if ((await toggle.getAttribute('aria-expanded')) === 'true') continue
     await toggle.click()
@@ -90,10 +103,10 @@ async function sidebarPages(sidebar: Locator): Promise<Record<string, string>> {
 
 // The palette's pages as id → visible label, opened with the shortcut and
 // closed with Escape.
-async function palettePages(page: Page): Promise<Record<string, string>> {
+async function palettePages(page: Page, firstId: string): Promise<Record<string, string>> {
   await page.keyboard.press('ControlOrMeta+KeyK')
   const palette = page.getByTestId('command-palette')
-  await expect(palette.locator('[data-nav-id]').first()).toBeVisible()
+  await expect(palette.locator(`[data-nav-id="${firstId}"]`)).toBeVisible()
   const pages = Object.fromEntries(
     await palette.locator('[data-nav-id]').evaluateAll((rows) =>
       rows.map((row) => [row.getAttribute('data-nav-id')!, row.querySelector('span')!.textContent!.trim()]),
@@ -104,10 +117,10 @@ async function palettePages(page: Page): Promise<Record<string, string>> {
   return pages
 }
 
-async function expectSameNavigation(page: Page) {
+async function expectSameNavigation(page: Page, firstId = 'items') {
   const sidebar = page.locator('[data-slot="sidebar"]').first()
-  const fromSidebar = await sidebarPages(sidebar)
-  const fromPalette = await palettePages(page)
+  const fromSidebar = await sidebarPages(sidebar, firstId)
+  const fromPalette = await palettePages(page, firstId)
   const { search, ...rest } = fromPalette
   expect(rest).toEqual(fromSidebar)
   return { fromSidebar, search }
@@ -119,15 +132,49 @@ async function box(locator: Locator) {
   return b!
 }
 
-// The row lies inside the scrolling list, by `margin` px clear of its edges,
-// and above the fixed footer.
+// The element lies inside the scrolling list, by `margin` px clear of its
+// edges, and above the fixed footer. Measured again until it holds, since
+// the list scrolls after the rows around it load.
+async function expectInSight(sidebar: Locator, target: Locator, name: string, margin = 0) {
+  await expect(async () => {
+    const nav = await box(sidebar.getByTestId('sidebar-nav'))
+    const row = await box(target)
+    const footer = await box(sidebar.locator('[data-slot="sidebar-footer"]'))
+    expect(row.y, `${name} top`).toBeGreaterThanOrEqual(nav.y + margin - 1)
+    expect(row.y + row.height, `${name} bottom`).toBeLessThanOrEqual(nav.y + nav.height - margin + 1)
+    expect(row.y + row.height, `${name} above the footer`).toBeLessThanOrEqual(footer.y + 1)
+  }).toPass({ timeout: 5_000 })
+}
+
 async function expectRowInSight(sidebar: Locator, id: string, margin = 0) {
-  const nav = await box(sidebar.getByTestId('sidebar-nav'))
-  const row = await box(sidebar.locator(`a[data-nav-id="${id}"]`))
-  const footer = await box(sidebar.locator('[data-slot="sidebar-footer"]'))
-  expect(row.y, `${id} top`).toBeGreaterThanOrEqual(nav.y + margin - 1)
-  expect(row.y + row.height, `${id} bottom`).toBeLessThanOrEqual(nav.y + nav.height - margin + 1)
-  expect(row.y + row.height, `${id} above the footer`).toBeLessThanOrEqual(footer.y + 1)
+  await expectInSight(sidebar, sidebar.locator(`a[data-nav-id="${id}"]`), id, margin)
+}
+
+// The list's scroll offset once the frames after an action are drawn, so a
+// jump the action causes has happened by then.
+async function settledScrollTop(nav: Locator): Promise<number> {
+  return nav.evaluate(
+    (el) =>
+      new Promise<number>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(el.scrollTop))),
+      ),
+  )
+}
+
+// Scrolls the list with the mouse wheel, as a member would, until it rests.
+async function wheelDown(page: Page, nav: Locator) {
+  await nav.hover()
+  await page.mouse.wheel(0, 2000)
+  await expect.poll(() => nav.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  let last = -1
+  await expect
+    .poll(async () => {
+      const now = await settledScrollTop(nav)
+      const still = now === last
+      last = now
+      return still
+    })
+    .toBe(true)
 }
 
 async function expectFixedFooter(page: Page, sidebar: Locator) {
@@ -240,7 +287,7 @@ plain.describe('Navigation commands without a group (#3294)', () => {
     await page.goto('/login')
     await login(page, undefined, ORPHAN_TEST_CREDENTIALS)
     await expect(page).toHaveURL(/\/no-group/)
-    const { fromSidebar, search } = await expectSameNavigation(page)
+    const { fromSidebar, search } = await expectSameNavigation(page, 'profile')
     expect(search).toBeUndefined()
     expect(Object.keys(fromSidebar)).toEqual(['profile', 'preferences', 'help'])
   })
@@ -273,13 +320,8 @@ test.describe('Sidebar layout (#3301)', () => {
 
     test('an established inventory with saved views shows its overflow', async ({ page, request }) => {
       const auth = await extractApiAuth(page)
-      const group = await createGroup(request, auth)
+      const group = await createEstablishedGroup(request, auth)
       try {
-        const { areaId } = await ensureLocationAndArea(request, auth, group.slug)
-        for (const name of ['Drill', 'Ladder', 'Kettle']) {
-          await createCommodityViaAPI(request, auth, group.slug, { name, areaId })
-        }
-        await pinSavedViews(request, auth, group, 5)
         await page.goto(`/g/${encodeURIComponent(group.slug)}/commodities`)
         const sidebar = page.locator('[data-slot="sidebar"]').first()
         await expect(sidebar.getByTestId('sidebar-saved-view')).toHaveCount(5)
@@ -343,6 +385,61 @@ test.describe('Sidebar layout (#3301)', () => {
       await expect(sidebar.locator('a[data-nav-id="customFields"]')).toBeVisible()
     })
 
+    test.describe('in a list the member scrolled', () => {
+      let auth: ApiAuth
+      let group: Group
+
+      test.beforeEach(async ({ page, request }) => {
+        auth = await extractApiAuth(page)
+        group = await createEstablishedGroup(request, auth)
+        await page.goto(`/g/${encodeURIComponent(group.slug)}/commodities`)
+        await expect(page.getByTestId('commodities-search')).toBeVisible()
+        await expect(page.locator('[data-slot="sidebar"]').first().getByTestId('sidebar-saved-view')).toHaveCount(5)
+      })
+
+      test.afterEach(async ({ request }) => {
+        await deleteGroup(request, auth, group)
+      })
+
+      test('a click on a folded section leaves the list where it was', async ({ page }) => {
+        const sidebar = page.locator('[data-slot="sidebar"]').first()
+        const nav = sidebar.getByTestId('sidebar-nav')
+        await wheelDown(page, nav)
+        const before = await settledScrollTop(nav)
+        const toggle = sidebar.getByRole('button', { name: 'Catalog', exact: true })
+        await toggle.click()
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        expect(await settledScrollTop(nav)).toBe(before)
+        await expectInSight(sidebar, toggle, 'Catalog')
+      })
+
+      test('Enter on a folded section leaves the focused label in sight', async ({ page }) => {
+        const sidebar = page.locator('[data-slot="sidebar"]').first()
+        const nav = sidebar.getByTestId('sidebar-nav')
+        const toggle = sidebar.getByRole('button', { name: 'Group', exact: true })
+        // Focus scrolls the list to the label, as Tab would.
+        await toggle.focus()
+        await expect(toggle).toBeFocused()
+        const before = await settledScrollTop(nav)
+        expect(before).toBeGreaterThan(0)
+        await page.keyboard.press('Enter')
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        expect(await settledScrollTop(nav)).toBe(before)
+        await expect(toggle).toBeFocused()
+        await expectInSight(sidebar, toggle, 'Group')
+      })
+
+      test('a search in the page leaves the list where it was', async ({ page }) => {
+        const sidebar = page.locator('[data-slot="sidebar"]').first()
+        const nav = sidebar.getByTestId('sidebar-nav')
+        await wheelDown(page, nav)
+        const before = await settledScrollTop(nav)
+        await page.getByTestId('commodities-search').fill('Drill')
+        await expect(page).toHaveURL(/[?&]q=Drill/)
+        expect(await settledScrollTop(nav)).toBe(before)
+      })
+    })
+
     test('the collapsed rail lists every row and reveals the current one', async ({ page, request }) => {
       const auth = await extractApiAuth(page)
       const group = await resolveActiveGroup(request, auth)
@@ -360,8 +457,9 @@ test.describe('Sidebar layout (#3301)', () => {
       await expect(sidebar.getByRole('button', { name: 'Catalog', exact: true })).toBeHidden()
       await expectRowInSight(sidebar, 'trash', 24)
       await expectFixedFooter(page, sidebar)
-      const overflowing = await nav.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
-      if (overflowing) await expect(nav).toHaveAttribute('data-overflow', /top|bottom|both/)
+      // Every row in the rail is taller than the list at this height.
+      expect(await nav.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true)
+      await expect(nav).toHaveAttribute('data-overflow', /top|bottom|both/)
       // The fade alone shows the overflow in the rail.
       await expect(sidebar.getByTestId('sidebar-more')).toBeHidden()
     })

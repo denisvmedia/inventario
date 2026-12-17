@@ -247,9 +247,11 @@ function useOpenSections(activeSection: NavSectionId | undefined, activeId: stri
     }
   }
   function setSectionOpen(id: FoldingSection, value: boolean) {
-    const next = { ...open, [id]: value }
-    setOpen(next)
+    setOpen({ ...open, [id]: value })
+    // Only the member's own choice is kept: a section that opened for the
+    // current page stays as the member last left it.
     try {
+      const next = { ...readOpenSections(), [id]: value }
       window.localStorage.setItem(OPEN_SECTIONS_KEY, JSON.stringify(next))
     } catch {
       // Private mode or a full quota: the choice lasts until reload.
@@ -292,8 +294,9 @@ function revealCurrent(container: HTMLElement) {
 }
 
 interface NavViewportProps {
-  // Changes whenever the current row may have moved: the page, the open
-  // sections, the rail. The drawer mounts the viewport on each opening.
+  // Changes when another row becomes current or the rail opens or closes.
+  // A new query string or a section the member opens leaves the scrolling
+  // alone. The drawer mounts the viewport on each opening.
   revealKey: string
   children: ReactNode
 }
@@ -335,8 +338,8 @@ function NavViewport({ revealKey, children }: NavViewportProps) {
     setOverflow(overflowOf(event.currentTarget))
   }
 
-  // A wheel, a touch, a press on the scrollbar or a key hands the scrolling
-  // to the member.
+  // A wheel, a touch, a press on the scrollbar, a row or a section label,
+  // or a key hands the scrolling to the member.
   function stopFollowing() {
     following.current = false
   }
@@ -518,9 +521,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
         ) : null}
       </SidebarHeader>
 
-      <NavViewport
-        revealKey={`${location.pathname}${location.search}|${openSections.catalog}|${openSections.group}|${rail}`}
-      >
+      <NavViewport revealKey={`${activeId ?? ""}|${rail}`}>
         {NAV_SECTIONS.map((section) => {
           if (section.requiresGroup && !showGroupSections) return null
           return (

@@ -560,6 +560,23 @@ describe("<AppSidebar /> — sections (#3301)", () => {
     )
   })
 
+  it("keeps only the member's own choice, not a section opened for the page", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    const user = userEvent.setup()
+    renderSidebar("/g/household/trash")
+    const manage = await screen.findByTestId("sidebar-manage-group")
+    expect(await within(manage).findByRole("link", { current: "page" })).toHaveTextContent("Trash")
+    expect(within(manage).getByRole("button", { name: "Group" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    )
+    await user.click(screen.getByRole("button", { name: "Catalog" }))
+    expect(JSON.parse(window.localStorage.getItem("inventario-sidebar-open-sections")!)).toEqual({
+      catalog: true,
+      group: false,
+    })
+  })
+
   it("names group settings apart from personal preferences", async () => {
     server.use(...authHandlers.signedIn(), ...groupHandlers.list())
     const user = userEvent.setup()
