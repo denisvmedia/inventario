@@ -160,7 +160,6 @@ func TestReadSection_EmptyEnvVarKeepsFileValueOfTextFieldTaggedUnset(t *testing.
 // TestReadSection_UnparseableEnvVarIsAnError pins that a variable that is not
 // a value of its field's type is reported with its name, and that the other
 // fields are still read.
-
 func TestReadSection_UnparseableEnvVarIsAnError(t *testing.T) {
 	c := qt.New(t)
 	useConfigFile(c, "zeros:\n  enabled: false\n  name: smtp\n")

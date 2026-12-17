@@ -180,7 +180,10 @@ func TestRegisterFlags_NegativeUploadLimitFlagDisablesTheLimit(t *testing.T) {
 // TestConfig_DurationTextFieldsTreatEmptyEnvAsUnset pins that every run
 // setting that holds a duration as text carries env-empty:"unset", so an
 // empty environment variable leaves it to the file value or the default as
-// it does for a number, and that no other text setting carries the tag.
+// it does for a number, and that no other text setting carries the tag. It
+// recognizes a duration by its default, so a new duration setting needs one
+// in SetDefaults, which TestConfigSetDefaults_EmptyDurationTextMeansDefault
+// asks of every tagged field too.
 func TestConfig_DurationTextFieldsTreatEmptyEnvAsUnset(t *testing.T) {
 	c := qt.New(t)
 	clearRunEnv(c)
