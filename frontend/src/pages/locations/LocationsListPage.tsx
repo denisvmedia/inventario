@@ -31,7 +31,11 @@ import { AreaFormDialog } from "@/components/locations/AreaFormDialog"
 import { DeleteWithItemsDialog } from "@/components/locations/DeleteWithItemsDialog"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { useAreas, useCreateArea } from "@/features/areas/hooks"
-import { useAreaItemCounter, useCommodities } from "@/features/commodities/hooks"
+import {
+  useCommodities,
+  useContainerItemCounter,
+  type ContainerItemCount,
+} from "@/features/commodities/hooks"
 import { useCreateLocation, useDeleteLocation, useLocations } from "@/features/locations/hooks"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
@@ -92,7 +96,7 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
   const { canManageLocations } = useGroupPermissions()
   const createLocation = useCreateLocation()
   const deleteLocation = useDeleteLocation()
-  const countAreaItems = useAreaItemCounter()
+  const countItems = useContainerItemCounter()
   const createArea = useCreateArea()
 
   const toast = useAppToast()
@@ -141,7 +145,13 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
 
   // Target for the non-empty cascade/unlink delete dialog (#2137); null
   // when closed.
-  type DeleteTarget = { id: string; name: string; itemCount: number; areaCount: number }
+  type DeleteTarget = {
+    id: string
+    name: string
+    itemCount: number
+    inactiveCount: number
+    areaCount: number
+  }
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
 
   // Dialog state. We track both kinds in one state slot so the page
@@ -242,39 +252,48 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
     if (!loc.id) return
     const locAreas = (areas.data ?? []).filter((a) => a.location_id === loc.id)
     const areaCount = locAreas.length
-    // The dialog states how many items the delete would take with it, so the
-    // number has to be the server's, not this page's. The stat chips read a
-    // single capped commodities page, which undercounts a location whose
-    // items live past the cap or are inactive — and telling someone they are
-    // about to delete 100 items when it is 400 is worse than telling them
-    // nothing (#2140). Fall back to the sample if a lookup fails: the gate
-    // below keys on areaCount anyway, so a transient error costs accuracy in
-    // the copy, never the choice itself.
-    let itemCount: number
-    try {
-      const counts = await Promise.all(
-        locAreas.map((a) => (a.id ? countAreaItems(a.id) : Promise.resolve(0)))
-      )
-      itemCount = counts.reduce((sum, n) => sum + n, 0)
-    } catch {
-      itemCount = locAreas.reduce((sum, a) => sum + (a.id ? (areaItemCounts.get(a.id) ?? 0) : 0), 0)
+    // The choice dialog is for a location whose areas hold items, and it
+    // states how many the delete would take with it, so the number has to
+    // be the server's: the stat chips read one capped page of active items,
+    // which undercounts a location whose items live past the cap or are
+    // inactive (#2140, #3356). A location without areas holds no items. If
+    // the lookup fails, the sample stands in; it can only undercount, and
+    // the plain path below keeps any item it missed.
+    let items: ContainerItemCount = { total: 0, inactive: 0 }
+    if (areaCount > 0) {
+      try {
+        items = await countItems({ locationId: loc.id })
+      } catch {
+        const sampled = locAreas.reduce(
+          (sum, a) => sum + (a.id ? (areaItemCounts.get(a.id) ?? 0) : 0),
+          0
+        )
+        items = { total: sampled, inactive: 0 }
+      }
     }
-    // Non-empty (has areas or items) → offer the cascade/unlink choice so
-    // the user can't blow away a populated location by accident. Empty →
-    // the plain confirm. A commodity cannot exist without an area, so
-    // areaCount alone settles empty-vs-non-empty; itemCount only ever adds.
-    if (areaCount > 0 || itemCount > 0) {
-      setDeleteTarget({ id: loc.id, name: loc.name ?? "", itemCount, areaCount })
+    if (items.total > 0) {
+      setDeleteTarget({
+        id: loc.id,
+        name: loc.name ?? "",
+        itemCount: items.total,
+        inactiveCount: items.inactive,
+        areaCount,
+      })
       return
     }
     const ok = await confirm({
       title: t("locations:delete.locationTitle", { name: loc.name ?? "" }),
-      description: t("locations:delete.locationDescription"),
+      description:
+        areaCount > 0
+          ? t("locations:delete.locationWithAreasDescription", { count: areaCount })
+          : t("locations:delete.locationDescription"),
       confirmLabel: t("common:actions.delete"),
       destructive: true,
     })
     if (!ok) return
-    await runDeleteLocation(loc.id)
+    // The server deletes a location with areas only with a strategy. Unlink
+    // removes the empty areas and keeps any item filed in the meantime.
+    await runDeleteLocation(loc.id, areaCount > 0 ? "unlink" : undefined)
   }
 
   function handleDeleteResolve(strategy: DeleteStrategy | null) {
@@ -427,6 +446,7 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
         kind="location"
         name={deleteTarget?.name ?? ""}
         itemCount={deleteTarget?.itemCount ?? 0}
+        inactiveCount={deleteTarget?.inactiveCount ?? 0}
         areaCount={deleteTarget?.areaCount ?? 0}
         isPending={deleteLocation.isPending}
         onResolve={handleDeleteResolve}

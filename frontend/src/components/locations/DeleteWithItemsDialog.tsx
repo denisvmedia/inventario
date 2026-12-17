@@ -25,8 +25,11 @@ interface DeleteWithItemsDialogProps {
   // Display name of the container, shown in the title.
   name: string
   // How many items live inside (directly for an area; transitively for a
-  // location). Used to size the "delete everything" warning.
+  // location), inactive ones included: the delete acts on all of them.
   itemCount: number
+  // How many of those items are drafts or in an end status. The item counts
+  // on the location pages leave them out, so the description names them.
+  inactiveCount?: number
   // For a location only: how many areas it holds. Cascade deletes them
   // outright; unlink also removes them (the items survive, un-located).
   areaCount?: number
@@ -49,6 +52,7 @@ export function DeleteWithItemsDialog({
   kind,
   name,
   itemCount,
+  inactiveCount = 0,
   areaCount = 0,
   isPending = false,
   onResolve,
@@ -82,7 +86,12 @@ export function DeleteWithItemsDialog({
         <DialogHeader>
           <DialogTitle>{t(`locations:deleteWithItems.${kind}Title`, { name })}</DialogTitle>
           <DialogDescription>
-            {t(`locations:deleteWithItems.${kind}Description`, { count: itemCount })}
+            {inactiveCount > 0
+              ? t(`locations:deleteWithItems.${kind}DescriptionInactive`, {
+                  count: itemCount,
+                  inactive: inactiveCount,
+                })
+              : t(`locations:deleteWithItems.${kind}Description`, { count: itemCount })}
           </DialogDescription>
         </DialogHeader>
 

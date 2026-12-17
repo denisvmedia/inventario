@@ -38,7 +38,11 @@ import {
 } from "@/components/locations/DeleteWithItemsDialog"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { useAreas, useCreateArea, useDeleteArea } from "@/features/areas/hooks"
-import { useAreaItemCounter, useCommodities } from "@/features/commodities/hooks"
+import {
+  useCommodities,
+  useContainerItemCounter,
+  type ContainerItemCount,
+} from "@/features/commodities/hooks"
 import { warrantyStatus } from "@/features/commodities/constants"
 import {
   useDeleteLocation,
@@ -96,7 +100,7 @@ export function LocationDetailPage({ initialMode }: LocationDetailPageProps = {}
   const deleteLocation = useDeleteLocation()
   const createArea = useCreateArea()
   const deleteArea = useDeleteArea()
-  const countAreaItems = useAreaItemCounter()
+  const countItems = useContainerItemCounter()
 
   const toast = useAppToast()
   const confirm = useConfirm()
@@ -114,6 +118,7 @@ export function LocationDetailPage({ initialMode }: LocationDetailPageProps = {}
     id: string
     name: string
     itemCount: number
+    inactiveCount: number
     areaCount: number
   }
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
@@ -167,8 +172,8 @@ export function LocationDetailPage({ initialMode }: LocationDetailPageProps = {}
 
   // Item count for one area, sampled from the page-level commodities fetch.
   // Excludes inactive rows and may undercount past the fetch cap, so it's
-  // only a fallback for the delete gate when the accurate per-area count
-  // (useAreaItemCounter) can't be fetched; the tile chips also read it.
+  // only a fallback for the delete gate when the server's count
+  // (useContainerItemCounter) can't be fetched; the tile chips also read it.
   function itemsInArea(areaId: string): number {
     return (itemsForCounts.data?.commodities ?? []).filter((c) => c.area_id === areaId).length
   }
@@ -197,63 +202,66 @@ export function LocationDetailPage({ initialMode }: LocationDetailPageProps = {}
     if (!location.data?.id) return
     const myAreaList = (allAreas.data ?? []).filter((a) => a.location_id === id)
     const areaCount = myAreaList.length
-    // Sum the accurate (incl. inactive, uncapped) per-area counts so the
-    // cascade dialog states the true number of items that would be deleted.
-    // Falls back to the page sample if a count lookup fails — the gate is
-    // driven by areaCount anyway (a location with areas is always non-empty,
-    // since commodities can't exist without an area), so the sum only feeds
-    // the dialog copy, never the empty-vs-non-empty decision.
-    let locationItemCount: number
-    try {
-      const counts = await Promise.all(
-        myAreaList.map((a) => (a.id ? countAreaItems(a.id) : Promise.resolve(0)))
-      )
-      locationItemCount = counts.reduce((sum, n) => sum + n, 0)
-    } catch {
-      locationItemCount = myAreaList.reduce((sum, a) => sum + (a.id ? itemsInArea(a.id) : 0), 0)
+    // The choice dialog is for a location whose areas hold items, counted
+    // the way the delete counts them: inactive items too, Trash not. A
+    // location without areas holds no items. If the lookup fails, the page
+    // sample stands in; it can only undercount, and the plain path below
+    // keeps any item it missed.
+    let items: ContainerItemCount = { total: 0, inactive: 0 }
+    if (areaCount > 0) {
+      try {
+        items = await countItems({ locationId: location.data.id })
+      } catch {
+        const sampled = myAreaList.reduce((sum, a) => sum + (a.id ? itemsInArea(a.id) : 0), 0)
+        items = { total: sampled, inactive: 0 }
+      }
     }
-    // A location is "non-empty" if it holds areas OR items — either way
-    // deleting it has side effects the user should choose how to handle.
-    if (areaCount > 0 || locationItemCount > 0) {
+    if (items.total > 0) {
       setDeleteTarget({
         kind: "location",
         id: location.data.id,
         name: location.data.name ?? "",
-        itemCount: locationItemCount,
+        itemCount: items.total,
+        inactiveCount: items.inactive,
         areaCount,
       })
       return
     }
     const ok = await confirm({
       title: t("locations:delete.locationTitle", { name: location.data.name ?? "" }),
-      description: t("locations:delete.locationDescription"),
+      description:
+        areaCount > 0
+          ? t("locations:delete.locationWithAreasDescription", { count: areaCount })
+          : t("locations:delete.locationDescription"),
       confirmLabel: t("common:actions.delete"),
       destructive: true,
     })
     if (!ok) return
-    await runDeleteLocation()
+    // The server deletes a location with areas only with a strategy. Unlink
+    // removes the empty areas and keeps any item filed in the meantime.
+    await runDeleteLocation(areaCount > 0 ? "unlink" : undefined)
   }
 
   async function handleDeleteArea(area: Area) {
     if (!area.id) return
-    // Accurate count (incl. inactive, uncapped) so an area whose items live
-    // past the page-level sample cap or are all inactive still routes to the
-    // cascade/unlink dialog instead of a bare delete the BE rejects with 422
-    // (#2137 review — capped-sample gate produced a "dead" delete button).
-    // Fall back to the page sample if the lookup fails so a transient error
-    // doesn't block deletes outright; the BE 422 remains the safety backstop.
-    let count: number
+    // The server's count (inactive items too, uncapped), so an area whose
+    // items are inactive or past the page sample's cap still gets the
+    // choice dialog instead of a plain delete the server refuses (#2137).
+    // If the lookup fails, the page sample stands in; the server still
+    // refuses a plain delete of an area that holds items.
+    let items: ContainerItemCount
     try {
-      count = await countAreaItems(area.id)
+      items = await countItems({ areaId: area.id })
     } catch {
-      count = itemsInArea(area.id)
+      items = { total: itemsInArea(area.id), inactive: 0 }
     }
-    if (count > 0) {
+    if (items.total > 0) {
       setDeleteTarget({
         kind: "area",
         id: area.id,
         name: area.name ?? "",
-        itemCount: count,
+        itemCount: items.total,
+        inactiveCount: items.inactive,
         areaCount: 0,
       })
       return
@@ -527,6 +535,7 @@ export function LocationDetailPage({ initialMode }: LocationDetailPageProps = {}
         kind={deleteTarget?.kind ?? "location"}
         name={deleteTarget?.name ?? ""}
         itemCount={deleteTarget?.itemCount ?? 0}
+        inactiveCount={deleteTarget?.inactiveCount ?? 0}
         areaCount={deleteTarget?.areaCount ?? 0}
         isPending={deleteLocation.isPending || deleteArea.isPending}
         onResolve={handleDeleteResolve}

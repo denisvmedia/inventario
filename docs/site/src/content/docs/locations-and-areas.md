@@ -20,7 +20,7 @@ Open **Locations** in the sidebar to see every location in your current group. E
 To see every item of a location at once, across its areas, choose the location in the **Location** filter on **All Items**, or use **Show items** next to the location in [search](../getting-started/#find-anything). See [The All Items page](../items/#the-all-items-page-search-filter-sort).
 
 :::note
-On large groups the item counts on cards and tiles are sampled, so a very full location may show a count like **12+** or a dash (**—**) rather than an exact number. Open the area itself for the precise total.
+The item counts on cards and tiles leave out inactive items (drafts and items in an end status). On large groups they are sampled, so a very full location may show a count like **12+** or a dash (**—**) rather than an exact number. Open the area itself for the precise total.
 :::
 
 Only owners and administrators can add, edit, and delete locations and areas. Members with the **User** or **Viewer** role see the same pages without those buttons; a **User** can still attach files to a location or area (see [Members and roles](../groups-and-sharing/#members-and-roles)).
@@ -140,10 +140,10 @@ Deleting a location or area (below) can also leave items un-located in bulk.
 
 ## Delete a location or area
 
-How deletion behaves depends on whether the container is empty:
+How deletion behaves depends on whether the container holds items. Inactive items count; items in the [Trash](../trash/) do not.
 
-- **Empty location or area** — you get a simple confirmation. Click **Delete** to remove it. (An empty area, when removed, simply disappears; deleting an empty location removes it outright.)
-- **Non-empty location or area** — Inventario shows a dedicated dialog that makes you choose what happens to the contents. This protects you from wiping out a populated location by accident.
+- **No items** — you get a simple confirmation. Click **Delete** to remove it. Deleting a location also deletes its areas, and the confirmation says how many.
+- **Items inside** — Inventario shows a dedicated dialog that makes you choose what happens to them. This protects you from wiping out a populated location by accident. The dialog counts inactive items too, and says how many of the items are inactive, so its number can be higher than the counts on the cards and tiles.
 
 To start a delete:
 
@@ -152,7 +152,7 @@ To start a delete:
 
 ### The cascade-vs-unlink choice
 
-When the container still holds items (or, for a location, areas), the **Delete** dialog offers two options. The safe option is selected by default:
+When the container still holds items, the **Delete** dialog offers two options. The safe option is selected by default:
 
 - **Keep items, just remove the area** / **Keep items, just remove the location** (the default) — the items stay in your inventory but become **un-located**. Only the container is removed. For a location this also removes its areas, but the items inside those areas survive — they just lose their area assignment.
 - **Delete everything** — moves the items inside, with their attached files, to the [Trash](../trash/) and deletes the container. A file that is also attached to something you keep stays there.
