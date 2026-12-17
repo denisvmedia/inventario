@@ -28,8 +28,9 @@ func lookupReminderUser(ctx context.Context, users registry.UserRegistry, userID
 }
 
 // reminderRecipientUsers returns the users a warranty or maintenance
-// reminder for c goes to: the group's admins with an email address, one
-// per address, or the commodity's creator when the group has none.
+// reminder for c goes to: the group's owners and admins with an email
+// address, one per address, or the commodity's creator when the group has
+// none.
 // fromMembership is true for the admins; the workers cache that list for
 // the group for the rest of the sweep. A member or creator whose user is
 // gone is skipped, and any other lookup error is returned (see
@@ -62,15 +63,15 @@ func reminderRecipientUsers(ctx context.Context, fs *registry.FactorySet, c *mod
 	return []*models.User{creator}, false, nil
 }
 
-// groupAdminUsers resolves the admin memberships to users with an email
-// address, one per address. Admins get the reminder emails because they
-// can act on a warranty or a maintenance task; other members see the date
-// in the app.
+// groupAdminUsers resolves the owner and admin memberships
+// (GroupMembership.IsAdmin) to users with an email address, one per
+// address. They get the reminder emails because they can act on a warranty
+// or a maintenance task; other members see the date in the app.
 func groupAdminUsers(ctx context.Context, users registry.UserRegistry, groupID string, members []*models.GroupMembership) ([]*models.User, error) {
 	out := make([]*models.User, 0, 4)
 	seen := make(map[string]struct{}, 4)
 	for _, m := range members {
-		if m == nil || m.Role != models.GroupRoleAdmin {
+		if m == nil || !m.IsAdmin() {
 			continue
 		}
 		user, err := lookupReminderUser(ctx, users, m.MemberUserID)
