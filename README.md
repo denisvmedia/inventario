@@ -205,6 +205,13 @@ out and keeps them out until it is reactivated; a status change made with
 > [System Administrators](#system-administrators) below) — that privilege is
 > not a user-row field.
 
+> **Deactivating a user or setting their password:** `--active=false` and
+> `--password` revoke the user's sessions and personal API tokens. A
+> deactivated user's access tokens are refused at once. After `--password`,
+> an access token the user already holds keeps working until it expires, at
+> most 15 minutes: the command does not stamp the server's access-token
+> blacklist.
+
 > **Moving a user to another tenant:** `--tenant` moves only a user who
 > belongs to no group and owns or authored nothing in their tenant, typically
 > an account created in the wrong tenant. Otherwise the command refuses and

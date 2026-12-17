@@ -2,6 +2,9 @@ package apiserver
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +32,12 @@ import (
 const (
 	mfaTokenExpiration = 5 * time.Minute
 	mfaTokenType       = "mfa_challenge"
+	// mfaPasswordFingerprintClaim carries passwordFingerprint on a challenge
+	// whose first step checked a password.
+	mfaPasswordFingerprintClaim = "pwd_fp"
+	// challengeFingerprintLabel derives the key of passwordFingerprint from the JWT
+	// secret. A new label refuses the challenges issued under the old one.
+	challengeFingerprintLabel = "inventario/mfa-password-fingerprint-v1"
 )
 
 // MFA login response shape, used by both step-1 (initial login that
@@ -549,6 +558,7 @@ func (api *AuthAPI) handleMFARegenerateBackupCodes(w http.ResponseWriter, r *htt
 // @Success 200 {object} LoginResponse "OK"
 // @Failure 400 {string} string "Bad Request"
 // @Failure 401 {string} string "Unauthorized"
+// @Failure 403 {string} string "Forbidden - the user's tenant is not active"
 // @Router /auth/login/mfa [post]
 func (api *AuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 	var req LoginMFARequest
@@ -583,6 +593,10 @@ func (api *AuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 	if refuseInactiveUserTenant(w, r, api.tenantRegistry, user) {
 		return
 	}
+	passwordHash, ok := api.challengePasswordHash(w, r, user, &claims)
+	if !ok {
+		return
+	}
 
 	if !api.checkMFALoginLockout(w, r, user.Email) {
 		return
@@ -608,9 +622,44 @@ func (api *AuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 
 	api.afterMFALoginSuccess(r.Context(), user.Email, user.ID, &claims)
 
-	if !api.issueMFALoginSession(w, r, user, &claims) {
+	if !api.issueMFALoginSession(w, r, user, passwordHash, &claims) {
 		return
 	}
+}
+
+// challengePasswordHash returns the password hash the first step of the
+// challenge checked the password against, empty when that step checked no
+// password. When the account's password changed since that step it answers
+// as for an expired challenge and returns ok=false: a password change ends
+// the sign-ins that used the old password, and one waiting for its second
+// factor is one of them.
+//
+// A challenge without the fingerprint, which a server of the previous release
+// issues during an upgrade, is checked against the hash read for this step;
+// recordSignIn still sees a change from here on.
+func (api *AuthAPI) challengePasswordHash(w http.ResponseWriter, r *http.Request, user *models.User, claims *mfaTokenClaims) (hash string, ok bool) {
+	if claims.Method != models.LoginMethodPassword {
+		return "", true
+	}
+	if claims.PasswordFingerprint != "" &&
+		!hmac.Equal([]byte(claims.PasswordFingerprint), []byte(api.passwordFingerprint(user.PasswordHash))) {
+		// The same audit entries as a change recordSignIn finds.
+		api.auditRefusedSignIn(r, user, signInPath{action: "login_mfa", method: claims.Method, tenantID: claims.TenantID}, errSignInPasswordChanged)
+		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
+		return "", false
+	}
+	return user.PasswordHash, true
+}
+
+// passwordFingerprint is what a challenge carries of the password hash its
+// first step checked: an HMAC of the hash under a key derived from the JWT
+// secret (challengeFingerprintLabel). The challenge token is readable by its
+// holder, and the fingerprint tells nothing about the password without the
+// secret.
+func (api *AuthAPI) passwordFingerprint(passwordHash string) string {
+	mac := hmac.New(sha256.New, api.mfaPasswordKey)
+	mac.Write([]byte(passwordHash))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 // checkMFALoginLockout returns false (and writes the 429 response)
@@ -655,10 +704,10 @@ func (api *AuthAPI) afterMFALoginSuccess(ctx context.Context, email, userID stri
 }
 
 // issueMFALoginSession mints the access + refresh tokens, records the
-// sign-in (recordSignIn), and writes the LoginResponse. Returns false if a
-// token mint failed or recordSignIn refused the sign-in (caller has already
-// written the error).
-func (api *AuthAPI) issueMFALoginSession(w http.ResponseWriter, r *http.Request, user *models.User, claims *mfaTokenClaims) bool {
+// sign-in (recordSignIn, with the password hash the challenge checked), and
+// writes the LoginResponse. Returns false if a token mint failed or
+// recordSignIn refused the sign-in (caller has already written the error).
+func (api *AuthAPI) issueMFALoginSession(w http.ResponseWriter, r *http.Request, user *models.User, passwordHash string, claims *mfaTokenClaims) bool {
 	// Persist refresh row first so issueAccessToken can pin "rti" — same
 	// reasoning as login(): /users/me/sessions can't read the refresh
 	// cookie, so the access token carries the row id explicitly. Cookie
@@ -677,15 +726,17 @@ func (api *AuthAPI) issueMFALoginSession(w http.ResponseWriter, r *http.Request,
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return false
 	}
-	if err := api.recordSignIn(r.Context(), user, rti); err != nil {
-		// An account deactivated meanwhile gets the answer the is_active
-		// check in loginMFA gives.
-		path := signInPath{action: "login_mfa", method: claims.Method, tenantID: claims.TenantID}
-		if api.auditRefusedSignIn(r, user, path, err) {
+	if err := api.recordSignIn(r.Context(), user, passwordHash, rti); err != nil {
+		api.auditRefusedSignIn(r, user, signInPath{action: "login_mfa", method: claims.Method, tenantID: claims.TenantID}, err)
+		// The answers loginMFA gives when it finds the same before the store.
+		switch {
+		case errors.Is(err, errSignInAccountInactive), errors.Is(err, errSignInPasswordChanged):
 			http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
-			return false
+		case errors.Is(err, errSignInTenantInactive):
+			http.Error(w, tenantSuspendedMessage, http.StatusForbidden)
+		default:
+			http.Error(w, "Failed to create session", http.StatusInternalServerError)
 		}
-		http.Error(w, "Failed to create session", http.StatusInternalServerError)
 		return false
 	}
 	api.setRefreshTokenCookie(w, r, rawRefreshToken)
@@ -803,7 +854,7 @@ func consumeTOTPCode(
 // using it here doesn't expand the rotation blast radius.
 func (api *AuthAPI) issueMFAToken(user *models.User, method models.LoginMethod) (string, time.Time, error) {
 	expiresAt := time.Now().Add(mfaTokenExpiration)
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+	claims := jwt.MapClaims{
 		"jti":       uuid.New().String(),
 		"user_id":   user.ID,
 		"tenant_id": user.TenantID,
@@ -814,8 +865,13 @@ func (api *AuthAPI) issueMFAToken(user *models.User, method models.LoginMethod) 
 		"token_type":   mfaTokenType,
 		"exp":          expiresAt.Unix(),
 		"iat":          time.Now().Unix(),
-	})
-	signed, err := token.SignedString(api.jwtSecret)
+	}
+	if method == models.LoginMethodPassword {
+		// The password the first step checked, so the second step can tell
+		// whether it changed in between (challengePasswordHash).
+		claims[mfaPasswordFingerprintClaim] = api.passwordFingerprint(user.PasswordHash)
+	}
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(api.jwtSecret)
 	return signed, expiresAt, err
 }
 
@@ -833,6 +889,9 @@ type mfaTokenClaims struct {
 	// before #1993 — one of those can still be in flight for its TTL — so
 	// it falls back to password, which is what those tokens recorded.
 	Method models.LoginMethod
+	// PasswordFingerprint is passwordFingerprint of the password hash the
+	// first leg checked, on a challenge whose first leg was a password.
+	PasswordFingerprint string
 }
 
 // parseMFAToken decodes a token previously issued by issueMFAToken
@@ -885,5 +944,6 @@ func (api *AuthAPI) parseMFAToken(tokenString string) (mfaTokenClaims, error) {
 	} else {
 		out.Method = models.LoginMethodPassword
 	}
+	out.PasswordFingerprint, _ = claims[mfaPasswordFingerprintClaim].(string)
 	return out, nil
 }

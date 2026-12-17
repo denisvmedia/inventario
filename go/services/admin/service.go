@@ -43,7 +43,7 @@ type Service struct {
 	// who has a photo is refused while it is nil; a delete leaves the photo.
 	avatars *services.AvatarService
 	// blacklist is optional. When set (via SetTokenBlacklist), ending a
-	// tenant's sessions stamps it for every user of the tenant, for
+	// user's sessions (EndUserSessions) stamps it for the user, for
 	// blacklistTTL.
 	blacklist    services.TokenBlacklister
 	blacklistTTL time.Duration
@@ -524,6 +524,10 @@ func (s *Service) ListUsers(ctx context.Context, req UserListRequest) (*UserList
 // changes, the other fields of req included. A move ends every session and
 // deletes the user's API tokens, keeps the password, MFA and settings, and
 // copies the profile photo into the new tenant's storage.
+//
+// Deactivating the user or setting their password ends every session of the
+// user (EndUserSessions). When that fails the change is stored and the error
+// says so.
 func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpdateRequest) (*models.User, error) {
 	// Get existing user
 	user, err := s.GetUser(ctx, idOrEmail)
@@ -560,15 +564,17 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 		return nil, fmt.Errorf("failed to update user: %w", err)
 	}
 
-	// Deactivating the account or setting its password ends its personal API
-	// tokens (#2808), the same as the matching self-service and back-office
-	// actions do. Token authentication would refuse an inactive owner anyway;
-	// revoking makes it permanent, so reactivating the account later does not
-	// bring the tokens back. A tenant move deletes the tokens itself.
+	// Deactivating the account or setting its password ends every session of
+	// it, as the back office's block does: refresh tokens, access tokens
+	// (when a blacklist is wired) and personal API tokens (#2808). Revoking
+	// makes it permanent, so reactivating the account later brings none of
+	// them back. The change is stored first: a sign-in or refresh that stores
+	// its token after this revocation reads the change back and refuses the
+	// session. A tenant move ends the sessions itself.
 	deactivated := req.IsActive != nil && !*req.IsActive
-	if (deactivated || req.Password != nil) && s.factorySet.APITokenRegistry != nil {
-		if _, err := s.factorySet.APITokenRegistry.RevokeAllByUserID(ctx, updatedUser.ID); err != nil {
-			return nil, fmt.Errorf("user updated, but revoking their API tokens failed: %w", err)
+	if deactivated || req.Password != nil {
+		if _, err := s.EndUserSessions(ctx, updatedUser.ID); err != nil {
+			return nil, fmt.Errorf("user updated, but ending their sessions failed: %w", err)
 		}
 	}
 

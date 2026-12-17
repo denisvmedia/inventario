@@ -141,6 +141,9 @@ type oauthFixtureOpts struct {
 	// wrapUsers, when set, wraps the user registry the handlers read and
 	// write; the fixture's userRegistry stays the memory registry under it.
 	wrapUsers func(registry.UserRegistry) registry.UserRegistry
+	// tenants, when set, is the tenant registry the handlers read. The
+	// request's tenant is the fixture's active tenant either way.
+	tenants registry.TenantRegistry
 }
 
 // failingIdentityStore is the identity registry with a Create that always
@@ -217,6 +220,7 @@ func newOAuthFixture(t *testing.T, opts oauthFixtureOpts) *oauthFixture {
 		OAuthRegistry:         reg,
 		OAuthStateSigner:      signer,
 		OAuthIdentityRegistry: identityStore,
+		TenantRegistry:        opts.tenants,
 	})
 
 	tenant := &models.Tenant{

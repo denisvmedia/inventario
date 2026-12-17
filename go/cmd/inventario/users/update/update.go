@@ -62,6 +62,12 @@ command needs the same --upload-location the server uses. A --dry-run with
 exists and is active, no user there has the same email, the user owns nothing,
 and the photo is in the upload location.
 
+Deactivating a user (--active=false) or setting their password (--password)
+revokes their refresh tokens and personal API tokens. A deactivated user's
+access tokens are refused at once. After --password, an access token the user
+already holds keeps working until it expires, at most 15 minutes: the command
+does not stamp the server's access-token blacklist.
+
 To grant or revoke platform-wide system-admin privileges use
 'inventario admin grant-system-admin' / 'revoke-system-admin' instead — that
 privilege lives in a dedicated table, not on the user row.
@@ -224,8 +230,13 @@ func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req
 	if err != nil {
 		return fmt.Errorf("failed to update user: %w", err)
 	}
-	if moving {
+	switch {
+	case moving:
 		fmt.Fprintln(out, "The user was moved and signed out everywhere; they sign in again in the new tenant.")
+	case req.IsActive != nil && !*req.IsActive:
+		fmt.Fprintln(out, "The user was signed out everywhere.")
+	case req.Password != nil:
+		fmt.Fprintln(out, "The user's sessions and API tokens were revoked. An access token they already hold works until it expires, at most 15 minutes.")
 	}
 
 	fmt.Fprintln(out, "✅ User updated successfully!")

@@ -319,7 +319,9 @@ func (api *AuthAPI) issueMagicLinkSession(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return
 	}
-	if err := api.recordSignIn(r.Context(), user, rti); err != nil {
+	// No password hash: the link proves the mailbox, which a password change
+	// leaves to whoever holds it (see recordSignIn).
+	if err := api.recordSignIn(r.Context(), user, "", rti); err != nil {
 		api.refuseUnrecordedSignIn(w, r, user,
 			signInPath{action: "magic_link_login", method: models.LoginMethodMagicLink, tenantID: tenantID}, err)
 		return

@@ -2273,6 +2273,12 @@ const docTemplate = `{
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    "403": {
+                        "description": "Forbidden - the user's tenant is not active",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             }
@@ -3084,6 +3090,18 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized - missing, invalid, or expired refresh token",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - the user's tenant is not active",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "type": "string"
                         }

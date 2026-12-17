@@ -3630,7 +3630,11 @@ type RefreshTokenRegistry interface {
 	// that have never been used).
 	ListActiveByUserID(ctx context.Context, userID string) ([]*models.RefreshToken, error)
 
-	// RevokeByUserID marks all refresh tokens for a user as revoked
+	// RevokeByUserID marks all refresh tokens for a user as revoked. It
+	// does not overlap a Create of a token for the user: a token stored
+	// meanwhile is either revoked, or stored after the revocation, so a read
+	// of another of the user's tokens made after the Create returned sees
+	// the revocation. RevokeAllExceptID gives the same guarantee.
 	RevokeByUserID(ctx context.Context, userID string) error
 
 	// RevokeByID atomically revokes a single refresh token by id but

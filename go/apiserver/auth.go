@@ -22,6 +22,7 @@ import (
 	"go.5x5.cz/inventario/jsonapi"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/secrets"
 	"go.5x5.cz/inventario/services"
 	"go.5x5.cz/inventario/services/notifications"
 	"go.5x5.cz/inventario/services/oauth"
@@ -110,6 +111,9 @@ type AuthAPI struct {
 	emailService             services.EmailService
 	mfaService               *services.MFAService
 	jwtSecret                []byte
+	// mfaPasswordKey keys passwordFingerprint. It is derived from jwtSecret
+	// with a label of its own, so it is never the key of a token signature.
+	mfaPasswordKey []byte
 	// magicLinkRegistry stores passwordless sign-in tokens. Magic-link
 	// handlers live on AuthAPI so they can reuse the unexported session +
 	// MFA helpers (maybeIssueMFAChallenge, persistRefreshToken, …) directly.
@@ -352,7 +356,7 @@ func (api *AuthAPI) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := api.recordSignIn(r.Context(), user, rti); err != nil {
+	if err := api.recordSignIn(r.Context(), user, user.PasswordHash, rti); err != nil {
 		api.refuseUnrecordedSignIn(w, r, user, signInPath{action: "login", method: models.LoginMethodPassword, tenantID: tenantID}, err)
 		return
 	}
@@ -408,6 +412,8 @@ func populateUserSystemAdminFlagFromAccessToken(ctx context.Context, accessToken
 // @Produce json
 // @Success 200 {object} LoginResponse "OK"
 // @Failure 401 {string} string "Unauthorized - missing, invalid, or expired refresh token"
+// @Failure 403 {string} string "Forbidden - the user's tenant is not active"
+// @Failure 500 {string} string "Internal Server Error"
 // @Failure 501 {string} string "Not Implemented - refresh tokens not supported"
 // @Router /auth/refresh [post]
 func (api *AuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
@@ -544,7 +550,7 @@ func (api *AuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	//   3. best-effort revoke the consumed row. Combined with reuse detection
 	//      above, the consumed cookie now hashes to a revoked row, so any
 	//      replay of it trips the theft cascade.
-	newRTI, newRawRefreshToken, ok := api.persistRotatedRefreshToken(w, r, user)
+	newRTI, newRawRefreshToken, ok := api.persistRotatedRefreshToken(w, r, user, tokenHash)
 	if !ok {
 		return
 	}
@@ -1057,6 +1063,16 @@ type AuthParams struct {
 	SettingsRegistryFactory registry.SettingsRegistryFactory
 }
 
+// mfaPasswordKey derives the key of passwordFingerprint from the JWT secret.
+// An empty secret, which signs no token either, gives an empty key.
+func mfaPasswordKey(jwtSecret []byte) []byte {
+	key, err := secrets.DeriveSubkey(jwtSecret, challengeFingerprintLabel)
+	if err != nil {
+		return nil
+	}
+	return key
+}
+
 // Auth sets up the authentication API routes.
 func Auth(params AuthParams) func(r chi.Router) {
 	api := &AuthAPI{
@@ -1074,6 +1090,7 @@ func Auth(params AuthParams) func(r chi.Router) {
 		emailService:             params.EmailService,
 		mfaService:               params.MFAService,
 		jwtSecret:                params.JWTSecret,
+		mfaPasswordKey:           mfaPasswordKey(params.JWTSecret),
 		magicLinkRegistry:        params.MagicLinkRegistry,
 		links:                    services.NewTenantLinks(params.PublicBaseURL, params.TenantBaseDomain, params.TenantRegistry),
 		magicLinkLoginEnabled:    params.MagicLinkLoginEnabled,
@@ -1981,26 +1998,50 @@ func (api *AuthAPI) rollbackRefreshToken(ctx context.Context, userID, rowID stri
 	}
 }
 
-// errSignInAccountInactive is what recordSignIn returns when the account
-// was deactivated after the sign-in checked it.
-var errSignInAccountInactive = errors.New("the account was deactivated during the sign-in")
+// The errors recordSignIn and confirmRotation return for a session that an
+// account change ended between the checks a sign-in or a refresh makes and
+// the store of its refresh token.
+var (
+	// errSignInAccountInactive: the account was deactivated.
+	errSignInAccountInactive = errors.New("the account was deactivated during the sign-in")
+	// errSignInPasswordChanged: the password is no longer the one the
+	// sign-in checked, or the one the refresh read.
+	errSignInPasswordChanged = errors.New("the password changed during the sign-in")
+	// errSignInTenantInactive: the user's tenant is no longer active.
+	errSignInTenantInactive = errors.New("the tenant was suspended during the sign-in")
+	// errSessionEnded: the refresh token a refresh rotates from was revoked
+	// or deleted.
+	errSessionEnded = errors.New("the session was ended during the refresh")
+)
 
 // recordSignIn stamps the user's last_login_at once the sign-in has stored
-// its refresh token, and refuses the sign-in when that write finds the
-// account inactive. A sign-in checks is_active when it reads the user, then
-// stores its refresh token; an administrator's block that lands between the
-// two revokes the sessions it finds, and this one may not exist yet. The
-// write here comes after the token is stored, so a block either commits
-// before the write and is seen here, or commits after it, and the revocation
-// that follows the block finds the token.
+// its refresh token, and refuses the sign-in when the row that write returns
+// shows the account changed after the sign-in checked it: the account is
+// inactive, its password is not the one the sign-in checked, or its tenant is
+// no longer active.
+//
+// Each of those changes is stored first and ends the account's sessions
+// after: a block or a deactivation writes is_active, a password change or
+// reset writes password_hash, a suspension writes the tenant's status. One
+// that lands between the sign-in's checks and its token store finds no token
+// to revoke. The write and the tenant read here come after the store, so the
+// change either commits before them and is seen here, or commits after them,
+// and the revocation that follows it finds the token.
+//
+// passwordHash is the hash the sign-in checked the password against, and
+// empty for a sign-in that checked no password: a magic link, an OAuth
+// sign-in and the second factor that follows one of them. A password change
+// does not refuse those, because it takes neither the mailbox nor the
+// provider account away: whoever signed in with one can sign in again right
+// after the change.
 //
 // On any error the refresh token is revoked again and the caller hands out
-// nothing: the sign-in cannot tell whether the account is still active.
-func (api *AuthAPI) recordSignIn(ctx context.Context, user *models.User, refreshTokenID string) error {
+// nothing: the sign-in cannot tell whether the account still allows it.
+func (api *AuthAPI) recordSignIn(ctx context.Context, user *models.User, passwordHash, refreshTokenID string) error {
 	user.LastLoginAt = new(models.DBTime(time.Now()))
 	stored, err := api.userRegistry.UpdateFields(ctx, *user, registry.UserFieldLastLoginAt)
-	if err == nil && !stored.IsActive {
-		err = errSignInAccountInactive
+	if err == nil {
+		err = api.checkSessionAccount(ctx, stored, passwordHash)
 	}
 	if err != nil {
 		api.rollbackRefreshToken(ctx, user.ID, refreshTokenID)
@@ -2009,47 +2050,113 @@ func (api *AuthAPI) recordSignIn(ctx context.Context, user *models.User, refresh
 	return nil
 }
 
+// checkSessionAccount refuses a session whose account, as stored now, is
+// inactive, has a password hash other than passwordHash, or belongs to a
+// tenant that is not active. An empty passwordHash skips the password
+// comparison. The tenant is read from the registry, not taken from the
+// request: the tenant the request resolved can predate a suspension.
+func (api *AuthAPI) checkSessionAccount(ctx context.Context, stored *models.User, passwordHash string) error {
+	switch {
+	case !stored.IsActive:
+		return errSignInAccountInactive
+	case passwordHash != "" && stored.PasswordHash != passwordHash:
+		return errSignInPasswordChanged
+	}
+	active, err := tenantIsActiveNow(ctx, api.tenantRegistry, stored.TenantID)
+	if err != nil {
+		return err
+	}
+	if !active {
+		return errSignInTenantInactive
+	}
+	return nil
+}
+
 // persistRotatedRefreshToken stores the refresh token a refresh rotates to
-// and confirms with checkStillActive that the account is still active. On a
+// and confirms with confirmRotation that the session still stands. On a
 // failure it revokes the stored token again, writes the response and returns
 // ok=false.
-func (api *AuthAPI) persistRotatedRefreshToken(w http.ResponseWriter, r *http.Request, user *models.User) (rti, rawToken string, ok bool) {
+func (api *AuthAPI) persistRotatedRefreshToken(w http.ResponseWriter, r *http.Request, user *models.User, consumedTokenHash string) (rti, rawToken string, ok bool) {
 	rti, rawToken, err := api.persistRefreshToken(r.Context(), r, user)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to issue rotated refresh token", "user_id", user.ID, "error", err)
 		http.Error(w, "Failed to rotate session", http.StatusInternalServerError)
 		return "", "", false
 	}
-	if err := api.checkStillActive(r.Context(), user.ID); err != nil {
+	if err := api.confirmRotation(r.Context(), user, consumedTokenHash); err != nil {
 		api.rollbackRefreshToken(r.Context(), user.ID, rti)
 		api.auditRefusedSignIn(r, user, signInPath{action: "refresh"}, err)
-		clearRefreshCookie(w, r)
-		http.Error(w, "User not found or inactive", http.StatusUnauthorized)
+		refuseRotation(w, r, err)
 		return "", "", false
 	}
 	return rti, rawToken, true
 }
 
-// checkStillActive reads the account again once a refresh has stored its
-// rotated token, and returns errSignInAccountInactive when it is no longer
-// active. The refresh checks is_active when it first reads the user; a block
-// that commits between that check and the stored token revokes the sessions
-// it finds, and the rotated one may not exist yet. This read comes after the
-// token is stored, so a block either commits before it and is seen here, or
-// after it, and the revocation that follows the block finds the token.
-func (api *AuthAPI) checkStillActive(ctx context.Context, userID string) error {
-	current, err := api.userRegistry.Get(ctx, userID)
+// confirmRotation reads the account and the refresh token being rotated from
+// again once the refresh has stored the token it rotates to. The refresh
+// checks both when it starts; a change that ends the account's sessions in
+// between revokes the tokens it finds, and the rotated one may not exist yet.
+//
+// The consumed token shows every such change, since each one revokes it with
+// the others: a password change or reset, turning off two-factor
+// authentication, a block, an administrator or the user ending sessions, a
+// suspension of the tenant. The revocation and the store do not overlap (see
+// RefreshTokenRegistry.RevokeByUserID): either the revocation finds the
+// rotated token, or it committed before the store ended and the read of the
+// consumed token here shows it. The account checks of checkSessionAccount,
+// with the password hash the refresh read when it started, see the changes
+// that write the account or its tenant even before their revocation runs.
+func (api *AuthAPI) confirmRotation(ctx context.Context, user *models.User, consumedTokenHash string) error {
+	current, err := api.userRegistry.Get(ctx, user.ID)
 	if err != nil {
 		return err
 	}
-	if !current.IsActive {
-		return errSignInAccountInactive
+	if err := api.checkSessionAccount(ctx, current, user.PasswordHash); err != nil {
+		return err
+	}
+	consumed, err := api.refreshTokenRegistry.GetByTokenHash(ctx, consumedTokenHash)
+	if errors.Is(err, registry.ErrNotFound) {
+		return errSessionEnded
+	}
+	if err != nil {
+		return err
+	}
+	if consumed.RevokedAt != nil {
+		return errSessionEnded
 	}
 	return nil
 }
 
+// refuseRotation answers a refresh that confirmRotation refused. A missing or
+// inactive account and a tenant that is not active get the answers the
+// checks before the store give. A changed password gets the answer of a
+// revoked token, since the change revokes it. A failed read answers 500 and
+// keeps the cookie: the token the refresh rotates from is still valid, and
+// the client can try again.
+func refuseRotation(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, errSignInAccountInactive), errors.Is(err, registry.ErrNotFound):
+		clearRefreshCookie(w, r)
+		http.Error(w, "User not found or inactive", http.StatusUnauthorized)
+	case errors.Is(err, errSignInTenantInactive):
+		clearRefreshCookie(w, r)
+		http.Error(w, tenantSuspendedMessage, http.StatusForbidden)
+	case errors.Is(err, errSignInPasswordChanged):
+		clearRefreshCookie(w, r)
+		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
+	case errors.Is(err, errSessionEnded):
+		// The cookie is left alone: a rotation of the same cookie that runs
+		// alongside this one revokes the token too, and its response sets
+		// the cookie that replaces it. A cookie whose session was ended
+		// meets the reuse check on its next refresh.
+		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
+	default:
+		http.Error(w, "Failed to rotate session", http.StatusInternalServerError)
+	}
+}
+
 // signInPath names a sign-in path, or the refresh, in the audit entries of a
-// session that recordSignIn or checkStillActive refused.
+// session that recordSignIn or confirmRotation refused.
 type signInPath struct {
 	action string // the auth audit action, e.g. "login"
 	// method is the login event's method. A refresh has none: it is not a
@@ -2058,39 +2165,62 @@ type signInPath struct {
 	tenantID string // the tenant the login event is recorded in
 }
 
-// auditRefusedSignIn logs a session that recordSignIn or checkStillActive
-// refused, writes its auth audit entry and, for an account deactivated
-// meanwhile on a path with a login method, its account_disabled login event.
-// It reports whether the account was deactivated; otherwise the write or
-// read failed. The caller answers the request.
-func (api *AuthAPI) auditRefusedSignIn(r *http.Request, user *models.User, path signInPath, err error) (deactivated bool) {
-	if errors.Is(err, errSignInAccountInactive) {
-		slog.WarnContext(r.Context(), "Session refused: the account was deactivated meanwhile",
-			"user_id", user.ID, "action", path.action)
-		errMsg := "account disabled"
+// auditRefusedSignIn logs a session that recordSignIn or confirmRotation
+// refused and writes its auth audit entry. On a path with a login method it
+// also records the login event of the refusal: account_disabled for an
+// account deactivated meanwhile, bad_password for a password changed
+// meanwhile. The caller answers the request.
+func (api *AuthAPI) auditRefusedSignIn(r *http.Request, user *models.User, path signInPath, err error) {
+	reason, outcome := sessionRefusal(err)
+	if reason == "" {
+		slog.ErrorContext(r.Context(), "Failed to confirm the account for the session", "user_id", user.ID, "action", path.action, "error", err)
+		errMsg := "failed to confirm the account"
 		api.logAuth(r.Context(), path.action, &user.ID, &user.TenantID, false, r, &errMsg)
-		if path.method != "" {
-			userID := user.ID
-			api.recordLoginEventWithMethod(r.Context(), path.tenantID, user.Email, &userID,
-				models.LoginOutcomeAccountDisabled, path.method, r)
-		}
-		return true
-	}
-	slog.ErrorContext(r.Context(), "Failed to confirm the account for the session", "user_id", user.ID, "action", path.action, "error", err)
-	errMsg := "failed to confirm the account"
-	api.logAuth(r.Context(), path.action, &user.ID, &user.TenantID, false, r, &errMsg)
-	return false
-}
-
-// refuseUnrecordedSignIn audits and answers a sign-in that recordSignIn
-// refused: 403, as the is_active check before it answers, for an account
-// deactivated meanwhile, and 500 for a failed write.
-func (api *AuthAPI) refuseUnrecordedSignIn(w http.ResponseWriter, r *http.Request, user *models.User, path signInPath, err error) {
-	if api.auditRefusedSignIn(r, user, path, err) {
-		http.Error(w, "User account disabled", http.StatusForbidden)
 		return
 	}
-	http.Error(w, "Failed to create session", http.StatusInternalServerError)
+	slog.WarnContext(r.Context(), "Session refused after its refresh token was stored",
+		"user_id", user.ID, "action", path.action, "reason", reason)
+	api.logAuth(r.Context(), path.action, &user.ID, &user.TenantID, false, r, &reason)
+	if path.method != "" && outcome != "" {
+		userID := user.ID
+		api.recordLoginEventWithMethod(r.Context(), path.tenantID, user.Email, &userID, outcome, path.method, r)
+	}
+}
+
+// sessionRefusal returns the audit message and the login outcome of an error
+// recordSignIn or confirmRotation returned for a change of the account, and
+// empty values for any other error.
+func sessionRefusal(err error) (reason string, outcome models.LoginOutcome) {
+	switch {
+	case errors.Is(err, errSignInAccountInactive):
+		return "account disabled", models.LoginOutcomeAccountDisabled
+	case errors.Is(err, errSignInPasswordChanged):
+		return "password changed", models.LoginOutcomeBadPassword
+	case errors.Is(err, errSignInTenantInactive):
+		return "tenant not active", ""
+	case errors.Is(err, errSessionEnded):
+		return "session ended", ""
+	}
+	return "", ""
+}
+
+// refuseUnrecordedSignIn audits and answers a password or magic-link sign-in
+// that recordSignIn refused, the way the checks before the token store answer
+// the same finding: 403 for an account deactivated meanwhile, 401 for a
+// password changed meanwhile, 403 for a tenant suspended meanwhile, and 500
+// for a failed write or read.
+func (api *AuthAPI) refuseUnrecordedSignIn(w http.ResponseWriter, r *http.Request, user *models.User, path signInPath, err error) {
+	api.auditRefusedSignIn(r, user, path, err)
+	switch {
+	case errors.Is(err, errSignInAccountInactive):
+		http.Error(w, "User account disabled", http.StatusForbidden)
+	case errors.Is(err, errSignInPasswordChanged):
+		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+	case errors.Is(err, errSignInTenantInactive):
+		http.Error(w, tenantSuspendedMessage, http.StatusForbidden)
+	default:
+		http.Error(w, "Failed to create session", http.StatusInternalServerError)
+	}
 }
 
 // writeLoginResponse encodes and writes a LoginResponse to w.

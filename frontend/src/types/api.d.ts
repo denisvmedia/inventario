@@ -2926,6 +2926,15 @@ export type paths = {
                         "application/json": string;
                     };
                 };
+                /** @description Forbidden - the user's tenant is not active */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
             };
         };
         delete?: never;
@@ -4136,6 +4145,24 @@ export type paths = {
                 };
                 /** @description Unauthorized - missing, invalid, or expired refresh token */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                /** @description Forbidden - the user's tenant is not active */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
                     headers: {
                         [name: string]: unknown;
                     };

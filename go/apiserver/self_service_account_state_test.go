@@ -86,20 +86,27 @@ func (r *blockAfterRead) blockIfNamed(ctx context.Context, id string) {
 }
 
 // selfServiceEnv is the auth router over a memory user registry that holds
-// one active account.
+// one active account, in an active tenant.
 type selfServiceEnv struct {
 	users         *memory.UserRegistry
 	gate          *blockAfterRead
 	refreshTokens *memory.RefreshTokenRegistry
+	tenants       *memory.TenantRegistry
 	user          *models.User
 	router        chi.Router
 }
 
 func newSelfServiceEnv(c *qt.C, configure ...func(*apiserver.AuthParams)) selfServiceEnv {
 	c.Helper()
+	tenants := memory.NewTenantRegistry()
+	tenant := must.Must(tenants.Create(context.Background(), models.Tenant{
+		Name:   "Tenant",
+		Slug:   "tenant",
+		Status: models.TenantStatusActive,
+	}))
 	users := memory.NewUserRegistry()
 	account := models.User{
-		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "tenant-1"},
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenant.ID},
 		Email:               "owner@example.com",
 		Name:                "Owner",
 		IsActive:            true,
@@ -112,20 +119,22 @@ func newSelfServiceEnv(c *qt.C, configure ...func(*apiserver.AuthParams)) selfSe
 	params := apiserver.AuthParams{
 		UserRegistry:         gate,
 		RefreshTokenRegistry: refreshTokens,
+		TenantRegistry:       tenants,
 		JWTSecret:            testJWTSecret,
 	}
 	for _, fn := range configure {
 		fn(&params)
 	}
 	router := chi.NewRouter()
-	tenant := &models.Tenant{EntityID: models.EntityID{ID: "tenant-1"}, Status: models.TenantStatusActive}
+	// The tenant as the request resolved it when it started, the way
+	// PublicTenantMiddleware puts it in the context.
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(w, r.WithContext(apiserver.WithTenant(r.Context(), tenant)))
 		})
 	})
 	apiserver.Auth(params)(router)
-	return selfServiceEnv{users: users, gate: gate, refreshTokens: refreshTokens, user: user, router: router}
+	return selfServiceEnv{users: users, gate: gate, refreshTokens: refreshTokens, tenants: tenants, user: user, router: router}
 }
 
 // post sends body to the router without a session, as a sign-in does.

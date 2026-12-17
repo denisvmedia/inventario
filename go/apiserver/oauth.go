@@ -765,13 +765,21 @@ func (api *OAuthAPI) completeOAuthLogin(
 		http.Error(w, "Failed to generate session", http.StatusInternalServerError)
 		return
 	}
-	if err := api.auth.recordSignIn(r.Context(), user, rti); err != nil {
-		path := signInPath{action: "oauth_login", method: method, tenantID: tenantID}
-		if api.auth.auditRefusedSignIn(r, user, path, err) {
+	// No password hash: the provider account, not a password, signed the user
+	// in, and a password change leaves it to whoever holds it (see
+	// recordSignIn).
+	if err := api.auth.recordSignIn(r.Context(), user, "", rti); err != nil {
+		api.auth.auditRefusedSignIn(r, user, signInPath{action: "oauth_login", method: method, tenantID: tenantID}, err)
+		switch {
+		case errors.Is(err, errSignInAccountInactive):
 			http.Redirect(w, r, oauthErrorURL("account_disabled", redirectAfter), http.StatusFound)
-			return
+		case errors.Is(err, errSignInTenantInactive):
+			// What PublicTenantMiddleware answers a callback on a suspended
+			// tenant's host.
+			http.Error(w, tenantSuspendedMessage, http.StatusForbidden)
+		default:
+			http.Error(w, "Failed to create session", http.StatusInternalServerError)
 		}
-		http.Error(w, "Failed to create session", http.StatusInternalServerError)
 		return
 	}
 	api.auth.setRefreshTokenCookie(w, r, rawRefreshToken)

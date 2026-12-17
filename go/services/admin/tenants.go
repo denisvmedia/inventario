@@ -61,12 +61,13 @@ func ConfirmTenantDeletion(tenant *models.Tenant, typed string) error {
 	return nil
 }
 
-// SetTokenBlacklist wires the access-token blacklist that ending a tenant's
-// sessions stamps for each of its users, so access tokens issued before the
-// stamp are refused at once. ttl is how long the stamp lasts and must outlast
-// an access token. Without a blacklist those access tokens are still refused,
-// because the authentication middleware checks that the user's tenant is
-// active.
+// SetTokenBlacklist wires the access-token blacklist that EndUserSessions
+// stamps, so access tokens issued before the stamp are refused at once. ttl
+// is how long the stamp lasts and must outlast an access token. Without a
+// blacklist, as in the CLI, the access tokens of a deactivated user and of a
+// suspended tenant's users are still refused, because the authentication
+// middleware checks both on every request; an access token of a user whose
+// password was set keeps working until it expires.
 func (s *Service) SetTokenBlacklist(blacklist services.TokenBlacklister, ttl time.Duration) {
 	s.blacklist = blacklist
 	s.blacklistTTL = ttl
@@ -120,7 +121,8 @@ func (s *Service) EndTenantSessions(ctx context.Context, tenantID string) error 
 	}
 	var errs []error
 	for _, user := range users {
-		errs = append(errs, s.endUserSessions(ctx, user.ID))
+		_, err := s.EndUserSessions(ctx, user.ID)
+		errs = append(errs, err)
 	}
 	if err := errors.Join(errs...); err != nil {
 		return errxtrace.Wrap("failed to end the sessions of some of the tenant's users", err, ErrTenantSessionsNotEnded)
@@ -128,11 +130,22 @@ func (s *Service) EndTenantSessions(ctx context.Context, tenantID string) error 
 	return nil
 }
 
-// endUserSessions revokes one user's sessions. Every step runs even when an
-// earlier one failed. The blacklist stamp goes before the API tokens: a token
-// being minted reads the stamp after it is stored, so a token this revocation
-// misses is refused by the stamp.
-func (s *Service) endUserSessions(ctx context.Context, userID string) error {
+// EndUserSessions ends every session of one user: it revokes the refresh
+// tokens, stamps the access-token blacklist when one is wired
+// (SetTokenBlacklist) and revokes the personal API tokens. It is the teardown
+// of an administrator's block and of ending a user's sessions in the back
+// office, of a tenant suspension (EndTenantSessions) and of deactivating a
+// user or setting their password with UpdateUser.
+//
+// Every step runs even when an earlier one failed; the failures come back
+// joined, with the number of API tokens revoked. The blacklist stamp goes
+// before the API tokens: a token being minted reads the stamp after it is
+// stored, so a token this revocation misses is refused by the stamp.
+//
+// The stamp has second precision, like the iat claim it is compared with, and
+// an access token issued in the same second as the stamp stays valid until
+// it expires.
+func (s *Service) EndUserSessions(ctx context.Context, userID string) (apiTokensRevoked int, err error) {
 	var errs []error
 	if s.factorySet.RefreshTokenRegistry != nil {
 		if err := s.factorySet.RefreshTokenRegistry.RevokeByUserID(ctx, userID); err != nil {
@@ -145,11 +158,13 @@ func (s *Service) endUserSessions(ctx context.Context, userID string) error {
 		}
 	}
 	if s.factorySet.APITokenRegistry != nil {
-		if _, err := s.factorySet.APITokenRegistry.RevokeAllByUserID(ctx, userID); err != nil {
+		n, err := s.factorySet.APITokenRegistry.RevokeAllByUserID(ctx, userID)
+		if err != nil {
 			errs = append(errs, errxtrace.Wrap("failed to revoke API tokens", err, errx.Attrs("user_id", userID)))
 		}
+		apiTokensRevoked = n
 	}
-	return errors.Join(errs...)
+	return apiTokensRevoked, errors.Join(errs...)
 }
 
 // checkTenantDomainFree refuses a domain another tenant already has. tenantID
