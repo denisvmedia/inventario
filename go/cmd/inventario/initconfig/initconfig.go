@@ -60,6 +60,12 @@ CONFIGURATION FILE FORMAT:
 
   Keys are written with underscores, not dashes: the --upload-location flag
   is the upload_location key under run. A key written with dashes is ignored.
+  A value that cannot be parsed stops every command with an error naming
+  the key.
+
+  The settings of other commands go in sections named by one top-level key
+  with dots in it, such as backoffice.bootstrap; the same section written as
+  nested keys (backoffice: with bootstrap: under it) is an error.
 
 PREREQUISITES:
   • Write permissions to the user config directory

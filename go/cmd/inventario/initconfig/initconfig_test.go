@@ -119,11 +119,14 @@ func writeConfig(c *qt.C, content string) string {
 }
 
 // loadConfig reads db_dsn and the run section from the config file at path
-// through the code `inventario run` uses to register its flags.
+// through the code `inventario run` uses to register its flags, after
+// checking that the reader reports no error for them.
 func loadConfig(c *qt.C, path string) (shared.DatabaseConfig, bootstrap.Config) {
 	restore := shared.GetConfigFile()
 	c.Cleanup(func() { shared.SetConfigFile(restore) })
 	shared.SetConfigFile(path)
+	c.Assert(shared.ReadVirtualSection(".", new(shared.DatabaseConfig)), qt.IsNil)
+	c.Assert(shared.ReadSection("run", new(bootstrap.Config)), qt.IsNil)
 
 	var dbCfg shared.DatabaseConfig
 	var runCfg bootstrap.Config
