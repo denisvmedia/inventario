@@ -660,6 +660,70 @@ func TestAuthAPI_Login(t *testing.T) {
 	}
 }
 
+// A failed sign-in must not tell whether the email has an account (#2246):
+// an unknown email, a wrong password and an account without a password
+// (OAuth-only, #1394) get the same answer and pay the same bcrypt work.
+func TestAuthAPI_Login_FailuresPayTheSameHashingWork(t *testing.T) {
+	c := qt.New(t)
+	const tenantID = "test-tenant-id"
+	withPassword := &models.User{
+		TenantAwareEntityID: models.TenantAwareEntityID{
+			EntityID: models.EntityID{ID: "user-with-password"},
+			TenantID: tenantID,
+		},
+		Email:    "password@example.com",
+		Name:     "Password User",
+		IsActive: true,
+	}
+	c.Assert(withPassword.SetPassword("Password123"), qt.IsNil)
+	oauthOnly := &models.User{
+		TenantAwareEntityID: models.TenantAwareEntityID{
+			EntityID: models.EntityID{ID: "user-oauth-only"},
+			TenantID: tenantID,
+		},
+		Email:    "oauth@example.com",
+		Name:     "OAuth User",
+		IsActive: true,
+	}
+	userRegistry := &mockUserRegistryForAuth{users: map[string]*models.User{
+		withPassword.ID: withPassword,
+		oauthOnly.ID:    oauthOnly,
+	}}
+	tenant := &models.Tenant{EntityID: models.EntityID{ID: tenantID}, Status: models.TenantStatusActive}
+	router := chi.NewRouter()
+	router.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(apiserver.WithTenant(r.Context(), tenant)))
+		})
+	})
+	apiserver.Auth(apiserver.AuthParams{UserRegistry: userRegistry, JWTSecret: []byte("test-secret-32-bytes-minimum-length")})(router)
+
+	emails := []struct{ name, email string }{
+		{name: "unknown email", email: "nobody@example.com"},
+		{name: "wrong password", email: withPassword.Email},
+		{name: "account without a password", email: oauthOnly.Email},
+	}
+	answers := make(map[string]string, len(emails))
+	for _, e := range emails {
+		body, err := json.Marshal(map[string]string{"email": e.email, "password": "Wrong12345"})
+		c.Assert(err, qt.IsNil)
+		req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		resp := httptest.NewRecorder()
+
+		before := models.BcryptRunsForTesting()
+		router.ServeHTTP(resp, req)
+
+		c.Assert(models.BcryptRunsForTesting()-before, qt.Equals, int64(1), qt.Commentf(e.name))
+		c.Assert(resp.Code, qt.Equals, http.StatusUnauthorized, qt.Commentf(e.name))
+		answers[e.name] = resp.Body.String()
+	}
+	for _, e := range emails[1:] {
+		c.Assert(answers[e.name], qt.Equals, answers[emails[0].name],
+			qt.Commentf("the %s body differs from the %s body", e.name, emails[0].name))
+	}
+}
+
 func TestAuthAPI_Refresh(t *testing.T) {
 	jwtSecret := []byte("test-secret-32-bytes-minimum-length")
 
