@@ -9,7 +9,13 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
+import {
+  NavigationType,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+} from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import {
   ArrowUpDown,
@@ -66,7 +72,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { useBelowSm } from "@/components/ui/dialog-phone"
+import { useBelowSm, useCloseOnHistoryBack } from "@/components/ui/dialog-phone"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   CustomFieldColumnItems,
@@ -413,8 +419,18 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   // ---- Selection ---------------------------------------------------------
   // Picked rows, or every item the query matches ("Select all N matching").
   // A new query clears it, and so does a new page or page size unless every
-  // matching item is selected; see features/commodities/selection.
-  const selection = useCommoditySelection(queryKey, `${page}/${perPage}`)
+  // matching item is selected. Back to this list's history entry, from an
+  // item's page, brings it back without the items the list no longer holds;
+  // see features/commodities/selection.
+  const navigationType = useNavigationType()
+  const selection = useCommoditySelection(queryKey, `${page}/${perPage}`, {
+    entry: listLocation.key,
+    replaced: navigationType === NavigationType.Replace,
+    holding:
+      listEnabled && list.isSuccess && !list.isPlaceholderData && !list.isFetching
+        ? list.data
+        : undefined,
+  })
 
   // ---- Dialogs -----------------------------------------------------------
   const [createOpen, setCreateOpen] = useState(false)
@@ -1760,14 +1776,15 @@ function LayoutToggles(props: ToolbarProps) {
 
 // The phone's filter panel: a bottom sheet with the same filter menus as the
 // wide toolbar. Filters apply as they are picked; the footer says how many
-// items match. It stays out of the browser history: the filters replace the
-// list's URL while it is open.
+// items match. Back closes it and stays on the list, with the filters picked
+// in it: they replace the list's URL while it is open.
 function FiltersPanel({
   triggerRef,
   ...props
 }: ToolbarProps & { triggerRef: RefObject<HTMLButtonElement | null> }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  useCloseOnHistoryBack(open, () => setOpen(false), { keepLocation: true })
   const doneRef = useRef<HTMLButtonElement>(null)
   const count = props.conditions.length
   return (

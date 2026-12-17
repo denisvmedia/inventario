@@ -8,6 +8,7 @@ import { installNodeFormDataFetch } from "./node-form-data"
 import { server } from "./server"
 import { I18N_NAMESPACES, i18next, initI18n } from "@/i18n"
 import { markBootRefreshAttemptedForTests } from "@/features/auth/bootRefresh"
+import { forgetSavedSelectionsForTests } from "@/features/commodities/selection"
 
 expect.extend(toHaveNoViolations)
 
@@ -230,6 +231,9 @@ afterEach(() => {
   document.documentElement.classList.remove("light", "dark")
   document.documentElement.removeAttribute("data-density")
   window.localStorage.clear()
+  // The item list keeps a selection by the location key of its history
+  // entry, and every MemoryRouter starts on the key "default".
+  forgetSavedSelectionsForTests()
   expectI18nNamespacesIntact()
 })
 afterAll(() => {

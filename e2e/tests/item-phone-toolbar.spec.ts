@@ -296,6 +296,86 @@ test.describe('Phone item toolbar (#3298)', () => {
     });
   });
 
+  test('Back closes the filter panel and keeps the filters picked in it (#3326)', async ({
+    page,
+    request,
+  }) => {
+    const auth = await extractApiAuth(page);
+    const seed: Item[] = [{ name: 'Alpha lamp', lent: true }, { name: 'Beta chair' }];
+    await inOwnGroup(request, auth, seed, async (slug) => {
+      await page.setViewportSize(PHONE);
+      const list = '/g/' + slug + '/commodities';
+      // The page the list is opened from; the group's start page is the list.
+      const before = '/g/' + slug + '/locations';
+      const trigger = page.getByTestId('commodities-toggle-filters');
+      const panel = page.getByTestId('commodities-filters-panel');
+      const items = page.locator('[data-commodity-id]');
+      const onList = (url: URL) => url.pathname === list && url.searchParams.get('lent_out') === '1';
+      // The history entries the open panel added (dialog-phone.ts).
+      const panelEntries = () =>
+        page.evaluate(() => (history.state?.inventarioDialogs ?? []).length as number);
+      // The list opened from another page, so a step back that leaves it shows.
+      async function openListAndFilter() {
+        await page.goto(before);
+        await page.goto(list + '?view=compact');
+        await expect(items).toHaveCount(2);
+        await trigger.tap();
+        await expect(panel).toBeVisible();
+        await page.getByTestId('commodities-filter-lent-out').click();
+        await expect(page).toHaveURL(onList);
+        await expect(items).toHaveCount(1);
+        expect(await panelEntries()).toBe(1);
+      }
+
+      // Back closes the panel, stays on the list and keeps the filter.
+      await openListAndFilter();
+      await page.goBack();
+      await expect(panel).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(page).toHaveURL(onList);
+      await expect(items).toHaveCount(1);
+      await expect(page.getByTestId('commodities-active-filter')).toHaveText(['Lent out']);
+      // Forward does not open the panel again, and the panel's entry is no
+      // stop of its own: the next step back leaves the list, without
+      // bringing back a filter removed since.
+      await page.goForward();
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      await expect(panel).toBeHidden();
+      await expect(page).toHaveURL(onList);
+      await expect(items).toHaveCount(1);
+      expect(await panelEntries()).toBe(0);
+      await page.getByTestId('commodities-active-filter').click();
+      await expect(items).toHaveCount(2);
+      await page.goBack();
+      await expect(page).toHaveURL((url) => url.pathname === before);
+
+      // Done, Escape and a tap outside keep the filter too, and the panel
+      // takes its entry off, so one step back leaves the list, after Forward
+      // too.
+      for (const close of ['done', 'escape', 'outside']) {
+        await openListAndFilter();
+        if (close === 'done') await page.getByTestId('commodities-filters-done').click();
+        else if (close === 'escape') await page.keyboard.press('Escape');
+        else await page.touchscreen.tap(PHONE.width / 2, 20);
+        await expect(panel, close).toBeHidden();
+        await expect(trigger, close).toBeFocused();
+        await expect(page, close).toHaveURL(onList);
+        await expect.poll(panelEntries, { message: close }).toBe(0);
+        await expect(items, close).toHaveCount(1);
+        await page.goForward();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        await expect(panel, close).toBeHidden();
+        expect(await panelEntries(), close).toBe(0);
+        await page.goBack();
+        await expect(page, close).toHaveURL((url) => url.pathname === before);
+      }
+    });
+  });
+
   test('turning the phone keeps the search focus and an open save view dialog', async ({
     page,
     request,

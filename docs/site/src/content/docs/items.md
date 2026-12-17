@@ -947,8 +947,9 @@ On a narrow screen the toolbar keeps the search box and one row of buttons:
 - **Filters** opens a panel from the bottom of the screen with the filters
   listed above and **Hide inactive**. Each filter applies as soon as you pick
   it, and the panel's bottom button shows how many items match. Close the panel with that button,
-  the close button, or Escape. While filters apply, the **Filters** button
-  shows how many.
+  the close button, or Escape. The back gesture and the browser's **Back**
+  button close it too and keep you on the list with the filters you picked.
+  While filters apply, the **Filters** button shows how many.
 - The applied filters appear as chips under the search box, for example
   **In Use** or **Lent out**. Tap a chip to remove that filter, or **Clear
   filters** to remove them all, together with the search.
@@ -1141,6 +1142,13 @@ On the **All Items** page you can act on several items at once:
      confirmation. The message that follows has an **Undo** button. If an
      item went to the Trash but some of its files could not follow it, a
      second message says so; those files stay on the Files page.
+
+The selection stays while you look at an item: open its full page, come back
+with **Back** or **Back to items**, and the same items are still selected,
+except one that was deleted or no longer matches the filters. A selection of
+[every matching item](#select-every-item-that-matches) comes back only while
+the same items match. A new search, filter or sort starts a new selection, and
+so does opening **All Items** again from the sidebar.
 
 Each item is changed the way a single change would change it: the same checks
 apply, and the change shows in the item's history. The action writes only

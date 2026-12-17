@@ -307,6 +307,22 @@ describe("<CommoditiesListPage /> bulk actions", () => {
     expect(requests[0].expected_digest).toBe("digest-120")
   })
 
+  it("keeps all matching items selected on the next page", async () => {
+    const user = userEvent.setup()
+    server.use(listWithTotal(ROWS, 120))
+    renderList()
+    const cards = await screen.findAllByTestId("commodity-card")
+    await user.click(within(cards[0]).getByTestId("commodity-select"))
+    await user.click(screen.getByTestId("commodities-select-all"))
+    await user.click(await screen.findByTestId("commodities-select-all-matching"))
+
+    await user.click(screen.getByTestId("commodities-pagination-page-2"))
+
+    expect(await screen.findByTestId("commodities-bulk-count")).toHaveTextContent(
+      "All 120 matching items selected"
+    )
+  })
+
   it("unchecking a row of all matching keeps the rest of the page", async () => {
     const user = userEvent.setup()
     server.use(listWithTotal(ROWS, 120))
