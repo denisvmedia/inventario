@@ -53,6 +53,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
 - **Reversion plan**: Reconcile when the mock shows more tabs than fit its panel.
 
+#### 2026-12-17 — Add item dialog: Add item on every step, quiet AI notice, focus after closing
+
+- **Issue/PR**: #3297, #3302
+- **Mock**: [`design-mocks/src/components/AddItemDialog.tsx`](../../design-mocks/src/components/AddItemDialog.tsx) shows Continue on every form step and the save button on the last step only (L702–L714). The mock has no state for AI scanning being unavailable and says nothing about where the focus goes when the dialog closes.
+- **Reality**: `frontend/src/components/items/CommodityFormDialog.tsx` shows **Add item** on every step of a new item, as edit mode shows **Save changes** (#2795), with Continue as an outline button beside it. Pressing it validates every step and opens the first one with an invalid value. When AI scanning is unavailable, the Basics step ends with one muted line with a `Sparkles` icon instead of an `Alert` above the Name field; it no longer tells the reader to ask an administrator. The draft switch's help reads "Put it aside unfinished and finish it later". Closing the dialog returns the focus to the **Add item** button that opened it (sidebar, dashboard or page), or to the page's **Add item** button or `h1` when that button is gone; a new item opens with the focus on its name.
+- **Why**: #3297 asks for a direct save once the essentials on Basics are valid, alongside the guided route, and for the unavailable-AI notice to stay secondary: the alert took about 128 px above the name on a phone. Showing **Add item** from the start, rather than only once Basics is valid, keeps the footer from shifting while the person types. #3302 reports the focus dropping to the page body when the dialog closes.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` draws a direct save from Basics or an unavailable-AI state; otherwise permanent.
+
 #### 2026-12-17 — Shared item browser, search, compact cards, and direct item links
 
 - **Issue/PR**: #3250, #3251, #3252, #3253, #3255 under #3247
@@ -1204,6 +1213,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Auth & Profile
 
+#### 2026-12-17 — Sign-up form on phones and localized sign-up outcomes
+
+- **Issue/PR**: #3290, #3291
+- **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) puts the consent text in the shadcn `Label`, a flex row, and keeps **Create account** on one line. Its success screen after sign-up always reads "Check your email", and the verified screen's **Continue to app** opens the sign-in form.
+- **Reality**: The consent label is a block of prose, so the sentence and both links wrap and stay separate focus stops. The form column can shrink to the screen, and **Create account** wraps at large text sizes. The sign-up success screen takes its copy from the server's `status`: **Check your email** with the verification step, **Waiting for approval** for a server that approves accounts, or **Account created** after an invitation. An unknown status keeps the server's message. The verified screen has a separate title for an address confirmed earlier, and its button reads **Sign in**.
+- **Why**: In Russian the consent row outgrew a 360 px screen. The server's English message reached Czech and Russian screens. The button label has to name where it leads.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock covers phone widths and the other sign-up outcomes.
+
 #### 2026-11-26 — Profile plan badge, Upgrade link and `/plans` page hidden when plans are off
 
 - **Issue/PR**: #1389 / #2923
@@ -1498,6 +1516,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws the page.
 
 ### Navigation & App shell
+
+#### 2026-12-17 — Sidebar sections for records, follow-up work and setup
+
+- **Issue/PR**: #3301
+- **Mock**: [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) has three open sections: **Inventory** (Dashboard, Locations, All Items, Warranties), **Manage** (Tags, Files, Members, Backup, Settings) and **Personal** (Profile, Preferences). The user menu offers Profile and Preferences. The list scrolls without a hint.
+- **Reality**: `frontend/src/features/navigation/destinations.ts` defines the rows and sections for the sidebar and the command palette. **Inventory** holds All Items, Locations, Files and Reports & Analytics. **Follow-up** holds Inbox, Upcoming, Warranties, Maintenance, Lent out and In service, with the saved views below them. **Catalog** (Tags, Sellers, Item types, Custom fields) and **Group** (Members, Backup, Group settings, Trash) fold behind their labels with the [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) Collapsible pattern. They start closed, keep the member's choice in local storage, open for a page that belongs to them and stay open in the icon rail. **Personal** keeps Profile and Preferences, and the user menu offers both as in the mock. The group's settings link reads **Group settings** in place of **Settings**. The scrolling part fades the edge where rows are hidden. A small **More** button on the lower edge scrolls it, except in the rail. When another row becomes current, it is scrolled into view clear of the fade and kept there while the list loads, until the member scrolls. Opening a section or a new query string leaves the list where it is. Help and the user menu stay in the fixed footer.
+- **Why**: At 1366 × 840 the previous order put Files and the follow-up pages below catalog and group administration, often under the fold, and gave no sign that the list scrolled. Two rows named Settings and Preferences did not say which was the group's and which the member's.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock when `inventario-design` draws the follow-up pages, catalog setup and group administration in its sidebar.
+
+#### 2026-12-17 — Command palette pages follow the sidebar
+
+- **Issue/PR**: #3294
+- **Mock**: [CommandPalette](../../design-mocks/src/components/CommandPalette.tsx) lists a fixed **Navigate** group with a description per row, above the recent records, whatever the query.
+- **Reality**: `frontend/src/components/CommandPalette.tsx` builds its **Pages** group from the same destinations and rules as the sidebar (group, hidden sections, no group), plus Search, so neither list can offer a page the other lacks. Saved views are item lists and stay out of it. Each row other than Search and Help names the sidebar section it belongs to in place of a description. With nothing typed, the pages follow the recent records. When the query names a page by the start of its label or of a word in it, ignoring case and accents, the **Pages** group moves above the search handoff and the records, and Enter opens the best match. Otherwise the pages, loose matches included, follow the records.
+- **Why**: The palette listed a hand-written subset that had drifted from the sidebar and left out Inbox, Upcoming, Maintenance, Lent out, In service and Reports. With a page typed by name, the search handoff came first and Enter searched records instead of opening the page.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` changes its palette's navigation group.
 
 #### 2026-12-17 — Location context and work waiting for review
 
@@ -2170,6 +2206,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws tenant actions; otherwise permanent.
 
 ### Reports
+
+#### 2026-12-17 — Insurance report on phones
+
+- **Issue/PR**: #3292, #3293
+- **Mock**: [InsuranceReportView](../../design-mocks/src/views/InsuranceReportView.tsx) pads the sheet and its header band by 40 px, puts the Generated date to the right of the title and keeps the value and summary cards in two and three columns at every width. Below `sm` its Print button shows a short visible "Print" label.
+- **Reality**: Below `sm` the sheet and band use 20 px of padding. The band and the grids switch on the width of the sheet, not the screen (Tailwind container queries), because the sidebar leaves a 768 px tablet a narrower sheet than a 700 px screen without it. The Generated date sits under the title in a band narrower than 32rem; the item's value cards and each item's financial details use two columns from 28rem; the location summary cards share a row from 39rem, with Total Items only as wide as its label, and stack below. A4 paper (about 638 px of sheet) keeps the date beside the title, both value cards and the summary row. Every amount stays on one line, and a card's amount size follows the card, up to the mock's `text-2xl`, so 9,999,999.99 with a currency code fits; on A4 the summary totals print at about 16 to 19 px. Below `sm` the Print button shows only its icon, with the full localized "Print / Save PDF" name kept as screen reader text.
+- **Why**: At 390 px the header clipped the date and the two cards left almost no room for an amount. Three equal summary cards on A4 leave 160 px for a total that needs 180 px at `text-xl`, and a total broken across two lines reads as a smaller number. The icon-only button had no accessible name.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock covers phone widths.
 
 #### 2026-12-17 — Insurance report thumbnails
 

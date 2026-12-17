@@ -404,7 +404,9 @@ export function InsuranceReportPage() {
                 data-testid="insurance-report-print"
               >
                 <Printer className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{t("reports:insurance.print")}</span>
+                {/* Below sm only the icon shows; the label stays as the name
+                    (#3292). */}
+                <span className="sr-only sm:not-sr-only">{t("reports:insurance.print")}</span>
               </Button>
             </div>
           </div>
@@ -415,7 +417,9 @@ export function InsuranceReportPage() {
             className="print-sheet overflow-hidden rounded-2xl border border-border bg-card shadow-sm print:rounded-none print:border-0 print:shadow-none"
             data-testid="insurance-report-sheet"
           >
-            <div className="px-10 py-8">
+            {/* Half the padding below sm, so a phone keeps room for the
+                header and the amounts (#3293). Paper is wider than sm. */}
+            <div className="px-5 py-6 sm:px-10 sm:py-8">
               {isError ? (
                 <Alert variant="destructive" data-testid="insurance-report-error">
                   <AlertTitle>{t("commodities:detail.errorTitle")}</AlertTitle>
@@ -438,7 +442,7 @@ export function InsuranceReportPage() {
                 </Alert>
               ) : isLoading || (mode === "item" && commodity && !photosReady) ? (
                 <div data-testid="insurance-report-loading">
-                  <Skeleton className="h-8 w-64" />
+                  <Skeleton className="h-8 w-64 max-w-full" />
                   <Skeleton className="mt-3 h-4 w-40" />
                   <div className="mt-6 grid grid-cols-2 gap-4">
                     {Array.from({ length: 2 }).map((_, i) => (
@@ -484,14 +488,16 @@ export function InsuranceReportPage() {
               {/* Footer */}
               <Separator className="mb-6 mt-10" />
               <div
-                className="flex items-center justify-between pb-2 text-xs text-muted-foreground"
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 text-xs text-muted-foreground sm:flex-nowrap"
                 data-testid="insurance-report-footer"
               >
-                <div className="flex items-center gap-2">
-                  <Building2 className="size-3.5" aria-hidden="true" />
+                <div className="flex min-w-0 items-center gap-2">
+                  <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{t("reports:insurance.footer", { group: groupName })}</span>
                 </div>
-                <span>{t("reports:insurance.footerGenerated", { date: generatedDate })}</span>
+                <span className="shrink-0">
+                  {t("reports:insurance.footerGenerated", { date: generatedDate })}
+                </span>
               </div>
             </div>
           </article>

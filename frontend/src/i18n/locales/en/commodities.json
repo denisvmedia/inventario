@@ -340,7 +340,7 @@
     "currentPriceForeign": "Current Value ({{groupCurrency}})",
     "currentPriceHelp": "Current resale / insurance value in group currency.",
     "draft": "Save as draft",
-    "draftHelp": "Required fields are relaxed — finish later",
+    "draftHelp": "Put it aside unfinished and finish it later",
     "extraSerialNumbers": "Extra serial numbers",
     "extraSerialNumbersHelp": "Multiple-component products can carry several.",
     "foreignCurrencyBanner": "The group uses {{groupCurrency}}. Enter at least one of the fields below so the item value can be used in reports.",
@@ -368,6 +368,7 @@
     "sellerGone": "This seller was deleted. Pick another one or clear the seller.",
     "sellerPlaceholder": "Pick a seller",
     "sellerScanned": "The scan read the seller “{{name}}”.",
+    "sellerScannedSave": "Create this seller or pick one first, or press {{action}} again to save without a seller.",
     "sellerUseExisting": "Use {{name}}",
     "serialNumber": "Serial number",
     "serialNumberHelp": "Found on device label or packaging",
@@ -536,8 +537,9 @@
         "sellerComment": "Seller: {{name}}",
         "title": "Fill with AI",
         "unavailable": {
-          "detail": "No AI provider is set up for your organization, so items are filled in by hand. An administrator can set one up in the back office.",
+          "detail": "No AI provider is set up for your organization, so items are filled in by hand.",
           "fillManually": "Fill manually",
+          "manual": "AI scanning isn't available here, so fill in the details by hand.",
           "title": "AI scanning is not available"
         }
       },

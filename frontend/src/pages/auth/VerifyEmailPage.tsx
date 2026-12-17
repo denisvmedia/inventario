@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, Clock, XCircle } from "lucide-react"
 import { AuthLayout } from "@/components/auth/AuthLayout"
 import { Button } from "@/components/ui/button"
 import { useVerifyEmail } from "@/features/auth/hooks"
+import type { VerifyEmailResponse } from "@/features/auth/api"
 import { HttpError, NetworkError } from "@/lib/http"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { cn } from "@/lib/utils"
@@ -39,7 +40,7 @@ export function VerifyEmailPage() {
   const token = params.get("token") ?? ""
   const verifyMutation = useVerifyEmail()
   const [state, setState] = useState<VerifyState>(token ? "verifying" : "missing")
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<VerifyEmailResponse | null>(null)
 
   useEffect(() => {
     // Sync external `?token=` query → local verify state, then fire the
@@ -48,7 +49,7 @@ export function VerifyEmailPage() {
     /* eslint-disable react-hooks/set-state-in-effect */
     if (!token) {
       setState("missing")
-      setSuccessMessage(null)
+      setOutcome(null)
       return
     }
     // Token swap (rare, but possible if the user hand-edits the URL or the
@@ -56,14 +57,14 @@ export function VerifyEmailPage() {
     // before firing the new request so the user doesn't see stale "success"
     // copy while the new token is verifying.
     setState("verifying")
-    setSuccessMessage(null)
+    setOutcome(null)
     /* eslint-enable react-hooks/set-state-in-effect */
     let cancelled = false
     verifyMutation
       .mutateAsync(token)
-      .then((message) => {
+      .then((response) => {
         if (cancelled) return
-        setSuccessMessage(message || t("auth:verify.successFallback"))
+        setOutcome(response)
         setState("success")
       })
       .catch((err) => {
@@ -78,7 +79,7 @@ export function VerifyEmailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  const config = pickConfig(state, t, successMessage)
+  const config = pickConfig(state, t, outcome)
 
   return (
     <AuthLayout>
@@ -142,7 +143,7 @@ interface ScreenConfig {
 function pickConfig(
   state: VerifyState,
   t: (key: string) => string,
-  successMessage: string | null
+  outcome: VerifyEmailResponse | null
 ): ScreenConfig {
   switch (state) {
     case "verifying":
@@ -159,9 +160,10 @@ function pickConfig(
         icon: CheckCircle2,
         iconBg: "bg-emerald-500/10",
         iconColor: "text-emerald-500",
-        title: t("auth:verify.successTitle"),
-        body: successMessage ?? t("auth:verify.successFallback"),
-        action: { to: "/login", label: t("auth:verify.continue") },
+        ...successCopy(outcome, t),
+        // The account is active but not signed in, so the next stop is the
+        // sign-in form and the label says so.
+        action: { to: "/login", label: t("auth:verify.signIn") },
       }
     case "expired":
       return {
@@ -198,6 +200,28 @@ function pickConfig(
         title: t("auth:verify.missingTitle"),
         body: t("auth:verify.missingBody"),
         action: null,
+      }
+  }
+}
+
+// The title and body for the outcome the server names. A missing or unknown
+// status (an older server) keeps the server's message.
+function successCopy(
+  outcome: VerifyEmailResponse | null,
+  t: (key: string) => string
+): { title: string; body: string } {
+  switch (outcome?.status) {
+    case "verified":
+      return { title: t("auth:verify.successTitle"), body: t("auth:verify.verifiedBody") }
+    case "already_verified":
+      return {
+        title: t("auth:verify.alreadyVerifiedTitle"),
+        body: t("auth:verify.alreadyVerifiedBody"),
+      }
+    default:
+      return {
+        title: t("auth:verify.successTitle"),
+        body: outcome?.message || t("auth:verify.successFallback"),
       }
   }
 }

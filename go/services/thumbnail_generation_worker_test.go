@@ -3,7 +3,6 @@ package services_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/go-extras/go-kit/must"
@@ -76,7 +75,6 @@ func TestThumbnailGenerationWorker_ProcessesJobsCorrectly(t *testing.T) {
 	config := services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 5,
 		RateLimitPerMinute:   50,
-		SlotDuration:         5 * time.Minute,
 	}
 	thumbnailService := services.NewThumbnailGenerationService(factorySet, "memory://", config)
 
@@ -168,7 +166,6 @@ func TestThumbnailGenerationService_HandlesExistingJobs(t *testing.T) {
 	config := services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 5,
 		RateLimitPerMinute:   50,
-		SlotDuration:         5 * time.Minute,
 	}
 	thumbnailService := services.NewThumbnailGenerationService(factorySet, "memory://", config)
 
@@ -231,7 +228,6 @@ func TestThumbnailGenerationService_RequestsAgainAfterACompletedJob(t *testing.T
 	thumbnailService := services.NewThumbnailGenerationService(factorySet, "memory://", services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 5,
 		RateLimitPerMinute:   50,
-		SlotDuration:         5 * time.Minute,
 	})
 	reqCtx := appctx.WithUser(context.Background(), user)
 

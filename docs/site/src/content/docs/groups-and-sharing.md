@@ -163,7 +163,7 @@ Members with the **User** or **Viewer** role don't see the card.
 
 You invite people from the **Members** page. You need to be an **Owner** or **Administrator** of the group to send invites.
 
-1. Open **Members** in the sidebar.
+1. Open **Members** in the **Group** section of the sidebar.
 2. Click **Invite**.
 3. In the **Invite to …** dialog, enter the person's **Email address**.
 4. Choose a **Role** — **Viewer**, **User**, or **Administrator** (you can't invite someone straight in as Owner; see [Members and roles](#members-and-roles)).
@@ -198,7 +198,7 @@ If you're a User or Viewer, you can see the member list but you won't see the in
 
 You need to be an **Owner** or **Administrator**.
 
-1. Open **Members** in the sidebar.
+1. Open **Members** in the **Group** section of the sidebar.
 2. Find the member and open their actions menu (the **⋯** button on their row).
 3. Under **Change role**, pick the new role.
 
@@ -237,7 +237,7 @@ You can't leave a group if you're its **last owner** — that would strand the g
 
 Owners and administrators can remove other people from a group.
 
-1. Open **Members** in the sidebar.
+1. Open **Members** in the **Group** section of the sidebar.
 2. Open the **⋯** menu on the member's row and choose **Remove**.
 3. Confirm in the dialog.
 

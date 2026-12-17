@@ -37,9 +37,16 @@ In the toolbar you'll find:
 - A **mode toggle** with two buttons: **Item** and **Location**.
 - A **selector** for picking which item or location to report on.
 - A **photo size** toggle: **Thumbnails** or **Full size**.
-- A **Print / Save PDF** button.
+- A **Print / Save PDF** button. On a phone it shows only the printer
+  icon, and the photo size buttons show only their icons.
 
 Every report sheet ends with a footer showing your group name and the date the report was generated.
+
+On a phone, or on a tablet with the sidebar open, the generation date
+moves under the report title and the amount cards stack, so long names
+and large amounts stay readable. The printed page keeps the date beside
+the title and the cards side by side. Amounts never break across lines;
+a large total in a narrow card is shown in a smaller size.
 
 ## Single-item report
 

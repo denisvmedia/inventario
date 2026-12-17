@@ -82,6 +82,22 @@ func newVerifyRequest(token string) *http.Request {
 	return httptest.NewRequest(http.MethodGet, target, nil)
 }
 
+// registerStatus decodes the status of a successful POST /register.
+func registerStatus(c *qt.C, w *httptest.ResponseRecorder) apiserver.RegistrationStatus {
+	var body apiserver.RegisterResponse
+	c.Assert(json.Unmarshal(w.Body.Bytes(), &body), qt.IsNil)
+	c.Assert(body.Message, qt.Not(qt.Equals), "")
+	return body.Status
+}
+
+// verifyStatus decodes the status of a successful GET /verify-email.
+func verifyStatus(c *qt.C, w *httptest.ResponseRecorder) apiserver.EmailVerificationStatus {
+	var body apiserver.VerifyEmailResponse
+	c.Assert(json.Unmarshal(w.Body.Bytes(), &body), qt.IsNil)
+	c.Assert(body.Message, qt.Not(qt.Equals), "")
+	return body.Status
+}
+
 // ---- handleRegister --------------------------------------------------------
 
 func TestHandleRegister_InvalidJSONBodyReturns400(t *testing.T) {
@@ -177,6 +193,7 @@ func TestHandleRegister_DuplicateEmailReturns200WithoutSideEffects(t *testing.T)
 	// "check your email to verify" message — same wording an attacker would
 	// see for a fresh registration.
 	c.Assert(w.Body.String(), qt.Contains, "check your email")
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusVerificationRequired)
 
 	// Only the pre-existing user remains; no new row was inserted.
 	c.Assert(userReg.users, qt.HasLen, 1)
@@ -209,11 +226,90 @@ func TestHandleRegister_CreateRaceErrEmailAlreadyExistsReturns200(t *testing.T) 
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "check your email")
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusVerificationRequired)
 	c.Assert(base.users, qt.HasLen, 0,
 		qt.Commentf("Create returned ErrEmailAlreadyExists, so no user must be persisted"))
 
 	// No verification email when the create-side race is detected.
 	assertNoVerificationEmail(t, emailSvc)
+}
+
+// TestHandleRegister_BodyDoesNotRevealExistingAccount pins the promise of
+// RegisterResponse: within one mode, a new email, an email that already has
+// an account, and an email that loses the create race all get a
+// byte-identical body. It also pins that a valid invite decides the status
+// before the registration mode does.
+func TestHandleRegister_BodyDoesNotRevealExistingAccount(t *testing.T) {
+	const email = "someone@example.com"
+	modes := []struct {
+		name   string
+		mode   models.RegistrationMode
+		invite bool
+		want   apiserver.RegistrationStatus
+	}{
+		{name: "open", mode: models.RegistrationModeOpen, want: apiserver.RegistrationStatusVerificationRequired},
+		{name: "approval", mode: models.RegistrationModeApproval, want: apiserver.RegistrationStatusApprovalRequired},
+		{name: "closed with invite", mode: models.RegistrationModeClosed, invite: true, want: apiserver.RegistrationStatusActive},
+		{name: "approval with invite", mode: models.RegistrationModeApproval, invite: true, want: apiserver.RegistrationStatusActive},
+		{name: "open with invite", mode: models.RegistrationModeOpen, invite: true, want: apiserver.RegistrationStatusActive},
+	}
+	variants := []struct {
+		name    string
+		userReg func() registry.UserRegistry
+	}{
+		{name: "fresh", userReg: func() registry.UserRegistry {
+			return &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{}}}
+		}},
+		{name: "duplicate", userReg: func() registry.UserRegistry {
+			existing := &models.User{
+				TenantAwareEntityID: models.TenantAwareEntityID{
+					EntityID: models.EntityID{ID: "existing-user"},
+					TenantID: testTenantID,
+				},
+				Email: email,
+				Name:  "Existing",
+			}
+			return &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{existing.ID: existing}}}
+		}},
+		{name: "create race", userReg: func() registry.UserRegistry {
+			return &duplicateEmailUserRegistry{registrationUserRegistry: &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{}}}}
+		}},
+	}
+
+	for _, m := range modes {
+		t.Run(m.name, func(t *testing.T) {
+			c := qt.New(t)
+			bodies := make(map[string]string, len(variants))
+			for _, v := range variants {
+				f := newInviteFixture(c)
+				r := newRegistrationRouterWithInvites(apiserver.RegistrationParams{
+					UserRegistry:         v.userReg(),
+					VerificationRegistry: memory.NewEmailVerificationRegistry(),
+					EmailService:         &blockingEmailService{},
+					GroupService:         f.groupService,
+					RateLimiter:          services.NewInMemoryAuthRateLimiter(),
+				}, m.mode)
+				payload := map[string]string{
+					"email":    email,
+					"name":     "Someone",
+					"password": "Password123",
+				}
+				if m.invite {
+					payload["invite_token"] = f.mintInvite(c)
+				}
+
+				w := postRegister(c, r, payload)
+
+				c.Assert(w.Code, qt.Equals, http.StatusOK, qt.Commentf("%s: %s", v.name, w.Body.String()))
+				c.Assert(registerStatus(c, w), qt.Equals, m.want, qt.Commentf(v.name))
+				bodies[v.name] = w.Body.String()
+			}
+			for _, v := range variants[1:] {
+				c.Assert(bodies[v.name], qt.Equals, bodies[variants[0].name],
+					qt.Commentf("the %s body differs from the %s body", v.name, variants[0].name))
+			}
+		})
+	}
 }
 
 func TestHandleRegister_ApprovalModeCreatesPendingUserNoEmail(t *testing.T) {
@@ -238,6 +334,7 @@ func TestHandleRegister_ApprovalModeCreatesPendingUserNoEmail(t *testing.T) {
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "pending administrator approval")
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusApprovalRequired)
 	c.Assert(userReg.users, qt.HasLen, 1)
 	for _, u := range userReg.users {
 		c.Assert(u.IsActive, qt.IsFalse,
@@ -316,6 +413,7 @@ func TestHandleVerifyEmail_AlreadyVerifiedTokenReturns200(t *testing.T) {
 	r.ServeHTTP(w, newVerifyRequest(ev.Token))
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "already verified")
+	c.Assert(verifyStatus(c, w), qt.Equals, apiserver.EmailVerificationStatusAlreadyVerified)
 }
 
 func TestHandleVerifyEmail_ExpiredTokenReturns400(t *testing.T) {
@@ -391,6 +489,7 @@ func TestHandleVerifyEmail_HappyPathActivatesUserAndSendsWelcome(t *testing.T) {
 	r.ServeHTTP(w, newVerifyRequest(ev.Token))
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "Email verified")
+	c.Assert(verifyStatus(c, w), qt.Equals, apiserver.EmailVerificationStatusVerified)
 
 	got, err := userReg.Get(context.Background(), user.ID)
 	c.Assert(err, qt.IsNil)
@@ -513,6 +612,7 @@ func TestHandleVerifyEmail_ConcurrentLoserIsIdempotentAndSkipsWelcome(t *testing
 	r.ServeHTTP(w, newVerifyRequest(ev.Token))
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "already verified")
+	c.Assert(verifyStatus(c, w), qt.Equals, apiserver.EmailVerificationStatusAlreadyVerified)
 
 	select {
 	case <-emailSvc.welcome:
@@ -561,6 +661,7 @@ func TestHandleVerifyEmail_SecondVerifyIsIdempotent(t *testing.T) {
 	r.ServeHTTP(w1, newVerifyRequest(ev.Token))
 	c.Assert(w1.Code, qt.Equals, http.StatusOK)
 	c.Assert(w1.Body.String(), qt.Contains, "Email verified")
+	c.Assert(verifyStatus(c, w1), qt.Equals, apiserver.EmailVerificationStatusVerified)
 	select {
 	case <-emailSvc.welcome:
 	case <-time.After(500 * time.Millisecond):
@@ -572,6 +673,7 @@ func TestHandleVerifyEmail_SecondVerifyIsIdempotent(t *testing.T) {
 	r.ServeHTTP(w2, newVerifyRequest(ev.Token))
 	c.Assert(w2.Code, qt.Equals, http.StatusOK)
 	c.Assert(w2.Body.String(), qt.Contains, "already verified")
+	c.Assert(verifyStatus(c, w2), qt.Equals, apiserver.EmailVerificationStatusAlreadyVerified)
 	select {
 	case <-emailSvc.welcome:
 		t.Fatal("a repeat verification must not dispatch a second welcome email")

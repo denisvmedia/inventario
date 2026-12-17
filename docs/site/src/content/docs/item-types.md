@@ -25,7 +25,7 @@ ordinary types you can rename, give another icon, or delete.
 
 ## Open the Item types page
 
-Click **Item types** in the **Group** section of the sidebar, or search for
+Click **Item types** in the **Catalog** section of the sidebar, or search for
 "Item types" in the search window at the top of every page.
 
 The built-in types come first, then your own types by name. Each row shows the

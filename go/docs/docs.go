@@ -13705,12 +13705,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK - registration accepted",
+                        "description": "OK - registration accepted; status names what the account waits for",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/apiserver.RegisterResponse"
                         }
                     },
                     "400": {
@@ -14298,12 +14295,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "OK - status says whether this request or an earlier one verified the email",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/apiserver.VerifyEmailResponse"
                         }
                     },
                     "400": {
@@ -15079,6 +15073,17 @@ const docTemplate = `{
                 }
             }
         },
+        "apiserver.EmailVerificationStatus": {
+            "type": "string",
+            "enum": [
+                "verified",
+                "already_verified"
+            ],
+            "x-enum-varnames": [
+                "EmailVerificationStatusVerified",
+                "EmailVerificationStatusAlreadyVerified"
+            ]
+        },
         "apiserver.FailedJobListEnvelope": {
             "type": "object",
             "properties": {
@@ -15667,6 +15672,39 @@ const docTemplate = `{
                 }
             }
         },
+        "apiserver.RegisterResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "enum": [
+                        "verification_required",
+                        "approval_required",
+                        "active"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apiserver.RegistrationStatus"
+                        }
+                    ]
+                }
+            }
+        },
+        "apiserver.RegistrationStatus": {
+            "type": "string",
+            "enum": [
+                "verification_required",
+                "approval_required",
+                "active"
+            ],
+            "x-enum-varnames": [
+                "RegistrationStatusVerificationRequired",
+                "RegistrationStatusApprovalRequired",
+                "RegistrationStatusActive"
+            ]
+        },
         "apiserver.ResendVerificationRequest": {
             "type": "object",
             "properties": {
@@ -15822,6 +15860,25 @@ const docTemplate = `{
                 "version": {
                     "description": "Version information",
                     "type": "string"
+                }
+            }
+        },
+        "apiserver.VerifyEmailResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "enum": [
+                        "verified",
+                        "already_verified"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apiserver.EmailVerificationStatus"
+                        }
+                    ]
                 }
             }
         },

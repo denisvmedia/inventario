@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
-import { Link, Route, useLocation } from "react-router-dom"
+import { Link, Route, useLocation, useNavigate } from "react-router-dom"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
@@ -2321,5 +2321,70 @@ describe("<CommodityDetailPage /> by role (#2886)", () => {
     expect(screen.getByTestId("commodity-detail-delete")).toBeInTheDocument()
     expect(screen.getByTestId("commodity-detail-change-status")).toBeInTheDocument()
     expect(screen.getByTestId("commodity-quick-edit-notes")).toBeInTheDocument()
+  })
+})
+
+describe("<CommodityDetailPage /> focus on a new item's name (#3302)", () => {
+  // Stands in for the sidebar's Add item over the first item's page: the
+  // route keeps the page when the second item replaces the first.
+  function AddSecondItem() {
+    const navigate = useNavigate()
+    return (
+      <button
+        type="button"
+        onClick={() =>
+          navigate(`/g/${SLUG}/commodities/c2`, { replace: true, state: { focusName: true } })
+        }
+      >
+        Add the second item
+      </button>
+    )
+  }
+
+  function renderAdded(id: string) {
+    setAccessToken("good-token")
+    return renderWithProviders({
+      withAuth: true,
+      initialEntries: [{ pathname: `/g/${SLUG}/commodities/${id}`, state: { focusName: true } }],
+      routes: (
+        <Route
+          path="/g/:groupSlug/commodities/:id"
+          element={
+            <GroupProvider>
+              <ConfirmProvider>
+                <WhenRoleKnown>
+                  <CommodityDetailPage />
+                </WhenRoleKnown>
+                <AddSecondItem />
+              </ConfirmProvider>
+            </GroupProvider>
+          }
+        />
+      ),
+    })
+  }
+
+  async function expectNameFocused(name: string) {
+    await waitFor(() => {
+      const heading = screen.getByTestId("commodity-detail-name")
+      expect(heading).toHaveTextContent(name)
+      expect(heading).toHaveFocus()
+    })
+  }
+
+  it("focuses the name of each item added one after another", async () => {
+    serveItems([itemRow("c1", "Kitchen scale"), itemRow("c2", "Bread knife")])
+    renderAdded("c1")
+    await expectNameFocused("Kitchen scale")
+    await userEvent.setup().click(screen.getByRole("button", { name: "Add the second item" }))
+    await expectNameFocused("Bread knife")
+  })
+
+  it("leaves the focus alone on an item opened without the request", async () => {
+    serveItems([itemRow("c1", "Kitchen scale")])
+    setAccessToken("good-token")
+    renderItemRoutes(`/g/${SLUG}/commodities/c1`)
+    expect(await screen.findByTestId("commodity-detail-name")).toHaveTextContent("Kitchen scale")
+    expect(screen.getByTestId("commodity-detail-name")).not.toHaveFocus()
   })
 })

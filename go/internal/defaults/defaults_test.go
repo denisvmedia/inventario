@@ -44,7 +44,6 @@ func TestDefaults(t *testing.T) {
 	// Test thumbnail generation defaults
 	c.Assert(cfg.ThumbnailGeneration.MaxConcurrentPerUser, qt.Equals, 5)
 	c.Assert(cfg.ThumbnailGeneration.RateLimitPerMinute, qt.Equals, 50)
-	c.Assert(cfg.ThumbnailGeneration.SlotDuration, qt.Equals, "30m")
 	c.Assert(cfg.ThumbnailGeneration.BatchSize, qt.Equals, 10)
 	c.Assert(cfg.ThumbnailGeneration.PollInterval, qt.Equals, "5s")
 	c.Assert(cfg.ThumbnailGeneration.CleanupInterval, qt.Equals, "5m")

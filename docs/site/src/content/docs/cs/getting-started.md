@@ -27,13 +27,15 @@ Pokud jste před přihlášením zvolili **Přidejte svou první položku**, for
 2. Otevře se dialog **Přidat položku**. Začít můžete dvěma způsoby:
    - **Vyplnit pomocí AI** — přetáhněte fotku nebo PDF s účtenkou či fakturou a nechte AI formulář předvyplnit (viz [Vyplnění pomocí AI](#vyplnění-pomocí-ai) níže).
    - **Vyplnit ručně** — údaje zadáte sami.
-3. Projděte jednotlivé kroky — **Základ → Nákup → Záruka → Doplňky → Soubory**:
-   - **Základ** — název, množství a hlavní údaje.
+3. Vyplňte krok **Základní údaje**: název, typ, množství a hlavní údaje. Jednoduché
+   položce to stačí, uložte ji tlačítkem **Přidat položku**.
+4. Chcete-li zadat víc, klikněte místo toho na **Pokračovat** a projděte další
+   kroky. Tlačítko **Přidat položku** je na každém kroku.
    - **Nákup** — datum nákupu, cena a měna.
    - **Záruka** — datum konce záruky a poznámky.
    - **Doplňky** — nepovinná pole včetně štítků.
    - **Soubory** — volitelně připojte fotky, účtenky nebo návody (můžete je doplnit i později).
-4. Kliknutím na tlačítko pro vytvoření položku uložíte. Nová položka se otevře, abyste ji mohli zkontrolovat.
+5. Nová položka se otevře, abyste ji mohli zkontrolovat.
 
 ![Dialog Přidat položku s možnostmi Vyplnit pomocí AI a Vyplnit ručně](../../../assets/screenshots/add-item-dialog.png)
 

@@ -308,7 +308,6 @@ func TestThumbnailGenerationService_Postgres_RunningJobReadsProcessing(t *testin
 	svc := services.NewThumbnailGenerationService(&paused, "memory://", services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 5,
 		RateLimitPerMinute:   50,
-		SlotDuration:         5 * time.Minute,
 	})
 	c.Cleanup(svc.Stop)
 

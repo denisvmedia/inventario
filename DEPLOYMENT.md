@@ -215,10 +215,16 @@ export INVENTARIO_RUN_SMTP_USE_TLS="true"
 export INVENTARIO_RUN_MAX_CONCURRENT_EXPORTS="3"
 export INVENTARIO_RUN_MAX_CONCURRENT_IMPORTS="1"
 
-# Thumbnail generation configuration (optional)
+# Thumbnail generation configuration (optional). Each user runs up to
+# INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER thumbnail jobs at once.
+# Each job decodes and resizes one image, so lower it on a host with little
+# CPU; across all users, a worker takes up to --thumbnail-batch-size jobs
+# (10 by default) per batch. A job holds its concurrency slot until its run
+# ends; the thumbnail cleanup removes the slot of a run that died once the
+# slot is twice --detached-thumbnail-job-timeout old, and at least 70 seconds
+# older than that timeout (4 minutes by default).
 export INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER="5"
 export INVENTARIO_RUN_THUMBNAIL_RATE_LIMIT_PER_MINUTE="50"
-export INVENTARIO_RUN_THUMBNAIL_SLOT_DURATION="30m"
 
 # Timezone (optional)
 export TZ="UTC"
@@ -251,7 +257,6 @@ run:
   max-concurrent-imports: 1
   thumbnail-max-concurrent-per-user: 5
   thumbnail-rate-limit-per-minute: 50
-  thumbnail-slot-duration: "30m"
 ```
 
 ### Security Considerations

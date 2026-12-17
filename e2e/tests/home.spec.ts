@@ -68,7 +68,7 @@ test.describe('Home Page', () => {
   });
 
   test('shows inventory statistics beside the insurance report', async ({ page }) => {
-    await page.getByTestId('sidebar-reports-group').getByRole('link').click();
+    await page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' }).click();
     await expect(page.locator('h1')).toHaveText('Reports & Analytics');
     await expect(page.getByTestId('reports-card-insurance')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-commodities-count"]')).toBeVisible();
@@ -84,7 +84,7 @@ test.describe('Home Page', () => {
     // the right tab pre-selected, value → /commodities). The list
     // pages own their own e2e specs; this test only pins the routing
     // contract.
-    await page.getByTestId('sidebar-reports-group').getByRole('link').click();
+    await page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' }).click();
     await expect(page).toHaveURL(/\/reports$/);
     const startUrl = page.url();
     const groupPath = new URL(startUrl).pathname.replace(/\/reports$/, "");

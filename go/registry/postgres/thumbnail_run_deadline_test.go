@@ -49,7 +49,6 @@ func newPGThumbnailService(c *qt.C, fx fileLinkPGFixture, files registry.FileReg
 	svc := services.NewThumbnailGenerationService(&fs, "memory://", services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 5,
 		RateLimitPerMinute:   50,
-		SlotDuration:         5 * time.Minute,
 	})
 	c.Cleanup(svc.Stop)
 	return svc
@@ -168,7 +167,7 @@ func TestThumbnailGenerationService_Postgres_ResetFreesTheDeadRunsSlot(t *testin
 	svc := newPGThumbnailService(c, fx, fx.factorySet.FileRegistryFactory.CreateServiceRegistry())
 
 	// A run that took the slot and claimed the job an hour ago, then died.
-	_, err := fx.factorySet.UserConcurrencySlotRegistryFactory.CreateServiceRegistry().AcquireSlot(ctx, job.UserID, job.ID, 5, time.Hour)
+	_, err := fx.factorySet.UserConcurrencySlotRegistryFactory.CreateServiceRegistry().AcquireSlot(ctx, job.UserID, job.ID, 5)
 	c.Assert(err, qt.IsNil)
 	claimed, err := jobs.ClaimPending(ctx, job.ID, time.Now().Add(-time.Hour))
 	c.Assert(err, qt.IsNil)

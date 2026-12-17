@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAcceptInvite } from "@/features/invite/hooks"
 import { useLogin, useRegister } from "@/features/auth/hooks"
+import type { RegisterResponse } from "@/features/auth/api"
 import { consumePendingInvite, peekPendingInvite } from "@/features/auth/inviteHandoff"
 import { peekPendingFirstItem } from "@/features/auth/firstItemHandoff"
 import { PendingFirstItemDrawer } from "@/components/auth/PendingFirstItemDrawer"
@@ -44,7 +45,7 @@ export function RegisterPage() {
   // finish signing up (the replay runs at /welcome once they're logged in).
   const [pendingFirstItem] = useState(() => peekPendingFirstItem())
   const [serverError, setServerError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<RegisterResponse | null>(null)
   const [autoAcceptError, setAutoAcceptError] = useState<string | null>(null)
 
   const form = useForm<RegisterInput>({
@@ -84,9 +85,9 @@ export function RegisterPage() {
   async function onSubmit(values: RegisterInput) {
     setServerError(null)
     setAutoAcceptError(null)
-    let message: string
+    let response: RegisterResponse
     try {
-      message = await registerMutation.mutateAsync({
+      response = await registerMutation.mutateAsync({
         email: values.email.trim(),
         password: values.password,
         name: values.name.trim(),
@@ -96,7 +97,7 @@ export function RegisterPage() {
       setServerError(parseServerError(err, t("auth:register.errorGeneric")))
       return
     }
-    setSuccessMessage(message || t("auth:register.successFallback"))
+    setOutcome(response)
     if (pendingInvite) {
       try {
         await loginMutation.mutateAsync({
@@ -112,7 +113,8 @@ export function RegisterPage() {
     }
   }
 
-  if (successMessage) {
+  if (outcome) {
+    const copy = successCopy(outcome, t)
     return (
       <AuthLayout>
         <RouteTitle title={t("stubs:register")} />
@@ -123,10 +125,10 @@ export function RegisterPage() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {t("auth:register.successTitle")}
-            </h1>
-            <p className="text-sm text-muted-foreground">{successMessage}</p>
+            <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
+            <p className="text-sm text-muted-foreground" data-testid="register-success-body">
+              {copy.body}
+            </p>
           </div>
           {pendingInvite && !autoAcceptError ? (
             <p className="text-sm text-muted-foreground">{t("auth:register.joiningGroup")}</p>
@@ -290,9 +292,12 @@ export function RegisterPage() {
               }
               data-testid="terms"
             />
+            {/* Block, not the Label's default flex row: as flex items each text
+                run and link keeps its longest word on one line, and together
+                they can outgrow a phone screen. As prose they wrap (#3290). */}
             <Label
               htmlFor="register-terms"
-              className="text-sm font-normal text-muted-foreground leading-relaxed"
+              className="block min-w-0 text-sm font-normal text-muted-foreground leading-relaxed [overflow-wrap:anywhere]"
             >
               <Trans
                 i18nKey="auth:register.termsAccept"
@@ -335,7 +340,9 @@ export function RegisterPage() {
 
           <Button
             type="submit"
-            className="w-full gap-2"
+            // Wraps rather than overflowing when large text makes the label
+            // wider than a phone screen (#3290); one line is still 36 px.
+            className="h-auto min-h-9 w-full gap-2 whitespace-normal"
             // Stay disabled until name + email + password are all non-empty
             // so the submit button only lights up when the form has minimal
             // payload. Terms acceptance is intentionally NOT in the disabled
@@ -369,4 +376,34 @@ export function RegisterPage() {
       </div>
     </AuthLayout>
   )
+}
+
+// The title and body of the success screen for the outcome the server names.
+// A missing or unknown status (an older server) keeps the server's message.
+function successCopy(
+  outcome: RegisterResponse,
+  t: (key: string) => string
+): { title: string; body: string } {
+  switch (outcome.status) {
+    case "verification_required":
+      return {
+        title: t("auth:register.successTitle"),
+        body: t("auth:register.verificationBody"),
+      }
+    case "approval_required":
+      return {
+        title: t("auth:register.approvalTitle"),
+        body: t("auth:register.approvalBody"),
+      }
+    case "active":
+      return {
+        title: t("auth:register.activeTitle"),
+        body: t("auth:register.activeBody"),
+      }
+    default:
+      return {
+        title: t("auth:register.successTitle"),
+        body: outcome.message || t("auth:register.successFallback"),
+      }
+  }
 }

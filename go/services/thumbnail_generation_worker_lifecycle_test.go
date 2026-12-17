@@ -43,7 +43,6 @@ func newTestThumbnailWorker(opts ...services.ThumbnailWorkerOption) *services.Th
 	config := services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 2,
 		RateLimitPerMinute:   50,
-		SlotDuration:         time.Minute,
 	}
 	return services.NewThumbnailGenerationWorker(memory.NewFactorySet(), "memory://", config, opts...)
 }
@@ -247,7 +246,6 @@ func TestThumbnailWorker_StopDoesNotWaitForABatchInFlight(t *testing.T) {
 	config := services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 2,
 		RateLimitPerMinute:   50,
-		SlotDuration:         time.Minute,
 	}
 	w := services.NewThumbnailGenerationWorker(factorySet, "memory://", config,
 		services.WithThumbnailPollInterval(2*time.Millisecond),
@@ -283,7 +281,7 @@ func TestThumbnailWorker_CleanupRequeuesAJobLeftInProcessing(t *testing.T) {
 	})
 	c.Assert(err, qt.IsNil)
 
-	config := services.ThumbnailGenerationConfig{MaxConcurrentPerUser: 2, RateLimitPerMinute: 50, SlotDuration: time.Minute}
+	config := services.ThumbnailGenerationConfig{MaxConcurrentPerUser: 2, RateLimitPerMinute: 50}
 	w := services.NewThumbnailGenerationWorker(factorySet, "memory://", config,
 		services.WithThumbnailPollInterval(time.Hour),
 		services.WithThumbnailCleanupInterval(10*time.Millisecond),

@@ -32,8 +32,11 @@ stays visible while a filter is active. The same controls work inside an area.
    - **Fill with AI** — drop in a photo or a receipt/invoice PDF and let AI
      pre-fill the form (see [The Add item dialog, step by step](#the-add-item-dialog-step-by-step)).
    - **Fill manually** — type the details yourself.
-4. Work through the steps and click **Add item** on the last step to save. Your
-   new item opens so you can review it.
+4. Fill in **Basics**. For a simple item the name, type and quantity are
+   enough: click **Add item** to save it right away. To record a purchase,
+   a warranty, extras or files first, click **Continue** instead; **Add item**
+   is on every step. Your new item opens so you can review it, with the
+   focus on its name.
 
 To add several items from a pile of receipts or photos at once, see
 [Add items from files](#add-items-from-files).
@@ -51,6 +54,18 @@ top: **Basics → Purchase → Warranty → Extras → Files**. Use **Continue**
 **Back** to move between them, or click a segment you've already visited to jump
 straight to it.
 
+**Add item** is on every step and saves what all the steps hold, including the
+files you added on **Files**. It checks every step first: a required field
+that is empty, or a value that needs fixing on a step you already filled in,
+such as a purchase date in the future or a custom field value, opens that
+step with the field marked instead of being skipped. Pressing Enter in a
+field moves on to the next step, it does not save.
+
+When you close the dialog with **Cancel**, Escape or the close button, the
+focus goes back to the **Add item** button you opened it with: the one in the
+sidebar, on the dashboard or on the page. When you opened the dialog from its
+web address, the focus goes to the **Add item** button on **All Items**.
+
 The same dialog edits an existing item when you click **All fields** on the
 item's edit form (see [Edit an item](#edit-an-item)). Its title then reads
 **Edit item**, every segment can be clicked from the start, and **Save changes**
@@ -65,8 +80,8 @@ AI scanning works when your group has an AI provider: the group's own, set up
 by a group administrator (see [Choose the group's AI scanning](../groups-and-sharing/#choose-the-groups-ai-scanning)),
 the organization's own, set up by an administrator in the back office, or the
 server's. When it has none, or AI scanning is turned off for the group,
-the dialog opens straight on the form with a note that AI scanning is not
-available, and you fill in the item yourself.
+the dialog opens straight on the form, with a short note below the **Basics**
+fields that AI scanning is not available, and you fill in the item yourself.
 
 If AI vision is available:
 

@@ -70,9 +70,6 @@ run:
   # Maximum number of thumbnail generation requests per minute per user
   thumbnail-rate-limit-per-minute: {{.ThumbnailGeneration.RateLimitPerMinute}}
 
-  # Duration for which a concurrency slot is held (e.g., "30m", "1h")
-  thumbnail-slot-duration: "{{.ThumbnailGeneration.SlotDuration}}"
-
   # Maximum thumbnail jobs processed per batch
   # Higher values increase throughput but hold worker slots longer
   thumbnail-batch-size: {{.ThumbnailGeneration.BatchSize}}

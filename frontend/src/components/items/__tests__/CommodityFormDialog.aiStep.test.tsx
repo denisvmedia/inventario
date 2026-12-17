@@ -632,10 +632,17 @@ describe("<CommodityFormDialog /> AI scan step", () => {
     setAccessToken("good-token")
     server.use(...intakeHandlers.limits(SLUG, { enabled: false }))
     renderInGroup()
-    expect(await screen.findByTestId("ai-scan-unavailable-notice")).toHaveTextContent(
-      "AI scanning is not available"
-    )
+    const notice = await screen.findByTestId("ai-scan-unavailable-notice")
+    expect(notice).toHaveTextContent("AI scanning isn't available here")
+    // A secondary line below the fields (#3297): the name comes first, and
+    // a household member is not sent to find an administrator.
+    expect(notice).not.toHaveTextContent(/administrator/i)
+    expect(
+      screen.getByLabelText(/^Name$/i).compareDocumentPosition(notice) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     expect(screen.getByTestId("commodity-form-next")).toBeInTheDocument()
+    expect(screen.getByTestId("commodity-form-submit")).toHaveTextContent("Add item")
     expect(screen.queryByTestId("commodity-form-ai-step")).not.toBeInTheDocument()
   })
 

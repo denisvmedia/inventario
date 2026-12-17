@@ -176,6 +176,7 @@ func TestHandleRegister_ClosedModeValidInviteCreatesActiveUser(t *testing.T) {
 	})
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusActive)
 	c.Assert(userReg.users, qt.HasLen, 1)
 
 	var created *models.User
@@ -365,6 +366,7 @@ func TestHandleRegister_OpenModeWithoutInviteStillWorks(t *testing.T) {
 		"password": "Password123",
 	})
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusVerificationRequired)
 	c.Assert(userReg.users, qt.HasLen, 1)
 
 	var created *models.User

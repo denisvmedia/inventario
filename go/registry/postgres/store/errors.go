@@ -19,4 +19,9 @@ var (
 	// contains a backslash or a NUL byte. Such a value never reaches
 	// PostgreSQL, and no transaction begins; see quoteSessionValue.
 	ErrInvalidSessionValue = errx.NewSentinel("session context value contains a backslash or a NUL byte")
+
+	// ErrIDRequired is returned by TxExecutor.Insert for an entity without an
+	// id. Insert writes the id it is given and assigns none, and the id is
+	// the primary key, so every such row would share the empty id.
+	ErrIDRequired = errx.NewSentinel("entity ID is required")
 )

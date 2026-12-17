@@ -17,6 +17,20 @@ The app includes a short product tour of the sidebar: **Add item**, Reports & An
 To see the tour again, open the user menu (click your name at the bottom of the sidebar) and choose **Restart product tour**, or open **Preferences → Help & support** and choose **Restart product tour**. The tour points at the sidebar, so it is not offered in a window too narrow to show the sidebar.
 :::
 
+## Create your account
+
+On the sign-in page, choose **Create one**. Enter your name, email and a
+password, accept the terms and click **Create account**. The next screen
+says what your account is waiting for, in the language you signed up in:
+
+- **Check your email**: open the link in the verification email. The
+  page confirms your address, and **Sign in** opens the sign-in form.
+- **Waiting for approval**: this server approves new accounts by hand.
+  You can sign in once an administrator activates your account.
+
+If you signed up from an invitation, there is no email step. Inventario
+signs you in and adds you to the group.
+
 ## Set up your first group
 
 If you signed up directly, click **Create group** on the welcome page.
@@ -41,13 +55,15 @@ An **item** is anything you want to keep track of — an appliance, a laptop, a 
 2. The **Add item** dialog opens. You can start two ways:
    - **Fill with AI** — drop in a photo or a receipt/invoice PDF and let AI pre-fill the form for you (see [Fill with AI](#fill-with-ai) below).
    - **Fill manually** — type the details yourself.
-3. Work through the steps — **Basics → Purchase → Warranty → Extras → Files**:
-   - **Basics** — name, quantity, and core details.
+3. Fill in **Basics**: name, type, quantity, and core details. For a simple
+   item that is enough; click **Add item** to save it.
+4. To record more, click **Continue** instead and go through the other steps.
+   **Add item** is on every step.
    - **Purchase** — purchase date, price, and currency.
    - **Warranty** — warranty expiry date and notes.
    - **Extras** — optional fields, including tags.
    - **Files** — optionally attach photos, receipts, or manuals (you can also add these later).
-4. Click the create button to save. Your new item opens so you can review it.
+5. Your new item opens so you can review it.
 
 ![The Add item dialog, showing the Fill with AI and Fill manually options](../../assets/screenshots/add-item-fill-with-ai.png)
 
@@ -83,15 +99,51 @@ If AI vision is enabled on your server, you can let it read a photo or document 
 If AI vision isn't enabled on your server, you'll see a message saying so — just use **Fill manually** to continue. Scanning is also rate-limited to keep usage fair, so you may occasionally be asked to wait a moment before trying again.
 :::
 
+## Find your way around
+
+The sidebar on the left lists the pages of the group you are in, in
+sections:
+
+- **Inventory**: **All Items**, **Locations**, **Files**, and **Reports &
+  Analytics**.
+- **Follow-up**: the work that waits for you. **Inbox**, **Upcoming**,
+  **Warranties**, **Maintenance**, **Lent out**, and **In service**, with
+  your [saved views](../items/#saved-views) below them. A section the group
+  [hides](../groups-and-sharing/#hide-sections-the-group-doesnt-use) is not
+  listed.
+- **Catalog**: **Tags**, **Sellers**, **Item types**, and **Custom fields**.
+- **Group**: **Members**, **Backup**, **Group settings**, and **Trash**.
+- **Personal**: your **Profile** and your **Preferences**.
+
+**Catalog** and **Group** start folded. Click the section name to open or
+close it; the app remembers your choice in this browser. A page you open
+from somewhere else, such as a link to **Trash**, opens its section and
+scrolls the sidebar to it.
+
+**Help** and the user menu with your name stay at the bottom of the
+sidebar. When the list is taller than the window, its edge fades and a
+**More** button scrolls it.
+
+The button at the left of the top bar folds the sidebar into a narrow row
+of icons and opens it again. The icons cover every page, the folded
+sections included; point at one to see its name. On a phone the same
+button opens the sidebar over the page, and choosing a page closes it.
+
 ## Find anything
 
 The **Search…** field at the top of every page searches the group you are in.
 On a phone it is a magnifier button. You can also press `Ctrl+K` (`⌘K` on a
 Mac) from anywhere. Both open the same search window; press `Esc` to close it.
 
-Type at least two characters. The results are grouped by kind: **Items**,
-**Locations**, **Areas**, **Files**, and **Tags**, a few of each. Click a
-result, or move to it with the arrow keys and press `Enter`, to open it.
+Type the name of a page, such as `lent` or `in service`, to go there: the
+page comes first, under **Pages**, with the sidebar section it belongs to,
+and `Enter` opens it. **Pages** lists the pages of the sidebar, apart from
+your saved views, plus **Search**.
+
+To find records, type at least two characters. The results are grouped by
+kind: **Items**, **Locations**, **Areas**, **Files**, and **Tags**, a few
+of each. Click a result, or move to it with the arrow keys and press
+`Enter`, to open it.
 
 - A location, an area or a tag has a **Show items** button next to it that
   opens the list of items in that location or area, or with that tag. A file
@@ -99,12 +151,12 @@ result, or move to it with the arrow keys and press `Enter`, to open it.
   its icon.
 - **All matching items** opens **All Items** with the same search, inactive
   items included.
-- The first row, **Search "…" across items, locations, files…**, opens the
-  search page, which lists more results of each kind, with the same **Show
-  items** buttons.
+- **Search "…" across items, locations, files…** opens the search page,
+  which lists more results of each kind, with the same **Show items**
+  buttons. It is the first row unless the query names a page.
 
 With nothing typed, the window lists the results you opened recently, from
-there or from the search page, followed by links to the main pages. The recent
+there or from the search page, followed by **Pages**. The recent
 list is kept in your browser, for you and separately for each group; someone
 else who signs in on this browser does not see it, and signing out removes it.
 

@@ -151,8 +151,9 @@ func (r *UserConcurrencySlotRegistry) Delete(ctx context.Context, id string) err
 	return nil
 }
 
-// AcquireSlot attempts to acquire a concurrency slot for a user
-func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, jobID string, maxSlots int, slotDuration time.Duration) (*models.UserConcurrencySlot, error) {
+// AcquireSlot gives the job a concurrency slot of its user; see the interface
+// doc.
+func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, jobID string, maxSlots int) (*models.UserConcurrencySlot, error) {
 	reg := r.newSQLRegistry()
 	var result *models.UserConcurrencySlot
 
@@ -190,7 +191,7 @@ func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, j
 
 		// Check limits
 		if activeCount >= maxSlots {
-			return registry.ErrResourceLimitExceeded
+			return errxtrace.Classify(registry.ErrResourceLimitExceeded)
 		}
 
 		// Get tenant ID from the job being processed
@@ -201,19 +202,23 @@ func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, j
 			return errxtrace.Wrap("failed to get tenant ID from job", err)
 		}
 
-		// Create the slot with proper tenant/user context
+		// TxRegistry.Insert writes the id and uuid it is given and makes up
+		// neither, so the slot gets its own here, as the repositories' Create
+		// gives every row. The id is the primary key: without one, every slot
+		// would share the empty id and one slot would exist per installation.
+		now := time.Now()
 		slot := models.UserConcurrencySlot{
 			TenantUserAwareEntityID: models.TenantUserAwareEntityID{
+				EntityID: models.EntityID{ID: generateID(), UUID: generateID()},
 				UserID:   userID,
 				TenantID: tenantID,
 			},
 			JobID:     jobID,
 			Status:    models.SlotStatusActive,
-			CreatedAt: time.Now(),
-			UpdatedAt: time.Now(),
+			CreatedAt: now,
+			UpdatedAt: now,
 		}
 
-		// Use the RLS repository to create the slot (it will set user/tenant context)
 		txReg := store.NewTxRegistry[models.UserConcurrencySlot](tx, r.tableNames.UserConcurrencySlots())
 		err = txReg.Insert(ctx, &slot)
 		if err != nil {
@@ -231,13 +236,13 @@ func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, j
 	return result, nil
 }
 
-// ReleaseSlot releases a concurrency slot
-func (r *UserConcurrencySlotRegistry) ReleaseSlot(ctx context.Context, userID, jobID string) error {
+// ReleaseSlot removes the slot with the given id; see the interface doc.
+func (r *UserConcurrencySlotRegistry) ReleaseSlot(ctx context.Context, slotID string) error {
 	reg := r.newSQLRegistry()
 
 	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`DELETE FROM %s WHERE user_id = $1 AND job_id = $2`, r.tableNames.UserConcurrencySlots())
-		result, err := tx.ExecContext(ctx, query, userID, jobID)
+		query := fmt.Sprintf(`DELETE FROM %s WHERE id = $1`, r.tableNames.UserConcurrencySlots())
+		result, err := tx.ExecContext(ctx, query, slotID)
 		if err != nil {
 			return errxtrace.Wrap("failed to release concurrency slot", err)
 		}
@@ -248,7 +253,7 @@ func (r *UserConcurrencySlotRegistry) ReleaseSlot(ctx context.Context, userID, j
 		}
 
 		if rowsAffected == 0 {
-			return registry.ErrNotFound
+			return errxtrace.Classify(registry.ErrNotFound)
 		}
 		return nil
 	})

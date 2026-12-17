@@ -1,33 +1,16 @@
+import { useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from "react"
 import {
-  BellRing,
-  TriangleAlert,
-  CalendarClock,
+  ChevronDown,
+  ChevronRight,
   ChevronsUpDown,
-  CircleHelp,
-  FileBarChart,
-  FolderOpen,
-  HandCoins,
-  HardDriveDownload,
-  Inbox,
-  ListPlus,
   LogOut,
-  MapPin,
-  Package,
   Plus,
-  Settings,
-  Shapes,
-  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Store,
-  Tag,
-  Trash2,
+  TriangleAlert,
   User,
-  Users,
-  Wrench,
-  type LucideIcon,
 } from "lucide-react"
-import { Link, useLocation, useMatch, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
 import { useGuardedAction } from "@/hooks/HistoryGuardContext"
@@ -46,6 +29,7 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,9 +43,7 @@ import { GroupSelector } from "@/components/GroupSelector"
 import { UserAvatar } from "@/components/UserAvatar"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { withGroupQuery } from "@/lib/group-aware-url"
-import { SETTINGS_HELP_URL } from "@/lib/settings-url"
-import { useNavLabel } from "@/lib/nav-labels"
+import { useNavLabel, useNavSectionLabel } from "@/lib/nav-labels"
 import { useAuth } from "@/features/auth/AuthContext"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
@@ -70,221 +52,38 @@ import { useNavigationTotals, type NavTotals } from "@/hooks/useNavigationTotals
 import { useWhatsNewUnread } from "@/features/whats-new/hooks"
 import { WhatsNewDot, WhatsNewUnreadLabel } from "@/features/whats-new/WhatsNewDot"
 import { SidebarSavedViews } from "@/features/saved-views/SidebarSavedViews"
-import type { LocationGroup } from "@/features/group/api"
-import { isSectionHidden, type GroupSection } from "@/features/group/sections"
+import {
+  activeDestinationId,
+  NAV_SECTIONS,
+  type NavDestinationId,
+  type NavSection,
+  type NavSectionId,
+  type ResolvedDestination,
+} from "@/features/navigation/destinations"
+import { useNavDestinations } from "@/features/navigation/hooks"
 
-interface NavEntry {
-  // Full translation key (namespace-qualified, e.g. "common:nav.items").
-  // Resolved via the useNavLabel hook so each cell-arm is a literal t() call
-  // the i18next-cli extractor can verify against the catalog. See
-  // src/lib/nav-labels.ts for the matching switch.
-  labelKey: string
-  // Path resolver — receives the active group (null when the user has none
-  // yet). Inventory/Manage entries return null without a group; Personal
-  // entries always resolve, but pin the active group via ?g=<slug> so the
-  // sidebar keeps its group-aware nav after the user clicks Profile.
-  to: (group: LocationGroup | null) => string | null
-  icon: LucideIcon
-  // Optional product-tour selector — when set, the rendered Link
-  // carries `data-tour="<tourKey>"` so the OnboardingTour overlay
-  // (#1543) can target it. Only the rows the tour walks through need
-  // one.
-  tourKey?: string
-  badge?: keyof NavTotals
-  // The group section the entry belongs to. The row leaves the sidebar
-  // while the active group hides that section (#1607).
-  section?: GroupSection
-}
-
-// Three sidebar groups mirror the legacy Vue + design-mock layout:
-//   Inventory — daily-use group-scoped pages
-//   Manage    — group-admin pages
-//   Personal  — user-scoped pages (no group needed)
+// The rows, their order and the rules that hide them come from
+// features/navigation/destinations.ts, which the command palette reads too
+// (#3294). Sections that need a group leave the sidebar for a user who has
+// none; Personal stays, and its links carry ?g=<slug> when there is a group.
 //
-// Inventory + Manage entries hide entirely when there's no active group:
-// rendering "/g/" links with no slug would 404. Personal entries always
-// render — they're reachable for zero-group users too — and just append
-// `?g=<slug>` when there IS a group, so navigating into them doesn't
-// drop the user out of their group context.
-const INVENTORY: NavEntry[] = [
-  {
-    labelKey: "common:nav.items",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/commodities` : null),
-    icon: Package,
-    tourKey: "nav-items",
-  },
-  {
-    labelKey: "common:nav.inbox",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/inbox` : null),
-    icon: Inbox,
-    badge: "inbox",
-  },
-  {
-    labelKey: "common:nav.locations",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/locations` : null),
-    icon: MapPin,
-    tourKey: "nav-locations",
-  },
-  {
-    labelKey: "common:nav.upcoming",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/upcoming` : null),
-    icon: BellRing,
-    section: "upcoming",
-  },
-  {
-    labelKey: "common:nav.warranties",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/warranties` : null),
-    icon: ShieldCheck,
-    badge: "warranties",
-    tourKey: "nav-warranties",
-    section: "warranties",
-  },
-  {
-    labelKey: "common:nav.maintenance",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/maintenance` : null),
-    icon: CalendarClock,
-    section: "maintenance",
-  },
-  {
-    labelKey: "common:nav.lent",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/lent` : null),
-    icon: HandCoins,
-    badge: "loans",
-    section: "loans",
-  },
-  {
-    labelKey: "common:nav.inService",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/in-service` : null),
-    icon: Wrench,
-    badge: "services",
-    section: "maintenance",
-  },
-]
-
-const MANAGE: NavEntry[] = [
-  {
-    labelKey: "common:nav.tags",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/tags` : null),
-    icon: Tag,
-  },
-  {
-    labelKey: "common:nav.sellers",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/sellers` : null),
-    icon: Store,
-  },
-  {
-    labelKey: "common:nav.itemTypes",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/item-types` : null),
-    icon: Shapes,
-  },
-  {
-    labelKey: "common:nav.customFields",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/custom-fields` : null),
-    icon: ListPlus,
-  },
-  {
-    labelKey: "common:nav.files",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/files` : null),
-    icon: FolderOpen,
-    tourKey: "nav-files",
-  },
-  {
-    labelKey: "common:nav.members",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/members` : null),
-    icon: Users,
-  },
-  {
-    labelKey: "common:nav.backup",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/exports` : null),
-    icon: HardDriveDownload,
-  },
-  {
-    // Settings is the real GroupSettingsPage at /groups/:id/settings —
-    // identity, currency, danger zone. Path uses :id (no ?g=) because
-    // GroupContext resolves the active group via the id alone.
-    labelKey: "common:nav.system",
-    to: (g) => (g?.id ? `/groups/${encodeURIComponent(g.id)}/settings` : null),
-    icon: Settings,
-  },
-  {
-    // Deleted items and files wait here until restored or purged.
-    labelKey: "common:nav.trash",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/trash` : null),
-    icon: Trash2,
-  },
-]
-
-// Reports section (#1370). Group-scoped, like Inventory/Manage — hides
-// entirely without an active group. A single entry today (the Reports
-// landing); the landing lists the individual report types.
-const REPORTS: NavEntry[] = [
-  {
-    labelKey: "common:nav.reports",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/reports` : null),
-    icon: FileBarChart,
-    tourKey: "nav-reports",
-  },
-]
-
-// Personal section: Profile + Preferences. Path is group-exempt (mounted
-// at /profile and /settings, not under /g/:slug/*) so a zero-group user
-// can reach them, but for users with ≥1 groups we append ?g=<slug> so
-// navigating in keeps the rest of the sidebar populated.
-const PERSONAL: NavEntry[] = [
-  { labelKey: "common:nav.profile", to: (g) => withGroupQuery("/profile", g?.slug), icon: User },
-  {
-    labelKey: "common:nav.preferences",
-    to: (g) => withGroupQuery("/settings", g?.slug),
-    icon: SlidersHorizontal,
-  },
-]
-
 // There is deliberately no admin entry here. #1785 moved /admin/* behind
 // the back-office auth plane, which is a separate identity with its own
 // login at /backoffice/login — a tenant session cannot reach it whatever
 // grants it holds. A link from this sidebar would bounce the user to a
 // login screen for a plane they may have no account on (#2475).
 interface NavRowProps {
-  entry: NavEntry
+  destination: ResolvedDestination
+  active: boolean
   totals?: NavTotals
-  group: LocationGroup | null
   onNavigate: () => void
 }
 
-// A "section root" is a top-level entry whose target has subroutes that
-// should keep the row highlighted (e.g. `/g/:slug/locations` should stay
-// active on `/g/:slug/locations/new`, `/g/:slug/locations/:id`, etc.).
-function isGroupSectionRoute(target: string): boolean {
-  const segments = target.split("/").filter(Boolean)
-  return segments[0] === "g" && segments.length >= 3
-}
-
-function NavRow({ entry, group, onNavigate, totals }: NavRowProps) {
-  const target = entry.to(group)
-  // useMatch matches against pathname only (it ignores query strings), so
-  // the ?g=<slug> suffix on Personal entries doesn't disturb the pattern.
-  // Strip it anyway for the section-root detection — `isGroupSectionRoute`
-  // expects a clean path.
-  const targetPath = target ? target.split("?")[0]! : null
-  // useMatch must be called unconditionally (hooks rules). For a section
-  // root we match the prefix (`/g/:slug/locations/*`) so subroutes count
-  // as the same section; for everything else we match the exact path.
-  const matchPattern = targetPath
-    ? isGroupSectionRoute(targetPath)
-      ? `${targetPath}/*`
-      : targetPath
-    : "__never_match__"
-  const match = useMatch(matchPattern)
-  const area = useMatch("/g/:groupSlug/areas/*")
-  const label = useNavLabel(entry.labelKey)
+function NavRow({ destination, active, onNavigate, totals }: NavRowProps) {
+  const label = useNavLabel(destination.labelKey)
   const { t } = useTranslation()
-  if (!target || !targetPath) return null
-  const Icon = entry.icon
-  // Area routes are siblings of /locations but belong to its navigation tree.
-  const isActive =
-    !!match ||
-    (entry.labelKey === "common:nav.locations" && !!area && area.params.groupSlug === group?.slug)
-  const counts = entry.badge ? totals?.[entry.badge] : undefined
+  const Icon = destination.icon
+  const counts = destination.badge ? totals?.[destination.badge] : undefined
   let name = label
   let suffix
   let attention = false
@@ -316,13 +115,14 @@ function NavRow({ entry, group, onNavigate, totals }: NavRowProps) {
   }
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={name} isActive={isActive}>
+      <SidebarMenuButton asChild tooltip={name} isActive={active}>
         <Link
-          to={target}
+          to={destination.href}
           aria-label={name}
-          aria-current={isActive ? "page" : undefined}
+          aria-current={active ? "page" : undefined}
           onClick={onNavigate}
-          data-tour={entry.tourKey}
+          data-tour={destination.tourKey}
+          data-nav-id={destination.id}
         >
           <Icon className="size-4" aria-hidden="true" />
           <span className={cn("tabular-nums", attention && "font-bold")}>
@@ -332,6 +132,266 @@ function NavRow({ entry, group, onNavigate, totals }: NavRowProps) {
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
+  )
+}
+
+interface NavSectionGroupProps {
+  section: NavSection
+  rows: ResolvedDestination[]
+  activeId: NavDestinationId | null
+  totals: NavTotals
+  // A folding section: whether it is open, and how to change that.
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  // The collapsed icon rail has no labels to unfold, so it lists every row.
+  rail: boolean
+  onNavigate: () => void
+  children?: ReactNode
+}
+
+function NavSectionGroup({
+  section,
+  rows,
+  activeId,
+  totals,
+  open,
+  onOpenChange,
+  rail,
+  onNavigate,
+  children,
+}: NavSectionGroupProps) {
+  const label = useNavSectionLabel(section.id)
+  const menu = (
+    <SidebarGroupContent>
+      <SidebarMenu>
+        {rows.map((d) => (
+          <NavRow
+            key={d.id}
+            destination={d}
+            active={d.id === activeId}
+            totals={totals}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </SidebarMenu>
+    </SidebarGroupContent>
+  )
+  if (!section.collapsible) {
+    return (
+      <>
+        <SidebarGroup data-testid={section.testId}>
+          <SidebarGroupLabel>{label}</SidebarGroupLabel>
+          {menu}
+        </SidebarGroup>
+        {children}
+      </>
+    )
+  }
+  // The label is the toggle, as in shadcn's collapsible sidebar group. In
+  // the rail it is hidden, so it leaves the tab order there too.
+  return (
+    <Collapsible open={rail || open} onOpenChange={onOpenChange} className="group/collapsible">
+      <SidebarGroup data-testid={section.testId}>
+        <SidebarGroupLabel asChild>
+          <CollapsibleTrigger
+            className="w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:invisible"
+            data-testid={`${section.testId}-toggle`}
+          >
+            {label}
+            <ChevronRight
+              aria-hidden="true"
+              className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none"
+            />
+          </CollapsibleTrigger>
+        </SidebarGroupLabel>
+        <CollapsibleContent>{menu}</CollapsibleContent>
+      </SidebarGroup>
+      {children}
+    </Collapsible>
+  )
+}
+
+type FoldingSection = Extract<NavSectionId, "catalog" | "group">
+type OpenSections = Record<FoldingSection, boolean>
+
+const OPEN_SECTIONS_KEY = "inventario-sidebar-open-sections"
+
+function isFolding(id: NavSectionId | undefined): id is FoldingSection {
+  return id === "catalog" || id === "group"
+}
+
+function readOpenSections(): OpenSections {
+  const closed = { catalog: false, group: false }
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(OPEN_SECTIONS_KEY) ?? "{}") as unknown
+    if (!stored || typeof stored !== "object") return closed
+    const s = stored as Partial<Record<string, unknown>>
+    return { catalog: s.catalog === true, group: s.group === true }
+  } catch {
+    return closed
+  }
+}
+
+// Which folding sections are open. A section the member opens or closes
+// stays that way in this browser. The section of the current page opens by
+// itself when the page changes, so its row is in sight.
+function useOpenSections(activeSection: NavSectionId | undefined, activeId: string | null) {
+  const [open, setOpen] = useState<OpenSections>(readOpenSections)
+  // Adjusted during render rather than in an effect, so the row is there
+  // in the same paint that marks it current.
+  const [seen, setSeen] = useState<string | null>(null)
+  if (activeId !== seen) {
+    setSeen(activeId)
+    if (isFolding(activeSection) && !open[activeSection]) {
+      setOpen({ ...open, [activeSection]: true })
+    }
+  }
+  function setSectionOpen(id: FoldingSection, value: boolean) {
+    setOpen({ ...open, [id]: value })
+    // Only the member's own choice is kept: a section that opened for the
+    // current page stays as the member last left it.
+    try {
+      const next = { ...readOpenSections(), [id]: value }
+      window.localStorage.setItem(OPEN_SECTIONS_KEY, JSON.stringify(next))
+    } catch {
+      // Private mode or a full quota: the choice lasts until reload.
+    }
+  }
+  return [open, setSectionOpen] as const
+}
+
+type Overflow = "none" | "top" | "bottom" | "both"
+
+// Fades the edge where more rows are hidden, so the scrolling middle part
+// shows that it scrolls.
+const OVERFLOW_FADE: Record<Overflow, string> = {
+  none: "",
+  top: "[mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)]",
+  bottom: "[mask-image:linear-gradient(to_top,transparent,black_1.5rem)]",
+  both: "[mask-image:linear-gradient(to_bottom,transparent,black_1.5rem,black_calc(100%_-_1.5rem),transparent)]",
+}
+
+// Keeps a row this far from the faded edges when it is scrolled to.
+const REVEAL_MARGIN = 32
+
+function overflowOf(el: HTMLElement): Overflow {
+  const top = el.scrollTop > 1
+  const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1
+  return top && bottom ? "both" : top ? "top" : bottom ? "bottom" : "none"
+}
+
+// Scrolls the current page's row into the visible part of the list.
+function revealCurrent(container: HTMLElement) {
+  const row = container.querySelector<HTMLElement>('a[aria-current="page"]')
+  if (!row) return
+  const box = container.getBoundingClientRect()
+  const rect = row.getBoundingClientRect()
+  if (rect.top < box.top + REVEAL_MARGIN) {
+    container.scrollTop -= box.top + REVEAL_MARGIN - rect.top
+  } else if (rect.bottom > box.bottom - REVEAL_MARGIN) {
+    container.scrollTop += rect.bottom - (box.bottom - REVEAL_MARGIN)
+  }
+}
+
+interface NavViewportProps {
+  // Changes when another row becomes current or the rail opens or closes.
+  // A new query string or a section the member opens leaves the scrolling
+  // alone. The drawer mounts the viewport on each opening.
+  revealKey: string
+  children: ReactNode
+}
+
+// The scrolling middle part of the sidebar, between the fixed header and
+// footer (#3301). It reveals the current row, fades an edge with hidden
+// rows, and offers a More button while rows are hidden below.
+function NavViewport({ revealKey, children }: NavViewportProps) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState<Overflow>("none")
+  // Keeps the current row in sight while the parts around it load (saved
+  // views, the Add item button once the role is known), until the member
+  // scrolls the list.
+  const following = useRef(true)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    const inner = innerRef.current
+    if (!el || !inner) return
+    // Reports each element once on observing, then on every size change:
+    // a window resize, a section that opens, saved views that arrive.
+    const observer = new ResizeObserver(() => {
+      if (following.current) revealCurrent(el)
+      setOverflow(overflowOf(el))
+    })
+    observer.observe(el)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    following.current = true
+    if (ref.current) revealCurrent(ref.current)
+  }, [revealKey])
+
+  function onScroll(event: UIEvent<HTMLDivElement>) {
+    setOverflow(overflowOf(event.currentTarget))
+  }
+
+  // A wheel, a touch, a press on the scrollbar, a row or a section label,
+  // or a key hands the scrolling to the member.
+  function stopFollowing() {
+    following.current = false
+  }
+
+  function showMore() {
+    const el = ref.current
+    if (!el) return
+    stopFollowing()
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    el.scrollBy({ top: el.clientHeight * 0.8, behavior: reduce ? "auto" : "smooth" })
+  }
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <SidebarContent
+        ref={ref}
+        onScroll={onScroll}
+        onWheel={stopFollowing}
+        onTouchStart={stopFollowing}
+        onPointerDown={stopFollowing}
+        onKeyDown={stopFollowing}
+        data-overflow={overflow}
+        data-testid="sidebar-nav"
+        className={cn(
+          "scroll-py-8 pt-2 group-data-[collapsible=icon]:!overflow-y-auto",
+          OVERFLOW_FADE[overflow]
+        )}
+      >
+        <div ref={innerRef} className="flex flex-col gap-2">
+          {children}
+        </div>
+      </SidebarContent>
+      {/* For a pointer or a finger. The keyboard reaches every row by Tab,
+          and the list scrolls the focused row into view. It sits on the
+          faded edge and stays out of the narrow rail, where the fade alone
+          shows the overflow. */}
+      {overflow === "bottom" || overflow === "both" ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          tabIndex={-1}
+          aria-hidden="true"
+          data-testid="sidebar-more"
+          onClick={showMore}
+          className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-sidebar text-muted-foreground group-data-[collapsible=icon]:hidden"
+        >
+          <ChevronDown aria-hidden="true" />
+          {t("common:nav.showMore")}
+        </Button>
+      ) : null}
+    </div>
   )
 }
 
@@ -345,7 +405,7 @@ interface AppSidebarProps {
 export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
   const { isMobile, setOpenMobile, state } = useSidebar()
   const { user, logout } = useAuth()
-  const { groups, currentGroup } = useCurrentGroup()
+  const { currentGroup } = useCurrentGroup()
   const { canEditContent } = useGroupPermissions()
   const migrationLock = useGroupMigrationLock()
   const navigate = useNavigate()
@@ -356,15 +416,20 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
   // carries that row's unread dot (#1386).
   const whatsNewUnread = useWhatsNewUnread()
 
-  // Inventory + Group(Manage) entries all require an active group to resolve
-  // (`/g/<slug>/...`), so rendering empty section headers when the user
-  // belongs to zero groups leaves two label-only orphans in the sidebar
-  // (#1886). `groups === undefined` means the list is still loading — we
-  // keep the sections mounted in that case so first paint doesn't flash
-  // "no sections → sections" once the cache settles. Personal stays
-  // always-on (its entries are path-clean and resolve without a group).
-  const showGroupSections = groups === undefined || groups.length > 0
+  // Sections that need a group would be label-only orphans for a user with
+  // none (#1886); see showsGroupSections for the loading case.
+  const { destinations, showGroupSections } = useNavDestinations()
   const totals = useNavigationTotals()
+  const activeId = activeDestinationId(destinations, location.pathname, currentGroup?.slug)
+  const activeSection = destinations.find((d) => d.id === activeId)?.placement
+  const [openSections, setSectionOpen] = useOpenSections(
+    activeSection === "footer" || activeSection === "palette" ? undefined : activeSection,
+    activeId
+  )
+  const rail = state === "collapsed" && !isMobile
+  const help = destinations.find((d) => d.id === "help")
+  const profile = destinations.find((d) => d.id === "profile")
+  const preferences = destinations.find((d) => d.id === "preferences")
 
   function closeMobileSidebar() {
     if (isMobile) setOpenMobile(false)
@@ -456,106 +521,59 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
         ) : null}
       </SidebarHeader>
 
-      <SidebarContent className="pt-2 group-data-[collapsible=icon]:!overflow-y-auto">
-        {showGroupSections ? (
-          <SidebarGroup data-testid="sidebar-inventory-group">
-            <SidebarGroupLabel>{t("common:nav.groupInventory")}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {INVENTORY.filter(
-                  (e) => !e.section || !isSectionHidden(currentGroup, e.section)
-                ).map((e) => (
-                  <NavRow
-                    key={e.labelKey}
-                    entry={e}
-                    totals={totals}
-                    group={currentGroup}
-                    onNavigate={closeMobileSidebar}
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ) : null}
-
-        {showGroupSections ? (
-          <SidebarGroup data-testid="sidebar-reports-group">
-            <SidebarGroupLabel>{t("common:nav.groupReports")}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {REPORTS.map((e) => (
-                  <NavRow
-                    key={e.labelKey}
-                    entry={e}
-                    group={currentGroup}
-                    onNavigate={closeMobileSidebar}
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ) : null}
-
-        {showGroupSections ? <SidebarSavedViews onNavigate={closeMobileSidebar} /> : null}
-
-        {showGroupSections ? (
-          <SidebarGroup data-testid="sidebar-manage-group">
-            <SidebarGroupLabel>{t("common:nav.groupManage")}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {MANAGE.map((e) => (
-                  <NavRow
-                    key={e.labelKey}
-                    entry={e}
-                    group={currentGroup}
-                    onNavigate={closeMobileSidebar}
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ) : null}
-
-        <SidebarGroup>
-          <SidebarGroupLabel>{t("common:nav.groupPersonal")}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {PERSONAL.map((e) => (
-                <NavRow
-                  key={e.labelKey}
-                  entry={e}
-                  group={currentGroup}
-                  onNavigate={closeMobileSidebar}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
+      <NavViewport revealKey={`${activeId ?? ""}|${rail}`}>
+        {NAV_SECTIONS.map((section) => {
+          if (section.requiresGroup && !showGroupSections) return null
+          return (
+            <NavSectionGroup
+              key={section.id}
+              section={section}
+              rows={destinations.filter((d) => d.placement === section.id)}
+              activeId={activeId}
+              totals={totals}
+              open={isFolding(section.id) ? openSections[section.id] : true}
+              onOpenChange={(open) => {
+                if (isFolding(section.id)) setSectionOpen(section.id, open)
+              }}
+              rail={rail}
+              onNavigate={closeMobileSidebar}
+            >
+              {/* Saved views are lists of items, used every day. They
+                  follow the pending work, ahead of the folded setup, so a
+                  long list never pushes that work out of sight. */}
+              {section.id === "followUp" ? (
+                <SidebarSavedViews onNavigate={closeMobileSidebar} />
+              ) : null}
+            </NavSectionGroup>
+          )
+        })}
+      </NavViewport>
 
       <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
-          {/* Help sits in the footer rather than in PERSONAL above because
+          {/* Help sits in the footer rather than under Personal because
               it resolves to the same page as Preferences. A NavRow matches on
               pathname alone, so two rows pointing at /settings would light up
               together; here the row is its own control and the highlight
               question does not arise (#1384). */}
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={t("common:nav.help")} data-testid="sidebar-help">
-              <Link to={withGroupQuery(SETTINGS_HELP_URL, currentGroup?.slug)}>
-                <CircleHelp className="size-4" />
-                <span>{t("common:nav.help")}</span>
-                {whatsNewUnread ? <WhatsNewUnreadLabel /> : null}
-              </Link>
-            </SidebarMenuButton>
-            {/* Like the inbox count, the dot sits in the badge slot outside
+          {help ? (
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild tooltip={t("common:nav.help")} data-testid="sidebar-help">
+                <Link to={help.href} data-nav-id={help.id} onClick={closeMobileSidebar}>
+                  <help.icon className="size-4" />
+                  <span>{t("common:nav.help")}</span>
+                  {whatsNewUnread ? <WhatsNewUnreadLabel /> : null}
+                </Link>
+              </SidebarMenuButton>
+              {/* Like the inbox count, the dot sits in the badge slot outside
                 the link; the link carries its meaning for screen readers. */}
-            {whatsNewUnread ? (
-              <SidebarMenuBadge aria-hidden="true">
-                <WhatsNewDot labelled={false} testId="sidebar-help-unread" />
-              </SidebarMenuBadge>
-            ) : null}
-          </SidebarMenuItem>
+              {whatsNewUnread ? (
+                <SidebarMenuBadge aria-hidden="true">
+                  <WhatsNewDot labelled={false} testId="sidebar-help-unread" />
+                </SidebarMenuBadge>
+              ) : null}
+            </SidebarMenuItem>
+          ) : null}
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -601,14 +619,17 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                       like `.user-dropdown a:has-text("Profile")` resolve to a
                       real link; SPA navigation goes through react-router's
                       <Link>. */}
-                  <Link
-                    to={withGroupQuery("/profile", currentGroup?.slug)}
-                    onClick={() => {
-                      closeMobileSidebar()
-                    }}
-                  >
+                  <Link to={profile?.href ?? "/profile"} onClick={closeMobileSidebar}>
                     <User className="size-4 text-muted-foreground" />
                     {t("common:nav.profile")}
+                  </Link>
+                </DropdownMenuItem>
+                {/* Reachable here as in the design mock, without scrolling
+                    the list to the Personal section. */}
+                <DropdownMenuItem asChild className="gap-2 dropdown-item--preferences">
+                  <Link to={preferences?.href ?? "/settings"} onClick={closeMobileSidebar}>
+                    <SlidersHorizontal className="size-4 text-muted-foreground" />
+                    {t("common:nav.preferences")}
                   </Link>
                 </DropdownMenuItem>
                 {onRestartTour ? (

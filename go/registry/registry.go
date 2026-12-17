@@ -757,6 +757,20 @@ type StalledJobs struct {
 	Failed int
 }
 
+// ThumbnailRunOutcome is what a thumbnail run records about its job when it
+// ends; see ThumbnailGenerationJobRegistry.FinishClaimed.
+type ThumbnailRunOutcome struct {
+	// Status is the job's status after the run: completed, pending for a
+	// failed run with attempts left, or failed.
+	Status models.ThumbnailGenerationStatus
+	// AttemptCount is the job's attempt count after the run.
+	AttemptCount int
+	// ErrorMessage is the run's error, empty for a completed run.
+	ErrorMessage string
+	// CompletedAt is when the run ended.
+	CompletedAt time.Time
+}
+
 // FileRegistry stores files and their links.
 //
 // Trash: a file moved to Trash keeps its row, links and blob with deleted_at
@@ -2320,6 +2334,27 @@ type ThumbnailGenerationJobRegistry interface {
 	// from this updated_at.
 	ClaimPending(ctx context.Context, id string, at time.Time) (bool, error)
 
+	// FinishClaimed records the outcome of the run that claimed the job at
+	// claimedAt, and reports whether it did. The condition lives in the write:
+	// the job must still be processing with the processing_started_at that
+	// claim set, claimedAt converted with models.DBTime. A run that overran its
+	// deadline, whose job the stale-job reset settled and another run may have
+	// claimed since, gets false and changes nothing. The one write sets
+	// status, attempt_count and error_message from outcome, and
+	// processing_completed_at and updated_at to outcome.CompletedAt, converted
+	// with models.DBTime.
+	FinishClaimed(ctx context.Context, id string, claimedAt time.Time, outcome ThumbnailRunOutcome) (bool, error)
+
+	// FailPending records a failed attempt on a job no run has claimed, and
+	// reports whether it did. The caller read the job as pending with
+	// readAttemptCount attempts; the condition lives in the write, which
+	// changes the job only while it is still pending with that attempt count.
+	// A job a run claimed since, or one whose attempts changed, gets false and
+	// is left alone. The one write sets status, attempt_count and
+	// error_message from outcome, and processing_completed_at and updated_at
+	// to outcome.CompletedAt, converted with models.DBTime.
+	FailPending(ctx context.Context, id string, readAttemptCount int, outcome ThumbnailRunOutcome) (bool, error)
+
 	// CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 	CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error
 
@@ -2344,11 +2379,18 @@ type ThumbnailGenerationJobRegistry interface {
 type UserConcurrencySlotRegistry interface {
 	Registry[models.UserConcurrencySlot]
 
-	// AcquireSlot attempts to acquire a concurrency slot for a user
-	AcquireSlot(ctx context.Context, userID, jobID string, maxSlots int, slotDuration time.Duration) (*models.UserConcurrencySlot, error)
+	// AcquireSlot gives the job a concurrency slot of its user, with an id of
+	// its own, unless the user already holds maxSlots slots: then it returns
+	// ErrResourceLimitExceeded. A slot stays until ReleaseSlot,
+	// CleanupExpiredSlots, DeleteByJobID or the stale-job reset removes it;
+	// AcquireSlot removes none, however old.
+	AcquireSlot(ctx context.Context, userID, jobID string, maxSlots int) (*models.UserConcurrencySlot, error)
 
-	// ReleaseSlot releases a concurrency slot
-	ReleaseSlot(ctx context.Context, userID, jobID string) error
+	// ReleaseSlot removes the slot with the given id, and returns ErrNotFound
+	// when there is none. A run releases the slot AcquireSlot gave it, so a
+	// run whose slot the cleanup already removed cannot release the slot of
+	// the job's next run.
+	ReleaseSlot(ctx context.Context, slotID string) error
 
 	// GetUserSlots returns all slots for a user
 	GetUserSlots(ctx context.Context, userID string) ([]*models.UserConcurrencySlot, error)

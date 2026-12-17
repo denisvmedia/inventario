@@ -42,7 +42,6 @@
     "groupInventory": "Инвентарь",
     "groupManage": "Группа",
     "groupPersonal": "Личное",
-    "groupReports": "Статистика",
     "groupSavedViews": "Представления",
     "inService": "На обслуживании",
     "items": "Все предметы",
@@ -55,7 +54,7 @@
     "profile": "Профиль",
     "reports": "Отчёты и аналитика",
     "search": "Поиск",
-    "system": "Настройки",
+    "system": "Настройки группы",
     "tags": "Теги",
     "trash": "Корзина",
     "upcoming": "Предстоящие",
@@ -65,7 +64,10 @@
     "inbox": "Входящие",
     "openCount": "Открыто ({{total}})",
     "overdueCount": "Просрочено ({{total}})",
-    "expiringCount": "Скоро истекают ({{total}})"
+    "expiringCount": "Скоро истекают ({{total}})",
+    "groupFollowUp": "Отслеживание",
+    "groupCatalog": "Справочники",
+    "showMore": "Ещё"
   },
   "onboarding": {
     "ariaLabel": "Обзор продукта",
@@ -132,7 +134,7 @@
     "account": "Учётная запись",
     "commandAllItems": "Все найденные предметы ({{total}})",
     "commandDescription": "Ищите предметы, локации, зоны, файлы и теги или переходите на страницу.",
-    "commandGroupNavigation": "Навигация",
+    "commandGroupPages": "Страницы",
     "commandGroupRecent": "Недавние",
     "commandGroupSearch": "Поиск",
     "commandHint": "Введите не менее 2 символов для поиска.",

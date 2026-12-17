@@ -8,7 +8,7 @@ as a draft to check later, a pile of receipts added from files. The **Inbox**
 collects this unfinished work in one list. Each row says why it is there and
 offers the step that clears it.
 
-Open **Inbox** from the second row of the **Inventory** section in the
+Open **Inbox** from the first row of the **Follow-up** section in the
 sidebar. The number next to it is how many records in the group need
 attention. A bold **Inbox** and its count appear when there is work to review.
 You can also reach the inbox from two other pages.
