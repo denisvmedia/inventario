@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { utf8Bytes } from "@/lib/text-length"
+
 // Auth form schemas. Each schema mirrors the legacy `frontend/src/views/*View.schema.ts`
 // rules so the e2e behavior stays compatible during the dual-bundle window:
 // client-side validation is intentionally loose where the server owns the
@@ -15,6 +17,18 @@ import { z } from "zod"
 // but the auth-storage layer always uses localStorage, so a checkbox would
 // promise behavior we don't deliver. Re-add when the persistence story
 // supports a session-only mode (see #1414 / future TTL signal).
+// The server refuses a new password over 72 bytes, the most bcrypt can hash.
+// A letter outside ASCII takes two bytes or more, so the check counts bytes,
+// not characters. Sign-in and re-authentication fields only check a password
+// that exists, so they do not carry the limit.
+export const PASSWORD_MAX_BYTES = 72
+
+function fitsPasswordLimit(value: string): boolean {
+  return utf8Bytes(value) <= PASSWORD_MAX_BYTES
+}
+
+const PASSWORD_TOO_LONG = "auth:validation.passwordTooLong"
+
 export const loginSchema = z.object({
   email: z.string().min(1, "auth:validation.emailRequired"),
   password: z.string().min(1, "auth:validation.passwordRequired"),
@@ -24,7 +38,10 @@ export type LoginInput = z.infer<typeof loginSchema>
 export const registerSchema = z.object({
   name: z.string().min(1, "auth:validation.nameRequired").max(100, "auth:validation.nameTooLong"),
   email: z.string().min(1, "auth:validation.emailRequired"),
-  password: z.string().min(1, "auth:validation.passwordRequired"),
+  password: z
+    .string()
+    .min(1, "auth:validation.passwordRequired")
+    .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
   // Boolean refined to "must be true" rather than `z.literal(true)` so the
   // inferred input type is just `boolean` — the form holds `false` until the
   // user opts in, and zod surfaces the error at submit time.
@@ -41,7 +58,10 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
 
 export const resetPasswordSchema = z
   .object({
-    password: z.string().min(8, "auth:validation.passwordMinLength"),
+    password: z
+      .string()
+      .min(8, "auth:validation.passwordMinLength")
+      .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
     confirmPassword: z.string().min(1, "auth:validation.passwordConfirmRequired"),
   })
   .superRefine((value, ctx) => {
@@ -82,7 +102,10 @@ export type ProfileEditInput = z.infer<typeof profileEditSchema>
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "auth:validation.passwordRequired"),
-    newPassword: z.string().min(8, "auth:validation.passwordMinLength"),
+    newPassword: z
+      .string()
+      .min(8, "auth:validation.passwordMinLength")
+      .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
     confirmPassword: z.string().min(1, "auth:validation.passwordConfirmRequired"),
   })
   .superRefine((value, ctx) => {
@@ -109,7 +132,10 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 // current-password check when the user has no hash on file.
 export const setPasswordSchema = z
   .object({
-    newPassword: z.string().min(8, "auth:validation.passwordMinLength"),
+    newPassword: z
+      .string()
+      .min(8, "auth:validation.passwordMinLength")
+      .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
     confirmPassword: z.string().min(1, "auth:validation.passwordConfirmRequired"),
   })
   .superRefine((value, ctx) => {
