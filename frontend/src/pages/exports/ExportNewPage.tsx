@@ -88,10 +88,6 @@ export function ExportNewPage() {
       {
         type: state.type as ExportType,
         description: state.description,
-        // The .inb exporter bundles the contents of every file in scope
-        // whatever this flag says, so the wizard offers no choice and
-        // records what the archive holds.
-        include_file_data: true,
         selected_items: state.type === "selected_items" ? state.selected_items : undefined,
       },
       {

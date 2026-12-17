@@ -308,6 +308,15 @@ backup codes instead of the six-digit code. Each backup code works once. If
 you're running low, the **Two-factor authentication** row warns you so you can
 set 2FA up again to get a fresh set.
 
+### Get new backup codes
+
+Setup gives you ten backup codes. When three or fewer are left, the
+**Two-factor authentication** row says how many. To get a new set of ten,
+[turn 2FA off](#turn-it-off) and [set it up again](#set-it-up). Setting it up
+again gives you a new QR code, so the old entry in your authenticator app and
+your old backup codes stop working. Turning 2FA off also revokes your API
+tokens.
+
 ### Turn it off
 
 1. In **Privacy & security**, click the **Two-factor authentication** row (it

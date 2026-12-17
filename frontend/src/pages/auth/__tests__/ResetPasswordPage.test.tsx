@@ -54,7 +54,7 @@ describe("<ResetPasswordPage />", () => {
   it("surfaces password mismatch error on the confirm field", async () => {
     const user = userEvent.setup()
     renderReset("/reset-password?token=tok-1")
-    await user.type(screen.getByTestId("password"), "longenough")
+    await user.type(screen.getByTestId("password"), "LongEnough1")
     await user.type(screen.getByTestId("confirm-password"), "different1")
     await user.click(screen.getByTestId("submit-button"))
     expect(await screen.findByTestId("confirm-password-error")).toHaveTextContent(/match/i)
@@ -65,14 +65,14 @@ describe("<ResetPasswordPage />", () => {
       msw.post(api("/reset-password"), async ({ request }) => {
         const body = (await request.json()) as { token: string; new_password: string }
         expect(body.token).toBe("tok-1")
-        expect(body.new_password).toBe("longenough123")
+        expect(body.new_password).toBe("LongEnough123")
         return HttpResponse.json({ message: "Password updated." })
       })
     )
     const user = userEvent.setup()
     renderReset("/reset-password?token=tok-1")
-    await user.type(screen.getByTestId("password"), "longenough123")
-    await user.type(screen.getByTestId("confirm-password"), "longenough123")
+    await user.type(screen.getByTestId("password"), "LongEnough123")
+    await user.type(screen.getByTestId("confirm-password"), "LongEnough123")
     await user.click(screen.getByTestId("submit-button"))
     await waitFor(() =>
       expect(screen.getByTestId("reset-success")).toHaveTextContent(/password updated/i)

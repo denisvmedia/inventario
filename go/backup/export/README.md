@@ -85,6 +85,7 @@ The pre-#534 XML format (root `<inventory>` with base64-embedded file data) is *
 - **Imported**: Placeholder type for externally imported backups (skipped by the worker)
 
 ### 2. File Data Handling
+- Every export holds the contents of the files in its scope; there is no metadata-only export. `Export.IncludeFileData` is set to true when the export is created, and a value sent to `POST /exports` is ignored.
 - Commodity files (images, invoices, manuals) are streamed straight from blob storage into the archive — never base64-buffered in memory.
 - Each file member carries its original basename and metadata so a restore reproduces the original filename.
 
@@ -185,13 +186,6 @@ defer worker.Stop()
 err := service.ProcessExport(ctx, exportID)
 if err != nil {
     log.Printf("Export failed: %v", err)
-}
-```
-
-### Export Arguments
-```go
-args := export.ExportArgs{
-    IncludeFileData: true, // Include commodity file bytes in the archive
 }
 ```
 

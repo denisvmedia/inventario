@@ -299,9 +299,10 @@
   },
   "privacy": {
     "mfa": {
-      "backupCodesRemaining_one": "Only {{count}} backup code remaining — regenerate soon.",
-      "backupCodesRemaining_other": "Only {{count}} backup codes remaining — regenerate soon.",
-      "descriptionActive": "TOTP is enabled on your account. Click to disable or regenerate codes.",
+      "backupCodesNone": "No backup codes left.",
+      "backupCodesRemaining_one": "Only {{count}} backup code left.",
+      "backupCodesRemaining_other": "Only {{count}} backup codes left.",
+      "descriptionActive": "TOTP is enabled on your account. Click to disable it. To get new backup codes, disable it and set it up again.",
       "descriptionInactive": "Add an authenticator app to require a code at sign-in.",
       "descriptionUnavailable": "We couldn't load your MFA status. Refresh the page or try again later.",
       "disable": {
