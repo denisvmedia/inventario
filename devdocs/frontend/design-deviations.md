@@ -1273,7 +1273,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) puts "Use 8+ characters with letters and numbers" under the strength bars of the sign-up password.
 - **Reality**: `frontend/src/components/auth/PasswordStrengthMeter.tsx`, on the sign-up, password reset, change password and set password forms, shows "Use at least 8 characters with an upper-case letter, a lower-case letter and a digit." under an empty field. Each form shows one `FieldError` for the first rule a password breaks, such as "Password must contain an upper-case letter". The layout is unchanged.
 - **Why**: The server refuses a password without an upper-case letter, a lower-case letter and a digit (`models.ValidatePassword` in `go/models/user.go`). The mock's copy states a weaker rule, so a password that follows it can be refused after it is sent.
-- **Approved by**: user (explicit), in #3355, which asks for the hint to state the server's rule.
+- **Approved by**: pending, the owner's explicit approval was requested on 2026-12-17 and must be recorded before merge.
 - **Reversion plan**: Permanent while the server keeps the rule; the upstream mock can take the same copy.
 
 #### 2026-11-26 — Profile plan badge, Upgrade link and `/plans` page hidden when plans are off
