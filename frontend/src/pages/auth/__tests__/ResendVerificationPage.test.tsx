@@ -64,6 +64,11 @@ describe("<ResendVerificationPage />", () => {
     await user.click(screen.getByTestId("submit-button"))
 
     expect(await screen.findByTestId("email-error")).toBeInTheDocument()
+
+    await user.type(screen.getByTestId("email"), "   ")
+    await user.click(screen.getByTestId("submit-button"))
+    expect(await screen.findByTestId("email-error")).toBeInTheDocument()
+    expect(screen.queryByTestId("resend-verification-sent")).not.toBeInTheDocument()
     expect(sent).toEqual([])
   })
 

@@ -47,18 +47,19 @@ verification link**; the page it opens has your address filled in, and
 **Send link** sends the new link. The page answers the same way for every
 address, so it does not say whether an account waits for its confirmation.
 Signing up and asking for a new link share a limit of three requests an hour
-from one address (over IPv6, from one network); after that, the page asks you
-to try again in an hour.
+from one IP address (over IPv6, from one network); after that, the page asks
+you to try again in an hour.
 
 ### The verification link says it is invalid or expired
 
 A verification link is valid for 24 hours, and a new link replaces the ones
-sent before it. A link that confirmed your address already says so when you
-open it again; try signing in.
+sent before it. Within those 24 hours, a link that already confirmed your
+address says so when you open it again; after that it reports an invalid link
+like any other old one. So try signing in first.
 
-Otherwise choose **Request new link** on the page the link opened, enter the
-address you signed up with and choose **Send link**. Open the link from the
-newest email.
+If sign-in says that the account is not active, choose **Request new link** on
+the page the link opened, enter the address you signed up with and choose
+**Send link**. Open the link from the newest email.
 
 ### The link confirmed my address, but I cannot sign in
 
