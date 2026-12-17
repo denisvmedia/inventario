@@ -132,6 +132,57 @@ for a className override at the call site first:
 When the override repeats 3+ times, extract a thin wrapper (still in
 `components/`) — never duplicate primitive markup.
 
+## Content of menu, select and command items
+
+A highlighted `DropdownMenuItem`, `SelectItem` or `CommandItem` sits on
+`bg-accent` and its label turns `text-accent-foreground`. Content that sets
+a color of its own keeps it there: muted text is 1.28:1 on the accent in
+dark mode and 3.76:1 in light mode, primary 1.75:1. So a secondary line, a
+count, a muted or colored icon and a check mark inside an item follow the
+item's text while it is highlighted:
+
+```tsx
+<DropdownMenuItem>
+  <User className="size-4 text-muted-foreground in-data-[highlighted]:text-current" />
+  {t("common:nav.profile")}
+</DropdownMenuItem>
+
+<CommandItem>
+  <span className="font-mono font-semibold">{meta.code}</span>
+  <span className="truncate text-muted-foreground in-data-[selected=true]:text-current">
+    — {meta.name}
+  </span>
+</CommandItem>
+```
+
+Radix marks a highlighted item with `data-highlighted`, cmdk with
+`data-selected="true"`, hence the two variants. The class goes on the
+element that sets the color, including one rendered by a small component
+inside the item (`PageSection` in `CommandPalette.tsx`, `Count` in
+`TagFilterMenu.tsx`). An icon without a text class needs nothing: the item
+primitives mute it at rest and let it follow the item in every state that
+puts the item on the accent (`focus:`, `data-[state=open]:` on a sub-trigger,
+`data-[selected=true]:` in cmdk).
+
+Two exceptions:
+
+- Content on an opaque tile of its own, such as the `bg-muted` icon tile of a
+  command palette result, keeps its color, because the tile and not the
+  accent is behind it. An icon without a text class on such a tile is still
+  muted by the primitive, so it takes `text-current` to inherit the tile's
+  text color (the state marks in `TagFilterMenu.tsx`).
+- A translucent tile (`bg-primary/10`) lets the accent through, so its icon
+  follows the item like any other content (the group switcher's
+  `Building2`).
+
+A custom row that highlights on the accent (a trigger, an option list, a
+thumbnail rail) sets `text-accent-foreground` in the same state as
+`bg-accent`, and its muted content follows in that state too, for example
+with `group-hover:text-current`. `frontend/src/__tests__/token-contrast.test.ts`
+scans every item for content with a color of its own that does not follow,
+and the primitives for a state that sets the accent without letting icons
+follow; see [accessibility.md](accessibility.md#color-and-contrast).
+
 ## Delete triggers
 
 A delete trigger opens a confirmation; the solid red button is the action

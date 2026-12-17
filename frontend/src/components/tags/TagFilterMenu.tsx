@@ -254,8 +254,8 @@ function StateMark({ state }: { state: TagState }) {
         state === "exclude" && "border-destructive bg-destructive text-white"
       )}
     >
-      {state === "include" ? <Check className="size-3" /> : null}
-      {state === "exclude" ? <Ban className="size-3" /> : null}
+      {state === "include" ? <Check className="size-3 text-current" /> : null}
+      {state === "exclude" ? <Ban className="size-3 text-current" /> : null}
     </span>
   )
 }
@@ -264,7 +264,7 @@ function Count({ value, slug }: { value: number | undefined; slug?: string }) {
   if (value === undefined) return null
   return (
     <span
-      className="ml-auto text-xs tabular-nums text-muted-foreground"
+      className="ml-auto text-xs tabular-nums text-muted-foreground in-data-[selected=true]:text-current"
       data-testid={slug ? `tag-filter-count-${slug}` : undefined}
     >
       {value}

@@ -212,7 +212,7 @@ function Thumbnail({ pdf, pageNumber, base, active, root, onClick }: ThumbProps)
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       data-testid={`pdf-full-thumb-${pageNumber}`}
-      className="flex w-full flex-col items-center gap-1 rounded-md p-2 text-xs text-muted-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex w-full flex-col items-center gap-1 rounded-md p-2 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         className={cn(
@@ -223,7 +223,12 @@ function Thumbnail({ pdf, pageNumber, base, active, root, onClick }: ThumbProps)
       >
         <canvas ref={canvasRef} className="block" />
       </span>
-      <span className={cn("tabular-nums", active && "font-medium text-foreground")}>
+      <span
+        className={cn(
+          "tabular-nums",
+          active && "font-medium text-foreground group-hover:text-current"
+        )}
+      >
         {pageNumber}
       </span>
     </button>

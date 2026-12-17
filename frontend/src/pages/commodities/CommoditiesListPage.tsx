@@ -1519,7 +1519,7 @@ function FilterControls(props: ToolbarProps & { inPanel?: boolean }) {
                   checked
                   onCheckedChange={() => props.onToggleSeller(id)}
                 >
-                  <span className="truncate italic text-muted-foreground">
+                  <span className="truncate italic text-muted-foreground in-data-[highlighted]:text-current">
                     {t("commodities:filter.sellerUnknown")}
                   </span>
                 </DropdownMenuCheckboxItem>

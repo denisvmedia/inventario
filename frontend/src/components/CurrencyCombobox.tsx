@@ -132,12 +132,14 @@ export function CurrencyCombobox({
                   >
                     <span
                       aria-hidden="true"
-                      className="w-8 shrink-0 text-center font-medium text-muted-foreground"
+                      className="w-8 shrink-0 text-center font-medium text-muted-foreground in-data-[selected=true]:text-current"
                     >
                       {meta.symbol}
                     </span>
                     <span className="font-mono font-semibold">{meta.code}</span>
-                    <span className="truncate text-muted-foreground">— {meta.name}</span>
+                    <span className="truncate text-muted-foreground in-data-[selected=true]:text-current">
+                      — {meta.name}
+                    </span>
                     {selectedCode === meta.code ? (
                       <Check
                         className="ml-auto size-4 text-primary in-data-[selected=true]:text-current"
