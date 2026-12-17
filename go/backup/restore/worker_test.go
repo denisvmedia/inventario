@@ -324,9 +324,8 @@ func TestHasRunningRestores(t *testing.T) {
 		Description: "Test running restore",
 		Status:      models.RestoreStatusRunning,
 		Options: models.RestoreOptions{
-			Strategy:        "merge_update",
-			IncludeFileData: false,
-			DryRun:          false,
+			Strategy: "merge_update",
+			DryRun:   false,
 		},
 		CreatedDate: models.PNow(),
 	}
@@ -386,9 +385,8 @@ func TestHasRunningRestores_PendingAlsoBlocks(t *testing.T) {
 		Description: "Test pending restore",
 		Status:      models.RestoreStatusPending,
 		Options: models.RestoreOptions{
-			Strategy:        "merge_update",
-			IncludeFileData: false,
-			DryRun:          false,
+			Strategy: "merge_update",
+			DryRun:   false,
 		},
 		CreatedDate: models.PNow(),
 	}

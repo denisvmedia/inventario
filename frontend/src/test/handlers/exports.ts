@@ -137,7 +137,7 @@ export function restoreFixture(overrides: Partial<Restore> & { id?: string } = {
     id,
     status: "completed" as RestoreStatus,
     description: "",
-    options: { strategy: "merge_add", include_file_data: false, dry_run: true },
+    options: { strategy: "merge_add", dry_run: true },
     created_date: "2026-05-01T11:00:00Z",
     completed_date: "2026-05-01T11:00:30Z",
     ...overrides,

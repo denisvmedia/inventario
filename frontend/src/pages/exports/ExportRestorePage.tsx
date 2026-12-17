@@ -21,7 +21,6 @@ import { parseServerError } from "@/lib/server-error"
 const defaultState: RestoreOptionsFormValue = {
   description: "",
   strategy: "merge_add",
-  include_file_data: true,
   dry_run: true,
 }
 
@@ -58,7 +57,6 @@ export function ExportRestorePage() {
           description: state.description,
           options: {
             strategy: state.strategy,
-            include_file_data: state.include_file_data,
             dry_run: state.dry_run,
           },
         },

@@ -86,7 +86,7 @@ Background worker that manages restore processing:
 Decoded counterparts to the export-side `.inb` documents (kept in sync with `backup/export/inb_types.go`): `INBLocationDoc`, `INBLocation`, `INBArea`, `INBCommodity`, `INBFileRef`, `INBUnassignedDoc`, `INBDraftsDoc`, `INBDraft`, `INBIntakeDocumentsDoc`, `INBIntakeDocument`, `INBFilesDoc`, `INBEntityFileRef`, `INBFileLink`, plus the member-name constants `INBManifestMember`, `INBUnassignedMember`, `INBDraftsMember`, `INBIntakeDocumentsMember`, `INBFilesMember`.
 
 #### Restore Types (`types/types.go`)
-- **RestoreOptions**: `Strategy`, `IncludeFileData`, `DryRun`
+- **RestoreOptions**: `Strategy`, `DryRun`. A restore always writes the file contents the archive holds; there is no option to leave them out, and an `include_file_data` attribute in a request or a stored restore row is ignored
 - **RestoreStrategy** + constants: `RestoreStrategyFullReplace` (`"full_replace"`), `RestoreStrategyMergeAdd` (`"merge_add"`), `RestoreStrategyMergeUpdate` (`"merge_update"`)
 - **RestoreStats**, **ExistingEntities**, **IDMapping**
 
@@ -206,9 +206,8 @@ if err := p.Process(ctx); err != nil {
 ### Restore Options Configuration
 ```go
 options := types.RestoreOptions{
-    Strategy:        types.RestoreStrategyMergeUpdate,
-    IncludeFileData: true,
-    DryRun:          false,
+    Strategy: types.RestoreStrategyMergeUpdate,
+    DryRun:   false,
 }
 ```
 

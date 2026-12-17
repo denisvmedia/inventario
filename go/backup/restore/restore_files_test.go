@@ -208,9 +208,8 @@ func TestExportRestore_FileRoundTrip(t *testing.T) {
 		nil,
 	)
 	stats, err := proc.RestoreFromXML(dst.ctx, bytes.NewReader(xmlBytes), types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: true,
-		DryRun:          false,
+		Strategy: types.RestoreStrategyFullReplace,
+		DryRun:   false,
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(stats.ErrorCount, qt.Equals, 0, qt.Commentf("restore errors: %v", stats.Errors))
@@ -664,8 +663,7 @@ func TestExportRestore_LargeBlobStreamingRoundTrip(t *testing.T) {
 		nil,
 	)
 	stats, err := proc.RestoreFromXML(dst.ctx, bytes.NewReader(xmlBytes), types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: true,
+		Strategy: types.RestoreStrategyFullReplace,
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(stats.ErrorCount, qt.Equals, 0, qt.Commentf("restore errors: %v", stats.Errors))
@@ -708,9 +706,8 @@ func TestExportRestore_DryRunSkipsBlobWrite(t *testing.T) {
 		nil,
 	)
 	stats, err := proc.RestoreFromXML(dst.ctx, bytes.NewReader(xmlBytes), types.RestoreOptions{
-		Strategy:        types.RestoreStrategyMergeAdd,
-		IncludeFileData: true,
-		DryRun:          true,
+		Strategy: types.RestoreStrategyMergeAdd,
+		DryRun:   true,
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(stats.BinaryDataSize, qt.Equals, int64(len("preview-bytes")), qt.Commentf("dry-run should still surface decoded byte count"))
@@ -852,8 +849,7 @@ func TestExportRestore_MergeAddDoesNotOverwriteExistingBlob(t *testing.T) {
 		nil,
 	)
 	stats, err := proc.RestoreFromXML(dst.ctx, bytes.NewReader(xmlBytes), types.RestoreOptions{
-		Strategy:        types.RestoreStrategyMergeAdd,
-		IncludeFileData: true,
+		Strategy: types.RestoreStrategyMergeAdd,
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(stats.ErrorCount, qt.Equals, 0, qt.Commentf("restore errors: %v", stats.Errors))
@@ -914,8 +910,7 @@ func TestExportRestore_DropsBlobOnUnresolvedLinkedEntity(t *testing.T) {
 		nil,
 	)
 	stats, err := proc.RestoreFromXML(dst.ctx, strings.NewReader(xmlContent), types.RestoreOptions{
-		Strategy:        types.RestoreStrategyMergeAdd,
-		IncludeFileData: true,
+		Strategy: types.RestoreStrategyMergeAdd,
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(stats.ErrorCount > 0, qt.IsTrue, qt.Commentf("expected an error for the unresolved linked-entity reference"))
