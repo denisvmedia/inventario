@@ -145,6 +145,10 @@ of icons and opens it again. The icons cover every page, the folded
 sections included; point at one to see its name. On a phone the same
 button opens the sidebar over the page, and choosing a page closes it.
 
+With the keyboard, the first press of Tab on a page shows **Skip to main
+content** in the top left corner. Press Enter on it to jump past the sidebar
+and the top bar; the next Tab goes to the first control of the page.
+
 ## Find anything
 
 The **Search…** field at the top of every page searches the group you are in.

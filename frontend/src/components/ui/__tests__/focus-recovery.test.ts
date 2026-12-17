@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { waitFor } from "@testing-library/react"
 
 import {
+  focusMainContent,
   installFocusRecovery,
+  pageChanged,
   SCOPE_MOUNT_EVENT,
   SCOPE_UNMOUNT_EVENT,
 } from "@/components/ui/focus-recovery"
@@ -213,5 +215,158 @@ describe("installFocusRecovery", () => {
     field.removeAttribute("disabled")
     await wait(20)
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe("a page change in a shell", () => {
+  let stop: () => void
+
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <nav><a id="sidebar-link" href="/locations">Locations</a></nav>
+      <button id="menu-button">Account</button>
+      <main id="main-content">
+        <nav><a id="section-link" href="/admin/users">Users</a></nav>
+        <h1>Locations</h1>
+        <button id="in-page">Add location</button>
+      </main>`
+    stop = installFocusRecovery()
+  })
+
+  afterEach(() => {
+    stop()
+    document.body.innerHTML = ""
+  })
+
+  const byId = (id: string) => document.getElementById(id) as HTMLElement
+  const heading = () => document.querySelector("h1")!
+
+  it("moves the focus from the sidebar link to the new page's heading", async () => {
+    byId("sidebar-link").focus()
+    pageChanged()
+    await waitFor(() => expect(document.activeElement).toBe(heading()))
+    expect(heading()).toHaveAttribute("tabindex", "-1")
+  })
+
+  it("waits for the new page to show its heading", async () => {
+    heading().remove()
+    byId("sidebar-link").focus()
+    pageChanged()
+    await wait(120)
+    expect(byId("sidebar-link")).toHaveFocus()
+    const next = document.createElement("h1")
+    next.textContent = "Locations"
+    byId("main-content").prepend(next)
+    await waitFor(() => expect(document.activeElement).toBe(next))
+  })
+
+  it("moves the focus from a section link inside the main region", async () => {
+    byId("section-link").focus()
+    pageChanged()
+    await waitFor(() => expect(document.activeElement).toBe(heading()))
+  })
+
+  it("leaves a focus the new page placed", async () => {
+    byId("in-page").focus()
+    pageChanged()
+    await wait(120)
+    expect(byId("in-page")).toHaveFocus()
+  })
+
+  it("leaves a focus on <body> alone", async () => {
+    pageChanged()
+    await wait(120)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it("stops when the person moves the focus first", async () => {
+    heading().remove()
+    byId("sidebar-link").focus()
+    pageChanged()
+    await wait(20)
+    byId("menu-button").focus()
+    const next = document.createElement("h1")
+    byId("main-content").prepend(next)
+    await wait(120)
+    expect(byId("menu-button")).toHaveFocus()
+  })
+
+  it("does nothing for a page that was not changed", async () => {
+    byId("sidebar-link").focus()
+    await wait(120)
+    expect(byId("sidebar-link")).toHaveFocus()
+  })
+
+  // A menu as Radix runs one: its item has the focus as the page changes,
+  // and once the menu has gone Radix gives the focus back to its button.
+  function openMenu(): HTMLElement {
+    const menu = document.createElement("div")
+    menu.setAttribute("role", "menu")
+    menu.innerHTML = '<a id="menu-item" href="/settings" role="menuitem">Preferences</a>'
+    document.body.append(menu)
+    menu.dispatchEvent(new CustomEvent(SCOPE_MOUNT_EVENT, { cancelable: true }))
+    byId("menu-item").focus()
+    return menu
+  }
+
+  it("moves the focus on once a menu that opened the page gave it back to its button", async () => {
+    const menu = openMenu()
+    pageChanged()
+    await wait(60)
+    expect(byId("menu-item")).toHaveFocus()
+    menu.remove()
+    setTimeout(() => {
+      menu.dispatchEvent(new CustomEvent(SCOPE_UNMOUNT_EVENT, { cancelable: true }))
+      byId("menu-button").focus()
+    }, 0)
+    await waitFor(() => expect(document.activeElement).toBe(heading()))
+  })
+
+  it("leaves the focus a closing dialog placed in the page", async () => {
+    const dialog = document.createElement("div")
+    dialog.setAttribute("role", "dialog")
+    dialog.innerHTML = '<button id="result">Locations</button>'
+    document.body.append(dialog)
+    dialog.dispatchEvent(new CustomEvent(SCOPE_MOUNT_EVENT, { cancelable: true }))
+    byId("result").focus()
+    pageChanged()
+    dialog.remove()
+    setTimeout(() => {
+      dialog.dispatchEvent(new CustomEvent(SCOPE_UNMOUNT_EVENT, { cancelable: true }))
+      byId("in-page").focus()
+    }, 0)
+    await wait(120)
+    expect(byId("in-page")).toHaveFocus()
+  })
+})
+
+describe("focusMainContent", () => {
+  beforeEach(() => {
+    document.body.innerHTML =
+      '<a id="skip" href="#main-content">Skip</a><main id="main-content"><button id="first">Back</button></main>'
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("focuses the main region until it loses the focus", () => {
+    const main = document.getElementById("main-content")!
+    document.getElementById("skip")!.focus()
+    focusMainContent()
+    expect(main).toHaveFocus()
+    expect(main).toHaveAttribute("tabindex", "-1")
+    document.getElementById("first")!.focus()
+    // A region that stayed focusable would take the focus from every click
+    // on the page's background.
+    expect(main).not.toHaveAttribute("tabindex")
+  })
+
+  it("does nothing without a main region", () => {
+    document.body.innerHTML = '<a id="skip" href="#main-content">Skip</a>'
+    const skip = document.getElementById("skip")!
+    skip.focus()
+    focusMainContent()
+    expect(skip).toHaveFocus()
   })
 })

@@ -312,3 +312,22 @@ describe("<Shell /> — onboarding tour with a group", () => {
     expect(window.localStorage.getItem(SEEN_KEY)).toBeNull()
   })
 })
+
+describe("<Shell /> — skip link (#3320)", () => {
+  it("is the first Tab stop and moves the focus past the sidebar to the page", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.empty())
+    const user = userEvent.setup()
+    renderShell("/no-group")
+    await waitFor(() => expect(screen.getByTestId("probe-user")).toHaveTextContent("u1"))
+
+    await user.tab()
+    const skip = screen.getByRole("link", { name: "Skip to main content" })
+    expect(skip).toHaveFocus()
+    await user.keyboard("{Enter}")
+    const page = document.getElementById("main-content")!
+    expect(page).toHaveFocus()
+    expect(page).toContainElement(screen.getByTestId("probe-restart"))
+    await user.tab()
+    expect(screen.getByTestId("probe-restart")).toHaveFocus()
+  })
+})

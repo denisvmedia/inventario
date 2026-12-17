@@ -5,11 +5,14 @@ import { LogOut, ShieldCheck, User } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 import { ImpersonationBanner } from "@/components/ImpersonationBanner"
+import { SkipLink } from "@/components/SkipLink"
 import { ImpersonationProvider } from "@/features/admin/impersonation/ImpersonationContext"
 import { RouteTitleProvider } from "@/components/routing/RouteTitle"
+import { MAIN_CONTENT_ID } from "@/components/ui/focus-recovery"
 import { Toaster } from "@/components/ui/sonner"
 import { useBackofficeAuth } from "@/features/backoffice/auth/context"
 import { useBackofficeLogout } from "@/features/backoffice/auth/hooks"
+import { usePageChangeFocus } from "@/hooks/usePageChangeFocus"
 import { hardRedirect } from "@/lib/navigation"
 
 // AdminShell is the chrome for every back-office (/admin/* and
@@ -31,6 +34,7 @@ export function AdminShell() {
   const logoutMutation = useBackofficeLogout()
   const { t } = useTranslation("backoffice")
   const location = useLocation()
+  usePageChangeFocus()
 
   async function handleLogout() {
     try {
@@ -50,6 +54,7 @@ export function AdminShell() {
       <ConfirmProvider>
         <ImpersonationProvider>
           <div className="flex min-h-svh flex-col bg-background">
+            <SkipLink />
             <ImpersonationBanner />
             <header
               className="flex h-14 items-center justify-between border-b border-border bg-card px-4"
@@ -92,7 +97,7 @@ export function AdminShell() {
                 </Button>
               </div>
             </header>
-            <main className="flex-1 overflow-y-auto">
+            <main id={MAIN_CONTENT_ID} className="flex-1 overflow-y-auto outline-none">
               <div className="container mx-auto p-6">
                 <Outlet />
               </div>
