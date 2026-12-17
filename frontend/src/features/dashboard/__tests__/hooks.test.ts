@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { recentlyAdded, warrantyBuckets } from "@/features/dashboard/hooks"
 import type { Commodity } from "@/features/commodities/api"
+import { coveredWarrantyCount, isWarrantyCovered } from "@/features/commodities/constants"
 
 function commodity(over: Partial<Commodity>): Commodity {
   return { id: "c", name: "Item", ...over }
@@ -79,6 +80,35 @@ describe("warrantyBuckets", () => {
     // Each row must carry the resolved date — used by the dashboard
     // panel's "N days left" pill.
     expect(expiring[0].expiresAt).toBe(daysFromNow(2))
+  })
+
+  // #3288: one fixed clock so the boundaries do not depend on when the
+  // suite runs. Today and the 60th day are still inside the expiring
+  // window; the day after it is active; yesterday is expired.
+  it("buckets today, tomorrow, the threshold, expired and absent dates", () => {
+    const now = new Date("2026-03-10T23:30:00Z")
+    const items: Commodity[] = [
+      commodity({ id: "today", warranty_expires_at: "2026-03-10" }),
+      commodity({ id: "tomorrow", warranty_expires_at: "2026-03-11" }),
+      commodity({ id: "day60", warranty_expires_at: "2026-05-09" }),
+      commodity({ id: "day61", warranty_expires_at: "2026-05-10" }),
+      commodity({ id: "yesterday", warranty_expires_at: "2026-03-09" }),
+      commodity({ id: "absent" }),
+    ]
+    const { counts, expiring } = warrantyBuckets(items, 10, now)
+    expect(counts).toEqual({ active: 1, expiring: 3, expired: 1, none: 1 })
+    expect(expiring.map((r) => r.commodity.id)).toEqual(["today", "tomorrow", "day60"])
+    // Covered today: everything that has not ended, the expiring ones
+    // included. The four buckets still add up to every item once.
+    expect(coveredWarrantyCount(counts)).toBe(4)
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(items.length)
+  })
+
+  it("treats active and expiring as covered, expired and none as not", () => {
+    expect(isWarrantyCovered("active")).toBe(true)
+    expect(isWarrantyCovered("expiring")).toBe(true)
+    expect(isWarrantyCovered("expired")).toBe(false)
+    expect(isWarrantyCovered("none")).toBe(false)
   })
 
   it("ignores legacy warranty:YYYY-MM-DD tags — the typed field is the only source", () => {

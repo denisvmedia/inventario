@@ -36,10 +36,10 @@ export function InventoryOverview() {
   const addItemHref =
     slug && canAddItems ? `/g/${encodeURIComponent(slug)}/commodities/new` : undefined
   // Warranty stat cards drill into the dedicated WarrantiesListPage with
-  // its tab pre-selected — `?tab=active|expired` matches the param the
-  // page reads in `parseTab(searchParams.get("tab"))`.
+  // the tab that lists the same items preselected — `?tab=covered|expired`
+  // matches the param the page reads in `parseTab(searchParams.get("tab"))`.
   const warrantiesHref = slug ? `/g/${encodeURIComponent(slug)}/warranties` : undefined
-  const activeWarrantiesHref = warrantiesHref ? `${warrantiesHref}?tab=active` : undefined
+  const coveredWarrantiesHref = warrantiesHref ? `${warrantiesHref}?tab=covered` : undefined
   const expiredWarrantiesHref = warrantiesHref ? `${warrantiesHref}?tab=expired` : undefined
   // `compact: true` drops the cents — long currency strings ("CZK
   // 329,849.30") otherwise clip at narrow stat-card widths on mobile
@@ -63,7 +63,7 @@ export function InventoryOverview() {
         currency,
         useCompactNotation ? { notation: "compact" } : { compact: true }
       )
-  const activeCount = data.warrantyStatusCounts.active
+  const coveredCount = data.coveredWarranties
   const expiringCount = data.warrantyStatusCounts.expiring
   const expiredCount = data.warrantyStatusCounts.expired
   return (
@@ -159,20 +159,22 @@ export function InventoryOverview() {
             {showWarranties ? (
               <>
                 <StatCard
-                  label={t("dashboard:stats.activeWarranties")}
-                  value={data.isLoading ? "—" : activeCount}
+                  // Covered today includes the warranties that end within
+                  // 60 days; the sub-line says how many of them that is.
+                  label={t("dashboard:stats.covered")}
+                  value={data.isLoading ? "—" : coveredCount}
                   // Always-truthy `sub` so `StatCard` reserves the
                   // sub-line skeleton during loading and the card height
                   // doesn't change once data resolves. While loading,
                   // `expiringCount` is 0 (initial state); the rendered
                   // text is hidden behind the skeleton so the placeholder
-                  // `0 expiring soon` never paints.
-                  sub={t("dashboard:stats.activeWarrantiesSub", { count: expiringCount })}
+                  // never paints.
+                  sub={t("dashboard:stats.coveredSub", { count: expiringCount })}
                   icon={ShieldCheck}
                   tone="text-status-active"
-                  to={activeWarrantiesHref}
+                  to={coveredWarrantiesHref}
                   isLoading={data.isLoading}
-                  testId="dashboard-active-warranties"
+                  testId="dashboard-covered-warranties"
                 />
                 <StatCard
                   label={t("dashboard:stats.expiredWarranties")}

@@ -7,7 +7,7 @@
     "items": {
       "empty": "No items in this area yet.",
       "guide": "Items assigned to this area appear here. Members who can edit items can add one here or move one from All Items.",
-      "statsActiveWarranties": "Active warranties",
+      "statsCoveredWarranties": "Covered today",
       "statsItems": "Items",
       "statsValue": "Est. value",
       "statsValueExcludes_one": "Excludes {{count}} item without a value",

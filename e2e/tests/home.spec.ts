@@ -72,7 +72,7 @@ test.describe('Home Page', () => {
     await expect(page.locator('h1')).toHaveText('Reports & Analytics');
     await expect(page.getByTestId('reports-card-insurance')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-commodities-count"]')).toBeVisible();
-    await expect(page.locator('[data-testid="dashboard-active-warranties"]')).toBeVisible();
+    await expect(page.locator('[data-testid="dashboard-covered-warranties"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-expired-warranties"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-total-value"]')).toBeVisible();
   });
@@ -93,8 +93,8 @@ test.describe('Home Page', () => {
     await expect(page).toHaveURL(`${groupPath}/commodities?inactive=1`);
 
     await page.goto(startUrl);
-    await page.locator('[data-testid="dashboard-active-warranties"]').click();
-    await expect(page).toHaveURL(`${groupPath}/warranties?tab=active`);
+    await page.locator('[data-testid="dashboard-covered-warranties"]').click();
+    await expect(page).toHaveURL(`${groupPath}/warranties?tab=covered`);
 
     await page.goto(startUrl);
     await page.locator('[data-testid="dashboard-expired-warranties"]').click();

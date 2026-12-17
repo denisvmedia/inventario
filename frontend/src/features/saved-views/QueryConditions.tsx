@@ -100,7 +100,11 @@ export function QueryConditions({
     })
   }
   for (const w of query.warrantyStatuses) {
-    chips.push({ key: `warranty-${w}`, label: t(`commodities:warrantyStatus.${w}`) })
+    // The filter's ranges are disjoint, so the chip names the range.
+    chips.push({
+      key: `warranty-${w}`,
+      label: t(`commodities:savedViews.conditions.warrantyRange.${w}`),
+    })
   }
   if (query.lentOut) chips.push({ key: "lent", label: t("commodities:filter.lentOut") })
   // A deleted tag says so in words, not only in color.

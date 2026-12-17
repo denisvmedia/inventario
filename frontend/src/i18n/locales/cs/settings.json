@@ -457,9 +457,9 @@
     },
     "planFree": "Bezplatný plán",
     "stats": {
-      "activeWarranties": "Aktivní záruky",
+      "coveredWarranties": "Dnes v záruce",
       "estValue": "Odhad. hodnota",
-      "expiringSoon": "Brzy končí platnost",
+      "expiringSoon": "Končí do 60 dnů",
       "items": "Položky"
     },
     "subtitle": "Váš účet, identita a předvolby skupin.",

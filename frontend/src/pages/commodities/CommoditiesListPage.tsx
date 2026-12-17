@@ -1482,16 +1482,18 @@ function SearchAndFilters(props: ToolbarProps) {
               <ChevronDown className="size-3.5" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44">
+          <DropdownMenuContent align="start" className="w-56">
             <DropdownMenuLabel>{t("commodities:filter.warranty")}</DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {/* The options are disjoint ranges of the end date, named as
+                such: picking the first two lists everything covered today. */}
             {COMMODITY_WARRANTY_STATUSES.map((w) => (
               <DropdownMenuCheckboxItem
                 key={w}
                 checked={props.warrantyFilter.includes(w)}
                 onCheckedChange={() => props.onToggleWarranty(w)}
               >
-                {t(`commodities:warranty.${w}`)}
+                {t(`commodities:warrantyRange.${w}`)}
               </DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuContent>

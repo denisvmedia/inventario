@@ -43,12 +43,23 @@ function renderProfile(initialPath = "/profile") {
 // (`data.attributes.global_total` + per-location/area breakdown lists with
 // `{id,name,value}`) so the stub doesn't accidentally mask a contract
 // regression — even though the page only reads `global_total` today.
-function mockDashboardEndpoints(slug: string) {
+function mockDashboardEndpoints(slug: string, commodities: Record<string, unknown>[] = []) {
+  const data = commodities.map((attrs, i) => ({
+    id: `c${i}`,
+    type: "commodities",
+    attributes: { id: `c${i}`, name: `Item ${i}`, ...attrs },
+  }))
   return [
     msw.get(api(`/g/${slug}/commodities`), () =>
       HttpResponse.json({
-        data: [],
-        meta: { commodities: 0, total: 0, page: 1, per_page: 100, total_pages: 1 },
+        data,
+        meta: {
+          commodities: data.length,
+          total: data.length,
+          page: 1,
+          per_page: 100,
+          total_pages: 1,
+        },
       })
     ),
     msw.get(api(`/g/${slug}/commodities/values`), () =>
@@ -255,7 +266,7 @@ describe("<ProfilePage />", () => {
     renderProfile()
     await waitFor(() => expect(screen.getByTestId("profile-stats")).toBeInTheDocument())
     expect(screen.getByTestId("profile-stat-items")).toBeInTheDocument()
-    expect(screen.getByTestId("profile-stat-active-warranties")).toBeInTheDocument()
+    expect(screen.getByTestId("profile-stat-covered-warranties")).toBeInTheDocument()
     expect(screen.getByTestId("profile-stat-expiring-warranties")).toBeInTheDocument()
     expect(screen.getByTestId("profile-stat-est-value")).toBeInTheDocument()
   })
@@ -464,6 +475,44 @@ describe("<ProfilePage />", () => {
         expect(screen.getByTestId("profile-stat-items-value")).toHaveTextContent("0")
       })
       expect(screen.getByTestId("profile-stat-est-value-value").textContent).toMatch(/\$/)
+    })
+
+    it("counts a warranty that ends soon as covered, like Reports (#3288)", async () => {
+      const day = 24 * 60 * 60 * 1000
+      const iso = (offset: number) => new Date(Date.now() + offset * day).toISOString().slice(0, 10)
+      server.use(
+        msw.get(api("/auth/me"), () =>
+          HttpResponse.json({ id: "u1", email: "alex@example.com", default_group_id: "g1" })
+        ),
+        msw.get(api("/groups"), () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: "g1",
+                type: "groups",
+                attributes: { id: "g1", slug: "household", name: "Household" },
+              },
+            ],
+          })
+        ),
+        ...mockDashboardEndpoints("household", [
+          { warranty_expires_at: iso(27) },
+          { warranty_expires_at: iso(400) },
+          { warranty_expires_at: iso(-3) },
+          {},
+        ])
+      )
+      renderProfile("/profile?g=household")
+      await waitFor(() =>
+        expect(screen.getByTestId("profile-stat-covered-warranties-value")).toHaveTextContent("2")
+      )
+      expect(screen.getByTestId("profile-stat-covered-warranties")).toHaveTextContent(
+        "Covered today"
+      )
+      expect(screen.getByTestId("profile-stat-expiring-warranties-value")).toHaveTextContent("1")
+      expect(screen.getByTestId("profile-stat-expiring-warranties")).toHaveTextContent(
+        "Ending within 60 days"
+      )
     })
 
     // Repro for #1679: visiting /profile with ?g=<default> in the URL

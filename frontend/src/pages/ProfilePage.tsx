@@ -74,7 +74,9 @@ export function ProfilePage() {
   const dash = "—"
   const statValues = {
     items: statsReady ? String(dashboard.totalItems) : dash,
-    activeWarranties: statsReady ? String(dashboard.warrantyStatusCounts.active) : dash,
+    // Same meaning as Reports: covered today includes the warranties that
+    // end within 60 days, and the next tile is that part of it.
+    coveredWarranties: statsReady ? String(dashboard.coveredWarranties) : dash,
     expiringSoon: statsReady ? String(dashboard.warrantyStatusCounts.expiring) : dash,
     estValue: statsReady ? formatCurrency(dashboard.totalValue, groupCurrency) : dash,
   }
@@ -230,11 +232,11 @@ export function ProfilePage() {
           />
           <StatTile
             icon={ShieldCheck}
-            label={t("settings:profile.stats.activeWarranties")}
-            value={statValues.activeWarranties}
+            label={t("settings:profile.stats.coveredWarranties")}
+            value={statValues.coveredWarranties}
             iconClassName="text-status-active"
             valueClassName="text-status-active"
-            testId="profile-stat-active-warranties"
+            testId="profile-stat-covered-warranties"
           />
           <StatTile
             icon={ShieldCheck}

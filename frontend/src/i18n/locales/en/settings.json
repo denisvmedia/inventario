@@ -443,9 +443,9 @@
     },
     "planFree": "Free plan",
     "stats": {
-      "activeWarranties": "Active warranties",
+      "coveredWarranties": "Covered today",
       "estValue": "Est. value",
-      "expiringSoon": "Expiring soon",
+      "expiringSoon": "Ending within 60 days",
       "items": "Items"
     },
     "subtitle": "Your account, identity, and group preferences.",

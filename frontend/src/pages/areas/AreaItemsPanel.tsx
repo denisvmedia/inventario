@@ -4,6 +4,7 @@ import { Package, ShieldCheck, TrendingUp } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCommodities, useCommoditiesValue } from "@/features/commodities/hooks"
 import type { ListCommoditiesOptions } from "@/features/commodities/api"
+import { COVERED_WARRANTY_STATUSES } from "@/features/commodities/constants"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useSectionVisible } from "@/features/group/sections"
 import { formatCurrency } from "@/lib/intl"
@@ -30,14 +31,19 @@ function AreaStats({ options, total }: { options: ListCommoditiesOptions; total?
   const enabled = !!currentGroup
   const areaId = options.areaId
   const showWarranties = useSectionVisible("warranties")
-  // Count across the entire filtered area, including pages we haven't opened.
-  const includeActive =
-    !options.warrantyStatuses?.length || options.warrantyStatuses.includes("active")
+  // Count across the entire filtered area, including pages we haven't
+  // opened. Covered today means the same as in Reports: the warranty ends
+  // today or later, so the ones ending within 60 days count too. A
+  // warranty filter narrows that to the covered statuses it selects.
+  const coveredStatuses: string[] = options.warrantyStatuses?.length
+    ? COVERED_WARRANTY_STATUSES.filter((s) => options.warrantyStatuses?.includes(s))
+    : [...COVERED_WARRANTY_STATUSES]
+  const includeCovered = coveredStatuses.length > 0
   const warranties = useCommodities(
-    { ...options, page: 1, perPage: 1, warrantyStatuses: ["active"] },
-    { enabled: enabled && includeActive && showWarranties }
+    { ...options, page: 1, perPage: 1, warrantyStatuses: coveredStatuses },
+    { enabled: enabled && includeCovered && showWarranties }
   )
-  const active = !includeActive
+  const covered = !includeCovered
     ? 0
     : warranties.isPlaceholderData
       ? undefined
@@ -71,12 +77,12 @@ function AreaStats({ options, total }: { options: ListCommoditiesOptions; total?
       {showWarranties ? (
         <StatCell
           icon={ShieldCheck}
-          label={t("locations:areaDetail.items.statsActiveWarranties")}
-          value={active == null ? "—" : String(active)}
-          loading={includeActive && warranties.isLoading}
+          label={t("locations:areaDetail.items.statsCoveredWarranties")}
+          value={covered == null ? "—" : String(covered)}
+          loading={includeCovered && warranties.isLoading}
           valueClassName="text-status-active"
           iconClassName="text-status-active"
-          testId="area-detail-items-active-warranties"
+          testId="area-detail-items-covered-warranties"
         />
       ) : null}
       <StatCell

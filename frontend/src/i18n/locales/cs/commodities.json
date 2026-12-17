@@ -673,7 +673,13 @@
       "tag": "Štítek {{tag}}",
       "tagAny": "Kterýkoli z: {{tag}}",
       "text": "Hledat „{{text}}“",
-      "untagged": "Bez štítků"
+      "untagged": "Bez štítků",
+      "warrantyRange": {
+        "active": "Záruka déle než 60 dní",
+        "expired": "Záruka vypršela",
+        "expiring": "Záruka končí do 60 dnů",
+        "none": "Záruka bez data konce"
+      }
     },
     "dashboard": {
       "count_one": "{{count}} položka",
@@ -1239,5 +1245,11 @@
     "titleMany_many": "Přesunout {{count}} položky do jiné skupiny",
     "titleMany_one": "Přesunout {{count}} položku do jiné skupiny",
     "titleMany_other": "Přesunout {{count}} položek do jiné skupiny"
+  },
+  "warrantyRange": {
+    "active": "Zbývá víc než 60 dní",
+    "expired": "Vypršela",
+    "expiring": "Končí do 60 dnů",
+    "none": "Bez data konce"
   }
 }

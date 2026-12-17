@@ -6,8 +6,8 @@
  *      (status=active), one expiring 30 days out (status=expiring),
  *      one expiring last week (status=expired).
  *   2. Open the dedicated /g/:slug/warranties page → assert each row
- *      lands on the right tab (the Active/Expiring/Expired filter
- *      hits the BE `warranty_status=` param shipped with #1367).
+ *      lands on the right tab (Covered lists the active and the
+ *      expiring row, Ending soon only the expiring one).
  *   3. Open one commodity's detail page, click the Warranty tab,
  *      and check the status pill matches the seeded date.
  *
@@ -130,10 +130,11 @@ test.describe('Warranties — list view + detail surface', () => {
       await expect(page.locator(`[data-testid="warranties-row-${activeId}"]`)).toHaveCount(0)
       await expect(page.locator(`[data-testid="warranties-row-${expiredId}"]`)).toHaveCount(0)
 
-      // 2) "Active" tab — hits the BE `warranty_status=active` filter.
-      await page.getByTestId('warranties-tab-active').click()
+      // 2) "Covered" tab — every warranty that covers its item today,
+      //    the one ending within 60 days included (#3288).
+      await page.getByTestId('warranties-tab-covered').click()
       await expect(page.getByTestId(`warranties-row-${activeId}`)).toBeVisible({ timeout: 15000 })
-      await expect(page.locator(`[data-testid="warranties-row-${expiringId}"]`)).toHaveCount(0)
+      await expect(page.getByTestId(`warranties-row-${expiringId}`)).toBeVisible()
       await expect(page.locator(`[data-testid="warranties-row-${expiredId}"]`)).toHaveCount(0)
 
       // 3) "Expired" tab — hits warranty_status=expired.

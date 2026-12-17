@@ -22,8 +22,9 @@ results you opened recently.
 ## Your profile
 
 Open **Profile** from the sidebar to see your identity card — your name, email,
-a snapshot of your inventory (items, active warranties, expiring soon, estimated
-value), and the groups you belong to.
+a snapshot of your inventory (items, warranties covered today, those ending
+within 60 days, estimated value), and the groups you belong to. The numbers
+mean the same as in [Reports & Analytics](../reports/).
 
 ![Your profile page showing the identity card, inventory snapshot, and groups](../../assets/screenshots/profile.png)
 

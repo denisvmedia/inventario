@@ -30,11 +30,6 @@
     "untitled": "Предмет без названия"
   },
   "stats": {
-    "activeWarranties": "Активные гарантии",
-    "activeWarrantiesSub_one": "{{count}} истекает скоро",
-    "activeWarrantiesSub_few": "{{count}} истекают скоро",
-    "activeWarrantiesSub_many": "{{count}} истекают скоро",
-    "activeWarrantiesSub_other": "{{count}} истекает скоро",
     "expiredWarranties": "Истёкшие гарантии",
     "expiredWarrantiesSub": "Стоит продлить",
     "totalItems": "Всего предметов",
@@ -44,11 +39,16 @@
     "totalValueExcludes_few": "Не учтены {{count}} предмета без стоимости",
     "totalValueExcludes_many": "Не учтено {{count}} предметов без стоимости",
     "totalValueExcludes_other": "Не учтено {{count}} предмета без стоимости",
-    "totalValueSub": "Сумма текущих стоимостей или цен покупки"
+    "totalValueSub": "Сумма текущих стоимостей или цен покупки",
+    "covered": "На гарантии сегодня",
+    "coveredSub_one": "{{count}} истекает в течение 60 дней",
+    "coveredSub_few": "{{count}} истекают в течение 60 дней",
+    "coveredSub_many": "{{count}} истекают в течение 60 дней",
+    "coveredSub_other": "{{count}} истекают в течение 60 дней"
   },
   "tagline": "В общее число входят неактивные предметы и черновики. В сумму в {{currency}} входят только предметы в использовании, кроме черновиков.",
   "warrantyHealth": {
-    "description": "Распределение статусов по всем предметам.",
+    "description": "Каждый предмет учитывается один раз, по дате окончания гарантии.",
     "empty": "Предметов пока нет. Распределение гарантий появится, как только вы начнёте вести инвентарь.",
     "title": "Состояние гарантий"
   }

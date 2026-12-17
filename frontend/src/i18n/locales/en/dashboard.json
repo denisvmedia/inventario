@@ -26,9 +26,9 @@
     "untitled": "Untitled item"
   },
   "stats": {
-    "activeWarranties": "Active warranties",
-    "activeWarrantiesSub_one": "{{count}} expiring soon",
-    "activeWarrantiesSub_other": "{{count}} expiring soon",
+    "covered": "Covered today",
+    "coveredSub_one": "{{count}} ends within 60 days",
+    "coveredSub_other": "{{count}} end within 60 days",
     "expiredWarranties": "Expired warranties",
     "expiredWarrantiesSub": "Consider renewal",
     "totalItems": "Total items",
@@ -40,7 +40,7 @@
   },
   "tagline": "Item counts include inactive items and drafts. The value in {{currency}} covers only items in use, excluding drafts.",
   "warrantyHealth": {
-    "description": "Status distribution across all items.",
+    "description": "Each item counts once, by its warranty end date.",
     "empty": "No items yet. Warranty distribution lights up once you start tracking inventory.",
     "title": "Warranty health"
   }

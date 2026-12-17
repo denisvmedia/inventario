@@ -261,9 +261,9 @@ describe("<InventoryOverview />", () => {
       "href",
       `/g/${SLUG}/commodities`
     )
-    expect(screen.getByTestId("dashboard-active-warranties").closest("a")).toHaveAttribute(
+    expect(screen.getByTestId("dashboard-covered-warranties").closest("a")).toHaveAttribute(
       "href",
-      `/g/${SLUG}/warranties?tab=active`
+      `/g/${SLUG}/warranties?tab=covered`
     )
     expect(screen.getByTestId("dashboard-expired-warranties").closest("a")).toHaveAttribute(
       "href",
@@ -291,6 +291,38 @@ describe("<InventoryOverview />", () => {
     expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("1")
     expect(screen.getByTestId("dashboard-warranty-health-expired")).toHaveTextContent("1")
     expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("1")
+    // The rows name disjoint ranges of the end date.
+    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent(
+      "More than 60 days left"
+    )
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent(
+      "Ends within 60 days"
+    )
+    expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("No end date")
+  })
+
+  it("counts a warranty that ends soon as covered today (#3288)", async () => {
+    // One warranty ends in 27 days and nothing else has one: it covers the
+    // item today and also ends within 60 days.
+    const todayPlus27 = new Date(Date.now() + 27 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("c-expiring", { name: "Kettle", warranty_expires_at: todayPlus27 }),
+        commodityResource("c-none", { name: "Lamp" }),
+        commodityResource("c-none-2", { name: "Rug" }),
+      ]),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    const covered = await screen.findByTestId("dashboard-covered-warranties")
+    await waitFor(() => expect(covered).toHaveTextContent("Covered today1"))
+    expect(covered).toHaveTextContent("1 ends within 60 days")
+    expect(covered.closest("a")).toHaveAttribute("href", `/g/${SLUG}/warranties?tab=covered`)
+    // The distribution still counts the item once.
+    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent("0")
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("1")
+    expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("2")
   })
 
   it("renders the Expiring Warranties panel with one row per expiring item", async () => {
@@ -535,7 +567,7 @@ describe("<InventoryOverview /> in a group that hides sections (#1607)", () => {
       expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("1")
     )
     expect(screen.getByTestId("dashboard-total-value")).toBeInTheDocument()
-    expect(screen.queryByTestId("dashboard-active-warranties")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("dashboard-covered-warranties")).not.toBeInTheDocument()
     expect(screen.queryByTestId("dashboard-expired-warranties")).not.toBeInTheDocument()
     expect(screen.queryByTestId("dashboard-expiring-warranties")).not.toBeInTheDocument()
     expect(screen.queryByTestId("dashboard-warranty-health")).not.toBeInTheDocument()

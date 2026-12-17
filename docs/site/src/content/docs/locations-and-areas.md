@@ -61,8 +61,9 @@ Choose **Add item** above the search box to file a new item directly in
 this area. Switch between **Photo cards**, **Compact cards**, and **List**
 as on [All Items](../items/#the-all-items-page-search-filter-sort).
 The area stays fixed when you clear filters, follow a tag, or select all
-matching items for a bulk edit. The item and active warranty counts follow
-the filters. Estimated value covers the whole area.
+matching items for a bulk edit. The item and **Covered today** counts follow
+the filters; covered includes warranties that end within 60 days. Estimated
+value covers the whole area.
 
 Select a card or row for **Quick view**, or choose **Details** to open the
 item page. Browser Back returns to this area with its search and page intact.

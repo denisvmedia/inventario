@@ -6,14 +6,14 @@
     "fallbackTitle": "Oblast",
     "items": {
       "empty": "V této oblasti zatím nejsou žádné položky.",
-      "statsActiveWarranties": "Aktivní záruky",
       "statsItems": "Položky",
       "statsValue": "Odhad. hodnota",
       "statsValueExcludes_one": "Nezahrnuje {{count}} položku bez hodnoty",
       "statsValueExcludes_few": "Nezahrnuje {{count}} položky bez hodnoty",
       "statsValueExcludes_many": "Nezahrnuje {{count}} položky bez hodnoty",
       "statsValueExcludes_other": "Nezahrnuje {{count}} položek bez hodnoty",
-      "guide": "Zde najdete položky přiřazené této oblasti. Členové s právem úprav sem mohou přidat položku nebo ji přesunout ze seznamu všech položek."
+      "guide": "Zde najdete položky přiřazené této oblasti. Členové s právem úprav sem mohou přidat položku nebo ji přesunout ze seznamu všech položek.",
+      "statsCoveredWarranties": "Dnes v záruce"
     },
     "printAreaAndItemLabels": "Štítky pro oblast a její položky",
     "printAreaLabel": "Štítek pro tuto oblast",

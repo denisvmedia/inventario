@@ -30,11 +30,6 @@
     "untitled": "Položka bez názvu"
   },
   "stats": {
-    "activeWarranties": "Aktivní záruky",
-    "activeWarrantiesSub_one": "{{count}} brzy vyprší",
-    "activeWarrantiesSub_few": "{{count}} brzy vyprší",
-    "activeWarrantiesSub_many": "{{count}} brzy vyprší",
-    "activeWarrantiesSub_other": "{{count}} brzy vyprší",
     "expiredWarranties": "Vypršelé záruky",
     "expiredWarrantiesSub": "Zvažte obnovení",
     "totalItems": "Celkem položek",
@@ -44,11 +39,16 @@
     "totalValueExcludes_few": "Nezahrnuje {{count}} položky bez hodnoty",
     "totalValueExcludes_many": "Nezahrnuje {{count}} položky bez hodnoty",
     "totalValueExcludes_other": "Nezahrnuje {{count}} položek bez hodnoty",
-    "totalValueSub": "Součet aktuálních hodnot nebo nákupních cen"
+    "totalValueSub": "Součet aktuálních hodnot nebo nákupních cen",
+    "covered": "Dnes v záruce",
+    "coveredSub_one": "{{count}} končí do 60 dnů",
+    "coveredSub_few": "{{count}} končí do 60 dnů",
+    "coveredSub_many": "{{count}} končí do 60 dnů",
+    "coveredSub_other": "{{count}} končí do 60 dnů"
   },
   "tagline": "Počty zahrnují i neaktivní položky a koncepty. Hodnota v {{currency}} zahrnuje jen používané položky bez konceptů.",
   "warrantyHealth": {
-    "description": "Rozložení stavu napříč všemi položkami.",
+    "description": "Každá položka se počítá jednou, podle data konce záruky.",
     "empty": "Zatím žádné položky. Rozložení záruk se zobrazí, jakmile začnete evidovat inventář.",
     "title": "Stav záruk"
   }

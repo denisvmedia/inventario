@@ -4,6 +4,7 @@ import { useMemo } from "react"
 import { useAllCommodities, useCommoditiesValue } from "@/features/commodities/hooks"
 import type { Commodity } from "@/features/commodities/api"
 import {
+  coveredWarrantyCount,
   effectiveWarrantyExpiry,
   warrantyStatus,
   type CommodityWarrantyStatus,
@@ -37,9 +38,14 @@ export interface DashboardData {
   // is missing). The list is what the "Recently Added" card renders.
   recent: Commodity[]
   // Warranty bucket counts (active / expiring / expired / none) over
-  // the loaded commodities slice. Drives the "Warranty Health" panel
-  // bars + the upper bound for the bar widths.
+  // the loaded commodities slice. The buckets are disjoint, so they drive
+  // the "Warranty health" distribution without counting an item twice.
   warrantyStatusCounts: Record<CommodityWarrantyStatus, number>
+  // Items whose warranty covers them today (ends today or later): the
+  // active and expiring buckets together. Reports and Profile show this
+  // as "Covered today", with the expiring bucket as the part that ends
+  // soon.
+  coveredWarranties: number
   // Items whose warranty status is "expiring" (≤60 days from expiry),
   // sorted by expiry ascending (next-to-expire first). Drives the
   // "Expiring Warranties" panel — capped at five rows so the panel
@@ -149,6 +155,7 @@ export function useDashboardData(): DashboardData {
       unvaluedCount: values.data?.unvaluedCount ?? 0,
       recent: recentlyAdded(list, 5),
       warrantyStatusCounts: counts,
+      coveredWarranties: coveredWarrantyCount(counts),
       expiringWarranties: expiring,
     }
   }, [

@@ -290,7 +290,7 @@ describe("<AreaDetailPage />", () => {
     expect(screen.queryByTestId("commodities-table")).not.toBeInTheDocument()
   })
 
-  it("renders the toolbar (search + filters + sort + view-mode toggles) and the active-warranties stat", async () => {
+  it("renders the toolbar (search + filters + sort + view-mode toggles) and the covered-warranties stat", async () => {
     const items = [
       commodityResource("c1", {
         name: "Espresso",
@@ -325,8 +325,41 @@ describe("<AreaDetailPage />", () => {
     expect(screen.getByTestId("commodities-view-grid")).toBeInTheDocument()
     expect(screen.getByTestId("commodities-view-list")).toBeInTheDocument()
     expect(screen.getByTestId("commodities-view-compact")).toBeInTheDocument()
-    // Active-warranties stat — third stat cell, mock-parity Level 3.
-    expect(screen.getByTestId("area-detail-items-active-warranties")).toBeInTheDocument()
+    // Covered-warranties stat — third stat cell, mock-parity Level 3.
+    expect(screen.getByTestId("area-detail-items-covered-warranties")).toBeInTheDocument()
+  })
+
+  it("counts warranties that end soon as covered today (#3288)", async () => {
+    const items = [
+      commodityResource("c1", { name: "Kettle", area_id: "a1", status: "in_use" }),
+      commodityResource("c2", { name: "Fridge", area_id: "a1", status: "in_use" }),
+    ]
+    const warrantyQueries: string[][] = []
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.detail(
+        SLUG,
+        "a1",
+        areaResource("a1", { name: "Kitchen", location_id: "loc1" })
+      ),
+      ...locationHandlers.detail(SLUG, "loc1", locationResource("loc1", { name: "Main House" })),
+      ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Main House" })]),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const statuses = new URL(request.url).searchParams.getAll("warranty_status")
+        if (statuses.length === 0) return HttpResponse.json(commodityListBody(items))
+        warrantyQueries.push(statuses.sort())
+        // One warranty ends in 27 days, the other in a year: both cover
+        // their item today.
+        return HttpResponse.json({ data: items.slice(0, 1), meta: { commodities: 2 } })
+      }),
+      ...commodityHandlers.values(SLUG, { areaTotals: [] }),
+      ...fileHandlers.list(SLUG, [])
+    )
+    renderDetail(`/g/${SLUG}/areas/a1`)
+    const stat = await screen.findByTestId("area-detail-items-covered-warranties")
+    await waitFor(() => expect(stat).toHaveTextContent("2"))
+    expect(stat).toHaveTextContent("Covered today")
+    expect(warrantyQueries.at(-1)).toEqual(["active", "expiring"])
   })
 
   it("typing in the toolbar search debounces a refetch with the q= filter applied", async () => {
@@ -604,7 +637,7 @@ describe("<AreaDetailPage />", () => {
 })
 
 describe("<AreaDetailPage /> in a group that hides warranties (#1607)", () => {
-  it("leaves out the active-warranties stat", async () => {
+  it("leaves out the covered-warranties stat", async () => {
     server.use(
       ...groupHandlers.list([{ ...groupFixture[0], hidden_sections: ["warranties"] }]),
       ...areaHandlers.detail(
@@ -627,7 +660,7 @@ describe("<AreaDetailPage /> in a group that hides warranties (#1607)", () => {
     renderDetail(`/g/${SLUG}/areas/a1`)
     const stats = await screen.findByTestId("area-detail-items-stats")
     await waitFor(() => expect(stats).toHaveClass("sm:grid-cols-2"))
-    expect(screen.queryByTestId("area-detail-items-active-warranties")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("area-detail-items-covered-warranties")).not.toBeInTheDocument()
     expect(screen.getByTestId("area-detail-items-value")).toBeInTheDocument()
   })
 })

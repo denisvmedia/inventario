@@ -18,8 +18,8 @@ import { WARRANTY_STATUS_CONFIG } from "@/components/warranty/config"
 import { useAreas } from "@/features/areas/hooks"
 import { useAllCommodities } from "@/features/commodities/hooks"
 import {
-  COMMODITY_WARRANTY_STATUSES,
   effectiveWarrantyExpiry,
+  isWarrantyCovered,
   warrantyStatus,
   type CommodityWarrantyStatus,
 } from "@/features/commodities/constants"
@@ -28,12 +28,14 @@ import { useCurrentGroup } from "@/features/group/GroupContext"
 import { formatDate } from "@/lib/intl"
 import { cn } from "@/lib/utils"
 
-// Tabs map 1:1 to the BE `warranty_status=` filter; "all" is intentionally
-// dropped — the four summary cards above the tabs already give the
-// aggregate view. The default tab is "expiring" (the most actionable
-// bucket); the URL omits ?tab when on the default so a fresh load looks
-// the same with or without the param.
-const VALID_TABS = COMMODITY_WARRANTY_STATUSES
+// The tabs answer two questions: what is covered today ("covered": the
+// warranty ends today or later) and what needs attention ("expiring",
+// the part of covered that ends within 60 days; "expired"; "none", no end
+// date). Covered includes the expiring rows, so the two tabs overlap on
+// purpose; the summary cards above stay disjoint. The default tab is
+// "expiring" (the most actionable list); the URL omits ?tab when on the
+// default so a fresh load looks the same with or without the param.
+const VALID_TABS = ["covered", "expiring", "expired", "none"] as const
 type WarrantyTab = (typeof VALID_TABS)[number]
 
 const DEFAULT_TAB: WarrantyTab = "expiring"
@@ -41,9 +43,21 @@ const DEFAULT_TAB: WarrantyTab = "expiring"
 // omits the badge per the design mock — that bucket is the catch-all
 // rather than something the user is monitoring, so the count would
 // just be visual noise.
-const TAB_COUNTERS: ReadonlySet<WarrantyTab> = new Set(["expiring", "active", "expired"])
+const TAB_COUNTERS: ReadonlySet<WarrantyTab> = new Set(["covered", "expiring", "expired"])
+// Visual binding per tab: covered reads in the active tone.
+const TAB_STATUS: Record<WarrantyTab, CommodityWarrantyStatus> = {
+  covered: "active",
+  expiring: "expiring",
+  expired: "expired",
+  none: "none",
+}
+// Disjoint summary: covered + expired + no end date = every item.
+const SUMMARY_TABS = ["covered", "expired", "none"] as const satisfies readonly WarrantyTab[]
 
 function parseTab(raw: string | null): WarrantyTab {
+  // ?tab=active predates the covered tab; it listed part of what covered
+  // lists now, so old links and bookmarks land there.
+  if (raw === "active") return "covered"
   return (VALID_TABS as readonly string[]).includes(raw ?? "") ? (raw as WarrantyTab) : DEFAULT_TAB
 }
 
@@ -57,9 +71,9 @@ function daysUntil(dateStr: string | undefined): number | null {
 }
 
 // WarrantiesListPage is the dedicated `/g/:slug/warranties` surface
-// (#1367, polish #1529). Group-wide list of commodities partitioned by
-// warranty status with four tabs (Expiring / Active / Expired / No
-// Warranty), four tinted summary cards above, and a row layout that
+// (#1367, polish #1529). Group-wide list of commodities by warranty
+// status with four tabs (Covered / Ending soon / Expired / No end date),
+// three tinted summary cards above, and a row layout that
 // surfaces the next-action ("N days left" or "N days ago") in the
 // status colour. The status pill itself is the canonical
 // `WarrantyBadge` so all four warranty surfaces (badge / list rows /
@@ -99,43 +113,44 @@ export function WarrantiesListPage() {
     return (id: string | undefined) => (id ? (map.get(id) ?? "") : "")
   }, [areas.data])
 
-  // Bucket every commodity into one of the four warranty statuses.
-  // Used both for the per-tab counters and the active-tab list. Using
-  // a single pass keeps the page responsive even when the dataset
-  // grows; the alternative (four `filter()` calls) re-walks the array
-  // four times for the same result.
+  // Bucket every commodity by its warranty status in one pass, and list
+  // the covered rows (active and expiring) under their own tab too. The
+  // single pass keeps the page responsive as the dataset grows.
   const today = useUtcDay()
   const buckets = useMemo(() => {
     const now = new Date(today)
-    const out: Record<CommodityWarrantyStatus, BucketRow[]> = {
-      active: [],
+    const out: Record<WarrantyTab, BucketRow[]> = {
+      covered: [],
       expiring: [],
       expired: [],
       none: [],
     }
     for (const c of list.data?.commodities ?? []) {
       const expiresAt = effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at })
-      const s = warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)
-      out[s].push({ commodity: c, expiresAt })
+      const status = warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)
+      const row = { commodity: c, expiresAt, status }
+      if (isWarrantyCovered(status)) out.covered.push(row)
+      if (status !== "active") out[status].push(row)
     }
     // Sort by expiry ascending: surfaces the most-actionable rows
-    // first inside Expiring (next to lapse on top), and Active (next
-    // to enter the expiring window on top). Expired is reversed so
-    // the *most recently* lapsed rows are on top — those are the
-    // ones the user is most likely to act on (renew / replace).
-    for (const status of COMMODITY_WARRANTY_STATUSES) {
-      out[status].sort((a, b) => (a.expiresAt ?? "").localeCompare(b.expiresAt ?? ""))
+    // first inside Expiring (next to lapse on top), and Covered (next
+    // to end on top). Expired is reversed so the *most recently*
+    // lapsed rows are on top — those are the ones the user is most
+    // likely to act on (renew / replace).
+    for (const tab of VALID_TABS) {
+      out[tab].sort((a, b) => (a.expiresAt ?? "").localeCompare(b.expiresAt ?? ""))
     }
     out.expired.reverse()
     return out
   }, [list.data?.commodities, today])
 
-  const counts: Record<CommodityWarrantyStatus, number> = {
-    active: buckets.active.length,
+  const counts: Record<WarrantyTab, number> = {
+    covered: buckets.covered.length,
     expiring: buckets.expiring.length,
     expired: buckets.expired.length,
     none: buckets.none.length,
   }
+  const countsReady = list.isSuccess && !list.isPlaceholderData
 
   function setTab(next: WarrantyTab) {
     const params = new URLSearchParams(searchParams)
@@ -168,25 +183,42 @@ export function WarrantiesListPage() {
         </GuidedEmpty>
       ) : (
         <>
-          {/* Status summary cards — counts mirror the per-tab badges. */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="warranties-summary">
-            {VALID_TABS.map((status) => {
-              const visual = WARRANTY_STATUS_CONFIG[status]
+          {/* Status summary: three disjoint counts that add up to every
+              item. Covered says how many of its warranties end within 60
+              days, so ending soon never reads as uncovered. */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="warranties-summary">
+            {SUMMARY_TABS.map((tab) => {
+              const visual = WARRANTY_STATUS_CONFIG[TAB_STATUS[tab]]
               const Icon = visual.icon
               return (
                 <Card
-                  key={status}
-                  className={cn("gap-3 border", visual.bg, visual.border)}
-                  data-testid={`warranties-summary-${status}`}
+                  key={tab}
+                  className={cn(
+                    "gap-3 border",
+                    visual.bg,
+                    visual.border,
+                    tab === "covered" && "col-span-2 sm:col-span-1"
+                  )}
+                  data-testid={`warranties-summary-${tab}`}
                 >
                   <CardHeader className="pb-1">
                     <Icon className={cn("size-5", visual.text)} aria-hidden="true" />
                   </CardHeader>
                   <CardContent>
                     <p className={cn("text-2xl font-bold", visual.text)}>
-                      {list.isSuccess && !list.isPlaceholderData ? counts[status] : "—"}
+                      {countsReady ? counts[tab] : "—"}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{t(visual.i18nKey)}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {t(`warranties:list.summary.${tab}`)}
+                    </p>
+                    {tab === "covered" && countsReady ? (
+                      <p
+                        className="mt-0.5 text-xs text-status-expiring"
+                        data-testid="warranties-summary-covered-expiring"
+                      >
+                        {t("warranties:list.summary.coveredExpiring", { count: counts.expiring })}
+                      </p>
+                    ) : null}
                   </CardContent>
                 </Card>
               )
@@ -199,7 +231,7 @@ export function WarrantiesListPage() {
             data-testid="warranties-tabs"
           >
             {VALID_TABS.map((s) => {
-              const visual = WARRANTY_STATUS_CONFIG[s]
+              const visual = WARRANTY_STATUS_CONFIG[TAB_STATUS[s]]
               const showCounter = TAB_COUNTERS.has(s) && counts[s] > 0
               return (
                 <button
@@ -246,14 +278,14 @@ export function WarrantiesListPage() {
           ) : (
             <Card className="overflow-hidden p-0" data-testid="warranties-list">
               <ul>
-                {rows.map(({ commodity, expiresAt }, i) => (
+                {rows.map(({ commodity, expiresAt, status }, i) => (
                   <li key={commodity.id ?? `idx-${i}`}>
                     {i > 0 ? <Separator /> : null}
                     <WarrantyRow
                       commodity={commodity}
                       expiresAt={expiresAt}
                       slug={slug}
-                      status={tab}
+                      status={status}
                       areaName={areaName(commodity.area_id)}
                     />
                   </li>
@@ -269,7 +301,7 @@ export function WarrantiesListPage() {
 
 function EmptyState({ tab, slug }: { tab: WarrantyTab; slug: string }) {
   const { t } = useTranslation(["warranties", "common"])
-  const visual = WARRANTY_STATUS_CONFIG[tab]
+  const visual = WARRANTY_STATUS_CONFIG[TAB_STATUS[tab]]
   const Icon = visual.icon
   return (
     <div
@@ -292,11 +324,13 @@ interface BucketRow {
   // Resolved expiry date from `warranty_expires_at`. Undefined only
   // for rows in the "none" bucket.
   expiresAt: string | undefined
+  // The row's own status, so a covered row that ends soon keeps the
+  // expiring tone in the Covered tab.
+  status: CommodityWarrantyStatus
 }
 
 interface WarrantyRowProps extends BucketRow {
   slug: string
-  status: WarrantyTab
   areaName: string
 }
 

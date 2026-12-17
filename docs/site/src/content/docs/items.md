@@ -861,7 +861,9 @@ The **All Items** page lists every item in your group. Across the top you have:
 - **Fields** — filter by the values of your group's
   [custom fields](../custom-fields/#find-items-by-their-custom-fields). The
   menu appears once your group has a custom field.
-- **Warranty** — filter by warranty state (active, expiring, expired, or none).
+- **Warranty** — filter by the warranty end date: **More than 60 days left**,
+  **Ends within 60 days**, **Expired**, or **No end date**. The ranges do not
+  overlap; select the first two for everything covered today.
 - **Lent out** — show only items currently lent out.
 - **No location** — show only items not placed in any area. Turning it on
   clears the **Location** filter.

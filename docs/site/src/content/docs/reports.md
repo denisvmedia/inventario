@@ -20,8 +20,11 @@ Totals cover all pages in the group.
   the card to see those items. It uses each item's current value or, if
   missing, its purchase price in the group currency. The card says how
   many of those items have neither amount. A known zero still counts.
-- Select an active or expired warranty count to open the corresponding
-  tab. The upcoming list shows the next five expirations within 60 days.
+- **Covered today** counts the warranties that end today or later, and says
+  how many of them end within 60 days. Select it, or the expired count, to
+  open the same items on the Warranties page. The upcoming list shows the
+  next five expirations within 60 days. **Warranty health** splits the
+  items into date ranges that do not overlap, so each item counts once.
   Groups that hide Warranties also hide these cards.
 - Open a recently added item, follow **Needs attention** to your
   [Inbox](../inbox/), or revisit a [saved view](../items/#saved-views).
