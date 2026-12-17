@@ -199,8 +199,8 @@ helm upgrade --install inventario ./helm/inventario \
 ### The container starts and exits, complaining about the admin password
 
 The initial admin password goes through the same validation as any other: at
-least 8 characters, with an upper-case letter, a lower-case letter and a
-digit. A password that fails it stops the setup before the first user exists,
+least 8 characters and at most 72 bytes, with an upper-case letter, a
+lower-case letter and a digit. A password that fails it stops the setup before the first user exists,
 which reads as a container that will not boot.
 
 ### The server refuses the database URL: "has an @ after the host"

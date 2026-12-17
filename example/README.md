@@ -89,7 +89,7 @@ If you want full control instead of the script, configure the two files by hand.
    openssl rand -hex 32   # -> FILE_SIGNING_KEY
    ```
 
-   Also set a strong **`ADMIN_PASSWORD`** in `.env` (≥8 chars with an upper-case letter, a lower-case letter, and a digit). `.env.example` ships it empty and the base compose **fails closed** — `docker compose config`/`up` errors until you set it. Change the default `POSTGRES_PASSWORD` / `POSTGRES_MIGRATOR_PASSWORD` too before production.
+   Also set a strong **`ADMIN_PASSWORD`** in `.env` (≥8 chars and at most 72 bytes, with an upper-case letter, a lower-case letter, and a digit). `.env.example` ships it empty and the base compose **fails closed** — `docker compose config`/`up` errors until you set it. Change the default `POSTGRES_PASSWORD` / `POSTGRES_MIGRATOR_PASSWORD` too before production.
 
 3. **Create the override file.** This is where you make structural changes (host port, image vs. source, resource limits). Two things in the override are **mandatory** for a working deployment, because the base `docker-compose.yaml` provides neither:
 
@@ -226,7 +226,7 @@ example/
 | `DEFAULT_TENANT_NAME` | `Default Organization` | Initial organization name (first run only). |
 | `DEFAULT_TENANT_SLUG` | `default` | Initial tenant slug (first run only). |
 | `ADMIN_EMAIL` | `admin@example.com` | Initial admin user email (first run only). |
-| `ADMIN_PASSWORD` | generated / **required** | Initial admin user password (first run only). `setup.sh` generates a strong random one unless you pass `--admin-password`. In the manual path `.env.example` ships it empty, so set a value before first run; the base compose fails closed (errors) while it is unset/empty. Must satisfy: ≥8 chars with upper, lower, and a digit. |
+| `ADMIN_PASSWORD` | generated / **required** | Initial admin user password (first run only). `setup.sh` generates a strong random one unless you pass `--admin-password`. In the manual path `.env.example` ships it empty, so set a value before first run; the base compose fails closed (errors) while it is unset/empty. Must satisfy: ≥8 chars and at most 72 bytes, with upper, lower, and a digit. |
 | `ADMIN_NAME` | `System Administrator` | Initial admin user display name (first run only). |
 | `BACKOFFICE_EMAIL` | `backoffice@example.com` | Back-office operator email (first run only). |
 | `BACKOFFICE_NAME` | `Platform Admin` | Back-office operator display name (first run only). |
