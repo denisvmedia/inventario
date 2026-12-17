@@ -34,6 +34,8 @@ export interface SellerFieldProps {
   // A seller name the AI scan read that matches no seller of the group. The
   // field offers to create it; nothing is created until the user agrees.
   suggestion?: string
+  // A line under the suggestion, such as why the form opened it.
+  suggestionNote?: string
   // Called once the suggestion was used or a seller was picked anyway.
   onSuggestionDone?: () => void
   // Renders the label, for a form whose labels differ from the plain one.
@@ -51,6 +53,7 @@ export function SellerField({
   id,
   error,
   suggestion = "",
+  suggestionNote,
   onSuggestionDone,
   renderLabel = defaultLabel,
 }: SellerFieldProps) {
@@ -216,6 +219,7 @@ export function SellerField({
       ) : null}
       {suggestion && !value ? (
         <div
+          id={`${id}-suggestion`}
           className="flex flex-wrap items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground"
           data-testid={`${id}-suggestion`}
         >
@@ -246,6 +250,11 @@ export function SellerField({
               {t("commodities:fields.sellerCreateScanned")}
             </Button>
           )}
+          {suggestionNote ? (
+            <p className="basis-full" role="status" data-testid={`${id}-suggestion-note`}>
+              {suggestionNote}
+            </p>
+          ) : null}
         </div>
       ) : null}
       <PortalEventBoundary>
