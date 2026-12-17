@@ -109,13 +109,15 @@ test.describe('Item browser (#3250–3253, #3255)', () => {
           const search = page.getByTestId('commodities-search');
           await expect(search).toHaveAttribute('placeholder', hint);
           await expect(search).toHaveAccessibleName(hint.slice(0, -1));
+          // On a phone the filters wait in a panel; chips name the applied ones.
           const toggleFilters = page.getByTestId('commodities-toggle-filters');
-          await expect(toggleFilters).toHaveAttribute('aria-expanded', 'true');
-          await toggleFilters.tap();
-          await expect(page.getByTestId('commodities-filter-type')).toBeHidden();
+          await expect(toggleFilters).toHaveAttribute('aria-expanded', 'false');
+          await expect(page.getByTestId('commodities-filter-type')).toHaveCount(0);
           await expect(page.getByTestId('commodities-clear-filters')).toBeVisible();
-          await toggleFilters.press('Enter');
+          await toggleFilters.tap();
           await expect(page.getByTestId('commodities-filter-type')).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(toggleFilters).toBeFocused();
           await page.evaluate(() => document.fonts.ready);
           for (const width of [320, 768, 1440]) {
             await page.setViewportSize({ width, height: 640 });
@@ -150,7 +152,10 @@ test.describe('Item browser (#3250–3253, #3255)', () => {
               await expect(help).toBeFocused();
             }
             for (const mode of ['grid', 'compact', 'list']) {
+              // A phone keeps the layouts in the sort and layout menu.
+              if (width < 640) await page.getByTestId('commodities-view-options').tap();
               await page.getByTestId('commodities-view-' + mode).click();
+              await expect(page.getByRole('menu')).toHaveCount(0);
               const surface = page.getByTestId(
                 mode === 'list' ? 'commodities-table' : 'commodities-grid',
               );

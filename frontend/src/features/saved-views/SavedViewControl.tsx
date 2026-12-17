@@ -59,6 +59,9 @@ export interface SavedViewControlProps {
   query: CommodityQuery
   // The layout the items list shows now.
   layout: Exclude<SavedViewLayout, "">
+  // On a phone the button shows only its icon until a view is open; the
+  // name of an open view stays, shortened to fit.
+  compact?: boolean
 }
 
 // SavedViewControl is the items list's entry to saved views: it saves the
@@ -68,7 +71,7 @@ export interface SavedViewControlProps {
 // query and the layout and nothing else. A view whose stored query cannot
 // run is never opened, from the menu or by Revert; while the list names one,
 // the menu says why and offers only to close it.
-export function SavedViewControl({ query, layout }: SavedViewControlProps) {
+export function SavedViewControl({ query, layout, compact = false }: SavedViewControlProps) {
   const { t } = useTranslation()
   const { currentGroup } = useCurrentGroup()
   const slug = currentGroup?.slug ?? ""
@@ -132,7 +135,8 @@ export function SavedViewControl({ query, layout }: SavedViewControlProps) {
           <Button
             variant={active ? "secondary" : "outline"}
             size="sm"
-            className="max-w-56 gap-1.5"
+            className={cn("max-w-56 gap-1.5", compact && "max-w-36")}
+            title={compact && !active ? t("commodities:savedViews.menu.button") : undefined}
             data-testid="saved-views-menu"
           >
             {active ? (
@@ -140,7 +144,10 @@ export function SavedViewControl({ query, layout }: SavedViewControlProps) {
             ) : (
               <Bookmark className="size-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span className="truncate" data-testid="saved-views-menu-label">
+            <span
+              className={compact && !active ? "sr-only" : "truncate"}
+              data-testid="saved-views-menu-label"
+            >
               {active ? active.name : t("commodities:savedViews.menu.button")}
             </span>
             {changed ? (

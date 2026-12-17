@@ -53,6 +53,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
 - **Reversion plan**: Reconcile when the mock shows more tabs than fit its panel.
 
+#### 2026-12-17 — Phone item toolbar: filter panel, filter chips, and one sort and layout menu
+
+- **Issue/PR**: #3298
+- **Mock**: [ItemsPanel](../../design-mocks/src/components/ItemsPanel.tsx) wraps search, the filter dropdowns, sort and the layout toggles into one row at every width. It has no phone layout.
+- **Reality**: Below `sm` the toolbar keeps the search box and one row: **Filters** with a count badge, **Views** as an icon until a saved view is open, and an arrows button. **Filters** opens a bottom [Sheet](../../design-mocks/src/views/UIShowcaseView.tsx) with the same filter menus as the wide toolbar, a description, **Clear filters** and **Show N items**. The arrows button opens one dropdown with **Sort by** and the custom field sorts as radio items, **Order** (Ascending, Descending), the three layouts, and the **Columns** choice in the List layout. Removable secondary chips under the bar name each applied filter with the saved view condition labels, followed by **Clear filters**. From `sm` up the toolbar is unchanged.
+- **Why**: At 360 × 740 with a review notice, the search, the filter toggle and the separate views and layout row put the first card below the fold in Czech and Russian. The phone bar takes two rows instead of three and opens no inline filter bank, so the name and one detail of the first item fit in every layout and locale. The chips show the meaning of the applied filters once the panel is closed.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock gains a phone toolbar.
+
 #### 2026-12-17 — Add item dialog: Add item on every step, quiet AI notice, focus after closing
 
 - **Issue/PR**: #3297, #3302
