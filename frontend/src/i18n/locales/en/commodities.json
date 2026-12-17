@@ -863,7 +863,13 @@
       "tag": "Tag {{tag}}",
       "tagAny": "Any of: {{tag}}",
       "text": "Search “{{text}}”",
-      "untagged": "No tags"
+      "untagged": "No tags",
+      "warrantyRange": {
+        "active": "Warranty over 60 days",
+        "expired": "Warranty expired",
+        "expiring": "Warranty ends within 60 days",
+        "none": "No warranty end date"
+      }
     },
     "dashboard": {
       "count_one": "{{count}} item",
@@ -1111,6 +1117,12 @@
     "expired": "Expired",
     "expiring": "Expiring Soon",
     "none": "No Warranty"
+  },
+  "warrantyRange": {
+    "active": "More than 60 days left",
+    "expired": "Expired",
+    "expiring": "Ends within 60 days",
+    "none": "No end date"
   },
   "warrantyStatus": {
     "active": "Warranty Active",

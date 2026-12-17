@@ -673,6 +673,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Dashboard / Overview
 
+#### 2026-12-17 — Estimated value says which items it covers
+
+- **Issue/PR**: #3303
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) shows **Estimated Value** with a fixed caption, and [UserProfileView](../../design-mocks/src/views/UserProfileView.tsx) shows **Est. value** with no caption. Neither says that the item count includes items marked as draft and items no longer in use while the value leaves them out.
+- **Reality**: The value card's caption says how many items the total adds up ("Current value or purchase price of 3 items"), how many in-use items it leaves out for an unknown value, or why there is no number. With no known value the card shows **—** instead of a zero; a known zero still shows as **$0**. Under the stat cards a note in the Needs attention card's style (icon tile, text, buttons) counts the items to review and the items not in use, with **Review items** (inbox, items to review) and **Show items not in use** (All Items, inactive statuses). The profile's **Est. value** tile and an area's **Est. value** stat get the same caption and the same note (the area's **Show items not in use** lists that area's items; **Review items** opens the group's whole inbox). The overview tagline names items to review instead of drafts, the term the inbox and the Needs attention card use.
+- **Why**: A group with one priced draft showed one item and a value of $0 with no reason, which read as a genuine zero. The note explains the gap between the two numbers and opens the records it is made of.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the design mock adds a caption or an exclusion note to the value card.
+
+#### 2026-12-17 — Covered today instead of Active warranties
+
+- **Issue/PR**: #3288
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) shows **Active Warranties** with "N expiring soon" under it, but counts only warranties more than 60 days from their end. [WarrantiesView](../../design-mocks/src/views/WarrantiesView.tsx) has four summary cards and the tabs Expiring, Active, Expired and No Warranty, and [UserProfileView](../../design-mocks/src/views/UserProfileView.tsx) shows Active warranties and Expiring soon. A warranty with 27 days left therefore counted as zero active.
+- **Reality**: Reports, the profile and an area's stats show **Covered today**: warranties that end today or later, those ending within 60 days included, with that part named under it. The Reports card opens a new **Covered** tab on the Warranties page, which lists every covered item in end date order with each row in its own tone; old `?tab=active` links open it. The Warranties page has three disjoint summary cards (**Covered today** with "N end within 60 days", **Expired**, **No end date**) instead of four, and the tabs read Covered, Ending soon, Expired and No end date. **Warranty health** keeps its four rows but labels them as non-overlapping date ranges (More than 60 days left, Ends within 60 days, Expired, No end date), with wider labels; the All Items warranty filter and the saved view chips use the same range names. Every warranty figure, the sidebar count included, counts only the items All Items lists by default (in use, not marked as draft), and the chart description says so.
+- **Why**: A warranty that ends soon still covers the item, and a summary that called it inactive sent people to an empty tab. The chart and the filter keep the disjoint statuses so no item counts twice, and their labels say what each range contains.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the design mock counts expiring warranties as active.
+
 #### 2026-12-17 — All Items at group home, overview in reports
 
 - **Issue/PR**: #3248, #3249
@@ -1928,6 +1946,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Reconcile when the upstream mock adds an Upcoming view.
 
 ### Empty / Error / Loading states
+
+#### 2026-12-17 — Welcome page without sample figures, with an invitation hint
+
+- **Issue/PR**: #3296
+- **Mock**: [NoGroupOnboardingView](../../design-mocks/src/views/EmptyStatesView.tsx) shows the hero, the create card and, under "or accept an invite", a card per pending invite with Decline and Accept. It has no stats strip.
+- **Reality**: Above the create card the page matches the mock: no figures and no stats strip. Under the divider, which reads "or join with an invitation", one muted card with a mail icon says to open the invitation link and choose Accept invitation, because no endpoint lists a user's pending invites. The description mentions joining with an invitation, and the arrow in the Create group button is hidden from screen readers.
+- **Why**: Example figures on this page read as the user's own inventory, and a user with no group has no figures yet. Invited users need to know that the link, not a new group, is their way in.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Replace the hint with the mock's pending-invite cards when an endpoint lists a user's invites.
 
 #### 2026-12-17 — First records, clear filters and read-only alternatives
 

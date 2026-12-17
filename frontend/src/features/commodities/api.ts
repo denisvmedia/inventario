@@ -85,6 +85,9 @@ interface ValueResponseTotal {
   name?: string
   value?: number
   unvalued_count?: number
+  valued_count?: number
+  draft_count?: number
+  inactive_count?: number
 }
 
 interface ValueResponse {
@@ -95,7 +98,9 @@ interface ValueResponse {
     // not unique on the BE (`uuid` is the only unique column).
     attributes?: {
       area_totals?: ValueResponseTotal[]
+      draft_count?: number
       global_total?: number
+      inactive_count?: number
       location_totals?: ValueResponseTotal[]
       unvalued_count?: number
       valued_count?: number
@@ -721,17 +726,32 @@ export function bulkUpdateCommodities(
 // A total sums the items whose value is known (the current value, else
 // the purchase price in the group currency). Items with neither are left
 // out rather than counted as zero; `unvaluedCount` says how many.
+//
+// A location or area is listed once it holds any item. Its counts mean the
+// same as the group's in CommoditiesValue: valuedCount items make up value,
+// unvaluedCount in-use items have no value, and draftCount and
+// inactiveCount are the items no total includes.
 export interface NamedTotal {
   id: string
   name: string
   value: number
+  valuedCount: number
   unvaluedCount: number
+  draftCount: number
+  inactiveCount: number
 }
 
+// CommoditiesValue is the valuation of the group. Only in-use items that are
+// not drafts count: valuedCount of them have a known value, unvaluedCount
+// have none. draftCount and inactiveCount are the items no total includes;
+// the four counts together are every item of the group. A server that
+// predates the last two reports them as 0.
 export interface CommoditiesValue {
   globalValue: number
   valuedCount: number
   unvaluedCount: number
+  draftCount: number
+  inactiveCount: number
   locationTotals: NamedTotal[]
   areaTotals: NamedTotal[]
 }
@@ -743,12 +763,17 @@ export async function getCommoditiesValue(signal?: AbortSignal): Promise<Commodi
     id: t.id ?? "",
     name: t.name ?? "",
     value: t.value ?? 0,
+    valuedCount: t.valued_count ?? 0,
     unvaluedCount: t.unvalued_count ?? 0,
+    draftCount: t.draft_count ?? 0,
+    inactiveCount: t.inactive_count ?? 0,
   })
   return {
     globalValue: attrs.global_total ?? 0,
     valuedCount: attrs.valued_count ?? 0,
     unvaluedCount: attrs.unvalued_count ?? 0,
+    draftCount: attrs.draft_count ?? 0,
+    inactiveCount: attrs.inactive_count ?? 0,
     locationTotals: (attrs.location_totals ?? []).map(mapEntry),
     areaTotals: (attrs.area_totals ?? []).map(mapEntry),
   }

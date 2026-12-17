@@ -15,7 +15,9 @@ Chcete-li prohlídku vidět znovu, otevřete uživatelskou nabídku (klikněte n
 
 ## Nastavte první skupinu
 
-Pokud jste si založili účet bez první položky, klikněte na uvítací stránce na **Vytvořit skupinu**. Zadejte název a v poli **Měna skupiny** vyberte měnu pro aktuální hodnoty a součty. Pozdější změna vyžaduje migraci měny v [nastavení skupiny](../groups-and-sharing/). Zvolte **Domácnost** nebo **Sbírka** a klikněte na **Vytvořit skupinu**.
+Pokud jste si založili účet bez první položky, klikněte na uvítací stránce na **Vytvořit skupinu**. Zadejte název a v poli **Měna skupiny** vyberte měnu pro aktuální hodnoty a součty. Pozdější změna vyžaduje migraci měny v [nastavení skupiny](../groups-and-sharing/). Zvolte **Domácnost** nebo **Sbírka** a klikněte na **Vytvořit skupinu**. Nová skupina se otevře na stránce se všemi položkami, prázdná až do přidání první položky. Součty skupiny se objeví v přehledech, jakmile skupina obsahuje položky.
+
+Pokud vás někdo pozval do své skupiny, vlastní skupinu nepotřebujete. Otevřete odkaz s pozvánkou, který jste dostali e-mailem nebo ve zprávě, a zvolte **Přijmout pozvánku**. Uvítací stránka to připomíná pod textem **nebo se připojte pozvánkou**.
 
 Pokud jste před přihlášením zvolili **Přidejte svou první položku**, formulář první skupiny se otevře s navrženým názvem a měnou. Zkontrolujte je, vyberte typ inventáře a vytvořte skupinu. Pokud vás aplikace požádá o částky v měně skupiny, zadejte je a klikněte na **Uložit položku**. Nákupní cena zůstane v původní měně.
 

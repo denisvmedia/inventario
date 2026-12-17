@@ -30,11 +30,6 @@
     "untitled": "Предмет без названия"
   },
   "stats": {
-    "activeWarranties": "Активные гарантии",
-    "activeWarrantiesSub_one": "{{count}} истекает скоро",
-    "activeWarrantiesSub_few": "{{count}} истекают скоро",
-    "activeWarrantiesSub_many": "{{count}} истекают скоро",
-    "activeWarrantiesSub_other": "{{count}} истекает скоро",
     "expiredWarranties": "Истёкшие гарантии",
     "expiredWarrantiesSub": "Стоит продлить",
     "totalItems": "Всего предметов",
@@ -44,12 +39,38 @@
     "totalValueExcludes_few": "Не учтены {{count}} предмета без стоимости",
     "totalValueExcludes_many": "Не учтено {{count}} предметов без стоимости",
     "totalValueExcludes_other": "Не учтено {{count}} предмета без стоимости",
-    "totalValueSub": "Сумма текущих стоимостей или цен покупки"
+    "covered": "На гарантии сегодня",
+    "coveredSub_one": "{{count}} истекает в течение 60 дней",
+    "coveredSub_few": "{{count}} истекают в течение 60 дней",
+    "coveredSub_many": "{{count}} истекают в течение 60 дней",
+    "coveredSub_other": "{{count}} истекают в течение 60 дней",
+    "totalValueFrom_one": "Текущая стоимость или цена покупки {{count}} предмета",
+    "totalValueFrom_few": "Текущая стоимость или цена покупки {{count}} предметов",
+    "totalValueFrom_many": "Текущая стоимость или цена покупки {{count}} предметов",
+    "totalValueFrom_other": "Текущая стоимость или цена покупки {{count}} предмета",
+    "totalValueNothing": "Пока нет предметов в использовании для оценки",
+    "totalValueUnknown_one": "Неизвестна стоимость {{count}} предмета в использовании",
+    "totalValueUnknown_few": "Неизвестна стоимость всех {{count}} предметов в использовании",
+    "totalValueUnknown_many": "Неизвестна стоимость всех {{count}} предметов в использовании",
+    "totalValueUnknown_other": "Неизвестна стоимость всех {{count}} предмета в использовании"
   },
-  "tagline": "В общее число входят неактивные предметы и черновики. В сумму в {{currency}} входят только предметы в использовании, кроме черновиков.",
+  "tagline": "В общее число входят неактивные предметы и предметы на проверке. В сумму в {{currency}} входят только проверенные предметы в использовании.",
   "warrantyHealth": {
-    "description": "Распределение статусов по всем предметам.",
+    "description": "Проверенные предметы в использовании, каждый один раз, по дате окончания гарантии.",
     "empty": "Предметов пока нет. Распределение гарантий появится, как только вы начнёте вести инвентарь.",
     "title": "Состояние гарантий"
+  },
+  "valueNote": {
+    "inactive_few": "{{count}} предмета не в использовании",
+    "inactive_many": "{{count}} предметов не в использовании",
+    "inactive_one": "{{count}} предмет не в использовании",
+    "inactive_other": "{{count}} предмета не в использовании",
+    "reviewItems": "Проверить предметы",
+    "showInactive": "Показать неиспользуемые",
+    "text": "В оценочную стоимость не входят: {{parts}}.",
+    "toReview_few": "{{count}} предмета на проверке",
+    "toReview_many": "{{count}} предметов на проверке",
+    "toReview_one": "{{count}} предмет на проверке",
+    "toReview_other": "{{count}} предмета на проверке"
   }
 }

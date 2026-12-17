@@ -65,7 +65,7 @@ test.describe('Hidden sections (#1607)', () => {
       await expect(followUpNav(page).getByRole('link', { name: 'Warranties' })).toHaveCount(0)
       await expect(page.getByTestId('dashboard-warranty-health')).toHaveCount(0)
       await expect(page.getByTestId('dashboard-expiring-warranties')).toHaveCount(0)
-      await expect(page.getByTestId('dashboard-active-warranties')).toHaveCount(0)
+      await expect(page.getByTestId('dashboard-covered-warranties')).toHaveCount(0)
 
       let stepper = await openAddItemStepper(page, group)
       await expect(stepper.getByRole('button', { name: 'Purchase' })).toBeVisible()

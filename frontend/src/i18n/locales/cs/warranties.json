@@ -1,10 +1,10 @@
 {
   "list": {
     "empty": {
-      "active": "Žádné položky nejsou aktuálně v aktivní záruce.",
-      "expired": "V poslední době nic nevypršelo.",
-      "expiring": "V příštích 60 dnech nevyprší žádná záruka.",
-      "none": "Každá sledovaná položka už má nastavené datum záruky."
+      "covered": "Dnes není v záruce žádná položka.",
+      "expired": "Žádná záruka nevypršela.",
+      "expiring": "V příštích 60 dnech neskončí žádná záruka.",
+      "none": "Každá položka má datum konce záruky."
     },
     "row": {
       "daysAgo_one": "před {{count}} dnem",
@@ -19,14 +19,23 @@
     },
     "subtitle": "Sledujte záruky výrobce i prodejce na jednom místě. Připomínkové e-maily přijdou 60, 30 a 7 dní před vypršením.",
     "tab": {
-      "active": "Aktivní",
+      "covered": "V záruce",
       "expired": "Vypršené",
-      "expiring": "Vypršující",
-      "none": "Bez záruky"
+      "expiring": "Brzy končí",
+      "none": "Bez data konce"
     },
     "title": "Záruky",
     "firstTitle": "Zatím nemáte žádné položky",
     "firstGuide": "Přidejte položku, třeba notebook, a zadejte datum konce záruky. Zde pak uvidíte, kdy záruka skončí.",
-    "firstViewer": "Jakmile někdo přidá položku, uvidíte zde její záruku."
+    "firstViewer": "Jakmile někdo přidá položku, uvidíte zde její záruku.",
+    "summary": {
+      "covered": "Dnes v záruce",
+      "coveredExpiring_few": "{{count}} končí do 60 dnů",
+      "coveredExpiring_many": "{{count}} končí do 60 dnů",
+      "coveredExpiring_one": "{{count}} končí do 60 dnů",
+      "coveredExpiring_other": "{{count}} končí do 60 dnů",
+      "expired": "Vypršené",
+      "none": "Bez data konce"
+    }
   }
 }
