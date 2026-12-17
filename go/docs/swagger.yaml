@@ -7088,6 +7088,12 @@ definitions:
       imported:
         type: boolean
       include_file_data:
+        description: |-
+          Whether the archive holds the contents of the files in its scope. An
+          export created through the API always does, so the server sets it to
+          true and ignores a value sent in the request. For an imported backup it
+          says whether the archive held any file contents.
+        readOnly: true
         type: boolean
       invoice_count:
         type: integer
@@ -13556,7 +13562,8 @@ paths:
       description: |-
         Create a new export. A whole-group export in the .inb format (3.5 and later)
         carries the group's open drafts and the files saved with them; a selected-items
-        export and the legacy XML export do not.
+        export and the legacy XML export do not. Every backup holds the contents of the files
+        in its scope: the server sets include_file_data to true and ignores a value sent in the request.
       parameters:
       - description: Group slug
         in: path
@@ -16429,7 +16436,9 @@ paths:
     get:
       consumes:
       - application/json
-      description: get current settings
+      description: |-
+        Get the current user's settings. A notification toggle the user has not set
+        carries the value the server applies, so a client needs no defaults of its own.
       parameters:
       - description: Group slug
         in: path
@@ -16449,7 +16458,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: update entire settings object
+      description: |-
+        update entire settings object. Like GET, the response carries the value the server
+        applies for every notification toggle the user has not set.
       parameters:
       - description: Group slug
         in: path
@@ -16480,7 +16491,9 @@ paths:
     patch:
       consumes:
       - application/json
-      description: update a specific setting field.
+      description: |-
+        update a specific setting field. Like GET, the response carries the value the server
+        applies for every notification toggle the user has not set.
       parameters:
       - description: Group slug
         in: path

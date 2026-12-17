@@ -177,7 +177,7 @@ describe("<ExportNewPage />", () => {
     expect(captured).toMatchObject({
       data: {
         type: "exports",
-        attributes: { type: "full_database", description: "", include_file_data: true },
+        attributes: { type: "full_database", description: "" },
       },
     })
   })

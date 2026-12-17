@@ -575,6 +575,55 @@ func TestExportCreate_NonWhitespaceTooLongDescription_Rejects(t *testing.T) {
 		qt.Commentf("expected 422 for 501-char description, body: %s", w.Body.String()))
 }
 
+// TestExportCreate_StoresFileDataTrue covers clients that still send
+// include_file_data. Every backup holds the contents of the files in its
+// scope, so the request value is ignored and the stored export says so
+// whatever the client asked for (#3360).
+func TestExportCreate_StoresFileDataTrue(t *testing.T) {
+	for name, attrs := range map[string]string{
+		"false":   `{"type":"full_database","include_file_data":false}`,
+		"omitted": `{"type":"full_database"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := qt.New(t)
+			factorySet := memory.NewFactorySet()
+			testUser := models.User{
+				TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "test-tenant-id"},
+				Email:               "test+file-data@example.com",
+				Name:                "Test User",
+				IsActive:            true,
+			}
+			testUser.SetPassword("Password123")
+			createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
+
+			r := chi.NewRouter()
+			r.Use(render.SetContentType(render.ContentTypeJSON))
+			r.Use(apiserver.JWTMiddleware(testJWTSecret, factorySet.UserRegistry, nil))
+			r.Use(apiserver.RegistrySetMiddleware(factorySet))
+			params := apiserver.Params{FactorySet: factorySet, UploadLocation: "memory://", JWTSecret: testJWTSecret}
+			r.Route("/exports", apiserver.Exports(params, &mockRestoreWorker{}))
+
+			body := `{"data":{"type":"exports","attributes":` + attrs + `}}`
+			req := httptest.NewRequest("POST", "/exports", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			addTestUserAuthHeader(req, createdUser.ID)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			c.Assert(w.Code, qt.Equals, http.StatusCreated, qt.Commentf("body: %s", w.Body.String()))
+			var response jsonapi.ExportResponse
+			c.Assert(json.Unmarshal(w.Body.Bytes(), &response), qt.IsNil)
+			c.Assert(response.Data.Attributes.IncludeFileData, qt.IsTrue)
+
+			userCtx := appctx.WithUser(context.Background(), createdUser)
+			registrySet := must.Must(factorySet.CreateUserRegistrySet(userCtx))
+			stored, err := registrySet.ExportRegistry.Get(userCtx, response.Data.ID)
+			c.Assert(err, qt.IsNil)
+			c.Assert(stored.IncludeFileData, qt.IsTrue)
+		})
+	}
+}
+
 // TestImportExport_ForeignTenantSourcePath_Rejected is the cross-tenant
 // security regression for POST /exports/import. A signed `.inb` archive is
 // verified against a tenant-AGNOSTIC server key, so the handler MUST reject a

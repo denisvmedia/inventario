@@ -49,13 +49,10 @@ const (
 // categoryDefaults — the value used when the user has no explicit
 // `notifications.<category>` row. Most categories default to enabled
 // so new users see notifications until they opt out. CategoryWeeklyDigest
-// is the exception — issue #1537 item 2 / mock parity asks for it
-// off by default, matching the digest's lower-urgency nature (people
-// who want a weekly summary opt in; everyone else doesn't see one
-// drop in their inbox out of nowhere). Once a weekly-digest sender
-// ships, the channel-level email kill-switch + this default keep the
-// pre-existing user base from getting a surprise email at the first
-// scheduled tick.
+// is off by default (#1537): people who want a weekly summary opt in, and
+// nobody gets one in their inbox without asking. These maps are the only
+// copy of the defaults: the settings API returns them through WithDefaults,
+// so the client shows the value the senders apply.
 var categoryDefaults = map[Category]bool{
 	CategoryWarrantyExpiry:      true,
 	CategoryMaintenanceReminder: true,
@@ -233,6 +230,24 @@ func (s *Service) Language(ctx context.Context, user *models.User) string {
 		return ""
 	}
 	return languageFromSettings(settings)
+}
+
+// WithDefaults returns settings with every notification toggle the user has
+// not set filled in with the value the senders apply. The settings API
+// returns its result, so a client shows the effective state of each toggle
+// and keeps no defaults of its own. Lead times and the other settings are
+// returned as stored.
+func WithDefaults(settings models.SettingsObject) models.SettingsObject {
+	out := settings
+	out.NotificationsWarrantyExpiry = new(lookupCategory(settings, CategoryWarrantyExpiry))
+	out.NotificationsMaintenanceReminder = new(lookupCategory(settings, CategoryMaintenanceReminder))
+	out.NotificationsWeeklyDigest = new(lookupCategory(settings, CategoryWeeklyDigest))
+	out.NotificationsPriceDrop = new(lookupCategory(settings, CategoryPriceDrop))
+	out.NotificationsLoanReminder = new(lookupCategory(settings, CategoryLoanReminder))
+	out.NotificationsItemReminder = new(lookupCategory(settings, CategoryItemReminder))
+	out.NotificationsChannelEmail = new(lookupChannel(settings, ChannelEmail))
+	out.NotificationsChannelPush = new(lookupChannel(settings, ChannelPush))
+	return out
 }
 
 // decideEnabled is the pure decision function: given a SettingsObject,
