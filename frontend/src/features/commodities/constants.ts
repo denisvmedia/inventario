@@ -28,8 +28,8 @@ export const TERMINAL_COMMODITY_STATUSES = [
 
 export type TerminalCommodityStatusValue = (typeof TERMINAL_COMMODITY_STATUSES)[number]
 
-// The color of each status, as text: the label of a Change Status
-// button. The item-status-* tokens live in src/index.css, with a
+// The color of each status, as text: the icon of a Change status menu
+// entry. The item-status-* tokens live in src/index.css, with a
 // dark-mode value of their own.
 export const COMMODITY_STATUS_TEXT_TONES: Record<CommodityStatusValue, string> = {
   in_use: "text-item-status-in-use",
