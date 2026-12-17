@@ -13,7 +13,7 @@ import (
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute(args ...string) {
-	err := newRootCommand(args...).Execute()
+	err := shared.ExecuteRoot(newRootCommand(args...))
 	if err != nil {
 		os.Exit(1) //revive:disable-line:deep-exit
 	}

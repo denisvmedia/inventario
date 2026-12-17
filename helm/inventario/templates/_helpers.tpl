@@ -753,19 +753,24 @@ trap - EXIT
 {{- end -}}
 
 {{/*
-inventario.intEnv renders an integer setting for an environment variable.
+inventario.intEnv renders an integer setting for an environment variable;
+call it with a dict of "key", the values key for error messages, and "value".
 Helm loads YAML numbers as float64, and quote alone renders 1000000 as
-"1e+06", which the server refuses, so a number goes through int64. A null or
-empty value renders as "", which the server reads as unset, so the built-in
-default applies; any other string is passed on as it is, so the server can
-name the variable if it is not a number.
+"1e+06", which the server refuses, so a number goes through int64; a number
+with a fraction fails the render rather than lose it. A null or empty value
+renders as "", which the server reads as unset, so the built-in default
+applies; any other string is passed on as it is, so the server can name the
+variable if it is not a number.
 */}}
 {{- define "inventario.intEnv" -}}
-{{- if kindIs "invalid" . -}}
+{{- $v := .value -}}
+{{- if kindIs "invalid" $v -}}
 ""
-{{- else if kindIs "string" . -}}
-{{ . | quote }}
+{{- else if kindIs "string" $v -}}
+{{ $v | quote }}
+{{- else if ne (float64 $v) (floor $v) -}}
+{{- fail (printf "%s must be a whole number, got %v" .key $v) -}}
 {{- else -}}
-{{ . | int64 | quote }}
+{{ $v | int64 | quote }}
 {{- end -}}
 {{- end -}}

@@ -47,7 +47,8 @@
   file. The Helm chart now renders its integer settings as plain integers, so
   a large value such as `app.globalRateLimit: 1000000` reaches the server as
   `1000000` rather than `1e+06`, and a null one as empty, so the built-in
-  default applies
+  default applies; a number with a fraction, such as `email.smtp.port: 587.5`,
+  fails the render instead of losing the fraction
   ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
 - `--max-upload-bytes=0` now means the default limit of 1 GiB, as a 0 in
   `max_upload_bytes` or `INVENTARIO_RUN_MAX_UPLOAD_BYTES` already did. Before,

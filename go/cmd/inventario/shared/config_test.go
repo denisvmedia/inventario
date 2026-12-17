@@ -225,6 +225,89 @@ zeros:
 	c.Assert(got.Name, qt.Equals, "merged")
 }
 
+// TestReadSection_SectionMergedAtTheTopLevel pins that a section brought in
+// by a merge key at the top level of the file is read, and that a section
+// written at the top level wins over a merged one.
+func TestReadSection_SectionMergedAtTheTopLevel(t *testing.T) {
+	c := qt.New(t)
+	useConfigFile(c, `
+base: &base
+  zeros:
+    port: 2525
+  other:
+    port: 1
+<<: *base
+other:
+  port: 2
+`)
+
+	var got defaultsSection
+	c.Assert(shared.ReadSection("zeros", &got), qt.IsNil)
+	var other defaultsSection
+	c.Assert(shared.ReadSection("other", &other), qt.IsNil)
+
+	c.Assert(got.Port, qt.Equals, 2525)
+	c.Assert(other.Port, qt.Equals, 2)
+}
+
+// TestReadSection_ShadowedMergedValueIsNotParsed pins that a merged value a
+// key of the section replaces is not parsed, so it cannot stop the command.
+func TestReadSection_ShadowedMergedValueIsNotParsed(t *testing.T) {
+	c := qt.New(t)
+	useConfigFile(c, `
+base: &base
+  port: abc
+  name: merged
+zeros:
+  <<: *base
+  port: 2525
+`)
+
+	var got defaultsSection
+	c.Assert(shared.ReadSection("zeros", &got), qt.IsNil)
+
+	c.Assert(got.Port, qt.Equals, 2525)
+	c.Assert(got.Name, qt.Equals, "merged")
+}
+
+// TestReadSection_FirstMergedSourceWins pins the order of a merge key with a
+// list of sources: the first source that has a key gives its value.
+func TestReadSection_FirstMergedSourceWins(t *testing.T) {
+	c := qt.New(t)
+	useConfigFile(c, `
+a: &a
+  port: 1
+b: &b
+  port: 2
+  name: from-b
+zeros:
+  <<: [*a, *b]
+`)
+
+	var got defaultsSection
+	c.Assert(shared.ReadSection("zeros", &got), qt.IsNil)
+
+	c.Assert(got.Port, qt.Equals, 1)
+	c.Assert(got.Name, qt.Equals, "from-b")
+}
+
+// TestReadSection_UnparseableMergedValueNamesTheKey pins that a merged value
+// that is used and cannot be parsed is reported under the key of the section.
+func TestReadSection_UnparseableMergedValueNamesTheKey(t *testing.T) {
+	c := qt.New(t)
+	path := useConfigFile(c, `
+base: &base
+  port: abc
+zeros:
+  <<: *base
+`)
+
+	var got defaultsSection
+	err := shared.ReadSection("zeros", &got)
+
+	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta("config file "+path+": zeros.port: line 3: cannot unmarshal !!str `abc` into int"))
+}
+
 func TestReadSection_MergeKeyWrittenTwiceIsAnError(t *testing.T) {
 	c := qt.New(t)
 	path := useConfigFile(c, `

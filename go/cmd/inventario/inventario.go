@@ -25,7 +25,7 @@ import (
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute(args ...string) {
-	err := newRootCommand(args...).Execute()
+	err := shared.ExecuteRoot(newRootCommand(args...))
 	if err != nil {
 		// Most failures exit 1. A command that wants a wrapper script to be
 		// able to tell its failure apart — `db migrate up` on a dirty

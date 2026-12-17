@@ -38,7 +38,7 @@ func TestRootCommand_ConfigErrorStopsTheCommand(t *testing.T) {
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
-	err := cmd.Execute()
+	err := shared.ExecuteRoot(cmd)
 
 	c.Assert(err, qt.ErrorMatches, "(?s).*"+regexp.QuoteMeta("config file "+path+": run.smtp_port: line 2: cannot unmarshal !!str `abc` into int")+".*")
 	c.Assert(out.String(), qt.Not(qt.Contains), "Usage:")
@@ -70,9 +70,41 @@ func TestRootCommand_HelpIgnoresConfigError(t *testing.T) {
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 
-			c.Assert(cmd.Execute(), qt.IsNil)
+			c.Assert(shared.ExecuteRoot(cmd), qt.IsNil)
 			c.Assert(out.String(), qt.Contains, tc.want)
 			c.Assert(shared.ConfigError(), qt.IsNotNil)
+		})
+	}
+}
+
+// TestExecuteRoot_EarlyFailureShowsConfigError pins that a command that fails
+// before the config check runs, on an unknown command, a missing argument or
+// a flag that does not parse, reports the config error too.
+func TestExecuteRoot_EarlyFailureShowsConfigError(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{args: []string{"nonsense"}, want: `unknown command "nonsense" for "inventario"`},
+		{args: []string{"db", "nonsense"}, want: `unknown command "nonsense" for "inventario db"`},
+		{args: []string{"db", "migrate", "nonsense"}, want: `unknown command "nonsense" for "inventario db migrate"`},
+		{args: []string{"users", "get"}, want: "accepts 1 arg(s), received 0"},
+		{args: []string{"version", "--bogus"}, want: "unknown flag: --bogus"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			c := qt.New(t)
+			shared.ResetConfigErrorsForTesting(c)
+			path := useConfigFile(c, "run:\n  smtp_port: abc\n")
+			configErr := "config file " + path + ": run.smtp_port: line 2: cannot unmarshal !!str `abc` into int"
+
+			cmd := newRootCommand(tc.args...)
+			var out bytes.Buffer
+			cmd.SetOut(&out)
+			cmd.SetErr(&out)
+			err := shared.ExecuteRoot(cmd)
+
+			c.Assert(err, qt.ErrorMatches, "(?s)"+regexp.QuoteMeta(tc.want)+".*"+regexp.QuoteMeta(configErr)+".*")
+			c.Assert(out.String(), qt.Contains, configErr)
 		})
 	}
 }

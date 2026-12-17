@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/go-extras/errx"
 	"github.com/spf13/cobra"
 )
 
@@ -120,6 +121,9 @@ func recordReadError(err error) {
 	readErrors[err.Error()] = err
 }
 
+// ErrConfig classifies what ConfigError returns.
+var ErrConfig = errx.NewSentinel("config error")
+
 // ConfigError returns what TryReadSection and TryReadVirtualSection could not
 // read, or nil. The root command returns it before any subcommand runs, so a
 // config file or an environment variable that cannot be parsed stops the
@@ -131,7 +135,25 @@ func ConfigError() error {
 	for _, key := range slices.Sorted(maps.Keys(readErrors)) {
 		errs = append(errs, readErrors[key])
 	}
-	return errors.Join(errs...)
+	return errx.Classify(errors.Join(errs...), ErrConfig)
+}
+
+// ExecuteRoot runs the root command root and returns its error. A command
+// that fails before RejectConfigErrors runs, on an unknown command, a missing
+// argument or a flag that does not parse, would hide a config error behind
+// its own, so ExecuteRoot prints the config error after cobra's and returns
+// both. Help and shell completion stay exempt.
+func ExecuteRoot(root *cobra.Command) error {
+	cmd, err := root.ExecuteC()
+	if err == nil || errors.Is(err, ErrConfig) || isHelpOrCompletion(cmd) {
+		return err
+	}
+	cfgErr := ConfigError()
+	if cfgErr == nil {
+		return err
+	}
+	cmd.PrintErrln(cmd.ErrPrefix(), cfgErr.Error())
+	return errors.Join(err, cfgErr)
 }
 
 // RejectConfigErrors is the PersistentPreRunE of a root command: it returns
@@ -158,9 +180,12 @@ const HelpOnlyAnnotation = "inventario/help-only"
 // help command, its completion commands and the hidden requests a shell
 // sends for completions.
 func readsNoConfig(cmd *cobra.Command) bool {
-	if cmd == cmd.Root() || cmd.Annotations[HelpOnlyAnnotation] != "" {
-		return true
-	}
+	return cmd == cmd.Root() || cmd.Annotations[HelpOnlyAnnotation] != "" || isHelpOrCompletion(cmd)
+}
+
+// isHelpOrCompletion reports cobra's help command, its completion commands
+// and the hidden requests a shell sends for completions.
+func isHelpOrCompletion(cmd *cobra.Command) bool {
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
 		case "help", "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:

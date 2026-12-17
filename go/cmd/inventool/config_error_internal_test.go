@@ -38,7 +38,7 @@ func TestRootCommand_ConfigErrorStopsTheCommand(t *testing.T) {
 	var out bytes.Buffer
 	cmd.SetOut(&out)
 	cmd.SetErr(&out)
-	err := cmd.Execute()
+	err := shared.ExecuteRoot(cmd)
 
 	c.Assert(err, qt.ErrorMatches, "(?s).*"+regexp.QuoteMeta("config file "+path+": migrate.preview: line 2: cannot unmarshal !!str `maybe` into bool")+".*")
 	c.Assert(out.String(), qt.Not(qt.Contains), "Usage:")
@@ -64,9 +64,34 @@ func TestRootCommand_HelpIgnoresConfigError(t *testing.T) {
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 
-			c.Assert(cmd.Execute(), qt.IsNil)
+			c.Assert(shared.ExecuteRoot(cmd), qt.IsNil)
 			c.Assert(out.String(), qt.Contains, tc.want)
 			c.Assert(shared.ConfigError(), qt.IsNotNil)
+		})
+	}
+}
+
+// TestExecuteRoot_EarlyFailureShowsConfigError pins that a command that fails
+// before the config check runs reports the config error too.
+func TestExecuteRoot_EarlyFailureShowsConfigError(t *testing.T) {
+	for _, args := range [][]string{
+		{"nonsense"},
+		{"version", "--bogus"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			c := qt.New(t)
+			shared.ResetConfigErrorsForTesting(c)
+			path := useConfigFile(c, "migrate:\n  preview: maybe\n")
+			configErr := "config file " + path + ": migrate.preview: line 2: cannot unmarshal !!str `maybe` into bool"
+
+			cmd := newRootCommand(args...)
+			var out bytes.Buffer
+			cmd.SetOut(&out)
+			cmd.SetErr(&out)
+			err := shared.ExecuteRoot(cmd)
+
+			c.Assert(err, qt.ErrorMatches, "(?s)unknown .+"+regexp.QuoteMeta(configErr)+".*")
+			c.Assert(out.String(), qt.Contains, configErr)
 		})
 	}
 }

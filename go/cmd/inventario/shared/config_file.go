@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 
+	errxtrace "github.com/go-extras/errx/stacktrace"
 	"gopkg.in/yaml.v3"
 )
 
@@ -22,12 +23,12 @@ func readConfigFile(path, fileKey string, section reflect.Value) []error {
 		return nil
 	}
 	if err != nil {
-		return []error{fmt.Errorf("config file: %w", err)}
+		return []error{errxtrace.Wrap("config file", err)}
 	}
 
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return []error{fmt.Errorf("config file %s: %w", path, err)}
+		return []error{errxtrace.Wrap("config file "+path, err)}
 	}
 	if len(doc.Content) == 0 || isNull(doc.Content[0]) {
 		return nil
@@ -50,7 +51,7 @@ func readConfigFile(path, fileKey string, section reflect.Value) []error {
 	}
 	if node.Kind != yaml.MappingNode {
 		if err := decodeNode(node, section); err != nil {
-			errs = append(errs, fmt.Errorf("config file %s: %s: %w", path, fileKey, err))
+			errs = append(errs, errxtrace.Wrap(fmt.Sprintf("config file %s: %s", path, fileKey), err))
 		}
 		return errs
 	}
@@ -58,21 +59,79 @@ func readConfigFile(path, fileKey string, section reflect.Value) []error {
 		errs = append(errs, checkKeys(path, keyPrefix, node)...)
 	}
 
-	// Merge keys ("<<: *base") first, so a key written next to one wins over
-	// the merged value wherever it stands, as in a decode of the whole
-	// mapping.
-	for _, merges := range []bool{true, false} {
-		for i := 0; i+1 < len(node.Content); i += 2 {
-			if isMergeKey(node.Content[i]) != merges {
-				continue
-			}
-			pair := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: node.Content[i : i+2]}
-			if err := decodeNode(pair, section); err != nil {
-				errs = append(errs, fmt.Errorf("config file %s: %s%s: %w", path, keyPrefix, node.Content[i].Value, err))
-			}
+	pairs, badMerges := mergedPairs(node)
+	for _, pair := range append(badMerges, pairs...) {
+		if err := decodeNode(&yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: pair[:]}, section); err != nil {
+			errs = append(errs, errxtrace.Wrap(fmt.Sprintf("config file %s: %s%s", path, keyPrefix, pair[0].Value), err))
 		}
 	}
 	return errs
+}
+
+// mergedPairs returns the key and value pairs of the mapping m with its merge
+// keys ("<<: *base") resolved as a decode of the whole mapping resolves them:
+// a key written in m wins over a merged one, and of the merged sources the
+// first that has a key gives its value. A value that a key of m replaces is
+// left out, so it is never parsed. badMerges are the merge keys whose value is
+// not a mapping or a list of mappings; decoding one reports that.
+func mergedPairs(m *yaml.Node) (pairs, badMerges [][2]*yaml.Node) {
+	written := make(map[string]bool)
+	var explicit [][2]*yaml.Node
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if !isMergeKey(m.Content[i]) {
+			explicit = append(explicit, [2]*yaml.Node{m.Content[i], m.Content[i+1]})
+			written[m.Content[i].Value] = true
+		}
+	}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if !isMergeKey(m.Content[i]) {
+			continue
+		}
+		sources, ok := mergeSources(m.Content[i+1])
+		if !ok {
+			badMerges = append(badMerges, [2]*yaml.Node{m.Content[i], m.Content[i+1]})
+			continue
+		}
+		for _, source := range sources {
+			merged, bad := mergedPairs(source)
+			badMerges = append(badMerges, bad...)
+			for _, pair := range merged {
+				if !written[pair[0].Value] {
+					written[pair[0].Value] = true
+					pairs = append(pairs, pair)
+				}
+			}
+		}
+	}
+	return append(pairs, explicit...), badMerges
+}
+
+// mergeSources returns the mappings the value of a merge key brings in: the
+// mapping itself, or each mapping of a list. ok is false for any other value.
+func mergeSources(value *yaml.Node) (sources []*yaml.Node, ok bool) {
+	value = resolveAlias(value)
+	switch value.Kind {
+	case yaml.MappingNode:
+		return []*yaml.Node{value}, true
+	case yaml.SequenceNode:
+		for _, item := range value.Content {
+			item = resolveAlias(item)
+			if item.Kind != yaml.MappingNode {
+				return nil, false
+			}
+			sources = append(sources, item)
+		}
+		return sources, true
+	default:
+		return nil, false
+	}
+}
+
+func resolveAlias(n *yaml.Node) *yaml.Node {
+	for n.Kind == yaml.AliasNode && n.Alias != nil {
+		n = n.Alias
+	}
+	return n
 }
 
 func isMergeKey(n *yaml.Node) bool {
@@ -145,12 +204,14 @@ func findDottedKey(m *yaml.Node, key string) *yaml.Node {
 }
 
 // mappingValue returns the value of key in the mapping m, the last one when
-// the key is written more than once, or nil.
+// the key is written more than once, or the merged one when m brings the key
+// in through a merge key only, or nil.
 func mappingValue(m *yaml.Node, key string) *yaml.Node {
+	pairs, _ := mergedPairs(m)
 	var value *yaml.Node
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value == key {
-			value = m.Content[i+1]
+	for _, pair := range pairs {
+		if pair[0].Value == key {
+			value = resolveAlias(pair[1])
 		}
 	}
 	return value

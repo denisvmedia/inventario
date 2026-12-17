@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/ilyakaznacheev/cleanenv"
 )
 
@@ -66,7 +67,7 @@ func applyDefaults(fields []configField) error {
 		}
 		v, err := cleanenvParse(f, "env-default:"+strconv.Quote(def))
 		if err != nil {
-			errs = append(errs, fmt.Errorf("the default of %s: %w", f.field.Name, err))
+			errs = append(errs, errxtrace.Wrap("the default of "+f.field.Name, err))
 			continue
 		}
 		f.value.Set(v)
