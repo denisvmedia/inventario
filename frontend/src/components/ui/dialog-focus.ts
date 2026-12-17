@@ -5,11 +5,20 @@ type FocusHandlers = {
   onCloseAutoFocus?: (event: Event) => void
 }
 
+// What each dialog gives the focus back to when it closes, by its content.
+const openers = new WeakMap<Element, HTMLElement | null>()
+
 // The element to give the focus back to when a dialog closes: what had the
 // focus when it opened. A dialog opened from a menu item gets the menu's
-// trigger, since the item goes away with the menu.
+// trigger, since the item goes away with the menu. A dialog opened from a
+// dialog that is closing (a step that hands over to the next dialog) gets
+// what opened that one, since the control goes away with it.
 function returnTarget(active: Element | null): HTMLElement | null {
   if (!(active instanceof HTMLElement) || active === document.body) return null
+  const closing = active.closest(
+    "[role=dialog][data-state=closed],[role=alertdialog][data-state=closed]"
+  )
+  if (closing && openers.has(closing)) return openers.get(closing) ?? null
   const menu = active.closest<HTMLElement>("[role=menu]")
   if (!menu) return active
   const triggerId = menu.getAttribute("aria-labelledby")
@@ -26,8 +35,8 @@ function focusPlacedElsewhere(): boolean {
 }
 
 // Focus handlers for a Radix dialog's content that give the focus back when
-// it closes. DialogContent and SheetContent use them for every dialog and
-// sheet; a caller's own handlers run first.
+// it closes. DialogContent, SheetContent and DrawerContent use them for every
+// dialog, sheet and drawer; a caller's own handlers run first.
 //
 // Radix returns the focus to a `DialogTrigger`. A dialog opened from a plain
 // button or a route has none, and the focus falls to <body>: a keyboard user
@@ -51,8 +60,9 @@ export function useDialogReturnFocus({
 
   return {
     onOpenAutoFocus: (event: Event) => {
-      // Fires before the focus moves into the dialog.
+      // Fires on the dialog's content, before the focus moves into it.
       returnRef.current = returnTarget(document.activeElement)
+      if (event.target instanceof Element) openers.set(event.target, returnRef.current)
       onOpenAutoFocus?.(event)
     },
     onCloseAutoFocus: (event: Event) => {
@@ -66,7 +76,9 @@ export function useDialogReturnFocus({
       }
       if (recorded?.isConnected) {
         event.preventDefault()
-        recorded.focus()
+        // A page heading the focus was moved to is a place to start from,
+        // often scrolled out of sight: the page stays where it is.
+        recorded.focus(recorded.matches("main h1") ? { preventScroll: true } : undefined)
         return
       }
       if (!fallback) return
