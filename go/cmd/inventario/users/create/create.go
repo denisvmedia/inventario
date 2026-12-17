@@ -53,6 +53,7 @@ INTERACTIVE MODE:
 
 PASSWORD REQUIREMENTS:
   • Minimum 8 characters
+  • Maximum 72 bytes (a letter outside plain ASCII takes two bytes or more)
   • At least one uppercase letter
   • At least one lowercase letter
   • At least one digit

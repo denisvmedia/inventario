@@ -12,9 +12,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jellydator/validation"
 
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/models/rules"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/services"
 	"go.5x5.cz/inventario/services/notifications"
@@ -192,13 +194,15 @@ func resolveRegistrationMode(ctx context.Context) models.RegistrationMode {
 //
 // @Summary Register a new user
 // @Description Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).
+// @Description The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 characters to 72 bytes,
+// @Description with an upper-case letter, a lower-case letter and a digit.
 // @Tags registration
 // @Accept json
 // @Produce json
 // @Param data body RegisterRequest true "Registration data (optionally including invite_token)"
 // @Param Accept-Language header string false "The UI language the account registers in. The first of en, cs or ru it names becomes the new account's language setting, which the verification and welcome emails use."
 // @Success 200 {object} RegisterResponse "OK - registration accepted; status names what the account waits for"
-// @Failure 400 {string} string "Bad Request - invalid body, expired/used invite, invalid password, or registration email (trim + case-insensitive) does not match invitee email"
+// @Failure 400 {string} string "Bad Request - invalid body, expired/used invite, a name or password that breaks the rules in the description, or registration email (trim + case-insensitive) does not match invitee email"
 // @Failure 403 {string} string "Forbidden - registrations are closed and no valid invite was supplied"
 // @Failure 500 {string} string "Internal Server Error"
 // @Failure 503 {string} string "Service Unavailable - registration mode is misconfigured or invite-based registration is not wired"
@@ -244,6 +248,13 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 
 	if req.Email == "" || req.Password == "" || req.Name == "" {
 		http.Error(w, "Email, password, and name are required", http.StatusBadRequest)
+		return
+	}
+	// Every check of the submitted values runs before the duplicate check, so
+	// a value the server refuses gets the same answer for a new email and for
+	// one that has an account.
+	if err := validateRegistrationText(req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	if err := models.ValidatePassword(req.Password); err != nil {
@@ -330,6 +341,17 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 	api.logAuth(r, "register", &created.ID, true, "")
 	slog.InfoContext(r.Context(), "User registered", "user_id", created.ID, "email", created.Email, "mode", mode, "invite", inviteBypass)
 	writeJSON(w, http.StatusOK, success)
+}
+
+// validateRegistrationText checks the name by the rules of a stored user and
+// refuses a control character in the email, so a value the database cannot
+// store, or a name the account could not keep, is a 400 with the field named
+// instead of a failed insert.
+func validateRegistrationText(req RegisterRequest) error {
+	return validation.Errors{
+		"email": validation.Validate(req.Email, rules.NoControlCharacters),
+		"name":  validation.Validate(req.Name, models.UserNameRules()...),
+	}.Filter()
 }
 
 // recordRegistrationLanguage stores the UI language the registration request

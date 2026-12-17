@@ -72,7 +72,7 @@ func (f *PasswordField) ValidateStrength() *PasswordField {
 	newField := *f
 	newField.validator = func(password string) error {
 		if !IsValidPassword(password) {
-			return NewAnswerError("Password must be at least 8 characters long and contain uppercase, lowercase, and digit")
+			return NewAnswerError("Password must be 8 characters to 72 bytes long and contain uppercase, lowercase, and digit")
 		}
 		return nil
 	}

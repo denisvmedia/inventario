@@ -146,7 +146,7 @@ Passwords are **required and confirmed by default**.
 - `Required()` / `Optional()` — set field requirement
 - `WithConfirmation()` / `NoConfirmation()` — enable/disable the confirmation prompt
 - `MinLength(n)` — minimum length
-- `ValidateStrength()` — require 8+ chars with upper, lower, and a digit
+- `ValidateStrength()` — require 8 characters to 72 bytes with upper, lower, and a digit
 - `ValidateCustom(func(string) error)` — custom validation
 - `SetReader(*Reader)` — swap the reader (used in tests)
 

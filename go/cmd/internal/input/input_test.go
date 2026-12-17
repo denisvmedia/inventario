@@ -446,6 +446,18 @@ func TestPatterns(t *testing.T) {
 			function: input.IsValidPassword,
 			expected: false,
 		},
+		{
+			name:     "password of 72 bytes",
+			inputStr: "TestPassword123" + strings.Repeat("x", 57),
+			function: input.IsValidPassword,
+			expected: true,
+		},
+		{
+			name:     "password over 72 bytes",
+			inputStr: "TestPassword123" + strings.Repeat("ж", 29),
+			function: input.IsValidPassword,
+			expected: false,
+		},
 	}
 
 	for _, tt := range tests {

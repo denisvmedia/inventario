@@ -22,9 +22,13 @@ func IsValidSlug(slug string) bool {
 	return slugPattern.MatchString(slug)
 }
 
+// passwordMaxBytes is the longest password bcrypt can hash, in bytes of
+// UTF-8 (models.PasswordMaxBytes).
+const passwordMaxBytes = 72
+
 // IsValidPassword checks if the given string meets password requirements
 func IsValidPassword(password string) bool {
-	if len(password) < 8 {
+	if len(password) < 8 || len(password) > passwordMaxBytes {
 		return false
 	}
 	return hasLowerPattern.MatchString(password) &&

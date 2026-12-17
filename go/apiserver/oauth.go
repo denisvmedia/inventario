@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -826,17 +827,13 @@ var errProvisionUserInvalidProfile = errors.New("oauth: provider profile failed 
 // invalid characters) gets caught here and surfaced as
 // errProvisionUserInvalidProfile, not as a generic 500 from the registry.
 func (api *OAuthAPI) provisionUserFromProfile(ctx context.Context, tenantID string, profile oauthsvc.Profile, active bool) (*models.User, error) {
-	displayName := strings.TrimSpace(profile.DisplayName)
-	if displayName == "" {
-		displayName = strings.SplitN(profile.Email, "@", 2)[0]
-	}
 	user := models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{
 			EntityID: models.EntityID{ID: uuid.New().String()},
 			TenantID: tenantID,
 		},
 		Email:    strings.ToLower(strings.TrimSpace(profile.Email)),
-		Name:     displayName,
+		Name:     oauthDisplayName(profile),
 		IsActive: active,
 	}
 
@@ -851,6 +848,45 @@ func (api *OAuthAPI) provisionUserFromProfile(ctx context.Context, tenantID stri
 		return nil, err
 	}
 	return created, nil
+}
+
+// oauthDisplayName is the name a new account takes from a provider profile.
+// The provider's display name is whatever its user typed there, so it is
+// made to fit the rules of a user's name instead of failing the sign-up: each
+// run of control characters becomes one space, and the name is cut to
+// models.UserNameMaxLength characters. A profile without a usable name gets
+// the local part of the email.
+func oauthDisplayName(profile oauthsvc.Profile) string {
+	name := oneLineName(profile.DisplayName)
+	if name == "" {
+		name = oneLineName(strings.SplitN(profile.Email, "@", 2)[0])
+	}
+	return name
+}
+
+// oneLineName replaces each run of control characters in s with one space,
+// trims it, and keeps at most models.UserNameMaxLength characters. Ranging
+// over s turns each byte of invalid UTF-8 into U+FFFD, so the result is
+// valid UTF-8.
+func oneLineName(s string) string {
+	var b strings.Builder
+	inControl := false
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			if !inControl {
+				b.WriteRune(' ')
+			}
+			inControl = true
+			continue
+		}
+		inControl = false
+		b.WriteRune(r)
+	}
+	name := []rune(strings.TrimSpace(b.String()))
+	if len(name) > models.UserNameMaxLength {
+		name = name[:models.UserNameMaxLength]
+	}
+	return strings.TrimSpace(string(name))
 }
 
 // createIdentity persists the row mapping (user, provider, provider_user_id).

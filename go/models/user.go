@@ -198,11 +198,24 @@ func (u *User) ValidateWithContext(ctx context.Context) error {
 
 	fields = append(fields,
 		validation.Field(&u.Email, rules.NotEmpty, validation.RuneLength(1, 255), validation.Match(EmailPattern)),
-		validation.Field(&u.Name, rules.NotEmpty, validation.RuneLength(1, 100)),
+		validation.Field(&u.Name, UserNameRules()...),
 		validation.Field(&u.TenantID, rules.NotEmpty),
 	)
 
 	return validation.ValidateStructWithContext(ctx, u, fields...)
+}
+
+// UserNameMaxLength is the most characters (Unicode code points) a user's
+// name may have.
+const UserNameMaxLength = 100
+
+// UserNameRules are the rules a user's name follows: not blank, at most
+// UserNameMaxLength characters, and one line of text without control
+// characters (a name needs no tab or line break). User.ValidateWithContext
+// applies them to Name; a request that sets a name checks it with them
+// before it touches the database.
+func UserNameRules() []validation.Rule {
+	return []validation.Rule{rules.NotEmpty, validation.RuneLength(1, UserNameMaxLength), rules.NoControlCharacters}
 }
 
 // SetPassword hashes and sets the user's password.
@@ -296,10 +309,21 @@ func EqualizePasswordTiming(password string) {
 	_ = bcrypt.CompareHashAndPassword(hash.([]byte), []byte(password))
 }
 
+// PasswordMaxBytes is the longest password, in bytes of UTF-8, that bcrypt
+// can hash. A letter outside ASCII takes two bytes or more, so a password in
+// Czech or Russian reaches the limit in fewer than 72 characters.
+const PasswordMaxBytes = 72
+
 // ValidatePassword validates a password without setting it
 func ValidatePassword(password string) error {
 	if len(password) < 8 {
 		return validation.NewError("validation_password_too_short", "password must be at least 8 characters long")
+	}
+
+	// bcrypt refuses to hash more than 72 bytes, so a longer password could
+	// never be stored.
+	if len(password) > PasswordMaxBytes {
+		return validation.NewError("validation_password_too_long", "password must be at most 72 bytes long")
 	}
 
 	// Check for at least one uppercase letter

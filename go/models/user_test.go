@@ -2,6 +2,7 @@ package models_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -97,6 +98,28 @@ func TestUser_ValidateWithContext(t *testing.T) {
 					Name:  "This is a very long user name that exceeds the maximum allowed length of 100 characters for testing purposes",
 				},
 				expectedErr: "the length must be between 1 and 100",
+			},
+			{
+				name: "a NUL in the name",
+				user: &models.User{
+					TenantAwareEntityID: models.TenantAwareEntityID{
+						TenantID: "tenant-123",
+					},
+					Email: "test@example.com",
+					Name:  "Test\x00User",
+				},
+				expectedErr: "name: must not contain control characters",
+			},
+			{
+				name: "a line break in the name",
+				user: &models.User{
+					TenantAwareEntityID: models.TenantAwareEntityID{
+						TenantID: "tenant-123",
+					},
+					Email: "test@example.com",
+					Name:  "Test\nUser",
+				},
+				expectedErr: "name: must not contain control characters",
 			},
 			{
 				name: "email too long",
@@ -216,6 +239,15 @@ func TestValidatePassword(t *testing.T) {
 				name:     "minimum length with all requirements",
 				password: "Valid1Aa",
 			},
+			{
+				name:     "72 bytes",
+				password: "Valid1Aa" + strings.Repeat("x", 64),
+			},
+			{
+				// 32 Cyrillic letters take 64 bytes.
+				name:     "72 bytes with letters outside ASCII",
+				password: "Valid1Aa" + strings.Repeat("ж", 32),
+			},
 		}
 
 		for _, tc := range testCases {
@@ -253,6 +285,17 @@ func TestValidatePassword(t *testing.T) {
 				name:        "no digit",
 				password:    "ValidPassword",
 				expectedErr: "password must contain at least one digit",
+			},
+			{
+				name:        "73 bytes",
+				password:    "Valid1Aa" + strings.Repeat("x", 65),
+				expectedErr: "password must be at most 72 bytes long",
+			},
+			{
+				// 41 characters, 74 bytes.
+				name:        "fewer than 72 characters but more than 72 bytes",
+				password:    "Valid1Aa" + strings.Repeat("ж", 33),
+				expectedErr: "password must be at most 72 bytes long",
 			},
 		}
 

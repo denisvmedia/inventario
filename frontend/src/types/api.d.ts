@@ -2761,7 +2761,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request - a missing field, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3174,7 +3174,8 @@ export type paths = {
          * Update current user profile
          * @description Update the authenticated user's profile. Both fields are optional and
          *     a field left out keeps its stored value. name, when sent, must not be
-         *     blank (at most 100 characters).
+         *     blank, at most 100 characters, without control characters such as a
+         *     tab or a line break.
          *     default_group_id (#1263, #1592): send a group UUID the
          *     user is a member of to set, or null to clear (only allowed when the
          *     user has zero memberships; otherwise rejected with 400). Email, role,
@@ -15767,6 +15768,8 @@ export type paths = {
         /**
          * Register a new user
          * @description Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).
+         *     The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 characters to 72 bytes,
+         *     with an upper-case letter, a lower-case letter and a digit.
          */
         post: {
             parameters: {
@@ -15794,7 +15797,7 @@ export type paths = {
                         "application/json": components["schemas"]["apiserver.RegisterResponse"];
                     };
                 };
-                /** @description Bad Request - invalid body, expired/used invite, invalid password, or registration email (trim + case-insensitive) does not match invitee email */
+                /** @description Bad Request - invalid body, expired/used invite, a name or password that breaks the rules in the description, or registration email (trim + case-insensitive) does not match invitee email */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -15931,7 +15934,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request - missing, invalid, or expired token */
+                /** @description Bad Request - missing, invalid, or expired token, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit */
                 400: {
                     headers: {
                         [name: string]: unknown;

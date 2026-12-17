@@ -228,7 +228,7 @@ func (m *DataSetupManager) createOrUpdateAdminUser(ctx context.Context, tx *sql.
 	// create branch. SetPassword also validates internally; this just wraps it
 	// with an actionable message for operators reading init-data logs.
 	if err := models.ValidatePassword(opts.AdminPassword); err != nil {
-		return "", fmt.Errorf("admin password does not meet complexity requirements (min 8 chars with upper, lower, and a digit): %w", err)
+		return "", fmt.Errorf("admin password does not meet complexity requirements (8 characters to 72 bytes, with upper, lower, and a digit): %w", err)
 	}
 
 	// Emails are unique per tenant, so the admin is looked up in the default
