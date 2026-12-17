@@ -1,10 +1,16 @@
 import { useState } from "react"
 import { describe, expect, it, vi } from "vitest"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { pageHeading, useDialogReturnFocus } from "@/components/ui/dialog-focus"
 
 // A controlled dialog opened by a plain button: Radix has no trigger to
@@ -96,6 +102,30 @@ describe("useDialogReturnFocus", () => {
     )
     expect(onHeading).toEqual([[{ preventScroll: true }]])
     focus.mockRestore()
+  })
+
+  it("gives the focus to the trigger when nothing had it at the opening", async () => {
+    // Safari does not focus a button on click, so a trigger opened with the
+    // pointer leaves the focus on <body>.
+    const user = userEvent.setup()
+    render(
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button type="button">Filters</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogTitle>Filters</DialogTitle>
+          <DialogDescription>Narrow the list</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    )
+    const trigger = screen.getByRole("button", { name: "Filters" })
+    fireEvent.click(trigger)
+    expect(trigger).not.toHaveFocus()
+    await screen.findByRole("dialog")
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    await waitFor(() => expect(trigger).toHaveFocus())
   })
 
   it("leaves the focus on a control focused while the dialog closed", async () => {

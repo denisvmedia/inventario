@@ -32,10 +32,12 @@ function focusPlacedElsewhere(): boolean {
 // Radix returns the focus to a `DialogTrigger`. A dialog opened from a plain
 // button or a route has none, and the focus falls to <body>: a keyboard user
 // starts again from the top of the page. These handlers remember what had the
-// focus when the dialog opened and return there when it is still on the page;
-// otherwise to `fallback`, when given, without scrolling the page to it. A
-// caller that sets the focus itself calls `preventDefault()` in its own
-// `onCloseAutoFocus`.
+// focus when the dialog opened and return there when it is still on the page.
+// Otherwise Radix focuses the trigger, when there is one (Safari does not
+// focus a button on click, so a trigger opened with the pointer is not what
+// had the focus), and `fallback`, when given, takes the focus only when
+// nothing did, without scrolling the page to it. A caller that sets the focus
+// itself calls `preventDefault()` in its own `onCloseAutoFocus`.
 //
 // Nothing moves when something already has the focus: a dialog that opened
 // while this one was closing, a page that focused its own heading, or a
@@ -58,15 +60,23 @@ export function useDialogReturnFocus({
       const recorded = returnRef.current
       returnRef.current = null
       if (event.defaultPrevented) return
-      event.preventDefault()
-      if (focusPlacedElsewhere()) return
+      if (focusPlacedElsewhere()) {
+        event.preventDefault()
+        return
+      }
       if (recorded?.isConnected) {
+        event.preventDefault()
         recorded.focus()
         return
       }
-      // The page stays where the person left it: a fallback near the top
-      // must not scroll a long list back up.
-      fallback?.()?.focus({ preventScroll: true })
+      if (!fallback) return
+      // Radix's own handler runs next and focuses the trigger, if any.
+      queueMicrotask(() => {
+        if (focusPlacedElsewhere()) return
+        // The page stays where the person left it: a fallback near the top
+        // must not scroll a long list back up.
+        fallback()?.focus({ preventScroll: true })
+      })
     },
   }
 }
