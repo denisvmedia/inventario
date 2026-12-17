@@ -4815,7 +4815,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/commodities/values": {
             "get": {
-                "description": "Get the total value of commodities globally, by location, and by area.\nOnly in-use, non-draft items count. An item's value is its current price,\nor its purchase price in the group currency when the current price is\nunknown; a known zero counts. Items with no known value are not added as\nzero: unvalued_count reports how many each total leaves out.",
+                "description": "Get the total value of commodities globally, by location, and by area.\nOnly in-use, non-draft items count. An item's value is its current price,\nor its purchase price in the group currency when the current price is\nunknown; a known zero counts. Items with no known value are not added as\nzero: unvalued_count reports how many each total leaves out.\ndraft_count and inactive_count report the items no total includes, so\nvalued_count + unvalued_count + draft_count + inactive_count is every item.",
                 "consumes": [
                     "application/json"
                 ],
@@ -23084,8 +23084,20 @@ const docTemplate = `{
                         "$ref": "#/definitions/jsonapi.NamedTotal"
                     }
                 },
+                "draft_count": {
+                    "description": "DraftCount is the number of items marked as draft, whatever their\nstatus. No total includes them.",
+                    "type": "integer",
+                    "format": "int64",
+                    "example": 1
+                },
                 "global_total": {
                     "type": "number"
+                },
+                "inactive_count": {
+                    "description": "InactiveCount is the number of items that are not drafts and not in\nuse (sold, lost, donated and so on). No total includes them.\nvalued_count + unvalued_count + draft_count + inactive_count is the\nnumber of items in the group.",
+                    "type": "integer",
+                    "format": "int64",
+                    "example": 3
                 },
                 "location_totals": {
                     "type": "array",

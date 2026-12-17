@@ -39,17 +39,38 @@
     "totalValueExcludes_few": "Nezahrnuje {{count}} položky bez hodnoty",
     "totalValueExcludes_many": "Nezahrnuje {{count}} položky bez hodnoty",
     "totalValueExcludes_other": "Nezahrnuje {{count}} položek bez hodnoty",
-    "totalValueSub": "Součet aktuálních hodnot nebo nákupních cen",
     "covered": "Dnes v záruce",
     "coveredSub_one": "{{count}} končí do 60 dnů",
     "coveredSub_few": "{{count}} končí do 60 dnů",
     "coveredSub_many": "{{count}} končí do 60 dnů",
-    "coveredSub_other": "{{count}} končí do 60 dnů"
+    "coveredSub_other": "{{count}} končí do 60 dnů",
+    "totalValueFrom_one": "Aktuální hodnota nebo nákupní cena {{count}} položky",
+    "totalValueFrom_few": "Aktuální hodnoty nebo nákupní ceny {{count}} položek",
+    "totalValueFrom_many": "Aktuální hodnoty nebo nákupní ceny {{count}} položky",
+    "totalValueFrom_other": "Aktuální hodnoty nebo nákupní ceny {{count}} položek",
+    "totalValueNothing": "Zatím nejsou žádné používané položky k ocenění",
+    "totalValueUnknown_one": "Hodnota není známa u {{count}} používané položky",
+    "totalValueUnknown_few": "Hodnota není známa u žádné z {{count}} používaných položek",
+    "totalValueUnknown_many": "Hodnota není známa u žádné z {{count}} používané položky",
+    "totalValueUnknown_other": "Hodnota není známa u žádné z {{count}} používaných položek"
   },
-  "tagline": "Počty zahrnují i neaktivní položky a koncepty. Hodnota v {{currency}} zahrnuje jen používané položky bez konceptů.",
+  "tagline": "Počty zahrnují i neaktivní položky a položky ke kontrole. Hodnota v {{currency}} zahrnuje jen zkontrolované používané položky.",
   "warrantyHealth": {
     "description": "Každá položka se počítá jednou, podle data konce záruky.",
     "empty": "Zatím žádné položky. Rozložení záruk se zobrazí, jakmile začnete evidovat inventář.",
     "title": "Stav záruk"
+  },
+  "valueNote": {
+    "inactive_few": "{{count}} nepoužívané položky",
+    "inactive_many": "{{count}} nepoužívané položky",
+    "inactive_one": "{{count}} nepoužívaná položka",
+    "inactive_other": "{{count}} nepoužívaných položek",
+    "reviewItems": "Zkontrolovat položky",
+    "showInactive": "Zobrazit nepoužívané",
+    "text": "Do odhadované hodnoty se nepočítá: {{parts}}.",
+    "toReview_few": "{{count}} položky ke kontrole",
+    "toReview_many": "{{count}} položky ke kontrole",
+    "toReview_one": "{{count}} položka ke kontrole",
+    "toReview_other": "{{count}} položek ke kontrole"
   }
 }

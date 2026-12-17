@@ -30,9 +30,18 @@ export interface DashboardData {
   types: [string, number][]
   // Sum of the known item values in the group currency, precomputed by
   // `/commodities/values`: the current value, else the purchase price.
+  // Only in-use items that are not drafts count.
   totalValue: number
+  // In-use, non-draft items whose value `totalValue` includes. Zero means
+  // there is no known value to show, which is not the same as a total of 0.
+  valuedCount: number
   // Items left out of `totalValue` because neither amount is known.
   unvaluedCount: number
+  // Items no total includes: drafts (whatever their status), and the other
+  // items that are not in use. With the two counts above they add up to
+  // every item, so `totalItems` minus the value's items is never a mystery.
+  draftCount: number
+  inactiveCount: number
   // Five most recently added commodities, sorted by registered_date
   // descending (falling back to last_modified_date if registered_date
   // is missing). The list is what the "Recently Added" card renders.
@@ -152,7 +161,10 @@ export function useDashboardData(): DashboardData {
       types: [...byType].sort((a, b) => b[1] - a[1]),
       totalItems: commodities.data?.total ?? list.length,
       totalValue: values.data?.globalValue ?? 0,
+      valuedCount: values.data?.valuedCount ?? 0,
       unvaluedCount: values.data?.unvaluedCount ?? 0,
+      draftCount: values.data?.draftCount ?? 0,
+      inactiveCount: values.data?.inactiveCount ?? 0,
       recent: recentlyAdded(list, 5),
       warrantyStatusCounts: counts,
       coveredWarranties: coveredWarrantyCount(counts),

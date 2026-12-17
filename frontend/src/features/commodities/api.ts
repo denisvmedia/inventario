@@ -95,7 +95,9 @@ interface ValueResponse {
     // not unique on the BE (`uuid` is the only unique column).
     attributes?: {
       area_totals?: ValueResponseTotal[]
+      draft_count?: number
       global_total?: number
+      inactive_count?: number
       location_totals?: ValueResponseTotal[]
       unvalued_count?: number
       valued_count?: number
@@ -728,10 +730,17 @@ export interface NamedTotal {
   unvaluedCount: number
 }
 
+// CommoditiesValue is the valuation of the group. Only in-use items that are
+// not drafts count: valuedCount of them have a known value, unvaluedCount
+// have none. draftCount and inactiveCount are the items no total includes;
+// the four counts together are every item of the group. A server that
+// predates the last two reports them as 0.
 export interface CommoditiesValue {
   globalValue: number
   valuedCount: number
   unvaluedCount: number
+  draftCount: number
+  inactiveCount: number
   locationTotals: NamedTotal[]
   areaTotals: NamedTotal[]
 }
@@ -749,6 +758,8 @@ export async function getCommoditiesValue(signal?: AbortSignal): Promise<Commodi
     globalValue: attrs.global_total ?? 0,
     valuedCount: attrs.valued_count ?? 0,
     unvaluedCount: attrs.unvalued_count ?? 0,
+    draftCount: attrs.draft_count ?? 0,
+    inactiveCount: attrs.inactive_count ?? 0,
     locationTotals: (attrs.location_totals ?? []).map(mapEntry),
     areaTotals: (attrs.area_totals ?? []).map(mapEntry),
   }

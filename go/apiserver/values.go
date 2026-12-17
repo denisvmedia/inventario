@@ -21,6 +21,8 @@ type valuesAPI struct {
 // @Description or its purchase price in the group currency when the current price is
 // @Description unknown; a known zero counts. Items with no known value are not added as
 // @Description zero: unvalued_count reports how many each total leaves out.
+// @Description draft_count and inactive_count report the items no total includes, so
+// @Description valued_count + unvalued_count + draft_count + inactive_count is every item.
 // @Tags commodities
 // @Accept json
 // @Produce json-api
@@ -71,8 +73,12 @@ func (api *valuesAPI) getValues(w http.ResponseWriter, r *http.Request) { //revi
 	// Create response
 	response := jsonapi.NewValueResponse(
 		totals.Global.Value,
-		totals.Global.ValuedCount,
-		totals.Global.UnvaluedCount,
+		jsonapi.ValueCounts{
+			Valued:   totals.Global.ValuedCount,
+			Unvalued: totals.Global.UnvaluedCount,
+			Drafts:   totals.Drafts,
+			Inactive: totals.Inactive,
+		},
 		buildNamedTotals(totals.ByLocation, locationNames),
 		buildNamedTotals(totals.ByArea, areaNames),
 	)

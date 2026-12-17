@@ -42,9 +42,27 @@ type ValueAttrs struct {
 	ValuedCount int `json:"valued_count" example:"12" format:"int64"`
 	// UnvaluedCount is the number of in-use items GlobalTotal leaves out
 	// because neither their current value nor their purchase price is known.
-	UnvaluedCount  int          `json:"unvalued_count" example:"2" format:"int64"`
+	UnvaluedCount int `json:"unvalued_count" example:"2" format:"int64"`
+	// DraftCount is the number of items marked as draft, whatever their
+	// status. No total includes them.
+	DraftCount int `json:"draft_count" example:"1" format:"int64"`
+	// InactiveCount is the number of items that are not drafts and not in
+	// use (sold, lost, donated and so on). No total includes them.
+	// valued_count + unvalued_count + draft_count + inactive_count is the
+	// number of items in the group.
+	InactiveCount  int          `json:"inactive_count" example:"3" format:"int64"`
 	LocationTotals []NamedTotal `json:"location_totals"`
 	AreaTotals     []NamedTotal `json:"area_totals"`
+}
+
+// ValueCounts says which items a value response covers: the in-use items
+// with a known value (Valued) or without one (Unvalued), and the items no
+// total includes (Drafts, Inactive).
+type ValueCounts struct {
+	Valued   int
+	Unvalued int
+	Drafts   int
+	Inactive int
 }
 
 // Render implements the render.Renderer interface for ValueResponse.
@@ -53,15 +71,17 @@ func (*ValueResponse) Render(_w http.ResponseWriter, _r *http.Request) error {
 }
 
 // NewValueResponse creates a new ValueResponse.
-func NewValueResponse(globalTotal decimal.Decimal, valuedCount, unvaluedCount int, locationTotals, areaTotals []NamedTotal) *ValueResponse {
+func NewValueResponse(globalTotal decimal.Decimal, counts ValueCounts, locationTotals, areaTotals []NamedTotal) *ValueResponse {
 	return &ValueResponse{
 		Data: &ValueData{
 			Type: "values",
 			ID:   "global",
 			Attributes: &ValueAttrs{
 				GlobalTotal:    globalTotal,
-				ValuedCount:    valuedCount,
-				UnvaluedCount:  unvaluedCount,
+				ValuedCount:    counts.Valued,
+				UnvaluedCount:  counts.Unvalued,
+				DraftCount:     counts.Drafts,
+				InactiveCount:  counts.Inactive,
 				LocationTotals: locationTotals,
 				AreaTotals:     areaTotals,
 			},

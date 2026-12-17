@@ -84,6 +84,34 @@ func setupValuesTestData(c *qt.C) (*registry.FactorySet, *models.User) {
 	})
 	c.Assert(err, qt.IsNil)
 
+	// A priced draft and a priced item that was sold: no total includes
+	// them, and the response counts them so the UI can say why.
+	_, err = registrySet.CommodityRegistry.Create(c.Context(), models.Commodity{
+		Name:                  "Draft",
+		ShortName:             "Draft",
+		Type:                  models.CommodityTypeOther,
+		AreaID:                new(area.ID),
+		Count:                 1,
+		OriginalPrice:         new(decimal.NewFromInt(120)),
+		OriginalPriceCurrency: "USD",
+		CurrentPrice:          new(decimal.NewFromInt(85)),
+		Status:                models.CommodityStatusInUse,
+		Draft:                 true,
+	})
+	c.Assert(err, qt.IsNil)
+	_, err = registrySet.CommodityRegistry.Create(c.Context(), models.Commodity{
+		Name:                  "Sold",
+		ShortName:             "Sold",
+		Type:                  models.CommodityTypeOther,
+		AreaID:                new(area.ID),
+		Count:                 1,
+		OriginalPrice:         new(decimal.NewFromInt(50)),
+		OriginalPriceCurrency: "USD",
+		Status:                models.CommodityStatusSold,
+		StatusDate:            models.ToPDate("2026-11-26"),
+	})
+	c.Assert(err, qt.IsNil)
+
 	return factorySet, testUser
 }
 
@@ -119,6 +147,10 @@ func TestValuesAPI_GetValues(t *testing.T) {
 	c.Assert(response.Data.Attributes.ValuedCount, qt.Equals, 1)
 	c.Assert(response.Data.Attributes.UnvaluedCount, qt.Equals, 1)
 	c.Assert(w.Body.String(), qt.Contains, `"unvalued_count":1`)
+	c.Assert(response.Data.Attributes.DraftCount, qt.Equals, 1)
+	c.Assert(response.Data.Attributes.InactiveCount, qt.Equals, 1)
+	c.Assert(w.Body.String(), qt.Contains, `"draft_count":1`)
+	c.Assert(w.Body.String(), qt.Contains, `"inactive_count":1`)
 
 	// Check location totals
 	c.Assert(response.Data.Attributes.LocationTotals, qt.HasLen, 1)

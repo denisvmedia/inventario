@@ -42,8 +42,12 @@ function renderProfile(initialPath = "/profile") {
 // dash placeholder. The values payload mirrors the real BE shape
 // (`data.attributes.global_total` + per-location/area breakdown lists with
 // `{id,name,value}`) so the stub doesn't accidentally mask a contract
-// regression — even though the page only reads `global_total` today.
-function mockDashboardEndpoints(slug: string, commodities: Record<string, unknown>[] = []) {
+// regression. `values` overrides the value attributes (counts included).
+function mockDashboardEndpoints(
+  slug: string,
+  commodities: Record<string, unknown>[] = [],
+  values: Record<string, unknown> = {}
+) {
   const data = commodities.map((attrs, i) => ({
     id: `c${i}`,
     type: "commodities",
@@ -69,6 +73,7 @@ function mockDashboardEndpoints(slug: string, commodities: Record<string, unknow
             global_total: 0,
             location_totals: [],
             area_totals: [],
+            ...values,
           },
         },
       })
@@ -474,7 +479,60 @@ describe("<ProfilePage />", () => {
       await waitFor(() => {
         expect(screen.getByTestId("profile-stat-items-value")).toHaveTextContent("0")
       })
-      expect(screen.getByTestId("profile-stat-est-value-value").textContent).toMatch(/\$/)
+      // Nothing to value yet reads as "—", not as $0 (#3303).
+      expect(screen.getByTestId("profile-stat-est-value-value")).toHaveTextContent("—")
+      expect(screen.getByTestId("profile-stat-est-value-note")).toHaveTextContent(
+        "No items in use to value yet"
+      )
+      expect(screen.queryByTestId("profile-value-note")).toBeNull()
+    })
+
+    // #3303: Profile says what Reports says about the estimated value.
+    it("names the drafts and inactive items the value leaves out, like Reports", async () => {
+      server.use(
+        msw.get(api("/auth/me"), () =>
+          HttpResponse.json({ id: "u1", email: "alex@example.com", default_group_id: "g1" })
+        ),
+        msw.get(api("/groups"), () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: "g1",
+                type: "groups",
+                attributes: {
+                  id: "g1",
+                  slug: "household",
+                  name: "Household",
+                  group_currency: "USD",
+                },
+              },
+            ],
+          })
+        ),
+        ...mockDashboardEndpoints("household", [{ draft: true }, { status: "sold" }, {}], {
+          global_total: 0,
+          valued_count: 1,
+          draft_count: 1,
+          inactive_count: 1,
+        })
+      )
+      renderProfile("/profile?g=household")
+      await waitFor(() =>
+        expect(screen.getByTestId("profile-stat-items-value")).toHaveTextContent("3")
+      )
+      // A known zero price is a value: $0, from one item.
+      expect(screen.getByTestId("profile-stat-est-value-value")).toHaveTextContent("$0")
+      expect(screen.getByTestId("profile-stat-est-value-note")).toHaveTextContent(
+        "Current value or purchase price of 1 item"
+      )
+      expect(screen.getByTestId("profile-value-note")).toHaveTextContent(
+        "Not in the estimated value: 1 item to review · 1 item not in use."
+      )
+      expect(screen.getByRole("link", { name: "Review items" })).toHaveAttribute(
+        "href",
+        "/g/household/inbox?reason=item_draft"
+      )
+      expect(screen.getByRole("link", { name: "Show items not in use" })).toBeInTheDocument()
     })
 
     it("counts a warranty that ends soon as covered, like Reports (#3288)", async () => {
@@ -568,6 +626,7 @@ describe("<ProfilePage />", () => {
             data: {
               attributes: {
                 global_total: 12345.67,
+                valued_count: 36,
                 location_totals: [],
                 area_totals: [],
               },

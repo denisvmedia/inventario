@@ -6380,8 +6380,24 @@ definitions:
         items:
           $ref: '#/definitions/jsonapi.NamedTotal'
         type: array
+      draft_count:
+        description: |-
+          DraftCount is the number of items marked as draft, whatever their
+          status. No total includes them.
+        example: 1
+        format: int64
+        type: integer
       global_total:
         type: number
+      inactive_count:
+        description: |-
+          InactiveCount is the number of items that are not drafts and not in
+          use (sold, lost, donated and so on). No total includes them.
+          valued_count + unvalued_count + draft_count + inactive_count is the
+          number of items in the group.
+        example: 3
+        format: int64
+        type: integer
       location_totals:
         items:
           $ref: '#/definitions/jsonapi.NamedTotal'
@@ -12825,6 +12841,8 @@ paths:
         or its purchase price in the group currency when the current price is
         unknown; a known zero counts. Items with no known value are not added as
         zero: unvalued_count reports how many each total leaves out.
+        draft_count and inactive_count report the items no total includes, so
+        valued_count + unvalued_count + draft_count + inactive_count is every item.
       parameters:
       - description: Group slug
         in: path

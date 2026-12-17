@@ -27,10 +27,19 @@ type Total struct {
 // and commodities that are not in use are left out of every total and of the
 // coverage counts. A commodity without an area counts towards the global total
 // only.
+//
+// Drafts and Inactive count, for the whole group, the commodities left out
+// that way, so a reader can tell a group with nothing to value from one whose
+// items still wait for review or are no longer in use. A draft counts as a
+// draft whatever its status; Inactive counts the other commodities that are
+// not in use. Global.ValuedCount + Global.UnvaluedCount + Drafts + Inactive
+// is the number of commodities in the group.
 type Totals struct {
 	Global     Total
 	ByLocation map[string]Total
 	ByArea     map[string]Total
+	Drafts     int
+	Inactive   int
 }
 
 // Valuator provides methods for calculating commodity values.
@@ -99,7 +108,12 @@ func (v *Valuator) Calculate() (Totals, error) {
 		ByArea:     make(map[string]Total),
 	}
 	for _, commodity := range commodities {
-		if commodity.Draft || commodity.Status != models.CommodityStatusInUse {
+		if commodity.Draft {
+			totals.Drafts++
+			continue
+		}
+		if commodity.Status != models.CommodityStatusInUse {
+			totals.Inactive++
 			continue
 		}
 

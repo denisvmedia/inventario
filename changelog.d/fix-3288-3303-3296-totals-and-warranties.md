@@ -1,3 +1,10 @@
+### Added
+
+- `GET /g/{slug}/commodities/values` also returns `draft_count` and
+  `inactive_count`, the items no total includes. With `valued_count` and
+  `unvalued_count` they add up to every item of the group
+  ([#3303](https://github.com/denisvmedia/inventario/issues/3303)).
+
 ### Fixed
 
 - A warranty that ends within 60 days now counts as covered. Reports, the
@@ -6,3 +13,9 @@
   tab listing the same items. **Warranty health** and the warranty filter
   name their date ranges so none of them overlap
   ([#3288](https://github.com/denisvmedia/inventario/issues/3288)).
+- The estimated total value no longer shows $0 for a group whose items all
+  wait for review or are no longer in use. Reports and your profile show
+  **—** until an item has a known value, say how many items the total adds
+  up, and name the items to review and the items not in use it leaves out,
+  with links to review or open them
+  ([#3303](https://github.com/denisvmedia/inventario/issues/3303)).

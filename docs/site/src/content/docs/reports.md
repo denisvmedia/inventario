@@ -16,10 +16,20 @@ Totals cover all pages in the group.
 
 - Open **Total items** to see the complete list with inactive items shown.
   Select a type under **Items by type** to see just those items.
-- **Estimated total value** covers items in use, excluding drafts. Open
+- **Estimated total value** covers reviewed items in use: it leaves out
+  items to review (items marked as draft) and items no longer in use. Open
   the card to see those items. It uses each item's current value or, if
-  missing, its purchase price in the group currency. The card says how
-  many of those items have neither amount. A known zero still counts.
+  missing, its purchase price in the group currency, and says how many
+  items it adds up. A known zero still counts and shows as **$0**. When no
+  item has a known value the card shows **—** and says why: no items in
+  use yet, or no value known for the items in use. The card also says how
+  many items in use have neither amount.
+- When items to review or items no longer in use (sold, lost, donated and
+  so on) exist, a note under the cards counts them, for example "Not in the
+  estimated value: 1 item to review · 2 items not in use". **Review items**
+  opens the items to review in your [Inbox](../inbox/); marking one as
+  reviewed adds its value to the total. **Show items not in use** opens the
+  others in All Items.
 - **Covered today** counts the warranties that end today or later, and says
   how many of them end within 60 days. Select it, or the expired count, to
   open the same items on the Warranties page. The upcoming list shows the

@@ -6002,6 +6002,8 @@ export type paths = {
          *     or its purchase price in the group currency when the current price is
          *     unknown; a known zero counts. Items with no known value are not added as
          *     zero: unvalued_count reports how many each total leaves out.
+         *     draft_count and inactive_count report the items no total includes, so
+         *     valued_count + unvalued_count + draft_count + inactive_count is every item.
          */
         get: {
             parameters: {
@@ -21081,7 +21083,23 @@ export type components = {
         };
         "jsonapi.ValueAttrs": {
             area_totals?: components["schemas"]["jsonapi.NamedTotal"][];
+            /**
+             * Format: int64
+             * @description DraftCount is the number of items marked as draft, whatever their
+             *     status. No total includes them.
+             * @example 1
+             */
+            draft_count?: number;
             global_total?: number;
+            /**
+             * Format: int64
+             * @description InactiveCount is the number of items that are not drafts and not in
+             *     use (sold, lost, donated and so on). No total includes them.
+             *     valued_count + unvalued_count + draft_count + inactive_count is the
+             *     number of items in the group.
+             * @example 3
+             */
+            inactive_count?: number;
             location_totals?: components["schemas"]["jsonapi.NamedTotal"][];
             /**
              * Format: int64

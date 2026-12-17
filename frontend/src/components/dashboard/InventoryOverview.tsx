@@ -10,14 +10,15 @@ import { NeedsAttentionCard } from "@/components/dashboard/NeedsAttentionCard"
 import { SavedViewsSection } from "@/components/dashboard/SavedViewsSection"
 import { ExpiringWarranties } from "@/components/dashboard/ExpiringWarranties"
 import { WarrantyHealth } from "@/components/dashboard/WarrantyHealth"
+import { ValueCoverageNote } from "@/components/dashboard/ValueCoverageNote"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card } from "@/components/ui/card"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
 import { useSectionVisible } from "@/features/group/sections"
 import { useDashboardData } from "@/features/dashboard/hooks"
+import { formatValueTotal, useValueCaption } from "@/features/dashboard/valueSummary"
 import { useGroupMigrationLock } from "@/features/currency-migration/lock"
-import { formatCurrency } from "@/lib/intl"
 import { cn } from "@/lib/utils"
 
 export function InventoryOverview() {
@@ -55,14 +56,19 @@ export function InventoryOverview() {
   // preserves the existing "$329,849" reading for typical totals — only
   // the long-tail (low-denom currency, very-high-inventory groups)
   // surface the K/M/B form.
+  //
+  // With no known value at all the card shows "—" instead of 0, and the
+  // caption says whether nothing counts yet or the values are unknown
+  // (#3303); a known 0 still reads as 0.
   const useCompactNotation = data.totalValue >= 1e7
   const formattedValue = data.isLoading
     ? "—"
-    : formatCurrency(
-        data.totalValue,
+    : formatValueTotal(
+        data,
         currency,
         useCompactNotation ? { notation: "compact" } : { compact: true }
       )
+  const valueCaption = useValueCaption(data)
   const coveredCount = data.coveredWarranties
   const expiringCount = data.warrantyStatusCounts.expiring
   const expiredCount = data.warrantyStatusCounts.expired
@@ -191,13 +197,9 @@ export function InventoryOverview() {
             <StatCard
               label={t("dashboard:stats.totalValue")}
               value={formattedValue}
-              // A total that leaves items out says how many, so an
-              // unknown value never passes for a zero.
-              sub={
-                data.unvaluedCount > 0
-                  ? t("dashboard:stats.totalValueExcludes", { count: data.unvaluedCount })
-                  : t("dashboard:stats.totalValueSub")
-              }
+              // Says which items the total sums, how many it leaves out
+              // for an unknown value, or why there is no number.
+              sub={valueCaption}
               icon={TrendingUp}
               to={slug ? commodityListHref(slug, {}) : undefined}
               isLoading={data.isLoading}
@@ -205,6 +207,14 @@ export function InventoryOverview() {
             />
           </div>
 
+          {slug && !data.isLoading ? (
+            <ValueCoverageNote
+              slug={slug}
+              draftCount={data.draftCount}
+              inactiveCount={data.inactiveCount}
+              testId="dashboard-value-note"
+            />
+          ) : null}
           {slug && data.types.length ? <Types slug={slug} types={data.types} /> : null}
           {showWarranties ? (
             <>

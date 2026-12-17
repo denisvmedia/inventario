@@ -413,7 +413,10 @@ Totals add up the prices that are known and say how many items they leave out.
 An item's value is its current value, or its purchase price in the group
 currency when the current value is unknown. The **Estimated total value** card
 in **Reports & Analytics** and the **Est. value** of an area read, for example,
-"Excludes 2 items without a value". The insurance report does the same for its
+"Excludes 2 items without a value". When none of the items has a known value,
+the total shows **—** rather than a zero. Items marked as draft and items that
+are no longer in use never count towards the estimated total value; Reports &
+Analytics and your profile say how many there are. The insurance report does the same for its
 totals; see [Reports](../reports/).
 
 ## Save as draft

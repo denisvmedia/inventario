@@ -5,12 +5,15 @@ import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import i18next from "i18next"
 
+import { http, HttpResponse } from "msw"
 import { InventoryOverview } from "@/components/dashboard/InventoryOverview"
+import { useSetItemDraft } from "@/features/inbox/hooks"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
 import { server } from "@/test/server"
 import {
+  apiUrl,
   commodityHandlers,
   groupHandlers,
   inboxHandlers,
@@ -29,6 +32,16 @@ const groupFixture: Schema<"models.LocationGroup">[] = [
 
 function commodityResource(id: string, attrs: Record<string, unknown>) {
   return { id, type: "commodities", attributes: attrs }
+}
+
+// Clears the draft mark the way the inbox and the item page do.
+function MarkReviewed({ id }: { id: string }) {
+  const setDraft = useSetItemDraft()
+  return (
+    <button type="button" onClick={() => setDraft.mutate({ id, draft: false })}>
+      Mark reviewed
+    </button>
+  )
 }
 
 // Mounts the dashboard at /g/:groupSlug so GroupProvider's useParams()
@@ -78,9 +91,7 @@ describe("<InventoryOverview />", () => {
     )
     renderDashboard()
     expect(await screen.findByRole("heading", { name: /overview/i, level: 2 })).toBeInTheDocument()
-    expect(screen.getByText(/include inactive/i)).toHaveTextContent(
-      "only items in use, excluding drafts"
-    )
+    expect(screen.getByText(/include inactive/i)).toHaveTextContent("only reviewed items in use")
   })
 
   it("offers a route to items without a grid of zeros for a fresh group", async () => {
@@ -135,7 +146,7 @@ describe("<InventoryOverview />", () => {
     expect(card).toHaveTextContent("Excludes 1 item without a value")
   })
 
-  it("keeps the usual caption when every item has a value", async () => {
+  it("says how many items the total sums when every item has a value", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.list(SLUG, [
@@ -146,10 +157,157 @@ describe("<InventoryOverview />", () => {
     renderDashboard()
     await waitFor(() =>
       expect(screen.getByTestId("dashboard-total-value")).toHaveTextContent(
-        "Sum of current values or purchase prices"
+        "Current value or purchase price of 1 item"
       )
     )
     expect(screen.getByTestId("dashboard-total-value")).not.toHaveTextContent(/Excludes/)
+    expect(screen.queryByTestId("dashboard-value-note")).toBeNull()
+  })
+
+  // #3303: the item count includes drafts and inactive items, the value
+  // does not. Each case says which items a number covers.
+  describe("what the estimated value covers (#3303)", () => {
+    async function renderWith(
+      items: ReturnType<typeof commodityResource>[],
+      values: Parameters<typeof commodityHandlers.values>[1]
+    ) {
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...commodityHandlers.list(SLUG, items),
+        ...commodityHandlers.values(SLUG, values)
+      )
+      renderDashboard()
+      await waitFor(() =>
+        expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent(
+          String(items.length)
+        )
+      )
+      return screen.getByTestId("dashboard-total-value")
+    }
+
+    it("shows no number for a group with only a priced draft and links to its review", async () => {
+      const card = await renderWith(
+        [commodityResource("d1", { name: "Kettle", draft: true, current_price: 85 })],
+        { globalTotal: 0, valuedCount: 0, draftCount: 1 }
+      )
+      expect(card).toHaveTextContent("Estimated total value—")
+      expect(card).not.toHaveTextContent("$0")
+      expect(card).toHaveTextContent("No items in use to value yet")
+      const note = screen.getByTestId("dashboard-value-note")
+      expect(note).toHaveAttribute("role", "note")
+      expect(note).toHaveTextContent("Not in the estimated value: 1 item to review.")
+      expect(screen.getByRole("link", { name: "Review items" })).toHaveAttribute(
+        "href",
+        `/g/${SLUG}/inbox?reason=item_draft`
+      )
+      expect(screen.queryByRole("link", { name: "Show items not in use" })).toBeNull()
+    })
+
+    it("sums the reviewed item and names the draft it leaves out", async () => {
+      const card = await renderWith(
+        [
+          commodityResource("d1", { name: "Kettle", draft: true, current_price: 85 }),
+          commodityResource("i1", { name: "Lamp", current_price: 18 }),
+        ],
+        { globalTotal: 18, valuedCount: 1, draftCount: 1 }
+      )
+      expect(card).toHaveTextContent("$18")
+      expect(card).toHaveTextContent("Current value or purchase price of 1 item")
+      expect(screen.getByTestId("dashboard-value-note")).toHaveTextContent("1 item to review")
+    })
+
+    it("names an inactive item and links to the items not in use", async () => {
+      await renderWith(
+        [
+          commodityResource("i1", { name: "Lamp", current_price: 18 }),
+          commodityResource("s1", { name: "Bike", status: "sold", current_price: 300 }),
+        ],
+        { globalTotal: 18, valuedCount: 1, inactiveCount: 1 }
+      )
+      expect(screen.getByTestId("dashboard-value-note")).toHaveTextContent(
+        "Not in the estimated value: 1 item not in use."
+      )
+      const link = screen.getByRole("link", { name: "Show items not in use" })
+      const href = new URL(link.getAttribute("href") ?? "", "http://x")
+      expect(href.pathname).toBe(`/g/${SLUG}/commodities`)
+      expect(href.searchParams.get("inactive")).toBe("1")
+      expect(href.searchParams.getAll("status")).not.toContain("in_use")
+      expect(href.searchParams.getAll("status")).toContain("sold")
+      expect(screen.queryByRole("link", { name: "Review items" })).toBeNull()
+    })
+
+    it("tells an unknown value apart from a zero", async () => {
+      const card = await renderWith([commodityResource("g1", { name: "Gift" })], {
+        globalTotal: 0,
+        valuedCount: 0,
+        unvaluedCount: 1,
+      })
+      expect(card).toHaveTextContent("Estimated total value—")
+      expect(card).toHaveTextContent("No value known for the 1 item in use")
+      expect(screen.queryByTestId("dashboard-value-note")).toBeNull()
+    })
+
+    it("shows a genuine zero as $0", async () => {
+      const card = await renderWith([commodityResource("f1", { name: "Free chair" })], {
+        globalTotal: 0,
+        valuedCount: 1,
+      })
+      expect(card).toHaveTextContent("$0")
+      expect(card).toHaveTextContent("Current value or purchase price of 1 item")
+    })
+
+    it("refreshes the total when a draft is marked as reviewed", async () => {
+      let reviewed = false
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...commodityHandlers.list(SLUG, [
+          commodityResource("d1", { name: "Kettle", draft: true, current_price: 85 }),
+        ]),
+        http.get(apiUrl(`/g/${SLUG}/commodities/values`), () =>
+          HttpResponse.json({
+            data: {
+              id: "global",
+              type: "values",
+              attributes: reviewed
+                ? { global_total: 85, valued_count: 1, draft_count: 0 }
+                : { global_total: 0, valued_count: 0, draft_count: 1 },
+            },
+          })
+        ),
+        http.patch(apiUrl(`/g/${SLUG}/commodities/d1/draft`), () => {
+          reviewed = true
+          return HttpResponse.json({
+            data: { id: "d1", type: "commodities", attributes: { name: "Kettle", draft: false } },
+          })
+        })
+      )
+      setAccessToken("good-token")
+      renderWithProviders({
+        withAuth: true,
+        initialPath: `/g/${SLUG}`,
+        routes: (
+          <Route
+            path="/g/:groupSlug"
+            element={
+              <GroupProvider>
+                <WhenRoleKnown>
+                  <InventoryOverview />
+                  <MarkReviewed id="d1" />
+                </WhenRoleKnown>
+              </GroupProvider>
+            }
+          />
+        ),
+      })
+      const card = await screen.findByTestId("dashboard-total-value")
+      await waitFor(() => expect(card).toHaveTextContent("No items in use to value yet"))
+      expect(screen.getByTestId("dashboard-value-note")).toBeInTheDocument()
+
+      await userEvent.setup().click(screen.getByRole("button", { name: "Mark reviewed" }))
+      await waitFor(() => expect(card).toHaveTextContent("$85"))
+      expect(card).toHaveTextContent("Current value or purchase price of 1 item")
+      expect(screen.queryByTestId("dashboard-value-note")).toBeNull()
+    })
   })
 
   // #1581 item 6: a plain click on a Recently-Added row opens the

@@ -99,6 +99,8 @@ export function values(
     globalTotal?: number
     valuedCount?: number
     unvaluedCount?: number
+    draftCount?: number
+    inactiveCount?: number
     locationTotals?: NamedTotalFixture[]
     areaTotals?: NamedTotalFixture[]
   } = {}
@@ -117,8 +119,13 @@ export function values(
           type: "values",
           attributes: {
             global_total: attrs.globalTotal ?? 0,
-            valued_count: attrs.valuedCount ?? 0,
+            // A total with no count behind it would read as "no known
+            // value"; older fixtures that give only a nonzero total mean
+            // one valued item.
+            valued_count: attrs.valuedCount ?? (attrs.globalTotal ? 1 : 0),
             unvalued_count: attrs.unvaluedCount ?? 0,
+            draft_count: attrs.draftCount ?? 0,
+            inactive_count: attrs.inactiveCount ?? 0,
             location_totals: (attrs.locationTotals ?? []).map(toEntry),
             area_totals: (attrs.areaTotals ?? []).map(toEntry),
           },
