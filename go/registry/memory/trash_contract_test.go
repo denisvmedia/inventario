@@ -47,6 +47,10 @@ func TestItemDatesContract_Memory(t *testing.T) {
 	registrytest.RunItemDatesContract(t, newMemoryTrashEnv)
 }
 
+func TestLoanDueContract_Memory(t *testing.T) {
+	registrytest.RunLoanDueContract(t, newMemoryTrashEnv)
+}
+
 func TestTagRewriteContract_Memory(t *testing.T) {
 	registrytest.RunTagRewriteContract(t, newMemoryTrashEnv)
 }
@@ -91,6 +95,7 @@ func newMemoryTrashEnv(t *testing.T) registrytest.TrashEnv {
 		Files:        set.FileRegistry,
 		ServiceFiles: fs.FileRegistryFactory.CreateServiceRegistry(),
 		Tags:         set.TagRegistry,
+		Loans:        set.CommodityLoanRegistry,
 		AreaID:       area.GetID(),
 		OtherAreaID:  other.GetID(),
 

@@ -44,6 +44,10 @@ func TestItemDatesContract_Postgres(t *testing.T) {
 	registrytest.RunItemDatesContract(t, newPostgresTrashEnv)
 }
 
+func TestLoanDueContract_Postgres(t *testing.T) {
+	registrytest.RunLoanDueContract(t, newPostgresTrashEnv)
+}
+
 func TestTagRewriteContract_Postgres(t *testing.T) {
 	registrytest.RunTagRewriteContract(t, newPostgresTrashEnv)
 }
@@ -64,6 +68,7 @@ func newPostgresTrashEnv(t *testing.T) registrytest.TrashEnv {
 		Files:        fx.set.FileRegistry,
 		ServiceFiles: fx.factorySet.FileRegistryFactory.CreateServiceRegistry(),
 		Tags:         fx.set.TagRegistry,
+		Loans:        fx.set.CommodityLoanRegistry,
 		AreaID:       area.ID,
 		OtherAreaID:  other.ID,
 

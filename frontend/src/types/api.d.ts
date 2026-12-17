@@ -5308,7 +5308,7 @@ export type paths = {
                     cf?: string[];
                     /** @description Include drafts and non-in_use commodities (default true; false hides them) */
                     include_inactive?: boolean;
-                    /** @description Sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.<field id> for a custom field (items without a value last); prefix with '-' for descending */
+                    /** @description Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.<field id> for a custom field (items without a value last); prefix with '-' for descending */
                     sort?: string;
                     /** @description Filter by computed warranty status (active, expiring, expired, none); repeat to OR */
                     warranty_status?: string[];
@@ -12287,7 +12287,7 @@ export type paths = {
                     lent_out?: boolean;
                     /** @description Commodities only: true searches the items in Trash instead of the live ones (default false); cannot be combined with lent_out */
                     trashed?: boolean;
-                    /** @description Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.<field id>; prefix with '-' for descending */
+                    /** @description Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.<field id>; prefix with '-' for descending */
                     sort?: string;
                 };
                 header?: never;

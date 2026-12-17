@@ -156,29 +156,17 @@ func (r *CommodityLoanRegistry) ListPaginated(ctx context.Context, offset, limit
 
 	filtered := all[:0:0]
 	for _, l := range all {
-		switch state {
-		case registry.LoanStateAll:
+		if loanMatches(l, state, now, opts.DueBy) {
 			filtered = append(filtered, l)
-		case registry.LoanStateOpen:
-			if l.IsOpen() {
-				filtered = append(filtered, l)
-			}
-		case registry.LoanStateOverdue:
-			if l.IsOverdue(now) {
-				filtered = append(filtered, l)
-			}
-		case registry.LoanStateReturned:
-			if !l.IsOpen() {
-				filtered = append(filtered, l)
-			}
 		}
 	}
 
+	less := loanBeforeByLent
+	if opts.SortByDue {
+		less = loanBeforeByDue
+	}
 	sort.SliceStable(filtered, func(i, j int) bool {
-		if filtered[i].LentAt != filtered[j].LentAt {
-			return filtered[i].LentAt > filtered[j].LentAt
-		}
-		return filtered[i].CreatedAt.After(filtered[j].CreatedAt)
+		return less(filtered[i], filtered[j])
 	})
 
 	total := len(filtered)
@@ -191,6 +179,50 @@ func (r *CommodityLoanRegistry) ListPaginated(ctx context.Context, offset, limit
 	start := min(offset, total)
 	end := min(start+limit, total)
 	return filtered[start:end], total, nil
+}
+
+// loanMatches reports whether l is in state at now and, with dueBy set,
+// due on or before dueBy.
+func loanMatches(l *models.CommodityLoan, state registry.LoanState, now time.Time, dueBy string) bool {
+	if dueBy != "" && (!hasDueDate(l) || string(*l.DueBackAt) > dueBy) {
+		return false
+	}
+	switch state {
+	case registry.LoanStateAll:
+		return true
+	case registry.LoanStateOpen:
+		return l.IsOpen()
+	case registry.LoanStateOverdue:
+		return l.IsOverdue(now)
+	case registry.LoanStateReturned:
+		return !l.IsOpen()
+	}
+	return false
+}
+
+// loanBeforeByLent orders loans by lent_at desc, then created_at desc.
+func loanBeforeByLent(a, b *models.CommodityLoan) bool {
+	if a.LentAt != b.LentAt {
+		return a.LentAt > b.LentAt
+	}
+	return a.CreatedAt.After(b.CreatedAt)
+}
+
+// loanBeforeByDue orders loans by due-back date, earliest first and loans
+// without one last, then as loanBeforeByLent.
+func loanBeforeByDue(a, b *models.CommodityLoan) bool {
+	if hasDueDate(a) != hasDueDate(b) {
+		return hasDueDate(a)
+	}
+	if hasDueDate(a) && *a.DueBackAt != *b.DueBackAt {
+		return *a.DueBackAt < *b.DueBackAt
+	}
+	return loanBeforeByLent(a, b)
+}
+
+// hasDueDate reports whether the loan has a due-back date.
+func hasDueDate(l *models.CommodityLoan) bool {
+	return l.DueBackAt != nil && *l.DueBackAt != ""
 }
 
 // ListPendingReminders mirrors the postgres path's filter shape using

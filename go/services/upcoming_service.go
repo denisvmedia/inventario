@@ -27,7 +27,8 @@ const (
 	UpcomingMaxDays     = 365
 	// upcomingPerKindLimit caps the rows read per source. A group with
 	// more dated entries than this inside one window is far beyond what
-	// one page can show.
+	// one page can show. Each source is read earliest date first, so the
+	// cap drops the latest dates, never an overdue entry before them.
 	upcomingPerKindLimit = 500
 )
 
@@ -170,6 +171,7 @@ func upcomingWarranties(ctx context.Context, regSet *registry.Set, now time.Time
 		},
 		WarrantyExpiresBefore: before,
 		WarrantyNow:           now,
+		SortField:             registry.CommoditySortWarrantyExpiresAt,
 	})
 	if err != nil {
 		return nil, errxtrace.Wrap("upcoming: list warranties", err)
@@ -192,16 +194,20 @@ func upcomingWarranties(ctx context.Context, regSet *registry.Set, now time.Time
 }
 
 func upcomingLoans(ctx context.Context, regSet *registry.Set, now time.Time, end models.Date) ([]UpcomingEntry, error) {
+	// Overdue loans have no lower bound: DueBy keeps every open loan due by
+	// the end of the window.
 	loans, _, err := regSet.CommodityLoanRegistry.ListPaginated(ctx, 0, upcomingPerKindLimit, registry.LoanListOptions{
-		State: registry.LoanStateOpen,
-		Now:   now,
+		State:     registry.LoanStateOpen,
+		Now:       now,
+		DueBy:     string(end),
+		SortByDue: true,
 	})
 	if err != nil {
 		return nil, errxtrace.Wrap("upcoming: list loans", err)
 	}
 	var out []UpcomingEntry
 	for _, l := range loans {
-		if l.DueBackAt == nil || *l.DueBackAt == "" || *l.DueBackAt > end {
+		if l.DueBackAt == nil {
 			continue
 		}
 		out = append(out, UpcomingEntry{
