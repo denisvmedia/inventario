@@ -1,0 +1,6 @@
+# An exclude entry naming a file the directory does not have.
+dialect: postgres
+rules:
+  destructive/drop-column:
+    exclude:
+      - 1700000009_drop_gone.up.sql

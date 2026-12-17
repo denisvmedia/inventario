@@ -1,0 +1,11 @@
+# Exclude entries that are not one file name: a glob that matches every
+# migration of a version range, and a path.
+dialect: postgres
+rules:
+  destructive/drop-column:
+    exclude:
+      - 17000000*.up.sql
+  rollout/rename:
+    severity: error
+    exclude:
+      - legacy/1700000001_drop_note.up.sql

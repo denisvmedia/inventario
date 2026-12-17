@@ -1,0 +1,18 @@
+package gatecheck
+
+// AllowedWithoutTimeouts lists the up migrations Migrations Lint accepts
+// without the `-- +ptah lock_timeout=` and `-- +ptah statement_timeout=`
+// directives, keyed by file name, with the reason as the value. One migration
+// per entry; the entry is the record that the file was read and the unbounded
+// lock wait accepted.
+//
+// scripts/generate-migration.sh writes both directives into every migration
+// except one that runs outside a transaction (`-- +ptah no_transaction`).
+// Such a file holds a concurrent index build, which the 30s statement timeout
+// would cancel on a large table, and it needs an entry here.
+//
+// The gate checks only the migrations a pull request adds, so the migrations
+// already merged without the directives need no entry.
+func AllowedWithoutTimeouts() map[string]string {
+	return map[string]string{}
+}

@@ -1,0 +1,11 @@
+# A policy whose exclude entries the gate accepts: one file name per entry,
+# and the down-file pattern.
+dialect: postgres
+rules:
+  destructive/drop-column:
+    exclude:
+      - 1700000001_drop_note.up.sql
+  data-dependent/alter-column-type:
+    severity: error
+    exclude:
+      - "*.down.sql"

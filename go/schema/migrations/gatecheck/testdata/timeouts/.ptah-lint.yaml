@@ -1,0 +1,3 @@
+# A policy with nothing for the gate to refuse; the files here test the
+# timeout directives.
+dialect: postgres
