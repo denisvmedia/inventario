@@ -3,6 +3,7 @@ package models
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"sync"
 	"sync/atomic"
@@ -219,15 +220,43 @@ func (u *User) SetPassword(password string) error {
 	if err != nil {
 		return err
 	}
+	bcryptRuns.Add(1)
 
 	u.PasswordHash = string(hashedPassword)
 	return nil
 }
 
-// CheckPassword verifies if the provided password matches the user's password
+// CheckPassword verifies if the provided password matches the user's password.
+//
+// An account without a password (OAuth-only, #1394) matches nothing, but it
+// still pays a bcrypt comparison: bcrypt rejects an empty hash at once, and a
+// fast "Invalid credentials" would tell such an account apart from an
+// unknown email and from an account with a password, which both pay one.
 func (u *User) CheckPassword(password string) bool {
+	if u.PasswordHash == "" {
+		EqualizePasswordTiming(password)
+		return false
+	}
 	err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password))
+	// A malformed hash fails before any hashing, so only a match or a
+	// mismatch counts as work.
+	if err == nil || errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+		bcryptRuns.Add(1)
+	}
 	return err == nil
+}
+
+// bcryptRuns counts the bcrypt computations SetPassword, CheckPassword and
+// EqualizePasswordTiming run at bcryptCost. Nothing in production reads it.
+var bcryptRuns atomic.Int64
+
+// BcryptRunsForTesting returns how many bcrypt computations SetPassword,
+// CheckPassword and EqualizePasswordTiming have run in this process. A test
+// compares it before and after a request to check that two answers a caller
+// must not tell apart paid the same hashing work. The count is process-wide,
+// so such a test must not run in parallel with tests that hash passwords.
+func BcryptRunsForTesting() int64 {
+	return bcryptRuns.Load()
 }
 
 // dummyHashes caches one bcrypt hash per cost factor. bcrypt is deliberately
@@ -262,6 +291,7 @@ func EqualizePasswordTiming(password string) {
 		}
 		hash, _ = dummyHashes.LoadOrStore(cost, generated)
 	}
+	bcryptRuns.Add(1)
 	_ = bcrypt.CompareHashAndPassword(hash.([]byte), []byte(password))
 }
 
