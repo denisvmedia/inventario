@@ -11,7 +11,10 @@ import { SidebarProvider } from "@/components/ui/sidebar"
 import { AuthProvider } from "@/features/auth/AuthContext"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { clearAllRecent, getRecent, pushRecent, recentScope } from "@/features/search/recent"
+import { resolveDestinations } from "@/features/navigation/destinations"
+import { i18next } from "@/i18n"
 import { authHandlers, groupHandlers, memberHandlers, tagHandlers } from "@/test/handlers"
+import { fixtureGroups } from "@/test/handlers/groups"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
@@ -34,7 +37,7 @@ function renderTopBar(initialPath = "/g/household/commodities") {
     initialPath,
     routes: (
       <Route
-        path="/g/:groupSlug/*"
+        path={initialPath.startsWith("/g/") ? "/g/:groupSlug/*" : "*"}
         element={
           <AuthProvider>
             <GroupProvider>
@@ -213,15 +216,7 @@ describe("<CommandPalette /> from the TopBar", () => {
     const headings = Array.from(palette.querySelectorAll("[cmdk-group-heading]")).map(
       (el) => el.textContent
     )
-    expect(headings).toEqual([
-      "Search",
-      "Items",
-      "Locations",
-      "Areas",
-      "Files",
-      "Tags",
-      "Navigation",
-    ])
+    expect(headings).toEqual(["Search", "Items", "Locations", "Areas", "Files", "Tags", "Pages"])
 
     await user.click(within(palette).getByTestId("palette-result-location-l1"))
     await waitFor(() =>
@@ -389,10 +384,10 @@ describe("<CommandPalette /> from the TopBar", () => {
 })
 
 describe("<CommandPalette /> in a group that hides sections (#1607)", () => {
-  function navigationOptions(palette: HTMLElement): string[] {
-    return within(palette)
-      .getAllByRole("option")
-      .map((option) => option.textContent ?? "")
+  function pageIds(palette: HTMLElement): string[] {
+    return Array.from(palette.querySelectorAll("[data-nav-id]")).map(
+      (el) => el.getAttribute("data-nav-id") ?? ""
+    )
   }
 
   it("offers Warranties while the group shows them", async () => {
@@ -400,22 +395,122 @@ describe("<CommandPalette /> in a group that hides sections (#1607)", () => {
     const user = userEvent.setup()
     renderTopBar()
     const palette = await openFromHeader(user)
-    expect(navigationOptions(palette)).toContain("Warranties")
+    expect(pageIds(palette)).toContain("warranties")
   })
 
-  it("leaves Warranties out while the group hides them", async () => {
+  it("leaves out the pages of the sections the group hides", async () => {
     useHandlers()
     server.use(
       ...groupHandlers.list([
-        { id: "g1", slug: "household", name: "Household", hidden_sections: ["warranties"] },
+        {
+          id: "g1",
+          slug: "household",
+          name: "Household",
+          hidden_sections: ["warranties", "maintenance", "loans", "upcoming"],
+        },
         { id: "g2", slug: "office", name: "Office" },
       ])
     )
     const user = userEvent.setup()
     renderTopBar()
     const palette = await openFromHeader(user)
-    const options = navigationOptions(palette)
-    expect(options).toContain("Tags")
-    expect(options).not.toContain("Warranties")
+    const ids = pageIds(palette)
+    expect(ids).toContain("tags")
+    expect(ids).toContain("inbox")
+    for (const id of ["upcoming", "warranties", "maintenance", "lent", "inService"]) {
+      expect(ids).not.toContain(id)
+    }
+  })
+})
+
+describe("<CommandPalette /> pages (#3294)", () => {
+  function selected(palette: HTMLElement) {
+    return palette.querySelector('[cmdk-item][aria-selected="true"]')
+  }
+
+  it("offers every page the sidebar links to, with its section", async () => {
+    useHandlers()
+    const user = userEvent.setup()
+    renderTopBar()
+    const palette = await openFromHeader(user)
+    const group = within(palette).getByTestId("palette-group-pages")
+    expect(group).toHaveTextContent("Pages")
+    const ids = Array.from(group.querySelectorAll("[data-nav-id]")).map((el) =>
+      el.getAttribute("data-nav-id")
+    )
+    expect(ids).toEqual(resolveDestinations(fixtureGroups[0]!).map((d) => d.id))
+    expect(within(palette).getByTestId("palette-page-lent")).toHaveTextContent("Lent outFollow-up")
+    expect(within(palette).getByTestId("palette-page-groupSettings")).toHaveTextContent(
+      "Group settingsGroup"
+    )
+    expect(within(palette).getByTestId("palette-page-preferences")).toHaveTextContent(
+      "PreferencesPersonal"
+    )
+  })
+
+  it.each([
+    ["Inbox", "/g/household/inbox"],
+    ["Upcoming", "/g/household/upcoming"],
+    ["Maintenance", "/g/household/maintenance"],
+    ["Lent out", "/g/household/lent"],
+    ["In service", "/g/household/in-service"],
+    ["Reports", "/g/household/reports"],
+  ])("puts %s first, above the record search, and Enter opens it", async (query, path) => {
+    useHandlers()
+    const user = userEvent.setup()
+    renderTopBar()
+    const palette = await openFromHeader(user)
+    await typeQuery(user, palette, query)
+    await waitFor(() => expect(selected(palette)).toHaveAttribute("data-nav-id"))
+    const headings = Array.from(palette.querySelectorAll("[cmdk-group]:not([hidden])")).map(
+      (el) => el.querySelector("[cmdk-group-heading]")?.textContent
+    )
+    expect(headings.slice(0, 2)).toEqual(["Pages", "Search"])
+    await user.keyboard("{Enter}")
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(path))
+    expect(screen.queryByTestId("command-palette")).not.toBeInTheDocument()
+  })
+
+  it("keeps the record search first when the query names no page", async () => {
+    useHandlers()
+    const user = userEvent.setup()
+    renderTopBar()
+    const palette = await openFromHeader(user)
+    await typeQuery(user, palette, "garage")
+    await within(palette).findByTestId("palette-result-commodity-c1")
+    expect(selected(palette)).toHaveAttribute("data-testid", "palette-search-handoff")
+  })
+
+  it("finds a page by its Czech label", async () => {
+    useHandlers()
+    await i18next.changeLanguage("cs")
+    try {
+      const user = userEvent.setup()
+      renderTopBar()
+      const palette = await openFromHeader(user)
+      await typeQuery(user, palette, "zapujceno")
+      await waitFor(() =>
+        expect(selected(palette)).toHaveAttribute("data-testid", "palette-page-lent")
+      )
+      expect(selected(palette)).toHaveTextContent("Zapůjčeno")
+    } finally {
+      await i18next.changeLanguage("en")
+    }
+  })
+
+  it("offers only the personal pages and Help without a group", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.empty())
+    const user = userEvent.setup()
+    renderTopBar("/no-group")
+    await user.keyboard("{Control>}k{/Control}")
+    const palette = await screen.findByTestId("command-palette")
+    await waitFor(() =>
+      expect(
+        Array.from(palette.querySelectorAll("[data-nav-id]")).map((el) =>
+          el.getAttribute("data-nav-id")
+        )
+      ).toEqual(["profile", "preferences", "help"])
+    )
+    expect(palette.querySelector('[cmdk-item][aria-disabled="true"]')).toBeNull()
   })
 })

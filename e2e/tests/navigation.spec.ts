@@ -20,7 +20,11 @@ test.describe('Application Navigation', () => {
     await expect(sidebar.getByRole('link', { name: /^Reports & Analytics$/ })).toBeVisible();
     await expect(sidebar.getByRole('link', { name: /^Locations$/ })).toBeVisible();
     await expect(sidebar.getByRole('link', { name: /^All Items$/ })).toBeVisible();
-    await expect(sidebar.getByRole('link', { name: /^Settings$/ })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: /^Files$/ })).toBeVisible();
+    // Group administration folds behind its section label.
+    await expect(sidebar.getByRole('link', { name: /^Group settings$/ })).toBeHidden();
+    await sidebar.getByRole('button', { name: 'Group', exact: true }).click();
+    await expect(sidebar.getByRole('link', { name: /^Group settings$/ })).toBeVisible();
 
     await expect(sidebar.getByRole('link', {name:'All Items'})).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('commodities-search')).toBeVisible();

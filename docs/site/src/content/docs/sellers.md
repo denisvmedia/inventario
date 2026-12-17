@@ -15,7 +15,7 @@ sellers (see [Groups & sharing](../groups-and-sharing/)).
 
 ## Open the Sellers page
 
-Click **Sellers** in the **Group** section of the sidebar, or search for
+Click **Sellers** in the **Catalog** section of the sidebar, or search for
 "Sellers" in the search window at the top of every page.
 
 Each row shows the seller's name, the host of its website (a link that opens

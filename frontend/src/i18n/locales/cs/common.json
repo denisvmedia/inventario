@@ -42,7 +42,6 @@
     "groupInventory": "Inventář",
     "groupManage": "Skupina",
     "groupPersonal": "Osobní",
-    "groupReports": "Statistiky",
     "groupSavedViews": "Uložené pohledy",
     "inService": "V servisu",
     "items": "Všechny položky",
@@ -55,7 +54,7 @@
     "profile": "Profil",
     "reports": "Sestavy a analýzy",
     "search": "Hledat",
-    "system": "Nastavení",
+    "system": "Nastavení skupiny",
     "tags": "Štítky",
     "trash": "Koš",
     "upcoming": "Nadcházející",
@@ -65,7 +64,10 @@
     "inbox": "Schránka",
     "openCount": "Otevřené ({{total}})",
     "overdueCount": "Po termínu ({{total}})",
-    "expiringCount": "Brzy končí ({{total}})"
+    "expiringCount": "Brzy končí ({{total}})",
+    "groupFollowUp": "Sledování",
+    "groupCatalog": "Katalog",
+    "showMore": "Další"
   },
   "onboarding": {
     "ariaLabel": "Prohlídka produktu",
@@ -132,7 +134,7 @@
     "account": "Účet",
     "commandAllItems": "Všechny nalezené položky ({{total}})",
     "commandDescription": "Hledejte položky, umístění, oblasti, soubory a štítky, nebo přejděte na stránku.",
-    "commandGroupNavigation": "Navigace",
+    "commandGroupPages": "Stránky",
     "commandGroupRecent": "Nedávné",
     "commandGroupSearch": "Hledat",
     "commandHint": "Pro hledání zadejte alespoň 2 znaky.",

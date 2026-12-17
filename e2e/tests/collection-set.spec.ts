@@ -112,7 +112,7 @@ test.describe('Collection set (#1607)', () => {
       })
       await page.waitForURL(`**/g/${encodeURIComponent(group.slug)}/commodities`)
       await expect(
-        page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Warranties' }),
+        page.getByTestId('sidebar-followup-group').getByRole('link', { name: 'Warranties' }),
       ).toHaveCount(0)
 
       // The types and fields are there.
