@@ -232,8 +232,10 @@ for what they cover and the limits of each field.
 The weekly digest is one email on Monday morning summarizing the week just gone.
 Unlike the other notifications it is **off by default**. To get it for one
 group, switch on **Weekly digest email** in that group's **Group settings →
-Notifications**. To get it for all your groups, switch on **Weekly digest** in
-the **Notifications** section of Preferences.
+Notifications**. **Weekly digest** in the **Notifications** section of
+Preferences sets the default for your groups: a group where you switched the
+digest on or off yourself keeps that choice, so turn it back on in that group's
+**Group settings → Notifications**.
 
 Each digest covers Monday to Sunday and lists, for every group you switched it
 on for:

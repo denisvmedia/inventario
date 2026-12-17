@@ -52,7 +52,8 @@ item from **All Items** and assign a location later.
 The dialog has five numbered steps, shown as a segmented progress bar at the
 top: **Basics → Purchase → Warranty → Extras → Files**. Use **Continue** and
 **Back** to move between them, or click a segment you've already visited to jump
-straight to it. A group that hides Warranties has no **Warranty** step.
+straight to it. A group that hides Warranties has no **Warranty** step, unless the item already
+holds a warranty, for example a resumed draft that had one.
 
 **Add item** is on every step and saves what all the steps hold, including the
 files you added on **Files**. It checks every step first: a required field

@@ -43,7 +43,9 @@ slow way:
 - **Text must be valid UTF-8 without NUL characters.** A request with a NUL
   anywhere, in a field or in the address, is refused with 400 and the code
   `request.nul_character`. An address or query that decodes to bytes that are
-  not UTF-8 gets 400 with `request.invalid_utf8`.
+  not UTF-8 gets 400 with `request.invalid_utf8`. The one exception is the
+  [intake endpoint](../documents-from-other-systems/), which answers 422 and
+  names the field.
 
 ## The interactive explorer
 
