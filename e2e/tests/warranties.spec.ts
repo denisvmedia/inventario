@@ -102,14 +102,12 @@ test.describe('Warranties — list view + detail surface', () => {
       //    on first paint; the active + expired rows live behind their
       //    own tabs which the next steps walk.
       //
-      // The page mounts useCommodities({perPage:200}) which fires a
-      // single `/commodities?per_page=200&include_inactive=true`
-      // request and buckets the result client-side. On webkit-macos
-      // the assertion below sometimes raced that initial fetch and
-      // timed out asserting on stale-empty data, so we anchor on the
-      // actual response landing first — that turns the row check from
-      // "is data eventually visible" into "is the row in the response
-      // we just observed".
+      // The page reads each tab's count and the open tab's rows with
+      // `/commodities?warranty_status=...` requests. On webkit-macos
+      // the assertion below sometimes raced the initial fetch and
+      // timed out asserting on stale-empty data, so we anchor on a
+      // response landing first, and the row check below waits for
+      // the row itself.
       const warrantiesResponsePromise = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname.endsWith('/commodities') &&

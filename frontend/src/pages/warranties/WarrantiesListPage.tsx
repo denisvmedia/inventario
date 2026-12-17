@@ -16,15 +16,14 @@ import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { WARRANTY_STATUS_CONFIG } from "@/components/warranty/config"
 import { useAreas } from "@/features/areas/hooks"
-import { useAllCommodities } from "@/features/commodities/hooks"
+import { useAllCommodities, useCommodities } from "@/features/commodities/hooks"
 import {
+  COVERED_WARRANTY_STATUSES,
   effectiveWarrantyExpiry,
-  isListedByDefault,
-  isWarrantyCovered,
   warrantyStatus,
   type CommodityWarrantyStatus,
 } from "@/features/commodities/constants"
-import type { Commodity } from "@/features/commodities/api"
+import type { Commodity, ListCommoditiesOptions } from "@/features/commodities/api"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { formatDate } from "@/lib/intl"
 import { cn } from "@/lib/utils"
@@ -55,6 +54,31 @@ const TAB_STATUS: Record<WarrantyTab, CommodityWarrantyStatus> = {
 // Disjoint summary: covered + expired + no end date = every item.
 const SUMMARY_TABS = ["covered", "expired", "none"] as const satisfies readonly WarrantyTab[]
 
+// What each tab reads from the server: the warranty statuses it holds and
+// its order. The server buckets by UTC day with the same 60-day window as
+// warrantyStatus. Covered and Ending soon put the next to end on top,
+// Expired the most recently lapsed; No end date lists by name, as All Items
+// does.
+type TabQuery = Pick<ListCommoditiesOptions, "warrantyStatuses" | "sort" | "sortDesc">
+const TAB_QUERY: Record<WarrantyTab, TabQuery> = {
+  covered: { warrantyStatuses: [...COVERED_WARRANTY_STATUSES], sort: "warranty_expires_at" },
+  expiring: { warrantyStatuses: ["expiring"], sort: "warranty_expires_at" },
+  expired: { warrantyStatuses: ["expired"], sort: "warranty_expires_at", sortDesc: true },
+  none: { warrantyStatuses: ["none"], sort: "name" },
+}
+
+// The number of items a tab holds: the total of a one-row read with the
+// tab's filter, so it counts every item in a group of any size. Only the
+// items All Items lists by default count (in use, not drafts), as
+// everywhere a warranty is counted. The Ending soon read is the one the
+// sidebar count sends, so the two share a cache entry.
+function useTabTotal(tab: WarrantyTab, enabled: boolean) {
+  return useCommodities(
+    { perPage: 1, includeInactive: false, warrantyStatuses: TAB_QUERY[tab].warrantyStatuses },
+    { enabled }
+  )
+}
+
 function parseTab(raw: string | null): WarrantyTab {
   // ?tab=active predates the covered tab; it listed part of what covered
   // lists now, so old links and bookmarks land there.
@@ -80,10 +104,13 @@ function daysUntil(dateStr: string | undefined): number | null {
 // `WarrantyBadge` so all four warranty surfaces (badge / list rows /
 // dashboard / item-detail tab) read the same `--status-*` tokens.
 //
-// Counts: the per-tab badges + summary cards are computed from the
-// "all rows" query — every commodity, paged in via useAllCommodities —
-// rather than four concurrent filtered queries, so the badges stay
-// accurate when the user moves between tabs without a refetch.
+// Counts and rows come from the server, filtered per tab: the badges and
+// summary cards are the totals of one-row reads with each tab's filter, and
+// the open tab lists the rows of a read with its filter in its order. The
+// server's day decides the bucket; at UTC midnight the sidebar's
+// useNavigationTotals refetches every item read of the group, these
+// included. The count reads stay mounted, so the badges hold still when the
+// user moves between tabs.
 export function WarrantiesListPage() {
   const { t } = useTranslation(["warranties", "commodities", "common"])
   const { currentGroup } = useCurrentGroup()
@@ -92,19 +119,24 @@ export function WarrantiesListPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = parseTab(searchParams.get("tab"))
 
-  // Fetch EVERY commodity so the client-side tab partitioning + counts are
-  // accurate. Must use useAllCommodities (pages in 100-row batches), NOT
-  // useCommodities({perPage:200}): the BE caps per_page at 100 and falls back
-  // to the default 50 for anything larger, so a single perPage=200 request
-  // silently returns only the first 50 rows — a group with >50 commodities
-  // would then drop items from the warranty buckets entirely.
-  //
-  // Both queries are gated on `currentGroup` because the http client
+  // Every query is gated on `currentGroup` because the http client
   // rewrites /commodities → /g/{slug}/commodities only after the
   // GroupProvider's useEffect has populated the slug slot (same
   // pattern useDashboardData uses). Firing before that would 404.
   const enabled = !!currentGroup
-  const list = useAllCommodities({ includeInactive: true }, { enabled })
+  // Whether the group holds any item at all, drafts and items in an end
+  // status included: a group without one gets the first-use guide.
+  const anyItem = useCommodities({ perPage: 1, includeInactive: true }, { enabled })
+  const totals = {
+    covered: useTabTotal("covered", enabled),
+    expiring: useTabTotal("expiring", enabled),
+    expired: useTabTotal("expired", enabled),
+    none: useTabTotal("none", enabled),
+  }
+  // The open tab's rows, paged in 100-row batches by useAllCommodities. It
+  // stops at 10,000 rows: a tab that holds more lists its first 10,000 in
+  // the tab's order, while its count still says how many it holds.
+  const list = useAllCommodities({ includeInactive: false, ...TAB_QUERY[tab] }, { enabled })
   const areas = useAreas({ enabled })
   const areaName = useMemo(() => {
     const map = new Map<string, string>()
@@ -114,47 +146,30 @@ export function WarrantiesListPage() {
     return (id: string | undefined) => (id ? (map.get(id) ?? "") : "")
   }, [areas.data])
 
-  // Bucket every commodity by its warranty status in one pass, and list
-  // the covered rows (active and expiring) under their own tab too. The
-  // single pass keeps the page responsive as the dataset grows.
+  // Each row keeps its own status for its tone, so a covered row that ends
+  // soon reads in the ending soon tone on the Covered tab.
   const today = useUtcDay()
-  const buckets = useMemo(() => {
+  const rows = useMemo<BucketRow[]>(() => {
     const now = new Date(today)
-    const out: Record<WarrantyTab, BucketRow[]> = {
-      covered: [],
-      expiring: [],
-      expired: [],
-      none: [],
-    }
-    for (const c of list.data?.commodities ?? []) {
-      // Only the items All Items lists by default, as everywhere a
-      // warranty is counted; the query stays shared with Reports.
-      if (!isListedByDefault(c)) continue
-      const expiresAt = effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at })
-      const status = warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)
-      const row = { commodity: c, expiresAt, status }
-      if (isWarrantyCovered(status)) out.covered.push(row)
-      if (status !== "active") out[status].push(row)
-    }
-    // Sort by expiry ascending: surfaces the most-actionable rows
-    // first inside Expiring (next to lapse on top), and Covered (next
-    // to end on top). Expired is reversed so the *most recently*
-    // lapsed rows are on top — those are the ones the user is most
-    // likely to act on (renew / replace).
-    for (const tab of VALID_TABS) {
-      out[tab].sort((a, b) => (a.expiresAt ?? "").localeCompare(b.expiresAt ?? ""))
-    }
-    out.expired.reverse()
-    return out
+    return (list.data?.commodities ?? []).map((c) => ({
+      commodity: c,
+      expiresAt: effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at }),
+      status: warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now),
+    }))
   }, [list.data?.commodities, today])
 
+  // The figures show once every count has arrived, so the cards and the
+  // badges always add up.
+  const countsReady = VALID_TABS.every((s) => totals[s].isSuccess && !totals[s].isPlaceholderData)
   const counts: Record<WarrantyTab, number> = {
-    covered: buckets.covered.length,
-    expiring: buckets.expiring.length,
-    expired: buckets.expired.length,
-    none: buckets.none.length,
+    covered: totals.covered.data?.total ?? 0,
+    expiring: totals.expiring.data?.total ?? 0,
+    expired: totals.expired.data?.total ?? 0,
+    none: totals.none.data?.total ?? 0,
   }
-  const countsReady = list.isSuccess && !list.isPlaceholderData
+  // Any failed item read puts the error in place of the list; Retry repeats
+  // the reads that failed.
+  const failed = [list, anyItem, ...VALID_TABS.map((s) => totals[s])].filter((q) => q.isError)
 
   function setTab(next: WarrantyTab) {
     const params = new URLSearchParams(searchParams)
@@ -163,14 +178,12 @@ export function WarrantiesListPage() {
     setSearchParams(params, { replace: true })
   }
 
-  const rows = buckets[tab]
-
   return (
     <Page width="wide" className="max-sm:px-0" data-testid="page-warranties">
       <RouteTitle title={t("warranties:list.title")} />
       <PageHeader title={t("warranties:list.title")} subtitle={t("warranties:list.subtitle")} />
 
-      {list.isSuccess && !list.isPlaceholderData && list.data.total === 0 ? (
+      {anyItem.isSuccess && !anyItem.isPlaceholderData && anyItem.data.total === 0 ? (
         <GuidedEmpty
           icon={ShieldCheck}
           title={t("warranties:list.firstTitle")}
@@ -273,10 +286,15 @@ export function WarrantiesListPage() {
               <Skeleton className="h-14" />
               <Skeleton className="h-14" />
             </div>
-          ) : list.isError ? (
-            // Only the commodities query. areas just supplies a name lookup that
+          ) : failed.length > 0 ? (
+            // Only the item reads. areas just supplies a name lookup that
             // falls back to "", so failing it costs a label, not the rows.
-            <ListLoadError testId="warranties-error" onRetry={() => void list.refetch()} />
+            <ListLoadError
+              testId="warranties-error"
+              onRetry={() => {
+                for (const q of failed) void q.refetch()
+              }}
+            />
           ) : rows.length === 0 ? (
             <EmptyState tab={tab} slug={slug} />
           ) : (
