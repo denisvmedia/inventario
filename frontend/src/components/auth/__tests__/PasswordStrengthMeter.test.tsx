@@ -61,7 +61,12 @@ describe("scorePassword (heuristic fallback)", () => {
 describe("<PasswordStrengthMeter />", () => {
   it("renders the empty hint and omits the bars row when password is blank", () => {
     render(<PasswordStrengthMeter password="" />)
-    expect(screen.getByText(/8\+ characters/i)).toBeInTheDocument()
+    // The hint states the server's rule (#3355).
+    expect(
+      screen.getByText(
+        "Use at least 8 characters with an upper-case letter, a lower-case letter and a digit."
+      )
+    ).toBeInTheDocument()
     // Per the #1381 AC ("empty password = no bars rendered") the meter
     // role is only present once the user starts typing.
     expect(screen.queryByRole("meter")).not.toBeInTheDocument()

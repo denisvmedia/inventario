@@ -149,9 +149,9 @@ authTest.describe('Profile page — password change section', () => {
     await goToProfile(page);
     await openPasswordSection(page);
 
-    await page.fill('#current-password', 'mypassword');
-    await page.fill('#new-password', 'mypassword');
-    await page.fill('#confirm-password', 'mypassword');
+    await page.fill('#current-password', 'MyPassword1');
+    await page.fill('#new-password', 'MyPassword1');
+    await page.fill('#confirm-password', 'MyPassword1');
     await page.click('[data-testid="change-password-submit"]');
 
     // The React form surfaces cross-field validation errors at the
@@ -171,8 +171,8 @@ authTest.describe('Profile page — password change section', () => {
     await openPasswordSection(page);
 
     await page.fill('#current-password', 'currentpass');
-    await page.fill('#new-password', 'newpassword1');
-    await page.fill('#confirm-password', 'newpassword2');
+    await page.fill('#new-password', 'NewPassword1');
+    await page.fill('#confirm-password', 'NewPassword2');
     await page.click('[data-testid="change-password-submit"]');
 
     const confirmErr = page.locator('[data-testid="confirm-password-error"]');
