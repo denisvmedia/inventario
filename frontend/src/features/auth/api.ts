@@ -245,30 +245,41 @@ export async function logout(): Promise<void> {
   })
 }
 
+// What a successful registration leaves the account waiting for. The page
+// picks its copy from `status`; `message` is the server's English text, shown
+// only when the status is missing or unknown.
+export type RegisterResponse = Schema<"apiserver.RegisterResponse">
+
+// What a successful email verification found: this request verified the
+// address, or an earlier one did.
+export type VerifyEmailResponse = Schema<"apiserver.VerifyEmailResponse">
+
 // register hits the unauthenticated /register endpoint. The server always
-// returns 200 with a generic message regardless of whether the email is
-// already taken (anti-enumeration), so callers should treat `message` as
-// success copy and never as an "email exists" probe.
+// returns 200 with the same body regardless of whether the email is already
+// taken (anti-enumeration), so callers should treat the response as success
+// copy and never as an "email exists" probe.
 //
 // Accept-Language carries the UI language the user registers in. The server
 // stores it as the new account's language setting, so the verification and
 // welcome emails go out in it and the UI keeps it after the first sign-in.
-export async function register(req: RegisterRequest): Promise<string> {
+export async function register(req: RegisterRequest): Promise<RegisterResponse> {
   const language = i18next.resolvedLanguage ?? i18next.language
-  const body = await http.post<MessageResponse>(
+  const body = await http.post<RegisterResponse>(
     "/register",
     req,
     language ? { headers: { "Accept-Language": language } } : {}
   )
-  return body.message ?? ""
+  return { message: body.message ?? "", status: body.status }
 }
 
 // verifyEmail completes the sign-up flow with the token from the magic link.
-// The server returns either 200 with a message or a non-2xx — surfaced as
-// HttpError, which the page maps to "expired" / "invalid" copy.
-export async function verifyEmail(token: string): Promise<string> {
-  const body = await http.get<MessageResponse>(`/verify-email?token=${encodeURIComponent(token)}`)
-  return body.message ?? ""
+// The server returns either 200 with a status and message or a non-2xx —
+// surfaced as HttpError, which the page maps to "expired" / "invalid" copy.
+export async function verifyEmail(token: string): Promise<VerifyEmailResponse> {
+  const body = await http.get<VerifyEmailResponse>(
+    `/verify-email?token=${encodeURIComponent(token)}`
+  )
+  return { message: body.message ?? "", status: body.status }
 }
 
 export async function resendVerification(email: string): Promise<string> {
