@@ -17,14 +17,12 @@ function returnTarget(active: Element | null): HTMLElement | null {
   return trigger instanceof HTMLElement ? trigger : null
 }
 
-// The focus is in another dialog that is open (not one playing its closing
-// animation), so it is not this dialog's to move.
-function focusHeldByOpenDialog(): boolean {
+// Something outside the dialog already has the focus, so it is not this
+// dialog's to move. The handler runs once the dialog's content is gone, so
+// a focus that was in the dialog is on <body> by then.
+function focusPlacedElsewhere(): boolean {
   const active = document.activeElement
-  if (!(active instanceof HTMLElement) || active === document.body) return false
-  return !!active.closest(
-    '[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]'
-  )
+  return active instanceof HTMLElement && active !== document.body
 }
 
 // Focus handlers for a Radix dialog's content that give the focus back when
@@ -39,8 +37,9 @@ function focusHeldByOpenDialog(): boolean {
 // caller that sets the focus itself calls `preventDefault()` in its own
 // `onCloseAutoFocus`.
 //
-// Nothing moves when the focus is already in another open dialog, such as
-// a dialog that opened while this one was closing.
+// Nothing moves when something already has the focus: a dialog that opened
+// while this one was closing, a page that focused its own heading, or a
+// control the person moved to during the closing animation.
 export function useDialogReturnFocus({
   onOpenAutoFocus,
   onCloseAutoFocus,
@@ -60,7 +59,7 @@ export function useDialogReturnFocus({
       returnRef.current = null
       if (event.defaultPrevented) return
       event.preventDefault()
-      if (focusHeldByOpenDialog()) return
+      if (focusPlacedElsewhere()) return
       if (recorded?.isConnected) {
         recorded.focus()
         return

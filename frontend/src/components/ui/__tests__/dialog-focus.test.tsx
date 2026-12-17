@@ -50,6 +50,24 @@ function Harness({
   )
 }
 
+// A dialog opened and closed by its owner, like a sheet that follows the
+// route: Back closes it.
+function Controlled({ open }: { open: boolean }) {
+  const focus = useDialogReturnFocus({})
+  return (
+    <>
+      <Button type="button">Open</Button>
+      <Button type="button">Other</Button>
+      <Dialog open={open}>
+        <DialogContent {...focus}>
+          <DialogTitle>Quick view</DialogTitle>
+          <DialogDescription>An item</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 describe("useDialogReturnFocus", () => {
   it("gives the focus back to the button that opened the dialog", async () => {
     const user = userEvent.setup()
@@ -78,6 +96,21 @@ describe("useDialogReturnFocus", () => {
     )
     expect(onHeading).toEqual([[{ preventScroll: true }]])
     focus.mockRestore()
+  })
+
+  it("leaves the focus on a control focused while the dialog closed", async () => {
+    const { rerender } = render(<Controlled open={false} />)
+    const launcher = screen.getByRole("button", { name: "Open" })
+    launcher.focus()
+    rerender(<Controlled open />)
+    await screen.findByRole("dialog")
+    rerender(<Controlled open={false} />)
+    // Before the close handler runs, the person goes on to another control.
+    screen.getByRole("button", { name: "Other" }).focus()
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    // Radix runs the close handler in a timeout after the content is gone.
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(screen.getByRole("button", { name: "Other" })).toHaveFocus()
   })
 
   it("leaves the focus in another dialog that is open", async () => {
