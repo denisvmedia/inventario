@@ -8,7 +8,9 @@
   `custom_field_invalid_character` and now gets the same 400. A password
   with a NUL, which only a hand-made API request could set, no longer signs
   in; a password reset replaces it. Document deliveries from other systems
-  keep their 422 that names the field
+  keep their 422 that names the field. An address or a query that decodes to
+  bytes that are not UTF-8, such as `/commodities/%FF`, is refused the same
+  way with the code `request.invalid_utf8` instead of 500
   ([#3332](https://github.com/denisvmedia/inventario/issues/3332)).
 - A user name with a control character, such as a tab or a line break, is
   refused with 400 at sign-up and on the profile, and a sign-up refuses it

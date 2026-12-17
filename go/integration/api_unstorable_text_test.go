@@ -54,7 +54,7 @@ func TestAPI_NULCharactersAreRefusedBeforeTheDatabase(t *testing.T) {
 		{name: "sign-up name for a known email", method: http.MethodPost, url: server.URL + "/api/v1/register", body: `{"email":"` + user1.user.Email + `","password":"Password123","name":"N\u0000"}`},
 	} {
 		c.Run(tc.name, func(c *qt.C) {
-			status, body := doNULRequest(c, tc.method, tc.url, tc.body, tc.token)
+			status, body := doTextRequest(c, tc.method, tc.url, tc.body, tc.token)
 			c.Assert(status, qt.Equals, http.StatusBadRequest, qt.Commentf("body=%s", body))
 			c.Assert(body, checkers.JSONPathEquals("$.errors[0].code"), "request.nul_character")
 		})
@@ -62,7 +62,7 @@ func TestAPI_NULCharactersAreRefusedBeforeTheDatabase(t *testing.T) {
 
 	// The text \u0000, a backslash followed by u0000, is no NUL and is stored
 	// as it was sent.
-	status, body := doNULRequest(c, http.MethodPost, group+"/locations",
+	status, body := doTextRequest(c, http.MethodPost, group+"/locations",
 		`{"data":{"type":"locations","attributes":{"name":"a\\u0000b","address":"x"}}}`, token)
 	c.Assert(status, qt.Equals, http.StatusCreated, qt.Commentf("body=%s", body))
 	var created struct {
@@ -76,9 +76,46 @@ func TestAPI_NULCharactersAreRefusedBeforeTheDatabase(t *testing.T) {
 	c.Assert(created.Data.Attributes.Name, qt.Equals, `a\u0000b`)
 }
 
-// doNULRequest sends one request and returns its status and body. An empty
+// PostgreSQL refuses text that is not UTF-8. A path or query value that
+// decodes to such bytes used to reach the database and answer 500; the API
+// now refuses it with 400 before a handler runs. A JSON body needs no such
+// check: encoding/json decodes the bytes to U+FFFD.
+func TestAPI_InvalidUTF8IsRefusedBeforeTheDatabase(t *testing.T) {
+	server, _, user1, _, jwtSecret, cleanup := setupTestAPIServer(t)
+	defer cleanup()
+	c := qt.New(t)
+
+	token := must.Must(generateJWTToken(user1.user, jwtSecret))
+	group := server.URL + "/api/v1/g/" + user1.group.Slug
+
+	for _, tc := range []struct {
+		name string
+		url  string
+		part string
+	}{
+		{name: "item id in the path", url: group + "/commodities/%FF", part: "path"},
+		{name: "location id in the path", url: group + "/locations/a%C0%80", part: "path"},
+		{name: "group slug in the path", url: server.URL + "/api/v1/g/%FF/commodities", part: "path"},
+		{name: "brand search", url: group + "/commodities/brands?q=%FF", part: "query"},
+		{name: "tag search", url: group + "/tags/autocomplete?kind=commodity&q=a%FEb", part: "query"},
+	} {
+		c.Run(tc.name, func(c *qt.C) {
+			status, body := doTextRequest(c, http.MethodGet, tc.url, "", token)
+			c.Assert(status, qt.Equals, http.StatusBadRequest, qt.Commentf("body=%s", body))
+			c.Assert(body, checkers.JSONPathEquals("$.errors[0].code"), "request.invalid_utf8")
+			c.Assert(body, checkers.JSONPathEquals("$.errors[0].meta.part"), tc.part)
+		})
+	}
+
+	status, body := doTextRequest(c, http.MethodPost, group+"/locations",
+		"{\"data\":{\"type\":\"locations\",\"attributes\":{\"name\":\"a\xffb\",\"address\":\"x\"}}}", token)
+	c.Assert(status, qt.Equals, http.StatusCreated, qt.Commentf("body=%s", body))
+	c.Assert(body, checkers.JSONPathEquals("$.data.attributes.name"), "a\uFFFDb")
+}
+
+// doTextRequest sends one request and returns its status and body. An empty
 // token sends it without signing in.
-func doNULRequest(c *qt.C, method, url, body, token string) (int, []byte) {
+func doTextRequest(c *qt.C, method, url, body, token string) (int, []byte) {
 	c.Helper()
 	var reader io.Reader
 	if body != "" {

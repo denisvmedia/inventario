@@ -682,9 +682,10 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 
 	apiTokenSvc, apiTokenAuth := newAPITokenComponents(params, groupService, auditSvc, globalRateLimiter)
 	r.Route("/api/v1", func(r chi.Router) {
-		// First, so that a NUL character, which PostgreSQL cannot store, is a
-		// 400 before the tenant lookup or any handler touches the database.
-		r.Use(RejectNULCharacters())
+		// First, so that a NUL character or bytes that are not UTF-8, which
+		// PostgreSQL cannot store, are a 400 before the tenant lookup or any
+		// handler touches the database.
+		r.Use(RejectUnstorableText())
 		// Resolve tenant from request host and place it in context for all handlers,
 		// including public ones (login, registration, password reset).
 		r.Use(PublicTenantMiddleware(tenantResolver, params.FactorySet.TenantRegistry, params.CatchAllTenantSlug))
