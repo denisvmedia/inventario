@@ -586,7 +586,10 @@ jobs:
     name: E2E Tests (${{ matrix.browser }})
     runs-on: ubuntu-latest
     needs: [changes, build, merge]
-    timeout-minutes: 45
+    # The suite runs on one worker per browser (playwright.config.ts). Keep
+    # at least 15 minutes between the slowest green chromium or firefox run
+    # and this limit; it grows with every spec.
+    timeout-minutes: 60
     # Runs even when there is no image to test, so the matrix always expands
     # and `E2E Tests (chromium)` is a check run that exists on every pull
     # request. A job skipped before expansion reports once under the literal
@@ -996,7 +999,10 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/master')
     permissions:
       contents: read
-    timeout-minutes: 45
+    # The suite runs on one worker (playwright.config.ts) and is the slowest
+    # lane. Keep at least 15 minutes between the slowest green run and this
+    # limit; it grows with every spec.
+    timeout-minutes: 75
 
     env:
       INVENTARIO_DB_DSN: postgres://postgres@localhost:5432/inventario?sslmode=disable
@@ -1219,8 +1225,8 @@ jobs:
           WORKFLOW_NAME: ${{ github.workflow }}
         run: |
           set -euo pipefail
-          # 30-minute ceiling (30 * 60s), longer than a full e2e + kind pass
-          # on a busy fleet. Once a minute, because every request here comes
+          # 30-minute ceiling (30 * 60s), far longer than a cancelled run
+          # takes to stop. Once a minute, because every request here comes
           # out of the same hourly GITHUB_TOKEN limit as every other API call
           # in CI (devdocs/ci/github-api-budget.md).
           for i in $(seq 1 30); do
