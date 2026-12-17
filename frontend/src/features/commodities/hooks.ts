@@ -209,7 +209,9 @@ export function useCommoditiesValue({ enabled = true }: QueryOptions = {}) {
 
 // Fetches the active group's item counts per type and per warranty status.
 // The server buckets warranties by its UTC day, so a new UTC day reads them
-// again; the counts stay on screen while they reload.
+// again; the counts stay on screen while they reload. The sidebar's totals
+// invalidate the whole group on the same day change, and a read already
+// under way is kept rather than sent twice.
 export function useCommodityCounts({ enabled = true }: QueryOptions = {}) {
   const { currentGroup } = useCurrentGroup()
   const slug = currentGroup?.slug ?? ""
@@ -219,7 +221,12 @@ export function useCommodityCounts({ enabled = true }: QueryOptions = {}) {
   useEffect(() => {
     if (day === lastDay.current) return
     lastDay.current = day
-    if (slug) void client.invalidateQueries({ queryKey: commodityKeys.counts(slug) })
+    if (slug) {
+      void client.invalidateQueries(
+        { queryKey: commodityKeys.counts(slug) },
+        { cancelRefetch: false }
+      )
+    }
   }, [day, client, slug])
   return useQuery<CommodityCounts>({
     queryKey: commodityKeys.counts(slug),
