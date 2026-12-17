@@ -89,3 +89,118 @@ describe("useCommoditySelection", () => {
     expect([...result.current.ids]).toEqual(["n"])
   })
 })
+
+// The list's history entry keeps its selection while the user is on another
+// page; Back to the entry mounts the list again with it (#3329).
+describe("useCommoditySelection with memory", () => {
+  interface Props {
+    queryKey: string
+    pageKey: string
+    entry: string
+    holding?: { commodities: { id?: string }[]; total: number; selectionDigest: string }
+  }
+
+  function mount(props: Props) {
+    return renderHook(
+      ({ queryKey, pageKey, entry, holding }: Props) =>
+        useCommoditySelection(queryKey, pageKey, { entry, holding }),
+      { initialProps: props }
+    )
+  }
+
+  function holding(ids: string[], total = ids.length, selectionDigest = "digest") {
+    return { commodities: ids.map((id) => ({ id })), total, selectionDigest }
+  }
+
+  const list = { queryKey: "q1", pageKey: "1/25", entry: "entry-1" }
+
+  it("comes back on a return to the same entry, query and page", () => {
+    const first = mount(list)
+    act(() => first.result.current.togglePage(["a", "b"]))
+    first.unmount()
+
+    const back = mount(list)
+    expect([...back.result.current.ids]).toEqual(["a", "b"])
+    expect(back.result.current.count).toBe(2)
+  })
+
+  it("starts empty in another entry, for another query or page, and after a clear", () => {
+    const first = mount(list)
+    act(() => first.result.current.togglePage(["a", "b"]))
+    first.unmount()
+
+    for (const other of [
+      { ...list, entry: "entry-2" },
+      { ...list, queryKey: "q2" },
+      { ...list, pageKey: "2/25" },
+    ]) {
+      const elsewhere = mount(other)
+      expect(elsewhere.result.current.count).toBe(0)
+      elsewhere.unmount()
+    }
+
+    const back = mount(list)
+    act(() => back.result.current.clear())
+    back.unmount()
+    expect(mount(list).result.current.count).toBe(0)
+  })
+
+  it("follows the entry when the list replaces it", () => {
+    const view = mount(list)
+    act(() => view.result.current.selectAllMatching(30, "digest-30"))
+    // A page change keeps "all matching"; the router gives the entry a new key.
+    view.rerender({ ...list, pageKey: "2/25", entry: "entry-1b" })
+    view.unmount()
+
+    const back = mount({ ...list, pageKey: "2/25", entry: "entry-1b" })
+    expect(back.result.current.allMatching).toBe(true)
+    expect(back.result.current.count).toBe(30)
+  })
+
+  it("drops the items the list no longer holds once it loads", () => {
+    const first = mount(list)
+    act(() => first.result.current.togglePage(["a", "b", "c"]))
+    first.unmount()
+
+    const back = mount(list)
+    expect(back.result.current.count).toBe(3)
+    // b was deleted on its page, c no longer matches.
+    back.rerender({ ...list, holding: holding(["a", "d"]) })
+    expect([...back.result.current.ids]).toEqual(["a"])
+    // Only once: what the user picks next is left alone.
+    act(() => back.result.current.toggle("e", ["a", "d", "e"]))
+    back.rerender({ ...list, holding: holding(["a", "d"]) })
+    expect([...back.result.current.ids].sort()).toEqual(["a", "e"])
+  })
+
+  it("keeps all matching only while the query matches the same items", () => {
+    const first = mount(list)
+    act(() => first.result.current.selectAllMatching(3, "digest-3"))
+    first.unmount()
+
+    const same = mount(list)
+    same.rerender({ ...list, holding: holding(["a", "b", "c"], 3, "digest-3") })
+    expect(same.result.current.allMatching).toBe(true)
+    expect(same.result.current.toRequest("q")).toEqual({
+      query: "q",
+      expectedCount: 3,
+      expectedDigest: "digest-3",
+    })
+    same.unmount()
+
+    const changed = mount(list)
+    changed.rerender({ ...list, holding: holding(["a", "b"], 2, "digest-2") })
+    expect(changed.result.current.allMatching).toBe(false)
+    expect(changed.result.current.count).toBe(0)
+  })
+
+  it("still starts a new selection for a new query", () => {
+    const first = mount(list)
+    act(() => first.result.current.togglePage(["a"]))
+    first.unmount()
+
+    const back = mount(list)
+    back.rerender({ ...list, queryKey: "q2" })
+    expect(back.result.current.count).toBe(0)
+  })
+})

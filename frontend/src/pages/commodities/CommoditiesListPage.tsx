@@ -413,8 +413,16 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   // ---- Selection ---------------------------------------------------------
   // Picked rows, or every item the query matches ("Select all N matching").
   // A new query clears it, and so does a new page or page size unless every
-  // matching item is selected; see features/commodities/selection.
-  const selection = useCommoditySelection(queryKey, `${page}/${perPage}`)
+  // matching item is selected. Back to this list's history entry, from an
+  // item's page, brings it back without the items the list no longer holds;
+  // see features/commodities/selection.
+  const selection = useCommoditySelection(queryKey, `${page}/${perPage}`, {
+    entry: listLocation.key,
+    holding:
+      listEnabled && list.isSuccess && !list.isPlaceholderData && !list.isFetching
+        ? list.data
+        : undefined,
+  })
 
   // ---- Dialogs -----------------------------------------------------------
   const [createOpen, setCreateOpen] = useState(false)

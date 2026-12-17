@@ -1143,6 +1143,13 @@ On the **All Items** page you can act on several items at once:
      item went to the Trash but some of its files could not follow it, a
      second message says so; those files stay on the Files page.
 
+The selection stays while you look at an item: open its full page, come back
+with **Back** or **Back to items**, and the same items are still selected,
+except one that was deleted or no longer matches the filters. A selection of
+[every matching item](#select-every-item-that-matches) comes back only while
+the same items match. A new search, filter or sort starts a new selection, and
+so does opening **All Items** again from the sidebar.
+
 Each item is changed the way a single change would change it: the same checks
 apply, and the change shows in the item's history. The action writes only
 what it sets, so a change someone saves to one of the items while it runs,

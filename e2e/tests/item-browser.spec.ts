@@ -8,6 +8,7 @@ import {
   extractApiAuth,
   resolveActiveGroup,
 } from './includes/commodities-api.js';
+import { createGroup, deleteGroup } from './includes/temporary-group.js';
 
 const placeholders = { en: 'Search items…', cs: 'Hledat položky…', ru: 'Поиск предметов…' };
 
@@ -279,6 +280,67 @@ test.describe('Item browser (#3250–3253, #3255)', () => {
       }
     } finally {
       await deleteCommodityViaAPI(request, auth, slug, id);
+    }
+  });
+
+  // #3329. A group of its own, so items other specs add to the shared group
+  // do not move these off the first page.
+  test('a selection stays across a visit to an item page and Back', async ({ page, request }) => {
+    const auth = await extractApiAuth(page);
+    const group = await createGroup(request, auth);
+    try {
+      const { areaId } = await ensureLocationAndArea(request, auth, group.slug);
+      const ids: string[] = [];
+      for (const name of ['Selection desk', 'Selection lamp', 'Selection shelf']) {
+        ids.push((await createCommodityViaAPI(request, auth, group.slug, { areaId, name })).id);
+      }
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto('/g/' + group.slug + '/commodities?view=compact');
+      const origin = page.url();
+      const item = (id: string) => page.locator(`[data-commodity-id="${id}"]`);
+      const select = (id: string) => item(id).getByRole('checkbox');
+      const count = page.getByTestId('commodities-bulk-count');
+      await select(ids[0]).click();
+      await select(ids[1]).click();
+      await expect(count).toHaveText('2 items selected');
+
+      // Back from an item's page brings the selection back.
+      await item(ids[0]).getByTestId('commodity-page-link').click();
+      await expect(page.getByTestId('page-commodity-detail')).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(origin);
+      await expect(select(ids[0])).toBeChecked();
+      await expect(select(ids[1])).toBeChecked();
+      await expect(select(ids[2])).not.toBeChecked();
+      await expect(count).toHaveText('2 items selected');
+
+      // An item deleted on its page is no longer selected when Back returns
+      // to the list. The delete opens the list anew, without a selection.
+      await item(ids[1]).getByTestId('commodity-page-link').click();
+      await expect(page.getByTestId('page-commodity-detail')).toBeVisible();
+      await page.getByTestId('commodity-detail-delete').click();
+      await page.getByTestId('confirm-accept').click();
+      await expect(page.getByTestId('page-commodity-detail')).toBeHidden();
+      await expect(item(ids[0])).toBeVisible();
+      await expect(item(ids[1])).toHaveCount(0);
+      await expect(count).toHaveCount(0);
+      await page.goBack();
+      await page.goBack();
+      await expect(page).toHaveURL(origin);
+      await expect(item(ids[1])).toHaveCount(0);
+      await expect(select(ids[0])).toBeChecked();
+      await expect(select(ids[2])).not.toBeChecked();
+      await expect(count).toHaveText('1 item selected');
+
+      // The list opened again from the sidebar starts without a selection.
+      await page.locator('a[data-nav-id="locations"]').click();
+      await expect(page).toHaveURL(/\/locations$/);
+      await page.locator('a[data-nav-id="items"]').click();
+      await expect(item(ids[0])).toBeVisible();
+      await expect(select(ids[0])).not.toBeChecked();
+      await expect(count).toHaveCount(0);
+    } finally {
+      await deleteGroup(request, auth, group);
     }
   });
 });

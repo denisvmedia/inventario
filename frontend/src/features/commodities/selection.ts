@@ -16,19 +16,76 @@ interface Matching {
 // they overlap, still applies its own outcome.
 export type SelectionVersion = symbol
 
-interface SelectionState {
+// The list a selection was made in: its query and its page.
+interface Place {
+  queryKey: string
+  pageKey: string
+}
+
+interface SelectionState extends Place {
   ids: ReadonlySet<string>
   // Every item the list query matches, on every page, as it was then.
   matching: Matching | null
   version: SelectionVersion
+  // Brought back on a return to the list, and not yet checked against the
+  // items the list holds now.
+  restored: boolean
 }
 
 function next(
+  place: Place,
   ids: Iterable<string>,
   matching: Matching | null,
   version: SelectionVersion = Symbol("selection")
 ): SelectionState {
-  return { ids: new Set(ids), matching, version }
+  const { queryKey, pageKey } = place
+  return { queryKey, pageKey, ids: new Set(ids), matching, version, restored: false }
+}
+
+// The selections of the lists the user left, by the list's history entry
+// (its location key), so a return to the entry brings its selection back.
+// They live in memory until the app loads again, as on a reload. A list
+// opened again from a link has a new entry and starts without one. The
+// oldest go first.
+const savedSelections = new Map<string, SelectionState>()
+const SAVED_SELECTIONS = 20
+
+function saveSelection(entry: string, state: SelectionState) {
+  savedSelections.delete(entry)
+  if (state.ids.size === 0 && !state.matching) return
+  savedSelections.set(entry, state)
+  while (savedSelections.size > SAVED_SELECTIONS) {
+    savedSelections.delete(savedSelections.keys().next().value as string)
+  }
+}
+
+function savedSelection(entry: string | undefined, place: Place): SelectionState | null {
+  const saved = entry === undefined ? undefined : savedSelections.get(entry)
+  if (!saved || saved.queryKey !== place.queryKey || saved.pageKey !== place.pageKey) return null
+  return { ...saved, version: Symbol("selection"), restored: true }
+}
+
+/** Forgets the saved selections. Tests reuse location keys from test to test. */
+export function forgetSavedSelectionsForTests() {
+  savedSelections.clear()
+}
+
+// What the list holds once it has loaded: the items of the page shown, how
+// many items the query matches and their selection digest.
+interface ListHolding {
+  commodities: readonly { id?: string }[]
+  total: number
+  selectionDigest: string
+}
+
+export interface SelectionMemory {
+  /**
+   * The list's history entry, its location key. A selection made there comes
+   * back when the user returns to the entry, as Back from an item's page does.
+   */
+  entry: string
+  /** What the list holds; undefined while it loads. */
+  holding?: ListHolding
 }
 
 export interface CommoditySelectionControls {
@@ -79,20 +136,55 @@ export interface CommoditySelectionControls {
 // "all matching" (checkedOn), so the result is what the user sees checked,
 // whatever a refetch put on the page; the bar's count changes with it, and
 // a request for ids needs no digest, since the user sees each item.
+//
+// With memory, the selection outlives a visit to another page: it comes back
+// when the user returns to the list's history entry, without the items the
+// list no longer holds.
 export function useCommoditySelection(
   queryKey: string,
-  pageKey: string
+  pageKey: string,
+  memory?: SelectionMemory
 ): CommoditySelectionControls {
-  const [state, setState] = useState<SelectionState>(() => next([], null))
+  const entry = memory?.entry
+  const holding = memory?.holding
+  const [state, setState] = useState<SelectionState>(
+    () => savedSelection(entry, { queryKey, pageKey }) ?? next({ queryKey, pageKey }, [], null)
+  )
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new query starts a new selection
-    setState(next([], null))
-  }, [queryKey])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new query starts a new selection, and ids picked on a page do not outlive it
+    setState((s) => {
+      if (s.queryKey !== queryKey) return next({ queryKey, pageKey }, [], null)
+      if (s.pageKey === pageKey) return s
+      return s.matching ? { ...s, pageKey } : next({ queryKey, pageKey }, [], null)
+    })
+  }, [queryKey, pageKey])
+
+  // A selection brought back drops the items the list no longer holds, as
+  // when one was deleted or no longer matches. "All matching" stays only
+  // while the query matches the same items.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- ids picked on a page do not outlive it
-    setState((s) => (s.matching ? s : next([], null)))
-  }, [pageKey])
+    if (!holding) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the list's items settle what a restored selection keeps
+    setState((s) => {
+      if (!s.restored) return s
+      if (s.matching) {
+        const same =
+          s.matching.total === holding.total && s.matching.digest === holding.selectionDigest
+        return same ? { ...s, restored: false } : next(s, [], null)
+      }
+      const shown = new Set(holding.commodities.map((c) => c.id))
+      return next(
+        s,
+        [...s.ids].filter((id) => shown.has(id)),
+        null
+      )
+    })
+  }, [holding])
+
+  useEffect(() => {
+    if (entry !== undefined) saveSelection(entry, state)
+  }, [entry, state])
 
   const toggle = useCallback((id: string, pageIds: string[]) => {
     setState((s) => {
@@ -100,33 +192,33 @@ export function useCommoditySelection(
       const ids = new Set(s.matching ? pageIds : s.ids)
       if (ids.has(id)) ids.delete(id)
       else ids.add(id)
-      return next(ids, null)
+      return next(s, ids, null)
     })
   }, [])
 
   const togglePage = useCallback((pageIds: string[]) => {
     setState((s) => {
-      if (s.matching) return next([], null)
+      if (s.matching) return next(s, [], null)
       const all = pageIds.length > 0 && pageIds.every((id) => s.ids.has(id))
       const ids = new Set(s.ids)
       for (const id of pageIds) {
         if (all) ids.delete(id)
         else ids.add(id)
       }
-      return next(ids, null)
+      return next(s, ids, null)
     })
   }, [])
 
   const selectAllMatching = useCallback(
-    (total: number, digest: string) => setState(next([], { total, digest })),
+    (total: number, digest: string) => setState((s) => next(s, [], { total, digest })),
     []
   )
   const settle = useCallback(
     (version: SelectionVersion, keep: string[]) =>
-      setState((s) => (s.version === version ? next(keep, null, version) : s)),
+      setState((s) => (s.version === version ? next(s, keep, null, version) : s)),
     []
   )
-  const clear = useCallback(() => setState(next([], null)), [])
+  const clear = useCallback(() => setState((s) => next(s, [], null)), [])
 
   return useMemo(
     () => ({

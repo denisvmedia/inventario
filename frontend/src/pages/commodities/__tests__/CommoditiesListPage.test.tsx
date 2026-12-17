@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { useState, type ReactNode } from "react"
 import { http as msw, HttpResponse } from "msw"
-import { Route, Routes, useLocation, useNavigate, type Location } from "react-router-dom"
+import {
+  Link,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  type Location,
+} from "react-router-dom"
 import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
@@ -510,6 +518,128 @@ describe("<CommoditiesListPage />", () => {
       "href",
       `/g/${SLUG}/labels?item=c1&item=c2`
     )
+  })
+
+  // #3329: Back from an item's page mounts the list again; the selection
+  // comes back with it, without the items the list no longer holds, and a
+  // list opened again from a link starts without one.
+  describe("selection across an item's page", () => {
+    function ItemPage() {
+      const navigate = useNavigate()
+      return (
+        <>
+          <button type="button" data-testid="item-back" onClick={() => navigate(-1)}>
+            Back
+          </button>
+          <Link to={`/g/${SLUG}/commodities`} data-testid="item-all-items">
+            All items
+          </Link>
+        </>
+      )
+    }
+
+    // The group stays mounted around both pages, as the app's shell keeps it.
+    function renderListAndItem() {
+      setAccessToken("good-token")
+      return renderWithProviders({
+        withAuth: true,
+        initialPath: `/g/${SLUG}/commodities`,
+        routes: (
+          <Route
+            path="/g/:groupSlug"
+            element={
+              <GroupProvider>
+                <ConfirmProvider>
+                  <WhenRoleKnown>
+                    <Outlet />
+                  </WhenRoleKnown>
+                </ConfirmProvider>
+              </GroupProvider>
+            }
+          >
+            <Route path="commodities" element={<CommoditiesListPage />} />
+            <Route path="commodities/:id" element={<ItemPage />} />
+          </Route>
+        ),
+      })
+    }
+
+    const items = [
+      commodityRes("c1", { name: "First" }),
+      commodityRes("c2", { name: "Second" }),
+      commodityRes("c3", { name: "Third" }),
+    ]
+
+    async function selectTwoAndOpenFirst(user: ReturnType<typeof userEvent.setup>) {
+      const cards = await screen.findAllByTestId("commodity-card")
+      await user.click(within(cards[0]).getByTestId("commodity-select"))
+      await user.click(within(cards[1]).getByTestId("commodity-select"))
+      expect(screen.getByTestId("commodities-bulk-count")).toHaveTextContent("2 items selected")
+      await user.click(within(cards[0]).getByTestId("commodity-page-link"))
+      await screen.findByTestId("item-back")
+    }
+
+    function checked() {
+      return screen
+        .getAllByTestId("commodity-card")
+        .filter((card) => within(card).getByTestId("commodity-select").ariaChecked === "true")
+        .map((card) => card.dataset.commodityId)
+    }
+
+    it("brings the selection back on Back", async () => {
+      const user = userEvent.setup()
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...areaHandlers.list(SLUG, areaFixture),
+        ...commodityHandlers.list(SLUG, items)
+      )
+      renderListAndItem()
+      await selectTwoAndOpenFirst(user)
+
+      await user.click(screen.getByTestId("item-back"))
+
+      expect(await screen.findByTestId("commodities-bulk-count")).toHaveTextContent(
+        "2 items selected"
+      )
+      expect(checked()).toEqual(["c1", "c2"])
+    })
+
+    it("drops an item the list no longer holds", async () => {
+      const user = userEvent.setup()
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...areaHandlers.list(SLUG, areaFixture),
+        ...commodityHandlers.list(SLUG, items)
+      )
+      renderListAndItem()
+      await selectTwoAndOpenFirst(user)
+      // The second item was deleted meanwhile.
+      server.use(...commodityHandlers.list(SLUG, [items[0], items[2]]))
+
+      await user.click(screen.getByTestId("item-back"))
+
+      await waitFor(() =>
+        expect(screen.getByTestId("commodities-bulk-count")).toHaveTextContent("1 item selected")
+      )
+      expect(checked()).toEqual(["c1"])
+    })
+
+    it("starts without a selection when the list is opened from a link", async () => {
+      const user = userEvent.setup()
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...areaHandlers.list(SLUG, areaFixture),
+        ...commodityHandlers.list(SLUG, items)
+      )
+      renderListAndItem()
+      await selectTwoAndOpenFirst(user)
+
+      await user.click(screen.getByTestId("item-all-items"))
+
+      await screen.findAllByTestId("commodity-card")
+      expect(checked()).toEqual([])
+      expect(screen.queryByTestId("commodities-bulk-count")).not.toBeInTheDocument()
+    })
   })
 
   it("renders an error alert when the list endpoint 5xx", async () => {
