@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"ptah.run/config"
@@ -95,11 +96,45 @@ func (m *Generator) GenerateMigrationFiles(ctx context.Context, migrationName, m
 		return nil, nil
 	}
 
+	dir, err := os.OpenRoot(migrationsDir)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to open the output directory", err)
+	}
+	defer dir.Close()
 	for _, pair := range files.Files {
+		if err := m.ensureTimeoutDirectives(ctx, dir, pair); err != nil {
+			return nil, err
+		}
 		m.logger.InfoContext(ctx, "Migration files generated", "up_file", pair.UpFile, "down_file", pair.DownFile, "version", pair.Version)
 	}
 
 	return files, nil
+}
+
+// ensureTimeoutDirectives makes both files of pair state the lock and
+// statement timeouts; see [EnsureTimeoutDirectives]. It runs before
+// scripts/generate-migration.sh rehashes ptah.sum, so the sum covers the
+// files as they end up.
+//
+// Ptah writes each file into the output directory itself, so a file is named
+// by its base name in dir.
+func (m *Generator) ensureTimeoutDirectives(ctx context.Context, dir *os.Root, pair generator.MigrationFilePair) error {
+	for _, path := range []string{pair.UpFile, pair.DownFile} {
+		changed, err := ensureTimeoutDirectivesInFile(dir, filepath.Base(path))
+		if err != nil {
+			return err
+		}
+		if changed {
+			m.logger.InfoContext(ctx, "Added the lock and statement timeout directives", "file", path)
+		}
+	}
+	if pair.NoTransaction {
+		m.logger.WarnContext(ctx,
+			"The migration runs outside a transaction, so it states no lock or statement timeout; "+
+				"Migrations Lint refuses it until gatecheck.AllowedWithoutTimeouts names its up file with the reason",
+			"up_file", pair.UpFile)
+	}
+	return nil
 }
 
 // CheckPendingChanges checks whether there are any pending schema changes without writing
