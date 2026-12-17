@@ -93,15 +93,21 @@ const DOCUMENT_PREFIX = Math.random().toString(36).slice(2, 8)
 const nativePushState = History.prototype.pushState
 const nativeReplaceState = History.prototype.replaceState
 
-// The history methods as the browser has them. Every write notes where a
-// dialog that keeps its location on Back stands.
+// The history methods as the browser has them. Every write notes the entry
+// it leaves current, and where a dialog that keeps its location on Back
+// stands.
 function realPushState(this: History, data: unknown, unused: string, url?: string | URL | null) {
   nativePushState.call(this, data, unused, url)
-  noteKeptLocation()
+  noteWrite()
 }
 
 function realReplaceState(this: History, data: unknown, unused: string, url?: string | URL | null) {
   nativeReplaceState.call(this, data, unused, url)
+  noteWrite()
+}
+
+function noteWrite() {
+  noteCurrentEntry()
   noteKeptLocation()
 }
 
@@ -137,6 +143,30 @@ function withStack(state: unknown, stack: string[]): Record<string, unknown> {
 interface HistoryEntry {
   state: unknown
   url: string
+}
+
+// The entry the page stands on, as the last write or step left it. Writes go
+// through the patched methods only once a dialog has pushed an entry, so
+// before that the router's own may be missing: a replace keeps the router's
+// idx, and a push leaves no closed dialog's entry ahead to step onto.
+let currentEntry: HistoryEntry | null = null
+
+function noteCurrentEntry() {
+  currentEntry = { state: window.history.state, url: window.location.href }
+}
+
+// The entry of a dialog that has closed, here or before a reload: still in
+// the history after the step back over it, as the entry Forward leads to.
+function isClosedDialogEntry(state: unknown): boolean {
+  const stack = asRecord(state)[DIALOG_STACK_KEY]
+  const top: unknown = Array.isArray(stack) ? stack.at(-1) : undefined
+  return typeof top === "string" && !liveDialogs.has(top)
+}
+
+// BrowserRouter numbers the entries of the document with idx, and a dialog's
+// entry has the number of the one it was opened on.
+function routerIndex(state: unknown): unknown {
+  return asRecord(state).idx
 }
 
 // Set on the entry a dialog that keeps its location on Back was opened on,
@@ -180,11 +210,16 @@ function keepLocationOnBack() {
   realReplaceState.call(window.history, withStack(withoutBase(kept.state), stack), "", kept.url)
 }
 
-// Set while the dialog steps back over its own entry. The step is the
-// dialog's, not the user's, so the router never hears of it. The entry below
-// takes the URL and state the dialog's entry had by then, and the entries the
-// app pushed meanwhile are pushed after it.
-let pendingStepBack: { below: HistoryEntry; pushed: HistoryEntry[]; since: number } | null = null
+// Set while the dialog steps back over its own entry, or over the entry of a
+// closed dialog that Forward led to. The step is the dialog's, not the
+// user's, so the router never hears of it. The entry below takes the URL and
+// state the dialog's entry had by then (after Forward, it keeps its own), and
+// the entries the app pushed meanwhile are pushed after it.
+let pendingStepBack: {
+  below: HistoryEntry | null
+  pushed: HistoryEntry[]
+  since: number
+} | null = null
 
 // A step back that has not landed by then is taken as lost, so the history
 // does not stay in this mode.
@@ -197,23 +232,45 @@ function stepBackUnderWay() {
   return pendingStepBack
 }
 
+// Forward from the entry a dialog was opened on to the dialog's entry, once
+// the dialog has closed, steps back again unseen: the entry would show the
+// same page, so a later Back would seem to do nothing, or bring back a URL
+// the page has replaced since.
+function skipClosedDialogEntry(event: PopStateEvent): boolean {
+  const from = currentEntry
+  const state: unknown = window.history.state
+  if (!from || !isClosedDialogEntry(state) || routerIndex(state) !== routerIndex(from.state)) {
+    return false
+  }
+  event.stopImmediatePropagation()
+  pendingStepBack = { below: null, pushed: [], since: performance.now() }
+  window.history.back()
+  return true
+}
+
 function onPopStateCapture(event: PopStateEvent) {
   const step = stepBackUnderWay()
   if (!step) {
+    if (skipClosedDialogEntry(event)) return
     keepLocationOnBack()
+    noteCurrentEntry()
     return
   }
   pendingStepBack = null
   event.stopImmediatePropagation()
-  realReplaceState.call(window.history, step.below.state, "", step.below.url)
+  if (step.below) realReplaceState.call(window.history, step.below.state, "", step.below.url)
   for (const entry of step.pushed) realPushState.call(window.history, entry.state, "", entry.url)
+  noteCurrentEntry()
 }
 
 // Added when the module loads, so before the router's own listener: the
 // router reads the URL in its listener, and Chromium calls the popstate
 // listeners of a window in the order they were added, capture or not.
 // app/providers.tsx imports this module ahead of BrowserRouter for that.
-if (typeof window !== "undefined") window.addEventListener("popstate", onPopStateCapture, true)
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", onPopStateCapture, true)
+  noteCurrentEntry()
+}
 
 // While the dialog steps back, a push must not reach the browser: a browser
 // may drop the step back for it, or step back over it. The entry the dialog is
@@ -324,7 +381,8 @@ function cancelRemoval(id: string) {
  * pushed again, so the next step back asks again. Closing the dialog another
  * way takes its entry off; a page the app opens on close takes its place.
  *
- * A URL the app replaces while the dialog is open stays when the dialog
+ * Forward to the entry after the dialog has closed leaves the page where it
+ * is. A URL the app replaces while the dialog is open stays when the dialog
  * closes another way. With `keepLocation` it stays on a step back too: the
  * entry the dialog was opened on takes the dialog entry's URL and state. A
  * panel whose changes apply to the page as they are made keeps them so.

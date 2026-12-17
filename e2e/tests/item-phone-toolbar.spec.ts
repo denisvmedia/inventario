@@ -335,13 +335,9 @@ test.describe('Phone item toolbar (#3298)', () => {
       await expect(page).toHaveURL(onList);
       await expect(items).toHaveCount(1);
       await expect(page.getByTestId('commodities-active-filter')).toHaveText(['Lent out']);
-      // The panel's entry is gone: the next step back leaves the list.
-      await page.goBack();
-      await expect(page).toHaveURL((url) => url.pathname === before);
-      // Forward returns to the filtered list and does not open the panel.
-      await page.goForward();
-      await expect(page).toHaveURL(onList);
-      await expect(items).toHaveCount(1);
+      // Forward does not open the panel again, and the panel's entry is no
+      // stop of its own: the next step back leaves the list, without
+      // bringing back a filter removed since.
       await page.goForward();
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -349,9 +345,15 @@ test.describe('Phone item toolbar (#3298)', () => {
       await expect(panel).toBeHidden();
       await expect(page).toHaveURL(onList);
       await expect(items).toHaveCount(1);
+      expect(await panelEntries()).toBe(0);
+      await page.getByTestId('commodities-active-filter').click();
+      await expect(items).toHaveCount(2);
+      await page.goBack();
+      await expect(page).toHaveURL((url) => url.pathname === before);
 
       // Done, Escape and a tap outside keep the filter too, and the panel
-      // takes its entry off, so one step back leaves the list.
+      // takes its entry off, so one step back leaves the list, after Forward
+      // too.
       for (const close of ['done', 'escape', 'outside']) {
         await openListAndFilter();
         if (close === 'done') await page.getByTestId('commodities-filters-done').click();
@@ -362,6 +364,12 @@ test.describe('Phone item toolbar (#3298)', () => {
         await expect(page, close).toHaveURL(onList);
         await expect.poll(panelEntries, { message: close }).toBe(0);
         await expect(items, close).toHaveCount(1);
+        await page.goForward();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        await expect(panel, close).toBeHidden();
+        expect(await panelEntries(), close).toBe(0);
         await page.goBack();
         await expect(page, close).toHaveURL((url) => url.pathname === before);
       }

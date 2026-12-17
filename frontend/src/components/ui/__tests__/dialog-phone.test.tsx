@@ -93,6 +93,9 @@ function Harness({
   return (
     <>
       <p>The page under the dialog</p>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -185,6 +188,30 @@ describe("full-screen dialog and the back gesture", () => {
     expect(screen.queryByTestId("content")).not.toBeInTheDocument()
     await waitFor(() => expect(dialogEntries()).toEqual([]))
     expect((window.history.state as { test?: boolean }).test).toBe(true)
+  })
+
+  it("stays on the page on Forward after it closed", async () => {
+    setWidth(true)
+    const user = userEvent.setup()
+    render(<Harness />)
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByTestId("content")).not.toBeInTheDocument())
+
+    for (const reopen of [false, true]) {
+      if (reopen) {
+        await user.click(screen.getByRole("button", { name: "Open" }))
+        await user.click(
+          within(screen.getByTestId("header")).getByRole("button", { name: "Close" })
+        )
+        await waitFor(() => expect(dialogEntries()).toEqual([]))
+      }
+      act(() => window.history.forward())
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+      // On the entry the dialog was opened on, not on its own.
+      expect(dialogEntries()).toEqual([])
+      expect((window.history.state as { test?: boolean }).test).toBe(true)
+      expect(screen.queryByTestId("content")).not.toBeInTheDocument()
+    }
   })
 
   it("lets a page the app opens on close take the dialog's entry", async () => {
@@ -344,6 +371,9 @@ function FilterPanelPage() {
       <button type="button" onClick={() => setOpen(true)}>
         Filters
       </button>
+      <button type="button" onClick={() => setParams({}, { replace: true })}>
+        Clear filters
+      </button>
       {open ? (
         <div data-testid="panel">
           <button type="button" onClick={() => setParams({ lent: "1" }, { replace: true })}>
@@ -394,11 +424,26 @@ describe("a panel that keeps its location on Back", () => {
     act(() => window.history.forward())
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(screen.queryByTestId("panel")).not.toBeInTheDocument()
+    expect(window.location.search).toBe("?lent=1")
     expect(screen.getByTestId("router-filter")).toHaveTextContent("1")
+
+    // The panel's entry is no stop of its own: the next step back leaves the list.
     act(() => window.history.back())
+    await waitFor(() => expect(screen.getByText("Another page")).toBeInTheDocument())
+    expect(window.location.pathname).not.toBe("/list")
+  })
+
+  it("leaves the list on Back after Forward and a filter change", async () => {
+    const user = await openAndFilter()
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByTestId("panel")).not.toBeInTheDocument())
+    act(() => window.history.forward())
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 
-    // The panel left no entry of its own: the next step back leaves the list.
+    await user.click(screen.getByRole("button", { name: "Clear filters" }))
+    expect(window.location.search).toBe("")
+
+    // Not back to the filter the list had before.
     act(() => window.history.back())
     await waitFor(() => expect(screen.getByText("Another page")).toBeInTheDocument())
     expect(window.location.pathname).not.toBe("/list")
