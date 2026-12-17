@@ -377,6 +377,38 @@ func (*CommodityTagCountsResponse) Render(_ http.ResponseWriter, r *http.Request
 	return nil
 }
 
+// CommodityCountsResponse is the payload of GET /commodities/counts: a flat
+// envelope, like GET /commodities/tag-counts.
+type CommodityCountsResponse struct {
+	Data CommodityCounts `json:"data"`
+}
+
+// CommodityCounts is how many items the group has per type and per warranty
+// status.
+type CommodityCounts struct {
+	// Types maps an item type slug to the number of items outside Trash of
+	// that type, drafts and inactive items included. Every item has one
+	// type, so the counts add up to the group's items.
+	Types map[string]int `json:"types"`
+	// WarrantyStatuses counts, per warranty status, the items GET
+	// /commodities lists with include_inactive=false (not drafts, in use),
+	// as its warranty_status filter selects them at the time of the request.
+	WarrantyStatuses registry.CommodityWarrantyCounts `json:"warranty_statuses"`
+}
+
+func NewCommodityCountsResponse(types map[models.CommodityType]int, warranties registry.CommodityWarrantyCounts) *CommodityCountsResponse {
+	out := make(map[string]int, len(types))
+	for typ, n := range types {
+		out[string(typ)] = n
+	}
+	return &CommodityCountsResponse{Data: CommodityCounts{Types: out, WarrantyStatuses: warranties}}
+}
+
+func (*CommodityCountsResponse) Render(_ http.ResponseWriter, r *http.Request) error {
+	render.Status(r, http.StatusOK)
+	return nil
+}
+
 // CommodityBrandsResponse is the payload of GET /commodities/brands: the
 // brands the group's items carry, most used first.
 type CommodityBrandsResponse struct {

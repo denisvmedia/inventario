@@ -143,6 +143,44 @@ export function tagCounts(
   ]
 }
 
+// counts backs GET /commodities/counts, the item counts per type and per
+// warranty status the server takes over the whole group. A status left out
+// counts 0. onRequest sees each request.
+export function counts(
+  slug: string,
+  data: {
+    types?: Record<string, number>
+    warrantyStatuses?: Partial<Record<"active" | "expiring" | "expired" | "none", number>>
+  } = {},
+  onRequest?: () => void
+) {
+  return [
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/commodities/counts`), () => {
+      onRequest?.()
+      return HttpResponse.json({
+        data: {
+          types: data.types ?? {},
+          warranty_statuses: {
+            active: 0,
+            expiring: 0,
+            expired: 0,
+            none: 0,
+            ...data.warrantyStatuses,
+          },
+        },
+      })
+    }),
+  ]
+}
+
+export function countsError(slug: string, status = 500) {
+  return [
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/commodities/counts`), () =>
+      HttpResponse.json({ error: "boom" }, { status })
+    ),
+  ]
+}
+
 // brands backs GET /commodities/brands: it returns the fixture brands that
 // contain the q parameter, ignoring case, up to the limit parameter.
 export function brands(slug: string, data: { brand: string; count: number }[]) {

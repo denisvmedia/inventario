@@ -254,7 +254,8 @@ type CommodityListOptions struct {
 	// WarrantyNow is the server clock used by warranty filters. Pass
 	// time.Time{} to mean "use real now"; tests pass a frozen value so
 	// status computations are deterministic. Implementations only
-	// consult it when WarrantyStatuses is non-empty.
+	// consult it when WarrantyStatuses is non-empty, and in
+	// CommodityRegistry.CountWarrantyStatuses.
 	WarrantyNow time.Time
 	// LentOut, when non-nil, restricts results by whether the commodity
 	// has any open loan (commodity_loans row with `returned_at IS NULL`).
@@ -596,6 +597,20 @@ type CommodityRegistry interface {
 	// carry each tag and the items without tags. Sorting and pagination do
 	// not apply.
 	CountTags(ctx context.Context, opts CommodityListOptions) (CommodityTagCounts, error)
+
+	// CountTypes counts, among the commodities opts selects, the items of
+	// each type; a type no selected item has is absent. Every item has one
+	// type, so the counts add up to the total ListPaginated reports for
+	// opts. Sorting and pagination do not apply.
+	CountTypes(ctx context.Context, opts CommodityListOptions) (map[models.CommodityType]int, error)
+
+	// CountWarrantyStatuses counts, among the commodities opts selects, the
+	// items in each warranty status at opts.WarrantyNow (the current time
+	// when zero). A commodity counts in the one status the list's
+	// WarrantyStatuses filter selects it by, so for options without a
+	// warranty filter each count is the total ListPaginated reports with
+	// that status as the filter. Sorting and pagination do not apply.
+	CountWarrantyStatuses(ctx context.Context, opts CommodityListOptions) (CommodityWarrantyCounts, error)
 
 	// CountEach counts, for each entry of opts, the commodities it selects,
 	// as ListPaginated would report in its total, without reading the rows.
@@ -3429,6 +3444,21 @@ type UserRegistry interface {
 	// when this call activated the user and (false, nil) when the row no
 	// longer qualifies or does not exist.
 	ActivatePendingEmailVerification(ctx context.Context, userID, email string) (bool, error)
+
+	// UpdateFields writes the named fields of user to the row with user.ID,
+	// sets its updated_at to now and returns the row as stored after the
+	// write. Every other column keeps what the row holds, whatever user
+	// carries for it, so a caller that read the user earlier cannot undo a
+	// change made since: a sign-in cannot undo an administrator deactivating
+	// the account, and a block cannot undo a password the owner set. The
+	// self-service paths and the administrators' block, unblock and user
+	// update write through it.
+	//
+	// Returns ErrNotFound when the row does not exist and
+	// ErrUserTenantChanged when it is in another tenant than user.TenantID,
+	// because the user moved after the caller read them. Fields that fail
+	// CheckUserFieldsUpdate are refused with its error.
+	UpdateFields(ctx context.Context, user models.User, fields ...UserField) (*models.User, error)
 
 	// GetByEmail returns a user by email within a tenant
 	GetByEmail(ctx context.Context, tenantID, email string) (*models.User, error)

@@ -538,24 +538,24 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 		return nil, err
 	}
 
+	fields := requestedUserFields(req)
 	if req.TenantID != nil && *req.TenantID != user.TenantID {
 		moved, err := s.moveUserToTenant(ctx, user, *req.TenantID)
 		if err != nil {
 			return nil, err
 		}
-		// The move rewrote tenant_id, default_group_id, avatar_path and
-		// updated_at; the field changes go on top of that row.
+		// The field changes go on top of the moved row.
 		updated.TenantID = moved.TenantID
-		updated.DefaultGroupID = moved.DefaultGroupID
-		updated.AvatarPath = moved.AvatarPath
-		updated.UpdatedAt = moved.UpdatedAt
-		if !hasUserFieldChanges(req) {
-			return moved, nil
-		}
+		user = moved
+	}
+	if len(fields) == 0 {
+		return user, nil
 	}
 
-	// Update user
-	updatedUser, err := s.factorySet.UserRegistry.Update(ctx, updated)
+	// Write only the fields req sets: the user may have changed their
+	// password or profile since the read above, and this update must not
+	// undo it.
+	updatedUser, err := s.factorySet.UserRegistry.UpdateFields(ctx, updated, fields...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update user: %w", err)
 	}
@@ -598,8 +598,22 @@ func applyUserFields(ctx context.Context, user *models.User, req UserUpdateReque
 	return nil
 }
 
-func hasUserFieldChanges(req UserUpdateRequest) bool {
-	return req.Email != nil || req.Name != nil || req.IsActive != nil || req.Password != nil
+// requestedUserFields are the users columns the non-tenant fields of req set.
+func requestedUserFields(req UserUpdateRequest) []registry.UserField {
+	var fields []registry.UserField
+	if req.Email != nil {
+		fields = append(fields, registry.UserFieldEmail)
+	}
+	if req.Name != nil {
+		fields = append(fields, registry.UserFieldName)
+	}
+	if req.IsActive != nil {
+		fields = append(fields, registry.UserFieldIsActive)
+	}
+	if req.Password != nil {
+		fields = append(fields, registry.UserFieldPasswordHash)
+	}
+	return fields
 }
 
 // CheckUserTenantMove runs the checks a move of the user to tenantID runs

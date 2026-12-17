@@ -5,6 +5,7 @@ import { invalidateItemCounts } from "./invalidateItemCounts"
 import { sellerKeys } from "@/features/sellers/keys"
 import { tagKeys } from "@/features/tags/keys"
 import { useInvalidateTrash } from "@/features/trash/hooks"
+import { useUtcDay } from "@/hooks/useUtcDay"
 
 import {
   bulkDeleteCommodities,
@@ -14,6 +15,7 @@ import {
   deleteCommodity,
   getCommoditiesValue,
   getCommodity,
+  getCommodityCounts,
   getCommodityTagCounts,
   isCommodityRevisionConflict,
   listCommodities,
@@ -24,6 +26,7 @@ import {
   updateCommodity,
   type CommoditiesValue,
   type Commodity,
+  type CommodityCounts,
   type CommodityBulkPatch,
   type CommodityBulkResult,
   type CommodityCover,
@@ -214,6 +217,23 @@ export function useCommoditiesValue({ enabled = true }: QueryOptions = {}) {
     queryKey: commodityKeys.values(slug),
     queryFn: ({ signal }) => getCommoditiesValue(signal),
     enabled,
+  })
+}
+
+// Fetches the active group's item counts per type and per warranty status.
+// The server buckets warranties by its UTC day, so the UTC day is part of
+// the key: a new day is a new read, even when a read that began the day
+// before is still under way. The previous day's counts stay on screen while
+// the new ones load.
+export function useCommodityCounts({ enabled = true }: QueryOptions = {}) {
+  const { currentGroup } = useCurrentGroup()
+  const slug = currentGroup?.slug ?? ""
+  const day = useUtcDay()
+  return useQuery<CommodityCounts>({
+    queryKey: commodityKeys.counts(slug, day),
+    queryFn: ({ signal }) => getCommodityCounts(signal),
+    enabled,
+    placeholderData: (prev) => prev,
   })
 }
 

@@ -476,9 +476,11 @@ func (api *adminUsersAPI) blockUser(w http.ResponseWriter, r *http.Request) {
 	// without re-parsing the breadcrumb JSON.
 	forced := targetIsAdmin && req.Force
 
+	// Write only the active flag: the user may have changed their password
+	// or profile since the read above, and the block must not undo it.
 	updated := *target
 	updated.SetActive(false)
-	saved, err := api.factorySet.UserRegistry.Update(r.Context(), updated)
+	saved, err := api.factorySet.UserRegistry.UpdateFields(r.Context(), updated, registry.UserFieldIsActive)
 	if err != nil {
 		slog.Log(r.Context(), errorLogLevel(err), "admin block: failed to deactivate user", "user_id", target.ID, "error", err)
 		api.logBlockOutcome(r, actor.ID, target.ID, target.TenantID, req, false, err.Error(), forced)
@@ -566,7 +568,7 @@ func (api *adminUsersAPI) unblockUser(w http.ResponseWriter, r *http.Request) {
 
 	updated := *target
 	updated.SetActive(true)
-	saved, err := api.factorySet.UserRegistry.Update(r.Context(), updated)
+	saved, err := api.factorySet.UserRegistry.UpdateFields(r.Context(), updated, registry.UserFieldIsActive)
 	if err != nil {
 		slog.Log(r.Context(), errorLogLevel(err), "admin unblock: failed to reactivate user", "user_id", target.ID, "error", err)
 		api.logUnblockOutcome(r, actor.ID, target.ID, target.TenantID, req, false, err.Error())
