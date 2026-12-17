@@ -10,7 +10,9 @@
  *
  * The spec works in a throwaway group so the counts are exact. The browser
  * buckets warranties by its own UTC day, so the spec fixes the browser
- * clock and seeds the dates from the same instant.
+ * clock and seeds the dates from the same instant. The All Items step is
+ * filtered by the server's own clock, so a run that crosses midnight UTC
+ * before that step can still fail there.
  */
 import { expect } from '@playwright/test'
 
