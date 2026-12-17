@@ -1098,7 +1098,9 @@ describe("<CommoditiesListPage />", () => {
     await waitFor(() => expect(screen.getAllByTestId("commodity-card").length).toBe(2))
 
     await user.click(screen.getByTestId("commodities-filter-warranty"))
-    await user.click(await screen.findByRole("menuitemcheckbox", { name: /Active/i }))
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "More than 60 days left" })
+    )
 
     await waitFor(() => {
       const rows = screen.queryAllByTestId("commodity-card")

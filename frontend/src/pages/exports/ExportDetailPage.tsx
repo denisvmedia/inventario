@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 
 import { ExportStatusBadge } from "@/components/exports/ExportStatusBadge"
 import { RestoreHistoryList } from "@/components/exports/RestoreHistoryList"
+import { ScopeDocsLink } from "@/components/exports/ScopeDocsLink"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -107,6 +108,8 @@ export function ExportDetailPage() {
     )
   }
 
+  const note = scopeNote(exp, t)
+
   return (
     <Page width="narrow" data-testid="page-export-detail">
       <RouteTitle title={t("exports:detail.title")} />
@@ -188,7 +191,16 @@ export function ExportDetailPage() {
       )}
 
       <section className="grid gap-4 sm:grid-cols-2" data-testid="export-detail-stats">
-        <Stat label={t("exports:detail.scope")} value={scopeLabel(exp, t)} />
+        <Stat
+          label={t("exports:detail.group")}
+          value={currentGroup?.name ?? ""}
+          testId="export-detail-group"
+        />
+        <Stat
+          label={t("exports:detail.scope")}
+          value={scopeLabel(exp, t)}
+          testId="export-detail-scope"
+        />
         <Stat
           label={t("exports:detail.createdAt")}
           value={exp.created_date ? formatDateTime(exp.created_date) : "—"}
@@ -205,10 +217,21 @@ export function ExportDetailPage() {
           value={formatBytes(exp.binary_data_size ?? 0)}
         />
         <Stat
-          label={t("exports:detail.includesFileData")}
-          value={exp.include_file_data ? "✓" : "—"}
+          label={t("exports:detail.fileContents")}
+          value={fileContentsLabel(exp, t)}
+          testId="export-detail-file-contents"
         />
       </section>
+
+      {note && (
+        <div
+          className="flex flex-col gap-1 text-sm text-muted-foreground"
+          data-testid="export-detail-scope-note"
+        >
+          <p>{note}</p>
+          <ScopeDocsLink testId="export-detail-scope-link" />
+        </div>
+      )}
 
       <section
         className="grid gap-3 rounded-md border bg-muted/20 p-4 sm:grid-cols-4"
@@ -233,9 +256,9 @@ export function ExportDetailPage() {
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, testId }: { label: string; value: string; testId?: string }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1" data-testid={testId}>
       <span className="text-xs uppercase text-muted-foreground">{label}</span>
       <span className="text-sm font-medium">{value}</span>
     </div>
@@ -258,4 +281,24 @@ function scopeLabel(exp: Export, t: ReturnType<typeof useTranslation>["t"]): str
   return t(`exports:scope.${exp.type ?? "full_database"}`, {
     defaultValue: t("exports:scope.full_database"),
   })
+}
+
+// fileContentsLabel says whether the archive holds the contents of files.
+// It reads the size of the file data the archive took in, not the
+// include_file_data flag: the .inb exporter bundles every file in scope
+// whatever the flag said, so a backup made with it off still holds them.
+function fileContentsLabel(exp: Export, t: ReturnType<typeof useTranslation>["t"]): string {
+  if (exp.status !== "completed") return "—"
+  return (exp.binary_data_size ?? 0) > 0
+    ? t("exports:detail.fileContentsIncluded")
+    : t("exports:detail.fileContentsNone")
+}
+
+// scopeNote says what the backup holds beyond the counts: drafts and
+// standalone files come with a full group backup only. An imported backup
+// carries no scope of its own, so it gets no note.
+function scopeNote(exp: Export, t: ReturnType<typeof useTranslation>["t"]): string | null {
+  if (exp.type === "selected_items") return t("exports:detail.scopeNoteSelected")
+  if (exp.type === "imported" || exp.imported) return null
+  return t("exports:detail.scopeNoteFull")
 }

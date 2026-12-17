@@ -391,7 +391,18 @@
     "type": "Typ",
     "unassigned": "Bez umístění",
     "warranty": "Záruka",
-    "controls": "Filtry a řazení"
+    "filters": "Filtry",
+    "panelDescription": "Filtry se použijí hned, jak je vyberete.",
+    "applied_one": "{{count}} použitý filtr",
+    "applied_few": "{{count}} použité filtry",
+    "applied_many": "{{count}} použitého filtru",
+    "applied_other": "{{count}} použitých filtrů",
+    "remove": "Odebrat filtr: {{filter}}",
+    "showResults_one": "Zobrazit {{count}} položku",
+    "showResults_few": "Zobrazit {{count}} položky",
+    "showResults_many": "Zobrazit {{count}} položky",
+    "showResults_other": "Zobrazit {{count}} položek",
+    "showItems": "Zobrazit položky"
   },
   "form": {
     "addFailed": "Položku se nepodařilo přidat.",
@@ -649,7 +660,9 @@
     "searchFields": "Hledejte podle názvu, krátkého názvu, značky, modelu, sériového čísla, čísla dílu, štítku, poznámek (včetně poznámek k záruce a stavu), textu nebo možností vlastních polí či inventárního čísla.",
     "searchHelp": "Podle čeho lze hledat?",
     "searchLabel": "Hledat položky",
-    "firstViewer": "Zde uvidíte položky přidané členy skupiny. Máte přístup pouze pro čtení."
+    "firstViewer": "Zde uvidíte položky přidané členy skupiny. Máte přístup pouze pro čtení.",
+    "layout": "Zobrazení",
+    "sortAndLayout": "Řazení a zobrazení"
   },
   "print": {
     "back": "Zpět",
@@ -675,7 +688,13 @@
       "tag": "Štítek {{tag}}",
       "tagAny": "Kterýkoli z: {{tag}}",
       "text": "Hledat „{{text}}“",
-      "untagged": "Bez štítků"
+      "untagged": "Bez štítků",
+      "warrantyRange": {
+        "active": "Záruka déle než 60 dní",
+        "expired": "Záruka vypršela",
+        "expiring": "Záruka končí do 60 dnů",
+        "none": "Záruka bez data konce"
+      }
     },
     "dashboard": {
       "count_one": "{{count}} položka",
@@ -851,7 +870,10 @@
     "name": "Název",
     "original_price": "Původní cena",
     "purchase_date": "Datum nákupu",
-    "registered_date": "Datum přidání"
+    "registered_date": "Datum přidání",
+    "order": "Pořadí",
+    "ascending": "Vzestupně",
+    "descending": "Sestupně"
   },
   "status": {
     "disposed": "Vyřazeno",
@@ -1241,5 +1263,11 @@
     "titleMany_many": "Přesunout {{count}} položky do jiné skupiny",
     "titleMany_one": "Přesunout {{count}} položku do jiné skupiny",
     "titleMany_other": "Přesunout {{count}} položek do jiné skupiny"
+  },
+  "warrantyRange": {
+    "active": "Zbývá víc než 60 dní",
+    "expired": "Vypršela",
+    "expiring": "Končí do 60 dnů",
+    "none": "Bez data konce"
   }
 }

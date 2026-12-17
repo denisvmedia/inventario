@@ -35,6 +35,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-17 — Phone item toolbar: filter panel, filter chips, and one sort and layout menu
+
+- **Issue/PR**: #3298
+- **Mock**: [ItemsPanel](../../design-mocks/src/components/ItemsPanel.tsx) wraps search, the filter dropdowns, sort and the layout toggles into one row at every width. It has no phone layout.
+- **Reality**: Below `sm` the toolbar keeps the search box and one row: **Filters** with a count badge, **Views** as an icon until a saved view is open, and an arrows button. **Filters** opens a bottom [Sheet](../../design-mocks/src/views/UIShowcaseView.tsx) with the same filter menus as the wide toolbar, a description, **Clear filters** and **Show N items**. The arrows button opens one dropdown with **Sort by** and the custom field sorts as radio items, **Order** (Ascending, Descending), the three layouts, and the **Columns** choice in the List layout. Removable secondary chips under the bar name each applied filter with the saved view condition labels, followed by **Clear filters**. From `sm` up the toolbar is unchanged.
+- **Why**: At 360 × 740 with a review notice, the search, the filter toggle and the separate views and layout row put the first card below the fold in Czech and Russian. The phone bar takes two rows instead of three and opens no inline filter bank, so the name and one detail of the first item fit in every layout and locale. The chips show the meaning of the applied filters once the panel is closed.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock gains a phone toolbar.
+
 #### 2026-12-17 — Add item dialog: Add item on every step, quiet AI notice, focus after closing
 
 - **Issue/PR**: #3297, #3302
@@ -681,6 +690,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Reconcile the layout when the mock separates preview and editing. Keep the history behavior and the dedicated Inbox review controls.
 
 ### Dashboard / Overview
+
+#### 2026-12-17 — Estimated value says which items it covers
+
+- **Issue/PR**: #3303
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) shows **Estimated Value** with a fixed caption, and [UserProfileView](../../design-mocks/src/views/UserProfileView.tsx) shows **Est. value** with no caption. Neither says that the item count includes items marked as draft and items no longer in use while the value leaves them out.
+- **Reality**: The value card's caption says how many items the total adds up ("Current value or purchase price of 3 items"), how many in-use items it leaves out for an unknown value, or why there is no number. With no known value the card shows **—** instead of a zero; a known zero still shows as **$0**. Under the stat cards a note in the Needs attention card's style (icon tile, text, buttons) counts the items to review and the items not in use, with **Review items** (inbox, items to review) and **Show items not in use** (All Items, inactive statuses). The profile's **Est. value** tile and an area's **Est. value** stat get the same caption and the same note (the area's **Show items not in use** lists that area's items; **Review items** opens the group's whole inbox). The overview tagline names items to review instead of drafts, the term the inbox and the Needs attention card use.
+- **Why**: A group with one priced draft showed one item and a value of $0 with no reason, which read as a genuine zero. The note explains the gap between the two numbers and opens the records it is made of.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the design mock adds a caption or an exclusion note to the value card.
+
+#### 2026-12-17 — Covered today instead of Active warranties
+
+- **Issue/PR**: #3288
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) shows **Active Warranties** with "N expiring soon" under it, but counts only warranties more than 60 days from their end. [WarrantiesView](../../design-mocks/src/views/WarrantiesView.tsx) has four summary cards and the tabs Expiring, Active, Expired and No Warranty, and [UserProfileView](../../design-mocks/src/views/UserProfileView.tsx) shows Active warranties and Expiring soon. A warranty with 27 days left therefore counted as zero active.
+- **Reality**: Reports, the profile and an area's stats show **Covered today**: warranties that end today or later, those ending within 60 days included, with that part named under it. The Reports card opens a new **Covered** tab on the Warranties page, which lists every covered item in end date order with each row in its own tone; old `?tab=active` links open it. The Warranties page has three disjoint summary cards (**Covered today** with "N end within 60 days", **Expired**, **No end date**) instead of four, and the tabs read Covered, Ending soon, Expired and No end date. **Warranty health** keeps its four rows but labels them as non-overlapping date ranges (More than 60 days left, Ends within 60 days, Expired, No end date), with wider labels; the All Items warranty filter and the saved view chips use the same range names. Every warranty figure, the sidebar count included, counts only the items All Items lists by default (in use, not marked as draft), and the chart description says so.
+- **Why**: A warranty that ends soon still covers the item, and a summary that called it inactive sent people to an empty tab. The chart and the filter keep the disjoint statuses so no item counts twice, and their labels say what each range contains.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the design mock counts expiring warranties as active.
 
 #### 2026-12-17 — All Items at group home, overview in reports
 
@@ -1938,6 +1965,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Empty / Error / Loading states
 
+#### 2026-12-17 — Welcome page without sample figures, with an invitation hint
+
+- **Issue/PR**: #3296
+- **Mock**: [NoGroupOnboardingView](../../design-mocks/src/views/EmptyStatesView.tsx) shows the hero, the create card and, under "or accept an invite", a card per pending invite with Decline and Accept. It has no stats strip.
+- **Reality**: Above the create card the page matches the mock: no figures and no stats strip. Under the divider, which reads "or join with an invitation", one muted card with a mail icon says to open the invitation link and choose Accept invitation, because no endpoint lists a user's pending invites. The description mentions joining with an invitation, and the arrow in the Create group button is hidden from screen readers.
+- **Why**: Example figures on this page read as the user's own inventory, and a user with no group has no figures yet. Invited users need to know that the link, not a new group, is their way in.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Replace the hint with the mock's pending-invite cards when an endpoint lists a user's invites.
+
 #### 2026-12-17 — First records, clear filters and read-only alternatives
 
 - **Issue/PR**: #3280
@@ -2085,6 +2121,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` adds a phone layout for dialogs; otherwise permanent.
 
 ### Backup & Restore
+
+#### 2026-12-17 — Backup wizard names the group and the real scope
+
+- **Issue/PR**: #3300
+- **Mock**: [`design-mocks/src/views/BackupView.tsx`](../../design-mocks/src/views/BackupView.tsx) L238-L243 and L498-L536: the Create Export dialog lists "Full Database" ("All locations, areas, items, and files") and three whole-class types, with no group name, no attachments switch and no list of exclusions. The page header (L269-L275) has a generic subtitle, and the rows (L122) label the type "Full Database".
+- **Reality**: `frontend/src/pages/exports/ExportNewPage.tsx` puts the group in the page subtitle ("Back up “Family”.") and the scope legend ("What to back up from “Family”"), labels the scope **Full group backup**, and replaces the "Include attached files" checkbox with a `rounded-md border bg-muted/20 p-4` box (the summary box of step 2) that says what the chosen scope holds, which files, and what no backup holds (Trash, item history, saved views, other groups), with an external link to the user guide section (`ScopeDocsLink`, `docsPageUrl`). Step 2's summary lists Group, Scope, Files, Drafts of new items and Never included, and the description hint shows the default name the server will give, built from the group, scope and current UTC minute. `ExportDetailPage.tsx` adds Group and File contents rows (the latter from `binary_data_size`, not `include_file_data`) and a muted note on standalone files and drafts with the same link. `ExportsListPage.tsx` names the group in the subtitle. Row labels read "Full group backup" through `exports:scope.full_database`.
+- **Why**: The issue asks to identify the group and the full or partial scope before Create export, after completion and later, and to say which files, drafts and exclusions each choice brings, checked against the exporter. The checkbox goes because the `.inb` exporter ignores `include_file_data` and always bundles every file in scope; the mock has no such control either. Agent-suggested: the docs link pointing at the docs of the running release (edge for other builds), the File contents row read from the archive size, and the download name built on the server.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` adds group naming and scope details to the export dialog. Bring back a file switch only together with an exporter that honors it.
 
 #### 2026-11-26 — Restore upload names a personal data export
 

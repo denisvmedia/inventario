@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { Route } from "react-router-dom"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -76,8 +76,9 @@ describe("<WarrantiesListPage />", () => {
     )
   })
 
-  it("renders one row per commodity bucketed into the active tab + summary counts", async () => {
-    // 2099-01-01 → active; <today>+30d → expiring; 1999-01-01 → expired.
+  it("renders one row per commodity bucketed into the default tab + summary counts", async () => {
+    // 2099-01-01 → covered, more than 60 days; <today>+30d → covered and
+    // ending soon; 1999-01-01 → expired; no date → none.
     const todayPlus30 = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -85,29 +86,35 @@ describe("<WarrantiesListPage />", () => {
         commodityRes("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" }),
         commodityRes("c-expiring", { name: "Kettle", warranty_expires_at: todayPlus30 }),
         commodityRes("c-expired", { name: "Toaster", warranty_expires_at: "1999-01-01" }),
+        commodityRes("c-none", { name: "Lamp" }),
       ])
     )
     renderPage()
     await waitFor(() => expect(screen.getByTestId("warranties-list")).toBeInTheDocument())
-    // Only the Expiring bucket is on screen (default tab).
+    // Only the Ending soon list is on screen (default tab).
     expect(screen.getByTestId("warranties-row-c-expiring")).toHaveTextContent("Kettle")
     expect(screen.queryByTestId("warranties-row-c-active")).toBeNull()
     expect(screen.queryByTestId("warranties-row-c-expired")).toBeNull()
-    // Summary cards still know about everything else.
-    expect(
-      within(screen.getByTestId("warranties-summary-active")).getByText("1")
-    ).toBeInTheDocument()
-    expect(
-      within(screen.getByTestId("warranties-summary-expiring")).getByText("1")
-    ).toBeInTheDocument()
+    // The summary is disjoint: covered + expired + no end date = 4 items,
+    // and covered says how many of its warranties end soon.
+    const covered = screen.getByTestId("warranties-summary-covered")
+    expect(within(covered).getByText("2")).toBeInTheDocument()
+    expect(covered).toHaveTextContent("Covered today")
+    expect(screen.getByTestId("warranties-summary-covered-expiring")).toHaveTextContent(
+      "1 ends within 60 days"
+    )
     expect(
       within(screen.getByTestId("warranties-summary-expired")).getByText("1")
     ).toBeInTheDocument()
-    // Per-tab counter shows for Expiring (the default + the populated bucket).
+    expect(within(screen.getByTestId("warranties-summary-none")).getByText("1")).toBeInTheDocument()
+    expect(screen.queryByTestId("warranties-summary-expiring")).toBeNull()
+    // Per-tab counters: covered lists both covered rows.
     expect(screen.getByTestId("warranties-tab-expiring-count")).toHaveTextContent("1")
+    expect(screen.getByTestId("warranties-tab-covered-count")).toHaveTextContent("2")
+    expect(screen.getByTestId("warranties-tab-expired-count")).toHaveTextContent("1")
   })
 
-  it("switches buckets when a tab is clicked", async () => {
+  it("lists every warranty that covers an item today in the Covered tab", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.list(SLUG, [
@@ -116,11 +123,14 @@ describe("<WarrantiesListPage />", () => {
     )
     const user = userEvent.setup()
     renderPage()
-    // Expiring is the default, so the Active row only shows after the
-    // user switches tabs.
+    // Ending soon is the default, so the row only shows after the user
+    // switches tabs.
     await screen.findByTestId("warranties-empty")
-    await user.click(screen.getByTestId("warranties-tab-active"))
-    expect(screen.getByTestId("warranties-tab-active")).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByTestId("warranties-empty")).toHaveTextContent(
+      "No warranties end within the next 60 days."
+    )
+    await user.click(screen.getByTestId("warranties-tab-covered"))
+    expect(screen.getByTestId("warranties-tab-covered")).toHaveAttribute("aria-selected", "true")
     expect(await screen.findByTestId("warranties-row-c-active")).toHaveTextContent("Fridge")
   })
 
@@ -132,5 +142,77 @@ describe("<WarrantiesListPage />", () => {
     renderPage(`/g/${SLUG}/warranties?tab=expired`)
     await screen.findByTestId("warranties-empty")
     expect(screen.getByTestId("warranties-tab-expired")).toHaveAttribute("aria-selected", "true")
+  })
+
+  it("opens an old ?tab=active link on the Covered tab", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [commodityRes("c1", { name: "Vacuum" })])
+    )
+    renderPage(`/g/${SLUG}/warranties?tab=active`)
+    await screen.findByTestId("warranties-empty")
+    expect(screen.getByTestId("warranties-tab-covered")).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByTestId("warranties-empty")).toHaveTextContent(
+      "No item is under warranty today."
+    )
+  })
+
+  // #3288: today, tomorrow, the 60-day threshold and the day after it are
+  // covered; yesterday is expired; no date is none. Covered keeps the
+  // rows that end soon in their own tone and orders them by end date.
+  // Only the items All Items lists by default count: a sold item and an
+  // item to review are left out. The clock is fixed late in the UTC day,
+  // where a local-time slip would show.
+  it("buckets today, tomorrow, the threshold, expired and absent dates", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T23:30:00Z") })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const day = 24 * 60 * 60 * 1000
+    const iso = (offset: number) => new Date(Date.now() + offset * day).toISOString().slice(0, 10)
+    expect(iso(0)).toBe("2026-03-10")
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [
+        commodityRes("c-sold", { name: "Sold", status: "sold", warranty_expires_at: iso(10) }),
+        commodityRes("c-draft", { name: "To review", draft: true, warranty_expires_at: iso(10) }),
+        commodityRes("c-61", { name: "Day 61", warranty_expires_at: iso(61) }),
+        commodityRes("c-60", { name: "Day 60", warranty_expires_at: iso(60) }),
+        commodityRes("c-1", { name: "Tomorrow", warranty_expires_at: iso(1) }),
+        commodityRes("c-0", { name: "Today", warranty_expires_at: iso(0) }),
+        commodityRes("c-past", { name: "Yesterday", warranty_expires_at: iso(-1) }),
+        commodityRes("c-none", { name: "No date" }),
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage(`/g/${SLUG}/warranties?tab=covered`)
+    const list = await screen.findByTestId("warranties-list")
+    const ids = within(list)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("data-testid"))
+    expect(ids).toEqual([
+      "warranties-row-c-0",
+      "warranties-row-c-1",
+      "warranties-row-c-60",
+      "warranties-row-c-61",
+    ])
+    expect(screen.getByTestId("warranties-row-c-0")).toHaveTextContent("0 days left")
+    expect(within(screen.getByTestId("warranties-summary-covered")).getByText("4")).toBeVisible()
+    expect(screen.getByTestId("warranties-summary-covered-expiring")).toHaveTextContent(
+      "3 end within 60 days"
+    )
+    expect(within(screen.getByTestId("warranties-summary-expired")).getByText("1")).toBeVisible()
+    expect(within(screen.getByTestId("warranties-summary-none")).getByText("1")).toBeVisible()
+
+    await user.click(screen.getByTestId("warranties-tab-expiring"))
+    const soon = within(await screen.findByTestId("warranties-list"))
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("data-testid"))
+    expect(soon).toEqual(["warranties-row-c-0", "warranties-row-c-1", "warranties-row-c-60"])
+
+    await user.click(screen.getByTestId("warranties-tab-expired"))
+    expect(await screen.findByTestId("warranties-row-c-past")).toHaveTextContent("1 day ago")
+    await user.click(screen.getByTestId("warranties-tab-none"))
+    expect(await screen.findByTestId("warranties-row-c-none")).toHaveTextContent("No date")
   })
 })

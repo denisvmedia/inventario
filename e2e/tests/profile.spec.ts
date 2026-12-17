@@ -253,7 +253,7 @@ authTest.describe('Profile page — read-only landing (#1653)', () => {
     await page.goto('/profile');
     await expect(page.getByTestId('profile-stats')).toBeVisible();
     await expect(page.getByTestId('profile-stat-items')).toBeVisible();
-    await expect(page.getByTestId('profile-stat-active-warranties')).toBeVisible();
+    await expect(page.getByTestId('profile-stat-covered-warranties')).toBeVisible();
     await expect(page.getByTestId('profile-stat-expiring-warranties')).toBeVisible();
     await expect(page.getByTestId('profile-stat-est-value')).toBeVisible();
   });

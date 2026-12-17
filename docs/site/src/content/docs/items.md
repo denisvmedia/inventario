@@ -18,9 +18,9 @@ appear only when there are matches. The warranty link also depends on the
 group showing Warranties. Use **Clear location** beside a selected location
 to include every location and unplaced items again, keeping your search.
 
-On a phone, use **Filters and sort** below the search box to open or
-collapse the controls. Closing them keeps your filters. **Clear filters**
-stays visible while a filter is active. The same controls work inside an area.
+On a phone, the search box, **Filters**, **Views** and a sort and layout
+menu sit above the list, so the first items show without scrolling. See
+[On a phone](#on-a-phone). The same controls work inside an area.
 
 ## Add an item
 
@@ -428,7 +428,10 @@ Totals add up the prices that are known and say how many items they leave out.
 An item's value is its current value, or its purchase price in the group
 currency when the current value is unknown. The **Estimated total value** card
 in **Reports & Analytics** and the **Est. value** of an area read, for example,
-"Excludes 2 items without a value". The insurance report does the same for its
+"Excludes 2 items without a value". When none of the items has a known value,
+the total shows **—** rather than a zero. Items marked as draft and items that
+are no longer in use never count towards the estimated total value; Reports &
+Analytics and your profile say how many there are. The insurance report does the same for its
 totals; see [Reports](../reports/).
 
 ## Save as draft
@@ -876,7 +879,10 @@ The **All Items** page lists every item in your group. Across the top you have:
 - **Fields** — filter by the values of your group's
   [custom fields](../custom-fields/#find-items-by-their-custom-fields). The
   menu appears once your group has a custom field.
-- **Warranty** — filter by warranty state (active, expiring, expired, or none).
+- **Warranty** — filter by the warranty end date: **More than 60 days left**,
+  **Ends within 60 days**, **Expired**, or **No end date**. The ranges do not
+  overlap. With inactive items hidden, the default, the first two list the
+  same items as **Covered today**.
 - **Lent out** — show only items currently lent out.
 - **No location** — show only items not placed in any area. Turning it on
   clears the **Location** filter.
@@ -893,7 +899,8 @@ The **All Items** page lists every item in your group. Across the top you have:
 - **Hide inactive / Showing inactive** — switch between the default list
   and a list that also includes items marked as drafts and items in an end status.
 
-Three buttons at the right of the toolbar switch the layout:
+Three buttons at the right of the toolbar switch the layout (on a phone,
+the sort and layout menu does):
 
 - **Photo cards** (the default) — a card per item with its cover photo on top,
   then the name, area, status, tags, purchase date, and value. The grid fits
@@ -922,6 +929,24 @@ the page URL, so a bookmarked or shared page shows the same items on any device.
 
 **Views**, next to the layout buttons, keeps the current filters under a name;
 see [Saved views](#saved-views).
+
+### On a phone
+
+On a narrow screen the toolbar keeps the search box and one row of buttons:
+
+- **Filters** opens a panel from the bottom of the screen with the filters
+  listed above and **Hide inactive**. Each filter applies as soon as you pick
+  it, and the panel's bottom button shows how many items match. Close the panel with that button,
+  the close button, or Escape. While filters apply, the **Filters** button
+  shows how many.
+- The applied filters appear as chips under the search box, for example
+  **In Use** or **Lent out**. Tap a chip to remove that filter, or **Clear
+  filters** to remove them all, together with the search.
+- **Views**, on All Items, shows its bookmark icon until a saved view is
+  open, then the view's name.
+- The arrows button opens the sort and layout menu: **Sort by**, **Order**
+  (**Ascending** or **Descending**), the three layouts, and in the List layout
+  the **Columns** to show when your group has custom fields.
 
 :::tip[Bookmark a filtered view]
 Your filters and sort are kept in the page URL, so you can bookmark or share a

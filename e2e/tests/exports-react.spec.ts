@@ -133,7 +133,7 @@ test.describe('Exports / Restores (React)', () => {
 
   // #1661 — Description is no longer required server-side (validation.Required
   // dropped on Export.Description), and the service synthesises a
-  // "Backup · {type label} · {date}" default so the list row is never blank.
+  // "Backup · {group} · {type label} · {date}" default so the list row is never blank.
   // This spec drives the empty-description path through the full wizard and
   // asserts the detail page surfaces the synthesised text.
   test('create export with empty description succeeds and surfaces synthesised default', async ({
@@ -169,7 +169,7 @@ test.describe('Exports / Restores (React)', () => {
     // header should render the synthesised default ending in " UTC" — not
     // "No description.", and not a local-time-looking string.
     await expect(page.getByTestId('page-export-detail')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText(/Backup · Full database · .+ UTC$/)).toBeVisible()
+    await expect(page.getByText(/^Backup · .+ · Full group backup · .+ UTC$/)).toBeVisible()
   })
 
   // #534 — Full import cycle on the signed `.inb` archive format.

@@ -1,10 +1,10 @@
 {
   "list": {
     "empty": {
-      "active": "No items currently under active warranty.",
-      "expired": "Nothing has expired recently.",
-      "expiring": "No warranties are expiring in the next 60 days.",
-      "none": "Every tracked item already has a warranty date set."
+      "covered": "No item is under warranty today.",
+      "expired": "No warranty has expired.",
+      "expiring": "No warranties end within the next 60 days.",
+      "none": "Every item has a warranty end date."
     },
     "firstGuide": "Add an item, such as a laptop, and enter its warranty end date to see when coverage expires.",
     "firstTitle": "No items to track yet",
@@ -17,11 +17,18 @@
       "noDate": "No date"
     },
     "subtitle": "Track manufacturer and seller warranties at a glance. Reminder emails fire 60, 30, and 7 days before expiry.",
-    "tab": {
-      "active": "Active",
+    "summary": {
+      "covered": "Covered today",
+      "coveredExpiring_one": "{{count}} ends within 60 days",
+      "coveredExpiring_other": "{{count}} end within 60 days",
       "expired": "Expired",
-      "expiring": "Expiring",
-      "none": "No Warranty"
+      "none": "No end date"
+    },
+    "tab": {
+      "covered": "Covered",
+      "expired": "Expired",
+      "expiring": "Ending soon",
+      "none": "No end date"
     },
     "title": "Warranties"
   }

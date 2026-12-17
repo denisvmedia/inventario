@@ -38,6 +38,13 @@ Name the group and check **Group currency**. Choose the currency you want
 for item values and totals. Changing it later requires a
 [currency migration](../groups-and-sharing/#the-group-currency).
 Keep **Household items** or choose **Collection**, then click **Create group**.
+The new group opens on **All Items**, empty until you add your first item.
+Its totals appear in [Reports & Analytics](../reports/) once it has items.
+
+If someone invited you to their group, you don't need a group of your own.
+Open the invitation link you received by email or message and choose
+**Accept invitation**. The welcome page says the same under **or join with an
+invitation**.
 
 If you started with **Add your first item** before signing in, your first
 group form opens with a suggested name and currency. Check both, choose

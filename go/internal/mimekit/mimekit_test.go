@@ -1,6 +1,7 @@
 package mimekit_test
 
 import (
+	"mime"
 	"strings"
 	"testing"
 
@@ -100,21 +101,28 @@ func TestFormatContentDisposition(t *testing.T) {
 		{"With spaces", "my document.pdf", `attachment; filename="my document.pdf"`},
 		{"With numbers", "report_2023.xlsx", `attachment; filename=report_2023.xlsx`},
 
-		// Exotic filenames
-		{"Unicode characters", "résumé.pdf", `attachment; filename*=utf-8''r%C3%A9sum%C3%A9.pdf`},
-		{"Emojis", "😀document.txt", `attachment; filename*=utf-8''%F0%9F%98%80document.txt`},
-		{"Chinese characters", "文件.doc", `attachment; filename*=utf-8''%E6%96%87%E4%BB%B6.doc`},
-		{"Arabic characters", "ملف.pdf", `attachment; filename*=utf-8''%D9%85%D9%84%D9%81.pdf`},
-		{"Mixed scripts", "file名称.txt", `attachment; filename*=utf-8''file%E5%90%8D%E7%A7%B0.txt`},
+		// Exotic filenames: filename* carries the name, and an ASCII
+		// filename comes first for the clients that do not read filename*.
+		{"Unicode characters", "résumé.pdf", `attachment; filename=resume.pdf; filename*=utf-8''r%C3%A9sum%C3%A9.pdf`},
+		{"Czech", "Chata Úštěk.inb", `attachment; filename="Chata Ustek.inb"; filename*=utf-8''Chata%20%C3%9A%C5%A1t%C4%9Bk.inb`},
+		{"Cyrillic", "Семья ёлка.inb", `attachment; filename="Semya yolka.inb"; filename*=utf-8''%D0%A1%D0%B5%D0%BC%D1%8C%D1%8F%20%D1%91%D0%BB%D0%BA%D0%B0.inb`},
+		{"Cyrillic backup name", "inventario-дача-full-group-backup-2026-12-17-0841.inb", `attachment; filename=inventario-dacha-full-group-backup-2026-12-17-0841.inb; filename*=utf-8''inventario-%D0%B4%D0%B0%D1%87%D0%B0-full-group-backup-2026-12-17-0841.inb`},
+		{"Emojis", "😀document.txt", `attachment; filename=document.txt; filename*=utf-8''%F0%9F%98%80document.txt`},
+		{"Only emoji", "😀😀😀", `attachment; filename=download; filename*=utf-8''%F0%9F%98%80%F0%9F%98%80%F0%9F%98%80`},
+		{"Chinese characters", "文件.doc", `attachment; filename=download.doc; filename*=utf-8''%E6%96%87%E4%BB%B6.doc`},
+		{"Arabic characters", "ملف.pdf", `attachment; filename=download.pdf; filename*=utf-8''%D9%85%D9%84%D9%81.pdf`},
+		{"Mixed scripts", "file名称.txt", `attachment; filename=file.txt; filename*=utf-8''file%E5%90%8D%E7%A7%B0.txt`},
 
 		// Potentially problematic filenames
 		{"With quotes", `"quoted".pdf`, `attachment; filename="\"quoted\".pdf"`},
 		{"Backslashes", `back\\slash.txt`, `attachment; filename="back\\\\slash.txt"`},
 		{"Path traversal attempt", "../../../etc/passwd", `attachment; filename="../../../etc/passwd"`},
-		{"With newlines", "new\nline.txt", `attachment; filename*=utf-8''new%0Aline.txt`},
+		{"With newlines", "new\nline.txt", `attachment; filename=new_line.txt; filename*=utf-8''new%0Aline.txt`},
 		{"With tabs", "tab\tchar.txt", `attachment; filename="tab	char.txt"`},
 		{"Very long", "a" + strings.Repeat("b", 100) + ".txt", `attachment; filename=a` + strings.Repeat("b", 100) + `.txt`},
-		{"With control chars", "control\u0001char.txt", `attachment; filename*=utf-8''control%01char.txt`},
+		{"With control chars", "control\u0001char.txt", `attachment; filename=control_char.txt; filename*=utf-8''control%01char.txt`},
+		{"Quotes around Cyrillic", `"Дом".pdf`, `attachment; filename=Dom.pdf; filename*=utf-8''%22%D0%94%D0%BE%D0%BC%22.pdf`},
+		{"Percent sign", "100% дом.txt", `attachment; filename="100_ dom.txt"; filename*=utf-8''100%25%20%D0%B4%D0%BE%D0%BC.txt`},
 		{"HTML injection attempt", "<script>alert('xss')</script>.txt", `attachment; filename="<script>alert('xss')</script>.txt"`},
 		{"Empty filename", "", `attachment; filename=""`},
 		{"Only extension", ".config", `attachment; filename=.config`},
@@ -137,7 +145,7 @@ func TestFormatInlineContentDisposition(t *testing.T) {
 	}{
 		{"Simple", "photo.jpg", `inline; filename=photo.jpg`},
 		{"With spaces", "my document.pdf", `inline; filename="my document.pdf"`},
-		{"Unicode characters", "résumé.pdf", `inline; filename*=utf-8''r%C3%A9sum%C3%A9.pdf`},
+		{"Unicode characters", "résumé.pdf", `inline; filename=resume.pdf; filename*=utf-8''r%C3%A9sum%C3%A9.pdf`},
 		{"Empty filename", "", `inline; filename=""`},
 	}
 
@@ -147,5 +155,41 @@ func TestFormatInlineContentDisposition(t *testing.T) {
 
 			c.Assert(mimekit.FormatInlineContentDisposition(tc.filename), qt.Equals, tc.expected)
 		})
+	}
+}
+
+// TestFormatContentDisposition_HeaderSafety checks that whatever the name, the
+// header has no control character a client could read as the end of the
+// header, and that its plain filename is printable ASCII without quotes,
+// semicolons, backslashes or percent signs of its own.
+func TestFormatContentDisposition_HeaderSafety(t *testing.T) {
+	names := []string{
+		"a\r\nSet-Cookie: x=1 ж.txt",
+		"\"; filename*=utf-8''evil.exe ж",
+		`back\slash é.txt`,
+		"\x00nul é.txt",
+		"%22%0D%0A é.txt",
+		"😀",
+	}
+	c := qt.New(t)
+	for _, name := range names {
+		for _, header := range []string{mimekit.FormatContentDisposition(name), mimekit.FormatInlineContentDisposition(name)} {
+			c.Assert(strings.ContainsFunc(header, func(r rune) bool { return r < 0x20 || r >= 0x7F }), qt.IsFalse,
+				qt.Commentf("header: %q", header))
+			_, params, err := mime.ParseMediaType(header)
+			c.Assert(err, qt.IsNil, qt.Commentf("header: %q", header))
+			// ParseMediaType prefers filename* and decodes it to the name.
+			c.Assert(params["filename"], qt.Equals, name, qt.Commentf("header: %q", header))
+
+			// The fallback holds no semicolon, so a client that splits the
+			// header on semicolons still finds filename* where it is.
+			fallback, extended, found := strings.Cut(header, "; filename*=")
+			c.Assert(found, qt.IsTrue, qt.Commentf("header: %q", header))
+			c.Assert(extended, qt.Not(qt.Contains), ";")
+			_, plain, err := mime.ParseMediaType(fallback)
+			c.Assert(err, qt.IsNil, qt.Commentf("fallback: %q", fallback))
+			c.Assert(plain["filename"], qt.Not(qt.Equals), "")
+			c.Assert(strings.ContainsAny(plain["filename"], "\";\\%"), qt.IsFalse, qt.Commentf("fallback: %q", fallback))
+		}
 	}
 }
