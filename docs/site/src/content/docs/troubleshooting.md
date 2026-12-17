@@ -41,15 +41,24 @@ In order of how often each is the cause:
 A password-reset or invitation mail that does not arrive has the same three
 causes in the same order.
 
-### The verification link says it is invalid
+To get a new verification link, sign in with your email and password. The
+sign-in page says that the account is not active and offers **Send a new
+verification link**; the page it opens has your address filled in, and
+**Send link** sends the new link. The page answers the same way for every
+address, so it does not say whether an account waits for its confirmation.
+Signing up and asking for a new link share a limit of three requests an hour
+from one address (over IPv6, from one network); after that, the page asks you
+to try again in an hour.
 
-Verification links are single use. If you clicked one, got signed in, and then
-opened the same link again — from a mail client that prefetches links, or from
-a second tab — the second click reports an invalid token even though the first
-one worked. Try signing in normally before requesting a new link.
+### The verification link says it is invalid or expired
 
-If you have never signed in successfully, request a fresh verification email
-from the sign-in page.
+A verification link is valid for 24 hours, and a new link replaces the ones
+sent before it. A link that confirmed your address already says so when you
+open it again; try signing in.
+
+Otherwise choose **Request new link** on the page the link opened, enter the
+address you signed up with and choose **Send link**. Open the link from the
+newest email.
 
 ### The link confirmed my address, but I cannot sign in
 
@@ -57,6 +66,18 @@ Confirming the address activates an account only when that was the last step.
 If an administrator deactivated your account, or the server approves new
 accounts by hand, the page confirms the address and says that an administrator
 has to activate the account. Ask the server's administrator.
+
+### A new account never confirmed its email address
+
+Operators: on a server that accepts sign-ups without approval, a new account
+stays inactive until its owner opens the link in the verification email. In
+the back office, the tenant's **Users** tab and the user's page show such an
+account as **Waiting for email confirmation**, not **Blocked**, and the
+**Inactive only** filter lists both. On the user's page,
+**Activate without confirmation** lets the person sign in without the link,
+and **Block user** keeps the account inactive even if they open the link
+later. `inventario users get` and `inventario users list` show the same state
+as **Awaits Email Confirmation**.
 
 ### Sign-in works, then immediately signs me out
 

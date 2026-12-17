@@ -25,6 +25,8 @@ says what your account is waiting for, in the language you signed up in:
 
 - **Check your email**: open the link in the verification email. The
   page confirms your address, and **Sign in** opens the sign-in form.
+  The link is valid for 24 hours; if it expired, the page it opens
+  offers **Request new link**.
 - **Waiting for approval**: this server approves new accounts by hand.
   You can sign in once an administrator activates your account.
 
