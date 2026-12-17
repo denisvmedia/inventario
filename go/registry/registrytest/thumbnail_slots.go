@@ -29,8 +29,10 @@ type ThumbnailSlotEnv struct {
 // and the outcomes of thumbnail runs (#3143): every slot has an id of its
 // own, so users and jobs hold slots side by side up to the per-user cap; a
 // slot stays until something removes it; a release removes the slot it names
-// and no other; and a run's outcome is written only while the job is under
-// that run's claim. newEnv is called once per subtest.
+// and no other; a run's outcome is written only while the job is under that
+// run's claim; and a failed attempt on a job no run claimed is written only
+// while the job is still as the caller read it. newEnv is called once per
+// subtest.
 func RunThumbnailSlotContract(t *testing.T, newEnv func(t *testing.T) ThumbnailSlotEnv) {
 	tests := []struct {
 		name string
@@ -42,6 +44,7 @@ func RunThumbnailSlotContract(t *testing.T, newEnv func(t *testing.T) ThumbnailS
 		{"a release removes the slot it names", thumbnailSlotContractRelease},
 		{"a late run cannot release the next run's slot", thumbnailSlotContractLateRelease},
 		{"a run's outcome is written only under its claim", thumbnailSlotContractFinishClaimed},
+		{"a failed attempt is written only on the pending job the caller read", thumbnailSlotContractFailPending},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -207,6 +210,80 @@ func thumbnailSlotContractFinishClaimed(t *testing.T, env ThumbnailSlotEnv) {
 	// The write moved the job out of processing, so the same claim writes no
 	// second outcome.
 	recorded, err = env.Jobs.FinishClaimed(env.Ctx, job.ID, secondClaim, outcome)
+	c.Assert(err, qt.IsNil)
+	c.Assert(recorded, qt.IsFalse)
+}
+
+// A failed attempt on a job no run claimed, such as the hard limit of active
+// generations writes, lands only while the job is still pending with the
+// attempts the caller read. A job a run claimed in between, or one whose
+// attempts changed, is left as it is.
+func thumbnailSlotContractFailPending(t *testing.T, env ThumbnailSlotEnv) {
+	c := qt.New(t)
+	claimedJob := env.NewJob(c, env.Users[0])
+	retriedJob := env.NewJob(c, env.Users[0])
+	pending := env.NewJob(c, env.Users[0])
+	claim := time.Date(2026, 11, 1, 10, 0, 0, 123456789, time.UTC)
+
+	claimed, err := env.Jobs.ClaimPending(env.Ctx, claimedJob.ID, claim)
+	c.Assert(err, qt.IsNil)
+	c.Assert(claimed, qt.IsTrue)
+	claimed, err = env.Jobs.ClaimPending(env.Ctx, retriedJob.ID, claim)
+	c.Assert(err, qt.IsNil)
+	c.Assert(claimed, qt.IsTrue)
+	out, err := env.Jobs.ResetStaleProcessingJobs(env.Ctx, 10*time.Minute, "the run stopped")
+	c.Assert(err, qt.IsNil)
+	c.Assert(out, qt.Equals, registry.StalledJobs{Requeued: 2})
+	claimed, err = env.Jobs.ClaimPending(env.Ctx, claimedJob.ID, claim.Add(time.Hour))
+	c.Assert(err, qt.IsNil)
+	c.Assert(claimed, qt.IsTrue)
+
+	outcome := registry.ThumbnailRunOutcome{
+		Status:       models.ThumbnailStatusPending,
+		AttemptCount: 1,
+		ErrorMessage: "too many active generations",
+		CompletedAt:  claim.Add(2 * time.Hour),
+	}
+	for _, tc := range []struct {
+		name string
+		id   string
+	}{
+		{"a job a run claimed since", claimedJob.ID},
+		{"a pending job whose attempts changed", retriedJob.ID},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			before, err := env.Jobs.Get(env.Ctx, tc.id)
+			c.Assert(err, qt.IsNil)
+
+			recorded, err := env.Jobs.FailPending(env.Ctx, tc.id, 0, outcome)
+			c.Assert(err, qt.IsNil)
+			c.Assert(recorded, qt.IsFalse)
+
+			after, err := env.Jobs.Get(env.Ctx, tc.id)
+			c.Assert(err, qt.IsNil)
+			c.Assert(after, qt.DeepEquals, before)
+		})
+	}
+	recorded, err := env.Jobs.FailPending(env.Ctx, "no-such-job", 0, outcome)
+	c.Assert(err, qt.IsNil)
+	c.Assert(recorded, qt.IsFalse)
+
+	recorded, err = env.Jobs.FailPending(env.Ctx, pending.ID, 0, outcome)
+	c.Assert(err, qt.IsNil)
+	c.Assert(recorded, qt.IsTrue)
+	got, err := env.Jobs.Get(env.Ctx, pending.ID)
+	c.Assert(err, qt.IsNil)
+	completedAt := models.DBTime(outcome.CompletedAt)
+	c.Assert(got.Status, qt.Equals, models.ThumbnailStatusPending)
+	c.Assert(got.AttemptCount, qt.Equals, 1)
+	c.Assert(got.ErrorMessage, qt.Equals, "too many active generations")
+	c.Assert(got.ProcessingCompletedAt, qt.IsNotNil)
+	c.Assert(got.ProcessingCompletedAt.Equal(completedAt), qt.IsTrue, qt.Commentf("processing_completed_at %s, want %s", *got.ProcessingCompletedAt, completedAt))
+	c.Assert(got.UpdatedAt.Equal(completedAt), qt.IsTrue, qt.Commentf("updated_at %s, want %s", got.UpdatedAt, completedAt))
+
+	// The write counted the attempt, so the same read writes no second one.
+	recorded, err = env.Jobs.FailPending(env.Ctx, pending.ID, 0, outcome)
 	c.Assert(err, qt.IsNil)
 	c.Assert(recorded, qt.IsFalse)
 }

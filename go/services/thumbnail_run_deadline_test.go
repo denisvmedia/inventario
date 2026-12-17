@@ -37,6 +37,13 @@ func (r ctxBoundJobs) FinishClaimed(ctx context.Context, id string, claimedAt ti
 	return r.ThumbnailGenerationJobRegistry.FinishClaimed(ctx, id, claimedAt, outcome)
 }
 
+func (r ctxBoundJobs) FailPending(ctx context.Context, id string, readAttemptCount int, outcome registry.ThumbnailRunOutcome) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	return r.ThumbnailGenerationJobRegistry.FailPending(ctx, id, readAttemptCount, outcome)
+}
+
 type ctxBoundJobFactory struct {
 	registry.ThumbnailGenerationJobRegistryFactory
 }

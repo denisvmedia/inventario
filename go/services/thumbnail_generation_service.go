@@ -311,6 +311,11 @@ func (s *ThumbnailGenerationService) recordOutcome(ctx context.Context, jobRegis
 	writeCtx, cancel := finishContext(ctx)
 	defer cancel()
 
+	return jobRegistry.FinishClaimed(writeCtx, job.ID, claimedAt, runOutcome(job))
+}
+
+// runOutcome is the outcome the caller's copy of the job carries.
+func runOutcome(job *models.ThumbnailGenerationJob) registry.ThumbnailRunOutcome {
 	outcome := registry.ThumbnailRunOutcome{
 		Status:       job.Status,
 		AttemptCount: job.AttemptCount,
@@ -320,7 +325,7 @@ func (s *ThumbnailGenerationService) recordOutcome(ctx context.Context, jobRegis
 	if job.ProcessingCompletedAt != nil {
 		outcome.CompletedAt = *job.ProcessingCompletedAt
 	}
-	return jobRegistry.FinishClaimed(writeCtx, job.ID, claimedAt, outcome)
+	return outcome
 }
 
 // logLostClaim logs a run whose outcome was not recorded because the job is
@@ -407,16 +412,24 @@ func countFailedAttempt(job *models.ThumbnailGenerationJob, errorMessage string)
 
 // markJobFailed counts a failed attempt of a job no run has claimed and
 // writes it with the status that follows in one write. job is the copy of the
-// row the caller read.
+// row the caller read as pending. The write lands only while the job is still
+// pending with the attempts of that copy (FailPending): a run that claimed the
+// job in between keeps its claim and records its own outcome.
 func (s *ThumbnailGenerationService) markJobFailed(ctx context.Context, jobRegistry registry.ThumbnailGenerationJobRegistry, job *models.ThumbnailGenerationJob, errorMessage string) {
 	writeCtx, cancel := finishContext(ctx)
 	defer cancel()
 
+	readAttemptCount := job.AttemptCount
 	countFailedAttempt(job, errorMessage)
-	_, err := jobRegistry.Update(writeCtx, *job)
-	if err != nil {
+	recorded, err := jobRegistry.FailPending(writeCtx, job.ID, readAttemptCount, runOutcome(job))
+	switch {
+	case err != nil:
 		slog.ErrorContext(ctx, "Failed to update job after failure", "job_id", job.ID, "error", err)
-	} else {
+	case !recorded:
+		slog.WarnContext(ctx, "Thumbnail job changed since it was read; its failed attempt is not recorded",
+			"job_id", job.ID, "file_id", job.FileID, "user_id", job.UserID, "error", errorMessage)
+		return
+	default:
 		countDeadLetter(job)
 	}
 	logJobFailure(ctx, job)

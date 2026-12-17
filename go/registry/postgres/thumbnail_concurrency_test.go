@@ -2,13 +2,13 @@ package postgres_test
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/go-extras/errx"
 
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
@@ -143,7 +143,7 @@ func TestThumbnailGenerationService_Postgres_LateRunLeavesTheNextRunAlone(t *tes
 		result qt.Checker
 	}{
 		{"the late run completes", nil, qt.IsNil},
-		{"the late run fails", errors.New("the file read failed"), qt.IsNotNil},
+		{"the late run fails", errx.NewSentinel("the file read failed"), qt.IsNotNil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := qt.New(t)

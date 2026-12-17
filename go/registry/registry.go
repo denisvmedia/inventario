@@ -2345,6 +2345,16 @@ type ThumbnailGenerationJobRegistry interface {
 	// with models.DBTime.
 	FinishClaimed(ctx context.Context, id string, claimedAt time.Time, outcome ThumbnailRunOutcome) (bool, error)
 
+	// FailPending records a failed attempt on a job no run has claimed, and
+	// reports whether it did. The caller read the job as pending with
+	// readAttemptCount attempts; the condition lives in the write, which
+	// changes the job only while it is still pending with that attempt count.
+	// A job a run claimed since, or one whose attempts changed, gets false and
+	// is left alone. The one write sets status, attempt_count and
+	// error_message from outcome, and processing_completed_at and updated_at
+	// to outcome.CompletedAt, converted with models.DBTime.
+	FailPending(ctx context.Context, id string, readAttemptCount int, outcome ThumbnailRunOutcome) (bool, error)
+
 	// CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 	CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error
 
