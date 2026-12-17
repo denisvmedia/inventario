@@ -58,8 +58,9 @@ type Config struct {
 	// INVENTARIO_BACKOFFICE_BOOTSTRAP_MFA_ENFORCED in shell and forward it as
 	// the --mfa-enforced CLI flag (job-init-data.yaml / job-setup.yaml), and the
 	// flag path (Flags().Changed) already gives flag > config/env > default. The
-	// yaml tag lets the config.yaml section `backoffice.bootstrap` set it with
-	// the `mfa_enforced` key; only the env binding is absent.
+	// yaml tag lets config.yaml set it as `mfa_enforced` under the top-level
+	// `backoffice.bootstrap:` key (one key with a dot in it, not nested
+	// mappings); only the env binding is absent.
 	MFAEnforced *bool `yaml:"mfa_enforced"`
 }
 
