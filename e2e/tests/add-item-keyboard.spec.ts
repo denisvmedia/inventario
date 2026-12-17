@@ -316,7 +316,9 @@ test.describe('Add a simple item on a phone (#3297)', () => {
     expect(scrolled).toBeGreaterThan(300);
 
     // The phone's sidebar closes as the dialog opens, so its Add item is
-    // gone when the dialog closes and the page takes the focus instead.
+    // gone when the dialog closes. The focus goes back to the menu button
+    // that opened the sidebar, or to the page when a tap left the button
+    // without the focus (WebKit), and the list stays where it was.
     await page.locator('[data-sidebar="trigger"]').tap();
     await page.getByTestId('sidebar-add-item').tap();
     await expect(dialog(page)).toBeVisible();

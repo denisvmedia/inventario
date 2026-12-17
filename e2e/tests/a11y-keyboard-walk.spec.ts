@@ -29,6 +29,7 @@ import {
   createCommodityViaAPI,
   ensureLocationAndArea,
   extractApiAuth,
+  resolveActiveGroup,
   type ApiAuth,
 } from './includes/commodities-api.js';
 import { createGroup, deleteGroup, type Group } from './includes/temporary-group.js';
@@ -104,13 +105,16 @@ async function expectFieldError(field: Locator, message: string | RegExp) {
 async function expectToastsDoNotTrap(page: Page, toast: string) {
   const item = toasts(page).locator('[data-sonner-toast]').filter({ hasText: toast });
   await expect(item).toBeVisible();
+  // Where the focus was before the Tab that reached the toast; the start,
+  // when that was the first Tab.
+  const start = await describeFocus(page);
   const path: string[] = [];
   for (let i = 0; i < 80 && !(await item.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press(tabKey(page));
     path.push(await describeFocus(page));
   }
   await expect(item, `Tab did not reach the toast:\n${path.join('\n')}`).toBeFocused();
-  const before = path.at(-2);
+  const before = path.at(-2) ?? start;
   await page.keyboard.press(tabKey(page));
   const after = await describeFocus(page);
   expect(after, 'Tab on the toast goes on instead of back').not.toBe(before);
@@ -565,5 +569,46 @@ test.describe('keyboard-only walk', () => {
     await expect(edit).toBeFocused();
     await expect(toasts(page)).toContainText('Item saved.');
     await expectToastsDoNotTrap(page, 'Item saved.');
+  });
+});
+
+test.describe('keyboard-only walk on a phone', () => {
+  // Below 768 px the sidebar is a sheet that the top bar's menu button opens.
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.mouse.move(0, 0);
+  });
+
+  test('the menu gives the focus back, or to the page it opens', async ({ page, request }) => {
+    const g = await resolveActiveGroup(request, await extractApiAuth(page));
+    await page.goto(`/g/${encodeURIComponent(g.slug)}/commodities`);
+    await expect(page.getByTestId('commodities-search')).toBeVisible();
+    const menuButton = page.locator('[data-slot="sidebar-trigger"]').first();
+    const menu = page.locator('[data-slot="sidebar"][data-mobile="true"]');
+
+    // Closed with Escape, the menu gives the focus back to its button.
+    await tabTo(page, menuButton);
+    await press(menuButton, 'Enter');
+    await expect(menu).toBeVisible();
+    await expect
+      .poll(() => menu.evaluate((d) => d.contains(document.activeElement)), {
+        message: 'the focus moves into the menu',
+      })
+      .toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(menuButton, `focus is on ${await describeFocus(page)}`).toBeFocused();
+
+    // A link to another page closes the menu, and that page's heading takes
+    // the focus, as after a command palette result.
+    await press(menuButton, 'Enter');
+    await expect(menu).toBeVisible();
+    const locations = menu.locator('a[data-nav-id="locations"]');
+    await tabTo(page, locations);
+    await press(locations, 'Enter');
+    await expect(page).toHaveURL(/\/locations$/);
+    await expect(menu).toBeHidden();
+    await expectHeadingFocused(page, /\S/);
   });
 });
