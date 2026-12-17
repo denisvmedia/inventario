@@ -293,3 +293,63 @@ func TestCache_MatchesTheServiceAndReadsOnce(t *testing.T) {
 	c.Assert(cache.IsEnabledForGroup(ctx, nil, "t1", "g1",
 		notifications.CategoryWarrantyExpiry, notifications.ChannelEmail), qt.IsTrue)
 }
+
+// toggleReaders maps each category to the SettingsObject field that holds it.
+var toggleReaders = map[notifications.Category]func(models.SettingsObject) *bool{
+	notifications.CategoryWarrantyExpiry:      func(s models.SettingsObject) *bool { return s.NotificationsWarrantyExpiry },
+	notifications.CategoryMaintenanceReminder: func(s models.SettingsObject) *bool { return s.NotificationsMaintenanceReminder },
+	notifications.CategoryWeeklyDigest:        func(s models.SettingsObject) *bool { return s.NotificationsWeeklyDigest },
+	notifications.CategoryPriceDrop:           func(s models.SettingsObject) *bool { return s.NotificationsPriceDrop },
+	notifications.CategoryLoanReminder:        func(s models.SettingsObject) *bool { return s.NotificationsLoanReminder },
+	notifications.CategoryItemReminder:        func(s models.SettingsObject) *bool { return s.NotificationsItemReminder },
+}
+
+// The settings API shows what WithDefaults returns, and the senders decide
+// with IsEnabled. For a user with no stored toggles both must agree, or
+// Preferences shows one state and the mail follows the other (#3359).
+func TestWithDefaults_MatchesWhatTheSendersApply(t *testing.T) {
+	svc := notifications.NewService(memory.NewSettingsRegistryFactory())
+	user := notifUser("u1", "t1")
+	effective := notifications.WithDefaults(models.SettingsObject{})
+
+	for category, read := range toggleReaders {
+		t.Run(string(category), func(t *testing.T) {
+			c := qt.New(t)
+			got := read(effective)
+			c.Assert(got, qt.IsNotNil)
+			c.Assert(*got, qt.Equals, svc.IsEnabled(context.Background(), user, category, notifications.ChannelEmail))
+		})
+	}
+}
+
+func TestWithDefaults_UnsetToggles(t *testing.T) {
+	c := qt.New(t)
+
+	got := notifications.WithDefaults(models.SettingsObject{})
+
+	c.Assert(*got.NotificationsWeeklyDigest, qt.IsFalse)
+	c.Assert(*got.NotificationsWarrantyExpiry, qt.IsTrue)
+	c.Assert(*got.NotificationsChannelEmail, qt.IsTrue)
+	c.Assert(*got.NotificationsChannelPush, qt.IsFalse)
+	c.Assert(got.NotificationsWarrantyLeadTimes, qt.IsNil)
+}
+
+func TestWithDefaults_KeepsStoredValues(t *testing.T) {
+	c := qt.New(t)
+	theme := "dark"
+	stored := models.SettingsObject{
+		Theme:                       &theme,
+		NotificationsWeeklyDigest:   new(true),
+		NotificationsWarrantyExpiry: new(false),
+		NotificationsChannelPush:    new(true),
+	}
+
+	got := notifications.WithDefaults(stored)
+
+	c.Assert(*got.NotificationsWeeklyDigest, qt.IsTrue)
+	c.Assert(*got.NotificationsWarrantyExpiry, qt.IsFalse)
+	c.Assert(*got.NotificationsChannelPush, qt.IsTrue)
+	c.Assert(got.Theme, qt.Equals, &theme)
+	// The caller's object is left as it was.
+	c.Assert(stored.NotificationsPriceDrop, qt.IsNil)
+}

@@ -12668,7 +12668,8 @@ export type paths = {
         };
         /**
          * Get current settings
-         * @description get current settings
+         * @description Get the current user's settings. A notification toggle the user has not set
+         *     carries the value the server applies, so a client needs no defaults of its own.
          */
         get: {
             parameters: {

@@ -11076,7 +11076,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/settings": {
             "get": {
-                "description": "get current settings",
+                "description": "Get the current user's settings. A notification toggle the user has not set\ncarries the value the server applies, so a client needs no defaults of its own.",
                 "consumes": [
                     "application/json"
                 ],
