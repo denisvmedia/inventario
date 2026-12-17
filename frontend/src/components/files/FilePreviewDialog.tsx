@@ -127,7 +127,7 @@ export function FilePreviewDialog({ file, onClose, onDelete, tagLabel }: FilePre
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
+                  className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 dark:hover:text-destructive"
                   onClick={handleDelete}
                   data-testid="file-preview-dialog-pdf-delete"
                 >
@@ -208,7 +208,7 @@ export function FilePreviewDialog({ file, onClose, onDelete, tagLabel }: FilePre
             <Button
               variant="ghost"
               size="sm"
-              className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
+              className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 dark:hover:text-destructive"
               onClick={handleDelete}
               data-testid="file-preview-dialog-other-delete"
             >

@@ -178,10 +178,40 @@ Two exceptions:
 A custom row that highlights on the accent (a trigger, an option list, a
 thumbnail rail) sets `text-accent-foreground` in the same state as
 `bg-accent`, and its muted content follows in that state too, for example
-with `group-hover:text-current`. `frontend/src/__tests__/token-contrast.test.ts`
-scans every item for content with a color of its own that does not follow,
-and the primitives for a state that sets the accent without letting icons
-follow; see [accessibility.md](accessibility.md#color-and-contrast).
+with `group-hover:text-current`.
+
+A selected row on the full accent does the same. It marks itself with a
+data attribute, and its content follows with the matching `in-` variant
+(the file list's `FileListRow.tsx`):
+
+```tsx
+<div
+  data-selected={selected}
+  className={cn(
+    "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground",
+    !selected && "hover:bg-muted/40"
+  )}
+>
+  <span className="text-xs text-muted-foreground in-data-[selected=true]:text-current">
+    {sizeStr}
+  </span>
+</div>
+```
+
+Content on a translucent tint (`bg-chart-3/10`) follows the row too; content
+on an opaque tile (`bg-muted`) keeps its own color, since accent-foreground
+on that tile fails. A selected tile that does not need the full accent can
+take a lighter tint and keep its content's colors, as long as muted text
+passes on it: the Attach existing picker marks a selected file with a ring
+and `bg-accent/40`, `dark:bg-accent/15` in dark mode, where muted text on
+the 40% tint is 2.82:1.
+
+`frontend/src/__tests__/token-contrast.test.ts` scans every item and every
+`data-[...]:bg-accent` row for content with a color of its own that does
+not follow, every element that sets `bg-accent` in some state for the
+`text-accent-foreground` of that state, and the primitives for a state that
+sets the accent without letting icons follow; see
+[accessibility.md](accessibility.md#color-and-contrast).
 
 ## Delete triggers
 
@@ -211,13 +241,14 @@ A red outline trigger takes this className:
 </Button>
 ```
 
-A red ghost trigger adds `dark:hover:bg-destructive/10`:
+A red ghost trigger adds `dark:hover:bg-destructive/10` and
+`dark:hover:text-destructive`:
 
 ```tsx
 <Button
   variant="ghost"
   size="icon"
-  className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
+  className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 dark:hover:text-destructive"
   onClick={onDelete}
   aria-label={t("tags:list.delete", { label })}
 >
@@ -227,13 +258,16 @@ A red ghost trigger adds `dark:hover:bg-destructive/10`:
 
 `hover:text-destructive` is needed: both variants set
 `hover:text-accent-foreground`, which turns the text dark on the red hover.
-The ghost variant also sets `dark:hover:bg-accent/50`, and that class
-outranks `hover:bg-destructive/10` in dark mode, so without
-`dark:hover:bg-destructive/10` the red icon sits on the amber tint at about
-2.3:1 (#3148). The outline variant's `dark:hover:bg-input/50` keeps the red
+In dark mode the ghost variant hovers on `dark:hover:bg-accent/50` with
+`dark:hover:text-foreground` (the dark accent-foreground on that tint is
+2.82:1, #3347). Both classes outrank the `hover:` ones in dark mode, so
+without `dark:hover:bg-destructive/10` the red icon sits on the amber tint
+at about 2.3:1 (#3148), and without `dark:hover:text-destructive` it loses
+its red on hover. The outline variant's `dark:hover:bg-input/50` keeps the red
 above 4.5:1 and needs no override. `frontend/src/__tests__/token-contrast.test.ts`
-fails on a red ghost button without the dark tint. The className is written
-at the call site, as the mock does, and is not a `Button` variant.
+fails on a red ghost button without the dark tint or the dark text. The
+className is written at the call site, as the mock does, and is not a
+`Button` variant.
 
 ## Adding a new component — step by step
 

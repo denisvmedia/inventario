@@ -43,7 +43,9 @@ export function FileListRow({
   const linkedLabel = linkSummary(ordinaryLinks(file))
   const title = file.title?.trim() || file.path?.trim() || file.id
   const tile = FILE_CATEGORY_TILES.find((c) => c.key === file.category)
-  const categoryIconClass = cn("size-3 shrink-0", tile?.activeColor ?? "text-muted-foreground")
+  const chipBg = tile?.activeBg ?? "bg-muted"
+  const chipText = cn(tile?.activeColor ?? "text-muted-foreground", follows(chipBg))
+  const categoryIconClass = cn("size-3 shrink-0", chipText)
   const categoryLabel = labelOf((tile?.key ?? "other") as Parameters<typeof labelOf>[0])
   const tags = file.tags ?? []
   // The curated tag pills carry colour metadata; for any tag the user
@@ -82,8 +84,10 @@ export function FileListRow({
           showCheckbox
             ? "grid-cols-[auto_auto_1fr_auto_auto_auto]"
             : "grid-cols-[auto_1fr_auto_auto_auto]",
-          selected ? "bg-accent" : "hover:bg-muted/40"
+          "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground",
+          !selected && "hover:bg-muted/40"
         )}
+        data-selected={selected}
         data-testid={`file-row-${file.id}`}
         data-category={file.category}
         data-mime-group={visual.group}
@@ -104,7 +108,14 @@ export function FileListRow({
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           )}
         >
-          <LeadingIcon className={cn("size-4 shrink-0", visual.colorClass)} aria-hidden="true" />
+          <LeadingIcon
+            className={cn(
+              "size-4 shrink-0",
+              visual.colorClass,
+              "in-data-[selected=true]:text-current"
+            )}
+            aria-hidden="true"
+          />
           <div className="min-w-0">
             <p className="truncate text-sm font-medium" title={title}>
               {title}
@@ -112,12 +123,18 @@ export function FileListRow({
             {(linkedLabel || matchedTags.length > 0) && (
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 {linkedLabel ? (
-                  <span className="truncate text-xs text-muted-foreground">{linkedLabel}</span>
+                  <span className="truncate text-xs text-muted-foreground in-data-[selected=true]:text-current">
+                    {linkedLabel}
+                  </span>
                 ) : null}
                 {matchedTags.slice(0, 4).map((tag) => (
                   <span
                     key={tag.id}
-                    className={cn("text-[10px] font-medium", tag.colorClass)}
+                    className={cn(
+                      "text-[10px] font-medium",
+                      tag.colorClass,
+                      "in-data-[selected=true]:text-current"
+                    )}
                     data-testid={`file-row-tag-${file.id}-${tag.id.toLowerCase()}`}
                   >
                     #{tag.label}
@@ -129,23 +146,16 @@ export function FileListRow({
           <div
             className={cn(
               "flex w-24 items-center justify-center gap-1 rounded-full px-2 py-0.5",
-              tile?.activeBg ?? "bg-muted"
+              chipBg
             )}
           >
             {renderCategoryIcon(file.category, categoryIconClass)}
-            <span
-              className={cn(
-                "text-[10px] font-medium",
-                tile?.activeColor ?? "text-muted-foreground"
-              )}
-            >
-              {categoryLabel}
-            </span>
+            <span className={cn("text-[10px] font-medium", chipText)}>{categoryLabel}</span>
           </div>
-          <span className="w-28 text-right text-xs text-muted-foreground tabular-nums">
+          <span className="w-28 text-right text-xs text-muted-foreground tabular-nums in-data-[selected=true]:text-current">
             {dateStr}
           </span>
-          <span className="w-16 text-right text-xs text-muted-foreground tabular-nums">
+          <span className="w-16 text-right text-xs text-muted-foreground tabular-nums in-data-[selected=true]:text-current">
             {sizeStr}
           </span>
         </button>
@@ -156,8 +166,10 @@ export function FileListRow({
       <div
         className={cn(
           "flex items-start gap-3 px-4 py-3 transition-colors sm:hidden",
-          selected ? "bg-accent" : "active:bg-muted/40"
+          "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground",
+          !selected && "active:bg-muted/40"
         )}
+        data-selected={selected}
       >
         {showCheckbox ? (
           <Checkbox
@@ -181,42 +193,39 @@ export function FileListRow({
               visual.bgClass
             )}
           >
-            <LeadingIcon className={cn("size-4", visual.colorClass)} aria-hidden="true" />
+            <LeadingIcon
+              className={cn("size-4", visual.colorClass, follows(visual.bgClass))}
+              aria-hidden="true"
+            />
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium leading-tight" title={title}>
               {title}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span
-                className={cn(
-                  "flex items-center gap-1 rounded-full px-2 py-0.5",
-                  tile?.activeBg ?? "bg-muted"
-                )}
-              >
-                {renderCategoryIcon(
-                  file.category,
-                  cn("size-2.5 shrink-0", tile?.activeColor ?? "text-muted-foreground")
-                )}
-                <span
-                  className={cn(
-                    "text-[10px] font-medium",
-                    tile?.activeColor ?? "text-muted-foreground"
-                  )}
-                >
-                  {categoryLabel}
-                </span>
+              <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5", chipBg)}>
+                {renderCategoryIcon(file.category, cn("size-2.5 shrink-0", chipText))}
+                <span className={cn("text-[10px] font-medium", chipText)}>{categoryLabel}</span>
               </span>
               {matchedTags.slice(0, 3).map((tag) => (
-                <span key={tag.id} className={cn("text-[10px] font-medium", tag.colorClass)}>
+                <span
+                  key={tag.id}
+                  className={cn(
+                    "text-[10px] font-medium",
+                    tag.colorClass,
+                    "in-data-[selected=true]:text-current"
+                  )}
+                >
                   #{tag.label}
                 </span>
               ))}
             </div>
           </div>
           <div className="mt-0.5 flex shrink-0 flex-col items-end gap-0.5">
-            <span className="text-xs text-muted-foreground tabular-nums">{sizeStr}</span>
-            <span className="text-[10px] whitespace-nowrap text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums in-data-[selected=true]:text-current">
+              {sizeStr}
+            </span>
+            <span className="text-[10px] whitespace-nowrap text-muted-foreground tabular-nums in-data-[selected=true]:text-current">
               {dateStr}
             </span>
           </div>
@@ -224,6 +233,16 @@ export function FileListRow({
       </div>
     </li>
   )
+}
+
+// A selected row sits on the accent, and its content takes the row's
+// accent-foreground: muted text on the dark mode accent is 1.28:1 and the
+// category and tag colors fall to 1.0:1 to 1.4:1 (#3347). A tint such as
+// bg-chart-3/10 lets the accent through, so content on it follows the row
+// too; an opaque bg-muted tile hides the accent and its content keeps its
+// own color.
+function follows(bg: string): string {
+  return bg.includes("/") ? "in-data-[selected=true]:text-current" : ""
 }
 
 function renderCategoryIcon(

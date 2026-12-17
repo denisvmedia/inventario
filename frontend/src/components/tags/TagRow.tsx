@@ -80,7 +80,7 @@ export function TagRow({ tag, kind, count, onEdit, onDelete, href, className }: 
               type="button"
               size="icon"
               variant="ghost"
-              className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
+              className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 dark:hover:text-destructive"
               onClick={onDelete}
               aria-label={t("tags:list.delete", { label })}
               data-testid={`tag-row-${tag.slug}-delete`}

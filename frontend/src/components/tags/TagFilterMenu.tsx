@@ -244,6 +244,9 @@ function countOf(counts: Record<string, number>, slug: string): number {
   return Object.hasOwn(counts, slug) ? counts[slug] : 0
 }
 
+// White on the dark mode red is 2.89:1. The exclude mark takes the destructive
+// button's dark fill, red at 60% over the popover, mixed opaque so that the
+// accent of a highlighted option cannot show through it (#3347).
 function StateMark({ state }: { state: TagState }) {
   return (
     <span
@@ -251,7 +254,8 @@ function StateMark({ state }: { state: TagState }) {
       className={cn(
         "flex size-4 shrink-0 items-center justify-center rounded-sm border",
         state === "include" && "border-primary bg-primary text-primary-foreground",
-        state === "exclude" && "border-destructive bg-destructive text-white"
+        state === "exclude" &&
+          "border-destructive bg-destructive text-white dark:bg-[color-mix(in_oklab,var(--destructive)_60%,var(--popover))]"
       )}
     >
       {state === "include" ? <Check className="size-3 text-current" /> : null}
