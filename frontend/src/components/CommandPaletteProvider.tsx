@@ -10,6 +10,7 @@ import {
 } from "react"
 
 import { CommandPalette } from "@/components/CommandPalette"
+import { focusPageHeadingWhenShown } from "@/components/ui/focus-recovery"
 
 interface CommandPaletteContextValue {
   open: boolean
@@ -38,6 +39,9 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   // The element focused when the palette opened. The palette has no Radix
   // trigger, so without this Radix would drop focus on the body at close.
   const returnFocus = useRef<HTMLElement | null>(null)
+  // The page the palette opened on. A result that opened another page sends
+  // the focus to that page's heading, not back to the old page's control.
+  const openedOn = useRef("")
 
   const setOpen = useCallback((next: boolean, opener?: HTMLElement) => {
     if (next && !openRef.current) {
@@ -48,6 +52,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
         const active = document.activeElement
         returnFocus.current =
           opener ?? (active instanceof HTMLElement && active !== document.body ? active : null)
+        openedOn.current = currentPage()
       }
       setSession((n) => n + 1)
     }
@@ -67,14 +72,19 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [setOpen])
 
-  // A result that navigated away may have taken the element with it; focus
-  // then stays where the new page puts it. A palette replaced by a new one
-  // reports its close late, after the new one has opened; focus stays in
-  // the new one.
+  // A result that navigated away sends the focus to the new page's heading,
+  // unless the new page puts it somewhere itself. A palette replaced by a
+  // new one reports its close late, after the new one has opened; focus
+  // stays in the new one.
   const onCloseAutoFocus = useCallback((event: Event) => {
     if (openRef.current) return
     const target = returnFocus.current
     returnFocus.current = null
+    if (currentPage() !== openedOn.current) {
+      event.preventDefault()
+      focusPageHeadingWhenShown()
+      return
+    }
     if (!target?.isConnected) return
     event.preventDefault()
     target.focus()
@@ -114,4 +124,8 @@ export function useCommandPalette(): CommandPaletteContextValue {
   const ctx = useContext(Context)
   if (!ctx) throw new Error("useCommandPalette must be used inside <CommandPaletteProvider>")
   return ctx
+}
+
+function currentPage(): string {
+  return window.location.pathname + window.location.search
 }

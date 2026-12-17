@@ -1,0 +1,99 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { waitFor } from "@testing-library/react"
+
+import { installFocusRecovery } from "@/components/ui/focus-recovery"
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+describe("installFocusRecovery", () => {
+  let stop: () => void
+
+  beforeEach(() => {
+    document.body.innerHTML =
+      '<main><h1>Items</h1><button id="next">Next</button><button id="other">Other</button></main>'
+    stop = installFocusRecovery()
+  })
+
+  afterEach(() => {
+    stop()
+    document.body.innerHTML = ""
+  })
+
+  const byId = (id: string) => document.getElementById(id) as HTMLElement
+
+  it("gives the page heading the focus a removed control dropped", async () => {
+    byId("next").focus()
+    byId("next").remove()
+    const heading = document.querySelector("h1")!
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(heading).toHaveAttribute("tabindex", "-1")
+    expect(heading).toHaveClass("outline-none")
+  })
+
+  it("waits for the next page to show its heading", async () => {
+    document.querySelector("h1")!.remove()
+    byId("next").focus()
+    byId("next").remove()
+    await wait(120)
+    expect(document.activeElement).toBe(document.body)
+    const heading = document.createElement("h1")
+    heading.textContent = "Locations"
+    document.querySelector("main")!.prepend(heading)
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+  })
+
+  it("leaves the focus where code put it", async () => {
+    byId("next").focus()
+    byId("next").remove()
+    byId("other").focus()
+    await wait(120)
+    expect(document.activeElement).toBe(byId("other"))
+  })
+
+  it("does nothing when the focus leaves a control that stays", async () => {
+    byId("next").focus()
+    byId("next").blur()
+    byId("other").remove()
+    await wait(120)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  // jsdom keeps the focus on a disabled control, so these tests take it off
+  // the way a browser does once the control is disabled.
+  async function disable(el: HTMLElement) {
+    el.setAttribute("disabled", "")
+    await Promise.resolve()
+    el.blur()
+  }
+
+  it("gives the focus back to a control a request disabled", async () => {
+    const field = byId("next")
+    field.focus()
+    await disable(field)
+    expect(document.activeElement).toBe(document.body)
+    field.removeAttribute("disabled")
+    await waitFor(() => expect(document.activeElement).toBe(field))
+  })
+
+  it("leaves the focus where the person put it while the control was disabled", async () => {
+    const field = byId("next")
+    field.focus()
+    await disable(field)
+    byId("other").focus()
+    field.removeAttribute("disabled")
+    await wait(20)
+    expect(document.activeElement).toBe(byId("other"))
+  })
+
+  it("does not give the focus back after a click on the background", async () => {
+    const field = byId("next")
+    field.focus()
+    field.blur()
+    await wait(10)
+    field.setAttribute("disabled", "")
+    await Promise.resolve()
+    field.removeAttribute("disabled")
+    await wait(20)
+    expect(document.activeElement).toBe(document.body)
+  })
+})
