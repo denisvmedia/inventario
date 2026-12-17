@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useDialogReturnFocus } from "@/components/ui/dialog-focus"
+import { keyboardFocused } from "@/components/ui/focus-recovery"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -4091,17 +4092,6 @@ function UrlList({
       {helper ? <p className="text-xs text-muted-foreground">{helper}</p> : null}
     </div>
   )
-}
-
-// keyboardFocused reports whether the focused control shows keyboard focus.
-function keyboardFocused(): boolean {
-  const active = document.activeElement
-  try {
-    return active instanceof HTMLElement && active.matches(":focus-visible")
-  } catch {
-    // A DOM without :focus-visible (jsdom).
-    return false
-  }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- RHF FieldError generics noise

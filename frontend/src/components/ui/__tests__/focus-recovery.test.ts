@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { waitFor } from "@testing-library/react"
 
-import { installFocusRecovery } from "@/components/ui/focus-recovery"
+import {
+  installFocusRecovery,
+  SCOPE_MOUNT_EVENT,
+  SCOPE_UNMOUNT_EVENT,
+} from "@/components/ui/focus-recovery"
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -73,6 +77,73 @@ describe("installFocusRecovery", () => {
     await waitFor(() => expect(document.activeElement).toBe(document.querySelector("h1")))
   })
 
+  // A dialog as Radix runs one: its content reports the focus scope when it
+  // opens and, once it has gone, from a timeout, right before Radix gives
+  // the focus back to the opener.
+  function openScope(): HTMLElement {
+    const dialog = document.createElement("div")
+    dialog.setAttribute("role", "dialog")
+    dialog.innerHTML = '<button id="save">Save</button>'
+    document.body.append(dialog)
+    dialog.dispatchEvent(new CustomEvent(SCOPE_MOUNT_EVENT, { cancelable: true }))
+    byId("save").focus()
+    return dialog
+  }
+  function reportClosed(dialog: HTMLElement, opener: HTMLElement) {
+    dialog.dispatchEvent(new CustomEvent(SCOPE_UNMOUNT_EVENT, { cancelable: true }))
+    opener.focus()
+  }
+  function watchHeading(): { focused: boolean } {
+    const seen = { focused: false }
+    document.querySelector("h1")!.addEventListener("focus", () => (seen.focused = true))
+    return seen
+  }
+
+  it("leaves the focus to a dialog that gives it back in a timeout, as Radix does", async () => {
+    const heading = watchHeading()
+    const dialog = openScope()
+    dialog.remove()
+    setTimeout(() => reportClosed(dialog, byId("other")), 0)
+    await waitFor(() => expect(byId("other")).toHaveFocus())
+    await wait(120)
+    expect(byId("other")).toHaveFocus()
+    expect(heading.focused).toBe(false)
+  })
+
+  it("waits for a dialog whose close is reported late", async () => {
+    // A long task can delay the effect cleanup that schedules Radix's
+    // timeout well past the commit that removed the dialog.
+    const heading = watchHeading()
+    const dialog = openScope()
+    dialog.remove()
+    await wait(300)
+    expect(document.activeElement).toBe(document.body)
+    reportClosed(dialog, byId("other"))
+    await wait(120)
+    expect(byId("other")).toHaveFocus()
+    expect(heading.focused).toBe(false)
+  })
+
+  it("gives the heading the focus a closed dialog did not place", async () => {
+    const dialog = openScope()
+    dialog.remove()
+    await wait(20)
+    dialog.dispatchEvent(new CustomEvent(SCOPE_UNMOUNT_EVENT, { cancelable: true }))
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector("h1")))
+  })
+
+  it("stops waiting for a dialog that never reports its close", async () => {
+    const heading = document.querySelector("h1")!
+    openScope().remove()
+    await wait(500)
+    expect(document.activeElement).toBe(document.body)
+    await waitFor(() => expect(document.activeElement).toBe(heading), { timeout: 3000 })
+    // The next removed control does not wait for it again.
+    byId("next").focus()
+    byId("next").remove()
+    await waitFor(() => expect(document.activeElement).toBe(heading), { timeout: 200 })
+  })
+
   // jsdom keeps the focus on a disabled control, so these tests take it off
   // the way a browser does once the control is disabled.
   async function disable(el: HTMLElement) {
@@ -126,6 +197,19 @@ describe("installFocusRecovery", () => {
     await wait(10)
     field.setAttribute("disabled", "")
     await Promise.resolve()
+    field.removeAttribute("disabled")
+    await wait(20)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it("does not give the focus back after a press while it is off the control", async () => {
+    // The browser took the focus off the disabled control already, so no
+    // focusout follows the press.
+    const field = byId("next")
+    field.focus()
+    await disable(field)
+    expect(document.activeElement).toBe(document.body)
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }))
     field.removeAttribute("disabled")
     await wait(20)
     expect(document.activeElement).toBe(document.body)

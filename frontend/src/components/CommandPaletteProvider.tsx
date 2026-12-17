@@ -10,7 +10,7 @@ import {
 } from "react"
 
 import { CommandPalette } from "@/components/CommandPalette"
-import { focusPageHeadingWhenShown } from "@/components/ui/focus-recovery"
+import { currentPage, focusPageHeadingWhenShown } from "@/components/ui/focus-recovery"
 
 interface CommandPaletteContextValue {
   open: boolean
@@ -124,8 +124,4 @@ export function useCommandPalette(): CommandPaletteContextValue {
   const ctx = useContext(Context)
   if (!ctx) throw new Error("useCommandPalette must be used inside <CommandPaletteProvider>")
   return ctx
-}
-
-function currentPage(): string {
-  return window.location.pathname + window.location.search
 }
