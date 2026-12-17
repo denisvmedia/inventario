@@ -22,6 +22,7 @@ import { KeyboardShortcutsProvider } from "@/features/shortcuts"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 import { useOnboardingTour } from "@/hooks/useOnboardingTour"
+import { usePageChangeFocus } from "@/hooks/usePageChangeFocus"
 import {
   OnboardingTourControlsProvider,
   TOUR_BLOCKER_GRACE_MS,
@@ -56,6 +57,7 @@ export function Shell() {
   const { user } = useAuth()
   const { currentGroup } = useCurrentGroup()
   const isMobile = useIsMobile()
+  usePageChangeFocus()
   // OnboardingTour state lives at the shell level so AppSidebar can
   // re-launch it from the user menu, Settings → Help can do the same
   // through OnboardingTourControlsProvider, and the overlay mounts once

@@ -12,6 +12,7 @@ import { MAIN_CONTENT_ID } from "@/components/ui/focus-recovery"
 import { Toaster } from "@/components/ui/sonner"
 import { useBackofficeAuth } from "@/features/backoffice/auth/context"
 import { useBackofficeLogout } from "@/features/backoffice/auth/hooks"
+import { usePageChangeFocus } from "@/hooks/usePageChangeFocus"
 import { hardRedirect } from "@/lib/navigation"
 
 // AdminShell is the chrome for every back-office (/admin/* and
@@ -33,6 +34,7 @@ export function AdminShell() {
   const logoutMutation = useBackofficeLogout()
   const { t } = useTranslation("backoffice")
   const location = useLocation()
+  usePageChangeFocus()
 
   async function handleLogout() {
     try {
