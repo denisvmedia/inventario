@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { Link, Route, useLocation } from "react-router-dom"
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { http, HttpResponse } from "msw"
 
 import { CommodityDetailPage, CommodityDetailSheet } from "@/pages/commodities/CommodityDetailPage"
 import { AuthProvider } from "@/features/auth/AuthContext"
+import { getCommodity } from "@/features/commodities/api"
+import { commodityKeys } from "@/features/commodities/keys"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 import { capture } from "@/test/capture"
@@ -1924,6 +1926,65 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     await waitFor(() => expect(puts.at(-1)?.attributes.status).toBe("lost"))
     expect(puts.at(-1)?.id).toBe("c1")
     expect(puts.filter((p) => p.id === "c2")).toHaveLength(0)
+  })
+
+  it("stays on the item when its Change status menu was opened while the next item was looked up", async () => {
+    const user = userEvent.setup()
+    const puts = serveReview([draftRow("c1", "Bike"), draftRow("c2", "Lamp")])
+    renderReview(`/g/${SLUG}/commodities/c1?${FROM_INBOX}`)
+    const mark = await screen.findByTestId("commodity-review-mark")
+    await waitFor(() => expect(mark).toBeEnabled())
+    const lookup = gate()
+    let reads = 0
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/inbox`), async () => {
+        reads += 1
+        if (reads >= 2) await lookup.promise
+        return undefined
+      })
+    )
+    await user.click(mark)
+    await waitFor(() => expect(reads).toBe(2))
+    const menu = await openChangeStatus(user)
+    lookup.release()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1?`)
+    // The entry chosen in the menu acts on the item the menu was opened on.
+    await user.click(within(menu).getByTestId("commodity-detail-transition-lost"))
+    const dialog = await screen.findByTestId("status-transition-dialog")
+    await user.click(within(dialog).getByTestId("status-transition-confirm"))
+    await waitFor(() => expect(puts.at(-1)?.attributes.status).toBe("lost"))
+    expect(puts.at(-1)?.id).toBe("c1")
+    expect(puts.filter((p) => p.id === "c2")).toHaveLength(0)
+  })
+
+  it("closes the Change status menu when the page moves to another item", async () => {
+    const user = userEvent.setup()
+    serveReview([draftRow("c1", "Bike"), draftRow("c2", "Lamp")])
+    const { queryClient } = renderReview(`/g/${SLUG}/commodities/c1?${FROM_INBOX}`)
+    const skip = await screen.findByTestId("commodity-review-skip")
+    await waitFor(() => expect(skip).toBeEnabled())
+    // With the next item cached, the page shows it at once, without a
+    // loading state that would unmount the menu anyway.
+    await queryClient.prefetchQuery({
+      queryKey: commodityKeys.detail(SLUG, "c2"),
+      queryFn: ({ signal }) => getCommodity("c2", signal),
+    })
+    await openChangeStatus(user)
+    // The open menu blocks the pointer elsewhere; the page can still move
+    // on, as through the browser's history.
+    fireEvent.click(skip)
+    await waitFor(() =>
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(
+        `/g/${SLUG}/commodities/c2?${FROM_INBOX}`
+      )
+    )
+    expect(await screen.findByTestId("commodity-detail-name")).toHaveTextContent("Lamp")
+    expect(screen.queryByTestId("commodity-detail-change-status-menu")).toBeNull()
+    expect(screen.getByTestId("commodity-detail-change-status")).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    )
   })
 
   // The tabs keep their dialogs in their own state; the reminder dialog on

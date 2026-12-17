@@ -365,19 +365,25 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     target: TerminalCommodityStatusValue
   } | null>(null)
   const transitionTarget = transitionOn?.id === id ? transitionOn.target : null
-  // An open dialog or confirm holds the review walk on the item: what it
-  // saves belongs to this item. Read after an await, where the render's
-  // own values are stale.
+  // The Change status menu belongs to the item it was opened on: it closes
+  // when the page shows another item, and stays closed on the way back.
+  const [statusMenuFor, setStatusMenuFor] = useState<string | null>(null)
+  if (statusMenuFor !== null && statusMenuFor !== id) setStatusMenuFor(null)
+  const statusMenuOpen = statusMenuFor === id
+  // An open dialog, confirm or Change status menu holds the review walk on
+  // the item: what it saves belongs to this item. Read after an await,
+  // where the render's own values are stale.
   const dialogOpen = useRef(false)
   const confirmOpen = useRef(false)
   useEffect(() => {
     dialogOpen.current =
       quickEdit !== null ||
       transitionTarget !== null ||
+      statusMenuOpen ||
       uploadOpen ||
       moveOpen ||
       dialogDraft !== null
-  }, [quickEdit, transitionTarget, uploadOpen, moveOpen, dialogDraft])
+  }, [quickEdit, transitionTarget, statusMenuOpen, uploadOpen, moveOpen, dialogDraft])
   // The tabs keep their dialogs and confirms in their own state; each one
   // holds the item through hooks/useItemHold while it is open.
   const tabHolds = useRef(0)
@@ -866,7 +872,10 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   // confirmation. The status itself stays in the pill and the status card.
   const changeStatusMenu =
     canWrite && status ? (
-      <DropdownMenu>
+      <DropdownMenu
+        open={statusMenuOpen}
+        onOpenChange={(open) => setStatusMenuFor(open ? id : null)}
+      >
         <DropdownMenuTrigger asChild>
           <Button
             type="button"

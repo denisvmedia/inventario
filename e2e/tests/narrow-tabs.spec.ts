@@ -166,6 +166,10 @@ test.describe('Tab strips on a phone (#3289)', () => {
         await page.keyboard.press('End');
         await expect(tab('maintenance')).toHaveAttribute('aria-selected', 'true');
         await expectAligned(page, [title, edit, panel]);
+        // Tab moves on to the panel, which shows that it has the focus.
+        await page.keyboard.press('Tab');
+        await expect(panel).toBeFocused();
+        expect(await panel.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe('none');
 
         // A direct link opens the strip on the selected tab.
         await page.goto(`${href}?tab=maintenance`);

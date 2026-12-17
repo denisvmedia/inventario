@@ -2048,6 +2048,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2931 by the 2026-11-27 goal to work through the backlog
 - **Reversion plan**: Follow the mock if `inventario-design` adds a phone layout for dialogs; otherwise permanent.
 
+#### 2026-12-17 — Tab panels show keyboard focus
+
+- **Issue/PR**: #3289 / PR #3312
+- **Mock**: `TabsContent` in [`design-mocks/src/components/ui/tabs.tsx`](../../design-mocks/src/components/ui/tabs.tsx) is `flex-1 outline-none`. Radix gives the panel `tabIndex={0}`, so Tab from the selected tab lands on it with nothing to show it.
+- **Reality**: `TabsContent` in `frontend/src/components/ui/tabs.tsx` adds `rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50`, the ring of the buttons and tab triggers. It shows for keyboard focus only; a click inside the panel draws nothing.
+- **Why**: A focus stop without a visible indicator fails WCAG 2.4.7. #3289 asks that the arrow keys keep working on the item tabs, and Tab past the strip is the next step of that keyboard path. Every page that uses `TabsContent` gets the ring; none of them styles the panel's focus itself.
+- **Approved by**: pending, the owner's explicit approval was requested on 2026-12-17 and must be recorded before merge.
+- **Reversion plan**: permanent; the ring belongs in the mock's primitive upstream.
+
 ### Backup & Restore
 
 #### 2026-11-26 — Restore upload names a personal data export
