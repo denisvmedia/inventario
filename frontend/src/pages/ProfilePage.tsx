@@ -25,12 +25,14 @@ import { useAuth } from "@/features/auth/AuthContext"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroups } from "@/features/group/hooks"
 import { useDashboardData } from "@/features/dashboard/hooks"
+import { formatValueTotal, useValueCaption } from "@/features/dashboard/valueSummary"
+import { ValueCoverageNote } from "@/components/dashboard/ValueCoverageNote"
 import { useFeatureFlag } from "@/features/feature-flags/hooks"
 import { useAvatarPicker } from "@/hooks/useAvatarPicker"
 import type { LocationGroup } from "@/features/group/api"
 import type { GroupRole } from "@/features/group/api"
 import { withGroupQuery } from "@/lib/group-aware-url"
-import { formatCurrency, formatDate } from "@/lib/intl"
+import { formatDate } from "@/lib/intl"
 
 // Cap the Groups tab grid at MAX_GROUP_TILES; the "+N more" affordance
 // matches the design mock's overflow pattern. Picked so the grid stays
@@ -74,10 +76,15 @@ export function ProfilePage() {
   const dash = "—"
   const statValues = {
     items: statsReady ? String(dashboard.totalItems) : dash,
-    activeWarranties: statsReady ? String(dashboard.warrantyStatusCounts.active) : dash,
+    // Same meaning as Reports: covered today includes the warranties that
+    // end within 60 days, and the next tile is that part of it.
+    coveredWarranties: statsReady ? String(dashboard.coveredWarranties) : dash,
     expiringSoon: statsReady ? String(dashboard.warrantyStatusCounts.expiring) : dash,
-    estValue: statsReady ? formatCurrency(dashboard.totalValue, groupCurrency) : dash,
+    // "—" also when no item has a known value, so a missing value never
+    // reads as 0; the caption under it says which case it is (#3303).
+    estValue: statsReady ? formatValueTotal(dashboard, groupCurrency) : dash,
   }
+  const valueCaption = useValueCaption(dashboard)
 
   // Distinguish "still loading" from "loaded and empty" and from "errored
   // out on first load" so the Groups tab body picks the right surface
@@ -230,11 +237,11 @@ export function ProfilePage() {
           />
           <StatTile
             icon={ShieldCheck}
-            label={t("settings:profile.stats.activeWarranties")}
-            value={statValues.activeWarranties}
+            label={t("settings:profile.stats.coveredWarranties")}
+            value={statValues.coveredWarranties}
             iconClassName="text-status-active"
             valueClassName="text-status-active"
-            testId="profile-stat-active-warranties"
+            testId="profile-stat-covered-warranties"
           />
           <StatTile
             icon={ShieldCheck}
@@ -248,9 +255,19 @@ export function ProfilePage() {
             icon={TrendingUp}
             label={t("settings:profile.stats.estValue")}
             value={statValues.estValue}
+            note={statsReady ? valueCaption : undefined}
             testId="profile-stat-est-value"
           />
         </div>
+        {statsReady && currentGroup ? (
+          <ValueCoverageNote
+            slug={currentGroup.slug ?? ""}
+            draftCount={dashboard.draftCount}
+            inactiveCount={dashboard.inactiveCount}
+            className="-mt-4"
+            testId="profile-value-note"
+          />
+        ) : null}
 
         {/* Tabs: Groups (mock's "Inventory" repurposed per issue) + Activity. */}
         <Tabs defaultValue="groups" data-testid="profile-tabs">
@@ -301,6 +318,8 @@ interface StatTileProps {
   icon: React.ElementType
   label: string
   value: string
+  // A muted line under the label, e.g. which items a total covers.
+  note?: string
   iconClassName?: string
   valueClassName?: string
   testId: string
@@ -310,6 +329,7 @@ function StatTile({
   icon: Icon,
   label,
   value,
+  note,
   iconClassName,
   valueClassName,
   testId,
@@ -327,6 +347,11 @@ function StatTile({
           {value}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
+        {note ? (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid={`${testId}-note`}>
+            {note}
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   )

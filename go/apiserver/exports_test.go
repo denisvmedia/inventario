@@ -320,7 +320,7 @@ func TestExportCreate_SetsCreatedDate(t *testing.T) {
 
 // TestExportCreate_EmptyDescription_SynthesisesDefault verifies that POST
 // /exports with an empty description is accepted (no 422) and that the
-// service synthesises a "Backup · {type label} · {date}" default so the
+// service synthesises a "Backup · {group} · {type label} · {date}" default so the
 // list row is never blank. Covers acceptance criterion #1 of issue #1661.
 func TestExportCreate_EmptyDescription_SynthesisesDefault(t *testing.T) {
 	c := qt.New(t)
@@ -378,8 +378,10 @@ func TestExportCreate_EmptyDescription_SynthesisesDefault(t *testing.T) {
 
 	desc := response.Data.Attributes.Description
 	c.Assert(desc, qt.Not(qt.Equals), "", qt.Commentf("expected synthesised default, got empty"))
-	c.Assert(strings.HasPrefix(desc, "Backup · Full database · "), qt.IsTrue,
-		qt.Commentf("expected 'Backup · Full database · …' prefix, got: %q", desc))
+	// No group middleware runs on this router, so the default leaves the
+	// group name out; default_names_test.go in backup/export covers it.
+	c.Assert(strings.HasPrefix(desc, "Backup · Full group backup · "), qt.IsTrue,
+		qt.Commentf("expected 'Backup · Full group backup · …' prefix, got: %q", desc))
 	// The trailing " UTC" suffix is part of the wire contract — it tells
 	// the user the timestamp isn't local time. Asserted explicitly to
 	// catch regressions on the format string.

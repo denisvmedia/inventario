@@ -26,8 +26,10 @@ export function useNavigationTotals() {
   const loans = useLoanTotals({ enabled: useSectionVisible("loans") })
   const services = useServiceTotals({ enabled: useSectionVisible("maintenance") })
   const inbox = useInboxCount()
+  // The Ending soon tab of the Warranties page: items All Items lists by
+  // default (in use, not drafts) whose warranty ends within 60 days.
   const expiring = useCommodities(
-    { perPage: 1, includeInactive: true, warrantyStatuses: ["expiring"] },
+    { perPage: 1, includeInactive: false, warrantyStatuses: ["expiring"] },
     { enabled: !!slug && warranties }
   )
   // Refresh open lists along with their totals. A due date can cross the

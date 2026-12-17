@@ -61,8 +61,14 @@ Choose **Add item** above the search box to file a new item directly in
 this area. Switch between **Photo cards**, **Compact cards**, and **List**
 as on [All Items](../items/#the-all-items-page-search-filter-sort).
 The area stays fixed when you clear filters, follow a tag, or select all
-matching items for a bulk edit. The item and active warranty counts follow
-the filters. Estimated value covers the whole area.
+matching items for a bulk edit. The item and **Covered today** counts follow
+the filters; covered includes warranties that end within 60 days. Estimated
+value covers the whole area and reads like the group total in
+[Reports & Analytics](../reports/#explore-the-group-overview): **—** until an
+item in the area has a known value, a line that says which items it adds
+up, and a note naming the area's items to review and items not in use. The
+note's links open your Inbox to review items and the area's items that are
+no longer in use.
 
 Select a card or row for **Quick view**, or choose **Details** to open the
 item page. Browser Back returns to this area with its search and page intact.
@@ -169,4 +175,4 @@ Un-located items show up under the **No location** filter on the Items list, so 
 - [Files & photos](../files-and-photos/) — locations and areas have their own Files panels, too.
 - [Reports & Analytics](../reports/) — generate an insurance report scoped to a single location.
 - [Tags](../tags/) — flexible labels that work across items, independent of where they're stored.
-- [Backup & restore](../backup-and-restore/) — export a full database or just selected locations, areas, or items.
+- [Backup & restore](../backup-and-restore/) — back up a whole group or just selected locations, areas, or items.

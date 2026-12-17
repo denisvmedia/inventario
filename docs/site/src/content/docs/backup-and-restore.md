@@ -15,7 +15,7 @@ Open **Backup** in the **Group** section of the sidebar. Owners and administrato
 
 The page lists every export that belongs to your current group, newest first, with a status badge on each one. While an export is still being built you'll see a small **Live** indicator next to the page title — the list refreshes itself, so you don't need to reload.
 
-Two buttons sit at the top right:
+The text under the title names the group the backups belong to. Two buttons sit at the top right:
 
 - **New export** — build a fresh backup of your data.
 - **Import backup** — upload an `.inb` file you saved earlier.
@@ -38,24 +38,50 @@ A backup keeps an unknown price or purchase date unknown and a zero price zero, 
 
 ## Create an export
 
+A backup holds one group: the group you're in when you create it. Your other groups are not in it, so back up each group from its own **Backup** page. The wizard names the group on each step.
+
 1. Go to **Backup** and click **New export**.
 2. On the **What to export** step, choose a scope:
-   - **Full database** — everything except what is in the [Trash](../trash/): locations, areas, items, files, tags, sellers, item types, custom fields, and each item's [loans, service records, maintenance schedules](../warranties-loans-maintenance/), supply links and reminders. "Files" here means *all* of them — the photos, invoices and manuals attached to an item, the files attached to a location or an area, and any standalone file that isn't attached to anything. It also includes the [drafts of new items](../items/#drafts-of-a-new-item) and the files saved with them, and the record of the [documents other systems sent](../documents-from-other-systems/). It does not include the batches of [files added for the AI scan](../items/#add-items-from-files), which are a work queue: the drafts made from them are in the backup, and a dropped file that nothing else uses is exported as a standalone file. It does not include an item's history or the group's [saved views](../items/#saved-views).
-   - **Selected items** — pick specific locations, areas, or items to include. Use the search box to find locations, then choose what to add. You have to pick at least one thing. The sellers and item types of the included items come with them, and so do the custom fields they have a value of and the items' loans, service records, maintenance schedules, supply links and reminders. Files attached to a location or area you selected come with it; standalone files, drafts and the record of documents other systems sent are only included in a **Full database** export, since there's no parent to bring them along.
-3. Decide whether to **Include attached files (photos, invoices, manuals)**. Despite the shorter label, this covers *every* file in scope — item attachments, files attached to a location or an area, and standalone files. Leave it on to bundle the actual files into the archive; turn it off for a smaller, metadata-only backup. A file attached to several items is stored in the archive once and comes back attached to each of them that the backup includes.
-4. Click **Next** to reach the **Confirm** step. Optionally add a **Description** to help you recognise the export later. If you leave it blank, Inventario names it for you (for example, "Backup · Full database · 2026-05-13 10:42 UTC").
-5. Review the summary and click **Create export**.
+   - **Full group backup** — everything in the group outside the [Trash](../trash/), with all its files and the [drafts of new items](../items/#drafts-of-a-new-item).
+   - **Selected items** — pick the locations to back up; use the search box to find them. Each location you pick comes with all its areas and items. You have to pick at least one location. Standalone files and drafts are not included, since there's no parent to bring them along.
 
-The export job runs in the background. Inventario takes you to the export's detail page, where the status badge updates on its own — **Pending**, then **In progress**, then **Completed**. The detail page also shows the scope, file size, attachments size, and counts of locations, areas, items, and files included.
+   Below the choice, the wizard says what a backup of that scope includes and what no backup includes, with a link to [What a backup includes](#what-a-backup-includes).
+3. Click **Next** to reach the **Confirm** step. It lists the group, the scope, which files the backup holds, whether drafts are in it, and what a backup never includes. Optionally add a **Description** to help you recognize the export later. If you leave it blank, Inventario names it after the group, the scope and the time in UTC, for example "Backup · Family · Full group backup · 2026-12-17 10:42 UTC". A description you type is kept as you typed it.
+4. Click **Create export**.
+
+The export job runs in the background. Inventario takes you to the export's detail page, where the status badge updates on its own — **Pending**, then **In progress**, then **Completed**. The detail page shows the group, the scope, whether the backup holds file contents, the file size, the attachments size, and counts of locations, areas, items, and files included. Below them a line says whether standalone files and drafts are in the backup.
+
+A backup always holds the contents of the files in its scope: the photos, invoices and manuals attached to an item, the files attached to a location or an area, and for a full group backup the standalone files too. A file attached to several items is stored in the archive once and comes back attached to each of them that the backup includes.
 
 If the server stops while an export is in progress, for example because it is restarted for an update, the export is started again about ten minutes later. An export that the server stopped during its third try is marked **Failed** with "the worker stopped before the export finished"; the group's owners and administrators can retry it from the [failed background jobs](../groups-and-sharing/#failed-background-jobs). An uploaded backup that was being read when the server stopped is read again the same way.
+
+## What a backup includes
+
+| | Full group backup | Selected items |
+| --- | --- | --- |
+| Locations, areas and items | All of them outside the Trash | The locations you pick, with all their areas and items outside the Trash |
+| Loans, service records, maintenance schedules, supply links and reminders | Of every item | Of the items in the backup |
+| Sellers, item types and custom fields | All of them | The ones the items in the backup use |
+| Files attached to an item | All, with their contents | Of the items in the backup, with their contents |
+| Files attached to a location or an area | All, with their contents | Of the picked locations and their areas, with their contents |
+| Standalone files, attached to nothing | All, with their contents | Not included |
+| [Drafts of new items](../items/#drafts-of-a-new-item) and the files saved with them | Included | Not included |
+| The record of [documents other systems sent](../documents-from-other-systems/) | Included | Not included |
+
+No backup includes:
+
+- anything in the [Trash](../trash/);
+- an item's history;
+- the group's [saved views](../items/#saved-views);
+- the batches of [files added for the AI scan](../items/#add-items-from-files), which are a work queue: the drafts made from them are in a full group backup, and a dropped file that nothing else uses is exported as a standalone file;
+- your other groups.
 
 ## Download a backup
 
 1. Open the export from the list (or stay on its detail page after creating it).
 2. Once its status is **Completed**, click **Download**.
 
-The browser saves a `.inb` file. Keep it somewhere safe — that file is your backup. **Download** stays disabled until the export has finished, and a backup can't be downloaded once it's been deleted.
+The browser saves a `.inb` file named after the group, the scope and the time the export was created in UTC, for example `inventario-family-full-group-backup-2026-12-17-1042.inb`, so the backups of several groups can share a folder. Keep it somewhere safe — that file is your backup. **Download** stays disabled until the export has finished, and a backup can't be downloaded once it's been deleted.
 
 :::tip
 Storing your `.inb` files somewhere outside Inventario (a synced folder, an external drive) means you keep a copy even if you lose access to the app.
@@ -224,7 +250,7 @@ an error for each field the restore would refuse.
 
 ### Other options
 
-- **Restore attached files** — restore the actual files alongside the metadata: an item's photos, invoices and manuals, the files attached to a location or area, and standalone files. Turn it off to restore only the records. (This only has files to restore if the export was created with attachments included.)
+- **Restore attached files** — a restore brings back the files the backup holds along with the records: an item's photos, invoices and manuals, the files attached to a location or area, and standalone files. It does so whether this option is on or off.
 - **Dry run** — on by default. A dry run previews exactly what *would* change without modifying any data. Always worth running first.
 - **Description** — required. It's useful when you're comparing several dry-run reports.
 
@@ -253,7 +279,7 @@ such items used is left out and counts as an error too.
 
 ## Manage and delete exports
 
-- Every export you create or import appears in the **Backup** list with its status, scope, and size.
+- Every export you create or import appears in the **Backup** list with its description, status, scope, and size. The list shows the current group's backups only.
 - To remove one, open it and use the delete (trash) action, then confirm. The export is removed and its stored file is deleted — this can't be undone, and you can't delete an export while it still has a restore running.
 - Deleted exports are hidden by default. Tick **Show deleted** on the list to see them.
 

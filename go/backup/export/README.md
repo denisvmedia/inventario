@@ -31,7 +31,7 @@ An `.inb` artifact is an **outer tar** (`internal/inb`) holding:
 
 Ordering is load-bearing in two ways: a JSON document always precedes the file bytes it references (restore registers each reference, then matches the members against it), and `files/_index.json` is written **last** — restore resolves each entity link through the location/area ID mapping, which only fills as the location documents are applied, and through the drafts that `files/_drafts.json` recreated.
 
-The exporter stamps the resulting `FileEntity` with `Ext=".inb"`, `MIMEType="application/x-inventario-backup"`, and `LinkedEntityMeta="inb-2.0"` (`exportFileMeta` in `jsonexport.go`). That stamp is a `FileEntity` meta value, not the format version.
+The exporter stamps the resulting `FileEntity` with `Ext=".inb"`, `MIMEType="application/x-inventario-backup"`, and `LinkedEntityMeta="inb-2.0"` (`exportFileMeta` in `jsonexport.go`). That stamp is a `FileEntity` meta value, not the format version. The row's `path`, the name the archive downloads under, names the group, the scope and the creation time in UTC (`exportDownloadName` in `service_shared.go`, for example `inventario-family-full-group-backup-2026-12-17-0807`); the blob key keeps the `backup_<type>_<export-id>.inb` form. A blank description is replaced with `Backup · {group} · {scope} · {created} UTC` (`defaultExportDescription` in `userinput.go`).
 
 ### Format versioning
 
@@ -49,6 +49,8 @@ The optional members (`unassignedFile`, `draftsFile`, `intakeDocumentsFile`, `fi
 A link to a draft the archive does not carry is left out; a file with no other link counts as a standalone file.
 
 Standalone files have no parent entity that could imply them into a selection, so they ride along with whole-class exports only — matching the legacy XML exporter.
+
+A location picked with `include_all` (what the wizard sends) selects all its areas, and an area picked with `include_all`, or selected that way, selects all its items (`expandSubtrees` in `inb_builder.go`); the rows it adds count as explicitly selected, so their files come along. Rows in the Trash are not selected. The legacy XML exporter ignores `include_all`.
 
 `selected_items` scopes entity files on the **explicit** selection, not on what the archive happens to emit: a selected commodity forces its parent location/area document to be emitted so the item has a home, but that implied parent's files stay out. Scoping on "emitted" instead would silently bundle a location's lease/floor plans into an archive where the user only picked one item — and would diverge from the legacy XML exporter, whose `selectedFileScope` is built from the selected item IDs alone (`service_legacy_xml.go`).
 
@@ -77,8 +79,8 @@ The pre-#534 XML format (root `<inventory>` with base64-embedded file data) is *
 ## Key Features
 
 ### 1. Multiple Export Types
-- **Full Database**: Complete export of all inventory data
-- **Selected Items**: Export specific locations, areas, or commodities
+- **Full group backup** (`full_database`): every row of the export's group outside the Trash; other groups are never in it
+- **Selected Items**: Export specific locations, areas, or commodities; a location or area picked with `include_all` brings everything under it
 - **Locations / Areas / Commodities**: Scoped exports
 - **Imported**: Placeholder type for externally imported backups (skipped by the worker)
 

@@ -98,6 +98,36 @@ export function warrantyStatus(
   return ms !== null ? classifyDays(ms, now) : "none"
 }
 
+// The statuses whose warranty still covers the item today: it ends today or
+// later. Every count labeled "covered" sums exactly these, so a warranty
+// that ends within the expiring window is covered and also counted as
+// ending soon, while the four statuses above stay disjoint for charts and
+// filters.
+export const COVERED_WARRANTY_STATUSES = [
+  "active",
+  "expiring",
+] as const satisfies readonly CommodityWarrantyStatus[]
+
+export function isWarrantyCovered(status: CommodityWarrantyStatus): boolean {
+  return (COVERED_WARRANTY_STATUSES as readonly CommodityWarrantyStatus[]).includes(status)
+}
+
+// isListedByDefault says whether All Items lists the item without "Show
+// hidden items": it is in use and not marked as draft. Every warranty
+// figure (Reports, the Warranties page, the profile, the sidebar count)
+// counts only these items, so a summary, the page it opens and the All
+// Items warranty filter list the same items. A sold or stolen item's
+// warranty no longer covers anything the household has.
+export function isListedByDefault(item: { draft?: boolean; status?: string }): boolean {
+  return !item.draft && (item.status ?? "in_use") === "in_use"
+}
+
+// coveredWarrantyCount sums the per-status counts into the number of items
+// covered today.
+export function coveredWarrantyCount(counts: Record<CommodityWarrantyStatus, number>): number {
+  return COVERED_WARRANTY_STATUSES.reduce((sum, status) => sum + counts[status], 0)
+}
+
 // effectiveWarrantyExpiry returns the YYYY-MM-DD string the rest of
 // the warranty UI should render, or `undefined` when no warranty is
 // tracked. Kept as a thin alias so the call sites keep reading like

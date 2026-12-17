@@ -16,17 +16,26 @@ import (
 // zero included); UnvaluedCount counts the commodities that were left out
 // because they have no usable value, so a reader can tell a total that covers
 // everything from one that covers part of the inventory.
+//
+// DraftCount and InactiveCount count the commodities no total includes: a
+// draft counts as a draft whatever its status, and InactiveCount counts the
+// other commodities that are not in use. They tell a set with nothing to
+// value from one whose items wait for review or are no longer in use. The
+// four counts together are every commodity of the set.
 type Total struct {
 	Value         decimal.Decimal
 	ValuedCount   int
 	UnvaluedCount int
+	DraftCount    int
+	InactiveCount int
 }
 
 // Totals is the valuation of the active group: globally, by location and by
-// area. Only commodities that count towards the valuation are included: drafts
-// and commodities that are not in use are left out of every total and of the
-// coverage counts. A commodity without an area counts towards the global total
-// only.
+// area. Only commodities that count towards the valuation are in the values
+// and the coverage counts: drafts and commodities that are not in use are
+// left out of them and counted as drafts or inactive instead. A commodity
+// without an area counts towards the global total only. An area or location
+// has an entry as soon as one commodity is in it, counted or not.
 type Totals struct {
 	Global     Total
 	ByLocation map[string]Total
@@ -99,20 +108,7 @@ func (v *Valuator) Calculate() (Totals, error) {
 		ByArea:     make(map[string]Total),
 	}
 	for _, commodity := range commodities {
-		if commodity.Draft || commodity.Status != models.CommodityStatusInUse {
-			continue
-		}
-
-		value, known := commodity.Value(models.Currency(groupCurrency))
-		count := func(t Total) Total {
-			if !known {
-				t.UnvaluedCount++
-				return t
-			}
-			t.Value = t.Value.Add(value)
-			t.ValuedCount++
-			return t
-		}
+		count := valuationCounter(commodity, models.Currency(groupCurrency))
 		totals.Global = count(totals.Global)
 
 		// Area is optional (issue #1986): an unassigned commodity has no area
@@ -130,4 +126,32 @@ func (v *Valuator) Calculate() (Totals, error) {
 	}
 
 	return totals, nil
+}
+
+// valuationCounter returns the function that adds commodity to a Total: its
+// value and a valued count when the value is known, an unvalued count when it
+// is not, and a draft or inactive count when the commodity is left out.
+func valuationCounter(commodity *models.Commodity, groupCurrency models.Currency) func(Total) Total {
+	switch {
+	case commodity.Draft:
+		return func(t Total) Total {
+			t.DraftCount++
+			return t
+		}
+	case commodity.Status != models.CommodityStatusInUse:
+		return func(t Total) Total {
+			t.InactiveCount++
+			return t
+		}
+	}
+	value, known := commodity.Value(groupCurrency)
+	return func(t Total) Total {
+		if !known {
+			t.UnvaluedCount++
+			return t
+		}
+		t.Value = t.Value.Add(value)
+		t.ValuedCount++
+		return t
+	}
 }
