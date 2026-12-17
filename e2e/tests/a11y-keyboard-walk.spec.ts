@@ -32,7 +32,7 @@ import {
   type ApiAuth,
 } from './includes/commodities-api.js';
 import { createGroup, deleteGroup, type Group } from './includes/temporary-group.js';
-import { arrowTo, describeFocus, retype, tabKey, tabTo } from '../utils/keyboard.js';
+import { describeFocus, retype, tabKey, tabTo } from '../utils/keyboard.js';
 
 const PHOTO = fileURLToPath(new URL('../fixtures/files/image.jpg', import.meta.url));
 
@@ -68,6 +68,9 @@ async function expectHeadingFocused(page: Page, name: string | RegExp) {
  */
 async function openDialog(trigger: Locator, name: string | RegExp): Promise<Locator> {
   const page = trigger.page();
+  // A tooltip Tab opened on the way and still closing would take the
+  // dialog's first Escape.
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
   await press(trigger, 'Enter');
   const dialog = page.getByRole('dialog', { name });
   await expect(dialog).toBeVisible();
@@ -159,6 +162,12 @@ base.describe('keyboard-only walk: sign in', () => {
 });
 
 test.describe('keyboard-only walk', () => {
+  // The fixture signs in with a click, which leaves the pointer over the
+  // page, where a menu or a list can open under it and take the focus.
+  test.beforeEach(async ({ page }) => {
+    await page.mouse.move(0, 0);
+  });
+
   test.afterEach(async ({ request }) => {
     if (group) await deleteGroup(request, auth, group);
     group = undefined;
@@ -177,7 +186,8 @@ test.describe('keyboard-only walk', () => {
     await press(switcher, 'Enter');
     const create = page.getByRole('menuitem', { name: 'Create new group' });
     await expect(create).toBeVisible();
-    await arrowTo(page, create, 'ArrowDown');
+    // Typeahead, as in a native menu.
+    await page.keyboard.type('Create');
     await press(create, 'Enter');
     await expect(page).toHaveURL(/\/groups\/new/);
 
@@ -291,7 +301,9 @@ test.describe('keyboard-only walk', () => {
     await tabTo(page, type);
     await press(type, 'Enter');
     const other = page.getByRole('listbox').getByRole('option', { name: /^Other$/ });
-    await arrowTo(page, other, 'ArrowDown', 60);
+    // Typeahead: the arrow keys sometimes stop at the last visible option in
+    // Chromium while the list grows on scroll.
+    await page.keyboard.type('Other');
     await press(other, 'Enter');
     await expect(type).toContainText('Other');
     await expect(type).toBeFocused();
@@ -391,7 +403,7 @@ test.describe('keyboard-only walk', () => {
     await expect(tags).toBeHidden();
     await press(edit, 'Enter');
     await expect(tags).toBeVisible();
-    await arrowTo(page, tags, 'ArrowDown');
+    await page.keyboard.type('Tags');
     const dialog = await openDialog(tags, 'Edit the tags of 2 items');
     const input = dialog.getByLabel('New tag');
     await expect(input).toBeFocused();
@@ -416,26 +428,44 @@ test.describe('keyboard-only walk', () => {
     await tabTo(page, create);
     await press(create, 'Enter');
     await expect(page).toHaveURL(/\/exports\/new$/);
-    // The link is gone with the page it was on; the focus does not fall
-    // to <body>, here or after any step below.
-    await expectFocusKept(page);
+    // The link is gone with the page it was on: the wizard's heading takes
+    // the focus, and the next Tab goes on from there.
+    await expectHeadingFocused(page, 'New export');
 
+    // Step 1 names the group, and the guide's list of what a backup holds
+    // is a keyboard stop of its own.
+    await expect(page.getByTestId('wizard-scope-legend')).toContainText(g.name);
+    await tabTo(page, page.getByTestId('wizard-contents-link'));
     const next = page.getByTestId('wizard-next');
     await tabTo(page, next);
     await press(next, 'Enter');
-    await expectFocusKept(page);
+    // Next goes with step 1.
+    await expect(page.getByTestId('wizard-summary-group')).toContainText(g.name);
+    await expectHeadingFocused(page, 'New export');
+
+    // Back and forth: Back goes with step 2 as Next went with step 1.
+    const back = page.getByTestId('wizard-back');
+    await tabTo(page, back);
+    await press(back, 'Enter');
+    await expect(page.getByTestId('wizard-scope-legend')).toBeVisible();
+    await expectHeadingFocused(page, 'New export');
+    await tabTo(page, next);
+    await press(next, 'Enter');
+    await expectHeadingFocused(page, 'New export');
+
+    await tabTo(page, page.getByTestId('wizard-summary-link'));
     const submit = page.getByTestId('wizard-submit');
     await tabTo(page, submit);
     await press(submit, 'Enter');
     await expect(page.getByTestId('page-export-detail')).toBeVisible();
-    await expectFocusKept(page);
+    await expectHeadingFocused(page, 'Export');
 
     const restore = page.getByTestId('export-detail-restore');
     await expect(restore).toBeEnabled({ timeout: 30_000 });
     await tabTo(page, restore);
     await press(restore, 'Enter');
     await expect(page.getByTestId('page-export-restore')).toBeVisible();
-    await expectFocusKept(page);
+    await expectHeadingFocused(page, 'Restore from export');
 
     const description = page.getByTestId('restore-description');
     await tabTo(page, description);
@@ -445,6 +475,47 @@ test.describe('keyboard-only walk', () => {
     await press(preview, 'Enter');
     await expect(page).not.toHaveURL(/\/restore$/, { timeout: 15_000 });
     await expectFocusKept(page);
+  });
+
+  test('the value note opens what it leaves out', async ({ page, request }) => {
+    const g = await useGroup(page, request);
+    const { areaId } = await ensureLocationAndArea(request, auth, g.slug);
+    await createCommodityViaAPI(request, auth, g.slug, {
+      name: 'Desk lamp',
+      areaId,
+      originalPrice: 40,
+    });
+    await createCommodityViaAPI(request, auth, g.slug, {
+      name: 'Old bike',
+      areaId,
+      status: 'sold',
+      originalPrice: 300,
+    });
+    await createCommodityViaAPI(request, auth, g.slug, {
+      name: 'Kettle',
+      areaId,
+      draft: true,
+      originalPrice: 25,
+    });
+    await page.goto(groupPath(g, 'reports'));
+    const note = page.getByTestId('dashboard-value-note');
+    await expect(note).toHaveRole('note');
+
+    // Each link goes with the page it is on: the page it opens takes the
+    // focus on its heading, and the list says what it found.
+    const inactive = page.getByTestId('dashboard-value-note-inactive');
+    await tabTo(page, inactive);
+    await press(inactive, 'Enter');
+    await expect(page).toHaveURL(/\/commodities\?/);
+    await expectHeadingFocused(page, 'All Items');
+    await expect(page.getByTestId('commodities-results-status')).toHaveText('1 item');
+
+    await page.goBack();
+    const drafts = page.getByTestId('dashboard-value-note-drafts');
+    await tabTo(page, drafts);
+    await press(drafts, 'Enter');
+    await expect(page).toHaveURL(/\/inbox\?reason=item_draft$/);
+    await expectHeadingFocused(page, /\S/);
   });
 
   test('account settings', async ({ page }) => {
