@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
-import { http, HttpResponse } from "msw"
+import { delay, http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 
@@ -12,7 +12,7 @@ import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
 import { ExportsListPage } from "@/pages/exports/ExportsListPage"
-import { exportHandlers, groupHandlers, memberHandlers } from "@/test/handlers"
+import { apiUrl, exportHandlers, groupHandlers, memberHandlers } from "@/test/handlers"
 import { WhenRoleKnown } from "@/test/role-known"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
@@ -85,6 +85,33 @@ describe("<ExportsListPage />", () => {
     }
   )
 
+  it("leaves the subtitle out until the group has loaded", async () => {
+    // The groups request never answers, so the page renders without a
+    // group. It must not read "Backups of “”".
+    server.use(
+      http.get(apiUrl("/groups"), () => delay("infinite")),
+      ...exportHandlers.list(SLUG, [])
+    )
+    renderWithProviders({
+      withAuth: true,
+      initialPath: `/g/${SLUG}/exports`,
+      routes: (
+        <Route
+          path="/g/:groupSlug/exports"
+          element={
+            <ConfirmProvider>
+              <GroupProvider>
+                <ExportsListPage />
+              </GroupProvider>
+            </ConfirmProvider>
+          }
+        />
+      ),
+    })
+    expect(await screen.findByTestId("exports-page-title")).toBeVisible()
+    expect(screen.queryByText(/^Backups of/)).not.toBeInTheDocument()
+  })
+
   it("renders one row per export with status badge and counts", async () => {
     seed([
       exportHandlers.exportFixture({ id: "e1", description: "Weekly snapshot" }),
@@ -93,6 +120,9 @@ describe("<ExportsListPage />", () => {
     renderPage()
     expect(await screen.findByTestId("export-row-e1")).toBeVisible()
     expect(screen.getByTestId("export-row-e1")).toHaveTextContent("Weekly snapshot")
+    // The page names the group its backups belong to, and each row its scope.
+    expect(screen.getByText(/^Backups of “Household”\./)).toBeVisible()
+    expect(screen.getByTestId("export-row-e1")).toHaveTextContent("Full group backup")
     // Live indicator surfaces when any export is non-terminal.
     expect(screen.getByTestId("exports-live-indicator")).toBeVisible()
     expect(screen.getByTestId("status-completed")).toBeVisible()

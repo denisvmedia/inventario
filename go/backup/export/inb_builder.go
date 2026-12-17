@@ -239,6 +239,13 @@ type inbScope struct {
 	locationIDs  map[string]bool
 	areaIDs      map[string]bool
 	commodityIDs map[string]bool
+
+	// locationSubtreeIDs/areaSubtreeIDs are the selected_items picks made with
+	// include_all: a location that brings all its areas and their items, an
+	// area that brings all its items. expandSubtrees adds those rows to the
+	// allow-sets above once the indexes are loaded.
+	locationSubtreeIDs map[string]bool
+	areaSubtreeIDs     map[string]bool
 }
 
 // resolveScope builds the inbScope for the export type. full_database includes
@@ -265,24 +272,57 @@ func (b *inbBuilder) resolveScope() (*inbScope, error) {
 }
 
 // resolveSelectedScope builds the allow-sets for a selected_items export from
-// the export's SelectedItems list.
+// the export's SelectedItems list. A location or area picked with include_all
+// is also recorded as a subtree pick, which expandSubtrees resolves.
 func (b *inbBuilder) resolveSelectedScope() (*inbScope, error) {
 	scope := &inbScope{
-		locationIDs:  map[string]bool{},
-		areaIDs:      map[string]bool{},
-		commodityIDs: map[string]bool{},
+		locationIDs:        map[string]bool{},
+		areaIDs:            map[string]bool{},
+		commodityIDs:       map[string]bool{},
+		locationSubtreeIDs: map[string]bool{},
+		areaSubtreeIDs:     map[string]bool{},
 	}
 	for _, item := range b.export.SelectedItems {
 		switch item.Type {
 		case models.ExportSelectedItemTypeLocation:
 			scope.locationIDs[item.ID] = true
+			if item.IncludeAll {
+				scope.locationSubtreeIDs[item.ID] = true
+			}
 		case models.ExportSelectedItemTypeArea:
 			scope.areaIDs[item.ID] = true
+			if item.IncludeAll {
+				scope.areaSubtreeIDs[item.ID] = true
+			}
 		case models.ExportSelectedItemTypeCommodity:
 			scope.commodityIDs[item.ID] = true
 		}
 	}
 	return scope, nil
+}
+
+// expandSubtrees adds the rows an include_all pick brings to the allow-sets:
+// every area of a picked location, and every item of such an area or of a
+// picked area. The added rows count as picked, so they follow the rules of an
+// explicit pick: an area brings its own files, an item brings its files and
+// records, and standalone files and drafts stay out. Rows in the Trash are not
+// in the preloaded indexes, so a subtree never brings them. Reads only from the
+// preloaded indexes; a whole-class scope has nothing to expand.
+func (b *inbBuilder) expandSubtrees(scope *inbScope) {
+	if scope.wholeClass {
+		return
+	}
+	for locID := range scope.locationSubtreeIDs {
+		for _, area := range b.areasByLocationID[locID] {
+			scope.areaIDs[area.ID] = true
+			scope.areaSubtreeIDs[area.ID] = true
+		}
+	}
+	for areaID := range scope.areaSubtreeIDs {
+		for _, com := range b.commoditiesByAreaID[areaID] {
+			scope.commodityIDs[com.ID] = true
+		}
+	}
 }
 
 // preload lists locations, areas, commodities, and the commodity-attached files
@@ -1210,8 +1250,9 @@ func (b *inbBuilder) planUnassigned(scope *inbScope) plannedUnassigned {
 //
 // Scope (legacy XML parity): a whole-class export carries every entity file plus
 // the standalone files; a selected_items export carries only the files of the
-// locations/areas the user EXPLICITLY selected, and NO standalone files (they have
-// no parent that could imply them into the selection). See entityFileInScope.
+// locations/areas the user EXPLICITLY selected (an include_all pick selects the
+// areas of its location), and NO standalone files (they have no parent that could
+// imply them into the selection). See entityFileInScope.
 //
 // Statistics: these files bump FileCount + BinaryDataSize only, once per stored
 // file. ImageCount / InvoiceCount / ManualCount are legacy COMMODITY-scoped
@@ -1251,7 +1292,8 @@ func (b *inbBuilder) planFiles(scope *inbScope) plannedFiles {
 
 // entityFileInScope reports whether a location-/area-linked file rides along with
 // this export: always for a whole-class export, and for selected_items only when
-// the user EXPLICITLY selected that location/area.
+// the user EXPLICITLY selected that location/area, directly or as an area of a
+// location picked with include_all (expandSubtrees).
 //
 // The explicit-only rule is the legacy XML exporter's rule (selectedFileScope is
 // built from the selected item IDs — see service_legacy_xml.go), and the one the
@@ -1551,6 +1593,9 @@ func (b *inbBuilder) run() (inbPlan, error) {
 	if err := b.preload(scope); err != nil {
 		return inbPlan{}, err
 	}
+	// After the preload, which indexes the areas and items a subtree pick
+	// brings, and before any plan reads the allow-sets.
+	b.expandSubtrees(scope)
 
 	locations := b.inScopeLocations(scope)
 	planned := make([]plannedLocation, 0, len(locations))

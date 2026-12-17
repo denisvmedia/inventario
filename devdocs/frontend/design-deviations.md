@@ -2068,6 +2068,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Backup & Restore
 
+#### 2026-12-17 — Backup wizard names the group and the real scope
+
+- **Issue/PR**: #3300
+- **Mock**: [`design-mocks/src/views/BackupView.tsx`](../../design-mocks/src/views/BackupView.tsx) L238-L243 and L498-L536: the Create Export dialog lists "Full Database" ("All locations, areas, items, and files") and three whole-class types, with no group name, no attachments switch and no list of exclusions. The page header (L269-L275) has a generic subtitle, and the rows (L122) label the type "Full Database".
+- **Reality**: `frontend/src/pages/exports/ExportNewPage.tsx` puts the group in the page subtitle ("Back up “Family”.") and the scope legend ("What to back up from “Family”"), labels the scope **Full group backup**, and replaces the "Include attached files" checkbox with a `rounded-md border bg-muted/20 p-4` box (the summary box of step 2) that says what the chosen scope holds, which files, and what no backup holds (Trash, item history, saved views, other groups), with an external link to the user guide section (`ScopeDocsLink`, `docsPageUrl`). Step 2's summary lists Group, Scope, Files, Drafts of new items and Never included, and the description hint shows the default name the server will give, built from the group, scope and current UTC minute. `ExportDetailPage.tsx` adds Group and File contents rows (the latter from `binary_data_size`, not `include_file_data`) and a muted note on standalone files and drafts with the same link. `ExportsListPage.tsx` names the group in the subtitle. Row labels read "Full group backup" through `exports:scope.full_database`.
+- **Why**: The issue asks to identify the group and the full or partial scope before Create export, after completion and later, and to say which files, drafts and exclusions each choice brings, checked against the exporter. The checkbox goes because the `.inb` exporter ignores `include_file_data` and always bundles every file in scope; the mock has no such control either. Agent-suggested: the docs link pointing at the docs of the running release (edge for other builds), the File contents row read from the archive size, and the download name built on the server.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` adds group naming and scope details to the export dialog. Bring back a file switch only together with an exporter that honors it.
+
 #### 2026-11-26 — Restore upload names a personal data export
 
 - **Issue/PR**: #2177 / UI PR stacked on PR #2925
