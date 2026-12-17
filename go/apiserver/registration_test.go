@@ -327,7 +327,13 @@ func TestHandleRegister_AnswerDoesNotRevealExistingAccount(t *testing.T) {
 				c.Assert(w.Code, qt.Equals, http.StatusOK, qt.Commentf("%s: %s", v.name, w.Body.String()))
 				c.Assert(registerStatus(c, w), qt.Equals, m.want, qt.Commentf(v.name))
 				bodies[v.name] = w.Body.String()
-				headers[v.name] = w.Header()
+				// X-Ratelimit-Reset is a Unix time in seconds, so two requests can
+				// fall on either side of a second boundary; the other headers must
+				// match exactly.
+				h := w.Header().Clone()
+				c.Assert(h.Get("X-Ratelimit-Reset"), qt.Not(qt.Equals), "", qt.Commentf(v.name))
+				h.Del("X-Ratelimit-Reset")
+				headers[v.name] = h
 			}
 			for _, v := range variants[1:] {
 				c.Assert(bodies[v.name], qt.Equals, bodies[variants[0].name],
