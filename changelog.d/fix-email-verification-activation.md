@@ -7,7 +7,8 @@
 
 ### Operators
 
-- An account that registered in `open` mode before this release and has not
-  confirmed its email address yet is not activated by its confirmation link.
-  An administrator activates it: **Unblock user** in the back office, or
+- An account that registered in `open` mode before the upgrade finished and
+  has not confirmed its email address yet is not activated by its
+  confirmation link and gets no new link. An administrator activates it:
+  **Unblock user** in the back office, or
   `inventario users update <email> --active=true`.

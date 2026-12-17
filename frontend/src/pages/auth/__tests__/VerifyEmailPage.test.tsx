@@ -113,6 +113,11 @@ describe("VerifyEmailPage — success copy", () => {
   // writes them.
   const responses = {
     verified: { message: "Email verified successfully. You can now log in.", status: "verified" },
+    verified_inactive: {
+      message:
+        "Email verified successfully. The account is not active; an administrator has to activate it.",
+      status: "verified_inactive",
+    },
     already_verified: {
       message: "Email already verified. You can log in now.",
       status: "already_verified",
@@ -123,6 +128,7 @@ describe("VerifyEmailPage — success copy", () => {
     const v = catalogs[lng].verify
     const expected = {
       verified: { title: v.successTitle, body: v.verifiedBody },
+      verified_inactive: { title: v.successTitle, body: v.verifiedInactiveBody },
       already_verified: { title: v.alreadyVerifiedTitle, body: v.alreadyVerifiedBody },
     }
 
