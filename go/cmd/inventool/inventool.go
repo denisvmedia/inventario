@@ -20,6 +20,9 @@ func Execute(args ...string) {
 
 Use "inventool [command] --help" for detailed information about each command.`,
 		Args: cobra.NoArgs, // Disallow unknown subcommands
+		// The commands read their config sections while the tree is built;
+		// this is where what they could not read stops the command.
+		PersistentPreRunE: shared.RejectConfigErrors,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},

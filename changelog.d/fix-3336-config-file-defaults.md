@@ -1,0 +1,41 @@
+### Fixed
+
+- A value in `config.yaml` now wins over the built-in default also when it is
+  `false`, `0` or an empty string. Before, the default replaced it, so
+  `smtp_use_tls: false`, `enable_api_docs: false`,
+  `magic_link_login_enabled: false` and `feature_currency_migration: false`
+  left those settings on, and `weekly_digest_send_hour_utc: 0` kept the
+  default hour
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- A value in `config.yaml` that cannot be parsed, such as `smtp_port: "abc"`,
+  a key written twice, or a file that is not valid YAML now stops the command
+  with an error that names the file and the key. Before, the bad key, or the
+  whole file, was dropped without a word. The same goes for a section written
+  as nested keys (`backoffice:` with `bootstrap:` under it), which was ignored:
+  a command's section is one top-level key with dots in it,
+  `backoffice.bootstrap:`
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+
+### Operators
+
+- Check `config.yaml` for `false`, `0` and `""` values before you upgrade:
+  each one now takes effect and means what the same value in the environment
+  variable means. `smtp_use_tls: false` turns TLS off,
+  `enable_api_docs: false` stops serving `/swagger`,
+  `magic_link_login_enabled: false` turns magic-link sign-in off,
+  `feature_currency_migration: false` turns currency migration off,
+  `weekly_digest_send_hour_utc: 0` sends the digest at midnight UTC,
+  `email_queue_max_retries: 0` stops retrying failed emails, and
+  `db_dsn: ""` no longer means `memory://`, so `inventario run` stops with
+  "unknown registry". Settings in environment variables and flags are not
+  affected
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- Every `inventario` and `inventool` command, `--help` aside, now refuses to
+  start when `config.yaml` has a value that cannot be parsed, a key written
+  twice, a command section written as nested keys or invalid YAML, or when an
+  environment variable read by any command cannot be parsed, for example
+  `INVENTARIO_RUN_SMTP_PORT=abc` or `INVENTARIO_RUN_SMTP_USE_TLS=""`. Before,
+  such a file value was ignored, and such a variable was logged while the
+  settings read after it in the same section lost their environment variables
+  and defaults. The error names the key or the variable to fix
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).

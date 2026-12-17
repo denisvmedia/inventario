@@ -24,10 +24,9 @@ type Config struct {
 	// The multipart upload path streams the body straight to the blob store
 	// and deliberately bypasses the 1 MiB request-body cap, so without this
 	// limit one user can fill the shared storage with an unbounded upload.
-	// Default 1 GiB (1<<30), backfilled in SetDefaults so it holds even when a
-	// YAML config omits the key (cleanenv applies env-default only on env
-	// reads, not YAML). A NEGATIVE value disables the cap (explicit opt-out);
-	// 0 / omitted falls back to the default.
+	// Default 1 GiB (1<<30). A NEGATIVE value disables the cap (explicit
+	// opt-out); 0 means the default, which SetDefaults puts back whichever
+	// source set the 0.
 	MaxUploadBytes                   int64  `yaml:"max_upload_bytes" env:"MAX_UPLOAD_BYTES" env-default:"1073741824"`
 	MaxConcurrentExports             int    `yaml:"max_concurrent_exports" env:"MAX_CONCURRENT_EXPORTS" env-default:"0"`
 	MaxConcurrentImports             int    `yaml:"max_concurrent_imports" env:"MAX_CONCURRENT_IMPORTS" env-default:"0"`
@@ -118,13 +117,12 @@ type Config struct {
 	// owns the operator-facing toggle. The flag is removed entirely once
 	// the rollout settles (see §8 in #202).
 	//
-	// #1618: the kill-switch is the env var INVENTARIO_RUN_FEATURE_CURRENCY_MIGRATION=false
-	// (the `run` section is read with an INVENTARIO_RUN_ prefix, so the bare
+	// The kill-switch is `feature_currency_migration: false` in the run
+	// section of the config file or the env var
+	// INVENTARIO_RUN_FEATURE_CURRENCY_MIGRATION=false (the `run` section is
+	// read with an INVENTARIO_RUN_ prefix, so the bare
 	// FEATURE_CURRENCY_MIGRATION the env tag spells is never read on its own).
-	// A YAML `feature_currency_migration: false` does NOT disable it: false is
-	// the zero value, and cleanenv re-applies env-default to zero fields, so the
-	// "true" default wins back. Disable via the env var only (this field has no
-	// CLI flag).
+	// This field has no CLI flag.
 	FeatureCurrencyMigration bool `yaml:"feature_currency_migration" env:"FEATURE_CURRENCY_MIGRATION" env-default:"true"`
 
 	// MagicLinkLoginEnabled toggles the passwordless "magic link" sign-in
@@ -174,9 +172,7 @@ type Config struct {
 	// AIVisionDisableTenantProviders stops the back office from giving a
 	// tenant its own providers, keys and fallback order (#3169), which
 	// otherwise replace the server's provider for that tenant. Default
-	// false. It is a "disable" switch so that a YAML `true` and an env or
-	// flag value all work: cleanenv re-applies env-default to a zero value,
-	// so a YAML `false` could never turn an "enable" switch off.
+	// false.
 	AIVisionDisableTenantProviders bool `yaml:"ai_vision_disable_tenant_providers" env:"AI_VISION_DISABLE_TENANT_PROVIDERS" env-default:"false"`
 	// AIVisionAllowPrivateEndpoints lets a tenant provider's endpoint be a
 	// private, loopback or link-local address. Default false: the server
@@ -232,14 +228,8 @@ type Config struct {
 	// INVENTARIO_RUN_ENABLE_API_DOCS=false / --enable-api-docs=false) so the
 	// API surface (endpoint signatures, parameter names, error codes) is not
 	// served publicly for reconnaissance. When false the /swagger routes are
-	// not mounted and return 404. NOTE (#1618): env-default DOES fire for an
-	// omitted key (a fresh run with no env and no YAML key resolves true), so
-	// docs are on by default. The catch is the off-switch: a YAML
-	// `enable_api_docs: false` does NOT turn docs off — false is the zero value
-	// and cleanenv re-applies the "true" env-default to zero fields. To disable
-	// in production you MUST use the env var or the flag
-	// (INVENTARIO_RUN_ENABLE_API_DOCS=false / --enable-api-docs=false), not a
-	// YAML key.
+	// not mounted and return 404. `enable_api_docs: false` in the run section
+	// of the config file turns them off too.
 	EnableAPIDocs bool `yaml:"enable_api_docs" env:"ENABLE_API_DOCS" env-default:"true"`
 
 	// WorkersOnly / WorkersExclude restrict which background workers run in
@@ -373,6 +363,12 @@ type Config struct {
 // SetDefaults applies repository-wide defaults for fields left at their zero
 // value. It is invoked by RegisterFlags after the config has been populated
 // from YAML/env so the flag registrations see the final defaults.
+//
+// shared.ReadSection starts every field at its env-default tag, so a field
+// with a non-empty tag is zero here only when the config file, an env var or
+// a test set it to zero. The fields checked below treat zero as "use the
+// default" whichever source set it; the fields with an empty tag get their
+// default only here.
 func (c *Config) SetDefaults() {
 	if c.Addr == "" {
 		c.Addr = defaults.GetServerAddr()
@@ -405,27 +401,23 @@ func (c *Config) SetDefaults() {
 	}
 	if c.ImpersonationTTL == "" {
 		// #1750: 30 min is the spec default and also the hard ceiling
-		// the apiserver clamps to. An empty value here just means the
-		// env-default did not apply (e.g. config loaded from YAML).
+		// the apiserver clamps to. An empty value means the default.
 		c.ImpersonationTTL = "30m"
 	}
 	if c.AIVisionTimeout == "" {
-		// #1720: matches AI_VISION_TIMEOUT env-default. Empty values
-		// come from YAML configs that omit the key entirely. 60s leaves
-		// room for a PDF + a multi-product invoice extraction (20s timed
-		// those out at the 504 boundary).
+		// #1720: matches AI_VISION_TIMEOUT env-default; an empty value
+		// means the default. 60s leaves room for a PDF + a multi-product
+		// invoice extraction (20s timed those out at the 504 boundary).
 		c.AIVisionTimeout = "60s"
 	}
 	if c.AIVisionProvider == "" {
 		c.AIVisionProvider = "none"
 	}
 	if c.MaxUploadBytes == 0 {
-		// #2101: cleanenv applies the env-default (1 GiB) only when reading
-		// env vars, not when a YAML config omits the key — same reason
-		// ImpersonationTTL / AIVisionTimeout are backfilled above. Leaving it
-		// at 0 would silently DISABLE the upload cap on a YAML-configured
-		// deploy. A negative value (explicit opt-out) is preserved as "no
-		// limit"; only the zero/omitted case defaults.
+		// #2101: 0 means the default (1 GiB); leaving it at 0 would
+		// silently DISABLE the upload cap, since the enforcement path treats
+		// <= 0 as "no cap". A negative value (explicit opt-out) is preserved
+		// as "no limit".
 		c.MaxUploadBytes = 1 << 30
 	}
 }
