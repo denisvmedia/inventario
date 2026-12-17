@@ -164,16 +164,22 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	// The store keeps the stored created_at and sets updated_at to now.
 	// Nothing changes created_at after the insert, so the store's read before
 	// the lock is as good as a read under it.
+	//
+	// pending_email_verification is set only at Create: a write built from a
+	// copy read before an administrator cleared the flag must not set it
+	// again, so a cleared flag stays cleared.
 	err := reg.Update(ctx, &user, func(ctx context.Context, tx *sqlx.Tx) error {
 		var storedTenantID string
-		query := fmt.Sprintf("SELECT tenant_id FROM %s WHERE id = $1 FOR NO KEY UPDATE", r.tableNames.Users())
-		if err := tx.QueryRowContext(ctx, query, user.ID).Scan(&storedTenantID); err != nil {
+		var storedPending bool
+		query := fmt.Sprintf("SELECT tenant_id, pending_email_verification FROM %s WHERE id = $1 FOR NO KEY UPDATE", r.tableNames.Users())
+		if err := tx.QueryRowContext(ctx, query, user.ID).Scan(&storedTenantID, &storedPending); err != nil {
 			return errxtrace.Wrap("failed to lock the user", err)
 		}
 		if storedTenantID != user.TenantID {
 			return errxtrace.Classify(registry.ErrUserTenantChanged, errx.Attrs(
 				"user_id", user.ID, "tenant_id", storedTenantID, "requested_tenant_id", user.TenantID))
 		}
+		user.PendingEmailVerification = user.PendingEmailVerification && storedPending
 		return nil
 	})
 	if err != nil {
@@ -184,6 +190,24 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	}
 
 	return &user, nil
+}
+
+func (r *UserRegistry) ActivatePendingEmailVerification(ctx context.Context, userID, email string) (bool, error) {
+	if userID == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	query := fmt.Sprintf(`UPDATE %s SET is_active = true, pending_email_verification = false, updated_at = $3
+		WHERE id = $1 AND email = $2 AND NOT is_active AND pending_email_verification AND last_login_at IS NULL`,
+		r.tableNames.Users())
+	res, err := r.dbx.ExecContext(ctx, query, userID, email, time.Now().UTC())
+	if err != nil {
+		return false, errxtrace.Wrap("failed to activate the user", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, errxtrace.Wrap("failed to read the activation result", err)
+	}
+	return n == 1, nil
 }
 
 func (r *UserRegistry) Delete(ctx context.Context, id string) error {

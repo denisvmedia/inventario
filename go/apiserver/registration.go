@@ -130,9 +130,13 @@ type RegisterResponse struct {
 type EmailVerificationStatus string
 
 const (
-	// EmailVerificationStatusVerified: this request claimed the token and
-	// activated its account.
+	// EmailVerificationStatusVerified: this request claimed the token, and
+	// the account is active.
 	EmailVerificationStatusVerified EmailVerificationStatus = "verified"
+	// EmailVerificationStatusVerifiedInactive: this request claimed the
+	// token, and the account stays inactive until an administrator
+	// activates it: it was deactivated, or it waits for approval.
+	EmailVerificationStatusVerifiedInactive EmailVerificationStatus = "verified_inactive"
 	// EmailVerificationStatusAlreadyVerified: an earlier request claimed the
 	// token, and this one changed nothing. It says nothing about whether
 	// the account is active now.
@@ -144,7 +148,7 @@ const (
 // clients.
 type VerifyEmailResponse struct {
 	Message string                  `json:"message"`
-	Status  EmailVerificationStatus `json:"status" enums:"verified,already_verified"`
+	Status  EmailVerificationStatus `json:"status" enums:"verified,verified_inactive,already_verified"`
 }
 
 // Registration sets up the registration API routes.
@@ -281,6 +285,10 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 		// Invite-based registrations skip email verification — the invite
 		// itself vouches for the user, so the account is active immediately.
 		IsActive: inviteBypass,
+		// In open mode the email confirmation is the only step left, so
+		// confirming the address activates the account. In approval mode an
+		// administrator activates it.
+		PendingEmailVerification: !inviteBypass && mode == models.RegistrationModeOpen,
 	}
 	// Hash before the duplicate check, so a new email and a known one pay the
 	// same bcrypt work and fail the same way (bcrypt refuses a password over
@@ -446,9 +454,12 @@ func alreadyVerifiedResponse() VerifyEmailResponse {
 	}
 }
 
-// handleVerifyEmail activates a user account when a valid token is presented.
+// handleVerifyEmail confirms the email address of the account a valid token
+// names, and activates the account when the confirmation was the only step
+// left (an open-mode self-registration).
 // @Summary Verify email address
-// @Description Activate a user account using the verification token sent by email.
+// @Description Confirm an email address using the verification token sent by email.
+// @Description The account becomes active when the confirmation was the only step left; an account an administrator deactivated, or one waiting for approval, stays inactive (status verified_inactive).
 // @Tags registration
 // @Produce json
 // @Param token query string true "Email verification token"
@@ -499,17 +510,24 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Activate the account before claiming the token. IsActive is a monotonic
-	// flip to true, so a concurrent verify applying it twice is harmless, and
-	// ordering it first means a crash between the two writes leaves the benign
-	// "active user, still-unverified token" (self-heals on retry) instead of
-	// the harmful inverse — a verified token guarding a user that can never be
-	// activated.
-	user.IsActive = true
-	if _, err := api.userRegistry.Update(r.Context(), *user); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to activate user", "user_id", user.ID, "error", err)
-		http.Error(w, "Failed to verify email", http.StatusInternalServerError)
-		return
+	// Confirming the address activates only an account that waits for
+	// nothing else, and only while the token's address is still the
+	// account's. An account an administrator deactivated, or one waiting for
+	// approval, keeps its state; the token is still claimed below.
+	//
+	// Activate the account before claiming the token. Activation is a
+	// conditional write that a concurrent verify cannot apply twice, and
+	// ordering it first means a crash between the two writes leaves the
+	// benign "active user, still-unverified token" (self-heals on retry)
+	// instead of the harmful inverse — a verified token guarding a user that
+	// can never be activated.
+	if user.AwaitsEmailConfirmation() {
+		user, err = api.activateOnConfirmation(r, user, ev.Email)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "Failed to activate user", "user_id", ev.UserID, "error", err)
+			http.Error(w, "Failed to verify email", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// Atomically claim the token. The IsVerified() check above is a non-locking
@@ -518,7 +536,7 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 	// the one-time first-verification side effects; the losers fall through to
 	// the idempotent "already verified" response without duplicating them
 	// (#1005). On a registry error we surface 500 so the client can retry — the
-	// account is already active, so the retry re-claims cleanly.
+	// activation above does not run twice, so the retry re-claims cleanly.
 	claimed, err := api.verificationRegistry.MarkVerified(r.Context(), token)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to mark verification as used", "verification_id", ev.ID, "error", err)
@@ -531,17 +549,42 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 	}
 
 	api.logAuth(r, "email_verified", &user.ID, true, "")
+	slog.InfoContext(r.Context(), "Email verified", "user_id", user.ID, "email", user.Email, "active", user.IsActive)
+	if !user.IsActive {
+		writeJSON(w, http.StatusOK, VerifyEmailResponse{
+			Message: "Email verified successfully. The account is not active; an administrator has to activate it.",
+			Status:  EmailVerificationStatusVerifiedInactive,
+		})
+		return
+	}
 	api.sendWelcome(r, user)
-	slog.InfoContext(r.Context(), "Email verified", "user_id", user.ID, "email", user.Email)
 	writeJSON(w, http.StatusOK, VerifyEmailResponse{
 		Message: "Email verified successfully. You can now log in.",
 		Status:  EmailVerificationStatusVerified,
 	})
 }
 
-// handleResendVerification issues a fresh verification token for an unverified account.
+// activateOnConfirmation activates the account when the stored row still
+// awaits only the confirmation of email, and returns the account as it is
+// afterwards: an administrator's change that committed first stands.
+func (api *RegistrationAPI) activateOnConfirmation(r *http.Request, user *models.User, email string) (*models.User, error) {
+	activated, err := api.userRegistry.ActivatePendingEmailVerification(r.Context(), user.ID, email)
+	if err != nil {
+		return nil, err
+	}
+	if !activated {
+		return api.userRegistry.Get(r.Context(), user.ID)
+	}
+	updated := *user
+	updated.IsActive = true
+	updated.PendingEmailVerification = false
+	return &updated, nil
+}
+
+// handleResendVerification issues a fresh verification token for an account
+// that waits only for its email confirmation.
 // @Summary Resend verification email
-// @Description Issue a new email verification link for an unverified account. Always responds with success to prevent email enumeration.
+// @Description Issue a new email verification link for an account that waits only for its email confirmation. Always responds with success to prevent email enumeration.
 // @Tags registration
 // @Accept json
 // @Produce json
@@ -563,7 +606,10 @@ func (api *RegistrationAPI) handleResendVerification(w http.ResponseWriter, r *h
 		writeJSON(w, http.StatusOK, map[string]string{"message": successMsg})
 		return
 	}
-	if user.IsActive {
+	if !user.AwaitsEmailConfirmation() {
+		// Only an account that waits for nothing but the confirmation gets a
+		// link: an active one has nothing to confirm, and confirming the
+		// address would not activate a deactivated or approval-pending one.
 		// Return the same generic message to prevent email enumeration.
 		writeJSON(w, http.StatusOK, map[string]string{"message": successMsg})
 		return

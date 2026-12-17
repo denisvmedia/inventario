@@ -13739,7 +13739,7 @@ const docTemplate = `{
         },
         "/resend-verification": {
             "post": {
-                "description": "Issue a new email verification link for an unverified account. Always responds with success to prevent email enumeration.",
+                "description": "Issue a new email verification link for an account that waits only for its email confirmation. Always responds with success to prevent email enumeration.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14276,7 +14276,7 @@ const docTemplate = `{
         },
         "/verify-email": {
             "get": {
-                "description": "Activate a user account using the verification token sent by email.",
+                "description": "Confirm an email address using the verification token sent by email.\nThe account becomes active when the confirmation was the only step left; an account an administrator deactivated, or one waiting for approval, stays inactive (status verified_inactive).",
                 "produces": [
                     "application/json"
                 ],
@@ -15077,10 +15077,12 @@ const docTemplate = `{
             "type": "string",
             "enum": [
                 "verified",
+                "verified_inactive",
                 "already_verified"
             ],
             "x-enum-varnames": [
                 "EmailVerificationStatusVerified",
+                "EmailVerificationStatusVerifiedInactive",
                 "EmailVerificationStatusAlreadyVerified"
             ]
         },
@@ -15872,6 +15874,7 @@ const docTemplate = `{
                 "status": {
                     "enum": [
                         "verified",
+                        "verified_inactive",
                         "already_verified"
                     ],
                     "allOf": [

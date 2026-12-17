@@ -585,7 +585,7 @@ func applyUserFields(ctx context.Context, user *models.User, req UserUpdateReque
 		user.Name = *req.Name
 	}
 	if req.IsActive != nil {
-		user.IsActive = *req.IsActive
+		user.SetActive(*req.IsActive)
 	}
 	if req.Password != nil {
 		if err := user.SetPassword(*req.Password); err != nil {

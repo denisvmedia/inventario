@@ -51,6 +51,13 @@ one worked. Try signing in normally before requesting a new link.
 If you have never signed in successfully, request a fresh verification email
 from the sign-in page.
 
+### The link confirmed my address, but I cannot sign in
+
+Confirming the address activates an account only when that was the last step.
+If an administrator deactivated your account, or the server approves new
+accounts by hand, the page confirms the address and says that an administrator
+has to activate the account. Ask the server's administrator.
+
 ### Sign-in works, then immediately signs me out
 
 Usually the server is behind a proxy that is not forwarding

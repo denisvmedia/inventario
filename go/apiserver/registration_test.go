@@ -545,8 +545,9 @@ func TestHandleVerifyEmail_HappyPathActivatesUserAndSendsWelcome(t *testing.T) {
 			EntityID: models.EntityID{ID: "to-activate"},
 			TenantID: testTenantID,
 		},
-		Email: "activate@example.com",
-		Name:  "To Activate",
+		Email:                    "activate@example.com",
+		Name:                     "To Activate",
+		PendingEmailVerification: true,
 	}
 	verReg := memory.NewEmailVerificationRegistry()
 	ev, err := verReg.Create(context.Background(), models.EmailVerification{
@@ -576,6 +577,7 @@ func TestHandleVerifyEmail_HappyPathActivatesUserAndSendsWelcome(t *testing.T) {
 	got, err := userReg.Get(context.Background(), user.ID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(got.IsActive, qt.IsTrue, qt.Commentf("happy-path verification must flip IsActive to true"))
+	c.Assert(got.PendingEmailVerification, qt.IsFalse)
 
 	updated, err := verReg.GetByToken(context.Background(), ev.Token)
 	c.Assert(err, qt.IsNil)
@@ -667,8 +669,9 @@ func TestHandleVerifyEmail_ConcurrentLoserIsIdempotentAndSkipsWelcome(t *testing
 			EntityID: models.EntityID{ID: "race-loser"},
 			TenantID: testTenantID,
 		},
-		Email: "loser@example.com",
-		Name:  "Race Loser",
+		Email:                    "loser@example.com",
+		Name:                     "Race Loser",
+		PendingEmailVerification: true,
 	}
 	mem := memory.NewEmailVerificationRegistry()
 	ev, err := mem.Create(context.Background(), models.EmailVerification{
@@ -715,8 +718,9 @@ func TestHandleVerifyEmail_SecondVerifyIsIdempotent(t *testing.T) {
 			EntityID: models.EntityID{ID: "verify-twice"},
 			TenantID: testTenantID,
 		},
-		Email: "twice@example.com",
-		Name:  "Verify Twice",
+		Email:                    "twice@example.com",
+		Name:                     "Verify Twice",
+		PendingEmailVerification: true,
 	}
 	verReg := memory.NewEmailVerificationRegistry()
 	ev, err := verReg.Create(context.Background(), models.EmailVerification{
@@ -833,9 +837,9 @@ func TestHandleResendVerification_HappyPathDeletesOldTokensAndIssuesFreshOne(t *
 			EntityID: models.EntityID{ID: "pending-user"},
 			TenantID: testTenantID,
 		},
-		Email:    "pending@example.com",
-		Name:     "Pending",
-		IsActive: false,
+		Email:                    "pending@example.com",
+		Name:                     "Pending",
+		PendingEmailVerification: true,
 	}
 	verReg := memory.NewEmailVerificationRegistry()
 	oldA, err := verReg.Create(context.Background(), models.EmailVerification{

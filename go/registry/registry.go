@@ -3407,6 +3407,15 @@ type GroupInviteAuditRegistry interface {
 type UserRegistry interface {
 	Registry[models.User]
 
+	// ActivatePendingEmailVerification activates the user and clears
+	// PendingEmailVerification when the stored row still awaits only its
+	// email confirmation (models.User.AwaitsEmailConfirmation) and email is
+	// still its address. The check and the write are one atomic step, so an
+	// administrator's change that commits first stands. Returns (true, nil)
+	// when this call activated the user and (false, nil) when the row no
+	// longer qualifies or does not exist.
+	ActivatePendingEmailVerification(ctx context.Context, userID, email string) (bool, error)
+
 	// GetByEmail returns a user by email within a tenant
 	GetByEmail(ctx context.Context, tenantID, email string) (*models.User, error)
 

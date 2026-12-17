@@ -4936,6 +4936,10 @@ table "users" {
     type = BOOLEAN
     default = "true"
   }
+  column "pending_email_verification" {
+    type = BOOLEAN
+    default = "false"
+  }
   column "last_login_at" {
     type = TIMESTAMP
     null = true

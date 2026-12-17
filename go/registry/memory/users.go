@@ -109,9 +109,31 @@ func (r *UserRegistry) Update(_ context.Context, user models.User) (*models.User
 	}
 	// The UUID is immutable, as in the base registry.
 	user.UUID = existing.UUID
+	// Only Create sets the flag; a cleared flag stays cleared.
+	user.PendingEmailVerification = user.PendingEmailVerification && existing.PendingEmailVerification
 	stampUpdated(&user, existing, time.Now())
 	r.items.Set(user.ID, new(user))
 	return new(user), nil
+}
+
+func (r *UserRegistry) ActivatePendingEmailVerification(_ context.Context, userID, email string) (bool, error) {
+	if userID == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	existing, ok := r.items.Get(userID)
+	if !ok || existing.Email != email || !existing.AwaitsEmailConfirmation() {
+		return false, nil
+	}
+	activated := *existing
+	activated.IsActive = true
+	activated.PendingEmailVerification = false
+	stampUpdated(&activated, existing, time.Now())
+	r.items.Set(activated.ID, new(activated))
+	return true, nil
 }
 
 // moveToTenant rewrites the users row for UserTenantMover: the new tenant, no
@@ -144,6 +166,9 @@ func (r *UserRegistry) moveToTenant(move registry.UserTenantMove, now time.Time)
 	moved.TenantID = move.ToTenantID
 	moved.DefaultGroupID = nil
 	moved.AvatarPath = move.AvatarPath
+	// The account leaves the tenant whose registration mode it signed up
+	// under, so confirming its email no longer activates it.
+	moved.PendingEmailVerification = false
 	moved.UpdatedAt = now
 	r.items.Set(moved.ID, new(moved))
 	return new(moved), nil
