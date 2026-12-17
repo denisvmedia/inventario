@@ -122,13 +122,6 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 		return serverSetup{}, err
 	}
 
-	// Parse thumbnail slot duration and create thumbnail config.
-	thumbnailSlotDuration, err := time.ParseDuration(cfg.ThumbnailSlotDuration)
-	if err != nil {
-		slog.Error("Failed to parse thumbnail slot duration", "error", err, "duration", cfg.ThumbnailSlotDuration)
-		return serverSetup{}, err
-	}
-
 	// Parse the admin impersonation-session TTL (#1750). The apiserver
 	// clamps any value above the 30-min spec ceiling, so an over-long
 	// duration here is not rejected — only a syntactically invalid one.
@@ -146,7 +139,6 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 	params.ThumbnailConfig = services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: cfg.ThumbnailMaxConcurrentPerUser,
 		RateLimitPerMinute:   cfg.ThumbnailRateLimitPerMinute,
-		SlotDuration:         thumbnailSlotDuration,
 	}
 	params.TokenBlacklister = services.NewTokenBlacklister(cfg.TokenBlacklistRedisURL)
 	if cfg.AuthRateLimitDisabled {

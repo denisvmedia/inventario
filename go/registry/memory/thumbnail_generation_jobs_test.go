@@ -39,7 +39,7 @@ func TestThumbnailGenerationJobRegistry_ResetStaleProcessingJobs(t *testing.T) {
 			UpdatedAt:    updatedAt,
 		})
 		c.Assert(err, qt.IsNil)
-		_, err = slots.AcquireSlot(ctx, "user-1", job.ID, 10, time.Hour)
+		_, err = slots.AcquireSlot(ctx, "user-1", job.ID, 10)
 		c.Assert(err, qt.IsNil)
 		return job.ID
 	}

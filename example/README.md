@@ -216,7 +216,6 @@ example/
 | `MAX_CONCURRENT_IMPORTS` | `1` | Maximum concurrent import jobs. |
 | `THUMBNAIL_MAX_CONCURRENT_PER_USER` | `5` | Max concurrent thumbnail generations per user. |
 | `THUMBNAIL_RATE_LIMIT_PER_MINUTE` | `50` | Thumbnail generation requests allowed per minute. |
-| `THUMBNAIL_SLOT_DURATION` | `30m` | Thumbnail generation slot duration. |
 | `TOKEN_BLACKLIST_REDIS_URL` | `redis://redis:6379` | Redis URL backing the JWT token blacklist. |
 | `TZ` | `UTC` | Container timezone. |
 | `POSTGRES_DB` | `inventario` | PostgreSQL database name. |

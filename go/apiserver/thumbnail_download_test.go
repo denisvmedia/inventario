@@ -68,7 +68,6 @@ func newThumbnailDownloadEnvWithRateLimit(c *qt.C, rateLimit int) *thumbnailDown
 	config := services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 10,
 		RateLimitPerMinute:   rateLimit,
-		SlotDuration:         time.Minute,
 	}
 	thumbnailService := services.NewThumbnailGenerationService(fs, thumbnailTestBucket, config)
 	c.Cleanup(thumbnailService.Stop)

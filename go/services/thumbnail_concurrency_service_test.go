@@ -18,14 +18,14 @@ import (
 // 0%.
 //
 // These are thin wrappers, which is exactly why they are worth a test: a
-// wrapper that forwards the wrong limit or the wrong duration leaves the
-// guard in place and ineffective, and nothing downstream notices.
+// wrapper that forwards the wrong limit or the wrong slot leaves the guard in
+// place and ineffective, and nothing downstream notices.
 
 func TestThumbnailConcurrency_LimitIsPerUserAndEnforced(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 
-	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 2, time.Minute)
+	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 2)
 
 	first, err := svc.AcquireSlot(ctx, "user-1", "job-1")
 	c.Assert(err, qt.IsNil)
@@ -52,15 +52,15 @@ func TestThumbnailConcurrency_ReleasingFreesTheSlot(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 
-	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 1, time.Minute)
+	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 1)
 
-	_, err := svc.AcquireSlot(ctx, "user-1", "job-1")
+	slot, err := svc.AcquireSlot(ctx, "user-1", "job-1")
 	c.Assert(err, qt.IsNil)
 
 	_, err = svc.AcquireSlot(ctx, "user-1", "job-2")
 	c.Assert(err, qt.ErrorIs, registry.ErrResourceLimitExceeded)
 
-	c.Assert(svc.ReleaseSlot(ctx, "user-1", "job-1"), qt.IsNil)
+	c.Assert(svc.ReleaseSlot(ctx, slot.ID), qt.IsNil)
 
 	// A worker that finishes gives the slot back; without this the limit
 	// becomes a lifetime quota rather than a concurrency cap.
@@ -72,7 +72,7 @@ func TestThumbnailConcurrency_GetUserSlotsReportsWhatIsHeld(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 
-	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 3, time.Minute)
+	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 3)
 
 	empty, err := svc.GetUserSlots(ctx, "user-1")
 	c.Assert(err, qt.IsNil)
@@ -94,19 +94,24 @@ func TestThumbnailConcurrency_GetUserSlotsReportsWhatIsHeld(t *testing.T) {
 }
 
 // A worker that dies without releasing must not hold its slot forever, or
-// the user's limit ratchets down to zero with no way back.
+// the user's limit ratchets down to zero with no way back. The cleanup frees
+// such a slot. Acquiring one does not: a run that is still working keeps its
+// slot however long it takes (#3143).
 func TestThumbnailConcurrency_ExpiredSlotsAreReclaimed(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()
 
-	// A duration already in the past makes every slot expired on sight.
-	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 1, -time.Minute)
+	svc := services.NewThumbnailConcurrencyService(memory.NewFactorySet(), 1)
 
 	_, err := svc.AcquireSlot(ctx, "user-1", "job-1")
 	c.Assert(err, qt.IsNil)
 
 	_, err = svc.AcquireSlot(ctx, "user-1", "job-2")
-	c.Assert(err, qt.IsNil, qt.Commentf("an expired slot still counted against the limit"))
+	c.Assert(err, qt.ErrorIs, registry.ErrResourceLimitExceeded)
 
-	c.Assert(svc.CleanupExpiredSlots(ctx, time.Hour), qt.IsNil)
+	// A bound in the future makes every slot expired.
+	c.Assert(svc.CleanupExpiredSlots(ctx, -time.Minute), qt.IsNil)
+
+	_, err = svc.AcquireSlot(ctx, "user-1", "job-2")
+	c.Assert(err, qt.IsNil, qt.Commentf("the cleanup left the dead run's slot in place"))
 }

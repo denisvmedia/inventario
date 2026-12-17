@@ -56,7 +56,6 @@ type Workers struct {
 type ThumbnailGeneration struct {
 	MaxConcurrentPerUser int    // Maximum simultaneous thumbnail generation jobs per user
 	RateLimitPerMinute   int    // Maximum thumbnail generation requests per minute per user
-	SlotDuration         string // Duration for which a concurrency slot is held (e.g., "30m")
 	BatchSize            int    // Maximum thumbnail jobs processed per batch
 	PollInterval         string // Thumbnail worker poll interval (e.g., "5s")
 	CleanupInterval      string // Interval between completed-job cleanups (e.g., "5m")
@@ -141,7 +140,6 @@ func New() Config {
 		ThumbnailGeneration: ThumbnailGeneration{
 			MaxConcurrentPerUser: 5,     // Maximum 5 simultaneous thumbnail generation jobs per user
 			RateLimitPerMinute:   50,    // Maximum 50 thumbnail generation requests per minute per user
-			SlotDuration:         "30m", // Hold concurrency slots for 30 minutes
 			BatchSize:            10,    // Process up to 10 thumbnail jobs per batch
 			PollInterval:         "5s",  // Check for new thumbnail jobs every 5 seconds
 			CleanupInterval:      "5m",  // Cleanup completed jobs every 5 minutes
@@ -192,11 +190,6 @@ func GetThumbnailMaxConcurrentPerUser() int {
 // GetThumbnailRateLimitPerMinute returns the default thumbnail generation rate limit per minute per user
 func GetThumbnailRateLimitPerMinute() int {
 	return defaultConfig.ThumbnailGeneration.RateLimitPerMinute
-}
-
-// GetThumbnailSlotDuration returns the default thumbnail generation slot duration
-func GetThumbnailSlotDuration() string {
-	return defaultConfig.ThumbnailGeneration.SlotDuration
 }
 
 // GetMaxConcurrentRestores returns the default max concurrent restores

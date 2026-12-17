@@ -484,17 +484,18 @@ app:
   # Env: INVENTARIO_RUN_MAX_CONCURRENT_IMPORTS
   maxConcurrentImports: 1
 
-  # Thumbnail generation — max parallel jobs per user
+  # Thumbnail generation — max parallel jobs per user. Each job decodes and
+  # resizes one image, so a worker pod may run this many per user at once;
+  # lower it when the pod's CPU limit is tight. A job holds its slot until its
+  # run ends. The thumbnail cleanup removes the slot of a run that died once
+  # the slot is twice --detached-thumbnail-job-timeout old, and at least 70
+  # seconds older than that timeout (4 minutes by default).
   # Env: INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER
   thumbnailMaxConcurrentPerUser: 5
 
   # Thumbnail generation — max jobs per minute per user
   # Env: INVENTARIO_RUN_THUMBNAIL_RATE_LIMIT_PER_MINUTE
   thumbnailRateLimitPerMinute: 50
-
-  # Thumbnail slot lease duration
-  # Env: INVENTARIO_RUN_THUMBNAIL_SLOT_DURATION
-  thumbnailSlotDuration: "30m"
 
   # Public base URL used in transactional email links (required for non-stub email providers)
   # Example: https://inventario.example.com

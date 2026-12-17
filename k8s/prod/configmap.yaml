@@ -18,7 +18,6 @@ data:
   INVENTARIO_RUN_MAX_CONCURRENT_IMPORTS: "1"
   INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER: "5"
   INVENTARIO_RUN_THUMBNAIL_RATE_LIMIT_PER_MINUTE: "50"
-  INVENTARIO_RUN_THUMBNAIL_SLOT_DURATION: "30m"
   # Address range of the ingress controller in front of the app: its pod
   # CIDR, 10.42.0.0/16 on k3s. X-Forwarded-For is read only from these peers;
   # left empty, every user shares the controller's rate limits and the audit
