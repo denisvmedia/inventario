@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 import { test } from '../fixtures/app-fixture.js'
-import { navigateWithAuth } from './includes/auth.js'
+import { gotoScoped } from './includes/group-url.js'
 import { navigateTo, TO_HOME } from './includes/navigate.js'
 
 // Wait for the seeded card and exercise its actual checkbox. Counting
@@ -10,7 +10,8 @@ test.describe('Bulk actions — selection UX', () => {
   for (const list of ['commodities', 'files'] as const) {
     test(`${list} card selection opens and closes the bulk bar`, async ({ page, recorder }) => {
       await navigateTo(page, recorder, TO_HOME)
-      await navigateWithAuth(page, `/${list}?view=grid`, recorder)
+      await expect(page).toHaveURL(/\/commodities$/)
+      await gotoScoped(page, `/${list}?view=grid`)
       const checkbox = list === 'commodities'
         ? page.getByTestId('commodity-card').first().getByTestId('commodity-select')
         : page.getByTestId('files-grid').getByTestId(/^file-card-checkbox-/).first()
