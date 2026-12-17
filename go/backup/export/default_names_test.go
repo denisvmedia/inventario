@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/go-extras/go-kit/must"
@@ -98,10 +99,60 @@ func TestCreateExportFromUserInput_KeepsUserDescription(t *testing.T) {
 
 // TestProcessExport_DownloadNameNamesGroupAndScope checks the name the
 // browser saves a finished backup under: the group, the scope and the
-// creation time, so two groups' backups in one folder read apart.
+// creation time, so two groups' backups in one folder read apart. A long
+// group name, or one whose emoji CleanFilename spells out, is cut so the
+// whole name stays far below the 255-byte limit of a file system.
 func TestProcessExport_DownloadNameNamesGroupAndScope(t *testing.T) {
+	cases := []struct {
+		name      string
+		groupName string
+		// wantGroup is the group segment of the name; "" means none.
+		wantGroup string
+	}{
+		{name: "plain name", groupName: "Family Home", wantGroup: "family-home"},
+		{name: "Czech name", groupName: "Chata Úštěk", wantGroup: "chata-úštěk"},
+		{name: "nothing survives the cleaning", groupName: "???", wantGroup: ""},
+		{name: "long name is cut to 80 bytes", groupName: strings.Repeat("a", 100), wantGroup: strings.Repeat("a", 80)},
+		// Each Cyrillic letter is two bytes, so 80 bytes hold 40 of them.
+		{name: "long Cyrillic name is cut between letters", groupName: strings.Repeat("ж", 100), wantGroup: strings.Repeat("ж", 40)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			path, created := processedExportFileName(c, tc.groupName)
+			wantDate := created.CreatedDate.ToTime().UTC().Format("2006-01-02-1504")
+			want := "inventario-full-group-backup-" + wantDate
+			if tc.wantGroup != "" {
+				want = "inventario-" + tc.wantGroup + "-full-group-backup-" + wantDate
+			}
+			c.Assert(path, qt.Equals, want)
+		})
+	}
+}
+
+// TestProcessExport_DownloadNameStaysShortForEmoji covers a name CleanFilename
+// expands: each emoji becomes its spelled-out name, so 60 emoji would make a
+// stem of over 500 bytes without the byte cap.
+func TestProcessExport_DownloadNameStaysShortForEmoji(t *testing.T) {
 	c := qt.New(t)
-	factorySet, ctx := newNamedGroupFixture(c, "Family Home")
+	path, created := processedExportFileName(c, strings.Repeat("\U0001F600", 60))
+	wantDate := created.CreatedDate.ToTime().UTC().Format("2006-01-02-1504")
+
+	c.Assert(strings.HasPrefix(path, "inventario-"), qt.IsTrue, qt.Commentf("path: %q", path))
+	c.Assert(strings.HasSuffix(path, "-full-group-backup-"+wantDate), qt.IsTrue, qt.Commentf("path: %q", path))
+	c.Assert(utf8.ValidString(path), qt.IsTrue)
+	// "inventario-" + at most 80 bytes of group + the scope and the date.
+	c.Assert(len(path+".inb") <= len("inventario-")+80+len("-full-group-backup-"+wantDate+".inb"), qt.IsTrue,
+		qt.Commentf("path is %d bytes: %q", len(path), path))
+	c.Assert(path, qt.Not(qt.Contains), "--full-group-backup")
+}
+
+// processedExportFileName runs a full group backup of a group called
+// groupName and returns the name its file downloads under, without the
+// extension, and the export as created.
+func processedExportFileName(c *qt.C, groupName string) (string, *models.Export) {
+	c.Helper()
+	factorySet, ctx := newNamedGroupFixture(c, groupName)
 	registrySet := must.Must(factorySet.CreateUserRegistrySet(ctx))
 
 	created, err := export.CreateExportFromUserInput(ctx, registrySet, &models.Export{
@@ -124,8 +175,7 @@ func TestProcessExport_DownloadNameNamesGroupAndScope(t *testing.T) {
 	file, err := registrySet.FileRegistry.Get(ctx, *finished.FileID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(file.File, qt.IsNotNil)
-	wantDate := created.CreatedDate.ToTime().UTC().Format("2006-01-02-1504")
-	c.Assert(file.Path, qt.Equals, "inventario-family-home-full-group-backup-"+wantDate)
 	// The blob key keeps its own form; only the download name changed.
 	c.Assert(file.OriginalPath, qt.Equals, finished.FilePath)
+	return file.Path, &created
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"github.com/google/uuid"
@@ -283,27 +284,27 @@ func (s *ExportService) createExportFileEntity(ctx context.Context, export *mode
 	return created, nil
 }
 
-// downloadNameGroupRunes caps the group name in a download name, so a long
-// name does not push the scope and the date out of a file manager's column.
-const downloadNameGroupRunes = 60
+// downloadNameGroupBytes caps the cleaned group name in a download name, so a
+// long name, or one whose emoji CleanFilename spells out, keeps the whole file
+// name far below the usual 255-byte limit of a file system and does not push
+// the scope and the date out of a file manager's column.
+const downloadNameGroupBytes = 80
 
 // exportDownloadName is the name, without its extension, that an export's
 // archive downloads under: "inventario-{group}-{scope}-backup-{YYYY-MM-DD-HHMM}"
 // in UTC, lowercased and cleaned for a file system by textutils.CleanFilename,
 // for example "inventario-family-full-group-backup-2026-12-17-0807". Several
 // groups' backups saved in one folder then sort and read apart. The group is
-// left out when the context carries no group name.
+// left out when the context carries no group name or nothing of it survives
+// the cleaning.
 func exportDownloadName(groupName string, e *models.Export) string {
 	created := time.Now()
 	if e.CreatedDate != nil {
 		created = e.CreatedDate.ToTime()
 	}
 	parts := []string{"inventario"}
-	if name := []rune(strings.TrimSpace(groupName)); len(name) > 0 {
-		if len(name) > downloadNameGroupRunes {
-			name = name[:downloadNameGroupRunes]
-		}
-		parts = append(parts, strings.TrimSpace(string(name)))
+	if group := truncateUTF8(textutils.CleanFilename(groupName), downloadNameGroupBytes); group != "" {
+		parts = append(parts, group)
 	}
 	scope := "full group"
 	if e.Type != models.ExportTypeFullDatabase {
@@ -311,6 +312,20 @@ func exportDownloadName(groupName string, e *models.Export) string {
 	}
 	parts = append(parts, scope, "backup", created.UTC().Format("2006-01-02 1504"))
 	return textutils.CleanFilename(strings.Join(parts, " "))
+}
+
+// truncateUTF8 cuts s to at most maxBytes bytes without splitting a character,
+// and drops the separators the cut leaves at the end.
+func truncateUTF8(s string, maxBytes int) string {
+	if len(s) > maxBytes {
+		// The last character boundary at or before maxBytes.
+		cut := maxBytes
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut]
+	}
+	return strings.TrimRight(s, "-_ ")
 }
 
 // exportFileMetaFields carries the format-specific FileEntity stamping for an
