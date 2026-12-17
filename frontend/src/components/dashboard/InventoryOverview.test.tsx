@@ -13,6 +13,7 @@ import { server } from "@/test/server"
 import {
   commodityHandlers,
   groupHandlers,
+  inboxHandlers,
   memberHandlers,
   savedViewHandlers,
 } from "@/test/handlers"
@@ -60,7 +61,11 @@ beforeEach(() => {
   __resetGroupContextForTests()
   __resetHttpForTests()
   // Every test runs as the group's owner unless it registers another role.
-  server.use(...savedViewHandlers.none(SLUG), ...memberHandlers.asRole("g1", "owner"))
+  server.use(
+    ...savedViewHandlers.none(SLUG),
+    ...inboxHandlers.backend(SLUG, []).handlers,
+    ...memberHandlers.asRole("g1", "owner")
+  )
   localStorage.removeItem(`savedViews:suggestionsDismissed:${SLUG}`)
 })
 
@@ -73,7 +78,9 @@ describe("<InventoryOverview />", () => {
     )
     renderDashboard()
     expect(await screen.findByRole("heading", { name: /overview/i, level: 2 })).toBeInTheDocument()
-    expect(screen.getByText(/including inactive/i)).toBeInTheDocument()
+    expect(screen.getByText(/include inactive/i)).toHaveTextContent(
+      "only items in use, excluding drafts"
+    )
   })
 
   it("offers a route to items without a grid of zeros for a fresh group", async () => {
@@ -252,7 +259,7 @@ describe("<InventoryOverview />", () => {
     )
     expect(screen.getByTestId("dashboard-total-value").closest("a")).toHaveAttribute(
       "href",
-      `/g/${SLUG}/commodities?inactive=1`
+      `/g/${SLUG}/commodities`
     )
     expect(screen.getByTestId("dashboard-active-warranties").closest("a")).toHaveAttribute(
       "href",

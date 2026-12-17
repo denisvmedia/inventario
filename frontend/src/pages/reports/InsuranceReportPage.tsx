@@ -99,6 +99,7 @@ export function InsuranceReportPage() {
       linkedEntityType: "commodity",
       linkedEntityId: selectedItemId,
       category: "images",
+      type: "image",
       perPage: 100,
     },
     // A successful empty list is printable. A failed or paused request isn't.

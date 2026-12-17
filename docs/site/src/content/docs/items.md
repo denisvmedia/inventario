@@ -648,10 +648,10 @@ view they return to the collection. From the full item page they return to
 the tab you were on. If you opened the editor directly, they show that
 item's full page.
 
-When you leave with unsaved edits, including with the back arrow or the
-browser's **Back** button within Inventario, choose **Save**, **Discard**,
-or **Keep editing**. Reloading or closing the tab asks your browser to
-confirm.
+When you leave with unsaved edits, choose **Save**, **Discard**, or
+**Keep editing**. This also applies when you switch groups, follow a search
+result, or use the back arrow or your browser's **Back** button within
+Inventario. Reloading or closing the tab asks your browser to confirm.
 
 Links, extra serial numbers, part numbers, status, and the draft switch are not
 on this form. **All fields** opens the step-by-step dialog with everything you

@@ -19,7 +19,7 @@ interface ProvidersProps {
 function HistoryGuardProvider({ children }: ProvidersProps) {
   const guard = useRef<HistoryGuard | null>(null)
   useLayoutEffect(() => {
-    const onPop = (event: PopStateEvent) => guard.current?.(event)
+    const onPop = (event: PopStateEvent) => guard.current?.onPop(event)
     window.addEventListener("popstate", onPop, true)
     return () => window.removeEventListener("popstate", onPop, true)
   }, [])

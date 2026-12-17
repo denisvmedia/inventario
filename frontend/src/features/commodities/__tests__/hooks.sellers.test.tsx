@@ -11,6 +11,9 @@ import {
   useUpdateCommodity,
 } from "@/features/commodities/hooks"
 import { GroupProvider, useCurrentGroup } from "@/features/group/GroupContext"
+import { loanKeys } from "@/features/loans/keys"
+import { serviceKeys } from "@/features/services/keys"
+import { tagKeys } from "@/features/tags/keys"
 import { sellerKeys } from "@/features/sellers/keys"
 import { server } from "@/test/server"
 import { commodityHandlers, groupHandlers } from "@/test/handlers"
@@ -122,5 +125,10 @@ describe("commodity writes refresh the seller counts", () => {
     await run(result)
 
     await waitFor(() => expect(invalidatedKeys(invalidateSpy)).toContain(sellersKey))
+    if (_name === "delete" || _name === "bulk delete") {
+      for (const keys of [loanKeys, serviceKeys, tagKeys]) {
+        expect(invalidatedKeys(invalidateSpy)).toContain(JSON.stringify(keys.group(SLUG)))
+      }
+    }
   })
 })

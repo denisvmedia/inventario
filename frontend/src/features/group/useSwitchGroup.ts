@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 
+import { useGuardedAction } from "@/hooks/HistoryGuardContext"
 import { useOptionalAuth } from "@/features/auth/AuthContext"
 import { useUpdateProfile } from "@/features/auth/hooks"
 import { useOptionalCurrentGroup } from "@/features/group/GroupContext"
@@ -22,6 +23,7 @@ interface SwitchTarget {
 // unmounts (the mobile sidebar sheet closes on navigation) is sent then.
 export function useSwitchGroup(): (group: SwitchTarget | undefined) => void {
   const navigate = useNavigate()
+  const guard = useGuardedAction()
   const params = useParams<{ groupSlug?: string }>()
   const groupCtx = useOptionalCurrentGroup()
   const auth = useOptionalAuth()
@@ -48,17 +50,20 @@ export function useSwitchGroup(): (group: SwitchTarget | undefined) => void {
 
   return (group) => {
     if (!group?.slug || group.slug === activeSlug) return
-    navigate(`/g/${encodeURIComponent(group.slug)}`)
-    if (!group.id || !auth?.user) return
-    // Only the group is sent: the name this page loaded may be stale, and
-    // the server keeps the stored name when the body has none.
-    pending.current = group.id
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      timer.current = null
-      const next = pending.current
-      pending.current = null
-      if (next) mutateRef.current({ default_group_id: next })
-    }, SAVE_DELAY_MS)
+    const slug = group.slug
+    guard(() => {
+      navigate(`/g/${encodeURIComponent(slug)}`)
+      if (!group.id || !auth?.user) return
+      // Only the group is sent: the name this page loaded may be stale, and
+      // the server keeps the stored name when the body has none.
+      pending.current = group.id
+      if (timer.current) clearTimeout(timer.current)
+      timer.current = setTimeout(() => {
+        timer.current = null
+        const next = pending.current
+        pending.current = null
+        if (next) mutateRef.current({ default_group_id: next })
+      }, SAVE_DELAY_MS)
+    })
   }
 }

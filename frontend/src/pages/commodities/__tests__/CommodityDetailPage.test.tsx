@@ -1382,6 +1382,7 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
           id,
           attributes: {
             title: id,
+            type: "image",
             category: "images",
             mime_type: "image/png",
             links: [{ entity_type: "commodity", entity_id: i ? next.id : first.id }],

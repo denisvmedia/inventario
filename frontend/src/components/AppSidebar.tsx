@@ -30,6 +30,7 @@ import {
 import { Link, useLocation, useMatch, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
+import { useGuardedAction } from "@/hooks/HistoryGuardContext"
 import {
   Sidebar,
   SidebarContent,
@@ -348,6 +349,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
   const { canEditContent } = useGroupPermissions()
   const migrationLock = useGroupMigrationLock()
   const navigate = useNavigate()
+  const guard = useGuardedAction()
   const location = useLocation()
   const { t } = useTranslation()
   // Help leads to Settings → Help, where the What's new row is, so it
@@ -435,7 +437,12 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                 // in router.tsx renders the create dialog on top of
                 // whatever page the user is on right now, instead of
                 // swapping the underlying page to the items list.
-                navigate(addItemHref, { state: { background: location } })
+                // After a confirmed departure, unmount the editor so a
+                // discarded draft cannot reappear under the create dialog.
+                guard(
+                  () => navigate(addItemHref, { state: { background: location } }),
+                  () => navigate(addItemHref)
+                )
               }}
               className={cn(
                 "w-full justify-start gap-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0",
@@ -621,9 +628,9 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                 <DropdownMenuItem
                   variant="destructive"
                   className="gap-2 dropdown-item--logout"
-                  onSelect={async () => {
+                  onSelect={() => {
                     closeMobileSidebar()
-                    await logout()
+                    guard(() => void logout())
                   }}
                   data-testid="sign-out"
                 >

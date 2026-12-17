@@ -652,7 +652,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -690,7 +691,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -733,7 +735,8 @@ describe("<CommoditiesListPage />", () => {
         { id: "l2", type: "locations", attributes: { id: "l2", name: "Cottage" } },
       ]),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -767,7 +770,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -1352,7 +1356,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -1384,7 +1389,8 @@ describe("<CommoditiesListPage />", () => {
         { id: "s2", name: "Corner Market", item_count: 0 },
       ]),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )

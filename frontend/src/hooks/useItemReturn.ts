@@ -1,5 +1,7 @@
-import { useLayoutEffect } from "react"
+import { createContext, useLayoutEffect } from "react"
 import type { Location } from "react-router-dom"
+
+export const ItemBackdropContext = createContext(false)
 
 interface ReturnPoint {
   item?: string

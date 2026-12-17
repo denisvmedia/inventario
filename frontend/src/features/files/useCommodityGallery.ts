@@ -22,6 +22,7 @@ export function useCommodityGallery(id: string, open: boolean, count = false) {
         linkedEntityType: "commodity",
         linkedEntityId: id,
         category: "images",
+        type: "image",
         page: pageParam,
         perPage: PAGE_SIZE,
         signal,

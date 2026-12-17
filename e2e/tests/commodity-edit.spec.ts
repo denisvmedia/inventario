@@ -128,6 +128,17 @@ test.describe('Item editing', () => {
       await expect(page.getByTestId('commodity-edit-save-next')).toHaveCount(0)
 
       await page.locator('#edit-serial').fill('Edited serial')
+      // The group menu and the palette issue router commands without a link click.
+      await page.locator('.group-selector').click()
+      await page.getByTestId('group-selector-settings').click()
+      await page.getByTestId('unsaved-changes-keep-editing').click()
+      await expect(page.locator('#edit-serial')).toHaveValue('Edited serial')
+      await page.keyboard.press('ControlOrMeta+KeyK')
+      const palette = page.getByTestId('command-palette')
+      await palette.getByRole('combobox').fill(s.suffix)
+      await palette.getByTestId('palette-search-handoff').click()
+      await page.getByTestId('unsaved-changes-keep-editing').click()
+      await expect(page.locator('#edit-serial')).toHaveValue('Edited serial')
       await page.goBack()
       await page.getByTestId('unsaved-changes-keep-editing').click({ timeout: 10000 })
       await expect(page.locator('#edit-serial')).toHaveValue('Edited serial')

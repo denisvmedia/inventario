@@ -15,7 +15,7 @@ import { UngroupedRedirect } from "@/components/routing/UngroupedRedirect"
 import { PlansRoute } from "@/components/routing/PlansRoute"
 import { AdminShell } from "@/app/AdminShell"
 import { Shell } from "@/app/Shell"
-import { useItemReturn } from "@/hooks/useItemReturn"
+import { ItemBackdropContext, useItemReturn } from "@/hooks/useItemReturn"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 
 // Real pages are code-split — each one becomes its own chunk so adding a
@@ -347,7 +347,9 @@ export function AppRoutes() {
           element={
             <ProtectedRoute>
               <GroupProvider>
-                <Shell />
+                <ItemBackdropContext value={!!background}>
+                  <Shell />
+                </ItemBackdropContext>
               </GroupProvider>
             </ProtectedRoute>
           }
@@ -584,9 +586,7 @@ export function AppRoutes() {
           i.e. an in-session drill-in from the items list. The print
           subroute is intentionally left out: it's a full-page-only
           surface (the user explicitly went to the print view, not a
-          quick peek). The /edit subroute renders the same sheet —
-          the edit dialog opens by side effect once mounted, mirroring
-          the full-page behaviour. */}
+          quick peek). Editing always uses a full page. */}
       {background ? (
         <Routes>
           <Route

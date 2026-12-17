@@ -98,9 +98,8 @@ export function useUnsavedChangesGuard({
   useLayoutEffect(() => {
     if (!historyGuardRef || !leaving || (!dirty && !pending && !closeDialog)) return
     const index = window.history.state?.idx
-    if (typeof index !== "number") return
     const onPop = (event: PopStateEvent) => {
-      if (leaving.current) return
+      if (leaving.current || typeof index !== "number") return
       const next = event.state?.idx
       if (typeof next !== "number") return
       const delta = next - index
@@ -122,7 +121,10 @@ export function useUnsavedChangesGuard({
         window.history.go(step)
       })
     }
-    historyGuardRef.current = onPop
+    historyGuardRef.current = {
+      onPop,
+      guard: closeDialog ? () => guard(closeDialog) : guard,
+    }
     return () => {
       historyGuardRef.current = null
     }

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import {
@@ -73,6 +82,7 @@ import type { CustomField } from "@/features/customFields/api"
 import { useCustomFieldColumns } from "@/features/customFields/columns"
 import { isSortableField, sortsDescendingFirst } from "@/features/customFields/conditions"
 import { useCustomFields } from "@/features/customFields/hooks"
+import { ItemBackdropContext } from "@/hooks/useItemReturn"
 import { useLocations } from "@/features/locations/hooks"
 import { brandModelText } from "@/features/commodities/brand"
 import { CommodityThumb } from "@/features/commodities/CommodityThumb"
@@ -196,6 +206,7 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   // re-renders on tab/filter changes, so this hook re-runs and the
   // closure always carries the freshest list URL.
   const listLocation = useLocation()
+  const backdrop = useContext(ItemBackdropContext)
 
   // ---- URL → state ------------------------------------------------------
   // The filter half of the URL is the item query contract
@@ -570,12 +581,30 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   const serviceCounts = serviceCountsQuery.data ?? {}
   const total = list.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / perPage))
+  // Moving the last row off the last page must not hide earlier pages.
+  // Wait for the current query, and never navigate under an open preview.
+  const beyondLastPage =
+    listEnabled &&
+    !backdrop &&
+    list.isSuccess &&
+    !list.isPlaceholderData &&
+    !list.isFetching &&
+    page > totalPages
+  useEffect(() => {
+    if (!beyondLastPage) return
+    const next = new URLSearchParams(searchParams)
+    if (totalPages > 1) next.set("page", String(totalPages))
+    else next.delete("page")
+    setSearchParams(next, { replace: true })
+  }, [beyondLastPage, totalPages, searchParams, setSearchParams])
+
   // The rows of this page the selection covers, for the row checkboxes.
   const pageIds = rows.map((r) => r.id ?? "").filter(Boolean)
   const checked = selection.checkedOn(pageIds)
   const isLoading =
     !enabled ||
     list.isLoading ||
+    beyondLastPage ||
     (total === 0 && list.isFetching) ||
     (checkHidden && (inclusive.isFetching || inclusive.isPlaceholderData))
   const isError = list.isError || (checkHidden && inclusive.isError)

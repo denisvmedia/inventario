@@ -46,7 +46,7 @@
     "totalValueExcludes_other": "Nezahrnuje {{count}} položek bez hodnoty",
     "totalValueSub": "Součet aktuálních hodnot nebo nákupních cen"
   },
-  "tagline": "Všechny položky ve skupině včetně neaktivních položek a konceptů. Hodnoty v {{currency}}.",
+  "tagline": "Počty zahrnují i neaktivní položky a koncepty. Hodnota v {{currency}} zahrnuje jen používané položky bez konceptů.",
   "warrantyHealth": {
     "description": "Rozložení stavu napříč všemi položkami.",
     "empty": "Zatím žádné položky. Rozložení záruk se zobrazí, jakmile začnete evidovat inventář.",

@@ -38,7 +38,7 @@
     "totalValueExcludes_other": "Excludes {{count}} items without a value",
     "totalValueSub": "Sum of current values or purchase prices"
   },
-  "tagline": "All items in this group, including inactive items and drafts. Values in {{currency}}.",
+  "tagline": "Item counts include inactive items and drafts. The value in {{currency}} covers only items in use, excluding drafts.",
   "warrantyHealth": {
     "description": "Status distribution across all items.",
     "empty": "No items yet. Warranty distribution lights up once you start tracking inventory.",

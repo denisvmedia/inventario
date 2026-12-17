@@ -11,15 +11,15 @@ to the group overview and stays out of printouts and PDFs.
 
 ## Explore the group overview
 
-The overview includes every item in the group, including drafts, inactive
-items and items without a location. Its totals cover all pages. The
-group currency appears above the cards.
+The item count includes drafts, inactive items and items without a location.
+Totals cover all pages in the group.
 
 - Open **Total items** to see the complete list with inactive items shown.
   Select a type under **Items by type** to see just those items.
-- **Estimated total value** uses each item's current value or, if that is
+- **Estimated total value** covers items in use, excluding drafts. Open
+  the card to see those items. It uses each item's current value or, if
   missing, its purchase price in the group currency. The card says how
-  many items have neither amount. A known zero still counts.
+  many of those items have neither amount. A known zero still counts.
 - Select an active or expired warranty count to open the corresponding
   tab. The upcoming list shows the next five expirations within 60 days.
   Groups that hide Warranties also hide these cards.

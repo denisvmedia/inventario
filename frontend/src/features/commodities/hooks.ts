@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useCurrentGroup, useOptionalCurrentGroup } from "@/features/group/GroupContext"
+import { invalidateItemCounts } from "./invalidateItemCounts"
 import { sellerKeys } from "@/features/sellers/keys"
 import { tagKeys } from "@/features/tags/keys"
 import { useInvalidateTrash } from "@/features/trash/hooks"
@@ -266,6 +267,7 @@ function useInvalidate() {
   const slug = currentGroup?.slug ?? ""
   return {
     all: () => qc.invalidateQueries({ queryKey: commodityKeys.group(slug) }),
+    relatedCounts: () => invalidateItemCounts(qc, slug),
     detail: (id: string) => qc.invalidateQueries({ queryKey: commodityKeys.detail(slug, id) }),
   }
 }
@@ -356,13 +358,12 @@ export function useUpdateCommodity() {
 export function useDeleteCommodity() {
   const invalidate = useInvalidate()
   const invalidateTrash = useInvalidateTrash()
-  const invalidateSellers = useInvalidateSellers()
   return useMutation<void, Error, string>({
     mutationFn: (id) => deleteCommodity(id),
     onSuccess: () => {
       invalidate.all()
       invalidateTrash()
-      invalidateSellers()
+      invalidate.relatedCounts()
     },
   })
 }
@@ -401,13 +402,12 @@ export function useSetCommodityCover() {
 export function useBulkDeleteCommodities() {
   const invalidate = useInvalidate()
   const invalidateTrash = useInvalidateTrash()
-  const invalidateSellers = useInvalidateSellers()
   return useMutation<CommodityBulkResult, Error, CommoditySelection>({
     mutationFn: (selection) => bulkDeleteCommodities(selection),
     onSettled: () => {
       invalidate.all()
       invalidateTrash()
-      invalidateSellers()
+      invalidate.relatedCounts()
     },
   })
 }

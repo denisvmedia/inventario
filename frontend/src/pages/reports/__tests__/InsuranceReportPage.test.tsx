@@ -287,9 +287,12 @@ describe("<InsuranceReportPage /> — item mode", () => {
       "Retired Projector"
     )
     expect(screen.getByTestId("insurance-report-print")).toBeEnabled()
-    expect(mockUseFiles).toHaveBeenCalledWith(expect.objectContaining({ linkedEntityId: "c9" }), {
-      enabled: true,
-    })
+    expect(mockUseFiles).toHaveBeenCalledWith(
+      expect.objectContaining({ linkedEntityId: "c9", category: "images", type: "image" }),
+      {
+        enabled: true,
+      }
+    )
   })
 
   it("shows a linked draft even when there are no regular items", () => {

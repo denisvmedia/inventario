@@ -197,7 +197,7 @@ export function InventoryOverview() {
                   : t("dashboard:stats.totalValueSub")
               }
               icon={TrendingUp}
-              to={itemsHref}
+              to={slug ? commodityListHref(slug, {}) : undefined}
               isLoading={data.isLoading}
               testId="dashboard-total-value"
             />

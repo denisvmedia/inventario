@@ -26,6 +26,7 @@ import {
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
+import { useGuardedAction } from "@/hooks/HistoryGuardContext"
 import {
   CommandDialog,
   CommandGroup,
@@ -336,6 +337,7 @@ export function CommandPalette({
 function PaletteBody({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const guard = useGuardedAction()
   const { currentGroup } = useCurrentGroup()
   const groupSlug = currentGroup?.slug ?? null
   const userId = useOptionalAuth()?.user?.id
@@ -383,17 +385,21 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const resultCount = sections.reduce((sum, s) => sum + (s.data?.results.length ?? 0), 0)
   const allFailed = sections.every((s) => s.isError)
 
-  function go(path: string | null) {
+  function go(path: string | null, onVisit?: () => void) {
     if (!path) return
     onClose()
-    navigate(path)
+    guard(() => {
+      onVisit?.()
+      navigate(path)
+    })
   }
 
   // Opens a result and remembers it for the empty palette and the empty
   // search page.
   function openResult(entry: Omit<RecentEntry, "visitedAt">) {
-    if (recentKey) pushRecent(recentKey, entry)
-    go(entry.url)
+    go(entry.url, () => {
+      if (recentKey) pushRecent(recentKey, entry)
+    })
   }
 
   function runSearch() {

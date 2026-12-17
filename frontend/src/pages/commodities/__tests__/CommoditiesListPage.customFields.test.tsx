@@ -62,7 +62,9 @@ const van = commodityRes("c1", {
 // listing answers GET /commodities with van and records each query string.
 function listing(queries: string[]) {
   return msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-    queries.push(new URL(request.url).search)
+    // Summary totals are separate one-row requests and can finish later.
+    const url = new URL(request.url)
+    if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
     return HttpResponse.json({
       data: [van],
       meta: { commodities: 1, linked_items: { c9: { name: "Wall charger", trashed: true } } },

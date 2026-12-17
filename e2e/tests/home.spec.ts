@@ -102,7 +102,7 @@ test.describe('Home Page', () => {
 
     await page.goto(startUrl);
     await page.locator('[data-testid="dashboard-total-value"]').click();
-    await expect(page).toHaveURL(`${groupPath}/commodities?inactive=1`);
+    await expect(page).toHaveURL(`${groupPath}/commodities`);
   });
 
 });

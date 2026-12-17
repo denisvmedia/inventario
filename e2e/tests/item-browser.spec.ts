@@ -228,8 +228,15 @@ test.describe('Item browser (#3250–3253, #3255)', () => {
         for (const mode of ['grid', 'compact', 'list']) {
           const path = inArea ? 'areas/' + areaId + '?' : 'commodities?area=' + areaId + '&';
           await page.goto(
-            '/g/' + slug + '/' + path + 'q=' + encodeURIComponent(name) + '&view=' + mode,
+            '/g/' + slug + '/' + path + 'q=' + encodeURIComponent(name) + '&view=' + mode +
+              (mode === 'compact' ? '&page=2&per_page=24' : ''),
           );
+          // A move or deletion may leave the bookmarked last page empty.
+          // Keep the search, area and layout when replacing that entry.
+          if (mode === 'compact') {
+            await expect(page).not.toHaveURL(/[?&]page=2/)
+            await expect(page).toHaveURL(/view=compact&per_page=24$/)
+          }
           const origin = page.url();
           const item = page.locator(`[data-commodity-id="${id}"]`);
           const preview = item.locator('[data-commodity-preview]');

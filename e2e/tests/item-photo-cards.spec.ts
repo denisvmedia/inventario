@@ -249,17 +249,26 @@ async function uploadPhotos(page: Page, run: string, count: number): Promise<voi
   const image = fs.readFileSync(path.join("fixtures", "files", "image.jpg"));
   await page.getByTestId("commodity-files-upload-zone").click();
   await expect(page.getByTestId("files-upload-dialog")).toBeVisible();
-  await page.getByTestId("files-upload-input").setInputFiles(
-    Array.from({ length: count }, (_, i) => ({
+  // A PDF in the Images category must not add a photo to the count or strip.
+  await page.getByTestId("files-upload-input").setInputFiles([
+    ...Array.from({ length: count }, (_, i) => ({
       name: `photo-${i + 1}-${run}.jpg`,
       mimeType: "image/jpeg",
       buffer: Buffer.concat([image, Buffer.from(`e2e ${run} ${i}`)]),
     })),
-  );
+    {
+      name: `invoice-${run}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.concat([
+        fs.readFileSync(path.join("fixtures", "files", "invoice.pdf")),
+        Buffer.from(`e2e ${run}`),
+      ]),
+    },
+  ]);
   await page.getByTestId("files-upload-next").click();
   const rows = page.locator('[data-testid^="files-upload-metadata-item-"]');
-  await expect(rows).toHaveCount(count);
-  for (let i = 0; i < count; i += 1) {
+  await expect(rows).toHaveCount(count + 1);
+  for (let i = 0; i <= count; i += 1) {
     await rows
       .nth(i)
       .locator('[data-testid^="files-upload-meta-category-"]')

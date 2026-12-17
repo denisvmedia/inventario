@@ -3,6 +3,7 @@ import { ArrowRight, Mail, X } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
+import { useGuardedAction } from "@/hooks/HistoryGuardContext"
 import { Button } from "@/components/ui/button"
 
 interface InviteBannerProps {
@@ -25,6 +26,7 @@ interface InviteBannerProps {
 export function InviteBanner({ count, viewHref = null }: InviteBannerProps) {
   const [dismissed, setDismissed] = useState(false)
   const navigate = useNavigate()
+  const guard = useGuardedAction()
   const { t } = useTranslation()
 
   if (dismissed || count <= 0) return null
@@ -44,7 +46,7 @@ export function InviteBanner({ count, viewHref = null }: InviteBannerProps) {
           variant="ghost"
           size="sm"
           className="gap-1.5 h-7 text-xs shrink-0"
-          onClick={() => navigate(viewHref)}
+          onClick={() => guard(() => navigate(viewHref))}
         >
           {t("common:shell.inviteBannerView")}
           <ArrowRight className="size-3" />
