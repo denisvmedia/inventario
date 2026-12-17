@@ -61,7 +61,7 @@ const commodity: Commodity = {
 function renderForm(
   overrides: Partial<Commodity> = {},
   // `role` signs a member in with that role in the group.
-  props: { onSubmit?: (req: unknown) => Promise<unknown>; role?: string } = {}
+  props: { onSubmit?: (req: unknown) => Promise<unknown>; role?: string; focusName?: boolean } = {}
 ) {
   setAccessToken("good-token")
   server.use(
@@ -100,6 +100,7 @@ function renderForm(
               locations={[{ id: "l1", name: "Home" }]}
               groupCurrency="USD"
               leaving={{ current: false }}
+              focusName={props.focusName}
               {...handlers}
             />
           </GroupProvider>
@@ -168,6 +169,20 @@ describe("<CommodityEditForm />", () => {
     expect(screen.getByLabelText(/purchase date/i)).toHaveValue("2024-03-01")
     expect(screen.getByRole("combobox", { name: /^location/i })).toHaveTextContent("Home")
     expect(screen.getByRole("combobox", { name: /^area/i })).toHaveTextContent("Study")
+  })
+
+  it("puts the focus in the name when Edit was pressed with the keyboard", async () => {
+    renderForm({}, { focusName: true })
+    const name = await screen.findByLabelText(/^name/i)
+    await waitFor(() => expect(name).toHaveFocus())
+  })
+
+  it("leaves the focus alone after a tap on Edit", async () => {
+    // Focusing the field would open a phone's on-screen keyboard over the form.
+    renderForm()
+    const name = await screen.findByLabelText(/^name/i)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(name).not.toHaveFocus()
   })
 
   it("suggests the group's brands and saves the brand and model", async () => {

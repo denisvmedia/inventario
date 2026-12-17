@@ -99,6 +99,11 @@ export interface CommodityEditFormProps {
   /** Shared with the All fields save, which also leaves this form. */
   leaving: React.RefObject<boolean>
   allFieldsOpen?: boolean
+  /**
+   * Edit was pressed with the keyboard: the name, the first field, takes
+   * the focus the Edit button had.
+   */
+  focusName?: boolean
   /** Opens the step-by-step dialog with the values entered so far. */
   onAllFields: (draft: Commodity) => void
   /** Names of the items the item's link fields point at (meta.linked_items). */
@@ -124,6 +129,7 @@ export function CommodityEditForm({
   onExit,
   leaving,
   allFieldsOpen,
+  focusName,
   onAllFields,
   linkedItems,
   className,
@@ -170,13 +176,17 @@ export function CommodityEditForm({
   const saving = isSubmitting || !!isPending
 
   // The form replaces the item's page, and with it the Edit button that had
-  // the focus: the name, the first field, takes it. Focus that is somewhere
-  // already stays there.
+  // the focus. Pressed with the keyboard, the name takes the focus, also
+  // from the page heading the app gives a dropped focus to
+  // (focus-recovery.ts). A control the person moved to keeps it.
   const { setFocus } = form
   useEffect(() => {
+    if (!focusName) return
     const active = document.activeElement
-    if (!active || active === document.body) setFocus("name")
-  }, [setFocus])
+    if (!active || active === document.body || active === document.querySelector("main h1")) {
+      setFocus("name")
+    }
+  }, [focusName, setFocus])
 
   async function persist(values: CommodityFormInput): Promise<boolean> {
     setServerError(null)

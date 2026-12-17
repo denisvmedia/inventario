@@ -75,6 +75,7 @@ import { AssignLocationBanner } from "@/components/items/AssignLocationBanner"
 import { CommodityCoverPanel } from "@/components/items/CommodityCoverPanel"
 import { CommodityEditForm } from "@/components/items/CommodityEditForm"
 import { takePageBackSteps } from "@/components/ui/dialog-phone"
+import { keyboardFocused } from "@/components/ui/focus-recovery"
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
 import { DocumentSource } from "@/components/items/DocumentSource"
 import {
@@ -425,6 +426,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     editEntered?: boolean
     fromCollection?: boolean
     focusName?: boolean
+    editByKeyboard?: boolean
   } | null
   const from = useMemo(
     () => (slug ? readListContext(searchParams, `/g/${encodeURIComponent(slug)}`) : null),
@@ -449,12 +451,17 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   }
   function startEditing() {
     setQuickEdit(null)
+    // Edit pressed with the keyboard puts the focus in the form's first
+    // field; a tap must not open a phone's on-screen keyboard over the form.
+    const editByKeyboard = keyboardFocused()
     // Quick view is transient. Replace it so Back (and Save or Cancel)
     // returns to the collection. Editing a full page keeps that page,
     // including the selected tab, immediately before the form.
     navigate(itemHref(id, currentContext, true), {
       replace: isSheet,
-      state: isSheet ? { fromCollection: true } : { editEntered: true },
+      state: isSheet
+        ? { fromCollection: true, editByKeyboard }
+        : { editEntered: true, editByKeyboard },
     })
   }
   function stopEditing() {
@@ -1007,6 +1014,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             reloading={reloadingForm}
             leaving={leaving}
             allFieldsOpen={!!dialogDraft}
+            focusName={!!origin?.editByKeyboard}
             onExit={stopEditing}
             onAllFields={(values) => setAllFieldsOn({ id, values })}
             linkedItems={detail.data?.linkedItems}
