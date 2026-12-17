@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
-import { http, HttpResponse } from "msw"
+import { delay, http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 
@@ -12,7 +12,7 @@ import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
 import { ExportsListPage } from "@/pages/exports/ExportsListPage"
-import { exportHandlers, groupHandlers, memberHandlers } from "@/test/handlers"
+import { apiUrl, exportHandlers, groupHandlers, memberHandlers } from "@/test/handlers"
 import { WhenRoleKnown } from "@/test/role-known"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
@@ -84,6 +84,33 @@ describe("<ExportsListPage />", () => {
       expect(screen.queryByTestId("exports-import-button")).toBeNull()
     }
   )
+
+  it("leaves the subtitle out until the group has loaded", async () => {
+    // The groups request never answers, so the page renders without a
+    // group. It must not read "Backups of “”".
+    server.use(
+      http.get(apiUrl("/groups"), () => delay("infinite")),
+      ...exportHandlers.list(SLUG, [])
+    )
+    renderWithProviders({
+      withAuth: true,
+      initialPath: `/g/${SLUG}/exports`,
+      routes: (
+        <Route
+          path="/g/:groupSlug/exports"
+          element={
+            <ConfirmProvider>
+              <GroupProvider>
+                <ExportsListPage />
+              </GroupProvider>
+            </ConfirmProvider>
+          }
+        />
+      ),
+    })
+    expect(await screen.findByTestId("exports-page-title")).toBeVisible()
+    expect(screen.queryByText(/^Backups of/)).not.toBeInTheDocument()
+  })
 
   it("renders one row per export with status badge and counts", async () => {
     seed([

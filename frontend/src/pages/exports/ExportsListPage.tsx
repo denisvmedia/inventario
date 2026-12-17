@@ -105,7 +105,9 @@ export function ExportsListPage() {
             )}
           </span>
         }
-        subtitle={t("exports:list.description", { group: currentGroup?.name ?? "" })}
+        subtitle={
+          groupReady ? t("exports:list.description", { group: currentGroup.name }) : undefined
+        }
         subtitleClassName="max-w-prose text-sm"
         actions={
           canManage && (
