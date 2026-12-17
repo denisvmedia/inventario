@@ -85,7 +85,10 @@ export function GroupRoleCluster() {
             >
               <span className="min-w-0 flex-1 wrap-anywhere">{group.name}</span>
               {group.slug === activeSlug ? (
-                <Check className="size-3.5 text-primary shrink-0" aria-hidden="true" />
+                <Check
+                  className="size-3.5 shrink-0 text-primary in-data-[highlighted]:text-current"
+                  aria-hidden="true"
+                />
               ) : null}
             </DropdownMenuItem>
           ))}
