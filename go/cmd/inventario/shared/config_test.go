@@ -29,14 +29,14 @@ func captureSlog(c *qt.C) *bytes.Buffer {
 // env tag does not trip cleanenv's "unsupported type ." default arm while the
 // sibling env binding still resolves (precedence preserved).
 type ptrBoolSectionFixed struct {
-	MFAEnforced *bool  `yaml:"mfa-enforced"`
+	MFAEnforced *bool  `yaml:"mfa_enforced"`
 	Email       string `yaml:"email" env:"EMAIL"`
 }
 
 // ptrBoolSectionBuggy mirrors the pre-fix shape: the *bool field carries an env
 // tag. This reproduces the bug so the test documents exactly what was wrong.
 type ptrBoolSectionBuggy struct {
-	MFAEnforced *bool `yaml:"mfa-enforced" env:"MFA_ENFORCED"`
+	MFAEnforced *bool `yaml:"mfa_enforced" env:"MFA_ENFORCED"`
 }
 
 // TestReadSection_PtrBoolNoEnvTag_NoError pins Fix 2: reading a section whose

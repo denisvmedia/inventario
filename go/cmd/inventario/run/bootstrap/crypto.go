@@ -97,7 +97,7 @@ func getJWTSecret(configSecret string) ([]byte, error) {
 
 	// Generate a secure random secret
 	slog.Warn("No JWT secret configured, generating random secret")
-	slog.Warn("For production use, set INVENTARIO_RUN_JWT_SECRET environment variable or jwt-secret in config file with a secure 32+ byte secret")
+	slog.Warn("For production use, set INVENTARIO_RUN_JWT_SECRET environment variable or jwt_secret under run in the config file with a secure 32+ byte secret")
 
 	secret := make([]byte, 32)
 	_, err := rand.Read(secret)
@@ -141,7 +141,7 @@ func getFileSigningKey(configKey string) ([]byte, error) {
 
 	// Generate a secure random key
 	slog.Warn("No file signing key configured, generating random key")
-	slog.Warn("For production use, set INVENTARIO_RUN_FILE_SIGNING_KEY environment variable or file-signing-key in config file with a secure 32+ byte key")
+	slog.Warn("For production use, set INVENTARIO_RUN_FILE_SIGNING_KEY environment variable or file_signing_key under run in the config file with a secure 32+ byte key")
 
 	key := make([]byte, 32)
 	_, err := rand.Read(key)
@@ -218,7 +218,7 @@ func resolveBackupSeed(configKey string) ([]byte, error) {
 	}
 
 	slog.Warn("No backup signing key configured, generating random seed")
-	slog.Warn("For production use, set INVENTARIO_RUN_BACKUP_SIGNING_KEY environment variable or backup-signing-key in config file with a 32-byte (64 hex char) Ed25519 seed")
+	slog.Warn("For production use, set INVENTARIO_RUN_BACKUP_SIGNING_KEY environment variable or backup_signing_key under run in the config file with a 32-byte (64 hex char) Ed25519 seed")
 
 	seed := make([]byte, backupsign.SeedSize)
 	if _, err := rand.Read(seed); err != nil {
@@ -262,7 +262,7 @@ func getOAuthStateKey(configKey string) ([]byte, error) {
 	}
 
 	slog.Warn("No OAuth state key configured, generating random key")
-	slog.Warn("For production use, set INVENTARIO_RUN_OAUTH_STATE_KEY environment variable or oauth-state-key in config file with a secure 32+ byte key")
+	slog.Warn("For production use, set INVENTARIO_RUN_OAUTH_STATE_KEY environment variable or oauth_state_key under run in the config file with a secure 32+ byte key")
 
 	key := make([]byte, 32)
 	_, err := rand.Read(key)

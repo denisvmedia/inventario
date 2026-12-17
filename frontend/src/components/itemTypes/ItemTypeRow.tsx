@@ -98,7 +98,7 @@ export function ItemTypeRow({
               type="button"
               size="icon"
               variant="ghost"
-              className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
               onClick={onDelete}
               disabled={!canDelete}
               title={canDelete ? undefined : t("itemTypes:list.lastType")}

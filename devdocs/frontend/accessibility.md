@@ -111,6 +111,10 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
   `bg-destructive/10` — error text, the danger zone, failed chips.
 - `text-destructive` on `bg-popover` under `bg-destructive/10` — a focused
   destructive menu item, in both modes; a stronger dark tint fails.
+- `text-destructive` on `bg-destructive/10` over the page, the card or a
+  popover — a red ghost icon button on hover.
+- `text-accent-foreground` on `bg-accent` — the label and the check mark of
+  a highlighted menu, select or command item.
 - `text-status-*` on `bg-status-*/10` — warranty and other status badges.
 - `text-tag-*` on `bg-tag-*/10` and `/15` — tag chips.
 - `text-chart-N-foreground` on `bg-chart-N/10` — file categories, the
@@ -120,8 +124,9 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
 `src/__tests__/token-contrast.test.ts` and
 `src/__tests__/item-status-contrast.test.ts` measure these pairs in both
 modes, over the card and the page background, and fail on a `text-chart-N`
-class without `-foreground` and on a red menu item without the destructive
-variant. The axe sweep in `e2e/tests/a11y-routes.spec.ts` runs
+class without `-foreground`, on a red menu item without the destructive
+variant, on a colored check mark in an item that keeps its color when the
+item is highlighted, and on a red ghost button without the dark hover tint. The axe sweep in `e2e/tests/a11y-routes.spec.ts` runs
 `color-contrast` on every route in both themes, and on a focused
 destructive menu item.
 
@@ -141,6 +146,16 @@ Hard rules:
   highlights on `bg-destructive/10` and colors the icon too. Select,
   command, checkbox and radio items and sub-triggers have no such
   variant, so they are never red.
+- **A check mark on a highlighted item takes the item's text color.**
+  `text-primary` on the accent is 1.75:1 in dark mode, and
+  `text-muted-foreground` 1.28:1. A check mark with a color of its own adds
+  `in-data-[highlighted]:text-current`, or
+  `in-data-[selected=true]:text-current` in a `CommandItem`, so it turns
+  `text-accent-foreground` with the label.
+- **A red ghost button sets its dark hover tint.** The ghost variant's
+  `dark:hover:bg-accent/50` outranks `hover:bg-destructive/10`, and red on
+  that amber tint is about 2.3:1; add `dark:hover:bg-destructive/10` (see
+  [components.md](components.md#delete-triggers)).
 - **Don't fade active text.** `text-muted-foreground/80` falls under
   4.5:1 on the page; text that has to be read takes the full token.
   `primary-foreground` on `primary` keeps at least 70% opacity, since 60%

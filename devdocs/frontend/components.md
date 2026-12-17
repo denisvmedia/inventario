@@ -142,11 +142,11 @@ stays muted until hover, and the variant depends on where it sits:
 | --- | --- | --- |
 | Detail surface: the header of the item, location and area pages, the file detail sheet's footer | `variant="outline"`, the size of the buttons next to it | `ItemDetail.tsx` L705, `FileDetail.tsx` L302 |
 | List row or card row: tags, sellers, supplies, reminders, maintenance schedules | `variant="ghost"`; `size="icon"` (or `size-7`) with an `aria-label`, or `size="sm"` with a label when the row's other actions have labels | `TagsView.tsx` L314, `FilePreviewDialog.tsx` L153 |
-| Dense row where delete is one of several icon actions: exports, inbox and intake rows | `variant="ghost"` icon button with an `aria-label`, muted until hover: `text-muted-foreground hover:text-destructive hover:bg-destructive/10` | `ItemDetail.tsx` L371 |
+| Dense row where delete is one of several icon actions: exports, inbox and intake rows | `variant="ghost"` icon button with an `aria-label`, muted until hover: `text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10` | `ItemDetail.tsx` L371 |
 | Confirmation dialog, and a danger-zone action such as Delete group | `variant="destructive"` | `LocationPickerView.tsx` L731, `GroupSettingsView.tsx` L165 |
 | Dropdown menu | `<DropdownMenuItem variant="destructive">` | `MembersView.tsx` L400 colors a default item with `text-destructive` instead, which puts the red label on the amber accent when highlighted (#3141) |
 
-The red outline and ghost triggers take the same className:
+A red outline trigger takes this className:
 
 ```tsx
 <Button
@@ -160,10 +160,29 @@ The red outline and ghost triggers take the same className:
 </Button>
 ```
 
+A red ghost trigger adds `dark:hover:bg-destructive/10`:
+
+```tsx
+<Button
+  variant="ghost"
+  size="icon"
+  className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
+  onClick={onDelete}
+  aria-label={t("tags:list.delete", { label })}
+>
+  <Trash2 className="size-3.5" aria-hidden="true" />
+</Button>
+```
+
 `hover:text-destructive` is needed: both variants set
 `hover:text-accent-foreground`, which turns the text dark on the red hover.
-The className is written at the call site, as the mock does, and is not a
-`Button` variant.
+The ghost variant also sets `dark:hover:bg-accent/50`, and that class
+outranks `hover:bg-destructive/10` in dark mode, so without
+`dark:hover:bg-destructive/10` the red icon sits on the amber tint at about
+2.3:1 (#3148). The outline variant's `dark:hover:bg-input/50` keeps the red
+above 4.5:1 and needs no override. `frontend/src/__tests__/token-contrast.test.ts`
+fails on a red ghost button without the dark tint. The className is written
+at the call site, as the mock does, and is not a `Button` variant.
 
 ## Adding a new component — step by step
 

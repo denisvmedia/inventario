@@ -55,9 +55,8 @@ func seedRestoreOps(c *qt.C, registrySet *registry.Set, ctx context.Context, sta
 			Description: "seeded " + string(status),
 			Status:      status,
 			Options: models.RestoreOptions{
-				Strategy:        "merge_update",
-				IncludeFileData: false,
-				DryRun:          false,
+				Strategy: "merge_update",
+				DryRun:   false,
 			},
 			CreatedDate: models.PNow(),
 		}

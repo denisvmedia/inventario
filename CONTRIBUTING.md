@@ -137,15 +137,26 @@ wall-clock now); a CI guard fails the build if any prefix is in the future.
 A migration must keep the previous release working while both run during a
 rolling upgrade (expand and contract: add, backfill, switch, then drop in a
 later release). Among the migrations a pull request adds, the `Migrations
-Lint` check refuses a dropped column and an in-place column type change
-(`ALTER COLUMN ... TYPE`), including a longer `VARCHAR(n)`, a new
-`DECIMAL(p,s)` precision and a new collation. An exception is an entry in
-`go/schema/migrations/_sqldata/.ptah-lint.yaml` naming the up file and the
-reason. A dropped column also needs the `allow-destructive` label. A type
-change also needs the `breaks-previous-release` label and an `### Operators`
-entry that says what the previous release's pods do during the upgrade and
-whether going back needs the backup restored, which a widening does not (see
+Lint` check refuses a dropped column, a table or column rename, and an
+in-place column type change (`ALTER COLUMN ... TYPE`), including a longer
+`VARCHAR(n)`, a new `DECIMAL(p,s)` precision and a new collation. An
+exception is an entry in `go/schema/migrations/_sqldata/.ptah-lint.yaml`
+naming the up file and the reason; a pattern, a path, a `disabled-rules`
+entry, a `ptah:nolint` comment in a migration, and lint settings in a
+`ptah.yaml` or `atlas.hcl` are refused. A dropped column also needs the
+`allow-destructive` label. A rename or a type change also needs the
+`breaks-previous-release` label and an `### Operators` entry that says what
+the previous release's pods do during the upgrade and whether going back
+needs the backup restored, which a widening does not (see
 [Changelog](#changelog)).
+
+Every up migration a pull request adds must also state
+`-- +ptah lock_timeout=` and `-- +ptah statement_timeout=`, at no more than
+3 s and 30 s, so a wait for a busy table ends instead of holding every query
+on it. The generator writes both at those values, except into a file that
+runs outside a transaction (a concurrent index build); such a file, or one
+whose statements need longer than 30 s, needs an entry with the reason in
+`go/schema/migrations/gatecheck/timeout_exceptions.go`.
 
 **Exception:** some changes (data backfills, multi-step `ALTER`s, custom DDL)
 cannot be expressed via annotations. In those rare cases, **stop and ask the

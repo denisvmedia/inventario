@@ -50,6 +50,7 @@ require (
 	github.com/swaggo/swag v1.16.6
 	github.com/wk8/go-ordered-map/v2 v2.1.8
 	github.com/yalp/jsonpath v0.0.0-20180802001716-5cc68e5049a0
+	go.yaml.in/yaml/v3 v3.0.6
 	gocloud.dev v0.50.0
 	golang.org/x/crypto v0.61.0
 	golang.org/x/exp v0.0.0-20261210151726-b1bff2ab1152
@@ -207,7 +208,6 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
-	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

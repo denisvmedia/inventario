@@ -479,7 +479,7 @@ function DraftRow({ entry, slug, canWrite }: RowProps) {
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8 text-muted-foreground hover:text-destructive"
+              className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
               onClick={() => void handleDiscard()}
               disabled={discard.isPending}
               aria-label={t("commodities:drafts.discardLabel", { title })}
@@ -644,7 +644,7 @@ function IntakeRow({ entry, slug, canWrite }: RowProps) {
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8 text-muted-foreground hover:text-destructive"
+              className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
               onClick={() => void handleRemove()}
               disabled={remove.isPending}
               aria-label={t("commodities:intake.removeLabel")}

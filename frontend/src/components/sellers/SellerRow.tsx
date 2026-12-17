@@ -93,7 +93,7 @@ export function SellerRow({ seller, href, onEdit, onDelete, className }: SellerR
               type="button"
               size="icon"
               variant="ghost"
-              className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
               onClick={onDelete}
               aria-label={t("sellers:list.delete", { name })}
               data-testid={`seller-row-${seller.id}-delete`}

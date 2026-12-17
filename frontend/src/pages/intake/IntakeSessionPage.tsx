@@ -257,7 +257,7 @@ function SessionView({ session, canWrite, backLink }: SessionViewProps) {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="text-muted-foreground hover:text-destructive"
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
                 onClick={() => void handleRemove()}
                 disabled={busy}
                 aria-label={t("commodities:intake.removeLabel")}

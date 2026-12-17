@@ -111,7 +111,7 @@ test.describe('Exports / Restores (React)', () => {
     // Description is required on both sides — BE validation
     // (jsonapi/restore_operations.go: Required + Length 1..500) and the
     // FE form (`required` + submit-disabled until non-empty). Defaults
-    // for the rest: merge_add + dry_run + include_file_data.
+    // for the rest: merge_add + dry_run.
     await page.getByTestId('restore-description').fill(`E2E dry-run ${Date.now()}`)
     await page.getByTestId('restore-submit').click()
 
@@ -263,7 +263,7 @@ test.describe('Exports / Restores (React)', () => {
       )
       .toBe('completed')
 
-    // Defaults are merge_add + dry_run + include_file_data; description
+    // Defaults are merge_add + dry_run; description
     // is required on both sides.
     await page.getByTestId('restore-description').fill(`E2E imported dry-run ${Date.now()}`)
     await page.getByTestId('restore-submit').click()

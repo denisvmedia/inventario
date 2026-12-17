@@ -228,7 +228,7 @@ describe("features/export/api", () => {
     )
     const result = await createRestore("e1", {
       description: "",
-      options: { strategy: "merge_add", include_file_data: true, dry_run: true },
+      options: { strategy: "merge_add", dry_run: true },
     })
     expect(result.id).toBe("r1")
     expect(body).toEqual({
@@ -236,7 +236,7 @@ describe("features/export/api", () => {
         type: "restores",
         attributes: {
           description: "",
-          options: { strategy: "merge_add", include_file_data: true, dry_run: true },
+          options: { strategy: "merge_add", dry_run: true },
         },
       },
     })

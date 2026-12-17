@@ -20,7 +20,7 @@ where to start, not what to read in full.
 | Model and schema | `go/models/seller.go` | `//ptah:schema:table`, `field`, `index` and `rls:*` annotations are the source of the migrations. |
 | Registry interface | `go/registry/registry.go` | `type SellerRegistry interface`; factory interfaces and `FactorySet` in `go/registry/factories.go`. |
 | Memory registry | `go/registry/memory/sellers.go` | Wired into the factory set in `go/registry/memory/memory.go`. |
-| Postgres registry | `go/registry/postgres/sellers.go` | Wired in `go/registry/postgres/postgres.go`. A hand-written query that reads rows into a struct names its columns with `store.Columns[T]()`, or `store.AliasedColumns[T]("x")` in a join (`store/columns.go`); `select_list_guard_test.go` refuses wildcard select lists and `Prepare*` calls. |
+| Postgres registry | `go/registry/postgres/sellers.go` | Wired in `go/registry/postgres/postgres.go`. A hand-written query that reads rows into a struct names its columns with `store.Columns[T]()`, or `store.AliasedColumns[T]("x")` in a join (`store/columns.go`); `select_list_guard_test.go` refuses wildcard select lists and `Prepare*` calls. A filter on a list of values passes the list as one array argument, `col = ANY($n)` or `col <> ALL($n)` (`anyOf` and `noneOf` in `sqlbuild.go`), never one placeholder per value: the pool keeps statements prepared per connection, and each list length would be another statement. The same guard refuses `In` and `NotIn` calls (go-sqlbuilder, `sqlx.In`). |
 | Shared registry contract | `go/registry/registrytest/sellers.go` | `RunSellerContract`, called by `go/registry/memory/sellers_test.go` and `go/registry/postgres/sellers_test.go`, so both backends pass the same cases. |
 | Service | `go/services/commodity_loan_service.go` | Struct built from `*registry.FactorySet`, methods take `ctx` first. |
 | Background worker | `go/services/trash_purge_worker.go` | Options pattern (`With...`), `Start`/`Stop` around a ticker loop, one `Sweep` per tick. |
@@ -71,7 +71,7 @@ changing anything here; `design-mocks/` is the read-only visual contract.
 | OpenAPI spec and frontend types | `make swagger` | Runs `make swagger-backend` (`cd go && go tool swag init --output docs`) and `make codegen-frontend` (`cd frontend && npm run codegen`). |
 | OpenAPI spec only | `make swagger-backend` | `go/docs/swagger.json`, `go/docs/swagger.yaml` and `go/docs/docs.go` |
 | Frontend types only | `cd frontend && npm run codegen` | `frontend/src/types/api.d.ts` from `go/docs/swagger.json` |
-| Migration | `./scripts/generate-migration.sh <name>` | A new pair in `go/schema/migrations/_sqldata/` and a refreshed `ptah.sum`. Needs a local Docker daemon and Go. |
+| Migration | `./scripts/generate-migration.sh <name>` | A new pair in `go/schema/migrations/_sqldata/`, each file with a statement stating `-- +ptah lock_timeout=` and `-- +ptah statement_timeout=` unless it runs outside a transaction, and a refreshed `ptah.sum`. Needs a local Docker daemon and Go. |
 | `ptah.sum` | Refreshed only by `./scripts/generate-migration.sh`, as its last step | Never rehash it to cover an edited, renamed or rebased migration. After a rebase, regenerate the migration so it sorts after the ones already merged (AGENTS.md, "Database Migrations"). |
 | Schema artifact | `make schema-hcl` | `go/schema/schema.hcl`, through `scripts/generate-schema-hcl.sh` |
 

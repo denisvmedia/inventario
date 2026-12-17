@@ -7,6 +7,10 @@ import {
   scorePassword,
   __resetZxcvbnLoader,
 } from "@/components/auth/PasswordStrengthMeter"
+import { i18next } from "@/i18n"
+import csAuth from "@/i18n/locales/cs/auth.json"
+import enAuth from "@/i18n/locales/en/auth.json"
+import ruAuth from "@/i18n/locales/ru/auth.json"
 import { zxcvbnSpies } from "@/test/global-mocks"
 
 // test/setup.ts mocks the zxcvbn-ts modules for the whole suite: the real
@@ -26,8 +30,9 @@ beforeEach(() => {
   factoryMock.mockReset()
   __resetZxcvbnLoader()
 })
-afterEach(() => {
+afterEach(async () => {
   __resetZxcvbnLoader()
+  await i18next.changeLanguage("en")
 })
 
 describe("scorePassword (heuristic fallback)", () => {
@@ -64,7 +69,7 @@ describe("<PasswordStrengthMeter />", () => {
     // settles, so the call assertion below would still see 0 calls.
     zxcvbnMock.mockReturnValue({
       score: 2,
-      feedback: { suggestions: ["Add another word or two.", "Avoid repeated patterns."] },
+      feedback: { suggestions: ["anotherWord", "repeated"] },
     })
     render(
       <PasswordStrengthMeter
@@ -75,7 +80,43 @@ describe("<PasswordStrengthMeter />", () => {
     )
     await waitFor(() => expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "2"))
     expect(zxcvbnMock).toHaveBeenCalledWith("hunter2", ["alex@example.com"])
-    expect(screen.getByTestId("t-meter-suggestion")).toHaveTextContent(/another word/i)
+    expect(screen.getByTestId("t-meter-suggestion")).toHaveTextContent(
+      enAuth.passwordStrength.suggestions.anotherWord
+    )
+  })
+
+  // #3327: zxcvbn returns its feedback as keys when it gets no translations,
+  // and the meter shows the auth string for the key in the user's language.
+  it("builds the scorer without zxcvbn's English feedback strings", async () => {
+    zxcvbnMock.mockReturnValue({ score: 2, feedback: { suggestions: [] } })
+    render(<PasswordStrengthMeter password="hunter2" />)
+    await waitFor(() => expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "2"))
+    expect(factoryMock).toHaveBeenCalledTimes(1)
+    expect(factoryMock.mock.calls[0][0]).not.toHaveProperty("translations")
+  })
+
+  it.each([
+    ["cs", csAuth],
+    ["ru", ruAuth],
+  ])("shows the suggestion in %s", async (lng, catalog) => {
+    await i18next.changeLanguage(lng)
+    zxcvbnMock.mockReturnValue({ score: 2, feedback: { suggestions: ["useWords", "noNeed"] } })
+    render(<PasswordStrengthMeter password="hunter2" testId="t-meter" />)
+    await waitFor(() =>
+      expect(screen.getByTestId("t-meter-suggestion")).toHaveTextContent(
+        catalog.passwordStrength.suggestions.useWords
+      )
+    )
+    expect(catalog.passwordStrength.suggestions.useWords).not.toBe(
+      enAuth.passwordStrength.suggestions.useWords
+    )
+  })
+
+  it("shows no hint for a suggestion key it has no string for", async () => {
+    zxcvbnMock.mockReturnValue({ score: 2, feedback: { suggestions: ["somethingNew"] } })
+    render(<PasswordStrengthMeter password="hunter2" testId="t-meter" />)
+    await waitFor(() => expect(screen.getByRole("meter")).toHaveAttribute("aria-valuenow", "2"))
+    expect(screen.queryByTestId("t-meter-suggestion")).not.toBeInTheDocument()
   })
 
   it("falls back to the heuristic when the zxcvbn dynamic import fails", async () => {

@@ -27,11 +27,13 @@ var (
 	_ json.Unmarshaler                  = (*RestoreOperation)(nil)
 )
 
-// RestoreOptions contains options for the restore operation
+// RestoreOptions contains options for the restore operation. A restore always
+// brings back the file contents the archive holds, so there is no option for
+// it; an include_file_data attribute in a request or in a stored row is
+// ignored.
 type RestoreOptions struct {
-	Strategy        string `json:"strategy"`
-	IncludeFileData bool   `json:"include_file_data"`
-	DryRun          bool   `json:"dry_run"`
+	Strategy string `json:"strategy"`
+	DryRun   bool   `json:"dry_run"`
 }
 
 // Value implements driver.Valuer so RestoreOptions can be written to a

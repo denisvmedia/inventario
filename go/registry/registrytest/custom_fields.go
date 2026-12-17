@@ -835,6 +835,14 @@ func runCustomFieldQueryContract(t *testing.T, newEnv func(t *testing.T) CustomF
 		}
 		c.Check(search("xy-2"), qt.DeepEquals, []string{"Bravo"})
 		c.Check(search("diese", registry.CustomFieldOptionRef{FieldID: fuel.ID, OptionID: diesel, Label: "Diesel"}), qt.DeepEquals, []string{"Alpha"})
+		c.Check(search("qq",
+			registry.CustomFieldOptionRef{FieldID: fuel.ID, OptionID: petrol, Label: "Petrol"},
+			registry.CustomFieldOptionRef{FieldID: fuel.ID, OptionID: diesel, Label: "Diesel"},
+		), qt.DeepEquals, []string{"Alpha", "Bravo"}, qt.Commentf("any of the options matches"))
+		c.Check(search("qq",
+			registry.CustomFieldOptionRef{FieldID: fuel.ID, OptionID: petrol, Label: "Petrol"},
+			registry.CustomFieldOptionRef{FieldID: plate.ID, OptionID: diesel, Label: "Diesel"},
+		), qt.DeepEquals, []string{"Bravo"}, qt.Commentf("a ref is one field with one option, not any field with any option"))
 		c.Check(search("15000"), qt.HasLen, 0, qt.Commentf("a number is not searched"))
 	})
 }

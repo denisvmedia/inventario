@@ -98,6 +98,13 @@ frontend:
 changelog:
   - 'CHANGELOG.md'
 
+# ---- Deployment guide ----------------------------------------------------
+# A Go test in go/cmd/inventario/initconfig checks the config.yaml example of
+# DEPLOYMENT.md against the keys the config reader accepts. The file is not in
+# `go`, so this filter gates go-test.yml alone on it.
+deployment_guide:
+  - 'DEPLOYMENT.md'
+
 # ---- Frontend codegen drift ----------------------------------------------
 # OpenAPI -> TypeScript regeneration is driven by frontend/scripts/codegen.mjs
 # and consumes go/docs/swagger.json (regenerated from the Go surface).

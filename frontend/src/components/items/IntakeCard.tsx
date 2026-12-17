@@ -136,7 +136,7 @@ export function IntakeCard() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-8 text-muted-foreground hover:text-destructive"
+                    className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
                     onClick={() => void handleRemove(session)}
                     disabled={remove.isPending}
                     aria-label={t("commodities:intake.removeLabel")}

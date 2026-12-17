@@ -1,0 +1,6 @@
+# A policy that turns rules off for every migration: one by name, and a
+# whole category.
+dialect: postgres
+disabled-rules:
+  - destructive/drop-column
+  - locking

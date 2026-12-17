@@ -271,13 +271,6 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	// Silently ignore duplicate registrations.
-	if existing, err := api.userRegistry.GetByEmail(r.Context(), TenantIDFromContext(r.Context()), req.Email); err == nil && existing != nil {
-		api.logAuth(r, "register_duplicate", nil, false, "email already registered")
-		writeJSON(w, http.StatusOK, success)
-		return
-	}
-
 	user := models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{
 			EntityID: models.EntityID{ID: uuid.New().String()},
@@ -289,11 +282,24 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 		// itself vouches for the user, so the account is active immediately.
 		IsActive: inviteBypass,
 	}
+	// Hash before the duplicate check, so a new email and a known one pay the
+	// same bcrypt work and fail the same way (bcrypt refuses a password over
+	// 72 bytes). An answer that skipped the hash would come back measurably
+	// sooner for an email that already has an account. The hash of a
+	// duplicate is discarded; nothing is written for it.
 	if err := user.SetPassword(req.Password); err != nil {
 		slog.ErrorContext(r.Context(), "Failed to hash the password during registration", "error", err)
 		http.Error(w, "Failed to process registration", http.StatusInternalServerError)
 		return
 	}
+
+	// Silently ignore duplicate registrations.
+	if existing, err := api.userRegistry.GetByEmail(r.Context(), TenantIDFromContext(r.Context()), req.Email); err == nil && existing != nil {
+		api.logAuth(r, "register_duplicate", nil, false, "email already registered")
+		writeJSON(w, http.StatusOK, success)
+		return
+	}
+
 	created, err := api.userRegistry.Create(r.Context(), user)
 	if err != nil {
 		// Handle race condition: two concurrent requests with the same email may both pass

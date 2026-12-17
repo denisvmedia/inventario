@@ -2057,6 +2057,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — the owner approved the variant for #3141 although the mock keeps the classes
 - **Reversion plan**: The deviation goes away once `inventario-design` uses the variant on these items (`denisvmedia/inventario-design#21`) and the mirror is synced; this entry is then resolved.
 
+#### 2026-12-17 — A check mark on a highlighted option takes the option's text color
+
+- **Issue/PR**: #3148 / PR #3334
+- **Mock**: The group switcher in [`design-mocks/src/components/LocationGroupSwitcher.tsx`](../../design-mocks/src/components/LocationGroupSwitcher.tsx) (L70) marks the active group with `<Check className="size-4 text-primary shrink-0" />` inside a `DropdownMenuItem`, which highlights on `focus:bg-accent`. `SelectItem` in [`design-mocks/src/components/ui/select.tsx`](../../design-mocks/src/components/ui/select.tsx) (L112, L122) draws its check mark without a class, so the item's `[&_svg:not([class*='text-'])]:text-muted-foreground` colors it muted, on the accent too.
+- **Reality**: The check marks of the sidebar group switcher (`frontend/src/components/GroupSelector.tsx`), the header group switcher next to the role badge (`GroupRoleCluster.tsx`) and the currency picker (`CurrencyCombobox.tsx`) keep `text-primary` at rest and add `in-data-[highlighted]:text-current`, or `in-data-[selected=true]:text-current` in the currency picker's `CommandItem`. The check mark of `SelectItem` in `components/ui/select.tsx` takes `text-muted-foreground in-data-[highlighted]:text-current`. On a highlighted option the check mark turns `text-accent-foreground` with the label: in dark mode it goes from 1.75:1 (primary) and 1.28:1 (muted) to 8.02:1 on the accent, in light mode from 9.73:1 and 3.76:1 to 10.87:1. At rest nothing changes. The two other pickers are not in the mock: the header switcher is a logged deviation (#1258) and the mock's currency picker has no check mark; both copied the switcher's.
+- **Why**: The check mark shows which option is selected, so it needs the 3:1 of WCAG 1.4.11; on the dark accent it all but disappeared. A select opens with its selected option highlighted, so every select in the app showed its check mark at 1.28:1 in dark mode. `frontend/src/__tests__/token-contrast.test.ts` measures the check mark at rest and on the accent in both modes, and fails on a `Check` or `CheckIcon` with a text color inside a menu, select or command item that does not follow the item's text when highlighted. The mock has the same defect in `LocationGroupSwitcher.tsx` L70 and in its `SelectItem`; it has to be reported to `inventario-design`.
+- **Approved by**: user (explicit), 2026-12-17, for the #3148 contrast fix, including the `SelectItem` check mark.
+- **Reversion plan**: The deviation goes away once `inventario-design` makes these check marks follow the item's text and the mirror is synced; this entry is then resolved.
+
 #### 2026-11-29 — Chart colors as text take a `-foreground` shade
 
 - **Issue/PR**: #3108 / PR _pending_
@@ -2184,6 +2193,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Why**: The BE has shipped `include_file_data` on `RestoreOptions` for some time, and the existing standalone page already exposed it as a checkbox. Dropping it from the dialog-only flow would silently change behaviour (attachments would always be restored), so the option is surfaced as a Switch instead.
 - **Approved by**: user (explicit) — confirmed the standalone page and dialog should stay visually aligned via the shared form, which keeps the existing option in place.
 - **Reversion plan**: Remove the switch (and pass `include_file_data: true` unconditionally) if the upstream mock adds a different mechanism or the BE field is deprecated.
+- **Resolved**: 2026-12-17, PR #3339 — back to 1:1. The restore never read the option and always restored the archive's files, so the switch, the `include_file_data` restore option and its catalog keys are gone; the backend ignores the attribute when an older client sends it.
 
 #### 2026-05-12 — Destructive warning only renders when `full_replace` is paired with a non-dry-run
 
