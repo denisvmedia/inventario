@@ -7,9 +7,10 @@
   sorted late, could be left out. It now reads them earliest date first, so
   overdue entries always show and the limit drops only the latest dates
   ([#3362](https://github.com/denisvmedia/inventario/issues/3362)).
-- The **Expiring warranties** list on **Reports & Analytics** asks the server
-  for the five warranties that end next, so it is complete in a group of any
-  size. It used to pick them from the first 10,000 items
+- The **Expiring warranties** and **Recently added** lists on **Reports &
+  Analytics** ask the server for the five warranties that end next and the
+  five items added last, so they are complete in a group of any size. They
+  used to pick them from the first 10,000 items
   ([#3362](https://github.com/denisvmedia/inventario/issues/3362)).
 
 ### Added
