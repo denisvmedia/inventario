@@ -44,7 +44,7 @@ type Config struct {
 	// shared.ReadSection overwrites this struct from a zero-valued wrapper, and
 	// cleanenv can't tell an omitted YAML/env key from an explicit `false` (both
 	// are the bool zero value), so an env-default on a bool could silently flip
-	// an operator's explicit `mfa-enforced: false` back to true or leave a
+	// an operator's explicit `mfa_enforced: false` back to true or leave a
 	// partially-populated config section insecurely false. The pointer makes the
 	// unset/true/false states explicit; demo/preview pass --mfa-enforced=false
 	// to provision a password-only operator (issue #1967).
@@ -58,9 +58,9 @@ type Config struct {
 	// INVENTARIO_BACKOFFICE_BOOTSTRAP_MFA_ENFORCED in shell and forward it as
 	// the --mfa-enforced CLI flag (job-init-data.yaml / job-setup.yaml), and the
 	// flag path (Flags().Changed) already gives flag > config/env > default. The
-	// yaml tag is kept so a config.yaml `backoffice.bootstrap.mfa-enforced` key
-	// still works; only the dead, error-spamming env binding is dropped.
-	MFAEnforced *bool `yaml:"mfa-enforced"`
+	// yaml tag lets the config.yaml section `backoffice.bootstrap` set it with
+	// the `mfa_enforced` key; only the env binding is absent.
+	MFAEnforced *bool `yaml:"mfa_enforced"`
 }
 
 // Command is the cobra wrapper around `backoffice bootstrap`.
