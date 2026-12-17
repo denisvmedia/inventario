@@ -23,7 +23,7 @@ import { DeleteWithItemsDialog } from "@/components/locations/DeleteWithItemsDia
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { AreaItemsPanel } from "@/pages/areas/AreaItemsPanel"
 import { useArea, useDeleteArea, useUpdateArea } from "@/features/areas/hooks"
-import { useCommodities } from "@/features/commodities/hooks"
+import { useContainerItemCounter, type ContainerItemCount } from "@/features/commodities/hooks"
 import { useLocation, useLocations } from "@/features/locations/hooks"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
@@ -60,13 +60,8 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
     enabled: !!area.data?.location_id,
   })
   const allLocations = useLocations({ enabled: !!currentGroup })
-  // Drives the empty-vs-non-empty delete branch (#2137). We only need the
-  // total, so a single-row page keeps the request cheap.
-  const itemsInArea = useCommodities(
-    { areaId: id, perPage: 1, includeInactive: true },
-    { enabled: !!currentGroup && !!id }
-  )
-  const itemCount = itemsInArea.data?.total ?? 0
+  // Counts the area's items when a delete starts, to pick the prompt.
+  const countItems = useContainerItemCounter()
   // Editing the area needs admin or owner; attaching files needs the user
   // role. Other members get the page without the actions the server would
   // refuse.
@@ -78,8 +73,11 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
   const confirm = useConfirm()
 
   const [editOpen, setEditOpen] = useState(initialMode === "edit")
-  // Open state for the non-empty (strategy-choice) delete dialog. #2137
+  // Open state and item counts of the non-empty (strategy-choice) delete
+  // dialog (#2137). The counts outlive the open state, so the copy does not
+  // change while the dialog closes.
   const [deleteWithItemsOpen, setDeleteWithItemsOpen] = useState(false)
+  const [deleteItems, setDeleteItems] = useState<ContainerItemCount>({ total: 0, inactive: 0 })
 
   // Drop-overlay + upload dialog wiring — same pattern as
   // LocationDetailPage. Dragging files anywhere on the page surfaces the
@@ -145,7 +143,17 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
   async function handleDelete() {
     if (!id) return
     // Non-empty → offer the cascade/unlink choice; empty → plain confirm.
-    if (itemCount > 0) {
+    // The count is the server's, inactive items included, as the delete
+    // acts on them too. If the lookup fails, the plain confirm stands in:
+    // the server refuses a plain delete of an area that holds items.
+    let items: ContainerItemCount = { total: 0, inactive: 0 }
+    try {
+      items = await countItems({ areaId: id })
+    } catch {
+      // Fall through to the plain confirm.
+    }
+    if (items.total > 0) {
+      setDeleteItems(items)
       setDeleteWithItemsOpen(true)
       return
     }
@@ -341,7 +349,8 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
         open={canManageLocations && deleteWithItemsOpen}
         kind="area"
         name={area.data?.name ?? ""}
-        itemCount={itemCount}
+        itemCount={deleteItems.total}
+        inactiveCount={deleteItems.inactive}
         isPending={deleteArea.isPending}
         onResolve={(strategy) => {
           setDeleteWithItemsOpen(false)

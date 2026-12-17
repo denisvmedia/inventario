@@ -303,11 +303,12 @@
   },
   "privacy": {
     "mfa": {
-      "backupCodesRemaining_one": "Zbývá pouze {{count}} záložní kód — brzy jej vygenerujte znovu.",
-      "backupCodesRemaining_few": "Zbývají pouze {{count}} záložní kódy — brzy je vygenerujte znovu.",
-      "backupCodesRemaining_many": "Zbývá pouze {{count}} záložního kódu — brzy je vygenerujte znovu.",
-      "backupCodesRemaining_other": "Zbývá pouze {{count}} záložních kódů — brzy je vygenerujte znovu.",
-      "descriptionActive": "TOTP je na vašem účtu povoleno. Kliknutím jej zakážete nebo vygenerujete nové kódy.",
+      "backupCodesNone": "Nezbývá žádný záložní kód.",
+      "backupCodesRemaining_one": "Zbývá pouze {{count}} záložní kód.",
+      "backupCodesRemaining_few": "Zbývají pouze {{count}} záložní kódy.",
+      "backupCodesRemaining_many": "Zbývá pouze {{count}} záložního kódu.",
+      "backupCodesRemaining_other": "Zbývá pouze {{count}} záložních kódů.",
+      "descriptionActive": "TOTP je na vašem účtu povoleno. Kliknutím jej zakážete. Nové záložní kódy získáte, když jej zakážete a znovu nastavíte.",
       "descriptionInactive": "Přidejte autentizační aplikaci, abyste při přihlášení vyžadovali kód.",
       "descriptionUnavailable": "Stav MFA se nepodařilo načíst. Obnovte stránku nebo to zkuste znovu později.",
       "disable": {

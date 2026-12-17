@@ -10,7 +10,7 @@
 import { normaliseSlug } from "@/features/tags/slug"
 import type { Schema } from "@/types"
 
-import type { ListCommoditiesOptions } from "./api"
+import type { CommoditySortField, ListCommoditiesOptions } from "./api"
 import { COMMODITY_SORT_OPTIONS, type CommoditySortOption } from "./constants"
 
 export type TagMatchMode = "all" | "any"
@@ -142,7 +142,9 @@ const CUSTOM_FIELD_SORT_PREFIX = "cf."
 
 // The sort parameter value of query: a field name, or cf.<field id>,
 // prefixed with "-" when descending.
-function sortValue(query: Pick<CommodityQuery, "sort" | "sortDesc" | "customFieldSort">): string {
+function sortValue(
+  query: Pick<CommodityQuery, "sortDesc" | "customFieldSort"> & { sort: CommoditySortField }
+): string {
   const field = query.customFieldSort
     ? `${CUSTOM_FIELD_SORT_PREFIX}${query.customFieldSort}`
     : query.sort

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { recentlyAdded, warrantyBuckets } from "@/features/dashboard/hooks"
+import { expiringRows, recentlyAdded, warrantyCounts } from "@/features/dashboard/hooks"
 import type { Commodity } from "@/features/commodities/api"
 import { coveredWarrantyCount, isWarrantyCovered } from "@/features/commodities/constants"
 
@@ -55,7 +55,7 @@ describe("recentlyAdded", () => {
   })
 })
 
-describe("warrantyBuckets", () => {
+describe("warrantyCounts", () => {
   it("counts each commodity into the right warranty bucket", () => {
     const items: Commodity[] = [
       commodity({ id: "a", warranty_expires_at: "2099-01-01" }),
@@ -64,22 +64,7 @@ describe("warrantyBuckets", () => {
       commodity({ id: "d" }),
       commodity({ id: "e", warranty_expires_at: daysFromNow(10) }),
     ]
-    const { counts } = warrantyBuckets(items, 5)
-    expect(counts).toEqual({ active: 1, expiring: 2, expired: 1, none: 1 })
-  })
-
-  it("returns up to N expiring rows sorted by expiry ascending with the resolved date", () => {
-    const items: Commodity[] = [
-      commodity({ id: "later", warranty_expires_at: daysFromNow(45) }),
-      commodity({ id: "soonest", warranty_expires_at: daysFromNow(2) }),
-      commodity({ id: "middle", warranty_expires_at: daysFromNow(20) }),
-      commodity({ id: "limit-out", warranty_expires_at: daysFromNow(50) }),
-    ]
-    const { expiring } = warrantyBuckets(items, 2)
-    expect(expiring.map((r) => r.commodity.id)).toEqual(["soonest", "middle"])
-    // Each row must carry the resolved date — used by the dashboard
-    // panel's "N days left" pill.
-    expect(expiring[0].expiresAt).toBe(daysFromNow(2))
+    expect(warrantyCounts(items)).toEqual({ active: 1, expiring: 2, expired: 1, none: 1 })
   })
 
   // #3288: one fixed clock so the boundaries do not depend on when the
@@ -95,9 +80,8 @@ describe("warrantyBuckets", () => {
       commodity({ id: "yesterday", warranty_expires_at: "2026-03-09" }),
       commodity({ id: "absent" }),
     ]
-    const { counts, expiring } = warrantyBuckets(items, 10, now)
+    const counts = warrantyCounts(items, now)
     expect(counts).toEqual({ active: 1, expiring: 3, expired: 1, none: 1 })
-    expect(expiring.map((r) => r.commodity.id)).toEqual(["today", "tomorrow", "day60"])
     // Covered today: everything that has not ended, the expiring ones
     // included. The four buckets still add up to every item once.
     expect(coveredWarrantyCount(counts)).toBe(4)
@@ -120,7 +104,19 @@ describe("warrantyBuckets", () => {
       commodity({ id: "tagged-only", tags: ["warranty:2099-01-01"] }),
       commodity({ id: "field-only", warranty_expires_at: "2099-01-01" }),
     ]
-    const { counts } = warrantyBuckets(items, 5)
-    expect(counts).toEqual({ active: 1, expiring: 0, expired: 0, none: 1 })
+    expect(warrantyCounts(items)).toEqual({ active: 1, expiring: 0, expired: 0, none: 1 })
+  })
+})
+
+describe("expiringRows", () => {
+  it("keeps the server's order and pairs each item with its end date", () => {
+    const rows = expiringRows([
+      commodity({ id: "soonest", warranty_expires_at: daysFromNow(2) }),
+      commodity({ id: "undated" }),
+      commodity({ id: "later", warranty_expires_at: daysFromNow(20) }),
+    ])
+    expect(rows.map((r) => r.commodity.id)).toEqual(["soonest", "later"])
+    // The panel's "N days left" pill reads the date.
+    expect(rows[0].expiresAt).toBe(daysFromNow(2))
   })
 })

@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
 import { useSectionVisible } from "@/features/group/sections"
-import { useDashboardData } from "@/features/dashboard/hooks"
+import { useDashboardData, useDashboardLists } from "@/features/dashboard/hooks"
 import { formatValueStat, useValueCaption } from "@/features/dashboard/valueSummary"
 import { useGroupMigrationLock } from "@/features/currency-migration/lock"
 import { cn } from "@/lib/utils"
@@ -27,6 +27,7 @@ export function InventoryOverview() {
   const location = useLocation()
   const { currentGroup } = useCurrentGroup()
   const data = useDashboardData()
+  const lists = useDashboardLists()
   const migrationLock = useGroupMigrationLock()
   const showWarranties = useSectionVisible("warranties")
   const slug = currentGroup?.slug
@@ -99,7 +100,7 @@ export function InventoryOverview() {
       ) : null}
 
       <NeedsAttentionCard />
-      {data.isError ? (
+      {data.isError || lists.isError ? (
         // Error state: render the heading + an alert instead of stat
         // cards. Showing skeletal "0 / $0.00 / Nothing here" on a
         // failed load would read as "you have no inventory" — exactly
@@ -198,14 +199,14 @@ export function InventoryOverview() {
           {showWarranties ? (
             <>
               <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
-                <ExpiringWarranties items={data.expiringWarranties} isLoading={data.isLoading} />
-                <RecentlyAdded items={data.recent} isLoading={data.isLoading} />
+                <ExpiringWarranties items={lists.expiringWarranties} isLoading={lists.isLoading} />
+                <RecentlyAdded items={lists.recent} isLoading={lists.isLoading} />
               </div>
 
               <WarrantyHealth counts={data.warrantyStatusCounts} isLoading={data.isLoading} />
             </>
           ) : (
-            <RecentlyAdded items={data.recent} isLoading={data.isLoading} />
+            <RecentlyAdded items={lists.recent} isLoading={lists.isLoading} />
           )}
         </>
       )}

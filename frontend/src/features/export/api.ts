@@ -147,10 +147,11 @@ export async function getExport(id: string, signal?: AbortSignal): Promise<Expor
   return resolveExport(body.data, id)
 }
 
+// A backup always holds the contents of the files in its scope, so the
+// request has no file-data switch.
 export interface CreateExportRequest {
   type: ExportType
   description: string
-  include_file_data: boolean
   selected_items?: ExportSelectedItem[]
 }
 

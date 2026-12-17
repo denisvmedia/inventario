@@ -214,7 +214,7 @@ func (r *CommodityLoanRegistry) ListPaginated(ctx context.Context, offset, limit
 		now = time.Now()
 	}
 
-	where := loanStateWhere(state, now)
+	where := loanStateWhere(state, now, opts.DueBy)
 
 	var loans []*models.CommodityLoan
 	var total int
@@ -230,7 +230,11 @@ func (r *CommodityLoanRegistry) ListPaginated(ctx context.Context, offset, limit
 		}
 
 		dataSB := newSelect().Select(store.Columns[models.CommodityLoan]()).From(table)
-		addWhere(dataSB, where).Where(live).OrderByDesc("lent_at").OrderByDesc("created_at")
+		addWhere(dataSB, where).Where(live)
+		if opts.SortByDue {
+			dataSB.OrderBy("due_back_at ASC NULLS LAST")
+		}
+		dataSB.OrderByDesc("lent_at").OrderByDesc("created_at")
 		dataQuery, dataArgs := paginate(dataSB, offset, limit).Build()
 		rows, err := tx.QueryxContext(ctx, dataQuery, dataArgs...)
 		if err != nil {
@@ -254,9 +258,10 @@ func (r *CommodityLoanRegistry) ListPaginated(ctx context.Context, offset, limit
 }
 
 // loanStateWhere is the WHERE clause the loan page and its count share, nil
-// for LoanStateAll. Overdue compares due_back_at against now as a calendar
-// date, the format the column stores.
-func loanStateWhere(state registry.LoanState, now time.Time) *sqlb.WhereClause {
+// for LoanStateAll without dueBy. Overdue compares due_back_at against now
+// as a calendar date, the format the column stores; dueBy keeps the loans
+// due on or before that date.
+func loanStateWhere(state registry.LoanState, now time.Time, dueBy string) *sqlb.WhereClause {
 	cond := sqlb.NewCond()
 	var exprs []string
 	switch state {
@@ -272,6 +277,9 @@ func loanStateWhere(state registry.LoanState, now time.Time) *sqlb.WhereClause {
 		exprs = append(exprs, "returned_at IS NOT NULL")
 	case registry.LoanStateAll:
 		// no filter
+	}
+	if dueBy != "" {
+		exprs = append(exprs, "due_back_at IS NOT NULL", cond.LessEqualThan("due_back_at", dueBy))
 	}
 	return andWhere(cond, exprs...)
 }

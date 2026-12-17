@@ -12,7 +12,7 @@ interface PasswordStrengthMeterProps {
   // render that produces a fresh array reference.
   userInputs?: string[]
   // Hint copy under the meter when the field is empty. Defaults to the
-  // generic "8+ characters" nudge.
+  // server's password rule, which the auth schemas check.
   hintKey?: string
   // data-testid for the meter root. The label and suggestion lines get
   // suffixed testIds (`-label`, `-suggestion`) so e2e can assert text.

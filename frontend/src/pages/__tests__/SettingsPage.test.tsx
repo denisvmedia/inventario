@@ -105,6 +105,19 @@ const baseHandlers = [
   msw.get(api("/system"), () => HttpResponse.json({ loan_reminder_due_soon_days: 5 })),
 ]
 
+// The notification toggles GET /settings returns for a user who never set
+// one: the server sends the value it applies for every toggle.
+const SERVER_NOTIFICATION_TOGGLES = {
+  notificationsWarrantyExpiry: true,
+  notificationsMaintenanceReminder: true,
+  notificationsLoanReminder: true,
+  notificationsItemReminder: true,
+  notificationsWeeklyDigest: false,
+  notificationsPriceDrop: true,
+  notificationsChannelEmail: true,
+  notificationsChannelPush: false,
+}
+
 // withGroupHandlers extends baseHandlers with a current group + a GET
 // /g/{slug}/settings stub. The Notifications + new Appearance rows are
 // driven by useUserSettings(), which is disabled until the user has
@@ -134,9 +147,23 @@ function withGroupHandlers(settingsBody: Record<string, unknown> = {}) {
         ],
       })
     ),
-    msw.get(api(`/g/${slug}/settings`), () => HttpResponse.json(settingsBody)),
+    msw.get(api(`/g/${slug}/settings`), () =>
+      HttpResponse.json({ ...SERVER_NOTIFICATION_TOGGLES, ...settingsBody })
+    ),
     msw.get(api("/system"), () => HttpResponse.json({ loan_reminder_due_soon_days: 5 })),
   ]
+}
+
+// notificationSwitch waits for a notification row's switch to become
+// interactive, which it does once the settings have loaded.
+async function notificationSwitch(testId: string): Promise<HTMLButtonElement> {
+  const row = await screen.findByTestId(testId, undefined, { timeout: 4000 })
+  return waitFor(() => {
+    const t = row.querySelector("button[role='switch']") as HTMLButtonElement | null
+    expect(t).not.toBeNull()
+    expect(t?.hasAttribute("disabled")).toBe(false)
+    return t as HTMLButtonElement
+  })
 }
 
 describe("<SettingsPage />", () => {
@@ -665,7 +692,7 @@ describe("<SettingsPage />", () => {
     // render and the section never swaps.
     await screen.findByTestId("settings-page")
     await user.click(await screen.findByTestId("settings-nav-notifications"))
-    // Default for warranty_expiry is `true`; flipping it sends `false`.
+    // The server sends warranty_expiry as on; flipping it sends `false`.
     // The Switch is disabled while the GET /settings response is in
     // flight (the section avoids flicker between optimistic and
     // server-confirmed state) — wait until the row is interactive
@@ -710,13 +737,54 @@ describe("<SettingsPage />", () => {
       expect(t?.hasAttribute("disabled")).toBe(false)
       return t as HTMLButtonElement
     })
-    // The stored value wins over the default (on).
     expect(toggle).toHaveAttribute("aria-checked", "false")
     await user.click(toggle)
     await waitFor(() => {
       expect(lastPatch?.field).toBe("notifications.item_reminder")
       expect(lastPatch?.body).toBe(true)
     })
+  })
+
+  it("shows the weekly digest off when the server says it is off (#3359)", async () => {
+    server.use(...withGroupHandlers({}))
+    const user = userEvent.setup()
+    renderSettings("/settings?g=household")
+    await screen.findByTestId("settings-page")
+    await user.click(await screen.findByTestId("settings-nav-notifications"))
+    const digest = await notificationSwitch("notification-row-weekly-digest")
+    expect(digest).toHaveAttribute("aria-checked", "false")
+    expect(await notificationSwitch("notification-row-price-drop")).toHaveAttribute(
+      "aria-checked",
+      "true"
+    )
+  })
+
+  it("shows a weekly digest the user switched on", async () => {
+    server.use(...withGroupHandlers({ notificationsWeeklyDigest: true }))
+    const user = userEvent.setup()
+    renderSettings("/settings?g=household")
+    await screen.findByTestId("settings-page")
+    await user.click(await screen.findByTestId("settings-nav-notifications"))
+    expect(await notificationSwitch("notification-row-weekly-digest")).toHaveAttribute(
+      "aria-checked",
+      "true"
+    )
+  })
+
+  it("keeps a toggle the server did not send off and disabled", async () => {
+    // An undefined value leaves the key out of the JSON body.
+    server.use(...withGroupHandlers({ notificationsWeeklyDigest: undefined }))
+    const user = userEvent.setup()
+    renderSettings("/settings?g=household")
+    await screen.findByTestId("settings-page")
+    await user.click(await screen.findByTestId("settings-nav-notifications"))
+    // The price-drop switch turning on means the settings have loaded.
+    await notificationSwitch("notification-row-price-drop")
+    const digest = screen
+      .getByTestId("notification-row-weekly-digest")
+      .querySelector("button[role='switch']")
+    expect(digest).toBeDisabled()
+    expect(digest).toHaveAttribute("aria-checked", "false")
   })
 
   describe("reminder lead times", () => {
@@ -734,7 +802,11 @@ describe("<SettingsPage />", () => {
         msw.patch(api("/g/household/settings/:field"), async ({ params, request }) => {
           const body = (await request.json()) as unknown
           patches.push({ field: String(params.field), body })
-          return HttpResponse.json(respond(String(params.field), body))
+          // Like GET, the PATCH response carries every notification toggle.
+          return HttpResponse.json({
+            ...SERVER_NOTIFICATION_TOGGLES,
+            ...respond(String(params.field), body),
+          })
         })
       )
       return patches

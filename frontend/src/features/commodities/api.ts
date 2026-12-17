@@ -108,8 +108,17 @@ interface ValueResponse {
   }
 }
 
+// The sort fields the list endpoint reads. warranty_expires_at is not on the
+// items list's sort menu (COMMODITY_SORT_OPTIONS); Reports reads the next
+// warranties to end with it.
 export type CommoditySortField =
-  "name" | "registered_date" | "purchase_date" | "current_price" | "original_price" | "count"
+  | "name"
+  | "registered_date"
+  | "purchase_date"
+  | "current_price"
+  | "original_price"
+  | "count"
+  | "warranty_expires_at"
 
 // What the list endpoint accepts. The handler treats each field as
 // optional + zero-value-means-no-filter, mirroring the BE

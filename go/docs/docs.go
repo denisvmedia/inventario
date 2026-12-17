@@ -4137,7 +4137,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.\u003cfield id\u003e for a custom field (items without a value last); prefix with '-' for descending",
+                        "description": "Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.\u003cfield id\u003e for a custom field (items without a value last); prefix with '-' for descending",
                         "name": "sort",
                         "in": "query"
                     },
@@ -7086,7 +7086,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Create a new export. A whole-group export in the .inb format (3.5 and later)\ncarries the group's open drafts and the files saved with them; a selected-items\nexport and the legacy XML export do not.",
+                "description": "Create a new export. A whole-group export in the .inb format (3.5 and later)\ncarries the group's open drafts and the files saved with them; a selected-items\nexport and the legacy XML export do not. Every backup holds the contents of the files\nin its scope: the server sets include_file_data to true and ignores a value sent in the request.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -10714,7 +10714,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.\u003cfield id\u003e; prefix with '-' for descending",
+                        "description": "Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.\u003cfield id\u003e; prefix with '-' for descending",
                         "name": "sort",
                         "in": "query"
                     }
@@ -11076,7 +11076,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/settings": {
             "get": {
-                "description": "get current settings",
+                "description": "Get the current user's settings. A notification toggle the user has not set\ncarries the value the server applies, so a client needs no defaults of its own.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11106,7 +11106,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "update entire settings object",
+                "description": "update entire settings object. Like GET, the response carries the value the server\napplies for every notification toggle the user has not set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11153,7 +11153,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/settings/{field}": {
             "patch": {
-                "description": "update a specific setting field.",
+                "description": "update a specific setting field. Like GET, the response carries the value the server\napplies for every notification toggle the user has not set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -23779,7 +23779,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "include_file_data": {
-                    "type": "boolean"
+                    "description": "Whether the archive holds the contents of the files in its scope. An\nexport created through the API always does, so the server sets it to\ntrue and ignores a value sent in the request. For an imported backup it\nsays whether the archive held any file contents.",
+                    "type": "boolean",
+                    "readOnly": true
                 },
                 "invoice_count": {
                     "type": "integer"

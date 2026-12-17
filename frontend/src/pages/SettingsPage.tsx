@@ -970,22 +970,6 @@ function AppearanceSection() {
   )
 }
 
-// Defaults for each toggle when the BE has no row yet — mirrors the
-// `categoryDefaults` / `channelDefaults` maps in
-// go/services/notifications/preferences.go. Kept in lockstep with the BE
-// so the FE shows the same checked-state on first load as the BE would
-// apply on the first send.
-const NOTIFICATION_FIELD_DEFAULTS: Record<string, boolean> = {
-  [SETTING_NOTIFICATIONS_WARRANTY_EXPIRY]: true,
-  [SETTING_NOTIFICATIONS_MAINTENANCE_REMINDER]: true,
-  [SETTING_NOTIFICATIONS_LOAN_REMINDER]: true,
-  [SETTING_NOTIFICATIONS_ITEM_REMINDER]: true,
-  [SETTING_NOTIFICATIONS_WEEKLY_DIGEST]: true,
-  [SETTING_NOTIFICATIONS_PRICE_DROP]: true,
-  [SETTING_NOTIFICATIONS_CHANNEL_EMAIL]: true,
-  [SETTING_NOTIFICATIONS_CHANNEL_PUSH]: false,
-}
-
 // LeadTimeConfig adds a "days before" field under a reminder row (#2805).
 // A list setting holds up to five values; the loan setting holds one,
 // sent as a plain number. Unset means the defaults.
@@ -1169,9 +1153,12 @@ function NotificationsSection() {
           </h3>
           <div className="rounded-xl border border-border divide-y divide-border">
             {group.rows.map((row) => {
-              const checked = settings
-                ? (row.read(settings) ?? NOTIFICATION_FIELD_DEFAULTS[row.field])
-                : NOTIFICATION_FIELD_DEFAULTS[row.field]
+              // The server returns the value it applies for every toggle,
+              // the default of one the user never set included, so the
+              // switch shows exactly that. A value it has not sent yet is
+              // unknown: the switch stays off and disabled.
+              const value = settings ? row.read(settings) : undefined
+              const checked = value === true
               return (
                 <div
                   key={row.field}
@@ -1196,7 +1183,7 @@ function NotificationsSection() {
                   <Switch
                     checked={checked}
                     onCheckedChange={(next) => onToggle(row.field, next)}
-                    disabled={!settings}
+                    disabled={value === undefined}
                     aria-label={t(row.labelKey)}
                   />
                 </div>
