@@ -243,7 +243,8 @@ type XMLManual struct {
 // shape emitted by export.XMLFile (see go/backup/export/service.go).
 //
 // Deliberate omission: there's no `Data` field here even though the
-// XML carries a `<data>` chardata element when IncludeFileData=true.
+// XML carries a `<data>` chardata element when the export's IncludeFileData
+// is true.
 // The decoder routes <data> chardata directly into the upload bucket
 // via streaming base64 decode (see processor.streamDecodeFileData) so
 // the blob bytes never reside in memory. Tests that assemble an XMLFile
