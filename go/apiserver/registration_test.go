@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -173,6 +174,8 @@ func TestHandleRegister_DuplicateEmailReturns200WithoutSideEffects(t *testing.T)
 		Name:     "Existing",
 		IsActive: true,
 	}
+	c.Assert(existing.SetPassword("Original123"), qt.IsNil)
+	before := *existing
 	userReg := &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{existing.ID: existing}}}
 	emailSvc := &blockingEmailService{verificationCh: make(chan asyncEmailObservation, 1)}
 	r := newRegistrationRouter(apiserver.RegistrationParams{
@@ -195,10 +198,10 @@ func TestHandleRegister_DuplicateEmailReturns200WithoutSideEffects(t *testing.T)
 	c.Assert(w.Body.String(), qt.Contains, "check your email")
 	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusVerificationRequired)
 
-	// Only the pre-existing user remains; no new row was inserted.
+	// Only the pre-existing user remains, unchanged: the password hashed for
+	// the duplicate is discarded, not stored on the existing account.
 	c.Assert(userReg.users, qt.HasLen, 1)
-	_, ok := userReg.users[existing.ID]
-	c.Assert(ok, qt.IsTrue)
+	c.Assert(userReg.users[existing.ID], qt.DeepEquals, &before)
 
 	// And no verification email may fire for a duplicate. Polled across the
 	// grace window so a late-scheduled goroutine cannot slip past a single
@@ -234,12 +237,50 @@ func TestHandleRegister_CreateRaceErrEmailAlreadyExistsReturns200(t *testing.T) 
 	assertNoVerificationEmail(t, emailSvc)
 }
 
-// TestHandleRegister_BodyDoesNotRevealExistingAccount pins the promise of
-// RegisterResponse: within one mode, a new email, an email that already has
-// an account, and an email that loses the create race all get a
-// byte-identical body. It also pins that a valid invite decides the status
-// before the registration mode does.
-func TestHandleRegister_BodyDoesNotRevealExistingAccount(t *testing.T) {
+// registrationVariants are the states an email can be in when someone
+// registers it: no account yet, an active account, an account that is not
+// active (its email is unverified or it awaits approval), and no account at
+// the lookup but one by the time of the insert (the create race). A caller
+// must not be able to tell them apart.
+func registrationVariants(email string) []struct {
+	name    string
+	userReg func() registry.UserRegistry
+} {
+	existingAccount := func(active bool) registry.UserRegistry {
+		existing := &models.User{
+			TenantAwareEntityID: models.TenantAwareEntityID{
+				EntityID: models.EntityID{ID: "existing-user"},
+				TenantID: testTenantID,
+			},
+			Email:        email,
+			PasswordHash: "existing-password-hash",
+			Name:         "Existing",
+			IsActive:     active,
+		}
+		return &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{existing.ID: existing}}}
+	}
+	return []struct {
+		name    string
+		userReg func() registry.UserRegistry
+	}{
+		{name: "fresh", userReg: func() registry.UserRegistry {
+			return &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{}}}
+		}},
+		{name: "active account", userReg: func() registry.UserRegistry { return existingAccount(true) }},
+		{name: "inactive account", userReg: func() registry.UserRegistry { return existingAccount(false) }},
+		{name: "create race", userReg: func() registry.UserRegistry {
+			return &duplicateEmailUserRegistry{registrationUserRegistry: &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{}}}}
+		}},
+	}
+}
+
+// TestHandleRegister_AnswerDoesNotRevealExistingAccount pins the promise of
+// RegisterResponse: within one mode, every registration variant gets the
+// same status, a byte-identical body and the same headers, and pays the same
+// hashing work, so neither the answer nor its timing tells whether the email
+// has an account. It also pins that a valid invite decides the status before
+// the registration mode does.
+func TestHandleRegister_AnswerDoesNotRevealExistingAccount(t *testing.T) {
 	const email = "someone@example.com"
 	modes := []struct {
 		name   string
@@ -253,33 +294,13 @@ func TestHandleRegister_BodyDoesNotRevealExistingAccount(t *testing.T) {
 		{name: "approval with invite", mode: models.RegistrationModeApproval, invite: true, want: apiserver.RegistrationStatusActive},
 		{name: "open with invite", mode: models.RegistrationModeOpen, invite: true, want: apiserver.RegistrationStatusActive},
 	}
-	variants := []struct {
-		name    string
-		userReg func() registry.UserRegistry
-	}{
-		{name: "fresh", userReg: func() registry.UserRegistry {
-			return &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{}}}
-		}},
-		{name: "duplicate", userReg: func() registry.UserRegistry {
-			existing := &models.User{
-				TenantAwareEntityID: models.TenantAwareEntityID{
-					EntityID: models.EntityID{ID: "existing-user"},
-					TenantID: testTenantID,
-				},
-				Email: email,
-				Name:  "Existing",
-			}
-			return &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{existing.ID: existing}}}
-		}},
-		{name: "create race", userReg: func() registry.UserRegistry {
-			return &duplicateEmailUserRegistry{registrationUserRegistry: &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{}}}}
-		}},
-	}
+	variants := registrationVariants(email)
 
 	for _, m := range modes {
 		t.Run(m.name, func(t *testing.T) {
 			c := qt.New(t)
 			bodies := make(map[string]string, len(variants))
+			headers := make(map[string]http.Header, len(variants))
 			for _, v := range variants {
 				f := newInviteFixture(c)
 				r := newRegistrationRouterWithInvites(apiserver.RegistrationParams{
@@ -298,17 +319,72 @@ func TestHandleRegister_BodyDoesNotRevealExistingAccount(t *testing.T) {
 					payload["invite_token"] = f.mintInvite(c)
 				}
 
+				before := models.BcryptRunsForTesting()
 				w := postRegister(c, r, payload)
 
+				c.Assert(models.BcryptRunsForTesting()-before, qt.Equals, int64(1),
+					qt.Commentf("%s: every variant hashes the submitted password exactly once", v.name))
 				c.Assert(w.Code, qt.Equals, http.StatusOK, qt.Commentf("%s: %s", v.name, w.Body.String()))
 				c.Assert(registerStatus(c, w), qt.Equals, m.want, qt.Commentf(v.name))
 				bodies[v.name] = w.Body.String()
+				headers[v.name] = w.Header()
 			}
 			for _, v := range variants[1:] {
 				c.Assert(bodies[v.name], qt.Equals, bodies[variants[0].name],
 					qt.Commentf("the %s body differs from the %s body", v.name, variants[0].name))
+				c.Assert(headers[v.name], qt.DeepEquals, headers[variants[0].name],
+					qt.Commentf("the %s headers differ from the %s headers", v.name, variants[0].name))
 			}
 		})
+	}
+}
+
+// accountSnapshot copies the account registered under email, or returns nil
+// when there is none, so a later snapshot can show whether it changed.
+func accountSnapshot(c *qt.C, userReg registry.UserRegistry, email string) *models.User {
+	user, err := userReg.GetByEmail(context.Background(), testTenantID, email)
+	if errors.Is(err, registry.ErrNotFound) {
+		return nil
+	}
+	c.Assert(err, qt.IsNil)
+	return new(*user)
+}
+
+// bcrypt refuses a password over 72 bytes, which ValidatePassword lets
+// through. The refusal must reach a known email the same way it reaches a
+// new one: a duplicate that skipped the hash would answer 200 where a new
+// email gets 500, and the status alone would reveal the account.
+func TestHandleRegister_OverlongPasswordDoesNotRevealExistingAccount(t *testing.T) {
+	c := qt.New(t)
+	const email = "someone@example.com"
+	password := "Password1" + strings.Repeat("x", 72)
+	c.Assert(models.ValidatePassword(password), qt.IsNil)
+
+	variants := registrationVariants(email)
+	answers := make(map[string]string, len(variants))
+	for _, v := range variants {
+		userReg := v.userReg()
+		before := accountSnapshot(c, userReg, email)
+		r := newRegistrationRouter(apiserver.RegistrationParams{
+			UserRegistry:         userReg,
+			VerificationRegistry: memory.NewEmailVerificationRegistry(),
+			EmailService:         &blockingEmailService{},
+			RateLimiter:          services.NewInMemoryAuthRateLimiter(),
+		}, models.RegistrationModeOpen)
+
+		w := postRegister(c, r, map[string]string{
+			"email":    email,
+			"name":     "Someone",
+			"password": password,
+		})
+
+		answers[v.name] = fmt.Sprintf("%d %s", w.Code, w.Body.String())
+		c.Assert(accountSnapshot(c, userReg, email), qt.DeepEquals, before,
+			qt.Commentf("%s: the refused registration changed the accounts", v.name))
+	}
+	for _, v := range variants[1:] {
+		c.Assert(answers[v.name], qt.Equals, answers[variants[0].name],
+			qt.Commentf("the %s answer differs from the %s answer", v.name, variants[0].name))
 	}
 }
 
