@@ -71,6 +71,7 @@ matters more than wall-time.
 | `go_migrations`    | `go/schema/migrations/_sqldata/**` and `.github/scripts/previous-release-compat.sh`. Gates `previous-release-compat.yml` |
 | `frontend`         | Any `frontend/**`, `Makefile`                                                                                                                            |
 | `changelog`        | `CHANGELOG.md` alone. Gates the `changelog` job of `frontend-test.yml`, which runs the CHANGELOG.md guard of the What's new page when no other frontend input changed. The file is in neither `frontend` nor `image_inputs`: what a change to it alone can break is the parse. New entries go in `changelog.d/`, which the build does not read |
+| `deployment_guide` | `DEPLOYMENT.md` alone. Gates `go-test.yml`, whose `go/cmd/inventario/initconfig` test checks the config.yaml example in the file against the keys the config reader accepts |
 | `frontend_codegen` | The codegen script, `frontend/package*.json`, `frontend/src/types/api.d.ts`, plus any Go file or `Makefile` (Go drives `swagger.json`, the codegen input) |
 | `frontend_i18n`    | `frontend/src/**`, `frontend/i18next.config.ts`, `frontend/scripts/i18n-check.mjs`, `frontend/package*.json`                                            |
 | `e2e`              | `e2e/**` or `docker-compose.e2e.yaml`                                                                                                                    |
@@ -94,6 +95,7 @@ under `dorny/paths-filter`'s default semantics.
 | `CHANGELOG.md` only                  | `markdown-lint` and the `changelog` job of `frontend-test` (the CHANGELOG.md guard alone) |
 | A changelog fragment only (`changelog.d/*.md`) | `markdown-lint` only: markdownlint skips the fragment, and the step after it runs `.github/scripts/changelog-assemble.sh --check` |
 | Root markdown only (`README.md`)     | `markdown-lint` only. The 13 ecosystem-gated workflows skip; the narrowly-filtered ones (helm-lint, cli-integration-test, smoke tests, release dry-run, renovate-config) also skip          |
+| `DEPLOYMENT.md` only                 | `markdown-lint` and `go-test` (a test checks the file's config.yaml example) |
 | Backend only (`go/**`)               | `go-test`, `go-test-postgres`, `go-lint`, `go-swagger-docs`, `frontend-codegen` (Go drives swagger.json), `frontend-embed-smoke-test`, `docker.yml` with `e2e-tests-linux[chromium]`, the kind smoke test and the Helm kind smoke test; Firefox + macOS-webkit + the other frontend-* workflows skip |
 | Model annotations or the migration chain (`go/models/**`, `go/schema/**`) | `migration-plan` on top of the backend set — it posts the schema delta against a base-state database and fails on a destructive one unless the PR carries the `allow-destructive` label |
 | A migration (`go/schema/migrations/_sqldata/**`) | `previous-release-compat` on top of the two rows above — it runs the previous release's registry tests against the new schema and fails on a test the change breaks unless the PR carries the `breaks-previous-release` label |

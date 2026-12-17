@@ -1,3 +1,4 @@
+import type { TranslationKeys } from "@zxcvbn-ts/core"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -40,6 +41,7 @@ export function scorePassword(password: string): 0 | 1 | 2 | 3 | 4 {
 
 interface ZxcvbnScore {
   score: 0 | 1 | 2 | 3 | 4
+  // The key of zxcvbn's first suggestion, such as "anotherWord".
   suggestion?: string
 }
 
@@ -65,10 +67,8 @@ let zxcvbnLoader: Promise<ZxcvbnScorer> | null = null
 async function loadZxcvbn(): Promise<ZxcvbnScorer> {
   if (!zxcvbnLoader) {
     zxcvbnLoader = (async () => {
-      // Note for future-updaters: @zxcvbn-ts/language-en publishes on a
-      // slower cadence than core/language-common. As of this writing the
-      // latest stable tags are core/common 4.1.2 and language-en 4.1.1 —
-      // the package.json mismatch is intentional, not a missed bump.
+      // @zxcvbn-ts/language-en publishes on a slower cadence than core and
+      // language-common, so their versions in package.json differ.
       const [core, common, en] = await Promise.all([
         import("@zxcvbn-ts/core"),
         import("@zxcvbn-ts/language-common"),
@@ -77,8 +77,10 @@ async function loadZxcvbn(): Promise<ZxcvbnScorer> {
       // v4 dropped the global zxcvbn()/zxcvbnOptions singletons in favour of
       // an instance: build one configured factory and reuse it for every
       // score. The dictionaries are large, so we only ever want a single one.
+      // The English pack gives its word lists only. Without `translations`
+      // zxcvbn returns its feedback as keys, which the meter looks up in
+      // the auth namespace, so the hint follows the user's language.
       const zxcvbn = new core.ZxcvbnFactory({
-        translations: en.translations,
         graphs: common.adjacencyGraphs,
         dictionary: {
           ...common.dictionary,
@@ -117,6 +119,32 @@ const STRENGTH_LABELS = [
   "auth:passwordStrength.good",
   "auth:passwordStrength.strong",
 ] as const
+
+type SuggestionKey = keyof TranslationKeys["suggestions"]
+
+// The auth key of the hint for each suggestion key zxcvbn can return. The
+// Record type fails the typecheck when a zxcvbn upgrade adds a key.
+const SUGGESTIONS: Record<SuggestionKey, string> = {
+  allUppercase: "auth:passwordStrength.suggestions.allUppercase",
+  anotherWord: "auth:passwordStrength.suggestions.anotherWord",
+  associatedYears: "auth:passwordStrength.suggestions.associatedYears",
+  capitalization: "auth:passwordStrength.suggestions.capitalization",
+  dates: "auth:passwordStrength.suggestions.dates",
+  l33t: "auth:passwordStrength.suggestions.l33t",
+  longerKeyboardPattern: "auth:passwordStrength.suggestions.longerKeyboardPattern",
+  noNeed: "auth:passwordStrength.suggestions.noNeed",
+  pwned: "auth:passwordStrength.suggestions.pwned",
+  recentYears: "auth:passwordStrength.suggestions.recentYears",
+  repeated: "auth:passwordStrength.suggestions.repeated",
+  reverseWords: "auth:passwordStrength.suggestions.reverseWords",
+  sequences: "auth:passwordStrength.suggestions.sequences",
+  useWords: "auth:passwordStrength.suggestions.useWords",
+}
+
+// A key the map does not know shows no hint rather than the raw key.
+function suggestionI18nKey(key: string | undefined): string | undefined {
+  return key && Object.hasOwn(SUGGESTIONS, key) ? SUGGESTIONS[key as SuggestionKey] : undefined
+}
 
 const BAR_COLORS = [
   "bg-destructive/80",
@@ -174,6 +202,7 @@ export function PasswordStrengthMeter({
   // bars row itself is omitted entirely when the password is empty (per
   // the #1381 acceptance criterion: "empty = no bars rendered").
   const litBars = Math.max(score, 1)
+  const suggestionKey = suggestionI18nKey(liveZxcvbn?.suggestion)
   return (
     <div className="space-y-1.5" data-testid={testId}>
       {password ? (
@@ -203,12 +232,12 @@ export function PasswordStrengthMeter({
       >
         {password ? labelText : t(hintKey)}
       </p>
-      {liveZxcvbn?.suggestion ? (
+      {suggestionKey ? (
         <p
           className="text-xs text-muted-foreground"
           data-testid={testId ? `${testId}-suggestion` : undefined}
         >
-          {liveZxcvbn.suggestion}
+          {t(suggestionKey)}
         </p>
       ) : null}
     </div>

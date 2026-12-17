@@ -82,9 +82,8 @@ func TestRestoreService_RestoreFromXML(t *testing.T) {
 </inventory>`
 
 		options := types.RestoreOptions{
-			Strategy:        types.RestoreStrategyFullReplace,
-			IncludeFileData: false,
-			DryRun:          false,
+			Strategy: types.RestoreStrategyFullReplace,
+			DryRun:   false,
 		}
 
 		stats, err := proc.RestoreFromXML(ctx, strings.NewReader(xmlData), options)
@@ -171,9 +170,8 @@ func TestRestoreService_RestoreFromXML(t *testing.T) {
 </inventory>`, createdLocation.UUID)
 
 		options := types.RestoreOptions{
-			Strategy:        types.RestoreStrategyMergeAdd,
-			IncludeFileData: false,
-			DryRun:          false,
+			Strategy: types.RestoreStrategyMergeAdd,
+			DryRun:   false,
 		}
 
 		stats, err := proc.RestoreFromXML(ctx, strings.NewReader(xmlData), options)
@@ -234,9 +232,8 @@ func TestRestoreService_RestoreFromXML(t *testing.T) {
 </inventory>`, createdLocation.UUID)
 
 		options := types.RestoreOptions{
-			Strategy:        types.RestoreStrategyMergeUpdate,
-			IncludeFileData: false,
-			DryRun:          false,
+			Strategy: types.RestoreStrategyMergeUpdate,
+			DryRun:   false,
 		}
 
 		stats, err := proc.RestoreFromXML(ctx, strings.NewReader(xmlData), options)
@@ -288,9 +285,8 @@ func TestRestoreService_RestoreFromXML(t *testing.T) {
 </inventory>`
 
 		options := types.RestoreOptions{
-			Strategy:        types.RestoreStrategyFullReplace,
-			IncludeFileData: false,
-			DryRun:          true, // Dry run mode
+			Strategy: types.RestoreStrategyFullReplace,
+			DryRun:   true, // Dry run mode
 		}
 
 		stats, err := proc.RestoreFromXML(ctx, strings.NewReader(xmlData), options)
@@ -331,9 +327,8 @@ func TestRestoreService_RestoreFromXML(t *testing.T) {
 </inventory>`
 
 		options := types.RestoreOptions{
-			Strategy:        "invalid_strategy",
-			IncludeFileData: false,
-			DryRun:          false,
+			Strategy: "invalid_strategy",
+			DryRun:   false,
 		}
 
 		_, err = proc.RestoreFromXML(ctx, strings.NewReader(xmlData), options)
@@ -405,9 +400,8 @@ func TestRestoreService_GroupCurrencyValidation(t *testing.T) {
 
 	reader := strings.NewReader(xmlContent)
 	options := types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: false,
-		DryRun:          false,
+		Strategy: types.RestoreStrategyFullReplace,
+		DryRun:   false,
 	}
 
 	stats, err := proc.RestoreFromXML(ctx, reader, options)
@@ -497,9 +491,8 @@ func TestRestoreService_NoGroupCurrencySet(t *testing.T) {
 
 	reader := strings.NewReader(xmlContent)
 	options := types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: false,
-		DryRun:          false,
+		Strategy: types.RestoreStrategyFullReplace,
+		DryRun:   false,
 	}
 
 	stats, err := proc.RestoreFromXML(ctx, reader, options)
@@ -634,9 +627,8 @@ func TestRestoreService_SampleXMLStructure(t *testing.T) {
 
 	reader := strings.NewReader(xmlContent)
 	options := types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: false,
-		DryRun:          false,
+		Strategy: types.RestoreStrategyFullReplace,
+		DryRun:   false,
 	}
 
 	stats, err := proc.RestoreFromXML(ctx, reader, options)
@@ -737,9 +729,8 @@ func TestRestoreService_ActualSampleXML(t *testing.T) {
 
 	reader := strings.NewReader(string(xmlContent))
 	options := types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: false,
-		DryRun:          false,
+		Strategy: types.RestoreStrategyFullReplace,
+		DryRun:   false,
 	}
 
 	stats, err := proc.RestoreFromXML(ctx, reader, options)

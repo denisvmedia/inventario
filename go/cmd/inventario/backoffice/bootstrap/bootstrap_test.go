@@ -3,6 +3,8 @@ package bootstrap_test
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -367,4 +369,31 @@ func TestBootstrap_MFADisabledByFlag(t *testing.T) {
 	c.Assert(users, qt.HasLen, 1)
 	c.Assert(users[0].MFAEnforced, qt.IsFalse,
 		qt.Commentf("--mfa-enforced=false must provision a password-only operator"))
+}
+
+// TestBootstrap_MFADisabledByConfigFile pins the config-file spelling of the
+// same opt-out: `mfa_enforced: false` under the top-level
+// `backoffice.bootstrap:` key of config.yaml provisions a password-only
+// operator.
+func TestBootstrap_MFADisabledByConfigFile(t *testing.T) {
+	c := qt.New(t)
+	fs := setupMemoryAsPostgres(c)
+
+	path := filepath.Join(c.TempDir(), "config.yaml")
+	c.Assert(os.WriteFile(path, []byte("backoffice.bootstrap:\n  mfa_enforced: false\n"), 0o600), qt.IsNil)
+	restore := shared.GetConfigFile()
+	c.Cleanup(func() { shared.SetConfigFile(restore) })
+	shared.SetConfigFile(path)
+
+	_, err := runBootstrap(c, "postgres://test",
+		"--email=admin@example.com",
+		"--name=Ops Admin",
+	)
+	c.Assert(err, qt.IsNil)
+
+	users, err := fs.BackofficeUserRegistry.List(context.Background())
+	c.Assert(err, qt.IsNil)
+	c.Assert(users, qt.HasLen, 1)
+	c.Assert(users[0].MFAEnforced, qt.IsFalse,
+		qt.Commentf("mfa_enforced: false in config.yaml must provision a password-only operator"))
 }

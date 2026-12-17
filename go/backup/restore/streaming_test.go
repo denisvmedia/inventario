@@ -84,9 +84,8 @@ func TestRestoreService_StreamingXMLParsing(t *testing.T) {
 
 	reader := strings.NewReader(xmlContent)
 	options := types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: false,
-		DryRun:          false,
+		Strategy: types.RestoreStrategyFullReplace,
+		DryRun:   false,
 	}
 
 	// This should work without any "unexpected token type" errors
@@ -177,9 +176,8 @@ func TestRestoreService_LoggedRestoreWithStreaming(t *testing.T) {
 
 	reader := strings.NewReader(xmlContent)
 	options := types.RestoreOptions{
-		Strategy:        types.RestoreStrategyFullReplace,
-		IncludeFileData: false,
-		DryRun:          false,
+		Strategy: types.RestoreStrategyFullReplace,
+		DryRun:   false,
 	}
 
 	// Test the detailed logging restore process - we'll just test the regular restore for now

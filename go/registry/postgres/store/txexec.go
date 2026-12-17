@@ -89,22 +89,17 @@ func (r *TxExecutor[T]) ScanByField(ctx context.Context, field FieldValue) iter.
 // round trip each, and when the caller is already iterating something else it
 // costs a second connection for the whole walk.
 //
-// sqlx.In expands the placeholder list and Rebind converts it to the driver's
-// dialect, so this does not depend on array support.
+// The values go as one array argument, `field = ANY($1)`. The pool keeps every
+// statement prepared, and an IN with a placeholder per value would be another
+// statement for every number of values.
 func (r *TxExecutor[T]) ScanByFieldIn(ctx context.Context, field string, values []string) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
 		if len(values) == 0 {
 			return
 		}
 
-		query, args, err := sqlx.In(fmt.Sprintf("SELECT %s FROM %s WHERE %s IN (?)", Columns[T](), r.table, field), values)
-		if err != nil {
-			var zero T
-			yield(zero, err)
-			return
-		}
-
-		rows, err := r.tx.QueryxContext(ctx, r.tx.Rebind(query), args...)
+		query := fmt.Sprintf("SELECT %s FROM %s WHERE %s = ANY($1)", Columns[T](), r.table, field)
+		rows, err := r.tx.QueryxContext(ctx, query, values)
 		if err != nil {
 			var zero T
 			yield(zero, err)
@@ -130,21 +125,15 @@ func (r *TxExecutor[T]) ScanByFieldIn(ctx context.Context, field string, values 
 
 // ExistsByFieldIn reports whether any row matches one of the values. The
 // database stops at the first match, and nothing is scanned into a struct.
+// The values go as one array argument, as in ScanByFieldIn.
 func (r *TxExecutor[T]) ExistsByFieldIn(ctx context.Context, field string, values []string) (bool, error) {
 	if len(values) == 0 {
 		return false, nil
 	}
 
-	query, args, err := sqlx.In(
-		fmt.Sprintf("SELECT EXISTS (SELECT 1 FROM %s WHERE %s IN (?))", r.table, field),
-		values,
-	)
-	if err != nil {
-		return false, errxtrace.Wrap("failed to build the exists query", err)
-	}
-
+	query := fmt.Sprintf("SELECT EXISTS (SELECT 1 FROM %s WHERE %s = ANY($1))", r.table, field)
 	var exists bool
-	if err := r.tx.QueryRowxContext(ctx, r.tx.Rebind(query), args...).Scan(&exists); err != nil {
+	if err := r.tx.QueryRowxContext(ctx, query, values).Scan(&exists); err != nil {
 		return false, errxtrace.Wrap("failed to check existence", err)
 	}
 	return exists, nil

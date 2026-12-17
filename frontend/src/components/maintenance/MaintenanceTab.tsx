@@ -373,7 +373,7 @@ function ScheduleCard({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
                   onClick={onDelete}
                   data-testid={`schedule-${schedule.id}-delete`}
                 >

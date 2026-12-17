@@ -66,9 +66,9 @@ func TestCommodityEventWhereSQL(t *testing.T) {
 		{
 			opts: registry.CommodityEventListOptions{Kinds: []models.CommodityEventKind{"updated", "moved"}},
 			want: sqlCase{
-				name: "kinds become an IN list",
-				sql:  "SELECT COUNT(*) FROM commodity_events WHERE commodity_id = $1 AND kind IN ($2, $3)",
-				args: []any{"com-1", "updated", "moved"},
+				name: "kinds become an array argument",
+				sql:  "SELECT COUNT(*) FROM commodity_events WHERE commodity_id = $1 AND kind = ANY($2)",
+				args: []any{"com-1", []string{"updated", "moved"}},
 			},
 		},
 	} {
@@ -395,8 +395,8 @@ func TestOwnedRowExistsSQL(t *testing.T) {
 			purged: []string{"group-1", "group-2"},
 			want: sqlCase{
 				name: "purged groups are excluded",
-				sql:  "SELECT EXISTS (SELECT 1 FROM commodities t WHERE t.tenant_id = $1 AND t.created_by_user_id = $2 AND t.group_id NOT IN ($3, $4))",
-				args: []any{"tenant-1", "user-1", "group-1", "group-2"},
+				sql:  "SELECT EXISTS (SELECT 1 FROM commodities t WHERE t.tenant_id = $1 AND t.created_by_user_id = $2 AND t.group_id <> ALL($3))",
+				args: []any{"tenant-1", "user-1", []string{"group-1", "group-2"}},
 			},
 		},
 		{
@@ -406,9 +406,9 @@ func TestOwnedRowExistsSQL(t *testing.T) {
 			heirsFrom: "group_memberships",
 			want: sqlCase{
 				name: "only rows without an heir",
-				sql: "SELECT EXISTS (SELECT 1 FROM commodities t WHERE t.tenant_id = $1 AND t.created_by_user_id = $2 AND t.group_id NOT IN ($3) " +
+				sql: "SELECT EXISTS (SELECT 1 FROM commodities t WHERE t.tenant_id = $1 AND t.created_by_user_id = $2 AND t.group_id <> ALL($3) " +
 					"AND NOT EXISTS (SELECT 1 FROM group_memberships m WHERE m.tenant_id = t.tenant_id AND m.group_id = t.group_id AND m.member_user_id <> $4))",
-				args: []any{"tenant-1", "user-1", "group-1", "user-1"},
+				args: []any{"tenant-1", "user-1", []string{"group-1"}, "user-1"},
 			},
 		},
 	} {

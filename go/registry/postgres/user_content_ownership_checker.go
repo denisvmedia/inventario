@@ -115,7 +115,7 @@ func ownedRowExistsQuery(table, authorColumn, groupColumn, heirsFrom, tenantID, 
 	owned := newSelect().Select("1").From(table + " t")
 	owned.Where(owned.Equal("t.tenant_id", tenantID), owned.Equal("t."+authorColumn, userID))
 	if len(purgedGroupIDs) > 0 {
-		owned.Where(owned.NotIn("t."+groupColumn, anyStrings(purgedGroupIDs)...))
+		owned.Where(noneOf(&owned.Cond, "t."+groupColumn, purgedGroupIDs))
 	}
 	if heirsFrom != "" {
 		owned.Where(fmt.Sprintf(

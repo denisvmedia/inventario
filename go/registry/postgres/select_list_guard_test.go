@@ -48,7 +48,9 @@ var registrySQLDirs = []string{
 // TestRegistrySource_NamesSelectedColumns fails on a wildcard select list in a
 // string literal of the registry's source, and on a call that prepares a
 // statement, whose result columns would be fixed for the life of the
-// connection.
+// connection. It also fails on an In or NotIn call (go-sqlbuilder, sqlx),
+// which writes one placeholder per value: each list length would be another
+// statement in the connection's cache (#3154).
 func TestRegistrySource_NamesSelectedColumns(t *testing.T) {
 	for _, dir := range registrySQLDirs {
 		t.Run(dir, func(t *testing.T) {
@@ -64,8 +66,8 @@ func TestRegistrySource_NamesSelectedColumns(t *testing.T) {
 	}
 }
 
-// The scan reports each kind of wildcard and a prepare call in a file written
-// to break the rule.
+// The scan reports each kind of wildcard, a prepare call and an IN list in a
+// file written to break the rules.
 func TestRegistrySource_NamesSelectedColumns_ReportsAWildcard(t *testing.T) {
 	c := qt.New(t)
 
@@ -78,6 +80,9 @@ func TestRegistrySource_NamesSelectedColumns_ReportsAWildcard(t *testing.T) {
 		"testdata/select_list_guard/wildcards.go:16: f.*",
 		"testdata/select_list_guard/wildcards.go:17: *",
 		"testdata/select_list_guard/wildcards.go:20: PrepareContext call",
+		"testdata/select_list_guard/wildcards.go:22: In call (pass the list as one array argument)",
+		"testdata/select_list_guard/wildcards.go:23: NotIn call (pass the list as one array argument)",
+		"testdata/select_list_guard/wildcards.go:24: In call (pass the list as one array argument)",
 	})
 }
 
@@ -112,8 +117,9 @@ func TestSelectListGuard_ReportsAWildcardStatement(t *testing.T) {
 
 // scanRegistrySource parses the non-test Go files under dir, testdata
 // directories left out, and returns a finding for each wildcard in a string
-// literal and each call of a method or function whose name starts with
-// Prepare. It also returns how many files it parsed.
+// literal, each call of a method or function whose name starts with
+// Prepare, and each In or NotIn call, see isInListCall. It also returns how
+// many files it parsed.
 func scanRegistrySource(dir string) (findings []string, scanned int, err error) {
 	fset := token.NewFileSet()
 
@@ -169,16 +175,31 @@ func scanFile(fset *token.FileSet, file *ast.File) []string {
 			}
 		case *ast.CallExpr:
 			sel, ok := n.Fun.(*ast.SelectorExpr)
-			if !ok || !strings.HasPrefix(sel.Sel.Name, "Prepare") {
+			if !ok {
 				return true
 			}
 			pos := fset.Position(n.Pos())
-			findings = append(findings, fmt.Sprintf("%s:%d: %s call", filepath.ToSlash(pos.Filename), pos.Line, sel.Sel.Name))
+			switch {
+			case strings.HasPrefix(sel.Sel.Name, "Prepare"):
+				findings = append(findings, fmt.Sprintf("%s:%d: %s call", filepath.ToSlash(pos.Filename), pos.Line, sel.Sel.Name))
+			case isInListCall(n, sel):
+				findings = append(findings, fmt.Sprintf("%s:%d: %s call (pass the list as one array argument)",
+					filepath.ToSlash(pos.Filename), pos.Line, sel.Sel.Name))
+			}
 		}
 		return true
 	})
 
 	return findings
+}
+
+// isInListCall reports a call of In or NotIn with a column or query and at
+// least one value: sqlb.Cond.In, sqlb.Cond.NotIn and sqlx.In. The scan has no
+// type information, so the argument count is what tells them from
+// time.Time.In, which takes a single location.
+func isInListCall(call *ast.CallExpr, sel *ast.SelectorExpr) bool {
+	name := sel.Sel.Name
+	return (name == "In" || name == "NotIn") && len(call.Args) >= 2
 }
 
 // errorReporter is the part of testing.TB that selectListGuard reports to.

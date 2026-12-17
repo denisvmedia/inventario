@@ -68,9 +68,34 @@ func containsPattern(text string) string {
 	return "%" + likeEscaper.Replace(text) + "%"
 }
 
-// anyStrings widens a slice of string-kinded values for a variadic IN.
-func anyStrings[T ~string](in []T) []any {
-	out := make([]any, len(in))
+// A list of values reaches the database as one array argument, never as an
+// IN with a placeholder per value. The pool keeps every statement it runs
+// prepared (ParsePoolConfig), and each list length of an IN is another
+// statement text: another entry in the connection's statement cache and
+// another prepared statement on the server. `column = ANY($n)` is one
+// statement for every length. PostgreSQL rewrites an IN list to the same
+// `= ANY` form, so a custom plan, made for the values of one run, uses the
+// same index. A generic plan does not see the array and estimates ten
+// values.
+
+// anyOf is "column IN values" as `column = ANY($n)`. Like IN, it is false for
+// an empty list and never true for a NULL column.
+func anyOf[T ~string](cond *sqlb.Cond, column string, values []T) string {
+	return column + " = ANY(" + cond.Var(textArray(values)) + ")"
+}
+
+// noneOf is "column NOT IN values" as `column <> ALL($n)`. Like NOT IN, it is
+// never true for a NULL column when the list has values. For an empty list,
+// which NOT IN cannot spell, it is true for every row, NULL columns included.
+func noneOf[T ~string](cond *sqlb.Cond, column string, values []T) string {
+	return column + " <> ALL(" + cond.Var(textArray(values)) + ")"
+}
+
+// textArray copies string-kinded values into a []string, which pgx sends as
+// a text array. The result is never nil: pgx sends a nil slice as NULL, and
+// `<> ALL(NULL)` matches nothing where an empty list should match everything.
+func textArray[T ~string](in []T) []string {
+	out := make([]string, len(in))
 	for i, v := range in {
 		out[i] = string(v)
 	}

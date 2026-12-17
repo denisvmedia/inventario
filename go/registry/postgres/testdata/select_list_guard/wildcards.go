@@ -18,4 +18,8 @@ func queries(tx tx, sb builder) {
 	tx.CreateWithPrepare()
 	tx.prepareLocal()
 	tx.PrepareContext(nil, "SELECT id FROM files")
+	when.In(location) // the shape of time.Time.In, which is let through
+	sb.In("type", "a", "b")
+	sb.NotIn("group_id", ids...)
+	sqlx.In("SELECT id FROM files WHERE id IN (?)", ids)
 }

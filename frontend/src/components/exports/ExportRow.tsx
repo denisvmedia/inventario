@@ -154,7 +154,7 @@ export function ExportRow({ export: exp, detailHref, onDelete, onRestore }: Expo
             disabled={isDeleted}
             data-testid={`export-row-${exp.id}-delete`}
             aria-label={t("exports:actions.delete")}
-            className="size-8 shrink-0 text-muted-foreground transition-opacity hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+            className="size-8 shrink-0 text-muted-foreground transition-opacity hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
           >
             <Trash2 className="size-4" aria-hidden="true" />
           </Button>

@@ -54,7 +54,6 @@ vi.mock("@zxcvbn-ts/language-common", () => ({
   dictionary: {},
 }))
 vi.mock("@zxcvbn-ts/language-en", () => ({
-  translations: {},
   dictionary: {},
 }))
 

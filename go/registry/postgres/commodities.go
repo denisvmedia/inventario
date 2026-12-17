@@ -648,15 +648,15 @@ func commodityWhere(opts registry.CommodityListOptions, tables commodityTables) 
 	}
 
 	if len(opts.Types) > 0 {
-		add(cond.In("type", anyStrings(opts.Types)...))
+		add(anyOf(cond, "type", opts.Types))
 	}
 	if len(opts.Statuses) > 0 {
-		add(cond.In("status", anyStrings(opts.Statuses)...))
+		add(anyOf(cond, "status", opts.Statuses))
 	}
 	add(commodityAreaExpr(cond, opts))
 	add(commodityLocationExpr(cond, opts.LocationID, tables.areas))
 	if len(opts.SellerIDs) > 0 {
-		add(cond.In("seller_id", anyStrings(opts.SellerIDs)...))
+		add(anyOf(cond, "seller_id", opts.SellerIDs))
 	}
 	for _, term := range registry.SplitSearchTerms(opts.Search) {
 		custom := customFieldSearchExprs(cond, opts.SearchCustomFields, term, tables.commodities, tables.customFieldValues)

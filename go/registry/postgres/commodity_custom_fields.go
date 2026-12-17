@@ -291,12 +291,18 @@ func customFieldSearchExprs(cond *sqlb.Cond, s registry.CustomFieldSearch, term,
 			valuesTable, commoditiesTable, cond.Var(ids), pattern, pattern))
 	}
 	if refs := s.Options[term]; len(refs) > 0 {
-		pairs := make([]string, 0, len(refs))
-		for _, ref := range refs {
-			pairs = append(pairs, "(v.field_id = "+cond.Var(ref.FieldID)+" AND v.value_select = "+cond.Var(ref.OptionID)+")")
+		// The (field, option) pairs go as two parallel arrays that unnest
+		// zips back into rows, so any number of matching options runs the
+		// same statement (see anyOf).
+		fieldIDs := make([]string, len(refs))
+		optionIDs := make([]string, len(refs))
+		for i, ref := range refs {
+			fieldIDs[i], optionIDs[i] = ref.FieldID, ref.OptionID
 		}
-		out = append(out, fmt.Sprintf("EXISTS (SELECT 1 FROM %s v WHERE v.commodity_id = %s.id AND (%s))",
-			valuesTable, commoditiesTable, strings.Join(pairs, " OR ")))
+		out = append(out, fmt.Sprintf(
+			"EXISTS (SELECT 1 FROM %s v JOIN unnest(%s::text[], %s::text[]) AS o(field_id, option_id) "+
+				"ON v.field_id = o.field_id AND v.value_select = o.option_id WHERE v.commodity_id = %s.id)",
+			valuesTable, cond.Var(fieldIDs), cond.Var(optionIDs), commoditiesTable))
 	}
 	return out
 }

@@ -111,8 +111,6 @@
     "dryRun": "Zkušební běh",
     "dryRunDescription": "Zobrazí náhled změn bez úpravy dat.",
     "dryRunLabel": "Zkušební běh",
-    "includeFileData": "Obnovit přiložené soubory",
-    "includeFileDataDescription": "Obnoví přiložené soubory spolu s metadaty.",
     "intro": "Obnovte obsah tohoto exportu do aktuální skupiny. Zvolte strategii a nejprve spusťte zkušební běh, abyste si změny prohlédli.",
     "log": {
       "descriptionComplete": "Operace obnovy dokončena. Zkontrolujte záznam níže.",

@@ -163,9 +163,8 @@ func (l *RestoreOperationProcessor) Process(ctx context.Context) error {
 	l.createRestoreStep(ctx, "Reading backup file", models.RestoreStepResultInProgress, "")
 
 	restoreOptions := types.RestoreOptions{
-		Strategy:        types.RestoreStrategy(restoreOperation.Options.Strategy),
-		IncludeFileData: restoreOperation.Options.IncludeFileData,
-		DryRun:          restoreOperation.Options.DryRun,
+		Strategy: types.RestoreStrategy(restoreOperation.Options.Strategy),
+		DryRun:   restoreOperation.Options.DryRun,
 	}
 
 	l.updateRestoreStep(ctx, "Reading backup file", models.RestoreStepResultSuccess, "")
