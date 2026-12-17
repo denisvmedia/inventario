@@ -111,11 +111,13 @@ describe("<ExportRestorePage />", () => {
           type: "restores",
           attributes: {
             description: "smoke restore",
-            options: { strategy: "merge_add", include_file_data: true, dry_run: true },
           },
         },
       })
     )
+    expect(
+      (captured as { data: { attributes: { options: unknown } } }).data.attributes.options
+    ).toEqual({ strategy: "merge_add", dry_run: true })
   })
 
   it("is axe-clean", async () => {

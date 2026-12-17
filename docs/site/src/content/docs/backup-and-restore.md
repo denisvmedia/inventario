@@ -120,6 +120,8 @@ Use a backup to keep or move a group. Use the personal data export to see or tak
 
 Restoring brings the contents of an export into your **current group**. Open an export and click **Restore** (the import flow drops you here automatically), then choose your options.
 
+A restore always brings back the files the backup holds along with the records: an item's photos, invoices and manuals, the files attached to a location or area, and standalone files. There is no option to leave them out.
+
 ### Pick a strategy
 
 | Strategy | Risk | What it does |
@@ -250,13 +252,12 @@ an error for each field the restore would refuse.
 
 ### Other options
 
-- **Restore attached files** — a restore brings back the files the backup holds along with the records: an item's photos, invoices and manuals, the files attached to a location or area, and standalone files. It does so whether this option is on or off.
 - **Dry run** — on by default. A dry run previews exactly what *would* change without modifying any data. Always worth running first.
 - **Description** — required. It's useful when you're comparing several dry-run reports.
 
 ### Run it
 
-1. Choose your **Strategy**, decide on **Restore attached files**, and leave **Dry run** on for your first pass.
+1. Choose your **Strategy** and leave **Dry run** on for your first pass.
 2. Type a **Description**.
 3. Click **Preview restore** (when Dry run is on) or **Restore now** (when it's off).
 

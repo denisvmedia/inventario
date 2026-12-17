@@ -263,7 +263,6 @@ export interface CreateRestoreRequest {
   description: string
   options: {
     strategy: RestoreStrategy
-    include_file_data: boolean
     dry_run: boolean
   }
 }

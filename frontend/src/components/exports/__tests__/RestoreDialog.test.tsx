@@ -65,6 +65,10 @@ function renderDialog(opts: { onCompleted?: (id: string, dryRun: boolean) => voi
   }
 }
 
+function sentOptions(body: unknown): unknown {
+  return (body as { data: { attributes: { options: unknown } } }).data.attributes.options
+}
+
 describe("<RestoreDialog />", () => {
   it("renders the form with risk badges and the scope/date header", async () => {
     renderDialog()
@@ -72,6 +76,9 @@ describe("<RestoreDialog />", () => {
     expect(screen.getByTestId("restore-strategy-merge_add")).toHaveTextContent("Safe")
     expect(screen.getByTestId("restore-strategy-merge_update")).toHaveTextContent("Moderate risk")
     expect(screen.getByTestId("restore-strategy-full_replace")).toHaveTextContent("Destructive")
+    // A restore always brings back the files the backup holds, so Dry run is
+    // the only switch.
+    expect(screen.getAllByRole("switch")).toEqual([screen.getByTestId("restore-dry-run")])
   })
 
   it("submits the chosen options to the BE and fires onCompleted", async () => {
@@ -103,11 +110,11 @@ describe("<RestoreDialog />", () => {
           type: "restores",
           attributes: {
             description: "smoke",
-            options: { strategy: "merge_add", dry_run: true, include_file_data: true },
           },
         },
       })
     )
+    expect(sentOptions(captured)).toEqual({ strategy: "merge_add", dry_run: true })
     await waitFor(() => expect(onCompleted).toHaveBeenCalledWith("rest-99", true))
   })
 

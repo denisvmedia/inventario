@@ -109,8 +109,6 @@
     "dryRun": "Dry run",
     "dryRunDescription": "Preview what would change without modifying data.",
     "dryRunLabel": "Dry run",
-    "includeFileData": "Restore attached files",
-    "includeFileDataDescription": "Restore attached files alongside metadata.",
     "intro": "Restore the contents of this export into the current group. Pick a strategy and run a dry-run first to preview the changes.",
     "log": {
       "descriptionComplete": "Restore operation finished. Review the log below.",
