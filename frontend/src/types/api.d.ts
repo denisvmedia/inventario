@@ -12697,7 +12697,8 @@ export type paths = {
         };
         /**
          * Update settings
-         * @description update entire settings object
+         * @description update entire settings object. Like GET, the response carries the value the server
+         *     applies for every notification toggle the user has not set.
          */
         put: {
             parameters: {
@@ -12758,7 +12759,8 @@ export type paths = {
         head?: never;
         /**
          * Patch setting
-         * @description update a specific setting field.
+         * @description update a specific setting field. Like GET, the response carries the value the server
+         *     applies for every notification toggle the user has not set.
          */
         patch: {
             parameters: {

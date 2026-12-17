@@ -114,7 +114,8 @@ func (api *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) { //
 
 // updateSettings updates the entire settings object.
 // @Summary Update settings
-// @Description update entire settings object
+// @Description update entire settings object. Like GET, the response carries the value the server
+// @Description applies for every notification toggle the user has not set.
 // @Tags settings
 // @Accept  json
 // @Produce  json
@@ -167,7 +168,8 @@ func (api *settingsAPI) updateSettings(w http.ResponseWriter, r *http.Request) {
 
 // patchSetting updates a specific setting field.
 // @Summary Patch setting
-// @Description update a specific setting field.
+// @Description update a specific setting field. Like GET, the response carries the value the server
+// @Description applies for every notification toggle the user has not set.
 // @Tags settings
 // @Accept  json
 // @Produce  json

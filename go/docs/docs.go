@@ -11106,7 +11106,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "update entire settings object",
+                "description": "update entire settings object. Like GET, the response carries the value the server\napplies for every notification toggle the user has not set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11153,7 +11153,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/settings/{field}": {
             "patch": {
-                "description": "update a specific setting field.",
+                "description": "update a specific setting field. Like GET, the response carries the value the server\napplies for every notification toggle the user has not set.",
                 "consumes": [
                     "application/json"
                 ],

@@ -2,6 +2,8 @@ package notifications_test
 
 import (
 	"context"
+	"reflect"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -352,4 +354,26 @@ func TestWithDefaults_KeepsStoredValues(t *testing.T) {
 	c.Assert(got.Theme, qt.Equals, &theme)
 	// The caller's object is left as it was.
 	c.Assert(stored.NotificationsPriceDrop, qt.IsNil)
+}
+
+// Every notification toggle on SettingsObject must get a value from
+// WithDefaults: Preferences has no defaults of its own and keeps a toggle the
+// server did not send disabled, so a toggle added to the model without a
+// default here would never be switchable.
+func TestWithDefaults_CoversEveryNotificationToggle(t *testing.T) {
+	c := qt.New(t)
+	got := reflect.ValueOf(notifications.WithDefaults(models.SettingsObject{}))
+	typ := got.Type()
+	boolPtr := reflect.TypeFor[*bool]()
+
+	toggles := 0
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+		if field.Type != boolPtr || !strings.HasPrefix(field.Tag.Get("configfield"), "notifications.") {
+			continue
+		}
+		toggles++
+		c.Check(got.Field(i).IsNil(), qt.IsFalse, qt.Commentf("%s has no default", field.Name))
+	}
+	c.Assert(toggles, qt.Equals, len(toggleReaders)+2) // the categories plus the email and push channels
 }

@@ -16458,7 +16458,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: update entire settings object
+      description: |-
+        update entire settings object. Like GET, the response carries the value the server
+        applies for every notification toggle the user has not set.
       parameters:
       - description: Group slug
         in: path
@@ -16489,7 +16491,9 @@ paths:
     patch:
       consumes:
       - application/json
-      description: update a specific setting field.
+      description: |-
+        update a specific setting field. Like GET, the response carries the value the server
+        applies for every notification toggle the user has not set.
       parameters:
       - description: Group slug
         in: path
