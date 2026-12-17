@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest"
 import { http as msw, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 
 import { VerifyEmailPage } from "@/pages/auth/VerifyEmailPage"
 import { AuthProvider } from "@/features/auth/AuthContext"
@@ -75,6 +75,38 @@ describe("<VerifyEmailPage />", () => {
     )
     renderVerify("/verify-email?token=tok-1")
     await waitFor(() => expect(screen.getByTestId("verify-invalid")).toBeInTheDocument())
+  })
+})
+
+// #3343: an expired link, or one a newer link replaced, must not be a dead
+// end: both states lead to the page that sends a new link.
+describe("VerifyEmailPage — a new link", () => {
+  it.each([
+    ["expired", "Verification token expired. Please request a new one."],
+    ["invalid", "Invalid verification token"],
+  ])("offers a new link in the %s state", async (state, body) => {
+    server.use(msw.get(api("/verify-email"), () => new HttpResponse(body, { status: 400 })))
+    renderVerify("/verify-email?token=tok-1")
+
+    const panel = await screen.findByTestId(`verify-${state}`)
+    const link = within(panel).getByRole("link", { name: "Request new link" })
+    expect(link).toHaveAttribute("href", "/resend-verification")
+    expect(within(panel).getByRole("link", { name: "Back to sign in" })).toHaveAttribute(
+      "href",
+      "/login"
+    )
+  })
+
+  it("does not offer one after a successful confirmation", async () => {
+    server.use(
+      msw.get(api("/verify-email"), () =>
+        HttpResponse.json({ message: "Email verified", status: "verified" })
+      )
+    )
+    renderVerify("/verify-email?token=tok-1")
+
+    await screen.findByTestId("verify-success")
+    expect(screen.queryByRole("link", { name: "Request new link" })).not.toBeInTheDocument()
   })
 })
 

@@ -362,6 +362,95 @@ describe("AdminUserDetailPage", () => {
     )
   })
 
+  describe("an account that waits for its email confirmation", () => {
+    // A stateful fixture: block and unblock both end the wait, as the BE does.
+    function seedAwaiting() {
+      const state = { is_active: false, awaits_email_confirmation: true }
+      const receipt = () =>
+        HttpResponse.json({
+          data: { attributes: { id: "user-1", name: "Ada Lovelace", ...state } },
+        })
+      server.use(
+        http.get(api("/auth/me"), () => HttpResponse.json(adminUser)),
+        http.get(api("/admin/users/user-1"), () =>
+          HttpResponse.json({
+            data: { ...userDetail, last_login_at: undefined, active_session_count: 0, ...state },
+          })
+        ),
+        http.post(api("/admin/users/user-1/unblock"), () => {
+          Object.assign(state, { is_active: true, awaits_email_confirmation: false })
+          return receipt()
+        }),
+        http.post(api("/admin/users/user-1/block"), () => {
+          Object.assign(state, { is_active: false, awaits_email_confirmation: false })
+          return receipt()
+        })
+      )
+    }
+
+    it("shows its own state and offers activation without the confirmation and Block", async () => {
+      seedAwaiting()
+      renderPage()
+
+      const identity = await screen.findByTestId("admin-user-identity")
+      expect(within(identity).getByText("Waiting for email confirmation")).toBeInTheDocument()
+      expect(within(identity).queryByText("Blocked")).not.toBeInTheDocument()
+      expect(screen.getByTestId("admin-user-activate")).toHaveTextContent(
+        "Activate without confirmation"
+      )
+      expect(screen.getByTestId("admin-user-block")).toHaveTextContent("Block user")
+      expect(screen.queryByTestId("admin-user-unblock")).not.toBeInTheDocument()
+      expect(screen.getByTestId("admin-user-impersonate")).toHaveAttribute(
+        "title",
+        "This account waits for its email confirmation. Activate it before impersonating the user."
+      )
+    })
+
+    it("activates the account without the confirmation", async () => {
+      seedAwaiting()
+      renderPage()
+
+      await userEvent.click(await screen.findByTestId("admin-user-activate"))
+      const dialog = screen.getByTestId("admin-user-action-dialog")
+      expect(within(dialog).getByText("Activate this account?")).toBeInTheDocument()
+      expect(
+        within(dialog).getByText(/has not confirmed their email address yet/)
+      ).toBeInTheDocument()
+      await userEvent.type(screen.getByTestId("admin-user-action-reason"), "Known person")
+      expect(screen.getByTestId("admin-user-action-confirm")).toHaveTextContent("Activate account")
+      await userEvent.click(screen.getByTestId("admin-user-action-confirm"))
+
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Ada Lovelace can sign in now.")
+      )
+      const identity = screen.getByTestId("admin-user-identity")
+      await waitFor(() => expect(within(identity).getByText("Active")).toBeInTheDocument())
+      expect(screen.queryByTestId("admin-user-activate")).not.toBeInTheDocument()
+      expect(screen.getByTestId("admin-user-block")).toBeInTheDocument()
+    })
+
+    it("blocks the account, which then shows as Blocked", async () => {
+      seedAwaiting()
+      renderPage()
+
+      await userEvent.click(await screen.findByTestId("admin-user-block"))
+      const dialog = screen.getByTestId("admin-user-action-dialog")
+      expect(
+        within(dialog).getByText(/stays inactive even if they confirm it later/)
+      ).toBeInTheDocument()
+      await userEvent.type(screen.getByTestId("admin-user-action-reason"), "Spam sign-up")
+      await userEvent.click(screen.getByTestId("admin-user-action-confirm"))
+
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith("Ada Lovelace has been blocked.")
+      )
+      const identity = screen.getByTestId("admin-user-identity")
+      await waitFor(() => expect(within(identity).getByText("Blocked")).toBeInTheDocument())
+      expect(screen.getByTestId("admin-user-unblock")).toHaveTextContent("Unblock user")
+      expect(screen.queryByTestId("admin-user-activate")).not.toBeInTheDocument()
+    })
+  })
+
   it("renders the not-found state when the user request 404s", async () => {
     server.use(
       http.get(api("/auth/me"), () => HttpResponse.json(adminUser)),

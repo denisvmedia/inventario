@@ -169,6 +169,23 @@ test.describe('Verify email page', () => {
 
     await expect(page.locator('a[href="/login"]')).toBeVisible({ timeout: 10000 });
   });
+
+  // #3343: a link that no longer works leads to a new one. The server answers
+  // every address the same way, so the confirmation is the same too.
+  test('an invalid link leads to a new verification link', async ({ page }) => {
+    await page.goto('/verify-email?token=totally-invalid-token');
+    await page.getByRole('link', { name: 'Request new link' }).click();
+
+    await expect(page).toHaveURL(/\/resend-verification$/);
+    await expect(page.getByRole('heading', { name: 'Get a new verification link' })).toBeVisible();
+    const email = `nobody-${Date.now()}@example.com`;
+    await page.getByLabel('Email').fill(email);
+    await page.getByTestId('submit-button').click();
+
+    const sent = page.getByTestId('resend-verification-sent');
+    await expect(sent).toContainText(`If an account with the address ${email} waits for its confirmation`);
+    await expect(sent.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login');
+  });
 });
 
 // ---------------------------------------------------------------------------

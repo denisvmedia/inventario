@@ -5,6 +5,7 @@ import {
   classifyServerError,
   extractFieldErrorCodes,
   extractFieldErrors,
+  isAccountDisabledError,
   isRetryableKind,
   parseServerError,
 } from "@/lib/server-error"
@@ -56,6 +57,30 @@ describe("parseServerError", () => {
 
   it("returns plain Error message when present", () => {
     expect(parseServerError(new Error("network"), "fallback")).toBe("network")
+  })
+})
+
+describe("isAccountDisabledError", () => {
+  it.each([
+    [
+      "the sign-in refusal of an inactive account",
+      new HttpError("x", 403, "/auth/login", "User account disabled\n"),
+      true,
+    ],
+    ["a suspended site", new HttpError("x", 403, "/auth/login", "Tenant suspended\n"), false],
+    [
+      "the same text with another status",
+      new HttpError("x", 401, "/auth/login", "User account disabled"),
+      false,
+    ],
+    [
+      "a JSON body",
+      new HttpError("x", 403, "/auth/login", { error: "User account disabled" }),
+      false,
+    ],
+    ["not an HTTP error", new Error("User account disabled"), false],
+  ])("%s", (_, err, want) => {
+    expect(isAccountDisabledError(err)).toBe(want)
   })
 })
 

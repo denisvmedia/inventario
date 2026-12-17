@@ -13,6 +13,7 @@ in `src/components/routing/`.
 /forgot-password          → ForgotPasswordPage (lazy)
 /reset-password           → ResetPasswordPage (lazy)
 /verify-email             → VerifyEmailPage (lazy)
+/resend-verification      → ResendVerificationPage (lazy)
 /invite/:token            → InviteAcceptPage (lazy)
 /no-group                 → NoGroupPage (lazy)
 /profile                  → ProfilePage (Shell layout)

@@ -232,7 +232,7 @@
       "filter": {
         "active": "Pouze aktivní",
         "all": "Všichni uživatelé",
-        "blocked": "Pouze zablokovaní"
+        "inactive": "Pouze neaktivní"
       },
       "filterLabel": "Filtrovat uživatele podle stavu",
       "loadError": "Nepodařilo se načíst uživatele. Zkuste to prosím znovu.",
@@ -243,6 +243,7 @@
       "searchPlaceholder": "Hledat podle jména nebo e-mailu…",
       "state": {
         "active": "Aktivní",
+        "awaitsEmailConfirmation": "Čeká na potvrzení e-mailu",
         "blocked": "Zablokovaný",
         "unknown": "Neznámý"
       }
@@ -300,10 +301,18 @@
     "title": "Tenanty"
   },
   "userDetail": {
+    "activate": {
+      "action": "Aktivovat bez potvrzení",
+      "confirm": "Aktivovat účet",
+      "confirmBody": "Uživatel {{name}} zatím nepotvrdil svou e-mailovou adresu. Po aktivaci účtu se bude moci přihlásit i bez potvrzení.",
+      "confirmTitle": "Aktivovat tento účet?",
+      "success": "Uživatel {{name}} se teď může přihlásit."
+    },
     "back": "Zpět na tenanty",
     "block": {
       "action": "Zablokovat uživatele",
       "confirmBody": "Uživatel {{name}} bude odhlášen ze všech relací a nebude se moci přihlásit, dokud nebude odblokován. Tato akce nesmaže jeho data.",
+      "confirmBodyAwaiting": "Uživatel {{name}} zatím nepotvrdil svou e-mailovou adresu. Zablokovaný účet zůstane neaktivní, i když ji později potvrdí. Tato akce nesmaže jeho data.",
       "confirmTitle": "Zablokovat tohoto uživatele?",
       "success": "Uživatel {{name}} byl zablokován."
     },
@@ -330,6 +339,7 @@
     },
     "impersonate": "Vystupovat jako",
     "impersonateAdminHint": "Za systémové administrátory nelze vystupovat.",
+    "impersonateAwaitingHint": "Tento účet čeká na potvrzení e-mailu. Před vystupováním jako tento uživatel jej aktivujte.",
     "impersonateBlockedHint": "Tento účet je zablokovaný. Před vystupováním jako tento uživatel jej odblokujte.",
     "impersonateDialog": {
       "body": "Aplikaci uvidíte jako tento uživatel. Auditní záznam zaznamenává jak vaše akce, tak akce tohoto uživatele. Relaci můžete kdykoli ukončit.",

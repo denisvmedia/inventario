@@ -468,7 +468,7 @@
       "filter": {
         "active": "Active only",
         "all": "All users",
-        "blocked": "Blocked only"
+        "inactive": "Inactive only"
       },
       "filterLabel": "Filter users by state",
       "loadError": "Could not load users. Please try again.",
@@ -479,6 +479,7 @@
       "searchPlaceholder": "Search by name or email…",
       "state": {
         "active": "Active",
+        "awaitsEmailConfirmation": "Waiting for email confirmation",
         "blocked": "Blocked",
         "unknown": "Unknown"
       }
@@ -536,10 +537,18 @@
     "title": "Tenants"
   },
   "userDetail": {
+    "activate": {
+      "action": "Activate without confirmation",
+      "confirm": "Activate account",
+      "confirmBody": "{{name}} has not confirmed their email address yet. Activating the account lets them sign in without confirming it.",
+      "confirmTitle": "Activate this account?",
+      "success": "{{name}} can sign in now."
+    },
     "back": "Back to tenants",
     "block": {
       "action": "Block user",
       "confirmBody": "{{name}} will be signed out of all sessions and cannot sign in until unblocked. This does not delete their data.",
+      "confirmBodyAwaiting": "{{name}} has not confirmed their email address yet. A blocked account stays inactive even if they confirm it later. This does not delete their data.",
       "confirmTitle": "Block this user?",
       "success": "{{name}} has been blocked."
     },
@@ -566,6 +575,7 @@
     },
     "impersonate": "Impersonate",
     "impersonateAdminHint": "System administrators cannot be impersonated.",
+    "impersonateAwaitingHint": "This account waits for its email confirmation. Activate it before impersonating the user.",
     "impersonateBlockedHint": "This account is blocked. Unblock the user before impersonating them.",
     "impersonateDialog": {
       "body": "You will see the app as this user. The audit log records both your actions and theirs. You can end the session at any time.",

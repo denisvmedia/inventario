@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils"
 
 type VerifyState = "verifying" | "success" | "expired" | "invalid" | "transient" | "missing"
 
-// Heuristic: distinguish "expired" from "generic invalid" so the page can
-// offer "request new link" instead of just "back to sign in". The backend
+// Heuristic: distinguish "expired" from "generic invalid" so each gets its
+// own title and body. The backend
 // surfaces both as 4xx with a string body, so we look at the message text.
 //
 // This only works because the unknown-token message no longer says "expired"
@@ -165,6 +165,9 @@ function pickConfig(
         // the label says so.
         action: { to: "/login", label: t("auth:verify.signIn") },
       }
+    // An expired link and one a newer link replaced both end with a new
+    // link: /resend-verification asks for the address, since the page
+    // does not know it.
     case "expired":
       return {
         icon: Clock,
@@ -172,7 +175,7 @@ function pickConfig(
         iconColor: "text-amber-500",
         title: t("auth:verify.expiredTitle"),
         body: t("auth:verify.expiredBody"),
-        action: null,
+        action: { to: "/resend-verification", label: t("auth:verify.requestNewLink") },
       }
     case "invalid":
       return {
@@ -181,7 +184,7 @@ function pickConfig(
         iconColor: "text-destructive",
         title: t("auth:verify.invalidTitle"),
         body: t("auth:verify.invalidBody"),
-        action: null,
+        action: { to: "/resend-verification", label: t("auth:verify.requestNewLink") },
       }
     case "transient":
       return {

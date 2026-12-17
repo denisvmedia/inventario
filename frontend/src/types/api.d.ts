@@ -1952,7 +1952,9 @@ export type paths = {
         };
         /**
          * List users for a tenant (admin)
-         * @description Returns users in the target tenant with computed group_membership_count. Tri-state ?is_active. Pagination via ?page&per_page; ?q matches email/name (ILIKE); ?sort=<field> with `-` prefix or ?order=asc|desc.
+         * @description Returns users in the target tenant with computed group_membership_count.
+         *     `awaits_email_confirmation` marks an inactive account that its owner's email confirmation would activate.
+         *     Tri-state ?is_active. Pagination via ?page&per_page; ?q matches email/name (ILIKE); ?sort=<field> with `-` prefix or ?order=asc|desc.
          */
         get: {
             parameters: {
@@ -2035,6 +2037,7 @@ export type paths = {
         /**
          * Get user (admin)
          * @description Returns the user detail across tenants: identity, is_active, last_login_at, group memberships (group_id, group_slug, group_name, role, joined_at), and active_session_count from unrevoked refresh tokens. No password hash.
+         *     `awaits_email_confirmation` marks an inactive account that its owner's email confirmation would activate.
          */
         get: {
             parameters: {
@@ -2106,6 +2109,7 @@ export type paths = {
         /**
          * Block (deactivate) a user account
          * @description Sets the user's `is_active` flag to false, revokes every refresh token, and bumps the JWT-blacklist staleness threshold so live access tokens are rejected on next use.
+         *     An account that waits for its email confirmation stops waiting: confirming the address afterwards leaves it inactive.
          *     Returns 422 with `admin.block.self_blocked` when the caller targets their own account, and 422 with `admin.block.admin_requires_force` when targeting another system admin without `force=true`.
          *     Body-validation rejections surface as 422 with `admin.block.reason_required` (missing or blank `reason`) or `admin.block.reason_too_long` (reason exceeds 500 characters).
          */
@@ -2412,6 +2416,7 @@ export type paths = {
         /**
          * Unblock (reactivate) a user account
          * @description Sets the user's `is_active` flag back to true. Does NOT re-issue tokens — the user must log in again.
+         *     An account that waits for its email confirmation is activated without it.
          *     Does NOT clear the JWT-blacklist staleness threshold either, so any access tokens that were issued before the block stay rejected until the iat-staleness ring expires.
          *     Body-validation rejections surface as 422 with `admin.block.reason_required` (missing or blank `reason`) or `admin.block.reason_too_long` (reason exceeds 500 characters); the codes are shared with the block endpoint.
          */
@@ -16944,6 +16949,12 @@ export type components = {
             type?: string;
         };
         "apiserver.AdminUserView": {
+            /**
+             * @description AwaitsEmailConfirmation is true for an inactive account that becomes
+             *     active when its owner confirms the email address. Block and unblock
+             *     both end the wait, so their receipts carry false.
+             */
+            awaits_email_confirmation?: boolean;
             email?: string;
             id?: string;
             is_active?: boolean;
@@ -17591,6 +17602,8 @@ export type components = {
              *     operator and session that requested it. Absent when the user has none.
              */
             avatar_url?: string;
+            /** @description AwaitsEmailConfirmation: see AdminUserListItem. */
+            awaits_email_confirmation?: boolean;
             created_at?: string;
             email?: string;
             group_memberships?: components["schemas"]["jsonapi.AdminUserGroupMembership"][];
@@ -17621,6 +17634,13 @@ export type components = {
              *     none.
              */
             avatar_url?: string;
+            /**
+             * @description AwaitsEmailConfirmation is true for an inactive account that becomes
+             *     active when its owner confirms the email address
+             *     (models.User.AwaitsEmailConfirmation). An administrator's block or
+             *     activation ends the wait.
+             */
+            awaits_email_confirmation?: boolean;
             created_at?: string;
             email?: string;
             group_membership_count?: number;
