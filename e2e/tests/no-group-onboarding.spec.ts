@@ -9,7 +9,9 @@
  * The layout tests sign in as the seeded orphan user and change nothing.
  * The transition test registers a fresh user through an invitation link
  * (that skips the email verification) without accepting it, so the user
- * has no group, and deletes everything it created.
+ * has no group. Afterwards it deletes the group the user created, the
+ * user's account, and the admin's throwaway group with its unused
+ * invitation; each deletion must succeed, so a run leaves nothing behind.
  */
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
@@ -138,11 +140,17 @@ test.describe('No-group screen before the first group (#3296)', () => {
       await expect(userPage.getByTestId('analytics-empty')).toBeVisible()
       await expect(userPage.getByTestId('dashboard-total-value')).toHaveCount(0)
     } finally {
-      if (created && userAuth) {
-        await deleteOwnGroup(request, userAuth, created, password)
+      try {
+        if (created && userAuth) {
+          await deleteOwnGroup(request, userAuth, created, password)
+        }
+        if (userAuth) {
+          await deleteOwnAccount(request, userAuth, password)
+        }
+      } finally {
+        await context.close()
+        await deleteGroup(request, adminAuth, inviter)
       }
-      await context.close()
-      await deleteGroup(request, adminAuth, inviter)
     }
   })
 })
@@ -153,8 +161,22 @@ async function deleteOwnGroup(
   group: { id: string; name: string },
   password: string,
 ) {
-  await request.delete(`/api/v1/groups/${group.id}`, {
+  const resp = await request.delete(`/api/v1/groups/${group.id}`, {
     headers: jsonApi(auth),
     data: { confirm_word: group.name, password },
   })
+  expect(resp.ok(), `DELETE /groups/${group.id} → ${resp.status()} ${await resp.text()}`).toBe(true)
+}
+
+async function deleteOwnAccount(request: APIRequestContext, auth: ApiAuth, password: string) {
+  const resp = await request.delete('/api/v1/auth/me', {
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${auth.accessToken}`,
+      'X-CSRF-Token': auth.csrfToken,
+    },
+    data: { password },
+  })
+  expect(resp.status(), `DELETE /auth/me → ${await resp.text()}`).toBe(204)
 }
