@@ -8,3 +8,9 @@
   a password the strength meter rated well could pass the form and be refused
   by the server
   ([#3355](https://github.com/denisvmedia/inventario/issues/3355)).
+- The two-factor authentication copy no longer offers to regenerate backup
+  codes, which no control does. It says how to get a new set: turn two-factor
+  authentication off and set it up again. The **Two-factor authentication**
+  row warns when three or fewer of the ten backup codes are left, not after
+  the first one is used
+  ([#3358](https://github.com/denisvmedia/inventario/issues/3358)).
