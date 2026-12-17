@@ -1210,60 +1210,64 @@ function MissingFilterMenu({
 // have saved searches before its first item or after its last one is deleted.
 // Below `sm` the filters move into a panel, the sort and the layout share
 // one menu, and chips under the bar name the applied filters, so the first
-// item stays in view on a phone (#3298).
+// item stays in view on a phone (#3298). Both layouts are one tree: the
+// search box and saved views keep their place when a phone turns sideways,
+// and with it the focus, the typed search and an open saved view dialog.
 function Toolbar(props: ToolbarProps) {
   const { t } = useTranslation()
-  if (props.phone) return <PhoneToolbar {...props} />
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="commodities-toolbar">
-      {!props.first && (
-        <>
-          <SearchBox {...props} />
-          <FilterControls {...props} />
-          {props.hasFilters ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={props.onClearFilters}
-              data-testid="commodities-clear-filters"
-            >
-              {t("commodities:filter.clear")}
-            </Button>
-          ) : null}
-        </>
-      )}
-      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-        {!props.first && props.columnsMenu}
-        {props.savedViews}
-        {!props.first && <LayoutToggles {...props} />}
-      </div>
-    </div>
-  )
-}
-
-function PhoneToolbar(props: ToolbarProps) {
   const filtersRef = useRef<HTMLButtonElement>(null)
+  const { phone, first } = props
+  let filters: ReactNode = null
+  let layout: ReactNode = null
+  if (!first) {
+    filters = phone ? (
+      <FiltersPanel {...props} triggerRef={filtersRef} />
+    ) : (
+      <FilterControls {...props} />
+    )
+    layout = phone ? <ViewOptionsMenu {...props} /> : <LayoutToggles {...props} />
+  }
   return (
-    <div className="flex min-w-0 flex-col gap-2" data-testid="commodities-toolbar">
-      {!props.first && <SearchBox {...props} />}
+    <div
+      className={cn("flex min-w-0 gap-2", phone ? "flex-col" : "flex-wrap items-center")}
+      data-testid="commodities-toolbar"
+    >
+      {!first && <SearchBox {...props} />}
+      {/* On a wide screen the row's parts flow in the toolbar itself. */}
       <div
-        className="flex min-w-0 flex-wrap items-center gap-2"
-        data-testid="commodities-phone-controls"
+        className={phone ? "flex min-w-0 flex-wrap items-center gap-2" : "contents"}
+        data-testid={phone ? "commodities-phone-controls" : undefined}
       >
-        {!props.first && <FiltersPanel {...props} triggerRef={filtersRef} />}
-        <div className="ml-auto flex max-w-full min-w-0 items-center gap-1">
+        {filters}
+        {!first && !phone && props.hasFilters ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={props.onClearFilters}
+            data-testid="commodities-clear-filters"
+          >
+            {t("commodities:filter.clear")}
+          </Button>
+        ) : null}
+        <div
+          className={cn(
+            "ml-auto flex max-w-full items-center gap-1",
+            phone ? "min-w-0" : "flex-wrap justify-end"
+          )}
+        >
+          {!first && props.columnsMenu}
           {props.savedViews}
-          {!props.first && <ViewOptionsMenu {...props} />}
+          {layout}
         </div>
       </div>
-      {!props.first && (
+      {!first && phone ? (
         <ActiveFilterChips
           conditions={props.conditions}
           onRemove={props.onRemoveCondition}
           onClearAll={props.onClearFilters}
           fallbackFocus={filtersRef}
         />
-      )}
+      ) : null}
     </div>
   )
 }
@@ -1731,6 +1735,7 @@ function FiltersPanel({
 }: ToolbarProps & { triggerRef: RefObject<HTMLButtonElement | null> }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const doneRef = useRef<HTMLButtonElement>(null)
   const count = props.conditions.length
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -1776,14 +1781,24 @@ function FiltersPanel({
               type="button"
               variant="outline"
               className="grow"
-              onClick={props.onClearFilters}
+              onClick={() => {
+                props.onClearFilters()
+                // The button goes with the last filter; the focus stays in
+                // the panel, on the button that closes it.
+                doneRef.current?.focus()
+              }}
               data-testid="commodities-filters-panel-clear"
             >
               {t("commodities:filter.clear")}
             </Button>
           ) : null}
           <SheetClose asChild>
-            <Button type="button" className="grow" data-testid="commodities-filters-done">
+            <Button
+              ref={doneRef}
+              type="button"
+              className="grow"
+              data-testid="commodities-filters-done"
+            >
               {props.resultCount === undefined
                 ? t("commodities:filter.showItems")
                 : t("commodities:filter.showResults", { count: props.resultCount })}

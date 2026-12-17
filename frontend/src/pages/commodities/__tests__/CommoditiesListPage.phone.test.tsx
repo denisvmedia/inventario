@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { http as msw, HttpResponse } from "msw"
 import { Route, useLocation } from "react-router-dom"
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { CommoditiesListPage } from "@/pages/commodities/CommoditiesListPage"
@@ -63,6 +63,15 @@ function renderList(search = "") {
   })
 }
 
+// Below `sm` until a test turns the phone sideways.
+let belowSm = true
+const mediaListeners = new Set<EventListener>()
+
+function turnPhone(phone: boolean) {
+  belowSm = phone
+  act(() => mediaListeners.forEach((listener) => listener(new Event("change"))))
+}
+
 function url() {
   return new URLSearchParams(screen.getByTestId("url-probe").textContent ?? "")
 }
@@ -73,14 +82,22 @@ beforeEach(() => {
   __resetHttpForTests()
   localStorage.removeItem("commodities:viewMode")
   // Below `sm`, the query the page reads to pick the phone toolbar.
+  belowSm = true
+  mediaListeners.clear()
   vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
-    matches: query === "(width < 40rem)",
+    get matches() {
+      return query === "(width < 40rem)" && belowSm
+    },
     media: query,
     onchange: null,
     addListener: vi.fn(),
     removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: (_type: string, listener: EventListener) => {
+      mediaListeners.add(listener)
+    },
+    removeEventListener: (_type: string, listener: EventListener) => {
+      mediaListeners.delete(listener)
+    },
     dispatchEvent: vi.fn(),
   }))
   server.use(
@@ -157,6 +174,47 @@ describe("<CommoditiesListPage /> on a phone", () => {
     expect(url().get("q")).toBeNull()
     expect(trigger).toHaveFocus()
     expect(trigger).toHaveAccessibleName("Filters")
+  })
+
+  it("keeps the focus on the panel's last button when Clear filters goes", async () => {
+    const user = userEvent.setup()
+    renderList("?lent_out=1")
+    await screen.findByTestId("commodity-card")
+    await user.click(screen.getByTestId("commodities-toggle-filters"))
+    const panel = await screen.findByTestId("commodities-filters-panel")
+    within(panel).getByTestId("commodities-filters-panel-clear").focus()
+    await user.keyboard("{Enter}")
+    await waitFor(() => expect(url().get("lent_out")).toBeNull())
+    expect(within(panel).queryByTestId("commodities-filters-panel-clear")).not.toBeInTheDocument()
+    expect(within(panel).getByTestId("commodities-filters-done")).toHaveFocus()
+  })
+
+  it("keeps the search and an open save view dialog when the phone turns", async () => {
+    const user = userEvent.setup()
+    renderList("?lent_out=1")
+    await screen.findByTestId("commodity-card")
+    const search = screen.getByTestId("commodities-search")
+    await user.type(search, "cha")
+
+    turnPhone(false)
+    expect(await screen.findByTestId("commodities-filter-type")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodities-toggle-filters")).not.toBeInTheDocument()
+    expect(screen.getByTestId("commodities-search")).toBe(search)
+    expect(search).toHaveFocus()
+    expect(search).toHaveValue("cha")
+    turnPhone(true)
+    expect(await screen.findByTestId("commodities-toggle-filters")).toBeInTheDocument()
+    expect(search).toHaveFocus()
+
+    await user.click(screen.getByTestId("saved-views-menu"))
+    await user.click(await screen.findByTestId("saved-views-save-new"))
+    const name = await screen.findByTestId("saved-view-name")
+    await user.type(name, "Lent chairs")
+    turnPhone(false)
+    expect(await screen.findByTestId("commodities-filter-type")).toBeInTheDocument()
+    expect(screen.getByTestId("saved-view-dialog")).toBeInTheDocument()
+    expect(screen.getByTestId("saved-view-name")).toHaveValue("Lent chairs")
+    expect(screen.getByTestId("saved-view-name")).toHaveFocus()
   })
 
   it("opens the sort and layout menu when a tap ends", async () => {

@@ -10,6 +10,9 @@ import {
 
 const PHONE = { width: 360, height: 740 };
 
+// The Filters button's label, to know the page is in the language asked for.
+const FILTERS: Record<string, string> = { en: 'Filters', cs: 'Filtry', ru: 'Фильтры' };
+
 async function useLanguage(page: Page, language: string) {
   await page.evaluate((l) => localStorage.setItem('inventario-language', l), language);
   await page.route('**/api/v1/g/*/settings', async (route) => {
@@ -68,6 +71,9 @@ test.describe('Phone item toolbar (#3298)', () => {
           await expect(page.getByTestId('items-inbox-notice')).toBeVisible();
           await expect(page.locator('[data-commodity-id]').first()).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
+          await expect(page.getByTestId('commodities-toggle-filters')).toHaveText(
+            FILTERS[language],
+          );
           await expect(page.getByTestId('commodities-toggle-filters')).toHaveAttribute(
             'aria-expanded',
             'false',
@@ -122,6 +128,7 @@ test.describe('Phone item toolbar (#3298)', () => {
     for (const language of ['cs', 'ru', 'en']) {
       await useLanguage(page, language);
       await page.goto(list + '?view=compact');
+      await expect(trigger).toHaveText(FILTERS[language]);
       await trigger.focus();
       await page.keyboard.press('Enter');
       await expect(panel).toBeVisible();
@@ -172,8 +179,16 @@ test.describe('Phone item toolbar (#3298)', () => {
     await page.getByTestId('commodities-filter-lent-out').click();
     await expect(page).toHaveURL(/status=in_use/);
     await expect(page).toHaveURL(/lent_out=1/);
-    await expect(page.getByTestId('commodities-filters-done')).toHaveText(/^Show (\d+ items?|items)$/);
-    await page.getByTestId('commodities-filters-done').click();
+    // The panel's last button says how many items the list now holds.
+    const done = page.getByTestId('commodities-filters-done');
+    await expect
+      .poll(async () => {
+        const shown = /^Show (\d+) items?$/.exec(await done.innerText())?.[1];
+        const listed = await page.locator('[data-commodity-id]').count();
+        return shown === undefined ? 'loading' : `${shown} shown, ${listed} listed`;
+      })
+      .toMatch(/^([1-9]\d*) shown, \1 listed$/);
+    await done.click();
     await expect(panel).toBeHidden();
     await expect(trigger).toBeFocused();
     // Closing the panel keeps the URL the filters wrote.
@@ -211,6 +226,62 @@ test.describe('Phone item toolbar (#3298)', () => {
     await expect(trigger).toBeFocused();
     await expect(page).not.toHaveURL(/lent_out/);
     expect(page.url().split('?')[0]).toBe(listUrl.split('?')[0]);
+
+    // Clear filters in the panel goes with the last filter; the focus moves
+    // to the button that closes the panel.
+    await page.goto(list + '?view=compact&lent_out=1');
+    await trigger.tap();
+    const panelClear = panel.getByTestId('commodities-filters-panel-clear');
+    await panelClear.focus();
+    await page.keyboard.press('Enter');
+    await expect(panelClear).toHaveCount(0);
+    await expect(page).not.toHaveURL(/lent_out/);
+    await expect(done).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('turning the phone keeps the search focus and an open save view dialog', async ({
+    page,
+    request,
+  }) => {
+    const auth = await extractApiAuth(page);
+    const { slug } = await resolveActiveGroup(request, auth);
+    const upright = { width: 390, height: 844 };
+    const sideways = { width: 844, height: 390 };
+    await page.setViewportSize(upright);
+    await page.goto('/g/' + slug + '/commodities?view=compact&lent_out=1');
+    const search = page.getByTestId('commodities-search');
+    await search.click();
+    await search.pressSequentially('cam');
+
+    // The wide toolbar takes over without taking the search box away.
+    await page.setViewportSize(sideways);
+    await expect(page.getByTestId('commodities-filter-type')).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('cam');
+    await page.setViewportSize(upright);
+    await expect(page.getByTestId('commodities-toggle-filters')).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('cam');
+
+    // An open save view dialog keeps the name typed into it.
+    await page.getByTestId('saved-views-menu').click();
+    await page.getByTestId('saved-views-save-new').click();
+    const name = page.getByTestId('saved-view-name');
+    await name.fill('Turned phone view');
+    await page.setViewportSize(sideways);
+    await expect(page.getByTestId('commodities-filter-type')).toBeVisible();
+    await expect(page.getByTestId('saved-view-dialog')).toBeVisible();
+    await expect(name).toHaveValue('Turned phone view');
+    await expect(name).toBeFocused();
+    await page.setViewportSize(upright);
+    await expect(page.getByTestId('commodities-toggle-filters')).toBeAttached();
+    await expect(page.getByTestId('saved-view-dialog')).toBeVisible();
+    await expect(name).toHaveValue('Turned phone view');
+    await page.getByTestId('saved-view-cancel').click();
+    await expect(page.getByTestId('saved-view-dialog')).toBeHidden();
   });
 
   test('sort and layout share one menu on a phone', async ({ page, request }) => {

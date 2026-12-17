@@ -118,6 +118,27 @@ describe("<TagFilterMenu />", () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY, mode: "any" })
   })
 
+  it("reports itself closed when it goes away while open", async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const { unmount } = render(<Harness onOpenChange={onOpenChange} />)
+    await user.click(screen.getByTestId("tf"))
+    expect(onOpenChange).toHaveBeenLastCalledWith(true)
+    unmount()
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it("does not report a closed menu again when it goes away", async () => {
+    const user = userEvent.setup()
+    const onOpenChange = vi.fn()
+    const { unmount } = render(<Harness onOpenChange={onOpenChange} />)
+    await user.click(screen.getByTestId("tf"))
+    await user.keyboard("{Escape}")
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]])
+    unmount()
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]])
+  })
+
   it("shows 0 for a tag whose slug names an Object.prototype member", async () => {
     const user = userEvent.setup()
     render(
