@@ -97,6 +97,15 @@ type User struct {
 	Name string `json:"name" db:"name"`
 	//ptah:schema:field name="is_active" type="BOOLEAN" not_null="true" default="true"
 	IsActive bool `json:"is_active" db:"is_active"`
+	// PendingEmailVerification is true while an inactive account waits only
+	// for its owner to confirm the email address: self-registration in open
+	// mode sets it. Confirming the address activates such an account and
+	// clears the flag. An account without the flag (deactivated by an
+	// administrator, or waiting for approval) stays inactive when its address
+	// is confirmed, and gets no new verification link. Every administrative
+	// change of IsActive clears the flag through SetActive.
+	//ptah:schema:field name="pending_email_verification" type="BOOLEAN" not_null="true" default="false"
+	PendingEmailVerification bool `json:"-" db:"pending_email_verification" userinput:"false"`
 	//ptah:schema:field name="last_login_at" type="TIMESTAMP"
 	LastLoginAt *time.Time `json:"last_login_at" db:"last_login_at" userinput:"false"`
 	// DefaultGroupID is the user's preferred landing group after login.
@@ -287,6 +296,14 @@ func ValidatePassword(password string) error {
 	}
 
 	return nil
+}
+
+// SetActive sets IsActive as an administrator decides it, and clears
+// PendingEmailVerification: after an administrator has activated or
+// deactivated the account, confirming its email address changes nothing.
+func (u *User) SetActive(active bool) {
+	u.IsActive = active
+	u.PendingEmailVerification = false
 }
 
 // UpdateLastLogin updates the user's last login timestamp

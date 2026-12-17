@@ -40,6 +40,7 @@ func TestUserRegistry_GetByEmail(t *testing.T) {
 		c.Assert(got.PasswordHash, qt.Equals, seed.PasswordHash)
 		c.Assert(got.Name, qt.Equals, seed.Name)
 		c.Assert(got.IsActive, qt.Equals, seed.IsActive)
+		c.Assert(got.PendingEmailVerification, qt.Equals, seed.PendingEmailVerification)
 		c.Assert(got.LastLoginAt, qt.DeepEquals, new(models.DBTime(*seed.LastLoginAt)))
 		c.Assert(got.DefaultGroupID, qt.DeepEquals, seed.DefaultGroupID)
 		c.Assert(got.AvatarPath, qt.DeepEquals, seed.AvatarPath)
@@ -56,13 +57,14 @@ func TestUserRegistry_GetByEmail(t *testing.T) {
 		AvatarPath:          new("avatars/jane-a.png"),
 	})
 	janeB := create(models.User{
-		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantB},
-		Email:               "jane@example.com",
-		Name:                "Jane in tenant B",
-		IsActive:            false,
-		LastLoginAt:         new(time.Date(2025, 9, 8, 7, 6, 5, 432198765, time.UTC)),
-		DefaultGroupID:      new(groupB),
-		AvatarPath:          new("avatars/jane-b.png"),
+		TenantAwareEntityID:      models.TenantAwareEntityID{TenantID: tenantB},
+		Email:                    "jane@example.com",
+		Name:                     "Jane in tenant B",
+		IsActive:                 false,
+		PendingEmailVerification: true,
+		LastLoginAt:              new(time.Date(2025, 9, 8, 7, 6, 5, 432198765, time.UTC)),
+		DefaultGroupID:           new(groupB),
+		AvatarPath:               new("avatars/jane-b.png"),
 	})
 
 	t.Run("found", func(t *testing.T) {
@@ -102,4 +104,33 @@ func TestUserRegistry_GetByEmail(t *testing.T) {
 			})
 		}
 	})
+}
+
+// TestUserRegistry_UpdateWritesPendingEmailVerification: activating an account
+// that waited for its email confirmation clears the flag in the stored row.
+func TestUserRegistry_UpdateWritesPendingEmailVerification(t *testing.T) {
+	c := qt.New(t)
+	set, cleanup := setupTestRegistrySet(t)
+	defer cleanup()
+	admin := getTestUser(c, set)
+	fs := testFactorySet(t)
+	ctx := context.Background()
+	seed := models.User{
+		TenantAwareEntityID:      models.TenantAwareEntityID{TenantID: admin.TenantID},
+		Email:                    "pending@example.com",
+		Name:                     "Pending",
+		PendingEmailVerification: true,
+	}
+	c.Assert(seed.SetPassword("Password1 of Pending"), qt.IsNil)
+	created, err := fs.UserRegistry.Create(ctx, seed)
+	c.Assert(err, qt.IsNil)
+
+	created.SetActive(true)
+	_, err = fs.UserRegistry.Update(ctx, *created)
+	c.Assert(err, qt.IsNil)
+
+	got, err := fs.UserRegistry.Get(ctx, created.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(got.IsActive, qt.IsTrue)
+	c.Assert(got.PendingEmailVerification, qt.IsFalse)
 }
