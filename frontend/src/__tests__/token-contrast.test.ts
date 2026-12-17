@@ -27,8 +27,8 @@ import {
   Text contrast of the theme tokens (#3106 to #3110).
 
   Each case draws a text token on the surfaces it sits on in the app and
-  asks for the 4.5:1 that accessibility.md asks for text, in light and dark
-  mode: the status colors on the page and on their tint, the tag chips on
+  asks for the 4.5:1 that accessibility.md asks for text, or the 3:1 of an
+  icon (#3148), in light and dark mode: the status colors on the page and on their tint, the tag chips on
   theirs, destructive red on its tint, and the file category and role
   colors, which take the `chart-*-foreground` text shade over a chart tint.
   The classes come from the config maps the components read, so a map that
@@ -80,9 +80,12 @@ const FOCUS_TINTS = readdirSync(UI)
     )
   )
 
-function expectAll(mode: Mode, cases: Case[]) {
+// A check mark or an icon is a graphic, which needs 3:1.
+const MIN_ICON = 3
+
+function expectAll(mode: Mode, cases: Case[], min = MIN) {
   for (const c of cases) {
-    expect(measure(mode, c), `${c.text} on ${label(c.on)}`).toBeGreaterThanOrEqual(MIN)
+    expect(measure(mode, c), `${c.text} on ${label(c.on)}`).toBeGreaterThanOrEqual(min)
   }
 }
 
@@ -135,6 +138,48 @@ describe.each(MODES)("%s mode", (mode) => {
     expectAll(
       mode,
       tints.map((t) => ({ text: "destructive", on: [["popover", 1], bgLayer(t.bg)] as const }))
+    )
+  })
+
+  // #3148: the check mark of a selected option. At rest it is primary (the
+  // group switcher, the role picker, the currency picker) or muted (a select
+  // item) on the popover. On a highlighted option it takes the item's
+  // accent-foreground, as the label does; primary on the accent is 1.75:1
+  // and muted 1.28:1 in dark mode.
+  it("a selected check mark reaches 3:1 at rest and on a highlighted option", () => {
+    expectAll(
+      mode,
+      [
+        { text: "primary", on: [["popover", 1]] },
+        { text: "muted-foreground", on: [["popover", 1]] },
+        {
+          text: "accent-foreground",
+          on: [
+            ["popover", 1],
+            ["accent", 1],
+          ],
+        },
+      ],
+      MIN_ICON
+    )
+  })
+
+  // #3148: a red ghost icon button on hover sits on the `/10` red tint in
+  // both modes (it sets `dark:hover:bg-destructive/10` over the ghost
+  // variant's amber tint); a red outline button sits on `input/50` in dark
+  // mode, the outline variant's own hover tint.
+  it("a red icon button reaches 3:1 on its hover tint", () => {
+    const SURFACES = ["background", "card", "popover"] as const
+    const tints: Layer[] = [
+      ["destructive", 0.1],
+      ...(mode === "dark" ? [["input", 0.5] as const] : []),
+    ]
+    expectAll(
+      mode,
+      SURFACES.flatMap((s) =>
+        tints.map((t) => ({ text: "destructive", on: [[s, 1], t] as const }))
+      ),
+      MIN_ICON
     )
   })
 
@@ -281,6 +326,55 @@ describe("chart colors as text", () => {
   })
 })
 
+// A class whose utility, after any `hover:`-style variants and the `!`
+// modifier (leading or trailing), is text-destructive, with or without an
+// opacity.
+const isRedClass = (c: string) =>
+  /^text-destructive(\/(\d+|\[[^\]]+\]|\([^)]+\)))?$/.test(
+    (c.split(":").pop() ?? "").replace(/^!|!$/g, "")
+  )
+const isRed = (classes: string) => classes.split(/\s+/).some(isRedClass)
+
+// The classes in every string literal under a node: a className, the
+// arguments of a cn() call.
+function classesIn(node: ts.Node): string[] {
+  if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+    return node.text.split(/\s+/).filter(Boolean)
+  }
+  const found: string[] = []
+  ts.forEachChild(node, (child) => {
+    found.push(...classesIn(child))
+  })
+  return found
+}
+
+type JsxTag = ts.JsxOpeningElement | ts.JsxSelfClosingElement
+
+function jsxTag(node: ts.Node): JsxTag | undefined {
+  return ts.isJsxElement(node)
+    ? node.openingElement
+    : ts.isJsxSelfClosingElement(node)
+      ? node
+      : undefined
+}
+
+function attribute(tag: JsxTag, source: ts.SourceFile, name: string) {
+  return tag.attributes.properties.find(
+    (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText(source) === name
+  )
+}
+
+// variant="x" or variant={"x"}.
+function hasVariant(tag: JsxTag, source: ts.SourceFile, variant: string): boolean {
+  const init = attribute(tag, source, "variant")?.initializer
+  const value = init && ts.isJsxExpression(init) ? init.expression : init
+  return value !== undefined && ts.isStringLiteralLike(value) && value.text === variant
+}
+
+function lineOf(source: ts.SourceFile, tag: JsxTag): number {
+  return source.getLineAndCharacterOfPosition(tag.getStart(source)).line + 1
+}
+
 // #3141: a highlighted menu item sits on the accent, unless it is a
 // DropdownMenuItem with variant="destructive", which sits on a red tint
 // that the focused destructive menu item case above measures. Red text or a
@@ -299,24 +393,6 @@ describe("red menu items", () => {
     "CommandItem",
   ])
 
-  // A class whose utility, after any `hover:`-style variants and the `!`
-  // modifier (leading or trailing), is text-destructive, with or without an
-  // opacity.
-  const isRed = (classes: string) =>
-    classes
-      .split(/\s+/)
-      .some((c) =>
-        /^text-destructive(\/(\d+|\[[^\]]+\]|\([^)]+\)))?$/.test(
-          (c.split(":").pop() ?? "").replace(/^!|!$/g, "")
-        )
-      )
-
-  // variant="destructive" or variant={"destructive"}.
-  const isDestructive = (init: ts.JsxAttributeValue | undefined) => {
-    const value = init && ts.isJsxExpression(init) ? init.expression : init
-    return value !== undefined && ts.isStringLiteralLike(value) && value.text === "destructive"
-  }
-
   // Any string in the element (its className, a cn() argument, a child's
   // class) that holds a red class.
   function hasRed(node: ts.Node): boolean {
@@ -330,22 +406,11 @@ describe("red menu items", () => {
     const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     const found: string[] = []
     const visit = (node: ts.Node) => {
-      const tag = ts.isJsxElement(node)
-        ? node.openingElement
-        : ts.isJsxSelfClosingElement(node)
-          ? node
-          : undefined
+      const tag = jsxTag(node)
       const name = tag?.tagName.getText(source)
       if (tag && name && ITEMS.has(name)) {
-        const destructive = tag.attributes.properties.some(
-          (p) =>
-            ts.isJsxAttribute(p) &&
-            p.name.getText(source) === "variant" &&
-            isDestructive(p.initializer)
-        )
-        if (!destructive && hasRed(node)) {
-          const line = source.getLineAndCharacterOfPosition(tag.getStart(source)).line + 1
-          found.push(`${file}:${line}: <${name}>`)
+        if (!hasVariant(tag, source, "destructive") && hasRed(node)) {
+          found.push(`${file}:${lineOf(source, tag)}: <${name}>`)
         }
       }
       ts.forEachChild(node, visit)
@@ -387,5 +452,142 @@ describe("red menu items", () => {
       return `${mode} ${ratio.toFixed(2)}:1`
     })
     expect(offenders, `destructive on the accent: ${onAccent.join(", ")}`).toEqual([])
+  })
+})
+
+// #3148: a menu, select or command item highlights on the accent. A check
+// mark with a color of its own keeps that color there unless it follows the
+// item's text, and primary on the accent is 1.75:1 in dark mode, muted
+// 1.28:1. Radix marks a highlighted item with data-highlighted, cmdk with
+// data-selected="true". The scan sees a Check or CheckIcon with a text
+// color class; one without a class takes the item's own svg color.
+describe("check marks on a highlighted item", () => {
+  const HIGHLIGHTED: Record<string, string> = {
+    DropdownMenuItem: "data-[highlighted]",
+    DropdownMenuCheckboxItem: "data-[highlighted]",
+    DropdownMenuRadioItem: "data-[highlighted]",
+    DropdownMenuSubTrigger: "data-[highlighted]",
+    SelectItem: "data-[highlighted]",
+    "SelectPrimitive.Item": "data-[highlighted]",
+    CommandItem: "data-[selected=true]",
+  }
+  const CHECKS = new Set(["Check", "CheckIcon"])
+
+  function stuckChecks(file: string, code: string): string[] {
+    const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const found: string[] = []
+    const visit = (node: ts.Node, highlighted: string | undefined) => {
+      const tag = jsxTag(node)
+      const name = tag?.tagName.getText(source)
+      let inside = highlighted
+      if (tag && name) {
+        inside = HIGHLIGHTED[name] ?? highlighted
+        const className = attribute(tag, source, "className")
+        if (highlighted && CHECKS.has(name) && className) {
+          const classes = classesIn(className)
+          const colored = classes.some((c) => c.startsWith("text-") && c !== "text-current")
+          if (colored && !classes.includes(`in-${highlighted}:text-current`)) {
+            found.push(`${file}:${lineOf(source, tag)}: <${name}>`)
+          }
+        }
+      }
+      ts.forEachChild(node, (child) => visit(child, inside))
+    }
+    visit(source, undefined)
+    return found
+  }
+
+  it.each([
+    ['<DropdownMenuItem><Check className="size-4 text-primary" /></DropdownMenuItem>', true],
+    [
+      '<DropdownMenuItem><Check className="size-4 text-primary in-data-[highlighted]:text-current" /></DropdownMenuItem>',
+      false,
+    ],
+    [
+      '<CommandItem><Check className="text-primary in-data-[highlighted]:text-current" /></CommandItem>',
+      true,
+    ],
+    [
+      '<CommandItem><Check className="text-primary in-data-[selected=true]:text-current" /></CommandItem>',
+      false,
+    ],
+    [
+      '<SelectPrimitive.Item><span><CheckIcon className="size-4 text-muted-foreground" /></span></SelectPrimitive.Item>',
+      true,
+    ],
+    [
+      '<DropdownMenuItem><Check className={cn("size-4", "text-primary")} /></DropdownMenuItem>',
+      true,
+    ],
+    ['<DropdownMenuItem><Check className="size-4" /></DropdownMenuItem>', false],
+    ['<p><Check className="size-4 text-primary" /></p>', false],
+  ])("%s is flagged: %s", (jsx, stuck) => {
+    expect(stuckChecks("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(stuck)
+  })
+
+  it("a colored check mark follows the item's text when highlighted", () => {
+    const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
+      const code = readFileSync(join(SRC, f), "utf8")
+      return /\bCheck(Icon)?\b/.test(code) ? stuckChecks(f, code) : []
+    })
+    expect(offenders).toEqual([])
+  })
+})
+
+// #3148: the ghost variant hovers on `dark:hover:bg-accent/50`, which
+// outranks `hover:bg-destructive/10` in dark mode, so a ghost button that
+// turns red on hover puts the red on the amber tint (2.2:1 to 2.5:1) unless
+// it sets `dark:hover:bg-destructive/10` as well. The scan reads the string
+// literals in each ghost Button's className.
+describe("red ghost buttons", () => {
+  const redOnHover = (c: string) => c.split(":").includes("hover") && isRedClass(c)
+
+  function bareGhosts(file: string, code: string): string[] {
+    const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const found: string[] = []
+    const visit = (node: ts.Node) => {
+      const tag = jsxTag(node)
+      if (tag && tag.tagName.getText(source) === "Button" && hasVariant(tag, source, "ghost")) {
+        const className = attribute(tag, source, "className")
+        const classes = className ? classesIn(className) : []
+        if (classes.some(redOnHover) && !classes.includes("dark:hover:bg-destructive/10")) {
+          found.push(`${file}:${lineOf(source, tag)}: <Button>`)
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    return found
+  }
+
+  it.each([
+    ['<Button variant="ghost" className="text-muted-foreground hover:text-destructive" />', true],
+    [
+      '<Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" />',
+      true,
+    ],
+    [
+      '<Button variant="ghost" className={cn("size-8", busy ? "" : "hover:text-destructive")} />',
+      true,
+    ],
+    [
+      '<Button variant="ghost" className="hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10" />',
+      false,
+    ],
+    [
+      '<Button variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" />',
+      false,
+    ],
+    ['<Button variant="ghost" className="text-destructive" />', false],
+  ])("%s is flagged: %s", (jsx, bare) => {
+    expect(bareGhosts("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(bare)
+  })
+
+  it("a ghost button that turns red on hover sets the dark red tint", () => {
+    const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
+      const code = readFileSync(join(SRC, f), "utf8")
+      return code.includes("text-destructive") ? bareGhosts(f, code) : []
+    })
+    expect(offenders).toEqual([])
   })
 })

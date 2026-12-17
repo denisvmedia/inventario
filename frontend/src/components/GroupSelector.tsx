@@ -101,7 +101,7 @@ export function GroupSelector() {
                   <p className="text-sm font-medium truncate">{group.name}</p>
                 </div>
                 {group.slug === activeSlug ? (
-                  <Check className="size-4 text-primary shrink-0" />
+                  <Check className="size-4 shrink-0 text-primary in-data-[highlighted]:text-current" />
                 ) : null}
               </DropdownMenuItem>
             ))}

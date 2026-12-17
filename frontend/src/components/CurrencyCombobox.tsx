@@ -139,7 +139,10 @@ export function CurrencyCombobox({
                     <span className="font-mono font-semibold">{meta.code}</span>
                     <span className="truncate text-muted-foreground">— {meta.name}</span>
                     {selectedCode === meta.code ? (
-                      <Check className="ml-auto size-4 text-primary" aria-hidden="true" />
+                      <Check
+                        className="ml-auto size-4 text-primary in-data-[selected=true]:text-current"
+                        aria-hidden="true"
+                      />
                     ) : null}
                   </CommandItem>
                 )
