@@ -33,8 +33,9 @@ standard user config directory. This file can be used to configure the Inventari
 application with your preferred settings instead of using command-line flags.
 
 The configuration file will be created at:
-  • Linux/macOS: ~/.config/inventario/config.yaml
-  • Windows: %APPDATA%/inventario/config.yaml
+  • Linux: $XDG_CONFIG_HOME/inventario/config.yaml (usually ~/.config/inventario/config.yaml)
+  • macOS: ~/Library/Application Support/inventario/config.yaml
+  • Windows: %AppData%\inventario\config.yaml
 
 USAGE EXAMPLES:
 
@@ -42,9 +43,10 @@ USAGE EXAMPLES:
     inventario init-config
 
   The generated configuration file includes:
-    • Server settings (bind address, upload location)
     • Database configuration (connection string)
-    • Worker settings (concurrent export/import limits)
+    • Server settings (bind address, upload location, secrets)
+    • Worker settings (concurrent export/import limits, poll intervals)
+    • Thumbnail generation limits
 
 CONFIGURATION FILE FORMAT:
 
@@ -52,10 +54,12 @@ CONFIGURATION FILE FORMAT:
   explaining each setting. You can modify the values to match your
   environment and preferences.
 
-  Example configuration sections:
-    • server: Network and file upload settings
-    • database: Connection and storage settings
-    • workers: Background processing limits
+  The file has two parts:
+    • db_dsn: the database connection string, a top-level key
+    • run: the settings of 'inventario run'
+
+  Keys are written with underscores, not dashes: the --upload-location flag
+  is the upload_location key under run. A key written with dashes is ignored.
 
 PREREQUISITES:
   • Write permissions to the user config directory
@@ -63,7 +67,7 @@ PREREQUISITES:
 
 NOTES:
   • If a configuration file already exists, this command will fail
-  • Use environment variables or command-line flags to override config file settings
+  • Environment variables and command-line flags override config file settings
   • The configuration file is optional - all settings have sensible defaults
   • UI settings (theme, debug info) are configured through the web interface, not this file`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -74,10 +78,9 @@ NOTES:
 	return c
 }
 
-// generateSampleConfig creates the sample configuration content using shared defaults
-func (c *Command) generateSampleConfig() (string, error) {
-	cfg := defaults.New()
-
+// RenderSampleConfig renders the config.yaml template that init-config writes,
+// filled with the values in cfg. init-config passes defaults.New().
+func RenderSampleConfig(cfg defaults.Config) (string, error) {
 	tmpl, err := template.New("config").Parse(configTemplate)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse config template: %w", err)
@@ -114,7 +117,7 @@ func (c *Command) initConfigCommand() error {
 	}
 
 	// Generate the sample config content using shared defaults
-	sampleContent, err := c.generateSampleConfig()
+	sampleContent, err := RenderSampleConfig(defaults.New())
 	if err != nil {
 		return fmt.Errorf("failed to generate sample config: %w", err)
 	}

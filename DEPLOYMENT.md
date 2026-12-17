@@ -232,31 +232,50 @@ export TZ="UTC"
 
 ### Configuration File (Alternative)
 
-Instead of environment variables, you can create a `config.yaml` file:
+Instead of environment variables, you can put the settings in a `config.yaml`
+file. `inventario` reads it from the user config directory:
+`$XDG_CONFIG_HOME/inventario/config.yaml` on Linux (usually
+`~/.config/inventario/config.yaml`) and
+`~/Library/Application Support/inventario/config.yaml` on macOS.
+`inventario init-config` writes a commented sample there.
+
+Keys are written with underscores. Most keys under `run` are the
+`inventario run` flag name with dashes replaced by underscores
+(`--upload-location` is `upload_location`), and their environment variable is
+`INVENTARIO_RUN_` followed by the key in upper case (`db_dsn` is
+`INVENTARIO_DB_DSN`). A key written with dashes is ignored without a warning,
+and the setting keeps its default.
+Environment variables override the file, and flags override both.
+
+The file cannot set `false` or `0` where the default is something else: the
+reader replaces that value with the default. So `smtp_use_tls`,
+`enable_api_docs`, `magic_link_login_enabled` and `feature_currency_migration`
+stay on, and `weekly_digest_send_hour_utc: 0` keeps the default hour. Set such
+a value with its environment variable or flag instead.
 
 ```yaml
-# db-dsn is a top-level key (not nested under a "database:" key).
-db-dsn: "postgres://inventario:your_secure_password@localhost:5432/inventario?sslmode=disable"
+# db_dsn is a top-level key (not nested under a "database:" key).
+db_dsn: "postgres://inventario:your_secure_password@localhost:5432/inventario?sslmode=disable"
 
 run:
   addr: ":3333"
-  upload-location: "file:///var/lib/inventario/uploads?create_dir=1"
-  public-url: "https://inventario.example.com"
-  jwt-secret: "your-secure-32-byte-secret-here"
-  file-signing-key: "your-secure-32-byte-file-signing-key-here"
-  allowed-origins: ""
-  token-blacklist-redis-url: "redis://localhost:6379/0"
-  csrf-redis-url: "redis://localhost:6379/0"
-  email-provider: "smtp"
-  email-from: "no-reply@example.com"
-  smtp-host: "smtp.example.com"
-  smtp-port: 587
-  smtp-username: "smtp-user"
-  smtp-use-tls: true
-  max-concurrent-exports: 3
-  max-concurrent-imports: 1
-  thumbnail-max-concurrent-per-user: 5
-  thumbnail-rate-limit-per-minute: 50
+  upload_location: "file:///var/lib/inventario/uploads?create_dir=1"
+  public_url: "https://inventario.example.com"
+  jwt_secret: "your-secure-32-byte-secret-here"
+  file_signing_key: "your-secure-32-byte-file-signing-key-here"
+  allowed_origins: ""
+  token_blacklist_redis_url: "redis://localhost:6379/0"
+  csrf_redis_url: "redis://localhost:6379/0"
+  email_provider: "smtp"
+  email_from: "no-reply@example.com"
+  smtp_host: "smtp.example.com"
+  smtp_port: 587
+  smtp_username: "smtp-user"
+  smtp_use_tls: true
+  max_concurrent_exports: 3
+  max_concurrent_imports: 1
+  thumbnail_max_concurrent_per_user: 5
+  thumbnail_rate_limit_per_minute: 50
 ```
 
 ### Security Considerations

@@ -2,12 +2,15 @@
 # This file contains default settings for the Inventario application.
 # You can modify these values to match your environment and preferences.
 #
-# Environment variables and command-line flags will override these settings.
-# Environment variable format: INVENTARIO_<FLAG_NAME> (e.g., INVENTARIO_ADDR)
-# (TODO: the above statement is not true, fix it)
-
-# Configuration keys match the command-line flag names exactly
-# This eliminates the need for manual mapping between config and flags
+# Keys are written with underscores, not dashes. Most keys under "run" are the
+# 'inventario run' flag name with dashes replaced by underscores: the
+# --upload-location flag is the upload_location key. A key written with dashes
+# is ignored, and the setting keeps its default.
+#
+# Environment variables override this file, and command-line flags override
+# both. The variable for db_dsn is INVENTARIO_DB_DSN; the variable for a key
+# under "run" is INVENTARIO_RUN_ followed by the key in upper case
+# (INVENTARIO_RUN_ADDR, INVENTARIO_RUN_UPLOAD_LOCATION).
 
 # Database connection string supporting multiple backends:
 # • PostgreSQL (recommended - full feature support): "postgres://user:password@host:port/database?sslmode=disable"
@@ -19,7 +22,7 @@
 # - Advanced indexing (GIN, GiST, partial indexes)
 # - Similarity search and aggregations
 # Other databases use fallback implementations with reduced performance
-db-dsn: "{{.Database.DSN}}"
+db_dsn: "{{.Database.DSN}}"
 
 run:
   # Network address and port where the server will listen
@@ -33,90 +36,90 @@ run:
   #   - "file:///var/lib/inventario/uploads?create_dir=1"
   #   - "file://./uploads?create_dir=1" (relative to working directory)
   # The "create_dir=1" parameter creates the directory if it doesn't exist
-  upload-location: "{{.Server.UploadLocation}}"
+  upload_location: "{{.Server.UploadLocation}}"
 
   # Maximum number of concurrent export processes
   # Higher values allow more exports to run simultaneously but use more resources
-  max-concurrent-exports: {{.Workers.MaxConcurrentExports}}
+  max_concurrent_exports: {{.Workers.MaxConcurrentExports}}
 
   # Maximum number of concurrent import processes
   # Higher values allow more imports to run simultaneously but use more resources
-  max-concurrent-imports: {{.Workers.MaxConcurrentImports}}
+  max_concurrent_imports: {{.Workers.MaxConcurrentImports}}
 
   # Maximum number of concurrent restore processes
   # Higher values allow more restores to run simultaneously but use more resources
-  max-concurrent-restores: {{.Workers.MaxConcurrentRestores}}
+  max_concurrent_restores: {{.Workers.MaxConcurrentRestores}}
 
   # Export worker poll interval (e.g., "10s", "30s")
   # How often the export worker checks for new export jobs
-  export-poll-interval: "{{.Workers.ExportPollInterval}}"
+  export_poll_interval: "{{.Workers.ExportPollInterval}}"
 
   # Import worker poll interval (e.g., "10s", "30s")
   # How often the import worker checks for new import jobs
-  import-poll-interval: "{{.Workers.ImportPollInterval}}"
+  import_poll_interval: "{{.Workers.ImportPollInterval}}"
 
   # Restore worker poll interval (e.g., "10s", "30s")
   # How often the restore worker checks for new restore jobs
-  restore-poll-interval: "{{.Workers.RestorePollInterval}}"
+  restore_poll_interval: "{{.Workers.RestorePollInterval}}"
 
   # Interval between refresh token cleanup runs (e.g., "1h", "30m")
   # The worker periodically deletes expired refresh tokens from the database
-  refresh-token-cleanup-interval: "{{.Workers.RefreshTokenCleanupInterval}}"
+  refresh_token_cleanup_interval: "{{.Workers.RefreshTokenCleanupInterval}}"
 
   # Thumbnail generation limits per user
   # Maximum number of simultaneous thumbnail generation jobs per user
-  thumbnail-max-concurrent-per-user: {{.ThumbnailGeneration.MaxConcurrentPerUser}}
+  thumbnail_max_concurrent_per_user: {{.ThumbnailGeneration.MaxConcurrentPerUser}}
 
   # Maximum number of thumbnail generation requests per minute per user
-  thumbnail-rate-limit-per-minute: {{.ThumbnailGeneration.RateLimitPerMinute}}
+  thumbnail_rate_limit_per_minute: {{.ThumbnailGeneration.RateLimitPerMinute}}
 
   # Maximum thumbnail jobs processed per batch
   # Higher values increase throughput but hold worker slots longer
-  thumbnail-batch-size: {{.ThumbnailGeneration.BatchSize}}
+  thumbnail_batch_size: {{.ThumbnailGeneration.BatchSize}}
 
   # Thumbnail worker poll interval (e.g., "5s", "10s")
   # How often the thumbnail worker checks for new generation jobs
-  thumbnail-poll-interval: "{{.ThumbnailGeneration.PollInterval}}"
+  thumbnail_poll_interval: "{{.ThumbnailGeneration.PollInterval}}"
 
   # Interval between thumbnail job cleanup runs (e.g., "5m", "10m")
   # How often completed/failed jobs older than the retention period are removed
-  thumbnail-cleanup-interval: "{{.ThumbnailGeneration.CleanupInterval}}"
+  thumbnail_cleanup_interval: "{{.ThumbnailGeneration.CleanupInterval}}"
 
   # How long completed thumbnail jobs are retained (e.g., "24h", "72h")
   # Jobs older than this are removed by the cleanup routine
-  thumbnail-job-retention-period: "{{.ThumbnailGeneration.JobRetentionPeriod}}"
+  thumbnail_job_retention_period: "{{.ThumbnailGeneration.JobRetentionPeriod}}"
 
   # Maximum wait for an in-flight thumbnail batch before polling again (e.g., "30s")
   # Bounds how long the worker waits on a single batch before yielding to the poll loop
-  thumbnail-job-batch-timeout: "{{.ThumbnailGeneration.JobBatchTimeout}}"
+  thumbnail_job_batch_timeout: "{{.ThumbnailGeneration.JobBatchTimeout}}"
 
   # Per-job timeout for detached thumbnail generation (e.g., "2m", "5m")
   # Bounds how long a single thumbnail generation job may run in detached mode
-  detached-thumbnail-job-timeout: "{{.ThumbnailGeneration.DetachedJobTimeout}}"
+  detached_thumbnail_job_timeout: "{{.ThumbnailGeneration.DetachedJobTimeout}}"
 
   # JWT secret for user authentication
   # IMPORTANT: This should be a secure random string of at least 32 characters
   # You can generate one using: openssl rand -hex 32
   # If not provided, a random secret will be generated on each startup
   # For production, set this to a consistent value to maintain user sessions across restarts
-  jwt-secret: "{{.Server.JWTSecret}}"
+  jwt_secret: "{{.Server.JWTSecret}}"
 
   # File signing key for secure file URLs
   # IMPORTANT: This should be a secure random string of at least 32 characters
   # You can generate one using: openssl rand -hex 32
   # If not provided, a random key will be generated on each startup
   # For production, set this to a consistent value to maintain file URL signing across restarts
-  file-signing-key: "{{.Server.FileSigningKey}}"
+  file_signing_key: "{{.Server.FileSigningKey}}"
 
   # File URL expiration duration
   # How long signed file URLs remain valid (e.g., 15m, 1h, 30s)
   # Shorter durations are more secure but may cause issues with slow downloads
-  file-url-expiration: "{{.Server.FileURLExpiration}}"
+  file_url_expiration: "{{.Server.FileURLExpiration}}"
 
 # NOTE: User interface settings (theme, debug info, date format) and system settings
 # (group currency) are stored in the database and configured through the web interface
 # at http://localhost:3333/settings - they are not configured through this file.
 #
-# The settings above correspond directly to the command-line flags supported by the
-# 'inventario run' command. For a complete list of supported flags, run:
+# The "run" section accepts more settings than this sample lists. For the flags
+# of 'inventario run', write the flag name with underscores; for the full list, run:
 #   inventario run --help
