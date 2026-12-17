@@ -308,6 +308,59 @@ zeros:
 	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta("config file "+path+": zeros.port: line 3: cannot unmarshal !!str `abc` into int"))
 }
 
+// TestReadSection_CyclicMergeIsAnError pins that a merge key that brings in
+// the mapping it is part of is reported, rather than followed for ever.
+func TestReadSection_CyclicMergeIsAnError(t *testing.T) {
+	c := qt.New(t)
+	path := useConfigFile(c, `
+zeros: &zeros
+  <<: *zeros
+  port: 2525
+`)
+
+	var got defaultsSection
+	err := shared.ReadSection("zeros", &got)
+
+	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta("config file "+path+": zeros.<<: line 3: the merge brings in a mapping it is part of"))
+	c.Assert(got.Port, qt.Equals, 2525)
+}
+
+// TestReadSection_SourceMergedTwiceAtEveryLevel pins that a source merged
+// more than once is resolved once: without that, each level doubles the work
+// and these 40 levels never finish.
+func TestReadSection_SourceMergedTwiceAtEveryLevel(t *testing.T) {
+	c := qt.New(t)
+	doc := "l0: &l0\n  port: 2525\n"
+	for i := 1; i <= 40; i++ {
+		doc += fmt.Sprintf("l%d: &l%d\n  <<: [*l%d, *l%d]\n", i, i, i-1, i-1)
+	}
+	useConfigFile(c, doc+"zeros:\n  <<: [*l40, *l40]\n")
+
+	var got defaultsSection
+	c.Assert(shared.ReadSection("zeros", &got), qt.IsNil)
+
+	c.Assert(got.Port, qt.Equals, 2525)
+}
+
+// TestReadSection_KeyWrittenTwiceInAMergedSourceIsAnError pins that a merged
+// mapping is held to the same rule as the section: a key written twice in it
+// is reported, rather than one of the two values taken.
+func TestReadSection_KeyWrittenTwiceInAMergedSourceIsAnError(t *testing.T) {
+	c := qt.New(t)
+	path := useConfigFile(c, `
+base: &base
+  port: 1
+  port: 2
+zeros:
+  <<: *base
+`)
+
+	var got defaultsSection
+	err := shared.ReadSection("zeros", &got)
+
+	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta("config file "+path+": base.port: line 4: the key is already set at line 3"))
+}
+
 func TestReadSection_MergeKeyWrittenTwiceIsAnError(t *testing.T) {
 	c := qt.New(t)
 	path := useConfigFile(c, `

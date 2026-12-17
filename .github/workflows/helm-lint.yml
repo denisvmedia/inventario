@@ -342,29 +342,34 @@ jobs:
       - name: Verify the integer settings
         # inventario.intEnv renders a large number as a plain integer, a null
         # one as empty (the server then uses its default), passes a string on,
-        # and refuses a number with a fraction instead of truncating it.
+        # and refuses a number with a fraction or a true/false value instead
+        # of turning it into another number.
         run: |
           set -euo pipefail
 
           values=/tmp/inventario-int-values.yaml
-          printf 'app:\n  globalRateLimit: 1000000\nemail:\n  queueMaxRetries: null\n  smtp:\n    port: "2525"\n' > "$values"
-          helm template inventario helm/inventario \
-            --set-string secrets.dbDsn='postgres://user:pass@pg-host:5432/inventario?sslmode=require' \
-            -f "$values" > /tmp/inventario-int-render.yaml
+          render() {
+            helm template inventario helm/inventario \
+              --set-string secrets.dbDsn='postgres://user:pass@pg-host:5432/inventario?sslmode=require' \
+              -f "$values"
+          }
+
+          printf 'app:\n  globalRateLimit: 1000000\n  maxConcurrentExports: 0\nemail:\n  queueMaxRetries: null\n  smtp:\n    port: "2525"\n' > "$values"
+          render > /tmp/inventario-int-render.yaml
           grep -Fq 'INVENTARIO_RUN_GLOBAL_RATE_LIMIT: "1000000"' /tmp/inventario-int-render.yaml
+          grep -Fq 'INVENTARIO_RUN_MAX_CONCURRENT_EXPORTS: "0"' /tmp/inventario-int-render.yaml
           grep -Fq 'INVENTARIO_RUN_EMAIL_QUEUE_MAX_RETRIES: ""' /tmp/inventario-int-render.yaml
           grep -Fq 'INVENTARIO_RUN_SMTP_PORT: "2525"' /tmp/inventario-int-render.yaml
 
-          printf 'email:\n  smtp:\n    port: 587.5\n' > "$values"
-          if helm template inventario helm/inventario \
-            --set-string secrets.dbDsn='postgres://user:pass@pg-host:5432/inventario?sslmode=require' \
-            -f "$values" > /tmp/inventario-int-fraction.yaml \
-            2> /tmp/inventario-int-fraction.log; then
-            echo "Expected helm template to fail on email.smtp.port: 587.5." >&2
-            exit 1
-          fi
-          cat /tmp/inventario-int-fraction.log
-          grep -Fq 'email.smtp.port must be a whole number, got 587.5' /tmp/inventario-int-fraction.log
+          for bad in 'smtp:\n    port: 587.5' 'queueMaxRetries: false' 'queueMaxRetries: true'; do
+            printf 'email:\n  %b\n' "${bad}" > "$values"
+            if render > /tmp/inventario-int-bad.yaml 2> /tmp/inventario-int-bad.log; then
+              echo "Expected helm template to fail on email: ${bad}." >&2
+              exit 1
+            fi
+            cat /tmp/inventario-int-bad.log
+            grep -Eq 'email\.(smtp\.port|queueMaxRetries) must be a whole number, got (587\.5|false|true)' /tmp/inventario-int-bad.log
+          done
 
       - name: Verify run.all + run.apiserver mutual exclusion is rejected
         run: |

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -38,12 +39,13 @@ func readConfigFile(path, fileKey string, section reflect.Value) []error {
 		return []error{fmt.Errorf("config file %s: line %d: the file must be a mapping of keys to values", path, root.Line)}
 	}
 
-	errs := checkKeys(path, "", root)
+	errs := checkAllKeys(path, "", root)
+	merges := newMergeResolver()
 	node := root
 	keyPrefix := ""
 	if fileKey != "" {
 		errs = append(errs, checkNestedSection(path, root, fileKey)...)
-		node = mappingValue(root, fileKey)
+		node = merges.value(root, fileKey)
 		keyPrefix = fileKey + "."
 	}
 	if node == nil || isNull(node) {
@@ -55,12 +57,12 @@ func readConfigFile(path, fileKey string, section reflect.Value) []error {
 		}
 		return errs
 	}
-	if node != root {
-		errs = append(errs, checkKeys(path, keyPrefix, node)...)
-	}
 
-	pairs, badMerges := mergedPairs(node)
-	for _, pair := range append(badMerges, pairs...) {
+	merged := merges.resolve(node)
+	for _, key := range merged.cycles {
+		errs = append(errs, fmt.Errorf("config file %s: %s%s: line %d: the merge brings in a mapping it is part of", path, keyPrefix, key.Value, key.Line))
+	}
+	for _, pair := range append(merged.badMerges, merged.pairs...) {
 		if err := decodeNode(&yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: pair[:]}, section); err != nil {
 			errs = append(errs, errxtrace.Wrap(fmt.Sprintf("config file %s: %s%s", path, keyPrefix, pair[0].Value), err))
 		}
@@ -68,13 +70,41 @@ func readConfigFile(path, fileKey string, section reflect.Value) []error {
 	return errs
 }
 
-// mergedPairs returns the key and value pairs of the mapping m with its merge
-// keys ("<<: *base") resolved as a decode of the whole mapping resolves them:
-// a key written in m wins over a merged one, and of the merged sources the
-// first that has a key gives its value. A value that a key of m replaces is
-// left out, so it is never parsed. badMerges are the merge keys whose value is
-// not a mapping or a list of mappings; decoding one reports that.
-func mergedPairs(m *yaml.Node) (pairs, badMerges [][2]*yaml.Node) {
+// mergeResolver resolves the merge keys ("<<: *base") of the mappings of one
+// document. It resolves each mapping once, however many times it is merged,
+// and stops at a merge that brings in a mapping it is part of.
+type mergeResolver struct {
+	active map[*yaml.Node]bool
+	done   map[*yaml.Node]*mergedMapping
+}
+
+// mergedMapping is a mapping with its merge keys resolved.
+type mergedMapping struct {
+	// pairs are the key and value pairs that apply, merged ones first.
+	pairs [][2]*yaml.Node
+	// badMerges are the merge keys whose value is not a mapping or a list of
+	// mappings; decoding one reports that.
+	badMerges [][2]*yaml.Node
+	// cycles are the merge keys that bring in a mapping they are part of.
+	cycles []*yaml.Node
+}
+
+func newMergeResolver() *mergeResolver {
+	return &mergeResolver{active: map[*yaml.Node]bool{}, done: map[*yaml.Node]*mergedMapping{}}
+}
+
+// resolve resolves the merge keys of the mapping m as a decode of the whole
+// mapping does: a key written in m wins over a merged one, and of the merged
+// sources the first that has a key gives its value. A value that a key of m
+// replaces is left out, so it is never parsed.
+func (r *mergeResolver) resolve(m *yaml.Node) *mergedMapping {
+	if res, ok := r.done[m]; ok {
+		return res
+	}
+	r.active[m] = true
+	defer delete(r.active, m)
+
+	res := &mergedMapping{}
 	written := make(map[string]bool)
 	var explicit [][2]*yaml.Node
 	for i := 0; i+1 < len(m.Content); i += 2 {
@@ -84,26 +114,61 @@ func mergedPairs(m *yaml.Node) (pairs, badMerges [][2]*yaml.Node) {
 		}
 	}
 	for i := 0; i+1 < len(m.Content); i += 2 {
-		if !isMergeKey(m.Content[i]) {
+		if isMergeKey(m.Content[i]) {
+			r.merge(res, written, m.Content[i], m.Content[i+1])
+		}
+	}
+	res.pairs = append(res.pairs, explicit...)
+	r.done[m] = res
+	return res
+}
+
+// merge adds to res what the merge key key with the value value brings in,
+// skipping the keys in written and adding the ones it adds to written.
+func (r *mergeResolver) merge(res *mergedMapping, written map[string]bool, key, value *yaml.Node) {
+	sources, ok := mergeSources(value)
+	if !ok {
+		res.badMerges = appendNew(res.badMerges, [2]*yaml.Node{key, value})
+		return
+	}
+	for _, source := range sources {
+		if r.active[source] {
+			res.cycles = appendNew(res.cycles, key)
 			continue
 		}
-		sources, ok := mergeSources(m.Content[i+1])
-		if !ok {
-			badMerges = append(badMerges, [2]*yaml.Node{m.Content[i], m.Content[i+1]})
-			continue
-		}
-		for _, source := range sources {
-			merged, bad := mergedPairs(source)
-			badMerges = append(badMerges, bad...)
-			for _, pair := range merged {
-				if !written[pair[0].Value] {
-					written[pair[0].Value] = true
-					pairs = append(pairs, pair)
-				}
+		sub := r.resolve(source)
+		res.badMerges = appendNew(res.badMerges, sub.badMerges...)
+		res.cycles = appendNew(res.cycles, sub.cycles...)
+		for _, pair := range sub.pairs {
+			if !written[pair[0].Value] {
+				written[pair[0].Value] = true
+				res.pairs = append(res.pairs, pair)
 			}
 		}
 	}
-	return append(pairs, explicit...), badMerges
+}
+
+// appendNew appends the elements of add that list does not hold yet.
+func appendNew[T comparable](list []T, add ...T) []T {
+	for _, v := range add {
+		if !slices.Contains(list, v) {
+			list = append(list, v)
+		}
+	}
+	return list
+}
+
+// value returns the value of key in the mapping m, the last one when the key
+// is written more than once, or the merged one when m brings the key in
+// through a merge key only, or nil.
+func (r *mergeResolver) value(m *yaml.Node, key string) *yaml.Node {
+	var value *yaml.Node
+	for _, pair := range r.resolve(m).pairs {
+		if pair[0].Value == key {
+			value = resolveAlias(pair[1])
+		}
+	}
+	return value
 }
 
 // mergeSources returns the mappings the value of a merge key brings in: the
@@ -146,6 +211,25 @@ func decodeNode(node *yaml.Node, section reflect.Value) error {
 		return errors.New(strings.Join(typeErr.Errors, "; "))
 	}
 	return err
+}
+
+// checkAllKeys runs checkKeys on every mapping of the document below the node
+// n, merge sources included, without following aliases, which point back
+// into the same document.
+func checkAllKeys(path, keyPrefix string, n *yaml.Node) []error {
+	var errs []error
+	switch n.Kind {
+	case yaml.MappingNode:
+		errs = checkKeys(path, keyPrefix, n)
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			errs = append(errs, checkAllKeys(path, keyPrefix+n.Content[i].Value+".", n.Content[i+1])...)
+		}
+	case yaml.SequenceNode:
+		for i, item := range n.Content {
+			errs = append(errs, checkAllKeys(path, fmt.Sprintf("%s[%d].", strings.TrimSuffix(keyPrefix, "."), i), item)...)
+		}
+	}
+	return errs
 }
 
 // checkKeys reports each key of the mapping m written more than once. The
@@ -201,20 +285,6 @@ func findDottedKey(m *yaml.Node, key string) *yaml.Node {
 		}
 	}
 	return nil
-}
-
-// mappingValue returns the value of key in the mapping m, the last one when
-// the key is written more than once, or the merged one when m brings the key
-// in through a merge key only, or nil.
-func mappingValue(m *yaml.Node, key string) *yaml.Node {
-	pairs, _ := mergedPairs(m)
-	var value *yaml.Node
-	for _, pair := range pairs {
-		if pair[0].Value == key {
-			value = resolveAlias(pair[1])
-		}
-	}
-	return value
 }
 
 func isNull(n *yaml.Node) bool {
