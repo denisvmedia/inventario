@@ -59,7 +59,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Mock**: [`design-mocks/src/components/AddItemDialog.tsx`](../../design-mocks/src/components/AddItemDialog.tsx) draws the drop zone as a dashed `label` around an `sr-only` file input (L1467–L1478) and gives the label no focus style, so Tab reaches the input with nothing visible on the screen.
 - **Reality**: `frontend/src/components/items/CommodityFormDialog.tsx` gives the drop zone label the focus ring of the shared controls (`border-ring`, a 3px `ring-ring/50`) while its hidden input has the keyboard focus (`has-[input:focus-visible]:…`). A pointer click shows nothing new.
 - **Why**: WCAG 2.4.7 asks for a visible focus. A keyboard user tabbed to an invisible stop and could not tell that Space would open the file chooser.
-- **Approved by**: pending, the owner's explicit approval was requested on 2026-12-17 and must be recorded before merge.
+- **Approved by**: user (explicit), 2026-12-17, for the #3098 keyboard pass.
 - **Reversion plan**: Follow the mock if `inventario-design` gives the drop zone a focus style; otherwise permanent.
 
 #### 2026-12-17 — Shared item browser, search, compact cards, and direct item links
@@ -2099,7 +2099,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Mock**: The mock never moves the focus to a heading, so it has no style for a focused `h1`.
 - **Reality**: When an action removes the control that had the focus (a page change from a link or a wizard button, a form replaced by what it saved, a dialog whose opener is gone), `frontend/src/components/ui/focus-recovery.ts` focuses the page's heading, and `pageHeading()` in `dialog-focus.ts` gives it `tabindex="-1"` and the `outline-none` class, as the item page already does with the item's name. Browsers would otherwise draw their own focus outline around the heading, because a focus moved by script counts as keyboard focus. The next Tab goes to the first control after the heading.
 - **Why**: Without a place to land, the focus fell to `<body>`: the next Tab started again at the top of the sidebar and a screen reader said nothing. The heading is a starting point, not a control, so it gets no ring, matching the item page.
-- **Approved by**: pending, the owner's explicit approval was requested on 2026-12-17 and must be recorded before merge.
+- **Approved by**: user (explicit), 2026-12-17, for the #3098 keyboard pass.
 - **Reversion plan**: permanent, unless `inventario-design` defines a focus style for headings.
 
 #### 2026-11-27 — Every dialog card is never taller than the screen
