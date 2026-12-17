@@ -217,6 +217,32 @@ func TestRefresh_PasswordChangeBeforeItsRevocationEndsTheRotation(t *testing.T) 
 	c.Assert(live, qt.HasLen, 1)
 }
 
+// An account that signs in only through a provider has no password hash.
+// Setting its first password ends its sessions too, so a refresh that
+// stores its token while the first hash lands is refused.
+func TestRefresh_FirstPasswordSetDuringRotationEndsTheRotation(t *testing.T) {
+	c := qt.New(t)
+	env, gate := newChangeBeforeStoreEnv(c)
+	cookie := env.signIn(c)
+	passwordless := *env.user
+	passwordless.PasswordHash = ""
+	_, err := env.users.Update(context.Background(), passwordless)
+	c.Assert(err, qt.IsNil)
+	gate.beforeNextStore(func(ctx context.Context) {
+		account := passwordless
+		c.Assert(account.SetPassword(changedPassword), qt.IsNil)
+		_, err := env.users.UpdateFields(ctx, account, registry.UserFieldPasswordHash)
+		c.Assert(err, qt.IsNil)
+	})
+
+	rr := env.refresh(c, cookie)
+
+	c.Assert(rr.Code, qt.Equals, http.StatusUnauthorized, qt.Commentf(rr.Body.String()))
+	live, err := env.refreshTokens.ListActiveByUserID(context.Background(), env.user.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(live, qt.HasLen, 1)
+}
+
 func TestRefresh_SessionsEndedDuringRotationEndTheSession(t *testing.T) {
 	c := qt.New(t)
 	env, gate := newChangeBeforeStoreEnv(c)

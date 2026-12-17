@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/render"
+	"github.com/go-extras/errx"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
@@ -2003,15 +2004,15 @@ func (api *AuthAPI) rollbackRefreshToken(ctx context.Context, userID, rowID stri
 // the store of its refresh token.
 var (
 	// errSignInAccountInactive: the account was deactivated.
-	errSignInAccountInactive = errors.New("the account was deactivated during the sign-in")
+	errSignInAccountInactive = errx.NewSentinel("the account was deactivated during the sign-in")
 	// errSignInPasswordChanged: the password is no longer the one the
 	// sign-in checked, or the one the refresh read.
-	errSignInPasswordChanged = errors.New("the password changed during the sign-in")
+	errSignInPasswordChanged = errx.NewSentinel("the password changed during the sign-in")
 	// errSignInTenantInactive: the user's tenant is no longer active.
-	errSignInTenantInactive = errors.New("the tenant was suspended during the sign-in")
+	errSignInTenantInactive = errx.NewSentinel("the tenant was suspended during the sign-in")
 	// errSessionEnded: the refresh token a refresh rotates from was revoked
 	// or deleted.
-	errSessionEnded = errors.New("the session was ended during the refresh")
+	errSessionEnded = errx.NewSentinel("the session was ended during the refresh")
 )
 
 // recordSignIn stamps the user's last_login_at once the sign-in has stored
@@ -2113,6 +2114,12 @@ func (api *AuthAPI) confirmRotation(ctx context.Context, user *models.User, cons
 	}
 	if err := api.checkSessionAccount(ctx, current, user.PasswordHash); err != nil {
 		return err
+	}
+	// checkSessionAccount skips an empty hash, which a sign-in through a
+	// provider needs. A refresh compares it too: setting the first password
+	// of an account that had none ends its sessions as a change does.
+	if user.PasswordHash == "" && current.PasswordHash != "" {
+		return errSignInPasswordChanged
 	}
 	consumed, err := api.refreshTokenRegistry.GetByTokenHash(ctx, consumedTokenHash)
 	if errors.Is(err, registry.ErrNotFound) {

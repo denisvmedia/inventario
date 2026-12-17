@@ -574,7 +574,7 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 	deactivated := req.IsActive != nil && !*req.IsActive
 	if deactivated || req.Password != nil {
 		if _, err := s.EndUserSessions(ctx, updatedUser.ID); err != nil {
-			return nil, fmt.Errorf("user updated, but ending their sessions failed: %w", err)
+			return nil, errxtrace.Wrap("user updated, but ending their sessions failed", err)
 		}
 	}
 

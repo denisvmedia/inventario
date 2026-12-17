@@ -65,8 +65,9 @@ and the photo is in the upload location.
 Deactivating a user (--active=false) or setting their password (--password)
 revokes their refresh tokens and personal API tokens. A deactivated user's
 access tokens are refused at once. After --password, an access token the user
-already holds keeps working until it expires, at most 15 minutes: the command
-does not stamp the server's access-token blacklist.
+already holds keeps working until it expires, at most 15 minutes (30 for an
+administrator's impersonation session of the user): the command does not stamp
+the server's access-token blacklist.
 
 To grant or revoke platform-wide system-admin privileges use
 'inventario admin grant-system-admin' / 'revoke-system-admin' instead — that
@@ -236,7 +237,7 @@ func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req
 	case req.IsActive != nil && !*req.IsActive:
 		fmt.Fprintln(out, "The user was signed out everywhere.")
 	case req.Password != nil:
-		fmt.Fprintln(out, "The user's sessions and API tokens were revoked. An access token they already hold works until it expires, at most 15 minutes.")
+		fmt.Fprintln(out, "The user's sessions and API tokens were revoked. An access token they already hold works until it expires, at most 15 minutes (30 for an administrator's impersonation session).")
 	}
 
 	fmt.Fprintln(out, "✅ User updated successfully!")

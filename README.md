@@ -209,8 +209,8 @@ out and keeps them out until it is reactivated; a status change made with
 > `--password` revoke the user's sessions and personal API tokens. A
 > deactivated user's access tokens are refused at once. After `--password`,
 > an access token the user already holds keeps working until it expires, at
-> most 15 minutes: the command does not stamp the server's access-token
-> blacklist.
+> most 15 minutes (30 for an administrator's impersonation session of the
+> user): the command does not stamp the server's access-token blacklist.
 
 > **Moving a user to another tenant:** `--tenant` moves only a user who
 > belongs to no group and owns or authored nothing in their tenant, typically

@@ -67,6 +67,7 @@ import {
   APIRequestContext,
   Browser,
   BrowserContext,
+  Locator,
   Page,
 } from "@playwright/test";
 import { seedTenant } from "../setup/setup-stack.js";
@@ -164,27 +165,12 @@ test.describe("#1394 OAuth sign-in — Google provider via stub @oauth", () => {
     // Click → browser navigates through the BE start handler → stub
     // /authorize 302 → BE callback → BE 302 "/". The whole chain is
     // hidden behind a single user action; wait for the URL to settle
-    // back on the FE app root.
-    await Promise.all([
-      firstPage.waitForURL(
-        (url) =>
-          url.pathname === "/" ||
-          url.pathname === "/no-group" ||
-          url.pathname === "/login",
-        {
-          timeout: 20_000,
-        },
-      ),
-      googleButton.click(),
-    ]);
+    // back on the FE app root and for the app's own first refresh.
+    await clickAndSettleSignIn(firstPage, googleButton);
 
-    // After the redirect the BE has set the refresh-token cookie on the
-    // browser. The FE doesn't yet implement a boot-time refresh (the
-    // OAuth happy-path UI sequel is tracked separately) — so the FE
-    // probe on this page may still be in the "no access token" state.
-    // The test asserts BE-side correctness via the cookie-bearing
-    // request context instead of waiting on the FE to render the
-    // sidebar.
+    // The BE has set the refresh-token cookie, and the app has rotated it
+    // once. The test asserts BE-side correctness via the cookie-bearing
+    // request context instead of waiting on the FE to render the sidebar.
     const oauthRequest = firstContext.request;
 
     // ---- Step 4a: /auth/refresh → access token, then /auth/me ----
@@ -695,6 +681,27 @@ async function runOAuthFlowOnTenantContext(page: Page): Promise<void> {
   await page.goto("/login");
   const googleButton = page.locator(`[data-testid="oauth-${PROVIDER}-button"]`);
   await expect(googleButton).toBeVisible({ timeout: 10_000 });
+  await clickAndSettleSignIn(page, googleButton);
+}
+
+/**
+ * clickAndSettleSignIn clicks a provider button and waits for the landing
+ * URL (/, /no-group, or /login for a refusal). After a sign-in the app has
+ * no access token yet: its first request answers 401 and it rotates the
+ * refresh cookie. A test that then spends the cookie itself must wait for
+ * that rotation, or both present the same cookie and the later one is
+ * refused, so this waits for the page's /auth/refresh as well.
+ */
+async function clickAndSettleSignIn(
+  page: Page,
+  button: Locator,
+): Promise<void> {
+  const pageRefresh = page
+    .waitForResponse(
+      (resp) => new URL(resp.url()).pathname === "/api/v1/auth/refresh",
+      { timeout: 20_000 },
+    )
+    .catch(() => null);
   await Promise.all([
     page.waitForURL(
       (url) =>
@@ -703,8 +710,11 @@ async function runOAuthFlowOnTenantContext(page: Page): Promise<void> {
         url.pathname === "/login",
       { timeout: 20_000 },
     ),
-    googleButton.click(),
+    button.click(),
   ]);
+  if (new URL(page.url()).pathname !== "/login") {
+    await pageRefresh;
+  }
 }
 
 /**
@@ -1082,16 +1092,7 @@ test.describe("#2786 OpenID Connect sign-in via stub @oauth", () => {
     await expect(button).toBeVisible({ timeout: 10_000 });
     await expect(button).toHaveText("Stub SSO");
 
-    await Promise.all([
-      page.waitForURL(
-        (url) =>
-          url.pathname === "/" ||
-          url.pathname === "/no-group" ||
-          url.pathname === "/login",
-        { timeout: 20_000 },
-      ),
-      button.click(),
-    ]);
+    await clickAndSettleSignIn(page, button);
     // A refusal lands on /login with a banner; a sign-in does not.
     await expect(page.getByTestId("oauth-error-banner")).toHaveCount(0);
 
