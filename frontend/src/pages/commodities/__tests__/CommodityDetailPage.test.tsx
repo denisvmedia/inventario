@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { Link, Route, useLocation, useNavigate } from "react-router-dom"
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { http, HttpResponse } from "msw"
 
 import { CommodityDetailPage, CommodityDetailSheet } from "@/pages/commodities/CommodityDetailPage"
 import { AuthProvider } from "@/features/auth/AuthContext"
+import { getCommodity } from "@/features/commodities/api"
+import { commodityKeys } from "@/features/commodities/keys"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 import { capture } from "@/test/capture"
@@ -193,6 +195,12 @@ function serveItems(rows: ReturnType<typeof itemRow>[], opts: { gate?: Promise<v
 
 const LIST = `/g/${SLUG}/commodities?q=mac`
 const FROM = `from=${encodeURIComponent(LIST)}`
+
+// Opens Change status and returns its menu (#3299).
+async function openChangeStatus(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByTestId("commodity-detail-change-status"))
+  return screen.findByTestId("commodity-detail-change-status-menu")
+}
 
 function gate(): { promise: Promise<void>; release: () => void } {
   let release = () => {}
@@ -961,34 +969,69 @@ describe("<CommodityDetailPage />", () => {
         attributes: { ...commodityFixture.attributes, status: "sold" },
       })
     )
+    const user = userEvent.setup()
     renderDetail()
     const card = await screen.findByTestId("commodity-detail-terminal-status")
     expect(card).toHaveTextContent(/Sold/i)
-    expect(screen.getByTestId("commodity-detail-revert-status")).toBeInTheDocument()
-    // The forward CHANGE STATUS bar is mutually exclusive — the
-    // mock surfaces only one of the two at a time.
-    expect(screen.queryByTestId("commodity-detail-change-status")).toBeNull()
+    expect(within(card).queryByRole("button")).toBeNull()
+    // Change status offers the way back to In use alone.
+    const menu = await openChangeStatus(user)
+    expect(menu).toHaveTextContent("Current status: Sold")
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent)
+    ).toEqual(["Revert to In Use"])
+    expect(within(menu).getByTestId("commodity-detail-revert-status")).toBeInTheDocument()
   })
 
-  it("offers Donated and Stolen among the status changes of an item in use", async () => {
+  it("groups the status changes of an item in use under Change status (#3299)", async () => {
+    const user = userEvent.setup()
     server.use(
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       ...commodityHandlers.detail(SLUG, ID, commodityFixture)
     )
     renderDetail()
-    const bar = await screen.findByTestId("commodity-detail-change-status")
-    expect(
-      within(bar)
-        .getAllByRole("button")
-        .map((b) => b.textContent)
-    ).toEqual(["Sold", "Lost", "Disposed", "Written Off", "Donated", "Stolen"])
-    expect(within(bar).getByTestId("commodity-detail-transition-donated")).toHaveClass(
-      "text-item-status-donated"
+    const trigger = await screen.findByTestId("commodity-detail-change-status")
+    expect(trigger).toHaveAccessibleName("Change status")
+    expect(screen.getByTestId("commodity-detail-status-pill")).toHaveTextContent("In Use")
+    // The status changes stay in the menu until it opens.
+    expect(screen.queryByTestId("commodity-detail-transition-sold")).toBeNull()
+    const menu = await openChangeStatus(user)
+    expect(menu).toHaveTextContent("Current status: In Use")
+    const items = within(menu).getAllByRole("menuitem")
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Sold",
+      "Lost",
+      "Disposed",
+      "Written Off",
+      "Donated",
+      "Stolen",
+    ])
+    // Each change has an icon of its own beside its label: the status color
+    // is not the only difference.
+    const icons = items.map((item) => item.querySelector("svg")?.getAttribute("class") ?? "")
+    expect(new Set(icons.map((c) => c.split(" ").find((n) => n.startsWith("lucide-")))).size).toBe(
+      6
     )
-    expect(within(bar).getByTestId("commodity-detail-transition-stolen")).toHaveClass(
-      "text-item-status-stolen"
+    expect(icons[4]).toContain("text-item-status-donated")
+    expect(icons[5]).toContain("text-item-status-stolen")
+    for (const item of items) expect(item).not.toHaveClass(/text-item-status/)
+
+    // Keyboard: Escape closes the menu on its trigger; Enter opens it on
+    // the first change.
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.queryByTestId("commodity-detail-change-status-menu")).toBeNull()
     )
+    expect(trigger).toHaveFocus()
+    await user.keyboard("{Enter}")
+    expect(await screen.findByTestId("commodity-detail-transition-sold")).toHaveFocus()
+    await user.keyboard("{ArrowDown}{Enter}")
+    const dialog = await screen.findByTestId("status-transition-dialog")
+    expect(within(dialog).getByRole("heading")).toHaveTextContent("Mark as Lost")
+    expect(within(dialog).queryByTestId("status-transition-sale-price")).toBeNull()
   })
 
   it.each([
@@ -1015,7 +1058,7 @@ describe("<CommodityDetailPage />", () => {
     )
     expect(card).toHaveClass(tone)
     expect(screen.queryByTestId("commodity-detail-terminal-status-sale-price")).toBeNull()
-    expect(screen.getByTestId("commodity-detail-revert-status")).toBeInTheDocument()
+    expect(screen.getByTestId("commodity-detail-change-status")).toBeInTheDocument()
   })
 
   it("hides the terminal-status info card while the commodity is in_use", async () => {
@@ -1025,7 +1068,6 @@ describe("<CommodityDetailPage />", () => {
       ...commodityHandlers.detail(SLUG, ID, commodityFixture)
     )
     renderDetail()
-    // CHANGE STATUS bar is the in_use side of the same conditional.
     await screen.findByTestId("commodity-detail-change-status")
     expect(screen.queryByTestId("commodity-detail-terminal-status")).toBeNull()
   })
@@ -1046,8 +1088,8 @@ describe("<CommodityDetailPage />", () => {
       })
     )
     renderDetail()
-    const revert = await screen.findByTestId("commodity-detail-revert-status")
-    await user.click(revert)
+    const menu = await openChangeStatus(user)
+    await user.click(within(menu).getByTestId("commodity-detail-revert-status"))
     // useConfirm pops up a modal — find its primary CTA and click.
     await waitFor(() => expect(document.body).toHaveAttribute("data-scroll-locked"))
     const buttons = screen.getAllByRole("button", { name: /confirm/i })
@@ -1131,6 +1173,7 @@ describe("<CommodityDetailPage />", () => {
       )
     )
     renderDetail()
+    await openChangeStatus(user)
     await user.click(await screen.findByTestId("commodity-detail-transition-sold"))
     const priceInput = await screen.findByTestId("status-transition-sale-price")
     await user.type(priceInput, "150")
@@ -1872,6 +1915,7 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     )
     await user.click(mark)
     await waitFor(() => expect(reads).toBe(2))
+    await openChangeStatus(user)
     await user.click(await screen.findByTestId("commodity-detail-transition-lost"))
     const dialog = await screen.findByTestId("status-transition-dialog")
     lookup.release()
@@ -1882,6 +1926,65 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     await waitFor(() => expect(puts.at(-1)?.attributes.status).toBe("lost"))
     expect(puts.at(-1)?.id).toBe("c1")
     expect(puts.filter((p) => p.id === "c2")).toHaveLength(0)
+  })
+
+  it("stays on the item when its Change status menu was opened while the next item was looked up", async () => {
+    const user = userEvent.setup()
+    const puts = serveReview([draftRow("c1", "Bike"), draftRow("c2", "Lamp")])
+    renderReview(`/g/${SLUG}/commodities/c1?${FROM_INBOX}`)
+    const mark = await screen.findByTestId("commodity-review-mark")
+    await waitFor(() => expect(mark).toBeEnabled())
+    const lookup = gate()
+    let reads = 0
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/inbox`), async () => {
+        reads += 1
+        if (reads >= 2) await lookup.promise
+        return undefined
+      })
+    )
+    await user.click(mark)
+    await waitFor(() => expect(reads).toBe(2))
+    const menu = await openChangeStatus(user)
+    lookup.release()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1?`)
+    // The entry chosen in the menu acts on the item the menu was opened on.
+    await user.click(within(menu).getByTestId("commodity-detail-transition-lost"))
+    const dialog = await screen.findByTestId("status-transition-dialog")
+    await user.click(within(dialog).getByTestId("status-transition-confirm"))
+    await waitFor(() => expect(puts.at(-1)?.attributes.status).toBe("lost"))
+    expect(puts.at(-1)?.id).toBe("c1")
+    expect(puts.filter((p) => p.id === "c2")).toHaveLength(0)
+  })
+
+  it("closes the Change status menu when the page moves to another item", async () => {
+    const user = userEvent.setup()
+    serveReview([draftRow("c1", "Bike"), draftRow("c2", "Lamp")])
+    const { queryClient } = renderReview(`/g/${SLUG}/commodities/c1?${FROM_INBOX}`)
+    const skip = await screen.findByTestId("commodity-review-skip")
+    await waitFor(() => expect(skip).toBeEnabled())
+    // With the next item cached, the page shows it at once, without a
+    // loading state that would unmount the menu anyway.
+    await queryClient.prefetchQuery({
+      queryKey: commodityKeys.detail(SLUG, "c2"),
+      queryFn: ({ signal }) => getCommodity("c2", signal),
+    })
+    await openChangeStatus(user)
+    // The open menu blocks the pointer elsewhere; the page can still move
+    // on, as through the browser's history.
+    fireEvent.click(skip)
+    await waitFor(() =>
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(
+        `/g/${SLUG}/commodities/c2?${FROM_INBOX}`
+      )
+    )
+    expect(await screen.findByTestId("commodity-detail-name")).toHaveTextContent("Lamp")
+    expect(screen.queryByTestId("commodity-detail-change-status-menu")).toBeNull()
+    expect(screen.getByTestId("commodity-detail-change-status")).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    )
   })
 
   // The tabs keep their dialogs in their own state; the reminder dialog on

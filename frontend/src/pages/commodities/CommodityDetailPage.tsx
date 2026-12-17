@@ -14,11 +14,15 @@ import {
   ArrowRightLeft,
   BarChart3,
   Calendar,
+  ChevronDown,
   CircleDot,
   DollarSign,
   ExternalLink,
   FileInput,
   FileText,
+  FileX,
+  HandCoins,
+  HandHeart,
   Hash,
   ListPlus,
   MapPin,
@@ -28,16 +32,29 @@ import {
   Pencil,
   Printer,
   QrCode,
+  Recycle,
+  SearchX,
+  ShieldAlert,
   Store,
   Tag,
   Trash2,
   TriangleAlert,
+  Undo2,
+  type LucideIcon,
 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Page } from "@/components/ui/page"
 import { Separator } from "@/components/ui/separator"
 import {
@@ -48,6 +65,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { ScrollableTabsList, ScrollableTabsTrigger } from "@/components/common/ScrollableTabs"
 import { CommodityFilesTab, FILES_CHIP_PARAM } from "@/components/files/CommodityFilesTab"
 import { DropOverlay } from "@/components/files/DropOverlay"
 import { UploadFilesDialog } from "@/components/files/UploadFilesDialog"
@@ -101,14 +120,19 @@ import {
   type TerminalCommodityStatusValue,
 } from "@/features/commodities/constants"
 
-// CHANGE-STATUS bar: terminal status transitions surfaced as quick
-// buttons on the detail surface (mock: "Change Status" section).
-// Every status but `in_use`, which is what the item transitions *from*.
-// The mock's row stops at Written Off; Donated and Stolen follow it.
-// Each button is an outline button with its label in the status color
-// (the mock's `cn("gap-1.5 text-xs h-7", c.color)` pattern), the same
-// color as the status pill.
+// Change status menu (#3299): the statuses an item in use moves to, in
+// the mock's order with Donated and Stolen after Written Off. Each has an
+// icon of its own beside its label, so the entries differ by more than
+// the status color the icon carries.
 const TERMINAL_STATUSES = TERMINAL_COMMODITY_STATUSES
+const TRANSITION_ICONS: Record<TerminalCommodityStatusValue, LucideIcon> = {
+  sold: HandCoins,
+  lost: SearchX,
+  disposed: Recycle,
+  written_off: FileX,
+  donated: HandHeart,
+  stolen: ShieldAlert,
+}
 import { WarrantyBadge } from "@/components/warranty/WarrantyBadge"
 import { WARRANTY_STATUS_CONFIG } from "@/components/warranty/config"
 import {
@@ -341,19 +365,25 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     target: TerminalCommodityStatusValue
   } | null>(null)
   const transitionTarget = transitionOn?.id === id ? transitionOn.target : null
-  // An open dialog or confirm holds the review walk on the item: what it
-  // saves belongs to this item. Read after an await, where the render's
-  // own values are stale.
+  // The Change status menu belongs to the item it was opened on: it closes
+  // when the page shows another item, and stays closed on the way back.
+  const [statusMenuFor, setStatusMenuFor] = useState<string | null>(null)
+  if (statusMenuFor !== null && statusMenuFor !== id) setStatusMenuFor(null)
+  const statusMenuOpen = statusMenuFor === id
+  // An open dialog, confirm or Change status menu holds the review walk on
+  // the item: what it saves belongs to this item. Read after an await,
+  // where the render's own values are stale.
   const dialogOpen = useRef(false)
   const confirmOpen = useRef(false)
   useEffect(() => {
     dialogOpen.current =
       quickEdit !== null ||
       transitionTarget !== null ||
+      statusMenuOpen ||
       uploadOpen ||
       moveOpen ||
       dialogDraft !== null
-  }, [quickEdit, transitionTarget, uploadOpen, moveOpen, dialogDraft])
+  }, [quickEdit, transitionTarget, statusMenuOpen, uploadOpen, moveOpen, dialogDraft])
   // The tabs keep their dialogs and confirms in their own state; each one
   // holds the item through hooks/useItemHold while it is open.
   const tabHolds = useRef(0)
@@ -854,6 +884,74 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       {t(`commodities:status.${status}`)}
     </span>
   ) : null
+  // Change status (#3299): one menu for every status change the item
+  // allows, so the details stay above six status buttons. An item in use
+  // moves to an end status through the dialog that records its date, note
+  // and sale price; an item in an end status goes back to In use after a
+  // confirmation. The status itself stays in the pill and the status card.
+  const changeStatusMenu =
+    canWrite && status ? (
+      <DropdownMenu
+        open={statusMenuOpen}
+        onOpenChange={(open) => setStatusMenuFor(open ? id : null)}
+      >
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            disabled={itemSaving || migrationLock.locked}
+            title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
+            aria-disabled={migrationLock.locked || undefined}
+            data-testid="commodity-detail-change-status"
+          >
+            <CircleDot className="size-3.5" aria-hidden="true" />
+            {t("commodities:detail.statusTransition.action")}
+            <ChevronDown className="size-3.5" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          collisionPadding={8}
+          className="min-w-52"
+          data-testid="commodity-detail-change-status-menu"
+        >
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+            {t("commodities:detail.statusTransition.current", {
+              status: t(`commodities:status.${status}`),
+            })}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {status === "in_use" ? (
+            TERMINAL_STATUSES.map((s) => {
+              const Icon = TRANSITION_ICONS[s]
+              return (
+                <DropdownMenuItem
+                  key={s}
+                  onSelect={() => void handleStatusTransition(s)}
+                  // The status color is too close to the highlight's in dark
+                  // mode: a highlighted entry draws its icon like its label.
+                  className="focus:[&_svg]:text-accent-foreground"
+                  data-testid={`commodity-detail-transition-${s}`}
+                >
+                  <Icon className={COMMODITY_STATUS_TEXT_TONES[s]} aria-hidden="true" />
+                  {t(`commodities:status.${s}`)}
+                </DropdownMenuItem>
+              )
+            })
+          ) : (
+            <DropdownMenuItem
+              onSelect={() => void handleStatusTransition("in_use")}
+              data-testid="commodity-detail-revert-status"
+            >
+              <Undo2 aria-hidden="true" />
+              {t("commodities:detail.terminalStatus.revert")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ) : null
   const editButton = canWrite ? (
     <Button
       type="button"
@@ -1187,6 +1285,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             chrome where it doesn't crowd the action row. */}
         <div className={cn("flex flex-wrap items-center gap-2", isSheet && "pb-4")}>
           {!isSheet && editButton}
+          {changeStatusMenu}
           {slug && commodity.id ? (
             <Button
               asChild
@@ -1282,49 +1381,12 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
           ) : null}
         </div>
 
-        {/* CHANGE STATUS bar — `mb-4 rounded-xl border border-border
-            bg-muted/30 p-3 space-y-2` lifted from the mock. Only
-            meaningful while the item is still `in_use`, and offered only
-            to a role that may change the item. */}
-        {status === "in_use" && canWrite ? (
-          <div
-            className={cn(
-              "rounded-xl border border-border bg-muted/30 p-3 space-y-2",
-              isSheet && "mb-4"
-            )}
-            data-testid="commodity-detail-change-status"
-          >
-            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              {t("commodities:detail.statusTransition.heading")}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {TERMINAL_STATUSES.map((s) => (
-                <Button
-                  key={s}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className={cn("gap-1.5 text-xs h-7", COMMODITY_STATUS_TEXT_TONES[s])}
-                  onClick={() => handleStatusTransition(s)}
-                  data-testid={`commodity-detail-transition-${s}`}
-                  disabled={itemSaving || migrationLock.locked}
-                  title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
-                  aria-disabled={migrationLock.locked || undefined}
-                >
-                  {t(`commodities:status.${s}`)}
-                </Button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
         {/* Terminal-status info card (#1530 item 1 + #1611) — surfaces
-            the current status, the metadata captured during the
-            transition (date / note / sale_price), and the explicit
-            "Revert to In Use" CTA the mock requires (lines 736-762).
-            Each metadata row gates on its column being set, so rows
-            that pre-date #1611 (NULL metadata) collapse to just the
-            label + Revert pair — the prior shipped behaviour. */}
+            the current status and the metadata captured during the
+            transition (date / note / sale_price). Each metadata row
+            gates on its column being set, so rows that pre-date #1611
+            (NULL metadata) show just the label. Revert to In Use is in
+            the Change status menu with the other status changes. */}
         {status && status !== "in_use" ? (
           <div
             className={cn(
@@ -1372,44 +1434,18 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
                 })}
               </p>
             ) : null}
-            {canWrite ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="-mb-1 mt-1 h-6 px-1 text-xs text-foreground"
-                onClick={() => handleStatusTransition("in_use")}
-                disabled={itemSaving || migrationLock.locked}
-                title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
-                aria-disabled={migrationLock.locked || undefined}
-                data-testid="commodity-detail-revert-status"
-              >
-                {t("commodities:detail.terminalStatus.revert")}
-              </Button>
-            ) : null}
           </div>
         ) : null}
 
-        {/* The 7-tab strip overflows the narrow `sm:max-w-lg` Sheet,
-            so in sheet mode it's dropped entirely (#1965). The mock
-            only ever had 4 tabs; the app grew to 7 (Details / Warranty
-            / Files / Lend / Service / Supplies / Maintenance) and the
-            right-hand tabs clip past the panel edge. Page mode keeps
-            the full strip untouched. */}
-        {isSheet ? null : (
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            fileCount={fileCount}
-            variant={variant}
-            hidden={hiddenTabs}
-          />
-        )}
-
-        {/* Tab content gets `mt-4` in sheet mode to mirror the
-            mock's `<TabsContent className="mt-4 space-y-0">`. Page
-            mode keeps its parent `gap-6` flow. */}
-        <div className={isSheet ? "mt-4" : ""}>
+        {/* Quick view shows the details without tabs (#1965); the full
+            page puts the selected tab's body under the tab strip. */}
+        <ItemTabs
+          isSheet={isSheet}
+          value={tab}
+          onChange={setTab}
+          fileCount={fileCount}
+          hidden={hiddenTabs}
+        >
           {isSheet || tab === "details" ? (
             <>
               <DetailsTab
@@ -1544,7 +1580,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               }
             />
           )}
-        </div>
+        </ItemTabs>
       </PageFrame>
 
       <MoveToGroupDialog
@@ -1608,7 +1644,10 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   )
 }
 
-interface TabsProps {
+interface ItemTabsProps {
+  // Quick view has no tabs: the details alone, `mt-4` below the actions
+  // as the mock's `<TabsContent className="mt-4 space-y-0">`.
+  isSheet: boolean
   value: TabKey
   onChange: (v: TabKey) => void
   // File count surfaced as a badge on the Files tab — mirrors the
@@ -1616,17 +1655,18 @@ interface TabsProps {
   // Zero is hidden so the tab strip doesn't carry visual debt for
   // every empty commodity.
   fileCount?: number
-  // `"sheet"` flips the tab strip to `w-full` so it spans the
-  // narrower panel; `"page"` keeps the existing left-clumped
-  // layout that fits the wider canvas.
-  variant?: "page" | "sheet"
   // Tabs of sections the group hides, for an item without data in them.
   hidden?: ReadonlySet<TabKey>
+  // The selected tab's body.
+  children: ReactNode
 }
 
-function Tabs({ value, onChange, fileCount = 0, variant = "page", hidden }: TabsProps) {
+// The full page's tab strip and the selected tab's body. Seven tabs are
+// wider than a phone, so the strip scrolls on its own and the page stays
+// in place (#3289).
+function ItemTabs({ isSheet, value, onChange, fileCount = 0, hidden, children }: ItemTabsProps) {
   const { t } = useTranslation()
-  const isSheet = variant === "sheet"
+  if (isSheet) return <div className="mt-4">{children}</div>
   // Files tab gets a leading icon — mock parity (`<Paperclip
   // size-3.5 />` inside `<TabsTrigger>`). Other tabs stay
   // text-only; the strip would feel cluttered if every label
@@ -1657,57 +1697,35 @@ function Tabs({ value, onChange, fileCount = 0, variant = "page", hidden }: Tabs
     },
   ]
   return (
-    <div
-      role="tablist"
-      className={cn(
-        "flex",
-        // Sheet variant: no full-width bottom border on the
-        // container — the mock's `<TabsList variant="line">` only
-        // shows the underline under the *active* trigger. Page
-        // mode keeps the strip-wide divider for the wider chrome.
-        // `flex-1` triggers below spread the labels evenly across
-        // the panel instead of clumping left.
-        isSheet ? "w-full gap-1" : "gap-1 border-b border-border"
-      )}
-      data-testid="commodity-detail-tabs"
-    >
-      {tabs
-        .filter((tb) => !hidden?.has(tb.key))
-        .map((tb) => {
-          const Icon = tb.icon
-          return (
-            <button
-              key={tb.key}
-              role="tab"
-              type="button"
-              aria-selected={value === tb.key}
-              onClick={() => onChange(tb.key)}
-              className={cn(
-                "inline-flex items-center gap-1.5 py-2 text-sm border-b-2 -mb-px transition-colors",
-                // Sheet triggers grow to equal width + center their
-                // labels so the tab strip mirrors the mock's
-                // `flex-1 justify-center` `<TabsTrigger>` shape.
-                isSheet ? "flex-1 justify-center px-2" : "px-3",
-                value === tb.key
-                  ? "border-primary text-foreground font-semibold"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-              data-testid={`commodity-detail-tab-${tb.key}`}
-            >
-              {Icon ? <Icon className="size-3.5" aria-hidden="true" /> : null}
-              {tb.label}
-              {tb.count && tb.count > 0 ? (
-                <span
-                  className="flex size-4 items-center justify-center rounded-full bg-muted text-[10px] font-medium text-foreground"
-                  data-testid={`commodity-detail-tab-${tb.key}-count`}
-                >
-                  {tb.count}
-                </span>
-              ) : null}
-            </button>
-          )
-        })}
-    </div>
+    <Tabs value={value} onValueChange={(v) => onChange(parseTab(v))} className="min-w-0 gap-6">
+      <ScrollableTabsList value={value} data-testid="commodity-detail-tabs">
+        {tabs
+          .filter((tb) => !hidden?.has(tb.key))
+          .map((tb) => {
+            const Icon = tb.icon
+            return (
+              <ScrollableTabsTrigger
+                key={tb.key}
+                value={tb.key}
+                className="data-[state=active]:font-semibold"
+                data-testid={`commodity-detail-tab-${tb.key}`}
+              >
+                {Icon ? <Icon className="size-3.5" aria-hidden="true" /> : null}
+                {tb.label}
+                {tb.count && tb.count > 0 ? (
+                  <span
+                    className="flex size-4 items-center justify-center rounded-full bg-muted text-[10px] font-medium text-foreground"
+                    data-testid={`commodity-detail-tab-${tb.key}-count`}
+                  >
+                    {tb.count}
+                  </span>
+                ) : null}
+              </ScrollableTabsTrigger>
+            )
+          })}
+      </ScrollableTabsList>
+      <TabsContent value={value}>{children}</TabsContent>
+    </Tabs>
   )
 }
 

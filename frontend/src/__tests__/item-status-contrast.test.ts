@@ -17,8 +17,8 @@ import { contrast, inGamut, MODES, oklab, over, srgb, token } from "@/test/color
   This test takes the classes each status uses from COMMODITY_STATUS_TONES,
   reads the colors behind them from src/index.css, draws the tint the way the
   browser does and measures the label against it, in light and dark mode.
-  It measures the Change Status buttons of the item page as well, which use
-  the same text color, and checks that no two statuses look alike.
+  It measures the icons of the item page's Change status menu as well, which
+  use the same color, and checks that no two statuses look alike.
 
   The colors must lie inside sRGB, so that what is measured here is what
   every display shows. The color math is in src/test/color-contrast.ts.
@@ -54,24 +54,18 @@ describe("item status colors", () => {
     expect(inGamut(token(mode, tint)), tint).toBe(true)
   })
 
-  // A Change Status button is an outline button in a `bg-muted/30` row on
-  // the page: `bg-background` in light mode, `bg-input/30` over the row in
-  // dark mode. Its label has the pill's text color.
-  const buttons = MODES.flatMap((mode) =>
+  // A Change status menu entry draws its icon in the pill's text color,
+  // beside a label in the menu's own text color. The icon is a graphic, so
+  // it needs 3:1 (WCAG 1.4.11) on the menu. A highlighted entry draws it in
+  // the accent foreground instead, like its label.
+  const entries = MODES.flatMap((mode) =>
     TERMINAL_COMMODITY_STATUSES.map((status) => [mode, status] as const)
   )
-  it.each(buttons)("%s mode: the %s Change Status button reaches 4.5:1", (mode, status) => {
+  it.each(entries)("%s mode: the %s Change status icon reaches 3:1", (mode, status) => {
     const text = COMMODITY_STATUS_TEXT_TONES[status]
     expect(COMMODITY_STATUS_TONES[status].split(/\s+/)).toContain(text)
-    const page = srgb(token(mode, "background"))
-    let surface = page
-    if (mode === "dark") {
-      const row = over(srgb(token(mode, "muted")), 0.3, page)
-      const input = token(mode, "input")
-      surface = over(srgb(input), 0.3 * input.alpha, row)
-    }
-    const label = srgb(token(mode, text.slice("text-".length)))
-    expect(contrast(label, surface)).toBeGreaterThanOrEqual(4.5)
+    const icon = srgb(token(mode, text.slice("text-".length)))
+    expect(contrast(icon, srgb(token(mode, "popover")))).toBeGreaterThanOrEqual(3)
   })
 
   // 0.08 is four times the OKLab distance that CSS Color 4 gamut mapping

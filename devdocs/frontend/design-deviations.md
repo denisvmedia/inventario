@@ -35,6 +35,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-17 — Change status menu in Quick view and full details
+
+- **Issue/PR**: #3299
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) puts a **Change Status** box with one outline button per status (Sold, Lost, Disposed, Written Off), each labeled in its status color, between the actions and the tabs of an item in use. An item in an end status shows a status card with a ghost **Revert to In Use** button instead.
+- **Reality**: One outline **Change status** button opens a menu, built like the bulk action menu from the [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) dropdown pattern. It follows **Edit** on the full page and leads Quick view's action row. The menu names the current status, then lists Sold, Lost, Disposed, Written Off, Donated and Stolen, each with an icon of its own drawn in the status color beside a label in the menu's text color, or **Revert to In Use** for an item in an end status. The dialogs behind each entry are unchanged. The status card keeps the status, date, note and sale price without a button, and the status pill stays in the header.
+- **Why**: With Donated and Stolen the box held six colored buttons in two or three rows, above the location, warranty and identification an ordinary review needs; on a 390 px page the first screen ended at the tabs. The menu keeps every change one tap or one Enter away and leaves color as a second cue after the label and icon.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock groups the status changes.
+
+#### 2026-12-17 — Tab strips that scroll on a narrow screen
+
+- **Issue/PR**: #3289
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) has four line tabs that fit the panel (`<TabsList variant="line" className="w-full justify-start">`); the [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) tabs never overflow either.
+- **Reality**: The item page's seven tabs and the Upcoming filters use one underlined strip (`components/common/ScrollableTabs.tsx`) that scrolls by itself when it is wider than the page. The selected tab scrolls into view, including from a `?tab=` link, and a chevron over each end that has more tabs pages the strip by pointer. The tabs are a Radix tab list, so the arrow keys, Home and End move between them. The Inbox keeps wrapping its four filters onto a second row.
+- **Why**: An unconstrained strip widens the main region to 615 px at 360 and 390 px, so reaching Maintenance moves the title and **Edit** 115 to 145 px off the left edge. Wrapped, the seven tabs take two or three rows on a phone, depending on the language; a scrolling strip keeps one.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock shows more tabs than fit its panel.
+
 #### 2026-12-17 — Phone item toolbar: filter panel, filter chips, and one sort and layout menu
 
 - **Issue/PR**: #3298
@@ -2101,6 +2119,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Why**: On a phone the keyboard hid the Save button while a field had the focus, the back gesture left the page under the dialog and lost the form, and an error toast covered the footer for seconds. The issue offered `interactive-widget=resizes-content` for the keyboard; it works on Android only and resizes every page, so the dialog follows the visual viewport instead, which also covers iOS.
 - **Approved by**: user (explicit) — pre-approved for #2931 by the 2026-11-27 goal to work through the backlog
 - **Reversion plan**: Follow the mock if `inventario-design` adds a phone layout for dialogs; otherwise permanent.
+
+#### 2026-12-17 — Tab panels show keyboard focus
+
+- **Issue/PR**: #3289 / PR #3312
+- **Mock**: `TabsContent` in [`design-mocks/src/components/ui/tabs.tsx`](../../design-mocks/src/components/ui/tabs.tsx) is `flex-1 outline-none`. Radix gives the panel `tabIndex={0}`, so Tab from the selected tab lands on it with nothing to show it.
+- **Reality**: `TabsContent` in `frontend/src/components/ui/tabs.tsx` adds `rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50`, the ring of the buttons and tab triggers, and uses `outline-hidden` instead of `outline-none`, so forced-colors mode, which drops the ring's shadow, still draws an outline. It shows for keyboard focus only; a click inside the panel draws nothing.
+- **Why**: A focus stop without a visible indicator fails WCAG 2.4.7. #3289 asks that the arrow keys keep working on the item tabs, and Tab past the strip is the next step of that keyboard path. Every page that uses `TabsContent` gets the ring; none of them styles the panel's focus itself.
+- **Approved by**: user (explicit), 2026-12-17, for the tab-panel focus ring raised in review of PR #3312.
+- **Reversion plan**: permanent; the ring belongs in the mock's primitive upstream.
 
 ### Backup & Restore
 

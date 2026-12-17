@@ -66,6 +66,7 @@ test.describe("Item statuses (#1607)", () => {
 
     await page.goto(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(id)}`);
     await expect(page.getByTestId("page-commodity-detail")).toBeVisible();
+    await page.getByTestId("commodity-detail-change-status").click();
     await page.getByTestId("commodity-detail-transition-donated").click();
 
     const dialog = page.getByTestId("status-transition-dialog");
@@ -81,7 +82,10 @@ test.describe("Item statuses (#1607)", () => {
     await expect(card.getByTestId("commodity-detail-terminal-status-note")).toHaveText(
       `School fair ${run}`,
     );
-    await expect(page.getByTestId("commodity-detail-change-status")).toHaveCount(0);
+    await page.getByTestId("commodity-detail-change-status").click();
+    await expect(page.getByTestId("commodity-detail-revert-status")).toBeVisible();
+    await expect(page.getByTestId("commodity-detail-transition-sold")).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     const cards = page.getByTestId("commodity-card");
     await page.goto(list(`q=${run}`));
@@ -104,7 +108,7 @@ test.describe("Item statuses (#1607)", () => {
   });
 
   // #2915: the step-by-step dialog shows the status without changing it, and
-  // a save from it keeps the date, note and sale price Change Status set.
+  // a save from it keeps the date, note and sale price Change status set.
   test("keeps the sale details when a sold item is saved from All fields", async ({
     page,
     request,
@@ -113,6 +117,7 @@ test.describe("Item statuses (#1607)", () => {
 
     await page.goto(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(id)}`);
     await expect(page.getByTestId("page-commodity-detail")).toBeVisible();
+    await page.getByTestId("commodity-detail-change-status").click();
     await page.getByTestId("commodity-detail-transition-sold").click();
     const transition = page.getByTestId("status-transition-dialog");
     await transition.getByTestId("status-transition-date").fill("2026-11-20");

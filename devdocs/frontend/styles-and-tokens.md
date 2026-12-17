@@ -135,7 +135,7 @@ the domain token over a generic chart or status color:
 | `--status-expiring` | `oklch(0.525 0.11 75)` | Amber — within 60 days; text-safe on its `/10` tint |
 | `--status-expired` | `oklch(0.535 0.217 25)` | Red — past due; text-safe on its `/10` tint |
 | `--status-none` | `oklch(0.52 0 0)` | Gray — no warranty; text-safe on its `/10` tint |
-| `--item-status-in-use` … `--item-status-stolen` | `oklch(0.48–0.52 …)` | Item status pills and Change Status buttons, one hue per status (`COMMODITY_STATUS_TONES`); text-safe on their `/10` tint |
+| `--item-status-in-use` … `--item-status-stolen` | `oklch(0.48–0.52 …)` | Item status pills and the icons of the Change status menu, one hue per status (`COMMODITY_STATUS_TONES`); text-safe on their `/10` tint |
 | `--chart-1` … `--chart-5` | warm amber → red | Data viz fills and `bg-chart-N/10` tints; never text |
 | `--chart-1-foreground` … `--chart-4-foreground` | `oklch(0.485–0.535 …)` | Text and icons in a chart hue, such as file categories and the User role badge; text-safe on the chart color's `/10` tint |
 | `--tag-amber` … `--tag-muted` | tag-only palette | Tag pills (closed enum, not chart colors); text-safe on their `/10` and `/15` tint |

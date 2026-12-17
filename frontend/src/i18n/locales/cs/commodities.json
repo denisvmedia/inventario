@@ -226,7 +226,8 @@
     "sheetDescriptionFallback": "Prohlédněte si, upravte nebo spravujte soubory vybrané položky.",
     "sheetTitleFallback": "Podrobnosti položky",
     "statusTransition": {
-      "heading": "Změnit stav"
+      "action": "Změnit stav",
+      "current": "Aktuální stav: {{status}}"
     },
     "statusTransitionDialog": {
       "dateLabel": "Datum",
