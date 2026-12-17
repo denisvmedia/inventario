@@ -97,43 +97,54 @@ type ResendVerificationRequest struct {
 	Email string `json:"email"`
 }
 
-// The outcomes of a successful POST /register. The client shows its own copy
-// for each, in the user's language; Message stays English for API clients.
+// RegistrationStatus names the outcome of a successful POST /register. The
+// client shows its own copy for each, in the user's language; Message stays
+// English for API clients. The status follows from the request and the
+// tenant's registration mode alone: a duplicate email gets the status a new
+// one would, and its existing account is left as it is.
+type RegistrationStatus string
+
 const (
-	// RegistrationStatusVerificationRequired: open mode, the account waits
-	// for the link in the verification email.
-	RegistrationStatusVerificationRequired = "verification_required"
-	// RegistrationStatusApprovalRequired: approval mode, the account waits
-	// for an administrator to activate it.
-	RegistrationStatusApprovalRequired = "approval_required"
-	// RegistrationStatusActive: a valid invite made the account active; the
-	// user signs in to accept the invitation.
-	RegistrationStatusActive = "active"
+	// RegistrationStatusVerificationRequired: no valid invite, open mode.
+	// A new account is created inactive and gets a verification email.
+	RegistrationStatusVerificationRequired RegistrationStatus = "verification_required"
+	// RegistrationStatusApprovalRequired: no valid invite, approval mode.
+	// A new account is created inactive for an administrator to activate.
+	RegistrationStatusApprovalRequired RegistrationStatus = "approval_required"
+	// RegistrationStatusActive: the request carried a valid invite, in any
+	// mode. A new account is created active, and the user signs in to
+	// accept the invitation.
+	RegistrationStatusActive RegistrationStatus = "active"
 )
 
 // RegisterResponse is the body of a successful POST /register. A duplicate
 // email gets the same body as a new one, so neither field reveals whether
 // the address already has an account.
 type RegisterResponse struct {
-	Message string `json:"message"`
-	Status  string `json:"status" enums:"verification_required,approval_required,active"`
+	Message string             `json:"message"`
+	Status  RegistrationStatus `json:"status" enums:"verification_required,approval_required,active"`
 }
 
-// The outcomes of a successful GET /verify-email.
+// EmailVerificationStatus names the outcome of a successful
+// GET /verify-email.
+type EmailVerificationStatus string
+
 const (
-	// EmailVerificationStatusVerified: this request activated the account.
-	EmailVerificationStatusVerified = "verified"
-	// EmailVerificationStatusAlreadyVerified: the token was used before; the
-	// account is already active.
-	EmailVerificationStatusAlreadyVerified = "already_verified"
+	// EmailVerificationStatusVerified: this request claimed the token and
+	// activated its account.
+	EmailVerificationStatusVerified EmailVerificationStatus = "verified"
+	// EmailVerificationStatusAlreadyVerified: an earlier request claimed the
+	// token, and this one changed nothing. It says nothing about whether
+	// the account is active now.
+	EmailVerificationStatusAlreadyVerified EmailVerificationStatus = "already_verified"
 )
 
 // VerifyEmailResponse is the body of a successful GET /verify-email. The
 // client shows its own copy for Status; Message stays English for API
 // clients.
 type VerifyEmailResponse struct {
-	Message string `json:"message"`
-	Status  string `json:"status" enums:"verified,already_verified"`
+	Message string                  `json:"message"`
+	Status  EmailVerificationStatus `json:"status" enums:"verified,already_verified"`
 }
 
 // Registration sets up the registration API routes.
@@ -420,10 +431,13 @@ func (api *RegistrationAPI) resolveInvite(r *http.Request, token, callerEmail st
 	return true, nil
 }
 
-// alreadyVerifiedResponse answers a verification token that was used before.
-var alreadyVerifiedResponse = VerifyEmailResponse{
-	Message: "Email already verified. You can log in now.",
-	Status:  EmailVerificationStatusAlreadyVerified,
+// alreadyVerifiedResponse answers a verification token that an earlier
+// request claimed.
+func alreadyVerifiedResponse() VerifyEmailResponse {
+	return VerifyEmailResponse{
+		Message: "Email already verified. You can log in now.",
+		Status:  EmailVerificationStatusAlreadyVerified,
+	}
 }
 
 // handleVerifyEmail activates a user account when a valid token is presented.
@@ -458,7 +472,7 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if ev.IsVerified() {
-		writeJSON(w, http.StatusOK, alreadyVerifiedResponse)
+		writeJSON(w, http.StatusOK, alreadyVerifiedResponse())
 		return
 	}
 	if ev.IsExpired() {
@@ -506,7 +520,7 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if !claimed {
-		writeJSON(w, http.StatusOK, alreadyVerifiedResponse)
+		writeJSON(w, http.StatusOK, alreadyVerifiedResponse())
 		return
 	}
 

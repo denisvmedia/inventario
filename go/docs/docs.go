@@ -15073,6 +15073,17 @@ const docTemplate = `{
                 }
             }
         },
+        "apiserver.EmailVerificationStatus": {
+            "type": "string",
+            "enum": [
+                "verified",
+                "already_verified"
+            ],
+            "x-enum-varnames": [
+                "EmailVerificationStatusVerified",
+                "EmailVerificationStatusAlreadyVerified"
+            ]
+        },
         "apiserver.FailedJobListEnvelope": {
             "type": "object",
             "properties": {
@@ -15668,14 +15679,31 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "type": "string",
                     "enum": [
                         "verification_required",
                         "approval_required",
                         "active"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apiserver.RegistrationStatus"
+                        }
                     ]
                 }
             }
+        },
+        "apiserver.RegistrationStatus": {
+            "type": "string",
+            "enum": [
+                "verification_required",
+                "approval_required",
+                "active"
+            ],
+            "x-enum-varnames": [
+                "RegistrationStatusVerificationRequired",
+                "RegistrationStatusApprovalRequired",
+                "RegistrationStatusActive"
+            ]
         },
         "apiserver.ResendVerificationRequest": {
             "type": "object",
@@ -15842,10 +15870,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "status": {
-                    "type": "string",
                     "enum": [
                         "verified",
                         "already_verified"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apiserver.EmailVerificationStatus"
+                        }
                     ]
                 }
             }

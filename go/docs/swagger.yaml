@@ -550,6 +550,14 @@ definitions:
       password:
         type: string
     type: object
+  apiserver.EmailVerificationStatus:
+    enum:
+    - verified
+    - already_verified
+    type: string
+    x-enum-varnames:
+    - EmailVerificationStatusVerified
+    - EmailVerificationStatusAlreadyVerified
   apiserver.FailedJobListEnvelope:
     properties:
       data:
@@ -1008,12 +1016,23 @@ definitions:
       message:
         type: string
       status:
+        allOf:
+        - $ref: '#/definitions/apiserver.RegistrationStatus'
         enum:
         - verification_required
         - approval_required
         - active
-        type: string
     type: object
+  apiserver.RegistrationStatus:
+    enum:
+    - verification_required
+    - approval_required
+    - active
+    type: string
+    x-enum-varnames:
+    - RegistrationStatusVerificationRequired
+    - RegistrationStatusApprovalRequired
+    - RegistrationStatusActive
   apiserver.ResendVerificationRequest:
     properties:
       email:
@@ -1132,10 +1151,11 @@ definitions:
       message:
         type: string
       status:
+        allOf:
+        - $ref: '#/definitions/apiserver.EmailVerificationStatus'
         enum:
         - verified
         - already_verified
-        type: string
     type: object
   apiserver.WorkerControlEnvelope:
     properties:

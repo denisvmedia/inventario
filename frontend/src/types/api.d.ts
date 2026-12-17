@@ -17046,6 +17046,8 @@ export type components = {
         "apiserver.DeleteAccountRequest": {
             password?: string;
         };
+        /** @enum {string} */
+        "apiserver.EmailVerificationStatus": "verified" | "already_verified";
         "apiserver.FailedJobListEnvelope": {
             data?: components["schemas"]["apiserver.FailedJobResource"][];
             meta?: components["schemas"]["apiserver.FailedJobListMeta"];
@@ -17341,9 +17343,11 @@ export type components = {
         };
         "apiserver.RegisterResponse": {
             message?: string;
-            /** @enum {string} */
+            /** @enum {unknown} */
             status?: "verification_required" | "approval_required" | "active";
         };
+        /** @enum {string} */
+        "apiserver.RegistrationStatus": "verification_required" | "approval_required" | "active";
         "apiserver.ResendVerificationRequest": {
             email?: string;
         };
@@ -17414,7 +17418,7 @@ export type components = {
         };
         "apiserver.VerifyEmailResponse": {
             message?: string;
-            /** @enum {string} */
+            /** @enum {unknown} */
             status?: "verified" | "already_verified";
         };
         "apiserver.WorkerControlEnvelope": {
