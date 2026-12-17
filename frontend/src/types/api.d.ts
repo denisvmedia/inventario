@@ -8419,7 +8419,8 @@ export type paths = {
          * Create an export
          * @description Create a new export. A whole-group export in the .inb format (3.5 and later)
          *     carries the group's open drafts and the files saved with them; a selected-items
-         *     export and the legacy XML export do not.
+         *     export and the legacy XML export do not. Every backup holds the contents of the files
+         *     in its scope: the server sets include_file_data to true and ignores a value sent in the request.
          */
         post: {
             parameters: {
@@ -21601,7 +21602,13 @@ export type components = {
             id?: string;
             image_count?: number;
             imported?: boolean;
-            include_file_data?: boolean;
+            /**
+             * @description Whether the archive holds the contents of the files in its scope. An
+             *     export created through the API always does, so the server sets it to
+             *     true and ignores a value sent in the request. For an imported backup it
+             *     says whether the archive held any file contents.
+             */
+            readonly include_file_data?: boolean;
             invoice_count?: number;
             location_count?: number;
             manual_count?: number;

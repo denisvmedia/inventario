@@ -105,13 +105,12 @@ describe("features/export/api", () => {
     const exp = await createExport({
       type: "full_database",
       description: "weekly",
-      include_file_data: true,
     })
     expect(exp.id).toBe("e1")
     expect(body).toEqual({
       data: {
         type: "exports",
-        attributes: { type: "full_database", description: "weekly", include_file_data: true },
+        attributes: { type: "full_database", description: "weekly" },
       },
     })
   })

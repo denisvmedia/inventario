@@ -41,6 +41,7 @@ func TestSanitizeUserInput(t *testing.T) {
 		c.Assert(export.FilePath, qt.Equals, "")
 		c.Assert(export.ErrorMessage, qt.Equals, "")
 		c.Assert(export.Imported, qt.IsFalse)
+		c.Assert(export.IncludeFileData, qt.IsFalse)
 		c.Assert(export.FileSize, qt.Equals, int64(0))
 		c.Assert(export.LocationCount, qt.Equals, 0)
 		c.Assert(export.AreaCount, qt.Equals, 0)
@@ -53,7 +54,6 @@ func TestSanitizeUserInput(t *testing.T) {
 
 		// Check that fields without userinput:"false" tag are NOT reset
 		c.Assert(export.Type, qt.Equals, models.ExportTypeFullDatabase)
-		c.Assert(export.IncludeFileData, qt.IsTrue)
 		c.Assert(export.Description, qt.Equals, "test export")
 	})
 
@@ -114,7 +114,7 @@ func TestSanitizeUserInput(t *testing.T) {
 		userExport := &models.Export{
 			Type:            models.ExportTypeFullDatabase,
 			Status:          models.ExportStatusCompleted, // should be overridden
-			IncludeFileData: true,
+			IncludeFileData: false,                        // should be overridden
 			Description:     "User provided description",
 			FilePath:        "/malicious/path", // should be reset to zero
 			ErrorMessage:    "fake error",      // should be reset to zero
@@ -141,11 +141,11 @@ func TestSanitizeUserInput(t *testing.T) {
 		// Check that system-set values are correct
 		c.Assert(result.Status, qt.Equals, models.ExportStatusPending)
 		c.Assert(result.Imported, qt.IsFalse)
+		c.Assert(result.IncludeFileData, qt.IsTrue)
 		c.Assert(result.CreatedDate, qt.IsNotNil)
 
 		// Check that user-provided fields without userinput:"false" tag are preserved
 		c.Assert(result.Type, qt.Equals, models.ExportTypeFullDatabase)
-		c.Assert(result.IncludeFileData, qt.IsTrue)
 		c.Assert(result.Description, qt.Equals, "User provided description")
 	})
 

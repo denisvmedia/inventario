@@ -45,11 +45,6 @@ func ExtractTenantUserFromContext(ctx context.Context) (tenantID, userID string,
 	return tenantID, userID, nil
 }
 
-// ExportArgs contains arguments for export operations
-type ExportArgs struct {
-	IncludeFileData bool
-}
-
 // ExportService handles the background processing of export requests.
 //
 // The signer field is used by the default `.inb` exporter (#534) to sign the
