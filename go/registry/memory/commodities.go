@@ -839,42 +839,6 @@ func pdateString(d models.PDate) string {
 //
 // A CustomFieldSort orders by the item's value for the field instead, items
 // without one last in both directions.
-// compareCommodityField compares a and b by field, ascending. unknown is
-// true when exactly one of them has no value: c then puts the one without a
-// value last, in either sort direction.
-func compareCommodityField(field registry.CommoditySortField, a, b *models.Commodity) (c int, unknown bool) {
-	switch field {
-	case registry.CommoditySortRegisteredDate:
-		return compareOptionalDates(pdateString(a.RegisteredDate), pdateString(b.RegisteredDate))
-	case registry.CommoditySortPurchaseDate:
-		return compareOptionalDates(pdateString(a.PurchaseDate), pdateString(b.PurchaseDate))
-	case registry.CommoditySortWarrantyExpiresAt:
-		return compareOptionalDates(pdateString(a.WarrantyExpiresAt), pdateString(b.WarrantyExpiresAt))
-	case registry.CommoditySortCurrentPrice:
-		if u := unknownLast(a.CurrentPrice == nil, b.CurrentPrice == nil); u != 0 {
-			return u, true
-		}
-		return comparePrices(a.CurrentPrice, b.CurrentPrice), false
-	case registry.CommoditySortOriginalPrice:
-		if u := unknownLast(a.OriginalPrice == nil, b.OriginalPrice == nil); u != 0 {
-			return u, true
-		}
-		return comparePrices(a.OriginalPrice, b.OriginalPrice), false
-	case registry.CommoditySortCount:
-		return a.Count - b.Count, false
-	default: // CommoditySortName
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), false
-	}
-}
-
-// compareOptionalDates compares two YYYY-MM-DD strings, an empty one last.
-func compareOptionalDates(a, b string) (c int, unknown bool) {
-	if u := unknownLast(a == "", b == ""); u != 0 {
-		return u, true
-	}
-	return strings.Compare(a, b), false
-}
-
 func sortCommodities(items []*models.Commodity, opts registry.CommodityListOptions) {
 	if s := opts.CustomFieldSort; s != nil && registry.CustomFieldSortable(s.Type) {
 		slices.SortStableFunc(items, func(a, b *models.Commodity) int {
@@ -910,6 +874,42 @@ func sortCommodities(items []*models.Commodity, opts registry.CommodityListOptio
 		return c
 	}
 	slices.SortStableFunc(items, cmp)
+}
+
+// compareCommodityField compares a and b by field, ascending. unknown is
+// true when exactly one of them has no value: c then puts the one without a
+// value last, in either sort direction.
+func compareCommodityField(field registry.CommoditySortField, a, b *models.Commodity) (c int, unknown bool) {
+	switch field {
+	case registry.CommoditySortRegisteredDate:
+		return compareOptionalDates(pdateString(a.RegisteredDate), pdateString(b.RegisteredDate))
+	case registry.CommoditySortPurchaseDate:
+		return compareOptionalDates(pdateString(a.PurchaseDate), pdateString(b.PurchaseDate))
+	case registry.CommoditySortWarrantyExpiresAt:
+		return compareOptionalDates(pdateString(a.WarrantyExpiresAt), pdateString(b.WarrantyExpiresAt))
+	case registry.CommoditySortCurrentPrice:
+		if u := unknownLast(a.CurrentPrice == nil, b.CurrentPrice == nil); u != 0 {
+			return u, true
+		}
+		return comparePrices(a.CurrentPrice, b.CurrentPrice), false
+	case registry.CommoditySortOriginalPrice:
+		if u := unknownLast(a.OriginalPrice == nil, b.OriginalPrice == nil); u != 0 {
+			return u, true
+		}
+		return comparePrices(a.OriginalPrice, b.OriginalPrice), false
+	case registry.CommoditySortCount:
+		return a.Count - b.Count, false
+	default: // CommoditySortName
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), false
+	}
+}
+
+// compareOptionalDates compares two YYYY-MM-DD strings, an empty one last.
+func compareOptionalDates(a, b string) (c int, unknown bool) {
+	if u := unknownLast(a == "", b == ""); u != 0 {
+		return u, true
+	}
+	return strings.Compare(a, b), false
 }
 
 // unknownLast orders an unknown value after a known one regardless of the

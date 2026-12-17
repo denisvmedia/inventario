@@ -16,9 +16,9 @@ import {
 } from "@/features/commodities/constants"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 
-// What the Dashboard page renders. Aggregates three upstream queries (the
-// whole commodities list, the expiring warranties and the values endpoint)
-// into a single shape so the page component stays dumb.
+// The figures the overview and the profile render. Aggregates two upstream
+// queries (the whole commodities list and the values endpoint) into a
+// single shape so the page component stays dumb.
 export interface DashboardData {
   // True while any upstream query is on its first fetch. `isLoading`
   // (not `isFetching`) so a stale-while-revalidate refetch doesn't
@@ -45,10 +45,6 @@ export interface DashboardData {
   // every item, so `totalItems` minus the value's items is never a mystery.
   draftCount: number
   inactiveCount: number
-  // Five most recently added commodities, sorted by registered_date
-  // descending (falling back to last_modified_date if registered_date
-  // is missing). The list is what the "Recently Added" card renders.
-  recent: Commodity[]
   // Warranty bucket counts (active / expiring / expired / none) over
   // the loaded commodities slice. The buckets are disjoint, so they drive
   // the "Warranty health" distribution without counting an item twice.
@@ -58,6 +54,19 @@ export interface DashboardData {
   // as "Covered today", with the expiring bucket as the part that ends
   // soon.
   coveredWarranties: number
+}
+
+// The two lists the overview shows besides its figures. Each is the
+// server's first page in the list's order, so it is complete in a group of
+// any size, which the whole set `useDashboardData` reads cannot promise
+// past its page limit.
+export interface DashboardLists {
+  isLoading: boolean
+  isError: boolean
+  // Five most recently added commodities, sorted by registered_date
+  // descending (falling back to last_modified_date if registered_date
+  // is missing). The list is what the "Recently Added" card renders.
+  recent: Commodity[]
   // The five items whose warranty ends next among those in the "expiring"
   // bucket (≤60 days from expiry), next-to-expire first. Drives the
   // "Expiring Warranties" panel.
@@ -109,8 +118,8 @@ export function warrantyCounts(
   return counts
 }
 
-// Rows the "Expiring Warranties" panel shows.
-const EXPIRING_WARRANTIES_LIMIT = 5
+// Rows the "Expiring Warranties" and "Recently Added" panels show.
+const LIST_LIMIT = 5
 
 // expiringRows pairs each item the server listed with its warranty end
 // date, in the server's order.
@@ -125,7 +134,7 @@ export function expiringRows(commodities: Commodity[]): ExpiringWarrantyRow[] {
   return rows
 }
 
-// useDashboardData composes the three upstream queries the page needs.
+// useDashboardData composes the two upstream queries the figures need.
 // Returning a single object keeps Dashboard.tsx free of TanStack
 // machinery — it just renders against a plain shape.
 //
@@ -144,19 +153,6 @@ export function useDashboardData(): DashboardData {
   // useAllCommodities stops after one request when the group fits in a
   // page, and after ALL_COMMODITIES_MAX_PAGES pages in any group.
   const commodities = useAllCommodities({ includeInactive: true }, { enabled })
-  // The panel's rows are the server's first page sorted by end date, so they
-  // are the warranties that end next in a group of any size, which the whole
-  // set above cannot promise past its page limit. Like the warranty counts,
-  // the query keeps the items All Items lists by default.
-  const expiring = useCommodities(
-    {
-      warrantyStatuses: ["expiring"],
-      includeInactive: false,
-      sort: "warranty_expires_at",
-      perPage: EXPIRING_WARRANTIES_LIMIT,
-    },
-    { enabled }
-  )
   const values = useCommoditiesValue({ enabled })
 
   return useMemo<DashboardData>(() => {
@@ -171,8 +167,8 @@ export function useDashboardData(): DashboardData {
     return {
       // Treat "waiting for group" as still-loading so the page renders
       // skeletons rather than an empty state.
-      isLoading: !enabled || commodities.isLoading || expiring.isLoading || values.isLoading,
-      isError: commodities.isError || expiring.isError || values.isError,
+      isLoading: !enabled || commodities.isLoading || values.isLoading,
+      isError: commodities.isError || values.isError,
       types: [...byType].sort((a, b) => b[1] - a[1]),
       totalItems: commodities.data?.total ?? list.length,
       totalValue: values.data?.globalValue ?? 0,
@@ -180,10 +176,8 @@ export function useDashboardData(): DashboardData {
       unvaluedCount: values.data?.unvaluedCount ?? 0,
       draftCount: values.data?.draftCount ?? 0,
       inactiveCount: values.data?.inactiveCount ?? 0,
-      recent: recentlyAdded(list, 5),
       warrantyStatusCounts: counts,
       coveredWarranties: coveredWarrantyCount(counts),
-      expiringWarranties: expiringRows(expiring.data?.commodities ?? []),
     }
   }, [
     enabled,
@@ -191,11 +185,49 @@ export function useDashboardData(): DashboardData {
     commodities.data,
     commodities.isLoading,
     commodities.isError,
-    expiring.data,
-    expiring.isLoading,
-    expiring.isError,
     values.data,
     values.isLoading,
     values.isError,
   ])
+}
+
+// useDashboardLists reads the overview's two lists from the server, gated
+// on the group like useDashboardData. The expiring warranties keep the
+// items All Items lists by default, like the warranty counts; the recent
+// additions count every item, like the item count.
+export function useDashboardLists(): DashboardLists {
+  const { currentGroup } = useCurrentGroup()
+  const enabled = !!currentGroup
+  const expiring = useCommodities(
+    {
+      warrantyStatuses: ["expiring"],
+      includeInactive: false,
+      sort: "warranty_expires_at",
+      perPage: LIST_LIMIT,
+    },
+    { enabled }
+  )
+  const recent = useCommodities(
+    { includeInactive: true, sort: "registered_date", sortDesc: true, perPage: LIST_LIMIT },
+    { enabled }
+  )
+  return useMemo<DashboardLists>(
+    () => ({
+      isLoading: !enabled || expiring.isLoading || recent.isLoading,
+      isError: expiring.isError || recent.isError,
+      // The server orders by registered_date and puts items without one
+      // last; recentlyAdded applies the last_modified_date fallback to them.
+      recent: recentlyAdded(recent.data?.commodities ?? [], LIST_LIMIT),
+      expiringWarranties: expiringRows(expiring.data?.commodities ?? []),
+    }),
+    [
+      enabled,
+      expiring.data,
+      expiring.isLoading,
+      expiring.isError,
+      recent.data,
+      recent.isLoading,
+      recent.isError,
+    ]
+  )
 }

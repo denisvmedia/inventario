@@ -577,6 +577,37 @@ describe("<InventoryOverview />", () => {
     expect(expiringQuery?.get("include_inactive")).toBe("false")
   })
 
+  // Like the expiring warranties, the recent additions are read from the
+  // server sorted by date, so an item added today shows in a group larger
+  // than the whole list's page limit (#3362).
+  it("lists the recent additions from the server, not from the whole list", async () => {
+    let recentQuery: URLSearchParams | undefined
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        if (params.get("sort") === "-registered_date") {
+          recentQuery = params
+          return HttpResponse.json({
+            data: [
+              commodityResource("c-new", { name: "Zoom lens", registered_date: "2026-05-01" }),
+            ],
+          })
+        }
+        return HttpResponse.json({
+          data: [commodityResource("c-old", { name: "Armchair", registered_date: "2020-01-01" })],
+        })
+      }),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    const rows = await screen.findAllByTestId("recently-added-row")
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent("Zoom lens")
+    expect(recentQuery?.get("per_page")).toBe("5")
+    expect(recentQuery?.get("include_inactive")).toBe("true")
+  })
+
   it("shows the Expiring Warranties empty state when nothing is expiring", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
