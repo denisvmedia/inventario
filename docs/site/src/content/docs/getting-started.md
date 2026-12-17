@@ -41,13 +41,15 @@ An **item** is anything you want to keep track of — an appliance, a laptop, a 
 2. The **Add item** dialog opens. You can start two ways:
    - **Fill with AI** — drop in a photo or a receipt/invoice PDF and let AI pre-fill the form for you (see [Fill with AI](#fill-with-ai) below).
    - **Fill manually** — type the details yourself.
-3. Work through the steps — **Basics → Purchase → Warranty → Extras → Files**:
-   - **Basics** — name, quantity, and core details.
+3. Fill in **Basics**: name, type, quantity, and core details. For a simple
+   item that is enough; click **Add item** to save it.
+4. To record more, click **Continue** instead and go through the other steps.
+   **Add item** is on every step.
    - **Purchase** — purchase date, price, and currency.
    - **Warranty** — warranty expiry date and notes.
    - **Extras** — optional fields, including tags.
    - **Files** — optionally attach photos, receipts, or manuals (you can also add these later).
-4. Click the create button to save. Your new item opens so you can review it.
+5. Your new item opens so you can review it.
 
 ![The Add item dialog, showing the Fill with AI and Fill manually options](../../assets/screenshots/add-item-fill-with-ai.png)
 

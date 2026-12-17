@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { useDialogReturnFocus } from "@/components/ui/dialog-focus"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -259,6 +260,11 @@ interface CommodityFormDialogProps {
   serverDrafts?: boolean
   // Opens this server draft to finish it. Needs serverDrafts.
   resumeDraftId?: string | null
+  // Where the focus goes when the dialog closes and the control that opened
+  // it is gone (#3302): the dialog opened from the address, or the list that
+  // held the control changed. The control that opened it wins while it is
+  // on the page.
+  returnFocusFallback?: () => HTMLElement | null | undefined
 }
 
 // Files step model lives in features/commodities/draft.ts as
@@ -437,6 +443,7 @@ export function CommodityFormDialog({
   linkedItems,
   serverDrafts = false,
   resumeDraftId,
+  returnFocusFallback,
 }: CommodityFormDialogProps) {
   const { t } = useTranslation()
   // Create mode opens on the AI offer surface; edit mode jumps
@@ -537,6 +544,10 @@ export function CommodityFormDialog({
   // that opening is over, even when the dialog is open again by then.
   // Browser Back can close the dialog or leave the page while it runs.
   const openingRef = useRef(0)
+  // The dialog closed to show an item (one it added, or the item a draft
+  // became): the page of that item takes the focus, not the control that
+  // opened the dialog (#3302).
+  const leftForItemRef = useRef(false)
   // A seller name the AI scan read that matches none of the group's sellers
   // (#2804). The Purchase step offers to create it; nothing is created
   // before the user agrees.
@@ -825,6 +836,7 @@ export function CommodityFormDialog({
   useEffect(() => {
     const opening = openingRef.current + 1
     openingRef.current = opening
+    if (open) leftForItemRef.current = false
     return () => {
       openingRef.current = opening + 1
     }
@@ -1375,6 +1387,7 @@ export function CommodityFormDialog({
       void clearPendingFiles(localKey)
       clearDraftSession(localKey)
     }
+    leftForItemRef.current = true
     onOpenChange(false)
     const slug = formSlug ?? ""
     navigate(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodityId)}`)
@@ -1522,6 +1535,9 @@ export function CommodityFormDialog({
       // Capture the validated form before the anonymous redirect. The
       // debounced local write can still hold an older currency or price.
       if (anonymous && persistDrafts && localKey) writeDraft(localKey, values)
+      // A new item opens on its page, which takes the focus. The host may
+      // close the dialog before onSubmit resolves.
+      leftForItemRef.current = mode === "create" && !anonymous
       const created = await onSubmit(
         {
           // A save replaces the whole item, so in edit mode what the form
@@ -1537,6 +1553,7 @@ export function CommodityFormDialog({
         },
         draftRef
       )
+      if (!created?.id) leftForItemRef.current = false
       // Anonymous flow (#1988): the wrapper's onSubmit has just stashed
       // the draft + the pending-first-item marker and is about to redirect
       // to login. We must NOT clear the draft, NOT upload files (there is
@@ -1585,6 +1602,7 @@ export function CommodityFormDialog({
         clearDraftSession(localKey)
       }
     } catch (err) {
+      leftForItemRef.current = false
       // The promotion failed with every file on the draft: they show as the
       // draft's saved files, and a retry has no file left to upload.
       if (saved) await settleSavedFiles(saved.id, saved.savedEntries)
@@ -1872,6 +1890,18 @@ export function CommodityFormDialog({
       ? t("commodities:form.uploadingFiles", { done: uploadDone, total: uploadTotal })
       : null
 
+  // Closing gives the focus back to the control that opened the dialog, or
+  // to the host's fallback when that control is gone (#3302). A dialog that
+  // closed to show an item leaves the focus to that item's page. The close
+  // confirm gives it back to where it was in the form, for Keep editing.
+  const contentFocus = useDialogReturnFocus({
+    onCloseAutoFocus: (event) => {
+      if (leftForItemRef.current) event.preventDefault()
+    },
+    fallback: returnFocusFallback,
+  })
+  const confirmFocus = useDialogReturnFocus({})
+
   return (
     <Dialog
       open={open}
@@ -1905,6 +1935,7 @@ export function CommodityFormDialog({
         // instead of pushing the dialog wider.
         className="overflow-x-hidden overflow-y-auto sm:max-h-[90vh] sm:max-w-2xl transition-[height,max-height,transform] duration-200 ease-out [interpolate-size:allow-keywords]"
         data-testid="commodity-form-dialog"
+        {...contentFocus}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -2151,15 +2182,6 @@ export function CommodityFormDialog({
                 onActivity={() => setAiInUse(true)}
               />
             ) : null}
-            {!resumeLoading && step === "basics" && aiUnavailable && mode === "create" ? (
-              <Alert data-testid="ai-scan-unavailable-notice">
-                <Sparkles aria-hidden="true" className="size-4" />
-                <AlertTitle>{t("commodities:form.step.ai.unavailable.title")}</AlertTitle>
-                <AlertDescription>
-                  {t("commodities:form.step.ai.unavailable.detail")}
-                </AlertDescription>
-              </Alert>
-            ) : null}
             {!resumeLoading && step === "basics" ? (
               <BasicsStep
                 register={register}
@@ -2177,6 +2199,18 @@ export function CommodityFormDialog({
                   shortNameEdited.current = value.trim() !== ""
                 }}
               />
+            ) : null}
+            {/* Without AI scanning the form is filled by hand; a muted line
+                below the fields says so, so the name stays the first thing
+                on a phone (#3297). */}
+            {!resumeLoading && step === "basics" && aiUnavailable && mode === "create" ? (
+              <p
+                className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                data-testid="ai-scan-unavailable-notice"
+              >
+                <Sparkles aria-hidden="true" className="mt-px size-3.5 shrink-0" />
+                {t("commodities:form.step.ai.unavailable.manual")}
+              </p>
             ) : null}
             {!resumeLoading && step === "purchase" ? (
               <PurchaseStep
@@ -2311,13 +2345,17 @@ export function CommodityFormDialog({
               <ChevronLeft className="size-4" aria-hidden="true" />
               {t("commodities:form.back")}
             </Button>
-            {/* Edit mode offers Save on every step (#2795): changing one
-                field must not mean walking to the last step. Continue
-                stays as the secondary action. */}
+            {/* The save button is on every step: Add item (#3297) and,
+                in edit mode, Save changes (#2795). A simple item is done
+                on Basics, and changing one field must not mean walking
+                to the last step. The whole form is checked, so a value
+                entered on a later step is never skipped. Continue stays
+                as the secondary action, the guided route for receipts,
+                warranties and files. */}
             {!isLastStep ? (
               <Button
                 type="button"
-                variant={mode === "edit" || draftMode ? "outline" : "default"}
+                variant="outline"
                 onClick={nextStep}
                 disabled={resumeLoading || busy}
                 data-testid="commodity-form-next"
@@ -2343,11 +2381,11 @@ export function CommodityFormDialog({
                 )}
               </Button>
             ) : null}
-            {!draftMode && (isLastStep || mode === "edit") ? (
+            {!draftMode ? (
               <Button
                 type="button"
                 onClick={submitForm}
-                disabled={busy}
+                disabled={resumeLoading || busy}
                 data-testid="commodity-form-submit"
               >
                 {submitting ? (
@@ -2373,7 +2411,11 @@ export function CommodityFormDialog({
           Mounted as a sibling Dialog inside the same Radix tree so
           focus management hands back to the wizard cleanly. */}
       <Dialog open={closeConfirmOpen} onOpenChange={setCloseConfirmOpen}>
-        <DialogContent className="sm:max-w-sm" data-testid="commodity-form-close-confirm">
+        <DialogContent
+          className="sm:max-w-sm"
+          data-testid="commodity-form-close-confirm"
+          {...confirmFocus}
+        >
           <DialogHeader>
             <DialogTitle>{t("commodities:form.closeConfirm.title")}</DialogTitle>
             <DialogDescription>

@@ -220,6 +220,109 @@ describe("<CommodityFormDialog />", () => {
     expect(await screen.findByLabelText(/^Name$/i)).toHaveValue("X")
   })
 
+  describe("Add item from Basics (#3297)", () => {
+    function renderCreate(onSubmit = vi.fn().mockResolvedValue({ id: "new-item" })) {
+      renderWithProviders({
+        children: (
+          <CommodityFormDialog
+            open
+            onOpenChange={() => {}}
+            mode="create"
+            areas={areas}
+            locations={locations}
+            defaultCurrency="USD"
+            onSubmit={onSubmit}
+          />
+        ),
+      })
+      return onSubmit
+    }
+
+    it("adds a simple item with one action, with the short name made from the name", async () => {
+      const user = userEvent.setup()
+      const onSubmit = renderCreate()
+      await walkPastAi(user)
+      await user.type(await screen.findByLabelText(/^Name$/i), "Digital kitchen scale for baking")
+      await pickSelect(user, /^Type$/i, /^Other$/i)
+      // Continue stays as the guided route; Add item is the primary action.
+      expect(screen.getByTestId("commodity-form-next")).toHaveTextContent("Continue")
+      await user.click(screen.getByTestId("commodity-form-submit"))
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({
+        name: "Digital kitchen scale for baking",
+        short_name: "Digital kitchen",
+        type: "other",
+        count: 1,
+        draft: false,
+      })
+    })
+
+    it("keeps the required fields required", async () => {
+      const user = userEvent.setup()
+      const onSubmit = renderCreate()
+      await walkPastAi(user)
+      await user.click(screen.getByTestId("commodity-form-submit"))
+      const name = await screen.findByLabelText(/^Name$/i)
+      await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"))
+      expect(name).toHaveFocus()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("checks a value entered on a later step and keeps it when adding from Basics", async () => {
+      const user = userEvent.setup()
+      const onSubmit = renderCreate()
+      await walkPastAi(user)
+      await user.type(await screen.findByLabelText(/^Name$/i), "Kettle")
+      await pickSelect(user, /^Type$/i, /^Other$/i)
+      await user.click(screen.getByTestId("commodity-form-next"))
+      await user.type(await screen.findByLabelText(/^Serial number$/i), "SN-42")
+      fireEvent.change(screen.getByLabelText(/Purchase date/i), {
+        target: { value: "2999-01-01" },
+      })
+      await user.click(screen.getByRole("button", { name: /back/i }))
+      await screen.findByLabelText(/^Name$/i)
+
+      // The future date is refused: the form opens Purchase on it.
+      await user.click(screen.getByTestId("commodity-form-submit"))
+      const date = await screen.findByLabelText(/Purchase date/i)
+      await waitFor(() => expect(date).toHaveAttribute("aria-invalid", "true"))
+      expect(onSubmit).not.toHaveBeenCalled()
+
+      fireEvent.change(date, { target: { value: "2024-05-01" } })
+      await user.click(screen.getByRole("button", { name: /back/i }))
+      await screen.findByLabelText(/^Name$/i)
+      await user.click(screen.getByTestId("commodity-form-submit"))
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({
+        name: "Kettle",
+        serial_number: "SN-42",
+        purchase_date: "2024-05-01",
+      })
+    })
+
+    it("adds the item once when Add item is pressed twice", async () => {
+      const user = userEvent.setup()
+      let finish: (v: { id: string }) => void = () => {}
+      const onSubmit = renderCreate(
+        vi.fn(
+          () =>
+            new Promise<{ id: string }>((resolve) => {
+              finish = resolve
+            })
+        )
+      )
+      await walkPastAi(user)
+      await user.type(await screen.findByLabelText(/^Name$/i), "Lamp")
+      await pickSelect(user, /^Type$/i, /^Other$/i)
+      const add = screen.getByTestId("commodity-form-submit")
+      await user.click(add)
+      await user.click(add)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      await act(async () => finish({ id: "new-item" }))
+      expect(onSubmit).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it("prefills edit mode from initial values", async () => {
     renderWithProviders({
       children: (

@@ -391,7 +391,11 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   // Only an explicit Inbox review loads neighbors. For every other
   // collection the original URL (including the page) stays intact.
   const location = useLocation()
-  const origin = location.state as { editEntered?: boolean; fromCollection?: boolean } | null
+  const origin = location.state as {
+    editEntered?: boolean
+    fromCollection?: boolean
+    focusName?: boolean
+  } | null
   const from = useMemo(
     () => (slug ? readListContext(searchParams, `/g/${encodeURIComponent(slug)}`) : null),
     [searchParams, slug]
@@ -570,6 +574,18 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
         : t("commodities:detail.documentTitle")
     }
   }, [isSheet, commodity?.id, commodity?.name, t])
+
+  // An item just added opens with the focus on its name (#3302), so a
+  // keyboard or screen reader user goes on from the new item. Once per
+  // visit: a later refetch leaves the focus where the user put it.
+  const nameRef = useRef<HTMLHeadingElement>(null)
+  const nameFocusedRef = useRef(false)
+  const focusName = !isSheet && !!origin?.focusName
+  useEffect(() => {
+    if (!focusName || nameFocusedRef.current || !commodity?.id || !nameRef.current) return
+    nameFocusedRef.current = true
+    nameRef.current.focus()
+  }, [focusName, commodity?.id])
 
   if (detail.isLoading) {
     return (
@@ -1067,7 +1083,9 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               <div className="min-w-0 flex-1 pr-6">
                 {!isSheet && (
                   <h1
-                    className="text-2xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]"
+                    ref={nameRef}
+                    tabIndex={-1}
+                    className="text-2xl font-semibold leading-tight tracking-tight outline-none [overflow-wrap:anywhere]"
                     data-testid="commodity-detail-name"
                   >
                     {commodity.name}

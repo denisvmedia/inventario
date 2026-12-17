@@ -68,6 +68,7 @@ import {
   type CommodityCardProps,
 } from "@/components/items/CommodityPhotoCard"
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
+import { pageHeading } from "@/components/ui/dialog-focus"
 import { InventorySummary } from "@/components/items/InventorySummary"
 import { InboxNotice } from "@/components/items/InboxNotice"
 import { IntakeCard } from "@/components/items/IntakeCard"
@@ -399,6 +400,10 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
 
   // ---- Dialogs -----------------------------------------------------------
   const [createOpen, setCreateOpen] = useState(false)
+  // The toolbar's Add item, where the focus goes when the dialog closes and
+  // the control that opened it is gone: /commodities/new opened from the
+  // address, or a launcher the list no longer shows (#3302).
+  const addButtonRef = useRef<HTMLButtonElement>(null)
   // Counts the openings of the create dialog: it moves on every open, close
   // and unmount. An item made after its dialog closed (browser Back while
   // the promotion runs) leaves the user where they went.
@@ -670,10 +675,15 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
     if (createOpeningRef.current !== opening) return created
     setCreateOpen(false)
     if (slug && created?.id) {
+      // The item page puts the focus on the new item's name (#3302).
       if (fixedAreaId) {
-        navigate(commodityHref(slug, created.id, listContext), { state: { fromCollection: true } })
+        navigate(commodityHref(slug, created.id, listContext), {
+          state: { fromCollection: true, focusName: true },
+        })
       } else {
-        navigate(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(created.id)}`)
+        navigate(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(created.id)}`, {
+          state: { focusName: true },
+        })
       }
     }
     // The draft brought the Files step's attachments along. The dialog
@@ -698,6 +708,7 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   )
   const addButton = canWrite ? (
     <Button
+      ref={addButtonRef}
       type="button"
       onClick={() => setCreateOpen(true)}
       data-testid="commodities-add-button"
@@ -999,6 +1010,7 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
         draftKey={slug && userId ? addItemSlot(userId, slug, fixedAreaId) : undefined}
         serverDrafts
         resumeDraftId={resumeDraftId}
+        returnFocusFallback={() => addButtonRef.current ?? pageHeading()}
       />
 
       {!fixedAreaId && intakeLimits.data ? (

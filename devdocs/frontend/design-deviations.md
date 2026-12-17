@@ -35,6 +35,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-17 — Add item dialog: Add item on every step, quiet AI notice, focus after closing
+
+- **Issue/PR**: #3297, #3302
+- **Mock**: [`design-mocks/src/components/AddItemDialog.tsx`](../../design-mocks/src/components/AddItemDialog.tsx) shows Continue on every form step and the save button on the last step only (L702–L714). The mock has no state for AI scanning being unavailable and says nothing about where the focus goes when the dialog closes.
+- **Reality**: `frontend/src/components/items/CommodityFormDialog.tsx` shows **Add item** on every step of a new item, as edit mode shows **Save changes** (#2795), with Continue as an outline button beside it. Pressing it validates every step and opens the first one with an invalid value. When AI scanning is unavailable, the Basics step ends with one muted line with a `Sparkles` icon instead of an `Alert` above the Name field; it no longer tells the reader to ask an administrator. The draft switch's help reads "Put it aside unfinished and finish it later". Closing the dialog returns the focus to the **Add item** button that opened it (sidebar, dashboard or page), or to the page's **Add item** button or `h1` when that button is gone; a new item opens with the focus on its name.
+- **Why**: #3297 asks for a direct save once the essentials on Basics are valid, alongside the guided route, and for the unavailable-AI notice to stay secondary: the alert took about 128 px above the name on a phone. Showing **Add item** from the start, rather than only once Basics is valid, keeps the footer from shifting while the person types. #3302 reports the focus dropping to the page body when the dialog closes.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` draws a direct save from Basics or an unavailable-AI state; otherwise permanent.
+
 #### 2026-12-17 — Shared item browser, search, compact cards, and direct item links
 
 - **Issue/PR**: #3250, #3251, #3252, #3253, #3255 under #3247
