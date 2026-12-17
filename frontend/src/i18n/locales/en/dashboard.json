@@ -53,7 +53,7 @@
     "toReview_other": "{{count}} items to review"
   },
   "warrantyHealth": {
-    "description": "Each item counts once, by its warranty end date.",
+    "description": "Reviewed items in use, each counted once by its warranty end date.",
     "empty": "No items yet. Warranty distribution lights up once you start tracking inventory.",
     "title": "Warranty health"
   }

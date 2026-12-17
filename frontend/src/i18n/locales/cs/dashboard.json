@@ -56,7 +56,7 @@
   },
   "tagline": "Počty zahrnují i neaktivní položky a položky ke kontrole. Hodnota v {{currency}} zahrnuje jen zkontrolované používané položky.",
   "warrantyHealth": {
-    "description": "Každá položka se počítá jednou, podle data konce záruky.",
+    "description": "Zkontrolované používané položky, každá jednou podle data konce záruky.",
     "empty": "Zatím žádné položky. Rozložení záruk se zobrazí, jakmile začnete evidovat inventář.",
     "title": "Stav záruk"
   },

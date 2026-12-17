@@ -11,7 +11,10 @@
   Warranties page, your profile and area stats show **Covered today** with how
   many of those warranties end soon, and the Reports card opens a **Covered**
   tab listing the same items. **Warranty health** and the warranty filter
-  name their date ranges so none of them overlap
+  name their date ranges so none of them overlap. Every warranty figure,
+  the sidebar count included, counts only the items All Items lists by
+  default, so a sold item or one waiting for review no longer counts as
+  covered
   ([#3288](https://github.com/denisvmedia/inventario/issues/3288)).
 - The estimated total value no longer shows $0 for a group whose items all
   wait for review or are no longer in use. Reports and your profile show

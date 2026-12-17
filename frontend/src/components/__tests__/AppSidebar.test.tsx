@@ -353,7 +353,7 @@ describe("<AppSidebar /> — inbox (#2794)", () => {
     expect(queries).toHaveLength(5)
     expect(queries.every((q) => new URLSearchParams(q).get("per_page") === "1")).toBe(true)
     const warranty = queries.find((q) => q.includes("warranty_status=expiring"))
-    expect(warranty).toContain("include_inactive=true")
+    expect(warranty).toContain("include_inactive=false")
   })
 
   it("shows no count while the inbox is empty", async () => {

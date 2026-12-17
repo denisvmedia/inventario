@@ -485,6 +485,44 @@ describe("<InventoryOverview />", () => {
 
   it("renders the Expiring Warranties panel with one row per expiring item", async () => {
     const todayPlus10 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  it("counts only the warranties of reviewed items in use, as All Items lists them", async () => {
+    const inDays = (n: number) =>
+      new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("c-kept", { name: "Kettle", warranty_expires_at: inDays(200) }),
+        commodityResource("c-sold", {
+          name: "Old TV",
+          status: "sold",
+          warranty_expires_at: inDays(200),
+        }),
+        commodityResource("c-draft", {
+          name: "Toaster",
+          draft: true,
+          warranty_expires_at: inDays(20),
+        }),
+        commodityResource("c-stolen", {
+          name: "Phone",
+          status: "stolen",
+          warranty_expires_at: inDays(-5),
+        }),
+      ]),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    // Every item counts as an item; only the kettle's warranty counts.
+    await waitFor(() =>
+      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("4")
+    )
+    const covered = screen.getByTestId("dashboard-covered-warranties")
+    expect(covered).toHaveTextContent("Covered today1")
+    expect(covered).toHaveTextContent("0 end within 60 days")
+    expect(screen.getByTestId("dashboard-expired-warranties")).toHaveTextContent("0")
+    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent("1")
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
+  })
+
     const todayPlus40 = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     server.use(
       ...groupHandlers.list(groupFixture),

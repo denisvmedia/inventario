@@ -31,10 +31,12 @@ Totals cover all pages in the group.
   reviewed adds its value to the total. **Show items not in use** opens the
   others in All Items.
 - **Covered today** counts the warranties that end today or later, and says
-  how many of them end within 60 days. Select it, or the expired count, to
-  open the same items on the Warranties page. The upcoming list shows the
-  next five expirations within 60 days. **Warranty health** splits the
-  items into date ranges that do not overlap, so each item counts once.
+  how many of them end within 60 days. Like every warranty figure, it counts
+  only reviewed items in use, the items All Items lists by default; see
+  [Warranties](../warranties-loans-maintenance/). Select it, or the expired
+  count, to open the same items on the Warranties page. The upcoming list
+  shows the next five expirations within 60 days. **Warranty health** splits
+  the items into date ranges that do not overlap, so each item counts once.
   Groups that hide Warranties also hide these cards.
 - Open a recently added item, follow **Needs attention** to your
   [Inbox](../inbox/), or revisit a [saved view](../items/#saved-views).

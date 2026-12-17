@@ -112,6 +112,16 @@ export function isWarrantyCovered(status: CommodityWarrantyStatus): boolean {
   return (COVERED_WARRANTY_STATUSES as readonly CommodityWarrantyStatus[]).includes(status)
 }
 
+// isListedByDefault says whether All Items lists the item without "Show
+// hidden items": it is in use and not marked as draft. Every warranty
+// figure (Reports, the Warranties page, the profile, the sidebar count)
+// counts only these items, so a summary, the page it opens and the All
+// Items warranty filter list the same items. A sold or stolen item's
+// warranty no longer covers anything the household has.
+export function isListedByDefault(item: { draft?: boolean; status?: string }): boolean {
+  return !item.draft && (item.status ?? "in_use") === "in_use"
+}
+
 // coveredWarrantyCount sums the per-status counts into the number of items
 // covered today.
 export function coveredWarrantyCount(counts: Record<CommodityWarrantyStatus, number>): number {

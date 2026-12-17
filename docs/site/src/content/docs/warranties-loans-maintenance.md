@@ -38,16 +38,21 @@ Items with a quantity greater than 1 are treated as a bundle and don't support p
 ### The Warranties page
 
 The warning beside **Warranties** in the sidebar counts the **Ending soon**
-tab, including inactive items. It disappears when that tab is empty.
-The shortcut on **All Items** counts only items in the default active list.
+tab. It disappears when that tab is empty.
 
-A warranty covers its item through the end date, including that day. A
-warranty that ends within 60 days still covers the item, so it counts as
-covered and as ending soon. **Reports & Analytics**, this page, your
-profile and an area's **Covered today** all count the same way.
+A warranty covers its item through the end date, including that day. Days
+are counted in UTC: on the end date the warranty counts as covered until
+midnight UTC, whatever your time zone. A warranty that ends within 60 days
+still covers the item, so it counts as covered and as ending soon.
+
+Warranty figures count only the items **All Items** lists by default: items
+in use that are not waiting for review. A sold, lost or stolen item, or an
+item marked as draft, keeps its warranty date but is on none of the tabs
+and in none of the counts. **Reports & Analytics**, this page, the sidebar,
+your profile and an area's **Covered today** all count the same way.
 
 Open **Warranties** in the sidebar for a group-wide view. At the top, three
-summary cards add up to all your items: **Covered today**, with how many of
+summary cards add up to those items: **Covered today**, with how many of
 those warranties end within 60 days, **Expired**, and **No end date**.
 Below them, tabs let you focus on one list at a time:
 
@@ -60,7 +65,8 @@ Below them, tabs let you focus on one list at a time:
 
 The **Warranty** filter on **All Items** offers the same date ranges without
 overlap: **More than 60 days left**, **Ends within 60 days**, **Expired** and
-**No end date**. Select the first two to list everything covered today.
+**No end date**. With the list's default of hiding inactive items, select
+the first two to list the same items as **Covered today**.
 
 Each row shows the item name, its area, the expiry date, and a coloured "**N days left**" or "**N days ago**" line so you can see urgency at a glance. Click any row to jump straight to that item's **Warranty** tab.
 

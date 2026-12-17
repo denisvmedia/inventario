@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { Route } from "react-router-dom"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -160,12 +160,22 @@ describe("<WarrantiesListPage />", () => {
   // #3288: today, tomorrow, the 60-day threshold and the day after it are
   // covered; yesterday is expired; no date is none. Covered keeps the
   // rows that end soon in their own tone and orders them by end date.
+  // Only the items All Items lists by default count: a sold item and an
+  // item to review are left out. The clock is fixed late in the UTC day,
+  // where a local-time slip would show.
   it("buckets today, tomorrow, the threshold, expired and absent dates", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T23:30:00Z") })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     const day = 24 * 60 * 60 * 1000
     const iso = (offset: number) => new Date(Date.now() + offset * day).toISOString().slice(0, 10)
+    expect(iso(0)).toBe("2026-03-10")
     server.use(
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.list(SLUG, [
+        commodityRes("c-sold", { name: "Sold", status: "sold", warranty_expires_at: iso(10) }),
+        commodityRes("c-draft", { name: "To review", draft: true, warranty_expires_at: iso(10) }),
         commodityRes("c-61", { name: "Day 61", warranty_expires_at: iso(61) }),
         commodityRes("c-60", { name: "Day 60", warranty_expires_at: iso(60) }),
         commodityRes("c-1", { name: "Tomorrow", warranty_expires_at: iso(1) }),

@@ -6,6 +6,7 @@ import type { Commodity } from "@/features/commodities/api"
 import {
   coveredWarrantyCount,
   effectiveWarrantyExpiry,
+  isListedByDefault,
   warrantyStatus,
   type CommodityWarrantyStatus,
 } from "@/features/commodities/constants"
@@ -148,7 +149,9 @@ export function useDashboardData(): DashboardData {
 
   return useMemo<DashboardData>(() => {
     const list = commodities.data?.commodities ?? []
-    const { counts, expiring } = warrantyBuckets(list, 5, new Date(today))
+    // Warranty figures count the items All Items lists by default; the
+    // item count and the types count every item.
+    const { counts, expiring } = warrantyBuckets(list.filter(isListedByDefault), 5, new Date(today))
     const byType = new Map<string, number>()
     for (const { type } of list) {
       if (type) byType.set(type, (byType.get(type) ?? 0) + 1)

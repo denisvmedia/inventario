@@ -5,7 +5,12 @@
  * ending soon; the warranty health chart keeps disjoint ranges so no item
  * counts twice.
  *
- * The spec works in a throwaway group so the counts are exact.
+ * Only the items All Items lists by default count: a sold item and an item
+ * to review keep their warranty dates but cover nothing.
+ *
+ * The spec works in a throwaway group so the counts are exact. The browser
+ * buckets warranties by its own UTC day, so the spec fixes the browser
+ * clock and seeds the dates from the same instant.
  */
 import { expect } from '@playwright/test'
 
@@ -17,9 +22,9 @@ import {
 } from './includes/commodities-api.js'
 import { createGroup, deleteGroup } from './includes/temporary-group.js'
 
-function dateOffsetISO(daysFromNow: number): string {
-  const d = new Date()
-  d.setUTCDate(d.getUTCDate() + daysFromNow)
+function dateOffsetISO(now: Date, days: number): string {
+  const d = new Date(now)
+  d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
 
@@ -30,6 +35,8 @@ test.describe('Warranty coverage (#3288)', () => {
   }) => {
     const auth = await extractApiAuth(page)
     const group = await createGroup(request, auth)
+    const now = new Date()
+    await page.clock.setFixedTime(now)
     try {
       const { areaId } = await ensureLocationAndArea(request, auth, group.slug)
       const seeds: [string, number | undefined][] = [
@@ -45,9 +52,43 @@ test.describe('Warranty coverage (#3288)', () => {
         const { id } = await createCommodityViaAPI(request, auth, group.slug, {
           name,
           areaId,
-          warrantyExpiresAt: offset === undefined ? undefined : dateOffsetISO(offset),
+          warrantyExpiresAt: offset === undefined ? undefined : dateOffsetISO(now, offset),
         })
         ids[name] = id
+      }
+      // Left out of every warranty figure: no longer in use, or not
+      // reviewed yet.
+      for (const [name, extra] of [
+        ['Sold, ends in 5 days', { status: 'sold', status_date: '2026-11-26' }],
+        ['To review, ends in 5 days', { draft: true }],
+      ] as const) {
+        const resp = await request.post(`/api/v1/g/${encodeURIComponent(group.slug)}/commodities`, {
+          headers: {
+            'Content-Type': 'application/vnd.api+json',
+            Accept: 'application/vnd.api+json',
+            Authorization: `Bearer ${auth.accessToken}`,
+            'X-CSRF-Token': auth.csrfToken,
+          },
+          data: {
+            data: {
+              type: 'commodities',
+              attributes: {
+                name,
+                short_name: name.slice(0, 20),
+                type: 'other',
+                status: 'in_use',
+                area_id: areaId,
+                count: 1,
+                original_price_currency: 'USD',
+                draft: false,
+                warranty_expires_at: dateOffsetISO(now, 5),
+                ...extra,
+              },
+            },
+          },
+        })
+        expect(resp.ok(), await resp.text()).toBe(true)
+        ids[name] = (await resp.json()).data.id
       }
 
       // Reports & Analytics: four covered, three of them end soon.
@@ -102,6 +143,33 @@ test.describe('Warranty coverage (#3288)', () => {
       )
       await page.getByTestId('warranties-tab-none').click()
       await expect(page.getByTestId(`warranties-row-${ids['No end date']}`)).toBeVisible()
+
+      // The sold item and the item to review are on no tab.
+      for (const tab of ['covered', 'expiring', 'expired', 'none']) {
+        await page.getByTestId(`warranties-tab-${tab}`).click()
+        await expect(page.getByTestId(`warranties-row-${ids['Sold, ends in 5 days']}`)).toHaveCount(
+          0,
+        )
+        await expect(
+          page.getByTestId(`warranties-row-${ids['To review, ends in 5 days']}`),
+        ).toHaveCount(0)
+      }
+
+      // The All Items filter path the docs give lists the same four items.
+      await page.goto(
+        `/g/${encodeURIComponent(group.slug)}/commodities?warranty=active&warranty=expiring`,
+      )
+      for (const name of ['Ends today', 'Ends tomorrow', 'Ends on day 60', 'Ends on day 61']) {
+        await expect(page.getByText(name, { exact: true }).first()).toBeVisible()
+      }
+      for (const name of [
+        'Ended yesterday',
+        'No end date',
+        'Sold, ends in 5 days',
+        'To review, ends in 5 days',
+      ]) {
+        await expect(page.getByText(name, { exact: true })).toHaveCount(0)
+      }
 
       // The profile uses the same two numbers.
       await page.goto(`/profile?g=${encodeURIComponent(group.slug)}`)
