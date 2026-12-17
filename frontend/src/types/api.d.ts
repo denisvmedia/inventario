@@ -6004,6 +6004,8 @@ export type paths = {
          *     zero: unvalued_count reports how many each total leaves out.
          *     draft_count and inactive_count report the items no total includes, so
          *     valued_count + unvalued_count + draft_count + inactive_count is every item.
+         *     Each location and area total carries the same four counts and is listed
+         *     once it holds any item.
          */
         get: {
             parameters: {
@@ -20369,7 +20371,21 @@ export type components = {
             data?: components["schemas"]["jsonapi.MembershipWithUserData"][];
         };
         "jsonapi.NamedTotal": {
+            /**
+             * Format: int64
+             * @description DraftCount and InactiveCount are the items in this location or area
+             *     that no total includes, as in ValueAttrs. A location or area is listed
+             *     once it holds any item, so a total of 0 with all counts 0 does not
+             *     occur.
+             * @example 0
+             */
+            draft_count?: number;
             id?: string;
+            /**
+             * Format: int64
+             * @example 0
+             */
+            inactive_count?: number;
             name?: string;
             /**
              * Format: int64
@@ -20379,6 +20395,13 @@ export type components = {
              */
             unvalued_count?: number;
             value?: number;
+            /**
+             * Format: int64
+             * @description ValuedCount is the number of in-use, non-draft items whose value is
+             *     part of Value. Zero means Value is not a known amount.
+             * @example 4
+             */
+            valued_count?: number;
         };
         "jsonapi.RestoreOperationCreateRequest": {
             data?: components["schemas"]["jsonapi.RestoreOperationCreateRequestData"];

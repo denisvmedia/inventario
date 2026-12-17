@@ -7,7 +7,8 @@ import type { ListCommoditiesOptions } from "@/features/commodities/api"
 import { COVERED_WARRANTY_STATUSES } from "@/features/commodities/constants"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useSectionVisible } from "@/features/group/sections"
-import { formatCurrency } from "@/lib/intl"
+import { ValueCoverageNote } from "@/components/dashboard/ValueCoverageNote"
+import { formatValueTotal, useValueCaption } from "@/features/dashboard/valueSummary"
 import { cn } from "@/lib/utils"
 import { CommodityBrowser } from "@/pages/commodities/CommoditiesListPage"
 
@@ -50,53 +51,70 @@ function AreaStats({ options, total }: { options: ListCommoditiesOptions; total?
       : warranties.data?.total
   // Estimated value rollup — area totals come from the dedicated summary
   // endpoint keyed by area_id (not name), so multi-area-with-same-name
-  // setups still resolve to the right value.
+  // setups still resolve to the right value. The area reads like the group
+  // total in Reports (#3303): "—" until an item has a known value, a
+  // caption that says which items count, and a note naming the items to
+  // review and the items not in use. An area with no entry holds no item.
   const values = useCommoditiesValue({ enabled })
   const currency = currentGroup?.group_currency ?? "USD"
   const areaValueEntry = values.data?.areaTotals.find((entry) => entry.id === areaId)
+  const coverage = {
+    totalValue: areaValueEntry?.value ?? 0,
+    valuedCount: areaValueEntry?.valuedCount ?? 0,
+    unvaluedCount: areaValueEntry?.unvaluedCount ?? 0,
+    draftCount: areaValueEntry?.draftCount ?? 0,
+    inactiveCount: areaValueEntry?.inactiveCount ?? 0,
+  }
+  const valueCaption = useValueCaption(coverage)
   const valueCell: { value: string; loading: boolean } = values.isLoading
     ? { value: "", loading: true }
-    : values.isError || !areaValueEntry
+    : values.isError
       ? { value: "—", loading: false }
-      : { value: formatCurrency(areaValueEntry.value, currency), loading: false }
-  // Items the area total leaves out because their value is unknown.
-  const unvaluedInArea = areaValueEntry?.unvaluedCount ?? 0
+      : { value: formatValueTotal(coverage, currency), loading: false }
+  const slug = currentGroup?.slug
 
   return (
-    <div
-      className={cn("grid gap-3", showWarranties ? "sm:grid-cols-3" : "sm:grid-cols-2")}
-      data-testid="area-detail-items-stats"
-    >
-      <StatCell
-        icon={Package}
-        label={t("locations:areaDetail.items.statsItems")}
-        testId="area-detail-items-total"
-        value={total == null ? "—" : String(total)}
-        loading={total === undefined}
-      />
-      {showWarranties ? (
+    <div className="flex flex-col gap-3">
+      <div
+        className={cn("grid gap-3", showWarranties ? "sm:grid-cols-3" : "sm:grid-cols-2")}
+        data-testid="area-detail-items-stats"
+      >
         <StatCell
-          icon={ShieldCheck}
-          label={t("locations:areaDetail.items.statsCoveredWarranties")}
-          value={covered == null ? "—" : String(covered)}
-          loading={includeCovered && warranties.isLoading}
-          valueClassName="text-status-active"
-          iconClassName="text-status-active"
-          testId="area-detail-items-covered-warranties"
+          icon={Package}
+          label={t("locations:areaDetail.items.statsItems")}
+          testId="area-detail-items-total"
+          value={total == null ? "—" : String(total)}
+          loading={total === undefined}
+        />
+        {showWarranties ? (
+          <StatCell
+            icon={ShieldCheck}
+            label={t("locations:areaDetail.items.statsCoveredWarranties")}
+            value={covered == null ? "—" : String(covered)}
+            loading={includeCovered && warranties.isLoading}
+            valueClassName="text-status-active"
+            iconClassName="text-status-active"
+            testId="area-detail-items-covered-warranties"
+          />
+        ) : null}
+        <StatCell
+          icon={TrendingUp}
+          label={t("locations:areaDetail.items.statsValue")}
+          value={valueCell.value}
+          loading={valueCell.loading}
+          note={values.isError ? undefined : valueCaption}
+          testId="area-detail-items-value"
+        />
+      </div>
+      {slug && values.data ? (
+        <ValueCoverageNote
+          slug={slug}
+          areaId={areaId}
+          draftCount={coverage.draftCount}
+          inactiveCount={coverage.inactiveCount}
+          testId="area-detail-value-note"
         />
       ) : null}
-      <StatCell
-        icon={TrendingUp}
-        label={t("locations:areaDetail.items.statsValue")}
-        value={valueCell.value}
-        loading={valueCell.loading}
-        note={
-          unvaluedInArea > 0
-            ? t("locations:areaDetail.items.statsValueExcludes", { count: unvaluedInArea })
-            : undefined
-        }
-        testId="area-detail-items-value"
-      />
     </div>
   )
 }

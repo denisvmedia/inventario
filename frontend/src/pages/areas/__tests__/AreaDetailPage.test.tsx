@@ -290,6 +290,70 @@ describe("<AreaDetailPage />", () => {
     expect(screen.queryByTestId("commodities-table")).not.toBeInTheDocument()
   })
 
+  // #3303: the area's estimated value reads like the group's in Reports.
+  describe("what the area's estimated value covers (#3303)", () => {
+    async function renderArea(areaTotal: Parameters<typeof commodityHandlers.values>[1]) {
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...areaHandlers.detail(
+          SLUG,
+          "a1",
+          areaResource("a1", { name: "Kitchen", location_id: "loc1" })
+        ),
+        ...locationHandlers.detail(SLUG, "loc1", locationResource("loc1", { name: "Main House" })),
+        ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Main House" })]),
+        ...commodityHandlers.list(SLUG, []),
+        ...commodityHandlers.values(SLUG, areaTotal),
+        ...fileHandlers.list(SLUG, [])
+      )
+      renderDetail(`/g/${SLUG}/areas/a1`)
+      const cell = await screen.findByTestId("area-detail-items-value")
+      await waitFor(() => expect(cell).toHaveTextContent("Est. value"))
+      await waitFor(() => expect(cell.querySelector(".animate-pulse")).toBeNull())
+      return cell
+    }
+
+    it("shows no number and names the items to review for an area of drafts", async () => {
+      const cell = await renderArea({
+        areaTotals: [{ id: "a1", name: "Kitchen", value: 0, draftCount: 2 }],
+      })
+      expect(cell).toHaveTextContent("—")
+      expect(cell).toHaveTextContent("No items in use to value yet")
+      const note = await screen.findByTestId("area-detail-value-note")
+      expect(note).toHaveTextContent("Not in the estimated value: 2 items to review.")
+    })
+
+    it("tells an unknown value apart from a zero", async () => {
+      const cell = await renderArea({
+        areaTotals: [{ id: "a1", name: "Kitchen", value: 0, valuedCount: 0, unvaluedCount: 2 }],
+      })
+      expect(cell).toHaveTextContent("—")
+      expect(cell).not.toHaveTextContent("$0")
+      expect(cell).toHaveTextContent("No value known for any of the 2 items in use")
+      expect(screen.queryByTestId("area-detail-value-note")).toBeNull()
+    })
+
+    it("shows a genuine zero and links to the area's items not in use", async () => {
+      const cell = await renderArea({
+        areaTotals: [{ id: "a1", name: "Kitchen", value: 0, valuedCount: 1, inactiveCount: 1 }],
+      })
+      expect(cell).toHaveTextContent("$0.00")
+      expect(cell).toHaveTextContent("Current value or purchase price of 1 item")
+      const link = within(await screen.findByTestId("area-detail-value-note")).getByRole("link", {
+        name: "Show items not in use",
+      })
+      const href = new URL(link.getAttribute("href") ?? "", "http://x")
+      expect(href.searchParams.get("area")).toBe("a1")
+      expect(href.searchParams.get("inactive")).toBeNull()
+    })
+
+    it("shows no number for an area that holds no item", async () => {
+      const cell = await renderArea({ areaTotals: [] })
+      expect(cell).toHaveTextContent("—")
+      expect(cell).toHaveTextContent("No items in use to value yet")
+    })
+  })
+
   it("renders the toolbar (search + filters + sort + view-mode toggles) and the covered-warranties stat", async () => {
     const items = [
       commodityResource("c1", {

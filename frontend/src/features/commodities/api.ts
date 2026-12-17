@@ -85,6 +85,9 @@ interface ValueResponseTotal {
   name?: string
   value?: number
   unvalued_count?: number
+  valued_count?: number
+  draft_count?: number
+  inactive_count?: number
 }
 
 interface ValueResponse {
@@ -723,11 +726,19 @@ export function bulkUpdateCommodities(
 // A total sums the items whose value is known (the current value, else
 // the purchase price in the group currency). Items with neither are left
 // out rather than counted as zero; `unvaluedCount` says how many.
+//
+// A location or area is listed once it holds any item. Its counts mean the
+// same as the group's in CommoditiesValue: valuedCount items make up value,
+// unvaluedCount in-use items have no value, and draftCount and
+// inactiveCount are the items no total includes.
 export interface NamedTotal {
   id: string
   name: string
   value: number
+  valuedCount: number
   unvaluedCount: number
+  draftCount: number
+  inactiveCount: number
 }
 
 // CommoditiesValue is the valuation of the group. Only in-use items that are
@@ -752,7 +763,10 @@ export async function getCommoditiesValue(signal?: AbortSignal): Promise<Commodi
     id: t.id ?? "",
     name: t.name ?? "",
     value: t.value ?? 0,
+    valuedCount: t.valued_count ?? 0,
     unvaluedCount: t.unvalued_count ?? 0,
+    draftCount: t.draft_count ?? 0,
+    inactiveCount: t.inactive_count ?? 0,
   })
   return {
     globalValue: attrs.global_total ?? 0,

@@ -29,6 +29,15 @@ type NamedTotal struct {
 	// UnvaluedCount is the number of in-use items in this location or area
 	// that have no known value and are therefore not part of Value.
 	UnvaluedCount int `json:"unvalued_count" example:"0" format:"int64"`
+	// ValuedCount is the number of in-use, non-draft items whose value is
+	// part of Value. Zero means Value is not a known amount.
+	ValuedCount int `json:"valued_count" example:"4" format:"int64"`
+	// DraftCount and InactiveCount are the items in this location or area
+	// that no total includes, as in ValueAttrs. A location or area is listed
+	// once it holds any item, so a total of 0 with all counts 0 does not
+	// occur.
+	DraftCount    int `json:"draft_count" example:"0" format:"int64"`
+	InactiveCount int `json:"inactive_count" example:"0" format:"int64"`
 }
 
 // ValueAttrs represents the attributes of a value response. The totals sum

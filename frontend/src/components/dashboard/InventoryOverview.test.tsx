@@ -230,7 +230,9 @@ describe("<InventoryOverview />", () => {
       const link = screen.getByRole("link", { name: "Show items not in use" })
       const href = new URL(link.getAttribute("href") ?? "", "http://x")
       expect(href.pathname).toBe(`/g/${SLUG}/commodities`)
-      expect(href.searchParams.get("inactive")).toBe("1")
+      // Without "show hidden items" the list leaves drafts out, so it holds
+      // exactly the items the note counts as not in use.
+      expect(href.searchParams.get("inactive")).toBeNull()
       expect(href.searchParams.getAll("status")).not.toContain("in_use")
       expect(href.searchParams.getAll("status")).toContain("sold")
       expect(screen.queryByRole("link", { name: "Review items" })).toBeNull()
@@ -483,8 +485,6 @@ describe("<InventoryOverview />", () => {
     expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("2")
   })
 
-  it("renders the Expiring Warranties panel with one row per expiring item", async () => {
-    const todayPlus10 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   it("counts only the warranties of reviewed items in use, as All Items lists them", async () => {
     const inDays = (n: number) =>
       new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
@@ -523,6 +523,8 @@ describe("<InventoryOverview />", () => {
     expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
   })
 
+  it("renders the Expiring Warranties panel with one row per expiring item", async () => {
+    const todayPlus10 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const todayPlus40 = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     server.use(
       ...groupHandlers.list(groupFixture),

@@ -11,6 +11,8 @@ interface ValueCoverageNoteProps {
   slug: string
   draftCount: number
   inactiveCount: number
+  // Scopes the items-not-in-use link to one area.
+  areaId?: string
   className?: string
   testId?: string
 }
@@ -25,6 +27,7 @@ export function ValueCoverageNote({
   slug,
   draftCount,
   inactiveCount,
+  areaId,
   className,
   testId = "value-coverage-note",
 }: ValueCoverageNoteProps) {
@@ -60,9 +63,12 @@ export function ValueCoverageNote({
         {inactiveCount > 0 ? (
           <Button asChild variant="ghost" size="sm">
             <Link
+              // Without "show hidden items" the list leaves drafts out and
+              // keeps the chosen statuses: exactly the items inactiveCount
+              // counts, a draft that is no longer in use being a draft.
               to={commodityListHref(slug, {
-                includeInactive: true,
                 statuses: [...TERMINAL_COMMODITY_STATUSES],
+                ...(areaId ? { areaId } : {}),
               })}
               data-testid={`${testId}-inactive`}
             >

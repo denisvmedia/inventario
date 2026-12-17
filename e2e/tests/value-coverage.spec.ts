@@ -88,11 +88,17 @@ test.describe('What the estimated value covers (#3303)', () => {
       await expect(value).toContainText('Current value or purchase price of 1 item')
       await expect(page.getByTestId('dashboard-value-note')).toHaveCount(0)
 
-      // Mixed: another draft, a sold item, a gift with no value and an
-      // item bought for nothing.
+      // Mixed: another draft, a lost item that is still a draft, a sold
+      // item, a gift with no value and an item bought for nothing.
       await seedItem(request, auth, group.slug, areaId, 'Lamp', {
         draft: true,
         current_price: '18',
+      })
+      await seedItem(request, auth, group.slug, areaId, 'Lost scooter', {
+        draft: true,
+        status: 'lost',
+        status_date: '2026-11-20',
+        current_price: '90',
       })
       await seedItem(request, auth, group.slug, areaId, 'Old bike', {
         status: 'sold',
@@ -106,18 +112,20 @@ test.describe('What the estimated value covers (#3303)', () => {
         purchase_date: '2026-02-01',
       })
       await page.reload()
-      await expect(page.getByTestId('dashboard-commodities-count')).toContainText('5')
+      await expect(page.getByTestId('dashboard-commodities-count')).toContainText('6')
       // 85 + 0: the zero counts as a value, the gift is left out by name.
       await expect(value).toContainText('$85')
       await expect(value).toContainText('Excludes 1 item without a value')
       await expect(note).toContainText(
-        'Not in the estimated value: 1 item to review · 1 item not in use.',
+        'Not in the estimated value: 2 items to review · 1 item not in use.',
       )
 
-      // The inactive link opens the sold item, not the items in use.
+      // The inactive link opens exactly the one item the note counts: the
+      // sold item, not the lost draft and not the items in use.
       await note.getByRole('link', { name: 'Show items not in use' }).click()
       await expect(page).toHaveURL(/\/commodities\?/)
-      await expect(page.getByText('Old bike')).toBeVisible()
+      await expect(page.getByText('Old bike').first()).toBeVisible()
+      await expect(page.getByText('Lost scooter')).toHaveCount(0)
       await expect(page.getByText('Free chair')).toHaveCount(0)
 
       // The profile says the same.
@@ -127,7 +135,7 @@ test.describe('What the estimated value covers (#3303)', () => {
         'Excludes 1 item without a value',
       )
       await expect(page.getByTestId('profile-value-note')).toContainText(
-        'Not in the estimated value: 1 item to review · 1 item not in use.',
+        'Not in the estimated value: 2 items to review · 1 item not in use.',
       )
     } finally {
       await deleteGroup(request, auth, group)

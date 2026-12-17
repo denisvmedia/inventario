@@ -4815,7 +4815,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/commodities/values": {
             "get": {
-                "description": "Get the total value of commodities globally, by location, and by area.\nOnly in-use, non-draft items count. An item's value is its current price,\nor its purchase price in the group currency when the current price is\nunknown; a known zero counts. Items with no known value are not added as\nzero: unvalued_count reports how many each total leaves out.\ndraft_count and inactive_count report the items no total includes, so\nvalued_count + unvalued_count + draft_count + inactive_count is every item.",
+                "description": "Get the total value of commodities globally, by location, and by area.\nOnly in-use, non-draft items count. An item's value is its current price,\nor its purchase price in the group currency when the current price is\nunknown; a known zero counts. Items with no known value are not added as\nzero: unvalued_count reports how many each total leaves out.\ndraft_count and inactive_count report the items no total includes, so\nvalued_count + unvalued_count + draft_count + inactive_count is every item.\nEach location and area total carries the same four counts and is listed\nonce it holds any item.",
                 "consumes": [
                     "application/json"
                 ],
@@ -21613,8 +21613,19 @@ const docTemplate = `{
         "jsonapi.NamedTotal": {
             "type": "object",
             "properties": {
+                "draft_count": {
+                    "description": "DraftCount and InactiveCount are the items in this location or area\nthat no total includes, as in ValueAttrs. A location or area is listed\nonce it holds any item, so a total of 0 with all counts 0 does not\noccur.",
+                    "type": "integer",
+                    "format": "int64",
+                    "example": 0
+                },
                 "id": {
                     "type": "string"
+                },
+                "inactive_count": {
+                    "type": "integer",
+                    "format": "int64",
+                    "example": 0
                 },
                 "name": {
                     "type": "string"
@@ -21627,6 +21638,12 @@ const docTemplate = `{
                 },
                 "value": {
                     "type": "number"
+                },
+                "valued_count": {
+                    "description": "ValuedCount is the number of in-use, non-draft items whose value is\npart of Value. Zero means Value is not a known amount.",
+                    "type": "integer",
+                    "format": "int64",
+                    "example": 4
                 }
             }
         },

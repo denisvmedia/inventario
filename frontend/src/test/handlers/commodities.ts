@@ -89,6 +89,10 @@ export interface NamedTotalFixture {
   name: string
   value?: number
   unvaluedCount?: number
+  // Defaults to 1 when the value is nonzero, as for the global total.
+  valuedCount?: number
+  draftCount?: number
+  inactiveCount?: number
   /** @deprecated alias for `value` — kept for back-compat with pre-#1632 tests. */
   total?: number
 }
@@ -105,12 +109,18 @@ export function values(
     areaTotals?: NamedTotalFixture[]
   } = {}
 ) {
-  const toEntry = (t: NamedTotalFixture) => ({
-    id: t.id ?? "",
-    name: t.name,
-    value: t.value ?? t.total ?? 0,
-    unvalued_count: t.unvaluedCount ?? 0,
-  })
+  const toEntry = (t: NamedTotalFixture) => {
+    const value = t.value ?? t.total ?? 0
+    return {
+      id: t.id ?? "",
+      name: t.name,
+      value,
+      unvalued_count: t.unvaluedCount ?? 0,
+      valued_count: t.valuedCount ?? (value ? 1 : 0),
+      draft_count: t.draftCount ?? 0,
+      inactive_count: t.inactiveCount ?? 0,
+    }
+  }
   return [
     http.get(apiUrl(`/g/${encodeURIComponent(slug)}/commodities/values`), () =>
       HttpResponse.json({

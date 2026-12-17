@@ -201,8 +201,8 @@ func TestValuator_Calculate(t *testing.T) {
 			c.Assert(totals.Global.ValuedCount, qt.Equals, 3)
 			c.Assert(totals.Global.UnvaluedCount, qt.Equals, 1)
 			// The draft and the sold commodity are counted as left out.
-			c.Assert(totals.Drafts, qt.Equals, 1)
-			c.Assert(totals.Inactive, qt.Equals, 1)
+			c.Assert(totals.Global.DraftCount, qt.Equals, 1)
+			c.Assert(totals.Global.InactiveCount, qt.Equals, 1)
 
 			locations, err := registrySet.LocationRegistry.List(ctx)
 			c.Assert(err, qt.IsNil)
@@ -220,11 +220,16 @@ func TestValuator_Calculate(t *testing.T) {
 			c.Assert(totals.ByLocation, qt.HasLen, 2)
 			c.Assert(totals.ByLocation[locationIDs["Location 1"]], qt.CmpEquals(decimalCmp),
 				valuation.Total{Value: decimal.NewFromInt(100), ValuedCount: 1, UnvaluedCount: 1})
+			// Location 2 holds area 3 too, so it counts the draft and the
+			// sold commodity as left out.
 			c.Assert(totals.ByLocation[locationIDs["Location 2"]], qt.CmpEquals(decimalCmp),
-				valuation.Total{Value: decimal.NewFromInt(700), ValuedCount: 2})
+				valuation.Total{Value: decimal.NewFromInt(700), ValuedCount: 2, DraftCount: 1, InactiveCount: 1})
 
-			// Area 3 holds only the sold commodity and the draft.
-			c.Assert(totals.ByArea, qt.HasLen, 2)
+			// Area 3 holds only the sold commodity and the draft: it has an
+			// entry with nothing valued.
+			c.Assert(totals.ByArea, qt.HasLen, 3)
+			c.Assert(totals.ByArea[areaIDs["Area 3"]], qt.CmpEquals(decimalCmp),
+				valuation.Total{DraftCount: 1, InactiveCount: 1})
 			c.Assert(totals.ByArea[areaIDs["Area 1"]], qt.CmpEquals(decimalCmp),
 				valuation.Total{Value: decimal.NewFromInt(100), ValuedCount: 1, UnvaluedCount: 1})
 			c.Assert(totals.ByArea[areaIDs["Area 2"]], qt.CmpEquals(decimalCmp),
@@ -352,15 +357,12 @@ func TestValuator_Calculate_Statuses(t *testing.T) {
 			totals, err := valuation.NewValuator(ctx, registrySet).Calculate()
 			c.Assert(err, qt.IsNil)
 			if !tt.counts {
-				c.Assert(totals.Global, qt.CmpEquals(decimalCmp), valuation.Total{})
-				c.Assert(totals.ByArea, qt.HasLen, 0)
-				c.Assert(totals.Inactive, qt.Equals, 1)
-				c.Assert(totals.Drafts, qt.Equals, 0)
+				c.Assert(totals.Global, qt.CmpEquals(decimalCmp), valuation.Total{InactiveCount: 1})
+				c.Assert(totals.ByArea[area.ID], qt.CmpEquals(decimalCmp), totals.Global)
 				return
 			}
 			c.Assert(totals.Global, qt.CmpEquals(decimalCmp), valuation.Total{Value: decimal.NewFromInt(300), ValuedCount: 1})
 			c.Assert(totals.ByArea[area.ID], qt.CmpEquals(decimalCmp), totals.Global)
-			c.Assert(totals.Inactive, qt.Equals, 0)
 		})
 	}
 }
@@ -419,7 +421,10 @@ func TestValuator_Calculate_ExcludedCounts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
 			registrySet, ctx := setupEmptyGroup(c, "USD")
+			location := must.Must(registrySet.LocationRegistry.Create(ctx, models.Location{Name: "Home"}))
+			area := must.Must(registrySet.AreaRegistry.Create(ctx, models.Area{Name: "Hall", LocationID: location.ID}))
 			for _, item := range tt.items {
+				item.AreaID = new(area.ID)
 				item.ShortName = item.Name
 				item.Count = 1
 				item.Type = models.CommodityTypeOther
@@ -435,13 +440,16 @@ func TestValuator_Calculate_ExcludedCounts(t *testing.T) {
 
 			totals, err := valuation.NewValuator(ctx, registrySet).Calculate()
 			c.Assert(err, qt.IsNil)
-			c.Assert(totals.Drafts, qt.Equals, tt.wantDrafts)
-			c.Assert(totals.Inactive, qt.Equals, tt.wantInactive)
-			c.Assert(totals.Global.ValuedCount, qt.Equals, tt.wantValued)
-			c.Assert(totals.Global.UnvaluedCount, qt.Equals, tt.wantUnvalued)
-			c.Assert(totals.Global.Value.String(), qt.Equals, tt.wantValue)
-			c.Assert(totals.Drafts+totals.Inactive+totals.Global.ValuedCount+totals.Global.UnvaluedCount,
+			global := totals.Global
+			c.Assert(global.DraftCount, qt.Equals, tt.wantDrafts)
+			c.Assert(global.InactiveCount, qt.Equals, tt.wantInactive)
+			c.Assert(global.ValuedCount, qt.Equals, tt.wantValued)
+			c.Assert(global.UnvaluedCount, qt.Equals, tt.wantUnvalued)
+			c.Assert(global.Value.String(), qt.Equals, tt.wantValue)
+			c.Assert(global.DraftCount+global.InactiveCount+global.ValuedCount+global.UnvaluedCount,
 				qt.Equals, len(tt.items))
+			// Every item sits in the one area, so the area says the same.
+			c.Assert(totals.ByArea[area.ID], qt.CmpEquals(decimalCmp), global)
 		})
 	}
 }

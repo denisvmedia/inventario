@@ -181,6 +181,9 @@ func TestValuesAPI_GetValues(t *testing.T) {
 	c.Assert(expectedTotal.Equal(locationEntry.Value), qt.IsTrue,
 		qt.Commentf("Expected location total to be %s, got %s", expectedTotal, locationEntry.Value))
 	c.Assert(locationEntry.UnvaluedCount, qt.Equals, 1)
+	c.Assert(locationEntry.ValuedCount, qt.Equals, 1)
+	c.Assert(locationEntry.DraftCount, qt.Equals, 1)
+	c.Assert(locationEntry.InactiveCount, qt.Equals, 1)
 
 	// Check area totals
 	c.Assert(response.Data.Attributes.AreaTotals, qt.HasLen, 1)
@@ -210,4 +213,8 @@ func TestValuesAPI_GetValues(t *testing.T) {
 	c.Assert(expectedTotal.Equal(areaEntry.Value), qt.IsTrue,
 		qt.Commentf("Expected area total to be %s, got %s", expectedTotal, areaEntry.Value))
 	c.Assert(areaEntry.UnvaluedCount, qt.Equals, 1)
+	c.Assert(areaEntry.ValuedCount, qt.Equals, 1)
+	c.Assert(areaEntry.DraftCount, qt.Equals, 1)
+	c.Assert(areaEntry.InactiveCount, qt.Equals, 1)
+	c.Assert(w.Body.String(), qt.Contains, `"valued_count":1,"draft_count":1,"inactive_count":1`)
 }

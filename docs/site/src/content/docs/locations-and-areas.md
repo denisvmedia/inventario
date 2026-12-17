@@ -63,7 +63,12 @@ as on [All Items](../items/#the-all-items-page-search-filter-sort).
 The area stays fixed when you clear filters, follow a tag, or select all
 matching items for a bulk edit. The item and **Covered today** counts follow
 the filters; covered includes warranties that end within 60 days. Estimated
-value covers the whole area.
+value covers the whole area and reads like the group total in
+[Reports & Analytics](../reports/#explore-the-group-overview): **—** until an
+item in the area has a known value, a line that says which items it adds
+up, and a note naming the area's items to review and items not in use. The
+note's links open your Inbox to review items and the area's items that are
+no longer in use.
 
 Select a card or row for **Quick view**, or choose **Details** to open the
 item page. Browser Back returns to this area with its search and page intact.
