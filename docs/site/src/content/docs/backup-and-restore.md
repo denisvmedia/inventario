@@ -43,7 +43,7 @@ A backup holds one group: the group you're in when you create it. Your other gro
 1. Go to **Backup** and click **New export**.
 2. On the **What to export** step, choose a scope:
    - **Full group backup** — everything in the group outside the [Trash](../trash/), with all its files and the [drafts of new items](../items/#drafts-of-a-new-item).
-   - **Selected items** — pick specific locations, areas, or items to include. Use the search box to find locations, then choose what to add. You have to pick at least one thing. Standalone files and drafts are not included, since there's no parent to bring them along.
+   - **Selected items** — pick the locations to back up; use the search box to find them. Each location you pick comes with all its areas and items. You have to pick at least one location. Standalone files and drafts are not included, since there's no parent to bring them along.
 
    Below the choice, the wizard says what a backup of that scope includes and what no backup includes, with a link to [What a backup includes](#what-a-backup-includes).
 3. Click **Next** to reach the **Confirm** step. It lists the group, the scope, which files the backup holds, whether drafts are in it, and what a backup never includes. Optionally add a **Description** to help you recognize the export later. If you leave it blank, Inventario names it after the group, the scope and the time in UTC, for example "Backup · Family · Full group backup · 2026-12-17 10:42 UTC". A description you type is kept as you typed it.
@@ -59,16 +59,14 @@ If the server stops while an export is in progress, for example because it is re
 
 | | Full group backup | Selected items |
 | --- | --- | --- |
-| Locations, areas and items | All of them outside the Trash | The ones you pick, and the location and area a picked item is in |
+| Locations, areas and items | All of them outside the Trash | The locations you pick, with all their areas and items outside the Trash |
 | Loans, service records, maintenance schedules, supply links and reminders | Of every item | Of the items in the backup |
 | Sellers, item types and custom fields | All of them | The ones the items in the backup use |
 | Files attached to an item | All, with their contents | Of the items in the backup, with their contents |
-| Files attached to a location or an area | All, with their contents | Of a location or area you picked, with their contents |
+| Files attached to a location or an area | All, with their contents | Of the picked locations and their areas, with their contents |
 | Standalone files, attached to nothing | All, with their contents | Not included |
 | [Drafts of new items](../items/#drafts-of-a-new-item) and the files saved with them | Included | Not included |
 | The record of [documents other systems sent](../documents-from-other-systems/) | Included | Not included |
-
-A location or an area that comes along only because a picked item is in it brings no files of its own.
 
 No backup includes:
 
@@ -252,7 +250,7 @@ an error for each field the restore would refuse.
 
 ### Other options
 
-- **Restore attached files** — restore the actual files alongside the metadata: an item's photos, invoices and manuals, the files attached to a location or area, and standalone files. Turn it off to restore only the records.
+- **Restore attached files** — a restore brings back the files the backup holds along with the records: an item's photos, invoices and manuals, the files attached to a location or area, and standalone files. It does so whether this option is on or off.
 - **Dry run** — on by default. A dry run previews exactly what *would* change without modifying any data. Always worth running first.
 - **Description** — required. It's useful when you're comparing several dry-run reports.
 

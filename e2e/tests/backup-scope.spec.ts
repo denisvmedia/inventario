@@ -4,7 +4,11 @@ import * as path from 'node:path'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { test } from '../fixtures/app-fixture.js'
-import { extractApiAuth, type ApiAuth } from './includes/commodities-api.js'
+import {
+  createCommodityViaAPI,
+  extractApiAuth,
+  type ApiAuth,
+} from './includes/commodities-api.js'
 import { createGroup, deleteGroup, type Group } from './includes/temporary-group.js'
 
 /**
@@ -70,6 +74,41 @@ async function createLocation(
   })
   expect(resp.status(), await resp.text()).toBe(201)
   return (await resp.json()).data.id as string
+}
+
+async function createArea(
+  request: APIRequestContext,
+  auth: ApiAuth,
+  group: Group,
+  locationId: string,
+  name: string,
+): Promise<string> {
+  const resp = await request.post(`/api/v1/g/${encodeURIComponent(group.slug)}/areas`, {
+    headers: headers(auth),
+    data: { data: { type: 'areas', attributes: { name, location_id: locationId } } },
+  })
+  expect(resp.status(), await resp.text()).toBe(201)
+  return (await resp.json()).data.id as string
+}
+
+async function exportCounts(
+  request: APIRequestContext,
+  auth: ApiAuth,
+  group: Group,
+  exportId: string,
+): Promise<Record<string, number>> {
+  const resp = await request.get(
+    `/api/v1/g/${encodeURIComponent(group.slug)}/exports/${encodeURIComponent(exportId)}`,
+    { headers: headers(auth) },
+  )
+  expect(resp.status(), await resp.text()).toBe(200)
+  const a = (await resp.json()).data.attributes
+  return {
+    locations: a.location_count,
+    areas: a.area_count,
+    items: a.commodity_count,
+    files: a.file_count,
+  }
 }
 
 async function waitForExportCompleted(page: Page): Promise<void> {
@@ -170,19 +209,29 @@ test.describe('Backup scope names the group (#3300)', () => {
     await expect(list).not.toContainText(first.name)
   })
 
-  test('selected items: the wizard and the export say standalone files and drafts are left out', async ({
+  test('selected items: a picked location brings its areas and items, without standalone files or drafts', async ({
     page,
     request,
   }) => {
     const group = await createGroup(request, auth)
     groups.push(group)
-    const locationName = `Attic ${Date.now()}`
-    const locationId = await createLocation(request, auth, group, locationName)
+    // The picked location holds an area with an item. Another location with
+    // an area and an item, and a standalone file, stay out of the backup.
+    const locationId = await createLocation(request, auth, group, `Attic ${Date.now()}`)
+    const areaId = await createArea(request, auth, group, locationId, 'Shelf')
+    await createCommodityViaAPI(request, auth, group.slug, { name: 'Desk lamp', areaId })
+    const otherLocationId = await createLocation(request, auth, group, `Cellar ${Date.now()}`)
+    const otherAreaId = await createArea(request, auth, group, otherLocationId, 'Rack')
+    await createCommodityViaAPI(request, auth, group.slug, { name: 'Wine crate', areaId: otherAreaId })
+    await uploadStandaloneFile(request, auth, group)
 
     await page.goto(`/g/${group.slug}/exports/new`)
     await expect(page.getByTestId('wizard-step-1-content')).toBeVisible()
     await page.getByTestId('wizard-scope-selected_items').click()
     await expect(page.getByTestId('wizard-contents')).toHaveAttribute('data-scope', 'selected_items')
+    await expect(page.getByTestId('wizard-contents')).toContainText(
+      'The locations you pick with all their areas and items',
+    )
     await expect(page.getByTestId('wizard-contents-files')).toContainText(
       'Standalone files and drafts are not included.',
     )
@@ -193,7 +242,7 @@ test.describe('Backup scope names the group (#3300)', () => {
     await expect(page.getByTestId('wizard-summary-group')).toContainText(group.name)
     await expect(page.getByTestId('wizard-summary-type')).toContainText('Selected items')
     await expect(page.getByTestId('wizard-summary-files')).toContainText(
-      'Files attached to the picked items, locations and areas',
+      'Files of the picked locations and of their areas and items',
     )
     await expect(page.getByTestId('wizard-summary-drafts')).toContainText('Not included')
     await expect(page.getByTestId('wizard-description-hint')).toContainText(
@@ -210,6 +259,18 @@ test.describe('Backup scope names the group (#3300)', () => {
     await expect(page.getByTestId('export-detail-scope')).toContainText('1 selected item')
     await expect(page.getByTestId('export-detail-scope-note')).toContainText(
       'Standalone files and drafts are not included.',
+    )
+    // One location, its area and its item; no standalone file and nothing
+    // of the other location.
+    const exportId = new URL(page.url()).pathname.split('/').pop() ?? ''
+    expect(await exportCounts(request, auth, group, exportId)).toEqual({
+      locations: 1,
+      areas: 1,
+      items: 1,
+      files: 0,
+    })
+    await expect(page.getByTestId('export-detail-counts')).toHaveText(
+      /1\s*Locations\s*1\s*Areas\s*1\s*Items\s*0\s*Files/,
     )
 
     const [download] = await Promise.all([

@@ -48,7 +48,7 @@
     "fileContentsIncluded": "Zahrnut",
     "fileContentsNone": "Žádné soubory",
     "scopeNoteFull": "Obsahuje vše v této skupině mimo koš, včetně samostatných souborů a konceptů. Historie položek a uložené pohledy v záloze nikdy nejsou.",
-    "scopeNoteSelected": "Obsahuje vybraná umístění, oblasti a položky s jejich soubory. Samostatné soubory a koncepty zahrnuty nejsou."
+    "scopeNoteSelected": "Obsahuje jen vybrané, s příslušnými soubory; počty níže ukazují, co v záloze je. Samostatné soubory a koncepty zahrnuty nejsou."
   },
   "errors": {
     "createFailed": "Export se nepodařilo vytvořit: {{error}}",
@@ -166,7 +166,7 @@
     "running": "Běží"
   },
   "validation": {
-    "selectedItemsRequired": "Vyberte k exportu alespoň jednu položku."
+    "selectedItemsRequired": "Vyberte k zálohování alespoň jedno umístění."
   },
   "wizard": {
     "back": "Zpět",
@@ -181,7 +181,7 @@
       "fullDatabase": "Záloha celé skupiny",
       "fullDatabaseHint": "Vše v této skupině mimo koš, včetně všech souborů a konceptů.",
       "selectedItems": "Vybrané položky",
-      "selectedItemsHint": "Jen vybraná umístění, oblasti a položky s jejich soubory."
+      "selectedItemsHint": "Jen vybraná umístění, každé se všemi oblastmi, položkami a jejich soubory."
     },
     "scopePicker": {
       "empty": "Žádná dostupná umístění — nejprve nějaké vytvořte.",
@@ -195,13 +195,13 @@
     "step3Title": "Úloha exportu",
     "submit": "Vytvořit export",
     "summary": {
-      "items": "Vybrané položky",
+      "items": "Vybraná umístění",
       "noDescription": "—",
       "type": "Rozsah",
       "group": "Skupina",
       "files": "Soubory",
       "filesFull": "Všechny soubory včetně samostatných",
-      "filesSelected": "Soubory připojené k vybraným položkám, umístěním a oblastem",
+      "filesSelected": "Soubory vybraných umístění a jejich oblastí a položek",
       "drafts": "Koncepty nových položek",
       "draftsIncluded": "Zahrnuty",
       "draftsExcluded": "Nezahrnuty",
@@ -214,9 +214,9 @@
   "contents": {
     "title": "Co tato záloha obsahuje",
     "full": "Všechna umístění, oblasti a položky s jejich výpůjčkami, servisními záznamy, plány údržby a připomínkami a k tomu prodejci, typy položek, vlastní pole a koncepty nových položek.",
-    "selected": "Vybraná umístění, oblasti a položky s jejich výpůjčkami, servisními záznamy, plány údržby a připomínkami a s prodejci, typy položek a vlastními poli, které používají.",
+    "selected": "Vybraná umístění se všemi jejich oblastmi a položkami, výpůjčky, servisní záznamy, plány údržby a připomínky těchto položek a prodejci, typy položek a vlastní pole, které tyto položky používají.",
     "filesFull": "Soubory: obsah všech souborů ve skupině, včetně samostatných souborů, které nejsou k ničemu připojené.",
-    "filesSelected": "Soubory: obsah souborů připojených k tomu, co vyberete. Samostatné soubory a koncepty zahrnuty nejsou.",
+    "filesSelected": "Soubory: obsah souborů připojených k vybraným umístěním a k jejich oblastem a položkám. Samostatné soubory a koncepty zahrnuty nejsou.",
     "excluded": "Není zahrnuto: nic z koše, historie položek, uložené pohledy ani vaše další skupiny.",
     "link": "Co záloha obsahuje",
     "newTab": "otevře se na nové kartě"

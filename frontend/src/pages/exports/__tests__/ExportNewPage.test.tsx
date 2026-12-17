@@ -92,7 +92,7 @@ describe("<ExportNewPage />", () => {
     expect(link).toHaveAttribute("target", "_blank")
   })
 
-  it("says that a selection leaves out standalone files and drafts", async () => {
+  it("says a picked location brings its areas and items, without standalone files or drafts", async () => {
     server.use(
       http.get(apiUrl(`/g/${SLUG}/locations`), () =>
         HttpResponse.json({ data: [], meta: { locations: 0 } })
@@ -103,8 +103,11 @@ describe("<ExportNewPage />", () => {
     await screen.findByTestId("wizard-step-1-content")
     await user.click(screen.getByTestId("wizard-scope-selected_items"))
     expect(screen.getByTestId("wizard-contents")).toHaveAttribute("data-scope", "selected_items")
+    expect(screen.getByTestId("wizard-contents")).toHaveTextContent(
+      "The locations you pick with all their areas and items"
+    )
     expect(screen.getByTestId("wizard-contents-files")).toHaveTextContent(
-      "Standalone files and drafts are not included."
+      "attached to the picked locations and to their areas and items. Standalone files and drafts are not included."
     )
   })
 
