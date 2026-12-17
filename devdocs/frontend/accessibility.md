@@ -34,6 +34,19 @@ the test or weakening the threshold globally.
   closes. If you need a specific control to focus on open, use Radix's
   `onOpenAutoFocus` / `<DialogContent autoFocus={false}>` and ref the
   target manually.
+- **A shell starts with the skip link.** `Shell` and `AdminShell` render
+  `<SkipLink />` (`src/components/SkipLink.tsx`) as their first focusable
+  element and give the page's `<main>` the id `MAIN_CONTENT_ID`. A new shell
+  does the same and calls `usePageChangeFocus()`.
+- **A page change moves the focus to the new page's heading** when the focus
+  was left on a control of the shell: a sidebar link, a link in a `nav`
+  landmark of the page, or the button of a menu whose item opened the page.
+  `usePageChangeFocus` reports a new path (not a query string or a hash) to
+  the focus recovery in `components/ui/focus-recovery.ts`, which waits for
+  closing menus and dialogs first. Give every page an `h1` in `<main>`.
+- **Toasts pause while they have the focus.** `useToasterFocus`
+  (`components/ui/toaster-focus.ts`) holds Sonner's timers while a toast or
+  its action has the focus, and Escape on a toast dismisses it.
 
 ## Labels
 

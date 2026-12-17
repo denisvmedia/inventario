@@ -15,8 +15,9 @@
  * dialogs are named and described, toasts land in Sonner's polite live
  * region, a field with an error is marked invalid and points at the error
  * or the error is an alert, and the item list says how many items a search
- * found and how many are selected. Listening with VoiceOver stays a manual
- * step.
+ * found and how many are selected. A page opened from the sidebar or one of
+ * its menus puts the focus on its heading, which a screen reader reads out
+ * with the page's name. Listening with VoiceOver stays a manual step.
  *
  * Every test that writes runs in a group of its own, removed at the end.
  */
@@ -25,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 import { test } from '../fixtures/app-fixture.js';
 import { TEST_CREDENTIALS } from './includes/auth.js';
+import { loginAsOperator } from './includes/backoffice.js';
 import {
   createCommodityViaAPI,
   ensureLocationAndArea,
@@ -33,7 +35,7 @@ import {
   type ApiAuth,
 } from './includes/commodities-api.js';
 import { createGroup, deleteGroup, type Group } from './includes/temporary-group.js';
-import { describeFocus, retype, tabKey, tabTo } from '../utils/keyboard.js';
+import { describeFocus, expectFocusVisible, retype, tabKey, tabTo } from '../utils/keyboard.js';
 
 const PHOTO = fileURLToPath(new URL('../fixtures/files/image.jpg', import.meta.url));
 
@@ -119,6 +121,17 @@ async function expectToastsDoNotTrap(page: Page, toast: string) {
   const after = await describeFocus(page);
   expect(after, 'Tab on the toast goes on instead of back').not.toBe(before);
   await expect(item).not.toBeFocused();
+}
+
+/** Presses Tab until `item`, a toast, has the focus; returns the stop before it. */
+async function tabToToast(page: Page, item: Locator): Promise<string> {
+  const path: string[] = [await describeFocus(page)];
+  for (let i = 0; i < 80 && !(await item.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press(tabKey(page));
+    path.push(await describeFocus(page));
+  }
+  await expect(item, `Tab did not reach the toast:\n${path.join('\n')}`).toBeFocused();
+  return path[path.length - 2];
 }
 
 let auth: ApiAuth;
@@ -569,6 +582,138 @@ test.describe('keyboard-only walk', () => {
     await expect(edit).toBeFocused();
     await expect(toasts(page)).toContainText('Item saved.');
     await expectToastsDoNotTrap(page, 'Item saved.');
+  });
+});
+
+test.describe('keyboard-only walk: the app shell', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.mouse.move(0, 0);
+  });
+
+  test('the skip link is the first Tab stop and leads past the shell', async ({
+    page,
+    request,
+  }) => {
+    const g = await resolveActiveGroup(request, await extractApiAuth(page));
+    await page.goto(`/g/${encodeURIComponent(g.slug)}/commodities`);
+    await expect(page.getByTestId('commodities-search')).toBeVisible();
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    // Above the top edge of the screen until it has the focus.
+    const hidden = await skip.boundingBox();
+    expect(hidden!.y + hidden!.height).toBeLessThanOrEqual(0);
+
+    await page.keyboard.press(tabKey(page));
+    await expect(skip, `focus is on ${await describeFocus(page)}`).toBeFocused();
+    await expectFocusVisible(skip);
+    // A small button in the top left corner, inside the screen.
+    const shown = await skip.boundingBox();
+    expect(shown!.x).toBeGreaterThanOrEqual(0);
+    expect(shown!.x).toBeLessThan(24);
+    expect(shown!.y).toBeGreaterThanOrEqual(0);
+    expect(shown!.y + shown!.height).toBeLessThan(64);
+
+    await press(skip, 'Enter');
+    const main = page.locator('#main-content');
+    await expect(main, `focus is on ${await describeFocus(page)}`).toBeFocused();
+    expect(new URL(page.url()).hash).toBe('');
+    await expect.poll(async () => (await skip.boundingBox())!.y < 0).toBe(true);
+    // The next Tab goes to the page, past every control of the sidebar and
+    // the top bar.
+    await page.keyboard.press(tabKey(page));
+    const inPage = await main.evaluate(
+      (el) => el !== document.activeElement && el.contains(document.activeElement),
+    );
+    expect(inPage, `focus is on ${await describeFocus(page)}`).toBe(true);
+  });
+
+  test('a page opened from the sidebar or its menus focuses its heading', async ({
+    page,
+    request,
+  }) => {
+    const g = await resolveActiveGroup(request, await extractApiAuth(page));
+    await page.goto(`/g/${encodeURIComponent(g.slug)}/commodities`);
+    await expect(page.getByTestId('commodities-search')).toBeVisible();
+
+    const locations = page
+      .locator('[data-slot=sidebar]')
+      .getByRole('link', { name: 'Locations', exact: true });
+    await tabTo(page, locations);
+    await press(locations, 'Enter');
+    await expect(page).toHaveURL(/\/locations$/);
+    // The focus leaves the link for the heading, which a screen reader reads
+    // with the page's name, as the tab's title has it.
+    await expectHeadingFocused(page, 'Locations');
+    await expect(page.locator('main h1').first()).toHaveAccessibleName('Locations');
+    await expect(page).toHaveTitle(/^Locations/);
+
+    // A page chosen from the account menu: the menu gives the focus back to
+    // its button as it closes, and the new page's heading takes it.
+    const account = page.getByTestId('user-menu');
+    await tabTo(page, account, { backwards: true });
+    await press(account, 'Enter');
+    const preferences = page.getByRole('menuitem', { name: 'Preferences' });
+    await expect(preferences).toBeVisible();
+    await page.keyboard.type('Pref');
+    await press(preferences, 'Enter');
+    await expect(page).toHaveURL(/\/settings/);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expectHeadingFocused(page, /\S/);
+  });
+
+  test('a focused toast stays until the focus leaves, and Escape dismisses it', async ({
+    page,
+  }) => {
+    await page.goto('/profile/edit');
+    const save = page.getByTestId('profile-save');
+    await tabTo(page, save);
+    await press(save, 'Enter');
+    await expect(toasts(page)).toContainText('Profile saved.');
+    const item = toasts(page).locator('[data-sonner-toast]').filter({ hasText: 'Profile saved.' });
+    await tabToToast(page, item);
+    // Sonner's default duration is 4 seconds.
+    await page.waitForTimeout(6_000);
+    await expect(item).toBeFocused();
+    await page.keyboard.press(tabKey(page));
+    await expect(item).not.toBeFocused();
+    // Once the focus has left, the time the toast had left runs out.
+    await expect(item).toHaveCount(0, { timeout: 8_000 });
+
+    await tabTo(page, save);
+    await press(save, 'Enter');
+    await expect(item).toBeVisible();
+    const before = await tabToToast(page, item);
+    await press(item, 'Escape');
+    // Dismissed at once, long before its time runs out, and the focus goes
+    // back to the control before it.
+    await expect(item).toHaveCount(0, { timeout: 1_500 });
+    await expect.poll(() => describeFocus(page)).toBe(before);
+  });
+});
+
+base.describe('keyboard-only walk: the back office shell', () => {
+  base('the skip link and a section link lead into the page', async ({ page }) => {
+    await loginAsOperator(page);
+    // A fresh load, so that the first Tab starts at the top of the document.
+    await page.goto('/admin/tenants');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.mouse.move(600, 400);
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    await page.keyboard.press(tabKey(page));
+    await expect(skip, `focus is on ${await describeFocus(page)}`).toBeFocused();
+    await expectFocusVisible(skip);
+    await press(skip, 'Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    // The section links stay on the screen as the page under them changes:
+    // the new page's heading takes the focus.
+    const groups = page.getByRole('navigation', { name: 'Admin' }).getByRole('link', {
+      name: 'Groups',
+      exact: true,
+    });
+    await tabTo(page, groups);
+    await press(groups, 'Enter');
+    await expect(page).toHaveURL(/\/admin\/groups$/);
+    await expectHeadingFocused(page, /\S/);
   });
 });
 
