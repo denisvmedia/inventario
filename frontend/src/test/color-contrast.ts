@@ -101,6 +101,13 @@ export function contrast(a: Vec3, b: Vec3): number {
   return (hi + 0.05) / (lo + 0.05)
 }
 
+/** `color-mix(in oklab, <a> <share>, <b>)` of two opaque tokens. */
+export function mix(mode: Mode, a: string, share: number, b: string): Oklch {
+  const [pa, pb] = [oklab(token(mode, a)), oklab(token(mode, b))]
+  const [l, x, y] = pa.map((v, i) => v * share + pb[i] * (1 - share))
+  return { l, c: Math.hypot(x, y), h: (Math.atan2(y, x) * 180) / Math.PI, alpha: 1 }
+}
+
 /** A layer of a surface: a token and the alpha it is drawn at. */
 export type Layer = readonly [token: string, alpha: number]
 

@@ -249,7 +249,7 @@ export function SuppliesTab({ commodityId, canEdit }: SuppliesTabProps) {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 dark:hover:text-destructive"
                           aria-label={t("supplies:delete.confirm", { defaultValue: "Delete" })}
                           onClick={() => handleDelete(link)}
                           data-testid="supplies-delete"

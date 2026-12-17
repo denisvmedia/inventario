@@ -5,6 +5,7 @@ import ts from "typescript"
 import { describe, expect, it } from "vitest"
 
 import { ROLE_BADGE_CLASS } from "@/components/RoleBadge"
+import { buttonVariants } from "@/components/ui/button"
 import { WARRANTY_STATUS_CONFIG } from "@/components/warranty/config"
 import { FILE_CATEGORY_TILES, FILE_TAG_PILLS, getFileVisualMeta } from "@/features/files/constants"
 import { TAG_COLORS } from "@/features/tags/api"
@@ -12,6 +13,7 @@ import {
   bgLayer,
   contrast,
   inGamut,
+  mix,
   MODES,
   oklab,
   over,
@@ -93,6 +95,22 @@ function expectAll(mode: Mode, cases: Case[], min = MIN) {
   for (const c of cases) {
     expect(measure(mode, c), `${c.text} on ${label(c.on)}`).toBeGreaterThanOrEqual(min)
   }
+}
+
+// The classes of the string literal in a source file that holds `marker`.
+function classesOf(file: string, marker: string): string[] {
+  const code = readFileSync(join(__dirname, "..", file), "utf8")
+  const literal = [...code.matchAll(/"([^"\n]*)"/g)]
+    .map((m) => m[1])
+    .find((l) => l.includes(marker))
+  if (!literal) throw new Error(`no "${marker}" in ${file}`)
+  return literal.split(/\s+/)
+}
+
+// The class a mode applies among `<prefix>x` and `dark:<prefix>x`.
+function inMode(classes: string[], mode: Mode, prefix: string): string | undefined {
+  const pick = (p: string) => classes.find((c) => c.startsWith(p))?.slice(p.length)
+  return (mode === "dark" ? pick(`dark:${prefix}`) : undefined) ?? pick(prefix)
 }
 
 describe.each(MODES)("%s mode", (mode) => {
@@ -209,6 +227,25 @@ describe.each(MODES)("%s mode", (mode) => {
     )
   })
 
+  // #3347: the ghost variant's own text on its hover tint, the full accent in
+  // light mode and the accent at 50% in dark mode, where the dark
+  // accent-foreground is 2.82:1 and the variant sets foreground instead. The
+  // classes come from buttonVariants, so a resync of the primitive that
+  // drops the dark text color fails here.
+  it("a ghost button reaches 4.5:1 on its hover tint", () => {
+    const classes = buttonVariants({ variant: "ghost" }).split(/\s+/)
+    const bg = inMode(classes, mode, "hover:bg-")
+    const text = inMode(classes, mode, "hover:text-")
+    if (!bg || !text) throw new Error("the ghost variant sets no hover color")
+    expectAll(
+      mode,
+      (["background", "card", "popover", "muted", "sidebar"] as const).map((s) => ({
+        text,
+        on: [[s, 1], bgLayer(`bg-${bg}`)] as const,
+      }))
+    )
+  })
+
   // #3108: the category chip on the file list, the selected category tile
   // and the category badge of a file card. The badge sits on the card's
   // fallback tile when the file has no thumbnail; that tile takes the tint
@@ -249,6 +286,60 @@ describe.each(MODES)("%s mode", (mode) => {
       ])
     }
   )
+
+  // #3347: a selected file row sits on the accent, and its title, muted text,
+  // icons and tags take the row's accent-foreground, also on the category
+  // chip and the leading tile, whose tints let the accent through. Content
+  // on an opaque tile keeps its own color, measured above.
+  it("a selected file row reaches 4.5:1 on the accent", () => {
+    const tints = [
+      ...FILE_CATEGORY_TILES.map((t) => t.activeBg),
+      ...FILES.map(
+        (f) => getFileVisualMeta({ ...f, tags: [...("tags" in f ? f.tags : [])] }).bgClass
+      ),
+    ]
+      .filter((bg) => bg.includes("/"))
+      .map(bgLayer)
+    const row: Layer[] = [
+      ["card", 1],
+      ["accent", 1],
+    ]
+    expectAll(
+      mode,
+      [row, ...tints.map((t) => [...row, t])].map((on) => ({ text: "accent-foreground", on }))
+    )
+  })
+
+  // #3347: a selected file in the Attach existing picker sits on an accent
+  // tint in the dialog, with its muted details, its title and the primary
+  // Preview link on it. The tint of each mode comes from PickerFile.tsx.
+  it("a selected file in the picker reaches 4.5:1 on its tint", () => {
+    const tint = inMode(classesOf("components/files/PickerFile.tsx", "ring-primary"), mode, "bg-")
+    if (!tint) throw new Error("PickerFile.tsx sets no tint on a selected file")
+    expectAll(
+      mode,
+      ["muted-foreground", "foreground", "primary"].map((text) => ({
+        text,
+        on: [["background", 1], bgLayer(`bg-${tint}`)] as const,
+      }))
+    )
+  })
+
+  // #3347: the exclude mark of the tag filter, a white icon on red. White on
+  // the dark mode red is 2.89:1, so the mark takes the color-mix its classes
+  // name in dark mode, which is opaque and holds on a highlighted option as
+  // well. The classes come from TagFilterMenu.tsx.
+  it("the tag filter's exclude mark reaches 3:1", () => {
+    const classes = classesOf("components/tags/TagFilterMenu.tsx", "text-white")
+    expect(classes).toContain("bg-destructive")
+    const fill = inMode(classes, mode, "bg-") ?? ""
+    const mixed = /^\[color-mix\(in_oklab,var\(--([\w-]+)\)_(\d+)%,var\(--([\w-]+)\)\)\]$/.exec(
+      fill
+    )
+    const color = mixed ? mix(mode, mixed[1], Number(mixed[2]) / 100, mixed[3]) : token(mode, fill)
+    const white = srgb({ l: 1, c: 0, h: 0, alpha: 1 })
+    expect(contrast(white, srgb(color)), `white on ${fill}`).toBeGreaterThanOrEqual(MIN_ICON)
+  })
 
   // The `#tag` labels next to a file's title, on a card or a list row.
   it.each(FILE_TAG_PILLS.map((p) => [p.id, p] as const))("file tag %s reaches 4.5:1", (_, p) => {
@@ -492,10 +583,13 @@ describe("red menu items", () => {
 // the item's muted svg color, which the primitive lets follow the item in
 // every state that puts it on the accent. Content on an opaque tile of its
 // own keeps its color, but an icon without a text class there is still
-// muted by the primitive, so it takes a class too. The scan reads the string
-// literals in each element's className and follows the components defined
-// in the same file; a class held in a constant or a component imported from
-// another file is not seen.
+// muted by the primitive, so it takes a class too. A custom row that puts
+// itself on the accent through a data attribute
+// (`data-[selected=true]:bg-accent`, a selected file row, #3347) is held to
+// the same rule with that attribute. The scan reads the string literals in
+// each element's className and follows the components defined in the same
+// file; a class held in a constant or a component imported from another
+// file is not seen.
 describe("content of a highlighted item", () => {
   const HIGHLIGHTED: Record<string, string> = {
     DropdownMenuItem: "data-[highlighted]",
@@ -577,7 +671,10 @@ describe("content of a highlighted item", () => {
         const className = attribute(tag, source, "className")
         const classes = className ? classesIn(className) : []
         const at = `${file}:${lineOf(source, tag)}: <${name}>`
-        const state = HIGHLIGHTED[name]
+        const custom = classes
+          .map((c) => /^(data-\[[^\]]+\]):bg-accent$/.exec(c)?.[1])
+          .find(Boolean)
+        const state = HIGHLIGHTED[name] ?? custom
         if (state) {
           const mutesIcons = MUTES_ICONS.has(name) || classes.includes(MUTED_ICONS)
           inside = { state, mutesIcons }
@@ -594,7 +691,10 @@ describe("content of a highlighted item", () => {
           }
         } else if (item) {
           tile = onTile || classes.some(isOpaqueBg)
-          const follows = classes.includes(`in-${item.state}:text-current`)
+          // `group-<state>` follows the state of an item that is the group.
+          const follows = ["in", "group"].some((v) =>
+            classes.includes(`${v}-${item.state}:text-current`)
+          )
           if (!tile && classes.some(isTextColor) && !follows) found.push(at)
           const isIcon = icons.has(name) || name.endsWith("Icon")
           if (onTile && item.mutesIcons && isIcon && !classes.some((c) => c.includes("text-"))) {
@@ -694,6 +794,27 @@ describe("content of a highlighted item", () => {
       true,
     ],
     ['<DropdownMenuPrimitive.CheckboxItem className="focus:bg-accent" />', false],
+    // A custom row on the accent.
+    [
+      '<li className="data-[selected=true]:bg-accent"><span className="text-xs text-muted-foreground">2 MB</span></li>',
+      true,
+    ],
+    [
+      '<li className="data-[selected=true]:bg-accent"><span className="text-muted-foreground in-data-[selected=true]:text-current">2 MB</span></li>',
+      false,
+    ],
+    [
+      '<li className="data-[selected=true]:bg-accent"><Icon className="text-chart-3-foreground in-data-[highlighted]:text-current" /></li>',
+      true,
+    ],
+    [
+      '<button className="group data-[state=open]:bg-accent"><Icon className="text-muted-foreground group-data-[state=open]:text-current" /></button>',
+      false,
+    ],
+    [
+      '<li className="hover:bg-muted/40"><span className="text-muted-foreground">2 MB</span></li>',
+      false,
+    ],
   ])("%s is flagged: %s", (jsx, stuck) => {
     expect(stuckContent("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(stuck)
   })
@@ -724,7 +845,7 @@ describe("content of a highlighted item", () => {
       /\b(DropdownMenu\w*(Item|SubTrigger)|SelectItem|CommandItem|\w+Primitive\.(Item|CheckboxItem|RadioItem|SubTrigger))\b/
     const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
       const code = readFileSync(join(SRC, f), "utf8")
-      return ITEM.test(code) ? stuckContent(f, code) : []
+      return ITEM.test(code) || /data-\[[^\]]+\]:bg-accent/.test(code) ? stuckContent(f, code) : []
     })
     const mutedOnAccent = MODES.map(
       (mode) => `${mode} ${measure(mode, { text: "muted-foreground", on: HIGHLIGHT }).toFixed(2)}:1`
@@ -733,13 +854,69 @@ describe("content of a highlighted item", () => {
   })
 })
 
-// #3148: the ghost variant hovers on `dark:hover:bg-accent/50`, which
-// outranks `hover:bg-destructive/10` in dark mode, so a ghost button that
-// turns red on hover puts the red on the amber tint (2.2:1 to 2.5:1) unless
-// it sets `dark:hover:bg-destructive/10` as well. The scan reads the string
-// literals in each ghost Button's className.
+// #3347: an element on the full accent sets the accent's text color in the
+// same state: the foreground on the dark mode accent is 2.25:1, and a
+// selected file row kept it. `bg-accent` takes `text-accent-foreground`,
+// `data-[selected=true]:bg-accent` takes
+// `data-[selected=true]:text-accent-foreground`. The scan reads the string
+// literals in each element's className.
+describe("text on the accent", () => {
+  function plainText(file: string, code: string): string[] {
+    const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const found: string[] = []
+    const visit = (node: ts.Node) => {
+      const tag = jsxTag(node)
+      const className = tag && attribute(tag, source, "className")
+      if (tag && className) {
+        const classes = classesIn(className)
+        for (const c of classes.filter((c) => c === "bg-accent" || c.endsWith(":bg-accent"))) {
+          const text = `${c.slice(0, -"bg-accent".length)}text-accent-foreground`
+          if (!classes.includes(text)) found.push(`${file}:${lineOf(source, tag)}: ${c}`)
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    return found
+  }
+
+  it.each([
+    ['<div className={cn("px-4", selected ? "bg-accent" : "hover:bg-muted/40")} />', true],
+    ['<div className={cn("px-4", selected && "bg-accent text-accent-foreground")} />', false],
+    ['<div className="data-[selected=true]:bg-accent" />', true],
+    [
+      '<div className="data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground" />',
+      false,
+    ],
+    ['<div className="hover:bg-accent hover:text-foreground" />', true],
+    ['<div className="hover:bg-accent hover:text-accent-foreground" />', false],
+    ['<div className="bg-accent/15 text-foreground" />', false],
+  ])("%s is flagged: %s", (jsx, flagged) => {
+    expect(plainText("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(flagged)
+  })
+
+  it("an element on the accent takes the accent's text color", () => {
+    const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
+      const code = readFileSync(join(SRC, f), "utf8")
+      return code.includes("bg-accent") ? plainText(f, code) : []
+    })
+    const onAccent = MODES.map(
+      (mode) => `${mode} ${measure(mode, { text: "foreground", on: HIGHLIGHT }).toFixed(2)}:1`
+    )
+    expect(offenders, `foreground on the accent: ${onAccent.join(", ")}`).toEqual([])
+  })
+})
+
+// #3148, #3347: the ghost variant hovers on `dark:hover:bg-accent/50` with
+// `dark:hover:text-foreground`, which outrank `hover:bg-destructive/10` and
+// `hover:text-destructive` in dark mode. A ghost button that turns red on
+// hover puts the red on the amber tint (2.2:1 to 2.5:1) unless it sets
+// `dark:hover:bg-destructive/10`, and loses the red unless it sets
+// `dark:hover:text-destructive`. The scan reads the string literals in each
+// ghost Button's className.
 describe("red ghost buttons", () => {
   const redOnHover = (c: string) => c.split(":").includes("hover") && isRedClass(c)
+  const DARK_RED = ["dark:hover:bg-destructive/10", "dark:hover:text-destructive"]
 
   function bareGhosts(file: string, code: string): string[] {
     const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -749,7 +926,7 @@ describe("red ghost buttons", () => {
       if (tag && tag.tagName.getText(source) === "Button" && hasVariant(tag, source, "ghost")) {
         const className = attribute(tag, source, "className")
         const classes = className ? classesIn(className) : []
-        if (classes.some(redOnHover) && !classes.includes("dark:hover:bg-destructive/10")) {
+        if (classes.some(redOnHover) && !DARK_RED.every((c) => classes.includes(c))) {
           found.push(`${file}:${lineOf(source, tag)}: <Button>`)
         }
       }
@@ -771,6 +948,10 @@ describe("red ghost buttons", () => {
     ],
     [
       '<Button variant="ghost" className="hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10" />',
+      true,
+    ],
+    [
+      '<Button variant="ghost" className="hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10 dark:hover:text-destructive" />',
       false,
     ],
     [
@@ -782,7 +963,7 @@ describe("red ghost buttons", () => {
     expect(bareGhosts("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(bare)
   })
 
-  it("a ghost button that turns red on hover sets the dark red tint", () => {
+  it("a ghost button that turns red on hover sets the dark red tint and text", () => {
     const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
       const code = readFileSync(join(SRC, f), "utf8")
       return code.includes("text-destructive") ? bareGhosts(f, code) : []

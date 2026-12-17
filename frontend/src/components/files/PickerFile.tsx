@@ -78,6 +78,8 @@ export function PickerFile({
     </span>
   )
 
+  // Muted text on the dark mode accent at 40% is 2.82:1, so a selected file
+  // takes a 15% tint in dark mode (4.88:1) and the ring marks it (#3347).
   return (
     <li
       data-testid={`attach-existing-row-${file.id}`}
@@ -85,7 +87,7 @@ export function PickerFile({
       className={cn(
         "flex min-w-0 gap-3 p-3 text-sm",
         grid ? "flex-col rounded-lg border" : "items-center max-sm:flex-wrap",
-        selected && "bg-accent/40 ring-2 ring-primary ring-inset"
+        selected && "bg-accent/40 ring-2 ring-primary ring-inset dark:bg-accent/15"
       )}
     >
       {canPreview ? (
