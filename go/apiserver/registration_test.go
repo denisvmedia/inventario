@@ -82,6 +82,22 @@ func newVerifyRequest(token string) *http.Request {
 	return httptest.NewRequest(http.MethodGet, target, nil)
 }
 
+// registerStatus decodes the status of a successful POST /register.
+func registerStatus(c *qt.C, w *httptest.ResponseRecorder) string {
+	var body apiserver.RegisterResponse
+	c.Assert(json.Unmarshal(w.Body.Bytes(), &body), qt.IsNil)
+	c.Assert(body.Message, qt.Not(qt.Equals), "")
+	return body.Status
+}
+
+// verifyStatus decodes the status of a successful GET /verify-email.
+func verifyStatus(c *qt.C, w *httptest.ResponseRecorder) string {
+	var body apiserver.VerifyEmailResponse
+	c.Assert(json.Unmarshal(w.Body.Bytes(), &body), qt.IsNil)
+	c.Assert(body.Message, qt.Not(qt.Equals), "")
+	return body.Status
+}
+
 // ---- handleRegister --------------------------------------------------------
 
 func TestHandleRegister_InvalidJSONBodyReturns400(t *testing.T) {
@@ -177,6 +193,7 @@ func TestHandleRegister_DuplicateEmailReturns200WithoutSideEffects(t *testing.T)
 	// "check your email to verify" message — same wording an attacker would
 	// see for a fresh registration.
 	c.Assert(w.Body.String(), qt.Contains, "check your email")
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusVerificationRequired)
 
 	// Only the pre-existing user remains; no new row was inserted.
 	c.Assert(userReg.users, qt.HasLen, 1)
@@ -209,6 +226,7 @@ func TestHandleRegister_CreateRaceErrEmailAlreadyExistsReturns200(t *testing.T) 
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "check your email")
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusVerificationRequired)
 	c.Assert(base.users, qt.HasLen, 0,
 		qt.Commentf("Create returned ErrEmailAlreadyExists, so no user must be persisted"))
 
@@ -238,6 +256,7 @@ func TestHandleRegister_ApprovalModeCreatesPendingUserNoEmail(t *testing.T) {
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "pending administrator approval")
+	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusApprovalRequired)
 	c.Assert(userReg.users, qt.HasLen, 1)
 	for _, u := range userReg.users {
 		c.Assert(u.IsActive, qt.IsFalse,
@@ -316,6 +335,7 @@ func TestHandleVerifyEmail_AlreadyVerifiedTokenReturns200(t *testing.T) {
 	r.ServeHTTP(w, newVerifyRequest(ev.Token))
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "already verified")
+	c.Assert(verifyStatus(c, w), qt.Equals, apiserver.EmailVerificationStatusAlreadyVerified)
 }
 
 func TestHandleVerifyEmail_ExpiredTokenReturns400(t *testing.T) {
@@ -391,6 +411,7 @@ func TestHandleVerifyEmail_HappyPathActivatesUserAndSendsWelcome(t *testing.T) {
 	r.ServeHTTP(w, newVerifyRequest(ev.Token))
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "Email verified")
+	c.Assert(verifyStatus(c, w), qt.Equals, apiserver.EmailVerificationStatusVerified)
 
 	got, err := userReg.Get(context.Background(), user.ID)
 	c.Assert(err, qt.IsNil)
@@ -513,6 +534,7 @@ func TestHandleVerifyEmail_ConcurrentLoserIsIdempotentAndSkipsWelcome(t *testing
 	r.ServeHTTP(w, newVerifyRequest(ev.Token))
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "already verified")
+	c.Assert(verifyStatus(c, w), qt.Equals, apiserver.EmailVerificationStatusAlreadyVerified)
 
 	select {
 	case <-emailSvc.welcome:
@@ -561,6 +583,7 @@ func TestHandleVerifyEmail_SecondVerifyIsIdempotent(t *testing.T) {
 	r.ServeHTTP(w1, newVerifyRequest(ev.Token))
 	c.Assert(w1.Code, qt.Equals, http.StatusOK)
 	c.Assert(w1.Body.String(), qt.Contains, "Email verified")
+	c.Assert(verifyStatus(c, w1), qt.Equals, apiserver.EmailVerificationStatusVerified)
 	select {
 	case <-emailSvc.welcome:
 	case <-time.After(500 * time.Millisecond):
@@ -572,6 +595,7 @@ func TestHandleVerifyEmail_SecondVerifyIsIdempotent(t *testing.T) {
 	r.ServeHTTP(w2, newVerifyRequest(ev.Token))
 	c.Assert(w2.Code, qt.Equals, http.StatusOK)
 	c.Assert(w2.Body.String(), qt.Contains, "already verified")
+	c.Assert(verifyStatus(c, w2), qt.Equals, apiserver.EmailVerificationStatusAlreadyVerified)
 	select {
 	case <-emailSvc.welcome:
 		t.Fatal("a repeat verification must not dispatch a second welcome email")

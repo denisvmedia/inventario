@@ -17,6 +17,20 @@ The app includes a short product tour of the sidebar: **Add item**, Reports & An
 To see the tour again, open the user menu (click your name at the bottom of the sidebar) and choose **Restart product tour**, or open **Preferences → Help & support** and choose **Restart product tour**. The tour points at the sidebar, so it is not offered in a window too narrow to show the sidebar.
 :::
 
+## Create your account
+
+On the sign-in page, choose **Create one**. Enter your name, email and a
+password, accept the terms and click **Create account**. The next screen
+says what your account is waiting for, in the language you signed up in:
+
+- **Check your email**: open the link in the verification email. The
+  page confirms your address, and **Sign in** opens the sign-in form.
+- **Waiting for approval**: this server approves new accounts by hand.
+  You can sign in once an administrator activates your account.
+
+If you signed up from an invitation, there is no email step. Inventario
+signs you in and adds you to the group.
+
 ## Set up your first group
 
 If you signed up directly, click **Create group** on the welcome page.

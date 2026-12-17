@@ -1003,6 +1003,17 @@ definitions:
       password:
         type: string
     type: object
+  apiserver.RegisterResponse:
+    properties:
+      message:
+        type: string
+      status:
+        enum:
+        - verification_required
+        - approval_required
+        - active
+        type: string
+    type: object
   apiserver.ResendVerificationRequest:
     properties:
       email:
@@ -1114,6 +1125,16 @@ definitions:
         type: string
       version:
         description: Version information
+        type: string
+    type: object
+  apiserver.VerifyEmailResponse:
+    properties:
+      message:
+        type: string
+      status:
+        enum:
+        - verified
+        - already_verified
         type: string
     type: object
   apiserver.WorkerControlEnvelope:
@@ -18175,11 +18196,10 @@ paths:
       - application/json
       responses:
         "200":
-          description: OK - registration accepted
+          description: OK - registration accepted; status names what the account waits
+            for
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/apiserver.RegisterResponse'
         "400":
           description: Bad Request - invalid body, expired/used invite, invalid password,
             or registration email (trim + case-insensitive) does not match invitee
@@ -18604,11 +18624,10 @@ paths:
       - application/json
       responses:
         "200":
-          description: OK
+          description: OK - status says whether this request or an earlier one verified
+            the email
           schema:
-            additionalProperties:
-              type: string
-            type: object
+            $ref: '#/definitions/apiserver.VerifyEmailResponse'
         "400":
           description: Bad Request - missing, invalid, or expired token
           schema:

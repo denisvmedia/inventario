@@ -15781,15 +15781,13 @@ export type paths = {
                 };
             };
             responses: {
-                /** @description OK - registration accepted */
+                /** @description OK - registration accepted; status names what the account waits for */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            [key: string]: string;
-                        };
+                        "application/json": components["schemas"]["apiserver.RegisterResponse"];
                     };
                 };
                 /** @description Bad Request - invalid body, expired/used invite, invalid password, or registration email (trim + case-insensitive) does not match invitee email */
@@ -16650,15 +16648,13 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
+                /** @description OK - status says whether this request or an earlier one verified the email */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            [key: string]: string;
-                        };
+                        "application/json": components["schemas"]["apiserver.VerifyEmailResponse"];
                     };
                 };
                 /** @description Bad Request - missing, invalid, or expired token */
@@ -17343,6 +17339,11 @@ export type components = {
             name?: string;
             password?: string;
         };
+        "apiserver.RegisterResponse": {
+            message?: string;
+            /** @enum {string} */
+            status?: "verification_required" | "approval_required" | "active";
+        };
         "apiserver.ResendVerificationRequest": {
             email?: string;
         };
@@ -17410,6 +17411,11 @@ export type components = {
             uptime?: string;
             /** @description Version information */
             version?: string;
+        };
+        "apiserver.VerifyEmailResponse": {
+            message?: string;
+            /** @enum {string} */
+            status?: "verified" | "already_verified";
         };
         "apiserver.WorkerControlEnvelope": {
             data?: components["schemas"]["apiserver.WorkerControlResource"];

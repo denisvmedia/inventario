@@ -34,7 +34,9 @@ import {
   type MFASetupBody,
   type MFAStatus,
   type RegisterRequest,
+  type RegisterResponse,
   type UpdateProfileRequest,
+  type VerifyEmailResponse,
 } from "./api"
 import { authKeys } from "./keys"
 
@@ -137,7 +139,7 @@ export function useCompleteLoginMFA() {
 }
 
 export function useRegister() {
-  return useMutation<string, Error, RegisterRequest>({
+  return useMutation<RegisterResponse, Error, RegisterRequest>({
     mutationFn: (req) => register(req),
   })
 }
@@ -174,7 +176,7 @@ export function useMagicLinkVerify() {
 }
 
 export function useVerifyEmail() {
-  return useMutation<string, Error, string>({
+  return useMutation<VerifyEmailResponse, Error, string>({
     mutationFn: (token) => verifyEmail(token),
   })
 }

@@ -1186,6 +1186,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Auth & Profile
 
+#### 2026-12-17 — Sign-up form on phones and localized sign-up outcomes
+
+- **Issue/PR**: #3290, #3291
+- **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) puts the consent text in the shadcn `Label`, a flex row, and keeps **Create account** on one line. Its success screen after sign-up always reads "Check your email", and the verified screen's **Continue to app** opens the sign-in form.
+- **Reality**: The consent label is a block of prose, so the sentence and both links wrap and stay separate focus stops. The form column can shrink to the screen, and **Create account** wraps at large text sizes. The sign-up success screen takes its copy from the server's `status`: **Check your email** with the verification step, **Waiting for approval** for a server that approves accounts, or **Account created** after an invitation. An unknown status keeps the server's message. The verified screen has a separate title for an address confirmed earlier, and its button reads **Sign in**.
+- **Why**: In Russian the consent row outgrew a 360 px screen. The server's English message reached Czech and Russian screens. The button label has to name where it leads.
+- **Approved by**: user (explicit) for the P2 issues within their acceptance criteria.
+- **Reversion plan**: Reconcile when the mock covers phone widths and the other sign-up outcomes.
+
 #### 2026-11-26 — Profile plan badge, Upgrade link and `/plans` page hidden when plans are off
 
 - **Issue/PR**: #1389 / #2923

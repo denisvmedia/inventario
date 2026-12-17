@@ -13705,12 +13705,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK - registration accepted",
+                        "description": "OK - registration accepted; status names what the account waits for",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/apiserver.RegisterResponse"
                         }
                     },
                     "400": {
@@ -14298,12 +14295,9 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "OK - status says whether this request or an earlier one verified the email",
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/apiserver.VerifyEmailResponse"
                         }
                     },
                     "400": {
@@ -15667,6 +15661,22 @@ const docTemplate = `{
                 }
             }
         },
+        "apiserver.RegisterResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "verification_required",
+                        "approval_required",
+                        "active"
+                    ]
+                }
+            }
+        },
         "apiserver.ResendVerificationRequest": {
             "type": "object",
             "properties": {
@@ -15822,6 +15832,21 @@ const docTemplate = `{
                 "version": {
                     "description": "Version information",
                     "type": "string"
+                }
+            }
+        },
+        "apiserver.VerifyEmailResponse": {
+            "type": "object",
+            "properties": {
+                "message": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "verified",
+                        "already_verified"
+                    ]
                 }
             }
         },
