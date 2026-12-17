@@ -9,7 +9,10 @@ package gatecheck
 // scripts/generate-migration.sh writes both directives into every migration
 // except one that runs outside a transaction (`-- +ptah no_transaction`).
 // Such a file holds a concurrent index build, which the 30s statement timeout
-// would cancel on a large table, and it needs an entry here.
+// would cancel on a large table, and it needs an entry here. So does any
+// statement expected to run longer than 30s, such as a plain index build on a
+// large table: the timeout fails it with SQLSTATE 57014, which the migrator
+// does not retry.
 //
 // The gate checks only the migrations a pull request adds, so the migrations
 // already merged without the directives need no entry.

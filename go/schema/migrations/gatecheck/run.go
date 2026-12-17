@@ -14,7 +14,7 @@ import (
 //
 //	gatecheck [--dir DIR] [--format text|github-actions] [UP_FILE...]
 //
-// It runs [NoLintComments] and [ExcludeEntries] over the whole migration
+// It runs [NoLintComments] and [PolicyEntries] over the whole migration
 // directory, [AllowedEntries] over [AllowedWithoutTimeouts], and
 // [TimeoutDirectives] over the files named on the command line: the
 // migrations the pull request adds, as paths or as names in DIR. It writes one
@@ -62,7 +62,7 @@ func check(dir fs.FS, files []string) ([]Finding, error) {
 	var findings []Finding
 	for _, run := range []func() ([]Finding, error){
 		func() ([]Finding, error) { return NoLintComments(dir) },
-		func() ([]Finding, error) { return ExcludeEntries(dir) },
+		func() ([]Finding, error) { return PolicyEntries(dir) },
 		func() ([]Finding, error) { return AllowedEntries(dir, allowed) },
 		func() ([]Finding, error) { return TimeoutDirectives(dir, names, allowed) },
 	} {

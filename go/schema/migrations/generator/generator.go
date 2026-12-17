@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"os"
-	"path/filepath"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	"ptah.run/config"
@@ -96,13 +95,8 @@ func (m *Generator) GenerateMigrationFiles(ctx context.Context, migrationName, m
 		return nil, nil
 	}
 
-	dir, err := os.OpenRoot(migrationsDir)
-	if err != nil {
-		return nil, errxtrace.Wrap("failed to open the output directory", err)
-	}
-	defer dir.Close()
 	for _, pair := range files.Files {
-		if err := m.ensureTimeoutDirectives(ctx, dir, pair); err != nil {
+		if err := m.ensureTimeoutDirectives(ctx, migrationsDir, pair); err != nil {
 			return nil, err
 		}
 		m.logger.InfoContext(ctx, "Migration files generated", "up_file", pair.UpFile, "down_file", pair.DownFile, "version", pair.Version)
@@ -115,18 +109,13 @@ func (m *Generator) GenerateMigrationFiles(ctx context.Context, migrationName, m
 // statement timeouts; see [EnsureTimeoutDirectives]. It runs before
 // scripts/generate-migration.sh rehashes ptah.sum, so the sum covers the
 // files as they end up.
-//
-// Ptah writes each file into the output directory itself, so a file is named
-// by its base name in dir.
-func (m *Generator) ensureTimeoutDirectives(ctx context.Context, dir *os.Root, pair generator.MigrationFilePair) error {
-	for _, path := range []string{pair.UpFile, pair.DownFile} {
-		changed, err := ensureTimeoutDirectivesInFile(dir, filepath.Base(path))
-		if err != nil {
-			return err
-		}
-		if changed {
-			m.logger.InfoContext(ctx, "Added the lock and statement timeout directives", "file", path)
-		}
+func (m *Generator) ensureTimeoutDirectives(ctx context.Context, migrationsDir string, pair generator.MigrationFilePair) error {
+	changed, err := AddTimeoutDirectives(migrationsDir, pair.UpFile, pair.DownFile)
+	if err != nil {
+		return err
+	}
+	for _, name := range changed {
+		m.logger.InfoContext(ctx, "Added the lock and statement timeout directives", "file", name)
 	}
 	if pair.NoTransaction {
 		m.logger.WarnContext(ctx,

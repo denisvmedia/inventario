@@ -11,6 +11,9 @@
 # - a migration file in this directory carries a `ptah:nolint` (or
 #   `atlas:nolint`) comment. Generated migrations never carry one; an accepted
 #   finding is an `exclude` entry below instead, where review reads it.
+# - this file has a `disabled-rules` entry, which turns a rule or a whole
+#   category off for every migration. A rule that should report without
+#   failing the gate gets a severity below error under `rules:` instead.
 # - an `exclude` entry below is anything but the name of one file in this
 #   directory. A pattern such as `179*.up.sql` would turn the rule off for
 #   every migration it matches, later ones included. The one pattern accepted
@@ -41,7 +44,9 @@ rules:
 
   # destructive/drop-column reports DROP COLUMN. It stays an error, so every
   # drop needs an entry here, and the entry is the record that the drop was
-  # read and accepted. One migration per entry, with the reason:
+  # read and accepted. The workflow's fixture step (../testdata/drop_column)
+  # fails when the policy stops refusing a drop. One migration per entry,
+  # with the reason:
   #
   # - 1795911908 drops files.linked_entity_type, linked_entity_id and
   #   linked_entity_meta (#2898). v0.3.0 moves every value into file_links and
@@ -93,8 +98,9 @@ rules:
   # backfill, move the reads, and drop the old one in a later release.
   #
   # The rule reads up files only. The workflow's fixture step
-  # (../testdata/rename) lints a column and a table rename and fails when the
-  # policy stops refusing either.
+  # (../testdata/rename) lints a table rename and a column rename written
+  # with and without the COLUMN keyword, and fails when the policy stops
+  # refusing any of them.
   #
   # A migration that has to rename in place needs an entry under `exclude`
   # naming its up file, one migration per entry, with the reason, as for

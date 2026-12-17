@@ -2,6 +2,7 @@ package generator_test
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -115,4 +116,46 @@ func TestEnsureTimeoutDirectives_CoversMigrationsPtahLeftBare(t *testing.T) {
 			c.Assert(after.StatementTimeout.String(), qt.Equals, "30s")
 		})
 	}
+}
+
+func TestAddTimeoutDirectives_RewritesTheFilesThatNeedIt(t *testing.T) {
+	c := qt.New(t)
+
+	dir := t.TempDir()
+	up := filepath.Join(dir, "1700000000_add_index.up.sql")
+	down := filepath.Join(dir, "1700000000_add_index.down.sql")
+	concurrent := filepath.Join(dir, "1700000001_add_index_concurrently.up.sql")
+	stated := generatedHeader + "-- +ptah lock_timeout=3s\n-- +ptah statement_timeout=30s\n\nDROP INDEX \"widgets_name_idx\";\n"
+	outside := generatedHeader + "-- +ptah no_transaction\n\nCREATE INDEX CONCURRENTLY \"widgets_note_idx\" ON \"widgets\" (\"note\");\n"
+	c.Assert(os.WriteFile(up, []byte(generatedHeader+"\nCREATE INDEX \"widgets_name_idx\" ON \"widgets\" (\"name\");\n"), 0o600), qt.IsNil)
+	c.Assert(os.WriteFile(down, []byte(stated), 0o600), qt.IsNil)
+	c.Assert(os.WriteFile(concurrent, []byte(outside), 0o600), qt.IsNil)
+
+	changed, err := generator.AddTimeoutDirectives(dir, up, down, concurrent)
+	c.Assert(err, qt.IsNil)
+	c.Assert(changed, qt.DeepEquals, []string{"1700000000_add_index.up.sql"})
+
+	content, err := os.ReadFile(up)
+	c.Assert(err, qt.IsNil)
+	c.Assert(string(content), qt.Equals, generatedHeader+
+		"-- +ptah lock_timeout=3s\n"+
+		"-- +ptah statement_timeout=30s\n"+
+		"\nCREATE INDEX \"widgets_name_idx\" ON \"widgets\" (\"name\");\n")
+	info, err := os.Stat(up)
+	c.Assert(err, qt.IsNil)
+	c.Assert(info.Mode().Perm(), qt.Equals, os.FileMode(0o600))
+
+	content, err = os.ReadFile(down)
+	c.Assert(err, qt.IsNil)
+	c.Assert(string(content), qt.Equals, stated)
+	content, err = os.ReadFile(concurrent)
+	c.Assert(err, qt.IsNil)
+	c.Assert(string(content), qt.Equals, outside)
+}
+
+func TestAddTimeoutDirectives_MissingFile(t *testing.T) {
+	c := qt.New(t)
+
+	_, err := generator.AddTimeoutDirectives(t.TempDir(), "1700000000_gone.up.sql")
+	c.Assert(err, qt.ErrorMatches, `failed to stat the generated migration.*`)
 }

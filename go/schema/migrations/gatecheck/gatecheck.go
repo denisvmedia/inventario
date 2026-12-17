@@ -6,8 +6,8 @@
 //     timeout ([TimeoutDirectives]);
 //   - no migration turns a lint rule off with a `ptah:nolint` comment
 //     ([NoLintComments]);
-//   - every `exclude` entry of the lint policy names one migration file
-//     ([ExcludeEntries]).
+//   - the lint policy turns no rule off with `disabled-rules`, and every
+//     `exclude` entry of it names one migration file ([PolicyEntries]).
 //
 // Each check reads files the same way Ptah does: the timeouts through
 // Ptah's own directive parser, the policy through the YAML library Ptah
@@ -168,16 +168,22 @@ func NoLintComments(dir fs.FS) ([]Finding, error) {
 // lintPolicy is the part of the lint policy this package reads. The decoder
 // is not strict: Ptah refuses an unknown key itself when it loads the file.
 type lintPolicy struct {
-	Rules map[string]struct {
+	DisabledRules []string `yaml:"disabled-rules"`
+	Rules         map[string]struct {
 		Exclude []string `yaml:"exclude"`
 	} `yaml:"rules"`
 }
 
-// ExcludeEntries reports every `exclude` entry of the lint policy in dir that
-// is not the name of a file in dir. A pattern such as `179*.up.sql` would turn
-// the rule off for every migration it matches, present and future; the one
-// pattern accepted is [DownFilesPattern]. A missing policy is an error.
-func ExcludeEntries(dir fs.FS) ([]Finding, error) {
+// PolicyEntries reports each `disabled-rules` entry of the lint policy in dir,
+// and every `exclude` entry that is not the name of a file in dir.
+//
+// A disabled rule, or a category such as `destructive`, is off for every
+// migration. A pattern such as `179*.up.sql` turns its rule off for every
+// migration it matches, present and future; the one pattern accepted is
+// [DownFilesPattern]. A rule that should report without failing the gate gets
+// a severity below error under `rules:` instead. A missing policy is an
+// error.
+func PolicyEntries(dir fs.FS) ([]Finding, error) {
 	raw, err := fs.ReadFile(dir, PolicyFile)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to read the lint policy", err)
@@ -187,6 +193,13 @@ func ExcludeEntries(dir fs.FS) ([]Finding, error) {
 		return nil, errxtrace.Wrap("failed to parse the lint policy", err)
 	}
 	var findings []Finding
+	for _, rule := range policy.DisabledRules {
+		findings = append(findings, Finding{
+			File: PolicyFile,
+			Message: fmt.Sprintf("disabled-rules entry %q turns the rule off for every migration; "+
+				"an exception names one migration file under the rule's exclude", rule),
+		})
+	}
 	for _, rule := range slices.Sorted(maps.Keys(policy.Rules)) {
 		for _, entry := range policy.Rules[rule].Exclude {
 			message, err := excludeEntryProblem(dir, entry)

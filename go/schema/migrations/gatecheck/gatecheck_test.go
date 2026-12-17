@@ -51,26 +51,26 @@ func TestNoLintComments_RefusesSuppressions(t *testing.T) {
 	c.Assert(findings[1].Message, qt.Matches, `line 7 has a ptah:nolint comment.*`)
 }
 
-func TestExcludeEntries_AcceptsFileNamesAndDownPattern(t *testing.T) {
+func TestPolicyEntries_AcceptsFileNamesAndDownPattern(t *testing.T) {
 	c := qt.New(t)
 
-	findings, err := gatecheck.ExcludeEntries(os.DirFS("testdata/clean"))
+	findings, err := gatecheck.PolicyEntries(os.DirFS("testdata/clean"))
 	c.Assert(err, qt.IsNil)
 	c.Assert(findings, qt.HasLen, 0)
 }
 
-func TestExcludeEntries_AcceptsRealPolicy(t *testing.T) {
+func TestPolicyEntries_AcceptsRealPolicy(t *testing.T) {
 	c := qt.New(t)
 
-	findings, err := gatecheck.ExcludeEntries(os.DirFS(realMigrations))
+	findings, err := gatecheck.PolicyEntries(os.DirFS(realMigrations))
 	c.Assert(err, qt.IsNil)
 	c.Assert(findings, qt.HasLen, 0)
 }
 
-func TestExcludeEntries_RefusesPatternsAndPaths(t *testing.T) {
+func TestPolicyEntries_RefusesPatternsAndPaths(t *testing.T) {
 	c := qt.New(t)
 
-	findings, err := gatecheck.ExcludeEntries(os.DirFS("testdata/exclude_pattern"))
+	findings, err := gatecheck.PolicyEntries(os.DirFS("testdata/exclude_pattern"))
 	c.Assert(err, qt.IsNil)
 	c.Assert(findings, qt.HasLen, 2)
 	c.Assert(findings[0].File, qt.Equals, gatecheck.PolicyFile)
@@ -78,20 +78,30 @@ func TestExcludeEntries_RefusesPatternsAndPaths(t *testing.T) {
 	c.Assert(findings[1].Message, qt.Matches, `rules\.rollout/rename\.exclude entry "legacy/1700000001_drop_note\.up\.sql" is a path.*`)
 }
 
-func TestExcludeEntries_RefusesUnknownFile(t *testing.T) {
+func TestPolicyEntries_RefusesUnknownFile(t *testing.T) {
 	c := qt.New(t)
 
-	findings, err := gatecheck.ExcludeEntries(os.DirFS("testdata/exclude_unknown"))
+	findings, err := gatecheck.PolicyEntries(os.DirFS("testdata/exclude_unknown"))
 	c.Assert(err, qt.IsNil)
 	c.Assert(findings, qt.HasLen, 1)
 	c.Assert(findings[0].Message, qt.Equals,
 		`rules.destructive/drop-column.exclude entry "1700000009_drop_gone.up.sql" names no file in the migration directory`)
 }
 
-func TestExcludeEntries_MissingPolicy(t *testing.T) {
+func TestPolicyEntries_RefusesDisabledRules(t *testing.T) {
 	c := qt.New(t)
 
-	_, err := gatecheck.ExcludeEntries(fstest.MapFS{})
+	findings, err := gatecheck.PolicyEntries(os.DirFS("testdata/disabled_rules"))
+	c.Assert(err, qt.IsNil)
+	c.Assert(findings, qt.HasLen, 2)
+	c.Assert(findings[0].Message, qt.Matches, `disabled-rules entry "destructive/drop-column" turns the rule off for every migration;.*`)
+	c.Assert(findings[1].Message, qt.Matches, `disabled-rules entry "locking" turns the rule off for every migration;.*`)
+}
+
+func TestPolicyEntries_MissingPolicy(t *testing.T) {
+	c := qt.New(t)
+
+	_, err := gatecheck.PolicyEntries(fstest.MapFS{})
 	c.Assert(err, qt.ErrorMatches, `failed to read the lint policy.*`)
 }
 
@@ -210,7 +220,12 @@ func TestRun_ReportsFindingsForGitHubActions(t *testing.T) {
 }
 
 func TestRun_RefusesEachBypass(t *testing.T) {
-	for _, dir := range []string{"testdata/nolint", "testdata/exclude_pattern", "testdata/exclude_unknown"} {
+	for _, dir := range []string{
+		"testdata/nolint",
+		"testdata/disabled_rules",
+		"testdata/exclude_pattern",
+		"testdata/exclude_unknown",
+	} {
 		t.Run(dir, func(t *testing.T) {
 			c := qt.New(t)
 

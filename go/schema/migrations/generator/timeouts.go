@@ -2,6 +2,7 @@ package generator
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/go-extras/errx"
@@ -93,14 +94,37 @@ func hasStatement(sql string) bool {
 	return false
 }
 
-// ensureTimeoutDirectivesInFile applies [EnsureTimeoutDirectives] to the file
-// name in dir and reports whether it changed the file.
-func ensureTimeoutDirectivesInFile(dir *os.Root, name string) (bool, error) {
-	info, err := dir.Stat(name)
+// AddTimeoutDirectives applies [EnsureTimeoutDirectives] to each of files and
+// returns the base names of the files it changed. Ptah writes every file of a
+// migration into the output directory itself, so each file is opened by its
+// base name in dir, and nothing outside dir is written.
+func AddTimeoutDirectives(dir string, files ...string) ([]string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to open the migration directory", err)
+	}
+	defer root.Close()
+
+	var changed []string
+	for _, file := range files {
+		name := filepath.Base(file)
+		added, err := addTimeoutDirectivesToFile(root, name)
+		if err != nil {
+			return nil, err
+		}
+		if added {
+			changed = append(changed, name)
+		}
+	}
+	return changed, nil
+}
+
+func addTimeoutDirectivesToFile(root *os.Root, name string) (bool, error) {
+	info, err := root.Stat(name)
 	if err != nil {
 		return false, errxtrace.Wrap("failed to stat the generated migration", err)
 	}
-	content, err := dir.ReadFile(name)
+	content, err := root.ReadFile(name)
 	if err != nil {
 		return false, errxtrace.Wrap("failed to read the generated migration", err)
 	}
@@ -111,7 +135,7 @@ func ensureTimeoutDirectivesInFile(dir *os.Root, name string) (bool, error) {
 	if !changed {
 		return false, nil
 	}
-	if err := dir.WriteFile(name, []byte(updated), info.Mode().Perm()); err != nil {
+	if err := root.WriteFile(name, []byte(updated), info.Mode().Perm()); err != nil {
 		return false, errxtrace.Wrap("failed to write the generated migration", err)
 	}
 	return true, nil

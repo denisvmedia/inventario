@@ -141,8 +141,8 @@ Lint` check refuses a dropped column, a table or column rename, and an
 in-place column type change (`ALTER COLUMN ... TYPE`), including a longer
 `VARCHAR(n)`, a new `DECIMAL(p,s)` precision and a new collation. An
 exception is an entry in `go/schema/migrations/_sqldata/.ptah-lint.yaml`
-naming the up file and the reason; a pattern or a path is refused, and so is
-a `ptah:nolint` comment in a migration. A dropped column also needs the
+naming the up file and the reason; a pattern, a path, a `disabled-rules`
+entry and a `ptah:nolint` comment in a migration are refused. A dropped column also needs the
 `allow-destructive` label. A rename or a type change also needs the
 `breaks-previous-release` label and an `### Operators` entry that says what
 the previous release's pods do during the upgrade and whether going back
@@ -153,7 +153,8 @@ Every up migration a pull request adds must also state
 `-- +ptah lock_timeout=` and `-- +ptah statement_timeout=`, so a wait for a
 busy table ends instead of holding every query on it. The generator writes
 both, except into a file that runs outside a transaction (a concurrent index
-build); such a file needs an entry with the reason in
+build); such a file, or one whose statements need longer than the 30 s
+statement timeout, needs an entry with the reason in
 `go/schema/migrations/gatecheck/allowed.go`.
 
 **Exception:** some changes (data backfills, multi-step `ALTER`s, custom DDL)
