@@ -2166,7 +2166,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Why**: The BE has shipped `include_file_data` on `RestoreOptions` for some time, and the existing standalone page already exposed it as a checkbox. Dropping it from the dialog-only flow would silently change behaviour (attachments would always be restored), so the option is surfaced as a Switch instead.
 - **Approved by**: user (explicit) — confirmed the standalone page and dialog should stay visually aligned via the shared form, which keeps the existing option in place.
 - **Reversion plan**: Remove the switch (and pass `include_file_data: true` unconditionally) if the upstream mock adds a different mechanism or the BE field is deprecated.
-- **Resolved**: 2026-12-17, #3325 — back to 1:1. The restore never read the option and always restored the archive's files, so the switch, the `include_file_data` restore option and its catalog keys are gone; the backend ignores the attribute when an older client sends it.
+- **Resolved**: 2026-12-17, PR #3339 — back to 1:1. The restore never read the option and always restored the archive's files, so the switch, the `include_file_data` restore option and its catalog keys are gone; the backend ignores the attribute when an older client sends it.
 
 #### 2026-05-12 — Destructive warning only renders when `full_replace` is paired with a non-dry-run
 
