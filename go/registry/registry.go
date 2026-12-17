@@ -254,7 +254,8 @@ type CommodityListOptions struct {
 	// WarrantyNow is the server clock used by warranty filters. Pass
 	// time.Time{} to mean "use real now"; tests pass a frozen value so
 	// status computations are deterministic. Implementations only
-	// consult it when WarrantyStatuses is non-empty.
+	// consult it when WarrantyStatuses is non-empty, and in
+	// CommodityRegistry.CountWarrantyStatuses.
 	WarrantyNow time.Time
 	// LentOut, when non-nil, restricts results by whether the commodity
 	// has any open loan (commodity_loans row with `returned_at IS NULL`).
@@ -596,6 +597,20 @@ type CommodityRegistry interface {
 	// carry each tag and the items without tags. Sorting and pagination do
 	// not apply.
 	CountTags(ctx context.Context, opts CommodityListOptions) (CommodityTagCounts, error)
+
+	// CountTypes counts, among the commodities opts selects, the items of
+	// each type; a type no selected item has is absent. Every item has one
+	// type, so the counts add up to the total ListPaginated reports for
+	// opts. Sorting and pagination do not apply.
+	CountTypes(ctx context.Context, opts CommodityListOptions) (map[models.CommodityType]int, error)
+
+	// CountWarrantyStatuses counts, among the commodities opts selects, the
+	// items in each warranty status at opts.WarrantyNow (the current time
+	// when zero). A commodity counts in the one status the list's
+	// WarrantyStatuses filter selects it by, so for options without a
+	// warranty filter each count is the total ListPaginated reports with
+	// that status as the filter. Sorting and pagination do not apply.
+	CountWarrantyStatuses(ctx context.Context, opts CommodityListOptions) (CommodityWarrantyCounts, error)
 
 	// CountEach counts, for each entry of opts, the commodities it selects,
 	// as ListPaginated would report in its total, without reading the rows.

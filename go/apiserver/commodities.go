@@ -211,6 +211,43 @@ func (*commoditiesAPI) countCommodityTags(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// countCommodities counts the group's items per type and per warranty
+// status, the figures of the Reports overview and the profile. Each count is
+// one aggregate query, so it is complete in a group of any size.
+// @Summary Count commodities by type and warranty status
+// @Description types: per item type slug, the number of items outside Trash, drafts and inactive items included. Every item has one type, so the counts add up to the group's items.
+// @Description warranty_statuses: per warranty status, the number of items GET /commodities lists with include_inactive=false (not drafts, in use),
+// @Description as its warranty_status filter selects them at the time of the request: the status is computed on the server's current UTC day,
+// @Description and expiring means the warranty ends today or within the next 60 days.
+// @Tags commodities
+// @Accept json-api
+// @Produce json-api
+// @Param groupSlug path string true "Group slug"
+// @Success 200 {object} jsonapi.CommodityCountsResponse "OK"
+// @Router /g/{groupSlug}/commodities/counts [get].
+func (*commoditiesAPI) countCommodities(w http.ResponseWriter, r *http.Request) {
+	regSet := RegistrySetFromContext(r.Context())
+	if regSet == nil {
+		http.Error(w, "Registry set not found in context", http.StatusInternalServerError)
+		return
+	}
+
+	types, err := regSet.CommodityRegistry.CountTypes(r.Context(), registry.CommodityListOptions{IncludeInactive: true})
+	if err != nil {
+		renderEntityError(w, r, err)
+		return
+	}
+	// The zero options are the list's include_inactive=false view.
+	warranties, err := regSet.CommodityRegistry.CountWarrantyStatuses(r.Context(), registry.CommodityListOptions{})
+	if err != nil {
+		renderEntityError(w, r, err)
+		return
+	}
+	if err := render.Render(w, r, jsonapi.NewCommodityCountsResponse(types, warranties)); err != nil {
+		internalServerError(w, r, err)
+	}
+}
+
 // Brand suggestions: the default and the most a request may ask for.
 const (
 	defaultCommodityBrandsLimit = 20
@@ -889,6 +926,7 @@ func Commodities(params Params) func(r chi.Router) {
 		r.Post("/bulk-update", api.bulkUpdateCommodities)             // POST /commodities/bulk-update
 		r.Post("/bulk-move-to-group", api.bulkMoveCommoditiesToGroup) // POST /commodities/bulk-move-to-group
 		r.Get("/tag-counts", api.countCommodityTags)                  // GET /commodities/tag-counts
+		r.Get("/counts", api.countCommodities)                        // GET /commodities/counts
 		r.Get("/brands", api.listCommodityBrands)                     // GET /commodities/brands
 		r.Route("/{commodityID}", func(r chi.Router) {
 			r.Use(commodityCtx())

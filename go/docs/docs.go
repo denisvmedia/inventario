@@ -4530,6 +4530,38 @@ const docTemplate = `{
                 }
             }
         },
+        "/g/{groupSlug}/commodities/counts": {
+            "get": {
+                "description": "types: per item type slug, the number of items outside Trash, drafts and inactive items included. Every item has one type, so the counts add up to the group's items.\nwarranty_statuses: per warranty status, the number of items GET /commodities lists with include_inactive=false (not drafts, in use),\nas its warranty_status filter selects them at the time of the request: the status is computed on the server's current UTC day,\nand expiring means the warranty ends today or within the next 60 days.",
+                "consumes": [
+                    "application/vnd.api+json"
+                ],
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "commodities"
+                ],
+                "summary": "Count commodities by type and warranty status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.CommodityCountsResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/g/{groupSlug}/commodities/scan": {
             "post": {
                 "description": "Extract structured commodity field guesses from 1..N product photos or PDF documents. The handler does not persist any commodity — it only returns structured suggestions for the Add Item dialog to pre-fill.",
@@ -17012,6 +17044,34 @@ const docTemplate = `{
                 }
             }
         },
+        "jsonapi.CommodityCounts": {
+            "type": "object",
+            "properties": {
+                "types": {
+                    "description": "Types maps an item type slug to the number of items outside Trash of\nthat type, drafts and inactive items included. Every item has one\ntype, so the counts add up to the group's items.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "warranty_statuses": {
+                    "description": "WarrantyStatuses counts, per warranty status, the items GET\n/commodities lists with include_inactive=false (not drafts, in use),\nas its warranty_status filter selects them at the time of the request.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/registry.CommodityWarrantyCounts"
+                        }
+                    ]
+                }
+            }
+        },
+        "jsonapi.CommodityCountsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.CommodityCounts"
+                }
+            }
+        },
         "jsonapi.CommodityCover": {
             "type": "object",
             "properties": {
@@ -25129,6 +25189,27 @@ const docTemplate = `{
                 },
                 "untagged": {
                     "description": "Untagged counts the commodities without tags (a NULL tags column\nincluded).",
+                    "type": "integer"
+                }
+            }
+        },
+        "registry.CommodityWarrantyCounts": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "description": "Active counts the warranties that end more than 60 days after today\n(models.WarrantyExpiringWindowDays).",
+                    "type": "integer"
+                },
+                "expired": {
+                    "description": "Expired counts the warranties that ended before today.",
+                    "type": "integer"
+                },
+                "expiring": {
+                    "description": "Expiring counts the warranties that end today or within the next 60\ndays.",
+                    "type": "integer"
+                },
+                "none": {
+                    "description": "None counts the commodities without a warranty end date.",
                     "type": "integer"
                 }
             }

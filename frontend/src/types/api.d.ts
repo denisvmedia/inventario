@@ -5794,6 +5794,51 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/g/{groupSlug}/commodities/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count commodities by type and warranty status
+         * @description types: per item type slug, the number of items outside Trash, drafts and inactive items included. Every item has one type, so the counts add up to the group's items.
+         *     warranty_statuses: per warranty status, the number of items GET /commodities lists with include_inactive=false (not drafts, in use),
+         *     as its warranty_status filter selects them at the time of the request: the status is computed on the server's current UTC day,
+         *     and expiring means the warranty ends today or within the next 60 days.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.CommodityCountsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/g/{groupSlug}/commodities/scan": {
         parameters: {
             query?: never;
@@ -17960,6 +18005,25 @@ export type components = {
             /** @example commodities */
             type?: string;
         };
+        "jsonapi.CommodityCounts": {
+            /**
+             * @description Types maps an item type slug to the number of items outside Trash of
+             *     that type, drafts and inactive items included. Every item has one
+             *     type, so the counts add up to the group's items.
+             */
+            types?: {
+                [key: string]: number;
+            };
+            /**
+             * @description WarrantyStatuses counts, per warranty status, the items GET
+             *     /commodities lists with include_inactive=false (not drafts, in use),
+             *     as its warranty_status filter selects them at the time of the request.
+             */
+            warranty_statuses?: components["schemas"]["registry.CommodityWarrantyCounts"];
+        };
+        "jsonapi.CommodityCountsResponse": {
+            data?: components["schemas"]["jsonapi.CommodityCounts"];
+        };
         "jsonapi.CommodityCover": {
             file_id?: string;
             /**
@@ -22316,6 +22380,22 @@ export type components = {
              *     included).
              */
             untagged?: number;
+        };
+        "registry.CommodityWarrantyCounts": {
+            /**
+             * @description Active counts the warranties that end more than 60 days after today
+             *     (models.WarrantyExpiringWindowDays).
+             */
+            active?: number;
+            /** @description Expired counts the warranties that ended before today. */
+            expired?: number;
+            /**
+             * @description Expiring counts the warranties that end today or within the next 60
+             *     days.
+             */
+            expiring?: number;
+            /** @description None counts the commodities without a warranty end date. */
+            none?: number;
         };
         "registry.StorageBreakdown": {
             documents?: number;

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useCurrentGroup, useOptionalCurrentGroup } from "@/features/group/GroupContext"
@@ -5,6 +6,7 @@ import { invalidateItemCounts } from "./invalidateItemCounts"
 import { sellerKeys } from "@/features/sellers/keys"
 import { tagKeys } from "@/features/tags/keys"
 import { useInvalidateTrash } from "@/features/trash/hooks"
+import { useUtcDay } from "@/hooks/useUtcDay"
 
 import {
   bulkDeleteCommodities,
@@ -14,6 +16,7 @@ import {
   deleteCommodity,
   getCommoditiesValue,
   getCommodity,
+  getCommodityCounts,
   getCommodityTagCounts,
   isCommodityRevisionConflict,
   listCommodities,
@@ -24,6 +27,7 @@ import {
   updateCommodity,
   type CommoditiesValue,
   type Commodity,
+  type CommodityCounts,
   type CommodityBulkPatch,
   type CommodityBulkResult,
   type CommodityCover,
@@ -199,6 +203,27 @@ export function useCommoditiesValue({ enabled = true }: QueryOptions = {}) {
   return useQuery<CommoditiesValue>({
     queryKey: commodityKeys.values(slug),
     queryFn: ({ signal }) => getCommoditiesValue(signal),
+    enabled,
+  })
+}
+
+// Fetches the active group's item counts per type and per warranty status.
+// The server buckets warranties by its UTC day, so a new UTC day reads them
+// again; the counts stay on screen while they reload.
+export function useCommodityCounts({ enabled = true }: QueryOptions = {}) {
+  const { currentGroup } = useCurrentGroup()
+  const slug = currentGroup?.slug ?? ""
+  const client = useQueryClient()
+  const day = useUtcDay()
+  const lastDay = useRef(day)
+  useEffect(() => {
+    if (day === lastDay.current) return
+    lastDay.current = day
+    if (slug) void client.invalidateQueries({ queryKey: commodityKeys.counts(slug) })
+  }, [day, client, slug])
+  return useQuery<CommodityCounts>({
+    queryKey: commodityKeys.counts(slug),
+    queryFn: ({ signal }) => getCommodityCounts(signal),
     enabled,
   })
 }

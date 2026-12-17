@@ -557,15 +557,47 @@ func (r *CommodityRegistry) ListIDs(ctx context.Context, opts registry.Commodity
 
 // CountTags counts the tags of the commodities opts selects.
 func (r *CommodityRegistry) CountTags(ctx context.Context, opts registry.CommodityListOptions) (registry.CommodityTagCounts, error) {
-	all, err := r.listCandidates(ctx, opts)
+	selected, err := r.selected(ctx, opts)
 	if err != nil {
 		return registry.CommodityTagCounts{}, err
+	}
+	return registry.CountCommodityTags(selected), nil
+}
+
+// CountTypes counts the types of the commodities opts selects.
+func (r *CommodityRegistry) CountTypes(ctx context.Context, opts registry.CommodityListOptions) (map[models.CommodityType]int, error) {
+	selected, err := r.selected(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return registry.CountCommodityTypes(selected), nil
+}
+
+// CountWarrantyStatuses counts the commodities opts selects per warranty
+// status at opts.WarrantyNow. The filter and the counts read one clock, so
+// a request that straddles midnight counts every item on the same day.
+func (r *CommodityRegistry) CountWarrantyStatuses(ctx context.Context, opts registry.CommodityListOptions) (registry.CommodityWarrantyCounts, error) {
+	if opts.WarrantyNow.IsZero() {
+		opts.WarrantyNow = time.Now()
+	}
+	selected, err := r.selected(ctx, opts)
+	if err != nil {
+		return registry.CommodityWarrantyCounts{}, err
+	}
+	return registry.CountCommodityWarrantyStatuses(selected, opts.WarrantyNow), nil
+}
+
+// selected returns the commodities opts selects, unsorted.
+func (r *CommodityRegistry) selected(ctx context.Context, opts registry.CommodityListOptions) ([]*models.Commodity, error) {
+	all, err := r.listCandidates(ctx, opts)
+	if err != nil {
+		return nil, err
 	}
 	areas, err := r.locationAreas(ctx, opts)
 	if err != nil {
-		return registry.CommodityTagCounts{}, err
+		return nil, err
 	}
-	return registry.CountCommodityTags(filterCommodities(all, opts, areas)), nil
+	return filterCommodities(all, opts, areas), nil
 }
 
 func (r *CommodityRegistry) CountEach(ctx context.Context, opts []registry.CommodityListOptions) ([]int, error) {

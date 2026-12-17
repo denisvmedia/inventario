@@ -1,24 +1,22 @@
-import { useUtcDay } from "@/hooks/useUtcDay"
 import { useMemo } from "react"
 
 import {
-  useAllCommodities,
   useCommodities,
   useCommoditiesValue,
+  useCommodityCounts,
 } from "@/features/commodities/hooks"
 import type { Commodity } from "@/features/commodities/api"
 import {
   coveredWarrantyCount,
   effectiveWarrantyExpiry,
-  isListedByDefault,
-  warrantyStatus,
   type CommodityWarrantyStatus,
 } from "@/features/commodities/constants"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 
 // The figures the overview and the profile render. Aggregates two upstream
-// queries (the whole commodities list and the values endpoint) into a
-// single shape so the page component stays dumb.
+// queries (the server's item counts and the values endpoint) into a single
+// shape so the page component stays dumb. Both count the whole group on the
+// server, so every figure is complete whatever the group's size.
 export interface DashboardData {
   // True while any upstream query is on its first fetch. `isLoading`
   // (not `isFetching`) so a stale-while-revalidate refetch doesn't
@@ -30,6 +28,8 @@ export interface DashboardData {
   // Total number of commodities in the active group. Drives the
   // "Total Items" stat card.
   totalItems: number
+  // Item type slug and its item count, most items first. Like the item
+  // count, it counts every item, drafts and inactive items included.
   types: [string, number][]
   // Sum of the known item values in the group currency, precomputed by
   // `/commodities/values`: the current value, else the purchase price.
@@ -45,9 +45,10 @@ export interface DashboardData {
   // every item, so `totalItems` minus the value's items is never a mystery.
   draftCount: number
   inactiveCount: number
-  // Warranty bucket counts (active / expiring / expired / none) over
-  // the loaded commodities slice. The buckets are disjoint, so they drive
-  // the "Warranty health" distribution without counting an item twice.
+  // Warranty bucket counts (active / expiring / expired / none) over the
+  // items All Items lists by default, as its warranty filter selects them.
+  // The buckets are disjoint, so they drive the "Warranty health"
+  // distribution without counting an item twice.
   warrantyStatusCounts: Record<CommodityWarrantyStatus, number>
   // Items whose warranty covers them today (ends today or later): the
   // active and expiring buckets together. Reports and Profile show this
@@ -58,8 +59,7 @@ export interface DashboardData {
 
 // The two lists the overview shows besides its figures. Each is the
 // server's first page in the list's order, so it is complete in a group of
-// any size, which the whole set `useDashboardData` reads cannot promise
-// past its page limit.
+// any size.
 export interface DashboardLists {
   isLoading: boolean
   isError: boolean
@@ -101,23 +101,6 @@ export function recentlyAdded(commodities: Commodity[], limit: number): Commodit
     .slice(0, limit)
 }
 
-// warrantyCounts counts the commodities into the four warranty buckets.
-export function warrantyCounts(
-  commodities: Commodity[],
-  now = new Date()
-): Record<CommodityWarrantyStatus, number> {
-  const counts: Record<CommodityWarrantyStatus, number> = {
-    active: 0,
-    expiring: 0,
-    expired: 0,
-    none: 0,
-  }
-  for (const c of commodities) {
-    counts[warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)]++
-  }
-  return counts
-}
-
 // Rows the "Expiring Warranties" and "Recently Added" panels show.
 const LIST_LIMIT = 5
 
@@ -147,44 +130,44 @@ export function expiringRows(commodities: Commodity[]): ExpiringWarrantyRow[] {
 export function useDashboardData(): DashboardData {
   const { currentGroup } = useCurrentGroup()
   const enabled = !!currentGroup
-  const today = useUtcDay()
-  // The whole set, not the first page: warranty health is a group-wide
-  // distribution shown next to a group-wide item count (#2128).
-  // useAllCommodities stops after one request when the group fits in a
-  // page, and after ALL_COMMODITIES_MAX_PAGES pages in any group.
-  const commodities = useAllCommodities({ includeInactive: true }, { enabled })
+  // Counted on the server: types over every item, warranty statuses over
+  // the items All Items lists by default (#3367).
+  const counts = useCommodityCounts({ enabled })
   const values = useCommoditiesValue({ enabled })
 
   return useMemo<DashboardData>(() => {
-    const list = commodities.data?.commodities ?? []
-    // Warranty figures count the items All Items lists by default; the
-    // item count and the types count every item.
-    const counts = warrantyCounts(list.filter(isListedByDefault), new Date(today))
-    const byType = new Map<string, number>()
-    for (const { type } of list) {
-      if (type) byType.set(type, (byType.get(type) ?? 0) + 1)
+    const byType = Object.entries(counts.data?.types ?? {})
+    const warranties = counts.data?.warrantyStatuses ?? {
+      active: 0,
+      expiring: 0,
+      expired: 0,
+      none: 0,
     }
     return {
       // Treat "waiting for group" as still-loading so the page renders
       // skeletons rather than an empty state.
-      isLoading: !enabled || commodities.isLoading || values.isLoading,
-      isError: commodities.isError || values.isError,
-      types: [...byType].sort((a, b) => b[1] - a[1]),
-      totalItems: commodities.data?.total ?? list.length,
+      isLoading: !enabled || counts.isLoading || values.isLoading,
+      isError: counts.isError || values.isError,
+      // Most items first; a tie reads in slug order, so it does not move
+      // between loads.
+      types: byType
+        .filter(([type]) => type)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+      // Every item has one type, so the type counts add up to the items.
+      totalItems: byType.reduce((sum, [, n]) => sum + n, 0),
       totalValue: values.data?.globalValue ?? 0,
       valuedCount: values.data?.valuedCount ?? 0,
       unvaluedCount: values.data?.unvaluedCount ?? 0,
       draftCount: values.data?.draftCount ?? 0,
       inactiveCount: values.data?.inactiveCount ?? 0,
-      warrantyStatusCounts: counts,
-      coveredWarranties: coveredWarrantyCount(counts),
+      warrantyStatusCounts: warranties,
+      coveredWarranties: coveredWarrantyCount(warranties),
     }
   }, [
     enabled,
-    today,
-    commodities.data,
-    commodities.isLoading,
-    commodities.isError,
+    counts.data,
+    counts.isLoading,
+    counts.isError,
     values.data,
     values.isLoading,
     values.isError,

@@ -128,7 +128,7 @@ export function WarrantiesListPage() {
     }
     for (const c of list.data?.commodities ?? []) {
       // Only the items All Items lists by default, as everywhere a
-      // warranty is counted; the query stays shared with Reports.
+      // warranty is counted.
       if (!isListedByDefault(c)) continue
       const expiresAt = effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at })
       const status = warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)
