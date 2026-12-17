@@ -57,6 +57,7 @@ import {
   type AdminTenantUsersResult,
   type AdminUnblockRequest,
   type AdminUserDetail,
+  type AdminUserView,
   type EndImpersonationResult,
   type GroupRole,
   type LoginResponse,
@@ -341,20 +342,27 @@ export function useAdminUser(userId: string, { enabled = true }: QueryOptions = 
   })
 }
 
-// Patches the cached user-detail entry with the authoritative `is_active`
-// returned by a block / unblock mutation. Writing the fresh value into
+// Patches the cached user-detail entry with the authoritative account
+// state returned by a block / unblock mutation. Writing the fresh value into
 // the cache *before* invalidating closes the window where the detail page
 // would otherwise read the stale pre-mutation value between dropping its
 // optimistic flag and the refetch settling (no Blocked→Active→Blocked
 // badge flash). The block/unblock endpoints return an `AdminUserView`
-// (a narrower identity view) — only `is_active` is merged.
+// (a narrower identity view) — only `is_active` and
+// `awaits_email_confirmation` are merged.
 function patchUserDetailActive(
   qc: ReturnType<typeof useQueryClient>,
   userId: string,
-  isActive: boolean | undefined
+  view: AdminUserView
 ) {
   qc.setQueryData<AdminUserDetail>(adminKeys.userDetail(userId), (prev) =>
-    prev ? { ...prev, is_active: isActive } : prev
+    prev
+      ? {
+          ...prev,
+          is_active: view.is_active,
+          awaits_email_confirmation: view.awaits_email_confirmation,
+        }
+      : prev
   )
 }
 
@@ -370,7 +378,7 @@ export function useBlockAdminUser(userId: string) {
   return useMutation({
     mutationFn: (payload: AdminBlockRequest) => blockAdminUser(userId, payload),
     onSuccess: (view) => {
-      patchUserDetailActive(qc, userId, view.is_active)
+      patchUserDetailActive(qc, userId, view)
       qc.invalidateQueries({ queryKey: adminKeys.userDetail(userId) })
       qc.invalidateQueries({ queryKey: adminKeys.tenants() })
     },
@@ -383,7 +391,7 @@ export function useUnblockAdminUser(userId: string) {
   return useMutation({
     mutationFn: (payload: AdminUnblockRequest) => unblockAdminUser(userId, payload),
     onSuccess: (view) => {
-      patchUserDetailActive(qc, userId, view.is_active)
+      patchUserDetailActive(qc, userId, view)
       qc.invalidateQueries({ queryKey: adminKeys.userDetail(userId) })
       qc.invalidateQueries({ queryKey: adminKeys.tenants() })
     },

@@ -67,9 +67,27 @@ export function GroupStatusBadge({ status }: { status: GroupStatus | undefined }
 // Mirrors the design-mock AccountStateBadge. `is_active` is optional in
 // the API schema, so `undefined` is a genuine runtime possibility — it
 // renders as a neutral "unknown" badge rather than silently claiming the
-// account is active.
-export function AccountStateBadge({ active }: { active: boolean | undefined }) {
+// account is active. An inactive account that becomes active when its owner
+// confirms the email address gets its own amber state: nobody blocked it.
+export function AccountStateBadge({
+  active,
+  awaitsEmailConfirmation = false,
+}: {
+  active: boolean | undefined
+  awaitsEmailConfirmation?: boolean
+}) {
   const { t } = useTranslation("admin")
+  if (active === false && awaitsEmailConfirmation) {
+    return (
+      <Badge
+        variant="outline"
+        className="h-5 text-xs border-current/20 font-medium gap-1 text-status-expiring bg-status-expiring/10"
+      >
+        <span className="size-1.5 rounded-full bg-status-expiring" />
+        {t("tenantDetail.users.state.awaitsEmailConfirmation")}
+      </Badge>
+    )
+  }
   if (active === undefined) {
     return (
       <Badge
