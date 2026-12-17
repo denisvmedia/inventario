@@ -139,8 +139,8 @@
 
   /*
     Item status palette (#2926) — the label of a status pill, on a `/10`
-    tint of the same color (COMMODITY_STATUS_TONES), and of a Change Status
-    button. Each one reaches 4.5:1 against its tint over
+    tint of the same color (COMMODITY_STATUS_TONES), and the icon of a
+    Change status menu entry. Each one reaches 4.5:1 against its tint over
     the card and over the page background, stays inside sRGB, and keeps a
     hue of its own; src/__tests__/item-status-contrast.test.ts measures all
     three. The hues follow the mock's status colors (green, amber, gray,

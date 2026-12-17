@@ -226,7 +226,8 @@
     "sheetDescriptionFallback": "Просмотр, изменение или управление файлами выбранного предмета.",
     "sheetTitleFallback": "Сведения о предмете",
     "statusTransition": {
-      "heading": "Изменить статус"
+      "action": "Изменить статус",
+      "current": "Текущий статус: {{status}}"
     },
     "statusTransitionDialog": {
       "dateLabel": "Дата",

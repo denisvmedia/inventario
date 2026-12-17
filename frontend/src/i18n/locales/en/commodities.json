@@ -198,7 +198,8 @@
     "sheetDescriptionFallback": "Inspect, edit, or manage files for the selected item.",
     "sheetTitleFallback": "Item details",
     "statusTransition": {
-      "heading": "Change Status"
+      "action": "Change status",
+      "current": "Current status: {{status}}"
     },
     "statusTransitionDialog": {
       "dateLabel": "Date",
@@ -449,7 +450,7 @@
     "leftoverFilesFailed_other": "{{count}} uploaded files could not be moved to the trash. You can find them on the Files page.",
     "serverError": "Something went wrong. Please try again.",
     "statusChanged": "The item's status changed after you opened this form, so nothing was saved. Open the item again to see its status.",
-    "statusHelp": "To change the status, use Change Status on the item page. It also records the date and a note.",
+    "statusHelp": "To change the status, use Change status on the item page. It also records the date and a note.",
     "step": {
       "ai": {
         "choose": {

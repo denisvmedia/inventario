@@ -254,7 +254,7 @@ The form is split across the five steps. Only a handful of fields are required
 | **Type** * | One of your group's [item types](../item-types/). A new group starts with **Appliance**, **Electronics**, **Equipment**, **Furniture**, **Clothes**, and **Other**. Choose **New type** at the end of the list to add one without leaving the form. |
 | **Quantity** * | How many you own (see [Quantity and bundles](#quantity-and-bundles)). |
 | **Location** / **Area** | The pickers appear when you edit. Adding an item from an area's own list files it there automatically. Where the item lives: pick a location first, then an area. Both are optional. Owners and administrators can also add a new location or area from the pickers. See [Locations & areas](../locations-and-areas/). |
-| **Status** | Only when you edit an item, and only shown: change it with **Change Status** on the item page (see [Status lifecycle](#status-lifecycle)). A new item starts as **In Use**. |
+| **Status** | Only when you edit an item, and only shown: change it with **Change status** on the item page (see [Status lifecycle](#status-lifecycle)). A new item starts as **In Use**. |
 
 ### Purchase
 
@@ -537,6 +537,11 @@ Choose **View full details** for the full page and all its tabs. Browser
 **Back** then returns to the collection in one step. **Forward** opens the
 full page again. A link opened in a new tab goes straight to the full page.
 
+On a narrow screen the row of tabs scrolls sideways on its own while the rest
+of the page stays in place. An arrow at either end of the row shows that more
+tabs are there; swipe the row or tap the arrow to reach them. With a keyboard,
+the left and right arrow keys, **Home**, and **End** move between the tabs.
+
 When the item has a photo, its [cover photo](#the-cover-photo) sits beside the
 name and key facts (above them on a phone). When the item has more than one
 photo, a badge on the cover says how many. Click the cover, or press Enter on
@@ -569,6 +574,8 @@ The header also has:
 
 - **Edit** opens the full-page editor (see
   [Edit an item](#edit-an-item)).
+- **Change status** lists the status changes the item allows (see
+  [Status lifecycle](#status-lifecycle)). Quick view has it too.
 - **Insurance Report** and **Print** — printable views (see [Reports](../reports/)
   and [Print an item](#print-an-item)).
 - **Print label** (the QR code button) — a label for this item (see
@@ -821,7 +828,9 @@ an item as:
 | **Donated** | You gave it away. |
 | **Stolen** | Someone took it; the note can hold a police report number. Use **Lost** for an item you can't find. |
 
-To change status, open the item and use the **Change Status** buttons, or
+To change status, open the item (on its page or in Quick view), choose
+**Change status**, and pick the new status from the menu. The menu names the
+current status at the top, and each status has its own icon. You can also
 change several items at once from the bulk-action bar (see [Select and change
 items in bulk](#select-and-change-items-in-bulk)). Marking
 an item as anything other than In Use opens a short dialog where you record the
@@ -829,9 +838,10 @@ an item as anything other than In Use opens a short dialog where you record the
 edit form and the **All fields** dialog don't change the status, and saving
 them keeps its date, note, and sale price.
 
-Once an item is in one of these end states, the detail page shows that status
-(with the captured date, note, and sale price) and a **Revert to In Use**
-button so you can put it back into active use at any time.
+Once an item is in one of these end states, the item page and Quick view show
+that status with the captured date, note, and sale price. To put the item back
+into active use, choose **Change status** and then **Revert to In Use**, and
+confirm.
 
 An item in an end state gets no reminder emails and is left out of the
 Upcoming page and of the weekly digest's coming-up list. Reverting it to In

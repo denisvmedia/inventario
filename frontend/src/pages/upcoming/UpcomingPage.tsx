@@ -12,6 +12,7 @@ import { Link, useSearchParams } from "react-router-dom"
 
 import { useReminderText } from "@/components/reminders/useReminderText"
 import { ListLoadError } from "@/components/common/ListLoadError"
+import { ScrollableTabsList, ScrollableTabsTrigger } from "@/components/common/ScrollableTabs"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { isSectionHidden, type GroupSection } from "@/features/group/sections"
 import { UPCOMING_KINDS, type UpcomingItem, type UpcomingKind } from "@/features/reminders/api"
@@ -154,75 +156,66 @@ export function UpcomingPage() {
         }
       />
 
-      <div
-        role="tablist"
-        className="flex gap-1 overflow-x-auto border-b border-border"
-        data-testid="upcoming-tabs"
+      {/* The strip scrolls on its own on a phone (#3289). */}
+      <Tabs
+        value={kind}
+        onValueChange={(k) => setParam("kind", k === "all" ? null : k)}
+        className="min-w-0 gap-6"
       >
-        {kindFilters.map((k) => (
-          <button
-            key={k}
-            role="tab"
-            type="button"
-            aria-selected={kind === k}
-            onClick={() => setParam("kind", k === "all" ? null : k)}
-            data-testid={`upcoming-tab-${k}`}
-            className={cn(
-              "-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm",
-              kind === k
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {kindFilterLabel(t, k)}
-            {counts[k] > 0 ? (
-              <Badge variant="outline" className="h-4 px-1 text-[10px]">
-                {counts[k]}
-              </Badge>
-            ) : null}
-          </button>
-        ))}
-      </div>
-
-      {upcoming.isPending ? (
-        <div className="flex flex-col gap-2" data-testid="upcoming-loading">
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-        </div>
-      ) : upcoming.isError ? (
-        <ListLoadError testId="upcoming-error" onRetry={() => void upcoming.refetch()} />
-      ) : rows.length === 0 ? (
-        <div
-          className="flex flex-col items-center gap-2 py-12 text-center"
-          data-testid="upcoming-empty"
-        >
-          <CalendarDays className="size-8 text-muted-foreground/30" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">{t("reminders:upcoming.empty")}</p>
-          {kind !== "all" ? (
-            <Button size="sm" variant="outline" onClick={() => setParam("kind", null)}>
-              {t("common:tracking.showAll")}
-            </Button>
+        <ScrollableTabsList value={kind} data-testid="upcoming-tabs">
+          {kindFilters.map((k) => (
+            <ScrollableTabsTrigger key={k} value={k} data-testid={`upcoming-tab-${k}`}>
+              {kindFilterLabel(t, k)}
+              {counts[k] > 0 ? (
+                <Badge variant="outline" className="h-4 px-1 text-[10px]">
+                  {counts[k]}
+                </Badge>
+              ) : null}
+            </ScrollableTabsTrigger>
+          ))}
+        </ScrollableTabsList>
+        <TabsContent value={kind}>
+          {upcoming.isPending ? (
+            <div className="flex flex-col gap-2" data-testid="upcoming-loading">
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
+            </div>
+          ) : upcoming.isError ? (
+            <ListLoadError testId="upcoming-error" onRetry={() => void upcoming.refetch()} />
+          ) : rows.length === 0 ? (
+            <div
+              className="flex flex-col items-center gap-2 py-12 text-center"
+              data-testid="upcoming-empty"
+            >
+              <CalendarDays className="size-8 text-muted-foreground/30" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">{t("reminders:upcoming.empty")}</p>
+              {kind !== "all" ? (
+                <Button size="sm" variant="outline" onClick={() => setParam("kind", null)}>
+                  {t("common:tracking.showAll")}
+                </Button>
+              ) : (
+                <Button size="sm" asChild>
+                  <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
+                    {t("common:tracking.openItems")}
+                  </Link>
+                </Button>
+              )}
+            </div>
           ) : (
-            <Button size="sm" asChild>
-              <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
-                {t("common:tracking.openItems")}
-              </Link>
-            </Button>
+            <Card className="overflow-hidden p-0" data-testid="upcoming-list">
+              <ul>
+                {rows.map((it, i) => (
+                  <li key={`${it.kind}-${it.source_id}-${it.date}`}>
+                    {i > 0 ? <Separator /> : null}
+                    <UpcomingRow item={it} slug={slug} />
+                  </li>
+                ))}
+              </ul>
+            </Card>
           )}
-        </div>
-      ) : (
-        <Card className="overflow-hidden p-0" data-testid="upcoming-list">
-          <ul>
-            {rows.map((it, i) => (
-              <li key={`${it.kind}-${it.source_id}-${it.date}`}>
-                {i > 0 ? <Separator /> : null}
-                <UpcomingRow item={it} slug={slug} />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+        </TabsContent>
+      </Tabs>
     </Page>
   )
 }

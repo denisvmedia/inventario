@@ -194,6 +194,12 @@ function serveItems(rows: ReturnType<typeof itemRow>[], opts: { gate?: Promise<v
 const LIST = `/g/${SLUG}/commodities?q=mac`
 const FROM = `from=${encodeURIComponent(LIST)}`
 
+// Opens Change status and returns its menu (#3299).
+async function openChangeStatus(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByTestId("commodity-detail-change-status"))
+  return screen.findByTestId("commodity-detail-change-status-menu")
+}
+
 function gate(): { promise: Promise<void>; release: () => void } {
   let release = () => {}
   const promise = new Promise<void>((resolve) => {
@@ -961,34 +967,69 @@ describe("<CommodityDetailPage />", () => {
         attributes: { ...commodityFixture.attributes, status: "sold" },
       })
     )
+    const user = userEvent.setup()
     renderDetail()
     const card = await screen.findByTestId("commodity-detail-terminal-status")
     expect(card).toHaveTextContent(/Sold/i)
-    expect(screen.getByTestId("commodity-detail-revert-status")).toBeInTheDocument()
-    // The forward CHANGE STATUS bar is mutually exclusive — the
-    // mock surfaces only one of the two at a time.
-    expect(screen.queryByTestId("commodity-detail-change-status")).toBeNull()
+    expect(within(card).queryByRole("button")).toBeNull()
+    // Change status offers the way back to In use alone.
+    const menu = await openChangeStatus(user)
+    expect(menu).toHaveTextContent("Current status: Sold")
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent)
+    ).toEqual(["Revert to In Use"])
+    expect(within(menu).getByTestId("commodity-detail-revert-status")).toBeInTheDocument()
   })
 
-  it("offers Donated and Stolen among the status changes of an item in use", async () => {
+  it("groups the status changes of an item in use under Change status (#3299)", async () => {
+    const user = userEvent.setup()
     server.use(
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       ...commodityHandlers.detail(SLUG, ID, commodityFixture)
     )
     renderDetail()
-    const bar = await screen.findByTestId("commodity-detail-change-status")
-    expect(
-      within(bar)
-        .getAllByRole("button")
-        .map((b) => b.textContent)
-    ).toEqual(["Sold", "Lost", "Disposed", "Written Off", "Donated", "Stolen"])
-    expect(within(bar).getByTestId("commodity-detail-transition-donated")).toHaveClass(
-      "text-item-status-donated"
+    const trigger = await screen.findByTestId("commodity-detail-change-status")
+    expect(trigger).toHaveAccessibleName("Change status")
+    expect(screen.getByTestId("commodity-detail-status-pill")).toHaveTextContent("In Use")
+    // The status changes stay in the menu until it opens.
+    expect(screen.queryByTestId("commodity-detail-transition-sold")).toBeNull()
+    const menu = await openChangeStatus(user)
+    expect(menu).toHaveTextContent("Current status: In Use")
+    const items = within(menu).getAllByRole("menuitem")
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Sold",
+      "Lost",
+      "Disposed",
+      "Written Off",
+      "Donated",
+      "Stolen",
+    ])
+    // Each change has an icon of its own beside its label: the status color
+    // is not the only difference.
+    const icons = items.map((item) => item.querySelector("svg")?.getAttribute("class") ?? "")
+    expect(new Set(icons.map((c) => c.split(" ").find((n) => n.startsWith("lucide-")))).size).toBe(
+      6
     )
-    expect(within(bar).getByTestId("commodity-detail-transition-stolen")).toHaveClass(
-      "text-item-status-stolen"
+    expect(icons[4]).toContain("text-item-status-donated")
+    expect(icons[5]).toContain("text-item-status-stolen")
+    for (const item of items) expect(item).not.toHaveClass(/text-item-status/)
+
+    // Keyboard: Escape closes the menu on its trigger; Enter opens it on
+    // the first change.
+    await user.keyboard("{Escape}")
+    await waitFor(() =>
+      expect(screen.queryByTestId("commodity-detail-change-status-menu")).toBeNull()
     )
+    expect(trigger).toHaveFocus()
+    await user.keyboard("{Enter}")
+    expect(await screen.findByTestId("commodity-detail-transition-sold")).toHaveFocus()
+    await user.keyboard("{ArrowDown}{Enter}")
+    const dialog = await screen.findByTestId("status-transition-dialog")
+    expect(within(dialog).getByRole("heading")).toHaveTextContent("Mark as Lost")
+    expect(within(dialog).queryByTestId("status-transition-sale-price")).toBeNull()
   })
 
   it.each([
@@ -1015,7 +1056,7 @@ describe("<CommodityDetailPage />", () => {
     )
     expect(card).toHaveClass(tone)
     expect(screen.queryByTestId("commodity-detail-terminal-status-sale-price")).toBeNull()
-    expect(screen.getByTestId("commodity-detail-revert-status")).toBeInTheDocument()
+    expect(screen.getByTestId("commodity-detail-change-status")).toBeInTheDocument()
   })
 
   it("hides the terminal-status info card while the commodity is in_use", async () => {
@@ -1025,7 +1066,6 @@ describe("<CommodityDetailPage />", () => {
       ...commodityHandlers.detail(SLUG, ID, commodityFixture)
     )
     renderDetail()
-    // CHANGE STATUS bar is the in_use side of the same conditional.
     await screen.findByTestId("commodity-detail-change-status")
     expect(screen.queryByTestId("commodity-detail-terminal-status")).toBeNull()
   })
@@ -1046,8 +1086,8 @@ describe("<CommodityDetailPage />", () => {
       })
     )
     renderDetail()
-    const revert = await screen.findByTestId("commodity-detail-revert-status")
-    await user.click(revert)
+    const menu = await openChangeStatus(user)
+    await user.click(within(menu).getByTestId("commodity-detail-revert-status"))
     // useConfirm pops up a modal — find its primary CTA and click.
     await waitFor(() => expect(document.body).toHaveAttribute("data-scroll-locked"))
     const buttons = screen.getAllByRole("button", { name: /confirm/i })
@@ -1131,6 +1171,7 @@ describe("<CommodityDetailPage />", () => {
       )
     )
     renderDetail()
+    await openChangeStatus(user)
     await user.click(await screen.findByTestId("commodity-detail-transition-sold"))
     const priceInput = await screen.findByTestId("status-transition-sale-price")
     await user.type(priceInput, "150")
@@ -1872,6 +1913,7 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     )
     await user.click(mark)
     await waitFor(() => expect(reads).toBe(2))
+    await openChangeStatus(user)
     await user.click(await screen.findByTestId("commodity-detail-transition-lost"))
     const dialog = await screen.findByTestId("status-transition-dialog")
     lookup.release()
