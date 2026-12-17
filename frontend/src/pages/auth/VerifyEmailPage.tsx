@@ -161,8 +161,8 @@ function pickConfig(
         iconBg: "bg-emerald-500/10",
         iconColor: "text-emerald-500",
         ...successCopy(outcome, t),
-        // The account is active but not signed in, so the next stop is the
-        // sign-in form and the label says so.
+        // Nobody is signed in yet, so the next stop is the sign-in form and
+        // the label says so.
         action: { to: "/login", label: t("auth:verify.signIn") },
       }
     case "expired":
@@ -213,6 +213,10 @@ function successCopy(
   switch (outcome?.status) {
     case "verified":
       return { title: t("auth:verify.successTitle"), body: t("auth:verify.verifiedBody") }
+    // The address is confirmed, but the account waits for an administrator:
+    // it was deactivated, or its sign-up needs approval.
+    case "verified_inactive":
+      return { title: t("auth:verify.successTitle"), body: t("auth:verify.verifiedInactiveBody") }
     case "already_verified":
       return {
         title: t("auth:verify.alreadyVerifiedTitle"),

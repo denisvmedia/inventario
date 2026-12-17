@@ -308,6 +308,18 @@ func (m *mockUserRegistryForAuth) CountSessionsByUser(ctx context.Context, userI
 	return 0, nil
 }
 
+func (m *mockUserRegistryForAuth) ActivatePendingEmailVerification(_ context.Context, userID, email string) (bool, error) {
+	user, exists := m.users[userID]
+	if !exists || user.Email != email || !user.AwaitsEmailConfirmation() {
+		return false, nil
+	}
+	activated := *user
+	activated.IsActive = true
+	activated.PendingEmailVerification = false
+	m.users[userID] = &activated
+	return true, nil
+}
+
 // mockGroupMembershipRegistryForAuth satisfies registry.GroupMembershipRegistry for the
 // default_group_id membership check (#1263). Only GetByGroupAndUser is exercised by the
 // auth handler; the rest return zero values.

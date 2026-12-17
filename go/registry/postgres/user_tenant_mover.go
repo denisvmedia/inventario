@@ -205,8 +205,10 @@ func (m *UserTenantMover) moveUserRows(ctx context.Context, tx *sqlx.Tx, move re
 		}
 	}
 
+	// The account leaves the tenant whose registration mode it signed up
+	// under, so confirming its email no longer activates it.
 	query := fmt.Sprintf(
-		"UPDATE %s SET tenant_id = $1, default_group_id = NULL, avatar_path = $2, updated_at = $3 WHERE id = $4",
+		"UPDATE %s SET tenant_id = $1, default_group_id = NULL, avatar_path = $2, updated_at = $3, pending_email_verification = false WHERE id = $4",
 		m.tableNames.Users())
 	if _, err := tx.ExecContext(ctx, query, move.ToTenantID, move.AvatarPath, time.Now().UTC(), move.UserID); err != nil {
 		// The email check above runs under the users row lock of this user

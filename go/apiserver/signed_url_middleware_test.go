@@ -93,6 +93,10 @@ func (m *mockUserRegistry) CountSessionsByUser(ctx context.Context, userID strin
 	return 0, nil
 }
 
+func (m *mockUserRegistry) ActivatePendingEmailVerification(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
 func TestSignedURLMiddleware(t *testing.T) {
 	c := qt.New(t)
 
