@@ -242,16 +242,18 @@ file. `inventario` reads it from the user config directory:
 Keys are written with underscores. Most keys under `run` are the
 `inventario run` flag name with dashes replaced by underscores
 (`--upload-location` is `upload_location`), and their environment variable is
-`INVENTARIO_RUN_` followed by the key in upper case (`db_dsn` is
+`INVENTARIO_RUN_` followed by the key in upper case (`upload_location` is
+`INVENTARIO_RUN_UPLOAD_LOCATION`; the top-level `db_dsn` is
 `INVENTARIO_DB_DSN`). A key written with dashes is ignored without a warning,
 and the setting keeps its default.
 Environment variables override the file, and flags override both.
 
-The file cannot set `false` or `0` where the default is something else: the
-reader replaces that value with the default. So `smtp_use_tls`,
-`enable_api_docs`, `magic_link_login_enabled` and `feature_currency_migration`
-stay on, and `weekly_digest_send_hour_utc: 0` keeps the default hour. Set such
-a value with its environment variable or flag instead.
+The file cannot set `false`, `0` or an empty string where the default is
+something else: the reader replaces that value with the default. So
+`smtp_use_tls`, `enable_api_docs`, `magic_link_login_enabled` and
+`feature_currency_migration` stay on, and `weekly_digest_send_hour_utc: 0`
+keeps the default hour. Set such a value with its environment variable or flag
+instead.
 
 ```yaml
 # db_dsn is a top-level key (not nested under a "database:" key).

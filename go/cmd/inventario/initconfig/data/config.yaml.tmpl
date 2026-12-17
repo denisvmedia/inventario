@@ -36,6 +36,8 @@ run:
   #   - "file:///var/lib/inventario/uploads?create_dir=1"
   #   - "file://./uploads?create_dir=1" (relative to working directory)
   # The "create_dir=1" parameter creates the directory if it doesn't exist
+  # The value below is the "uploads" directory under the directory where
+  # 'inventario init-config' ran, as an absolute path
   upload_location: "{{.Server.UploadLocation}}"
 
   # Maximum number of concurrent export processes
@@ -120,6 +122,7 @@ run:
 # (group currency) are stored in the database and configured through the web interface
 # at http://localhost:3333/settings - they are not configured through this file.
 #
-# The "run" section accepts more settings than this sample lists. For the flags
-# of 'inventario run', write the flag name with underscores; for the full list, run:
+# The "run" section accepts more settings than this sample lists. Most of them
+# are 'inventario run' flags written with underscores (see the note at the top);
+# to list the flags, run:
 #   inventario run --help
