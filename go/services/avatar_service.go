@@ -120,7 +120,7 @@ func (s *AvatarService) Store(ctx context.Context, userID string, src io.Reader)
 
 	previous := user.AvatarPath
 	user.AvatarPath = &key
-	if _, err := s.factorySet.UserRegistry.Update(ctx, *user); err != nil {
+	if _, err := s.factorySet.UserRegistry.UpdateFields(ctx, *user, registry.UserFieldAvatarPath); err != nil {
 		// The object is written but unreferenced. Remove it rather than leaving
 		// litter behind a failure the caller will retry.
 		s.deleteQuietly(ctx, key)
@@ -149,7 +149,7 @@ func (s *AvatarService) Remove(ctx context.Context, userID string) error {
 
 	previous := *user.AvatarPath
 	user.AvatarPath = nil
-	if _, err := s.factorySet.UserRegistry.Update(ctx, *user); err != nil {
+	if _, err := s.factorySet.UserRegistry.UpdateFields(ctx, *user, registry.UserFieldAvatarPath); err != nil {
 		return errxtrace.Wrap("failed to clear the avatar", err)
 	}
 	s.deleteQuietly(ctx, previous)

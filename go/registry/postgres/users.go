@@ -192,6 +192,91 @@ func (r *UserRegistry) Update(ctx context.Context, user models.User) (*models.Us
 	return &user, nil
 }
 
+// UpdateFields writes the named columns in one UPDATE that matches the row by
+// id and tenant, and reads the row back from the same statement. The row lock
+// the UPDATE takes waits for a tenant move in progress; the move's commit then
+// makes the tenant match fail instead of the write landing on a moved user.
+func (r *UserRegistry) UpdateFields(ctx context.Context, user models.User, fields ...registry.UserField) (*models.User, error) {
+	if err := registry.CheckUserFieldsUpdate(user, fields); err != nil {
+		return nil, err
+	}
+
+	args := []any{user.ID, user.TenantID}
+	sets := make([]string, 0, len(fields)+1)
+	written := make(map[registry.UserField]bool, len(fields))
+	for _, field := range fields {
+		if written[field] {
+			continue
+		}
+		written[field] = true
+		args = append(args, userFieldValue(user, field))
+		sets = append(sets, fmt.Sprintf("%s = $%d", field, len(args)))
+		if field == registry.UserFieldIsActive {
+			sets = append(sets, "pending_email_verification = false")
+		}
+	}
+	args = append(args, models.DBTime(time.Now()))
+	sets = append(sets, fmt.Sprintf("updated_at = $%d", len(args)))
+
+	var stored models.User
+	reg := r.newSQLRegistry()
+	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`UPDATE %s SET %s WHERE id = $1 AND tenant_id = $2 RETURNING %s`,
+			r.tableNames.Users(), strings.Join(sets, ", "), store.Columns[models.User]())
+		err := tx.GetContext(ctx, &stored, query, args...)
+		if errors.Is(err, sql.ErrNoRows) {
+			return r.missedUserWrite(ctx, tx, user)
+		}
+		if err != nil {
+			return errxtrace.Wrap("failed to update the user", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &stored, nil
+}
+
+// userFieldValue is the value UpdateFields writes for field.
+func userFieldValue(user models.User, field registry.UserField) any {
+	switch field {
+	case registry.UserFieldName:
+		return user.Name
+	case registry.UserFieldPasswordHash:
+		return user.PasswordHash
+	case registry.UserFieldLastLoginAt:
+		return user.LastLoginAt
+	case registry.UserFieldDefaultGroupID:
+		return user.DefaultGroupID
+	case registry.UserFieldAvatarPath:
+		return user.AvatarPath
+	case registry.UserFieldEmail:
+		return user.Email
+	case registry.UserFieldIsActive:
+		return user.IsActive
+	}
+	// CheckUserFieldsUpdate refused every other field before the query.
+	return nil
+}
+
+// missedUserWrite returns the error of an UpdateFields that matched no row:
+// ErrNotFound when the user does not exist, ErrUserTenantChanged when they
+// are in another tenant.
+func (r *UserRegistry) missedUserWrite(ctx context.Context, tx *sqlx.Tx, user models.User) error {
+	var storedTenantID string
+	query := fmt.Sprintf("SELECT tenant_id FROM %s WHERE id = $1", r.tableNames.Users())
+	err := tx.QueryRowContext(ctx, query, user.ID).Scan(&storedTenantID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "User", "entity_id", user.ID))
+	}
+	if err != nil {
+		return errxtrace.Wrap("failed to read the user's tenant", err)
+	}
+	return errxtrace.Classify(registry.ErrUserTenantChanged, errx.Attrs(
+		"user_id", user.ID, "tenant_id", storedTenantID, "requested_tenant_id", user.TenantID))
+}
+
 func (r *UserRegistry) ActivatePendingEmailVerification(ctx context.Context, userID, email string) (bool, error) {
 	if userID == "" {
 		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))

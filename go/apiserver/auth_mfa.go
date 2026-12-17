@@ -654,9 +654,10 @@ func (api *AuthAPI) afterMFALoginSuccess(ctx context.Context, email, userID stri
 	}
 }
 
-// issueMFALoginSession mints the access + refresh tokens, updates
-// last-login, and writes the LoginResponse. Returns false if any of
-// the token mints failed (caller has already written the error).
+// issueMFALoginSession mints the access + refresh tokens, records the
+// sign-in (recordSignIn), and writes the LoginResponse. Returns false if a
+// token mint failed or recordSignIn refused the sign-in (caller has already
+// written the error).
 func (api *AuthAPI) issueMFALoginSession(w http.ResponseWriter, r *http.Request, user *models.User, claims *mfaTokenClaims) bool {
 	// Persist refresh row first so issueAccessToken can pin "rti" — same
 	// reasoning as login(): /users/me/sessions can't read the refresh
@@ -676,12 +677,18 @@ func (api *AuthAPI) issueMFALoginSession(w http.ResponseWriter, r *http.Request,
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return false
 	}
-	api.setRefreshTokenCookie(w, r, rawRefreshToken)
-	now := time.Now()
-	user.LastLoginAt = &now
-	if _, err := api.userRegistry.Update(r.Context(), *user); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to update user last login time", "user_id", user.ID, "error", err)
+	if err := api.recordSignIn(r.Context(), user, rti); err != nil {
+		// An account deactivated meanwhile gets the answer the is_active
+		// check in loginMFA gives.
+		path := signInPath{action: "login_mfa", method: claims.Method, tenantID: claims.TenantID}
+		if api.auditRefusedSignIn(r, user, path, err) {
+			http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
+			return false
+		}
+		http.Error(w, "Failed to create session", http.StatusInternalServerError)
+		return false
 	}
+	api.setRefreshTokenCookie(w, r, rawRefreshToken)
 
 	csrfToken := api.generateCSRFTokenForUser(r.Context(), user.ID)
 	api.logAuth(r.Context(), "login_mfa", &user.ID, &user.TenantID, true, r, nil)
