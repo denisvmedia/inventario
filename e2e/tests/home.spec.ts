@@ -68,11 +68,11 @@ test.describe('Home Page', () => {
   });
 
   test('shows inventory statistics beside the insurance report', async ({ page }) => {
-    await page.getByTestId('sidebar-reports-group').getByRole('link').click();
+    await page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' }).click();
     await expect(page.locator('h1')).toHaveText('Reports & Analytics');
     await expect(page.getByTestId('reports-card-insurance')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-commodities-count"]')).toBeVisible();
-    await expect(page.locator('[data-testid="dashboard-active-warranties"]')).toBeVisible();
+    await expect(page.locator('[data-testid="dashboard-covered-warranties"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-expired-warranties"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-total-value"]')).toBeVisible();
   });
@@ -84,7 +84,7 @@ test.describe('Home Page', () => {
     // the right tab pre-selected, value → /commodities). The list
     // pages own their own e2e specs; this test only pins the routing
     // contract.
-    await page.getByTestId('sidebar-reports-group').getByRole('link').click();
+    await page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' }).click();
     await expect(page).toHaveURL(/\/reports$/);
     const startUrl = page.url();
     const groupPath = new URL(startUrl).pathname.replace(/\/reports$/, "");
@@ -93,8 +93,8 @@ test.describe('Home Page', () => {
     await expect(page).toHaveURL(`${groupPath}/commodities?inactive=1`);
 
     await page.goto(startUrl);
-    await page.locator('[data-testid="dashboard-active-warranties"]').click();
-    await expect(page).toHaveURL(`${groupPath}/warranties?tab=active`);
+    await page.locator('[data-testid="dashboard-covered-warranties"]').click();
+    await expect(page).toHaveURL(`${groupPath}/warranties?tab=covered`);
 
     await page.goto(startUrl);
     await page.locator('[data-testid="dashboard-expired-warranties"]').click();

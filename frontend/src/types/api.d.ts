@@ -6002,6 +6002,10 @@ export type paths = {
          *     or its purchase price in the group currency when the current price is
          *     unknown; a known zero counts. Items with no known value are not added as
          *     zero: unvalued_count reports how many each total leaves out.
+         *     draft_count and inactive_count report the items no total includes, so
+         *     valued_count + unvalued_count + draft_count + inactive_count is every item.
+         *     Each location and area total carries the same four counts and is listed
+         *     once it holds any item.
          */
         get: {
             parameters: {
@@ -15781,15 +15785,13 @@ export type paths = {
                 };
             };
             responses: {
-                /** @description OK - registration accepted */
+                /** @description OK - registration accepted; status names what the account waits for */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            [key: string]: string;
-                        };
+                        "application/json": components["schemas"]["apiserver.RegisterResponse"];
                     };
                 };
                 /** @description Bad Request - invalid body, expired/used invite, invalid password, or registration email (trim + case-insensitive) does not match invitee email */
@@ -16650,15 +16652,13 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
+                /** @description OK - status says whether this request or an earlier one verified the email */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            [key: string]: string;
-                        };
+                        "application/json": components["schemas"]["apiserver.VerifyEmailResponse"];
                     };
                 };
                 /** @description Bad Request - missing, invalid, or expired token */
@@ -17050,6 +17050,8 @@ export type components = {
         "apiserver.DeleteAccountRequest": {
             password?: string;
         };
+        /** @enum {string} */
+        "apiserver.EmailVerificationStatus": "verified" | "already_verified";
         "apiserver.FailedJobListEnvelope": {
             data?: components["schemas"]["apiserver.FailedJobResource"][];
             meta?: components["schemas"]["apiserver.FailedJobListMeta"];
@@ -17343,6 +17345,13 @@ export type components = {
             name?: string;
             password?: string;
         };
+        "apiserver.RegisterResponse": {
+            message?: string;
+            /** @enum {unknown} */
+            status?: "verification_required" | "approval_required" | "active";
+        };
+        /** @enum {string} */
+        "apiserver.RegistrationStatus": "verification_required" | "approval_required" | "active";
         "apiserver.ResendVerificationRequest": {
             email?: string;
         };
@@ -17410,6 +17419,11 @@ export type components = {
             uptime?: string;
             /** @description Version information */
             version?: string;
+        };
+        "apiserver.VerifyEmailResponse": {
+            message?: string;
+            /** @enum {unknown} */
+            status?: "verified" | "already_verified";
         };
         "apiserver.WorkerControlEnvelope": {
             data?: components["schemas"]["apiserver.WorkerControlResource"];
@@ -20367,7 +20381,21 @@ export type components = {
             data?: components["schemas"]["jsonapi.MembershipWithUserData"][];
         };
         "jsonapi.NamedTotal": {
+            /**
+             * Format: int64
+             * @description DraftCount and InactiveCount are the items in this location or area
+             *     that no total includes, as in ValueAttrs. A location or area is listed
+             *     once it holds any item, so a total of 0 with all counts 0 does not
+             *     occur.
+             * @example 0
+             */
+            draft_count?: number;
             id?: string;
+            /**
+             * Format: int64
+             * @example 0
+             */
+            inactive_count?: number;
             name?: string;
             /**
              * Format: int64
@@ -20377,6 +20405,13 @@ export type components = {
              */
             unvalued_count?: number;
             value?: number;
+            /**
+             * Format: int64
+             * @description ValuedCount is the number of in-use, non-draft items whose value is
+             *     part of Value. Zero means Value is not a known amount.
+             * @example 4
+             */
+            valued_count?: number;
         };
         "jsonapi.RestoreOperationCreateRequest": {
             data?: components["schemas"]["jsonapi.RestoreOperationCreateRequestData"];
@@ -21081,7 +21116,23 @@ export type components = {
         };
         "jsonapi.ValueAttrs": {
             area_totals?: components["schemas"]["jsonapi.NamedTotal"][];
+            /**
+             * Format: int64
+             * @description DraftCount is the number of items marked as draft, whatever their
+             *     status. No total includes them.
+             * @example 1
+             */
+            draft_count?: number;
             global_total?: number;
+            /**
+             * Format: int64
+             * @description InactiveCount is the number of items that are not drafts and not in
+             *     use (sold, lost, donated and so on). No total includes them.
+             *     valued_count + unvalued_count + draft_count + inactive_count is the
+             *     number of items in the group.
+             * @example 3
+             */
+            inactive_count?: number;
             location_totals?: components["schemas"]["jsonapi.NamedTotal"][];
             /**
              * Format: int64

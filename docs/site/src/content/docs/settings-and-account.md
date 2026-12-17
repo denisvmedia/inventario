@@ -5,7 +5,10 @@ description: Manage your Inventario profile, preferences, password, two-factor a
 
 Everything about your account, your preferences, and keeping it secure lives in
 one place. In the sidebar, under **Personal**, you'll find **Profile** (your
-identity and groups at a glance) and **Preferences** (the settings hub). This
+identity and groups at a glance) and **Preferences** (the settings hub). Both
+are also in the user menu at the bottom of the sidebar. **Preferences** are
+your own and apply in every group; **Group settings**, in the **Group**
+section, belong to the group you are in and are shared by its members. This
 guide walks through the parts of **Preferences** that are about *you* rather than
 your inventory: your profile details, how the app looks and speaks to you,
 account security, sign-in methods, and where to get help.
@@ -22,8 +25,11 @@ results you opened recently.
 ## Your profile
 
 Open **Profile** from the sidebar to see your identity card — your name, email,
-a snapshot of your inventory (items, active warranties, expiring soon, estimated
-value), and the groups you belong to.
+a snapshot of your inventory (items, warranties covered today, those ending
+within 60 days, estimated value), and the groups you belong to. The numbers
+mean the same as in [Reports & Analytics](../reports/): the estimated value
+says how many items it adds up, and a note under the snapshot names the
+items to review and the items no longer in use that it leaves out.
 
 ![Your profile page showing the identity card, inventory snapshot, and groups](../../assets/screenshots/profile.png)
 

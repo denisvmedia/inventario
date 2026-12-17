@@ -40,7 +40,7 @@ export async function extractApiAuth(page: Page): Promise<ApiAuth> {
   return { accessToken, csrfToken }
 }
 
-function authHeaders(auth: ApiAuth): Record<string, string> {
+export function authHeaders(auth: ApiAuth): Record<string, string> {
   return {
     'Content-Type': 'application/vnd.api+json',
     Accept: 'application/vnd.api+json',
@@ -166,6 +166,9 @@ export interface CreateCommodityParams {
   areaId: string
   count?: number
   originalPrice?: number
+  /** The current value in the group currency. Defaults to the original
+   *  price, or unknown without one. */
+  currentPrice?: number | null
   /** ISO-4217. Defaults to the group currency. */
   currency?: string
   draft?: boolean
@@ -223,7 +226,8 @@ export async function createCommodityViaAPI(
     purchase_date: '2026-01-01',
     original_price: params.originalPrice ?? 0,
     original_price_currency: currency,
-    current_price: params.originalPrice ?? null,
+    current_price:
+      params.currentPrice !== undefined ? params.currentPrice : (params.originalPrice ?? null),
     draft: params.draft ?? false,
   }
   if (params.registeredDate) {

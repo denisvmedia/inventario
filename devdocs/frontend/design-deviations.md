@@ -44,6 +44,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
 - **Reversion plan**: Reconcile when the mock gains a phone toolbar.
 
+#### 2026-12-17 — Add item dialog: Add item on every step, quiet AI notice, focus after closing
+
+- **Issue/PR**: #3297, #3302
+- **Mock**: [`design-mocks/src/components/AddItemDialog.tsx`](../../design-mocks/src/components/AddItemDialog.tsx) shows Continue on every form step and the save button on the last step only (L702–L714). The mock has no state for AI scanning being unavailable and says nothing about where the focus goes when the dialog closes.
+- **Reality**: `frontend/src/components/items/CommodityFormDialog.tsx` shows **Add item** on every step of a new item, as edit mode shows **Save changes** (#2795), with Continue as an outline button beside it. Pressing it validates every step and opens the first one with an invalid value. When AI scanning is unavailable, the Basics step ends with one muted line with a `Sparkles` icon instead of an `Alert` above the Name field; it no longer tells the reader to ask an administrator. The draft switch's help reads "Put it aside unfinished and finish it later". Closing the dialog returns the focus to the **Add item** button that opened it (sidebar, dashboard or page), or to the page's **Add item** button or `h1` when that button is gone; a new item opens with the focus on its name.
+- **Why**: #3297 asks for a direct save once the essentials on Basics are valid, alongside the guided route, and for the unavailable-AI notice to stay secondary: the alert took about 128 px above the name on a phone. Showing **Add item** from the start, rather than only once Basics is valid, keeps the footer from shifting while the person types. #3302 reports the focus dropping to the page body when the dialog closes.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` draws a direct save from Basics or an unavailable-AI state; otherwise permanent.
+
 #### 2026-12-17 — Shared item browser, search, compact cards, and direct item links
 
 - **Issue/PR**: #3250, #3251, #3252, #3253, #3255 under #3247
@@ -673,6 +682,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Dashboard / Overview
 
+#### 2026-12-17 — Estimated value says which items it covers
+
+- **Issue/PR**: #3303
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) shows **Estimated Value** with a fixed caption, and [UserProfileView](../../design-mocks/src/views/UserProfileView.tsx) shows **Est. value** with no caption. Neither says that the item count includes items marked as draft and items no longer in use while the value leaves them out.
+- **Reality**: The value card's caption says how many items the total adds up ("Current value or purchase price of 3 items"), how many in-use items it leaves out for an unknown value, or why there is no number. With no known value the card shows **—** instead of a zero; a known zero still shows as **$0**. Under the stat cards a note in the Needs attention card's style (icon tile, text, buttons) counts the items to review and the items not in use, with **Review items** (inbox, items to review) and **Show items not in use** (All Items, inactive statuses). The profile's **Est. value** tile and an area's **Est. value** stat get the same caption and the same note (the area's **Show items not in use** lists that area's items; **Review items** opens the group's whole inbox). The overview tagline names items to review instead of drafts, the term the inbox and the Needs attention card use.
+- **Why**: A group with one priced draft showed one item and a value of $0 with no reason, which read as a genuine zero. The note explains the gap between the two numbers and opens the records it is made of.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the design mock adds a caption or an exclusion note to the value card.
+
+#### 2026-12-17 — Covered today instead of Active warranties
+
+- **Issue/PR**: #3288
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) shows **Active Warranties** with "N expiring soon" under it, but counts only warranties more than 60 days from their end. [WarrantiesView](../../design-mocks/src/views/WarrantiesView.tsx) has four summary cards and the tabs Expiring, Active, Expired and No Warranty, and [UserProfileView](../../design-mocks/src/views/UserProfileView.tsx) shows Active warranties and Expiring soon. A warranty with 27 days left therefore counted as zero active.
+- **Reality**: Reports, the profile and an area's stats show **Covered today**: warranties that end today or later, those ending within 60 days included, with that part named under it. The Reports card opens a new **Covered** tab on the Warranties page, which lists every covered item in end date order with each row in its own tone; old `?tab=active` links open it. The Warranties page has three disjoint summary cards (**Covered today** with "N end within 60 days", **Expired**, **No end date**) instead of four, and the tabs read Covered, Ending soon, Expired and No end date. **Warranty health** keeps its four rows but labels them as non-overlapping date ranges (More than 60 days left, Ends within 60 days, Expired, No end date), with wider labels; the All Items warranty filter and the saved view chips use the same range names. Every warranty figure, the sidebar count included, counts only the items All Items lists by default (in use, not marked as draft), and the chart description says so.
+- **Why**: A warranty that ends soon still covers the item, and a summary that called it inactive sent people to an empty tab. The chart and the filter keep the disjoint statuses so no item counts twice, and their labels say what each range contains.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the design mock counts expiring warranties as active.
+
 #### 2026-12-17 — All Items at group home, overview in reports
 
 - **Issue/PR**: #3248, #3249
@@ -1195,6 +1222,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Auth & Profile
 
+#### 2026-12-17 — Sign-up form on phones and localized sign-up outcomes
+
+- **Issue/PR**: #3290, #3291
+- **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) puts the consent text in the shadcn `Label`, a flex row, and keeps **Create account** on one line. Its success screen after sign-up always reads "Check your email", and the verified screen's **Continue to app** opens the sign-in form.
+- **Reality**: The consent label is a block of prose, so the sentence and both links wrap and stay separate focus stops. The form column can shrink to the screen, and **Create account** wraps at large text sizes. The sign-up success screen takes its copy from the server's `status`: **Check your email** with the verification step, **Waiting for approval** for a server that approves accounts, or **Account created** after an invitation. An unknown status keeps the server's message. The verified screen has a separate title for an address confirmed earlier, and its button reads **Sign in**.
+- **Why**: In Russian the consent row outgrew a 360 px screen. The server's English message reached Czech and Russian screens. The button label has to name where it leads.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock covers phone widths and the other sign-up outcomes.
+
 #### 2026-11-26 — Profile plan badge, Upgrade link and `/plans` page hidden when plans are off
 
 - **Issue/PR**: #1389 / #2923
@@ -1489,6 +1525,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws the page.
 
 ### Navigation & App shell
+
+#### 2026-12-17 — Sidebar sections for records, follow-up work and setup
+
+- **Issue/PR**: #3301
+- **Mock**: [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) has three open sections: **Inventory** (Dashboard, Locations, All Items, Warranties), **Manage** (Tags, Files, Members, Backup, Settings) and **Personal** (Profile, Preferences). The user menu offers Profile and Preferences. The list scrolls without a hint.
+- **Reality**: `frontend/src/features/navigation/destinations.ts` defines the rows and sections for the sidebar and the command palette. **Inventory** holds All Items, Locations, Files and Reports & Analytics. **Follow-up** holds Inbox, Upcoming, Warranties, Maintenance, Lent out and In service, with the saved views below them. **Catalog** (Tags, Sellers, Item types, Custom fields) and **Group** (Members, Backup, Group settings, Trash) fold behind their labels with the [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) Collapsible pattern. They start closed, keep the member's choice in local storage, open for a page that belongs to them and stay open in the icon rail. **Personal** keeps Profile and Preferences, and the user menu offers both as in the mock. The group's settings link reads **Group settings** in place of **Settings**. The scrolling part fades the edge where rows are hidden. A small **More** button on the lower edge scrolls it, except in the rail. When another row becomes current, it is scrolled into view clear of the fade and kept there while the list loads, until the member scrolls. Opening a section or a new query string leaves the list where it is. Help and the user menu stay in the fixed footer.
+- **Why**: At 1366 × 840 the previous order put Files and the follow-up pages below catalog and group administration, often under the fold, and gave no sign that the list scrolled. Two rows named Settings and Preferences did not say which was the group's and which the member's.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock when `inventario-design` draws the follow-up pages, catalog setup and group administration in its sidebar.
+
+#### 2026-12-17 — Command palette pages follow the sidebar
+
+- **Issue/PR**: #3294
+- **Mock**: [CommandPalette](../../design-mocks/src/components/CommandPalette.tsx) lists a fixed **Navigate** group with a description per row, above the recent records, whatever the query.
+- **Reality**: `frontend/src/components/CommandPalette.tsx` builds its **Pages** group from the same destinations and rules as the sidebar (group, hidden sections, no group), plus Search, so neither list can offer a page the other lacks. Saved views are item lists and stay out of it. Each row other than Search and Help names the sidebar section it belongs to in place of a description. With nothing typed, the pages follow the recent records. When the query names a page by the start of its label or of a word in it, ignoring case and accents, the **Pages** group moves above the search handoff and the records, and Enter opens the best match. Otherwise the pages, loose matches included, follow the records.
+- **Why**: The palette listed a hand-written subset that had drifted from the sidebar and left out Inbox, Upcoming, Maintenance, Lent out, In service and Reports. With a page typed by name, the search handoff came first and Enter searched records instead of opening the page.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` changes its palette's navigation group.
 
 #### 2026-12-17 — Location context and work waiting for review
 
@@ -1902,6 +1956,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Empty / Error / Loading states
 
+#### 2026-12-17 — Welcome page without sample figures, with an invitation hint
+
+- **Issue/PR**: #3296
+- **Mock**: [NoGroupOnboardingView](../../design-mocks/src/views/EmptyStatesView.tsx) shows the hero, the create card and, under "or accept an invite", a card per pending invite with Decline and Accept. It has no stats strip.
+- **Reality**: Above the create card the page matches the mock: no figures and no stats strip. Under the divider, which reads "or join with an invitation", one muted card with a mail icon says to open the invitation link and choose Accept invitation, because no endpoint lists a user's pending invites. The description mentions joining with an invitation, and the arrow in the Create group button is hidden from screen readers.
+- **Why**: Example figures on this page read as the user's own inventory, and a user with no group has no figures yet. Invited users need to know that the link, not a new group, is their way in.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Replace the hint with the mock's pending-invite cards when an endpoint lists a user's invites.
+
 #### 2026-12-17 — First records, clear filters and read-only alternatives
 
 - **Issue/PR**: #3280
@@ -2041,6 +2104,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Backup & Restore
 
+#### 2026-12-17 — Backup wizard names the group and the real scope
+
+- **Issue/PR**: #3300
+- **Mock**: [`design-mocks/src/views/BackupView.tsx`](../../design-mocks/src/views/BackupView.tsx) L238-L243 and L498-L536: the Create Export dialog lists "Full Database" ("All locations, areas, items, and files") and three whole-class types, with no group name, no attachments switch and no list of exclusions. The page header (L269-L275) has a generic subtitle, and the rows (L122) label the type "Full Database".
+- **Reality**: `frontend/src/pages/exports/ExportNewPage.tsx` puts the group in the page subtitle ("Back up “Family”.") and the scope legend ("What to back up from “Family”"), labels the scope **Full group backup**, and replaces the "Include attached files" checkbox with a `rounded-md border bg-muted/20 p-4` box (the summary box of step 2) that says what the chosen scope holds, which files, and what no backup holds (Trash, item history, saved views, other groups), with an external link to the user guide section (`ScopeDocsLink`, `docsPageUrl`). Step 2's summary lists Group, Scope, Files, Drafts of new items and Never included, and the description hint shows the default name the server will give, built from the group, scope and current UTC minute. `ExportDetailPage.tsx` adds Group and File contents rows (the latter from `binary_data_size`, not `include_file_data`) and a muted note on standalone files and drafts with the same link. `ExportsListPage.tsx` names the group in the subtitle. Row labels read "Full group backup" through `exports:scope.full_database`.
+- **Why**: The issue asks to identify the group and the full or partial scope before Create export, after completion and later, and to say which files, drafts and exclusions each choice brings, checked against the exporter. The checkbox goes because the `.inb` exporter ignores `include_file_data` and always bundles every file in scope; the mock has no such control either. Agent-suggested: the docs link pointing at the docs of the running release (edge for other builds), the File contents row read from the archive size, and the download name built on the server.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` adds group naming and scope details to the export dialog. Bring back a file switch only together with an exporter that honors it.
+
 #### 2026-11-26 — Restore upload names a personal data export
 
 - **Issue/PR**: #2177 / UI PR stacked on PR #2925
@@ -2152,6 +2224,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws tenant actions; otherwise permanent.
 
 ### Reports
+
+#### 2026-12-17 — Insurance report on phones
+
+- **Issue/PR**: #3292, #3293
+- **Mock**: [InsuranceReportView](../../design-mocks/src/views/InsuranceReportView.tsx) pads the sheet and its header band by 40 px, puts the Generated date to the right of the title and keeps the value and summary cards in two and three columns at every width. Below `sm` its Print button shows a short visible "Print" label.
+- **Reality**: Below `sm` the sheet and band use 20 px of padding. The band and the grids switch on the width of the sheet, not the screen (Tailwind container queries), because the sidebar leaves a 768 px tablet a narrower sheet than a 700 px screen without it. The Generated date sits under the title in a band narrower than 32rem; the item's value cards and each item's financial details use two columns from 28rem; the location summary cards share a row from 39rem, with Total Items only as wide as its label, and stack below. A4 paper (about 638 px of sheet) keeps the date beside the title, both value cards and the summary row. Every amount stays on one line, and a card's amount size follows the card, up to the mock's `text-2xl`, so 9,999,999.99 with a currency code fits; on A4 the summary totals print at about 16 to 19 px. Below `sm` the Print button shows only its icon, with the full localized "Print / Save PDF" name kept as screen reader text.
+- **Why**: At 390 px the header clipped the date and the two cards left almost no room for an amount. Three equal summary cards on A4 leave 160 px for a total that needs 180 px at `text-xl`, and a total broken across two lines reads as a smaller number. The icon-only button had no accessible name.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock covers phone widths.
 
 #### 2026-12-17 — Insurance report thumbnails
 

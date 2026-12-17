@@ -57,7 +57,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           <div className="relative z-10" />
         )}
       </div>
-      <main className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-12">
+      {/* min-w-0: a flex item never narrower than its content would let one
+          long word widen the whole form past a phone screen (#3290). */}
+      <main className="flex min-w-0 flex-1 flex-col items-center justify-center bg-background px-6 py-12">
         <div className="mb-8 flex items-center gap-2 lg:hidden">
           <div className="flex size-7 items-center justify-center rounded-md bg-primary">
             <Package className="size-4 text-primary-foreground" />

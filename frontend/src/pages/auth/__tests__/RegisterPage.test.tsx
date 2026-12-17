@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest"
-import { http as msw, HttpResponse } from "msw"
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest"
+import { delay, http as msw, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -11,8 +11,12 @@ import { server } from "@/test/server"
 import { clearAuth } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
-import { clearPendingInvite } from "@/features/auth/inviteHandoff"
+import { clearPendingInvite, savePendingInvite } from "@/features/auth/inviteHandoff"
 import { clearPendingFirstItem, savePendingFirstItem } from "@/features/auth/firstItemHandoff"
+import { i18next } from "@/i18n"
+import csAuth from "@/i18n/locales/cs/auth.json"
+import enAuth from "@/i18n/locales/en/auth.json"
+import ruAuth from "@/i18n/locales/ru/auth.json"
 
 const api = (path: string) => `${window.location.origin}/api/v1${path}`
 
@@ -131,5 +135,142 @@ describe("<RegisterPage />", () => {
     await screen.findByTestId("register-page")
     expect(screen.queryByTestId("pending-first-item-drawer")).not.toBeInTheDocument()
     expect(screen.queryByTestId("resume-first-item-pill")).not.toBeInTheDocument()
+  })
+})
+
+async function submitRegistration() {
+  const user = userEvent.setup()
+  renderRegister()
+  await user.type(screen.getByTestId("name"), "Alex")
+  await user.type(screen.getByTestId("email"), "alex@example.com")
+  await user.type(screen.getByTestId("password"), "secret-pw")
+  await user.click(screen.getByTestId("terms"))
+  await user.click(screen.getByTestId("register-button"))
+  return screen.findByTestId("register-success")
+}
+
+// #3291: the server's message is English. The page shows its own copy for
+// the status next to it, in the user's language.
+describe("<RegisterPage /> success copy", () => {
+  const catalogs = { en: enAuth, cs: csAuth, ru: ruAuth }
+  // The bodies POST /register answers without an invite, as
+  // go/apiserver/registration.go writes them.
+  const responses = {
+    verification_required: {
+      message: "Registration successful. Please check your email to verify your account.",
+      status: "verification_required",
+    },
+    approval_required: {
+      message: "Registration successful. Your account is pending administrator approval.",
+      status: "approval_required",
+    },
+  } as const
+  // The body for a sign-up with a valid invite, which the page follows by
+  // signing in and accepting the invitation.
+  const activeResponse = {
+    message: "Registration successful. You can now log in to accept the invitation.",
+    status: "active",
+  } as const
+
+  describe.each(Object.keys(catalogs) as (keyof typeof catalogs)[])("in %s", (lng) => {
+    const r = catalogs[lng].register
+    const expected = {
+      verification_required: { title: r.successTitle, body: r.verificationBody },
+      approval_required: { title: r.approvalTitle, body: r.approvalBody },
+    }
+
+    it.each(Object.keys(responses) as (keyof typeof responses)[])(
+      "shows the %s outcome and the next step",
+      async (status) => {
+        await i18next.changeLanguage(lng)
+        onTestFinished(async () => {
+          await i18next.changeLanguage("en")
+        })
+        server.use(msw.post(api("/register"), () => HttpResponse.json(responses[status])))
+
+        const success = await submitRegistration()
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(expected[status].title)
+        expect(screen.getByTestId("register-success-body")).toHaveTextContent(expected[status].body)
+        expect(success).not.toHaveTextContent(responses[status].message)
+        // Without an invite the way on is the sign-in form.
+        const back = screen.getByRole("link", { name: catalogs[lng].forgot.backToSignIn })
+        expect(back).toHaveAttribute("href", "/login")
+      }
+    )
+  })
+
+  describe.each(Object.keys(catalogs) as (keyof typeof catalogs)[])(
+    "in %s with a pending invite",
+    (lng) => {
+      const r = catalogs[lng].register
+
+      async function registerFromInvite() {
+        await i18next.changeLanguage(lng)
+        onTestFinished(async () => {
+          await i18next.changeLanguage("en")
+        })
+        savePendingInvite({ token: "inv-tok", groupName: "Household" })
+        server.use(msw.post(api("/register"), () => HttpResponse.json(activeResponse)))
+      }
+
+      it("shows the active outcome while it joins the group", async () => {
+        await registerFromInvite()
+        server.use(msw.post(api("/auth/login"), () => delay("infinite")))
+
+        const success = await submitRegistration()
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(r.activeTitle)
+        expect(screen.getByTestId("register-success-body")).toHaveTextContent(r.activeBody)
+        expect(success).toHaveTextContent(r.joiningGroup)
+        expect(success).not.toHaveTextContent(activeResponse.message)
+        expect(screen.queryByTestId("auto-accept-error")).not.toBeInTheDocument()
+      })
+
+      it("keeps the active outcome above the error when joining fails", async () => {
+        await registerFromInvite()
+        server.use(msw.post(api("/auth/login"), () => new HttpResponse(null, { status: 500 })))
+
+        const success = await submitRegistration()
+        const error = await screen.findByTestId("auto-accept-error")
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(r.activeTitle)
+        expect(screen.getByTestId("register-success-body")).toHaveTextContent(r.activeBody)
+        expect(error).toHaveTextContent(r.autoAcceptError)
+        expect(success).not.toHaveTextContent(r.joiningGroup)
+        expect(screen.getByRole("link", { name: r.signInManually })).toHaveAttribute(
+          "href",
+          "/login?redirect=/invite/inv-tok"
+        )
+      })
+    }
+  )
+
+  it("keeps the approval outcome apart from the verification one", async () => {
+    server.use(msw.post(api("/register"), () => HttpResponse.json(responses.approval_required)))
+    const success = await submitRegistration()
+    expect(success).toHaveTextContent(enAuth.register.approvalTitle)
+    expect(success).not.toHaveTextContent(enAuth.register.successTitle)
+    expect(success).not.toHaveTextContent(enAuth.register.verificationBody)
+  })
+
+  it("falls back to the server's message for a status it does not know", async () => {
+    server.use(
+      msw.post(api("/register"), () =>
+        HttpResponse.json({ message: "Registration successful.", status: "something_new" })
+      )
+    )
+    await submitRegistration()
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      enAuth.register.successTitle
+    )
+    expect(screen.getByTestId("register-success-body")).toHaveTextContent(
+      "Registration successful."
+    )
+  })
+
+  it("falls back to the generic copy when the body is empty", async () => {
+    server.use(msw.post(api("/register"), () => HttpResponse.json({})))
+    await submitRegistration()
+    expect(screen.getByTestId("register-success-body")).toHaveTextContent(
+      enAuth.register.successFallback
+    )
   })
 })

@@ -21,7 +21,10 @@ interface WarrantyHealthProps {
 // items" card. Four horizontal rows (one per status), each with a
 // label, a proportional bar (`bgSolid` from `WARRANTY_STATUS_CONFIG`),
 // and the absolute count right-aligned. Mirrors the design mock's
-// `<Card>` at the bottom of `DashboardView.tsx`.
+// `<Card>` at the bottom of `DashboardView.tsx`. The rows are disjoint
+// ranges of the end date and say so in their labels ("More than 60 days
+// left", "Ends within 60 days"), so each item counts once and the
+// covered total elsewhere is the first two rows together.
 export function WarrantyHealth({ counts, isLoading = false }: WarrantyHealthProps) {
   const { t } = useTranslation()
   const total = counts.active + counts.expiring + counts.expired + counts.none
@@ -61,8 +64,8 @@ export function WarrantyHealth({ counts, isLoading = false }: WarrantyHealthProp
                   className="flex items-center gap-3"
                   data-testid={`dashboard-warranty-health-${status}`}
                 >
-                  <span className={cn("w-24 text-xs font-medium", visual.text)}>
-                    {t(visual.i18nKey)}
+                  <span className={cn("w-28 shrink-0 text-xs font-medium sm:w-40", visual.text)}>
+                    {t(`commodities:warrantyRange.${status}`)}
                   </span>
                   <div
                     className="flex-1 h-2 rounded-full bg-muted overflow-hidden"
@@ -70,7 +73,7 @@ export function WarrantyHealth({ counts, isLoading = false }: WarrantyHealthProp
                     aria-valuemin={0}
                     aria-valuemax={total}
                     aria-valuenow={count}
-                    aria-label={t(visual.i18nKey)}
+                    aria-label={t(`commodities:warrantyRange.${status}`)}
                   >
                     <div
                       className={cn("h-full rounded-full transition-all", visual.bgSolid)}

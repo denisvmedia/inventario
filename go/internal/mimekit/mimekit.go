@@ -148,21 +148,3 @@ func ExtensionByMime(mimeType string) string {
 
 	return m.Extension()
 }
-
-func FormatContentDisposition(filename string) string {
-	params := map[string]string{
-		"filename": filename,
-	}
-	return mime.FormatMediaType("attachment", params)
-}
-
-// FormatInlineContentDisposition formats a Content-Disposition header that
-// asks the browser to render the file inline (for viewing in a new tab,
-// #1962) rather than download it. Callers MUST gate this on IsInlineSafe —
-// it is never correct to emit inline for active content (HTML / SVG).
-func FormatInlineContentDisposition(filename string) string {
-	params := map[string]string{
-		"filename": filename,
-	}
-	return mime.FormatMediaType("inline", params)
-}

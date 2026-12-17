@@ -133,8 +133,8 @@ particular until you attach them with **Attach an existing file**.
 
 ## The Files page
 
-The **Files** section in the sidebar shows every file in your group in one
-place. From here you can:
+**Files**, in the **Inventory** section of the sidebar, shows every file in
+your group in one place. From here you can:
 
 - **Switch between grid and list** with the view toggle. The grid shows
   thumbnails; the list shows a compact table with name, category, size, and

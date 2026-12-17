@@ -88,7 +88,6 @@ type Config struct {
 	ImpersonationTTL              string `yaml:"impersonation_ttl" env:"IMPERSONATION_TTL" env-default:"30m"`
 	ThumbnailMaxConcurrentPerUser int    `yaml:"thumbnail_max_concurrent_per_user" env:"THUMBNAIL_MAX_CONCURRENT_PER_USER" env-default:"0"`
 	ThumbnailRateLimitPerMinute   int    `yaml:"thumbnail_rate_limit_per_minute" env:"THUMBNAIL_RATE_LIMIT_PER_MINUTE" env-default:"0"`
-	ThumbnailSlotDuration         string `yaml:"thumbnail_slot_duration" env:"THUMBNAIL_SLOT_DURATION" env-default:"30m"`
 	ThumbnailBatchSize            int    `yaml:"thumbnail_batch_size" env:"THUMBNAIL_BATCH_SIZE" env-default:"0"`
 	ThumbnailPollInterval         string `yaml:"thumbnail_poll_interval" env:"THUMBNAIL_POLL_INTERVAL" env-default:""`
 	ThumbnailCleanupInterval      string `yaml:"thumbnail_cleanup_interval" env:"THUMBNAIL_CLEANUP_INTERVAL" env-default:""`
@@ -578,9 +577,6 @@ func (c *Config) setThumbnailDefaults() {
 	}
 	if c.ThumbnailRateLimitPerMinute == 0 {
 		c.ThumbnailRateLimitPerMinute = defaults.GetThumbnailRateLimitPerMinute()
-	}
-	if c.ThumbnailSlotDuration == "" {
-		c.ThumbnailSlotDuration = defaults.GetThumbnailSlotDuration()
 	}
 	if c.ThumbnailBatchSize == 0 {
 		c.ThumbnailBatchSize = defaults.GetThumbnailBatchSize()

@@ -159,7 +159,6 @@ func TestThumbnailWorker_PerformCleanupOrder(t *testing.T) {
 	config := ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 5,
 		RateLimitPerMinute:   50,
-		SlotDuration:         5 * time.Minute,
 	}
 	worker := NewThumbnailGenerationWorker(factorySet, "memory://", config)
 
@@ -180,7 +179,6 @@ func TestThumbnailWorker_PerformCleanupBounds(t *testing.T) {
 	worker := NewThumbnailGenerationWorker(factorySet, "memory://", ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 5,
 		RateLimitPerMinute:   50,
-		SlotDuration:         5 * time.Minute,
 	})
 
 	worker.performCleanup(context.Background())

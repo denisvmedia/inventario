@@ -81,34 +81,16 @@ func (f *UserConcurrencySlotRegistryFactory) CreateServiceRegistry() registry.Us
 	}
 }
 
-// AcquireSlot attempts to acquire a concurrency slot for a user
-func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, jobID string, maxSlots int, slotDuration time.Duration) (*models.UserConcurrencySlot, error) {
+// AcquireSlot gives the job a concurrency slot of its user; see the interface
+// doc.
+func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, jobID string, maxSlots int) (*models.UserConcurrencySlot, error) {
 	// Use dedicated mutex for slot operations to ensure atomicity
 	r.slotMutex.Lock()
 	defer r.slotMutex.Unlock()
 
-	// Get all active slots for the user
 	userSlots, err := r.getUserActiveSlots(ctx, userID)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to get user slots", err)
-	}
-
-	// Clean up expired slots first (based on created_at + slot_duration)
-	now := time.Now()
-	for _, slot := range userSlots {
-		if slot.CreatedAt.Add(slotDuration).Before(now) {
-			// Delete expired slot
-			if err := r.Delete(ctx, slot.ID); err != nil {
-				// Log error but continue
-				continue
-			}
-		}
-	}
-
-	// Recount active slots after cleanup
-	userSlots, err = r.getUserActiveSlots(ctx, userID)
-	if err != nil {
-		return nil, errxtrace.Wrap("failed to get user slots after cleanup", err)
 	}
 
 	// Check if user has reached the maximum number of slots
@@ -124,7 +106,7 @@ func (r *UserConcurrencySlotRegistry) AcquireSlot(ctx context.Context, userID, j
 	}
 
 	// Create new slot
-	now = time.Now()
+	now := time.Now()
 	slot := models.UserConcurrencySlot{
 		TenantUserAwareEntityID: models.TenantUserAwareEntityID{
 			UserID:   userID,
@@ -162,29 +144,21 @@ func (r *UserConcurrencySlotRegistry) getUserActiveSlots(ctx context.Context, us
 	return activeSlots, nil
 }
 
-// ReleaseSlot releases a concurrency slot for a user
-func (r *UserConcurrencySlotRegistry) ReleaseSlot(ctx context.Context, userID, jobID string) error {
+// ReleaseSlot removes the slot with the given id; see the interface doc.
+func (r *UserConcurrencySlotRegistry) ReleaseSlot(_ context.Context, slotID string) error {
 	// Use dedicated mutex for slot operations to ensure atomicity
 	r.slotMutex.Lock()
 	defer r.slotMutex.Unlock()
+	r.lock.Lock()
+	defer r.lock.Unlock()
 
-	// Find the slot for this job
-	slots, err := r.List(ctx)
-	if err != nil {
-		return errxtrace.Wrap("failed to list slots", err)
+	slot, ok := r.items.Get(slotID)
+	if !ok || !r.isItemVisible(slot) {
+		return errxtrace.Classify(registry.ErrNotFound)
 	}
+	r.items.Delete(slotID)
 
-	for _, slot := range slots {
-		if slot.UserID == userID && slot.JobID == jobID && slot.Status == models.SlotStatusActive {
-			// Delete the slot
-			if err := r.Delete(ctx, slot.ID); err != nil {
-				return errxtrace.Wrap("failed to release concurrency slot", err)
-			}
-			return nil
-		}
-	}
-
-	return errxtrace.Classify(registry.ErrNotFound)
+	return nil
 }
 
 // CleanupExpiredSlots removes the slots created more than olderThan ago; see

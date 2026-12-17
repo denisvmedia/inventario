@@ -26,9 +26,9 @@
     "untitled": "Untitled item"
   },
   "stats": {
-    "activeWarranties": "Active warranties",
-    "activeWarrantiesSub_one": "{{count}} expiring soon",
-    "activeWarrantiesSub_other": "{{count}} expiring soon",
+    "covered": "Covered today",
+    "coveredSub_one": "{{count}} ends within 60 days",
+    "coveredSub_other": "{{count}} end within 60 days",
     "expiredWarranties": "Expired warranties",
     "expiredWarrantiesSub": "Consider renewal",
     "totalItems": "Total items",
@@ -36,11 +36,24 @@
     "totalValue": "Estimated total value",
     "totalValueExcludes_one": "Excludes {{count}} item without a value",
     "totalValueExcludes_other": "Excludes {{count}} items without a value",
-    "totalValueSub": "Sum of current values or purchase prices"
+    "totalValueFrom_one": "Current value or purchase price of {{count}} item",
+    "totalValueFrom_other": "Current values or purchase prices of {{count}} items",
+    "totalValueNothing": "No items in use to value yet",
+    "totalValueUnknown_one": "No value known for the {{count}} item in use",
+    "totalValueUnknown_other": "No value known for any of the {{count}} items in use"
   },
-  "tagline": "Item counts include inactive items and drafts. The value in {{currency}} covers only items in use, excluding drafts.",
+  "tagline": "Item counts include inactive items and items to review. The value in {{currency}} covers only reviewed items in use.",
+  "valueNote": {
+    "inactive_one": "{{count}} item not in use",
+    "inactive_other": "{{count}} items not in use",
+    "reviewItems": "Review items",
+    "showInactive": "Show items not in use",
+    "text": "Not in the estimated value: {{parts}}.",
+    "toReview_one": "{{count}} item to review",
+    "toReview_other": "{{count}} items to review"
+  },
   "warrantyHealth": {
-    "description": "Status distribution across all items.",
+    "description": "Reviewed items in use, each counted once by its warranty end date.",
     "empty": "No items yet. Warranty distribution lights up once you start tracking inventory.",
     "title": "Warranty health"
   }

@@ -5,12 +5,15 @@ import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import i18next from "i18next"
 
+import { http, HttpResponse } from "msw"
 import { InventoryOverview } from "@/components/dashboard/InventoryOverview"
+import { useSetItemDraft } from "@/features/inbox/hooks"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
 import { server } from "@/test/server"
 import {
+  apiUrl,
   commodityHandlers,
   groupHandlers,
   inboxHandlers,
@@ -29,6 +32,16 @@ const groupFixture: Schema<"models.LocationGroup">[] = [
 
 function commodityResource(id: string, attrs: Record<string, unknown>) {
   return { id, type: "commodities", attributes: attrs }
+}
+
+// Clears the draft mark the way the inbox and the item page do.
+function MarkReviewed({ id }: { id: string }) {
+  const setDraft = useSetItemDraft()
+  return (
+    <button type="button" onClick={() => setDraft.mutate({ id, draft: false })}>
+      Mark reviewed
+    </button>
+  )
 }
 
 // Mounts the dashboard at /g/:groupSlug so GroupProvider's useParams()
@@ -78,9 +91,7 @@ describe("<InventoryOverview />", () => {
     )
     renderDashboard()
     expect(await screen.findByRole("heading", { name: /overview/i, level: 2 })).toBeInTheDocument()
-    expect(screen.getByText(/include inactive/i)).toHaveTextContent(
-      "only items in use, excluding drafts"
-    )
+    expect(screen.getByText(/include inactive/i)).toHaveTextContent("only reviewed items in use")
   })
 
   it("offers a route to items without a grid of zeros for a fresh group", async () => {
@@ -135,7 +146,7 @@ describe("<InventoryOverview />", () => {
     expect(card).toHaveTextContent("Excludes 1 item without a value")
   })
 
-  it("keeps the usual caption when every item has a value", async () => {
+  it("says how many items the total sums when every item has a value", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.list(SLUG, [
@@ -146,10 +157,159 @@ describe("<InventoryOverview />", () => {
     renderDashboard()
     await waitFor(() =>
       expect(screen.getByTestId("dashboard-total-value")).toHaveTextContent(
-        "Sum of current values or purchase prices"
+        "Current value or purchase price of 1 item"
       )
     )
     expect(screen.getByTestId("dashboard-total-value")).not.toHaveTextContent(/Excludes/)
+    expect(screen.queryByTestId("dashboard-value-note")).toBeNull()
+  })
+
+  // #3303: the item count includes drafts and inactive items, the value
+  // does not. Each case says which items a number covers.
+  describe("what the estimated value covers (#3303)", () => {
+    async function renderWith(
+      items: ReturnType<typeof commodityResource>[],
+      values: Parameters<typeof commodityHandlers.values>[1]
+    ) {
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...commodityHandlers.list(SLUG, items),
+        ...commodityHandlers.values(SLUG, values)
+      )
+      renderDashboard()
+      await waitFor(() =>
+        expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent(
+          String(items.length)
+        )
+      )
+      return screen.getByTestId("dashboard-total-value")
+    }
+
+    it("shows no number for a group with only a priced draft and links to its review", async () => {
+      const card = await renderWith(
+        [commodityResource("d1", { name: "Kettle", draft: true, current_price: 85 })],
+        { globalTotal: 0, valuedCount: 0, draftCount: 1 }
+      )
+      expect(card).toHaveTextContent("Estimated total value—")
+      expect(card).not.toHaveTextContent("$0")
+      expect(card).toHaveTextContent("No items in use to value yet")
+      const note = screen.getByTestId("dashboard-value-note")
+      expect(note).toHaveAttribute("role", "note")
+      expect(note).toHaveTextContent("Not in the estimated value: 1 item to review.")
+      expect(screen.getByRole("link", { name: "Review items" })).toHaveAttribute(
+        "href",
+        `/g/${SLUG}/inbox?reason=item_draft`
+      )
+      expect(screen.queryByRole("link", { name: "Show items not in use" })).toBeNull()
+    })
+
+    it("sums the reviewed item and names the draft it leaves out", async () => {
+      const card = await renderWith(
+        [
+          commodityResource("d1", { name: "Kettle", draft: true, current_price: 85 }),
+          commodityResource("i1", { name: "Lamp", current_price: 18 }),
+        ],
+        { globalTotal: 18, valuedCount: 1, draftCount: 1 }
+      )
+      expect(card).toHaveTextContent("$18")
+      expect(card).toHaveTextContent("Current value or purchase price of 1 item")
+      expect(screen.getByTestId("dashboard-value-note")).toHaveTextContent("1 item to review")
+    })
+
+    it("names an inactive item and links to the items not in use", async () => {
+      await renderWith(
+        [
+          commodityResource("i1", { name: "Lamp", current_price: 18 }),
+          commodityResource("s1", { name: "Bike", status: "sold", current_price: 300 }),
+        ],
+        { globalTotal: 18, valuedCount: 1, inactiveCount: 1 }
+      )
+      expect(screen.getByTestId("dashboard-value-note")).toHaveTextContent(
+        "Not in the estimated value: 1 item not in use."
+      )
+      const link = screen.getByRole("link", { name: "Show items not in use" })
+      const href = new URL(link.getAttribute("href") ?? "", "http://x")
+      expect(href.pathname).toBe(`/g/${SLUG}/commodities`)
+      // Without "show hidden items" the list leaves drafts out, so it holds
+      // exactly the items the note counts as not in use.
+      expect(href.searchParams.get("inactive")).toBeNull()
+      expect(href.searchParams.getAll("status")).not.toContain("in_use")
+      expect(href.searchParams.getAll("status")).toContain("sold")
+      expect(screen.queryByRole("link", { name: "Review items" })).toBeNull()
+    })
+
+    it("tells an unknown value apart from a zero", async () => {
+      const card = await renderWith([commodityResource("g1", { name: "Gift" })], {
+        globalTotal: 0,
+        valuedCount: 0,
+        unvaluedCount: 1,
+      })
+      expect(card).toHaveTextContent("Estimated total value—")
+      expect(card).toHaveTextContent("No value known for the 1 item in use")
+      expect(screen.queryByTestId("dashboard-value-note")).toBeNull()
+    })
+
+    it("shows a genuine zero as $0", async () => {
+      const card = await renderWith([commodityResource("f1", { name: "Free chair" })], {
+        globalTotal: 0,
+        valuedCount: 1,
+      })
+      expect(card).toHaveTextContent("$0")
+      expect(card).toHaveTextContent("Current value or purchase price of 1 item")
+    })
+
+    it("refreshes the total when a draft is marked as reviewed", async () => {
+      let reviewed = false
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...commodityHandlers.list(SLUG, [
+          commodityResource("d1", { name: "Kettle", draft: true, current_price: 85 }),
+        ]),
+        http.get(apiUrl(`/g/${SLUG}/commodities/values`), () =>
+          HttpResponse.json({
+            data: {
+              id: "global",
+              type: "values",
+              attributes: reviewed
+                ? { global_total: 85, valued_count: 1, draft_count: 0 }
+                : { global_total: 0, valued_count: 0, draft_count: 1 },
+            },
+          })
+        ),
+        http.patch(apiUrl(`/g/${SLUG}/commodities/d1/draft`), () => {
+          reviewed = true
+          return HttpResponse.json({
+            data: { id: "d1", type: "commodities", attributes: { name: "Kettle", draft: false } },
+          })
+        })
+      )
+      setAccessToken("good-token")
+      renderWithProviders({
+        withAuth: true,
+        initialPath: `/g/${SLUG}`,
+        routes: (
+          <Route
+            path="/g/:groupSlug"
+            element={
+              <GroupProvider>
+                <WhenRoleKnown>
+                  <InventoryOverview />
+                  <MarkReviewed id="d1" />
+                </WhenRoleKnown>
+              </GroupProvider>
+            }
+          />
+        ),
+      })
+      const card = await screen.findByTestId("dashboard-total-value")
+      await waitFor(() => expect(card).toHaveTextContent("No items in use to value yet"))
+      expect(screen.getByTestId("dashboard-value-note")).toBeInTheDocument()
+
+      await userEvent.setup().click(screen.getByRole("button", { name: "Mark reviewed" }))
+      await waitFor(() => expect(card).toHaveTextContent("$85"))
+      expect(card).toHaveTextContent("Current value or purchase price of 1 item")
+      expect(screen.queryByTestId("dashboard-value-note")).toBeNull()
+    })
   })
 
   // #1581 item 6: a plain click on a Recently-Added row opens the
@@ -261,9 +421,9 @@ describe("<InventoryOverview />", () => {
       "href",
       `/g/${SLUG}/commodities`
     )
-    expect(screen.getByTestId("dashboard-active-warranties").closest("a")).toHaveAttribute(
+    expect(screen.getByTestId("dashboard-covered-warranties").closest("a")).toHaveAttribute(
       "href",
-      `/g/${SLUG}/warranties?tab=active`
+      `/g/${SLUG}/warranties?tab=covered`
     )
     expect(screen.getByTestId("dashboard-expired-warranties").closest("a")).toHaveAttribute(
       "href",
@@ -291,6 +451,76 @@ describe("<InventoryOverview />", () => {
     expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("1")
     expect(screen.getByTestId("dashboard-warranty-health-expired")).toHaveTextContent("1")
     expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("1")
+    // The rows name disjoint ranges of the end date.
+    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent(
+      "More than 60 days left"
+    )
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent(
+      "Ends within 60 days"
+    )
+    expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("No end date")
+  })
+
+  it("counts a warranty that ends soon as covered today (#3288)", async () => {
+    // One warranty ends in 27 days and nothing else has one: it covers the
+    // item today and also ends within 60 days.
+    const todayPlus27 = new Date(Date.now() + 27 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("c-expiring", { name: "Kettle", warranty_expires_at: todayPlus27 }),
+        commodityResource("c-none", { name: "Lamp" }),
+        commodityResource("c-none-2", { name: "Rug" }),
+      ]),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    const covered = await screen.findByTestId("dashboard-covered-warranties")
+    await waitFor(() => expect(covered).toHaveTextContent("Covered today1"))
+    expect(covered).toHaveTextContent("1 ends within 60 days")
+    expect(covered.closest("a")).toHaveAttribute("href", `/g/${SLUG}/warranties?tab=covered`)
+    // The distribution still counts the item once.
+    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent("0")
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("1")
+    expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("2")
+  })
+
+  it("counts only the warranties of reviewed items in use, as All Items lists them", async () => {
+    const inDays = (n: number) =>
+      new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("c-kept", { name: "Kettle", warranty_expires_at: inDays(200) }),
+        commodityResource("c-sold", {
+          name: "Old TV",
+          status: "sold",
+          warranty_expires_at: inDays(200),
+        }),
+        commodityResource("c-draft", {
+          name: "Toaster",
+          draft: true,
+          warranty_expires_at: inDays(20),
+        }),
+        commodityResource("c-stolen", {
+          name: "Phone",
+          status: "stolen",
+          warranty_expires_at: inDays(-5),
+        }),
+      ]),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    // Every item counts as an item; only the kettle's warranty counts.
+    await waitFor(() =>
+      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("4")
+    )
+    const covered = screen.getByTestId("dashboard-covered-warranties")
+    expect(covered).toHaveTextContent("Covered today1")
+    expect(covered).toHaveTextContent("0 end within 60 days")
+    expect(screen.getByTestId("dashboard-expired-warranties")).toHaveTextContent("0")
+    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent("1")
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
   })
 
   it("renders the Expiring Warranties panel with one row per expiring item", async () => {
@@ -535,7 +765,7 @@ describe("<InventoryOverview /> in a group that hides sections (#1607)", () => {
       expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("1")
     )
     expect(screen.getByTestId("dashboard-total-value")).toBeInTheDocument()
-    expect(screen.queryByTestId("dashboard-active-warranties")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("dashboard-covered-warranties")).not.toBeInTheDocument()
     expect(screen.queryByTestId("dashboard-expired-warranties")).not.toBeInTheDocument()
     expect(screen.queryByTestId("dashboard-expiring-warranties")).not.toBeInTheDocument()
     expect(screen.queryByTestId("dashboard-warranty-health")).not.toBeInTheDocument()

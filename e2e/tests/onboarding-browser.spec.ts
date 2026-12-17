@@ -103,7 +103,7 @@ test.describe('Onboarding through the browser', () => {
     const msg = await waitForEmailTo(request, email, { subject: /verify your inventario account/i });
     const tab = await context.newPage();
     await tab.goto(extractLink(msg.Text, /https?:\/\/\S+\/verify-email\?token=\S+/));
-    await tab.getByTestId('verify-success').getByRole('link').click();
+    await tab.getByTestId('verify-success').getByRole('link', { name: 'Sign in' }).click();
     await tab.getByTestId('pending-first-item-drawer-ok').click();
     await tab.getByTestId('email').fill(email);
     await tab.getByTestId('password').fill(password);

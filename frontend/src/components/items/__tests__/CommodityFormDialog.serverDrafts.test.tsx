@@ -970,6 +970,73 @@ describe("<CommodityFormDialog /> Add item through the draft", () => {
     expect(fake.uploads).toBe(2)
   })
 
+  // #3297: Add item is offered on Basics too. It saves what every step holds,
+  // the staged files included, and a second try after a failure goes on
+  // with the same draft instead of making another one.
+  it("adds the item from Basics with the files staged on the Files step, once", async () => {
+    const fake = draftHandlers.backend(SLUG)
+    fake.nextUploads = [{ name: "receipt.pdf", size: 3 }]
+    fake.failPromote = 503
+    server.use(...groupHandlers.list(groups), ...fake.handlers)
+    const user = userEvent.setup()
+    const onSubmit = promoteThrough()
+    renderForm({ onSubmit: onSubmit as never })
+    await user.type(await fillManually(user), "Kettle")
+    await pickRadixSelect(user, /^Type$/i, { optionLabel: /^Furniture$/i })
+    await walkToFiles(user)
+    await stage(user, [new File(["pdf"], "receipt.pdf", { type: "application/pdf" })])
+    await toBasics(user)
+    await user.click(screen.getByTestId("commodity-form-submit"))
+    expect(await screen.findByTestId("commodity-form-error")).toBeInTheDocument()
+    expect(fake.drafts).toHaveLength(1)
+    expect(fake.drafts[0].status).toBe("open")
+
+    fake.failPromote = null
+    await user.click(screen.getByTestId("commodity-form-submit"))
+    await waitFor(() => expect(fake.drafts[0].status).toBe("promoted"))
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    expect(fake.drafts).toHaveLength(1)
+    expect(fake.uploads).toBe(1)
+    expect(fake.files[0].links.map((l) => l.entity_id)).toEqual([`item-from-${fake.drafts[0].id}`])
+    const keys = onSubmit.mock.calls.map(([, draft]) => draft?.promotionKey)
+    expect(keys[1]).toBe(keys[0])
+  })
+
+  it("checks a custom field value entered on Extras before adding from Basics", async () => {
+    const fake = draftHandlers.backend(SLUG)
+    server.use(
+      ...groupHandlers.list(groups),
+      ...customFieldHandlers.list(SLUG, [
+        customFieldHandlers.field({ id: "cf-weight", name: "Weight", type: "number" }),
+      ]),
+      ...fake.handlers
+    )
+    const user = userEvent.setup()
+    const onSubmit = promoteThrough()
+    renderForm({ onSubmit: onSubmit as never })
+    await user.type(await fillManually(user), "Scale")
+    await pickRadixSelect(user, /^Type$/i, { optionLabel: /^Furniture$/i })
+    await walkToFiles(user, ["purchase", "warranty", "tags"])
+    await user.click(await screen.findByTestId("custom-field-add"))
+    await user.click(await screen.findByTestId("custom-field-add-cf-weight"))
+    await user.type(screen.getByLabelText(/^Weight$/), "heavy")
+    await toBasics(user)
+    await user.click(screen.getByTestId("commodity-form-submit"))
+
+    const weight = await screen.findByLabelText(/^Weight$/)
+    await waitFor(() => expect(weight).toHaveAttribute("aria-invalid", "true"))
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(fake.drafts).toHaveLength(0)
+
+    await user.clear(weight)
+    await user.type(weight, "2.5")
+    await toBasics(user)
+    await user.click(screen.getByTestId("commodity-form-submit"))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0].custom_fields).toHaveProperty("cf-weight")
+    expect(fake.drafts).toHaveLength(1)
+  })
+
   it("adds nothing while a file fails, and Retry carries on without picking it again", async () => {
     const fake = draftHandlers.backend(SLUG, [complete])
     fake.nextUploads = [{ name: "label.png", size: 3 }]

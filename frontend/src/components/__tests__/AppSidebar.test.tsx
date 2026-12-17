@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpResponse, http } from "msw"
 import { Route } from "react-router-dom"
 import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { axe } from "jest-axe"
 import whatsNewMeta from "virtual:whats-new/meta"
 
 import { AppSidebar } from "@/components/AppSidebar"
@@ -34,10 +36,14 @@ import { __resetHttpForTests } from "@/lib/http"
 // With `waitForRole` the sidebar mounts once the caller's role in the group
 // is known (WhenRoleKnown), so a missing role-gated entry means the role
 // was read.
-function renderSidebar(initialPath = "/no-group", { waitForRole = false } = {}) {
+function renderSidebar(initialPath = "/no-group", { waitForRole = false, collapsed = false } = {}) {
   setAccessToken("good-token")
   const sidebar = <AppSidebar />
-  const routePath = initialPath.startsWith("/g/") ? "/g/:groupSlug/*" : initialPath
+  const routePath = initialPath.startsWith("/g/")
+    ? "/g/:groupSlug/*"
+    : initialPath.startsWith("/groups/")
+      ? "/groups/:groupId/*"
+      : initialPath
   return renderWithProviders({
     initialPath,
     routes: (
@@ -46,7 +52,7 @@ function renderSidebar(initialPath = "/no-group", { waitForRole = false } = {}) 
         element={
           <AuthProvider>
             <GroupProvider>
-              <SidebarProvider>
+              <SidebarProvider defaultOpen={!collapsed}>
                 {waitForRole ? <WhenRoleKnown>{sidebar}</WhenRoleKnown> : sidebar}
               </SidebarProvider>
             </GroupProvider>
@@ -140,8 +146,10 @@ describe("<AppSidebar /> — group-section gating (#1886)", () => {
 
   it("links Trash as the last row of the Group section", async () => {
     server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    const user = userEvent.setup()
     renderSidebar("/g/household")
     const manage = await screen.findByTestId("sidebar-manage-group")
+    await user.click(within(manage).getByRole("button", { name: "Group" }))
     // The rows render once the group resolves.
     const links = await within(manage).findAllByRole("link")
     const trash = links[links.length - 1]
@@ -294,7 +302,7 @@ describe("<AppSidebar /> — inbox (#2794)", () => {
     expect(link).toHaveAttribute("data-active", "true")
   })
 
-  it("links the inbox after All Items and shows the server's count", async () => {
+  it("links the inbox first under Follow-up and shows the server's count", async () => {
     const fake = inboxHandlers.backend("household", [
       inboxHandlers.draft("d1", "Drill"),
       inboxHandlers.draft("d2", "Lamp"),
@@ -303,16 +311,15 @@ describe("<AppSidebar /> — inbox (#2794)", () => {
     server.use(...authHandlers.signedIn(), ...groupHandlers.list(), ...fake.handlers)
     renderSidebar("/g/household")
 
-    const inventory = await screen.findByTestId("sidebar-inventory-group")
+    const followUp = await screen.findByTestId("sidebar-followup-group")
     // The rows render once the groups resolve.
     // The count is part of the link's name; the badge itself is hidden
     // from screen readers.
-    await within(inventory).findByRole("link", { name: "Inbox, 3 need attention" })
-    const links = within(inventory).getAllByRole("link")
-    expect(links[0]).toHaveTextContent("All Items")
-    expect(links[1]).toHaveTextContent("Inbox")
-    expect(links[1]).toHaveAttribute("href", "/g/household/inbox")
-    expect(await within(inventory).findByTestId("sidebar-inbox-count")).toHaveTextContent("3")
+    await within(followUp).findByRole("link", { name: "Inbox, 3 need attention" })
+    const links = within(followUp).getAllByRole("link")
+    expect(links[0]).toHaveTextContent("Inbox")
+    expect(links[0]).toHaveAttribute("href", "/g/household/inbox")
+    expect(await within(followUp).findByTestId("sidebar-inbox-count")).toHaveTextContent("3")
   })
 
   it("announces counts once and uses one row per visible status", async () => {
@@ -339,29 +346,29 @@ describe("<AppSidebar /> — inbox (#2794)", () => {
       totals("commodities")
     )
     renderSidebar("/g/household")
-    const inventory = await screen.findByTestId("sidebar-inventory-group")
-    const late = await within(inventory).findByRole("link", {
+    const followUp = await screen.findByTestId("sidebar-followup-group")
+    const late = await within(followUp).findByRole("link", {
       name: "Lent out, 107 open, 3 overdue",
     })
     expect(late).toHaveTextContent("Lent out (107) (3)")
     expect(late.querySelector(".font-bold .text-destructive")).toHaveTextContent("(3)")
-    const service = await within(inventory).findByRole("link", {
+    const service = await within(followUp).findByRole("link", {
       name: "In service, 107 open, 0 overdue",
     })
     expect(service.querySelector(".font-bold")).toBeNull()
-    await within(inventory).findByRole("link", { name: "Warranties, 61 expiring soon" })
+    await within(followUp).findByRole("link", { name: "Warranties, 61 expiring soon" })
     expect(queries).toHaveLength(5)
     expect(queries.every((q) => new URLSearchParams(q).get("per_page") === "1")).toBe(true)
     const warranty = queries.find((q) => q.includes("warranty_status=expiring"))
-    expect(warranty).toContain("include_inactive=true")
+    expect(warranty).toContain("include_inactive=false")
   })
 
   it("shows no count while the inbox is empty", async () => {
     server.use(...authHandlers.signedIn(), ...groupHandlers.list())
     renderSidebar("/g/household")
-    const inventory = await screen.findByTestId("sidebar-inventory-group")
-    expect(await within(inventory).findByRole("link", { name: "Inbox" })).toBeInTheDocument()
-    expect(within(inventory).queryByTestId("sidebar-inbox-count")).not.toBeInTheDocument()
+    const followUp = await screen.findByTestId("sidebar-followup-group")
+    expect(await within(followUp).findByRole("link", { name: "Inbox" })).toBeInTheDocument()
+    expect(within(followUp).queryByTestId("sidebar-inbox-count")).not.toBeInTheDocument()
   })
 })
 
@@ -433,8 +440,8 @@ describe("<AppSidebar /> — What's new dot (#1386)", () => {
 })
 
 describe("<AppSidebar /> — hidden sections (#1607)", () => {
-  function inventoryLinkTexts(inventory: HTMLElement): string[] {
-    return within(inventory)
+  function linkTexts(section: HTMLElement): string[] {
+    return within(section)
       .getAllByRole("link")
       .map((l) => (l.textContent ?? "").split(" (")[0])
   }
@@ -442,11 +449,16 @@ describe("<AppSidebar /> — hidden sections (#1607)", () => {
   it("lists every section while the group hides none", async () => {
     server.use(...authHandlers.signedIn(), ...groupHandlers.list())
     renderSidebar("/g/household")
-    const inventory = await screen.findByTestId("sidebar-inventory-group")
-    await within(inventory).findByRole("link", { name: "Warranties" })
-    expect(inventoryLinkTexts(inventory)).toEqual(
-      expect.arrayContaining(["Upcoming", "Warranties", "Maintenance", "Lent out", "In service"])
-    )
+    const followUp = await screen.findByTestId("sidebar-followup-group")
+    await within(followUp).findByRole("link", { name: "Warranties" })
+    expect(linkTexts(followUp)).toEqual([
+      "Inbox",
+      "Upcoming",
+      "Warranties",
+      "Maintenance",
+      "Lent out",
+      "In service",
+    ])
   })
 
   it("leaves out the entries of the sections the group hides", async () => {
@@ -463,15 +475,9 @@ describe("<AppSidebar /> — hidden sections (#1607)", () => {
       ])
     )
     renderSidebar("/g/household")
-    const inventory = await screen.findByTestId("sidebar-inventory-group")
-    await within(inventory).findByRole("link", { name: /^Lent out/ })
-    expect(inventoryLinkTexts(inventory)).toEqual([
-      "All Items",
-      "Inbox",
-      "Locations",
-      "Upcoming",
-      "Lent out",
-    ])
+    const followUp = await screen.findByTestId("sidebar-followup-group")
+    await within(followUp).findByRole("link", { name: /^Lent out/ })
+    expect(linkTexts(followUp)).toEqual(["Inbox", "Upcoming", "Lent out"])
   })
 
   it("follows the setting of the group in the URL", async () => {
@@ -483,8 +489,136 @@ describe("<AppSidebar /> — hidden sections (#1607)", () => {
       ])
     )
     renderSidebar("/g/office")
+    const followUp = await screen.findByTestId("sidebar-followup-group")
+    await within(followUp).findByRole("link", { name: /^Lent out/ })
+    expect(linkTexts(followUp)).not.toContain("Upcoming")
+  })
+})
+
+describe("<AppSidebar /> — sections (#3301)", () => {
+  function labels(): string[] {
+    return Array.from(document.querySelectorAll('[data-sidebar="group-label"]')).map(
+      (el) => el.textContent ?? ""
+    )
+  }
+
+  it("puts records and follow-up work first and folds the setup sections", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    renderSidebar("/g/household")
     const inventory = await screen.findByTestId("sidebar-inventory-group")
-    await within(inventory).findByRole("link", { name: /^Lent out/ })
-    expect(inventoryLinkTexts(inventory)).not.toContain("Upcoming")
+    await within(inventory).findByRole("link", { name: "Files" })
+    expect(
+      within(inventory)
+        .getAllByRole("link")
+        .map((l) => l.textContent)
+    ).toEqual(["All Items", "Locations", "Files", "Reports & Analytics"])
+    expect(labels()).toEqual(["Inventory", "Follow-up", "Catalog", "Group", "Personal"])
+    const catalog = screen.getByTestId("sidebar-catalog-group")
+    expect(within(catalog).getByRole("button", { name: "Catalog" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    )
+    expect(within(catalog).queryByRole("link")).not.toBeInTheDocument()
+    expect(
+      within(screen.getByTestId("sidebar-manage-group")).queryByRole("link")
+    ).not.toBeInTheDocument()
+  })
+
+  it("opens a folded section by keyboard and remembers it", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    const user = userEvent.setup()
+    const view = renderSidebar("/g/household")
+    const catalog = await screen.findByTestId("sidebar-catalog-group")
+    const toggle = within(catalog).getByRole("button", { name: "Catalog" })
+    toggle.focus()
+    await user.keyboard("{Enter}")
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    expect(
+      within(catalog)
+        .getAllByRole("link")
+        .map((l) => l.textContent)
+    ).toEqual(["Tags", "Sellers", "Item types", "Custom fields"])
+    view.unmount()
+
+    renderSidebar("/g/household")
+    const again = await screen.findByTestId("sidebar-catalog-group")
+    expect(await within(again).findByRole("link", { name: "Tags" })).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId("sidebar-manage-group")).queryByRole("link")
+    ).not.toBeInTheDocument()
+  })
+
+  it("opens the section of the current page and marks its row", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    renderSidebar("/g/household/exports/new")
+    const manage = await screen.findByTestId("sidebar-manage-group")
+    const backup = await within(manage).findByRole("link", { current: "page" })
+    expect(backup).toHaveTextContent("Backup")
+    expect(within(manage).getByRole("button", { name: "Group" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    )
+  })
+
+  it("keeps only the member's own choice, not a section opened for the page", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    const user = userEvent.setup()
+    renderSidebar("/g/household/trash")
+    const manage = await screen.findByTestId("sidebar-manage-group")
+    expect(await within(manage).findByRole("link", { current: "page" })).toHaveTextContent("Trash")
+    expect(within(manage).getByRole("button", { name: "Group" })).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    )
+    await user.click(screen.getByRole("button", { name: "Catalog" }))
+    expect(JSON.parse(window.localStorage.getItem("inventario-sidebar-open-sections")!)).toEqual({
+      catalog: true,
+      group: false,
+    })
+  })
+
+  it("names group settings apart from personal preferences", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    const user = userEvent.setup()
+    renderSidebar("/groups/g1/settings")
+    const manage = await screen.findByTestId("sidebar-manage-group")
+    const settings = await within(manage).findByRole("link", { current: "page" })
+    expect(settings).toHaveTextContent("Group settings")
+    expect(settings).toHaveAttribute("href", "/groups/g1/settings")
+    const personal = screen.getByTestId("sidebar-personal-group")
+    expect(within(personal).getByRole("link", { name: "Preferences" })).toHaveAttribute(
+      "href",
+      "/settings?g=household"
+    )
+    // The user menu reaches both personal pages, as in the design mock.
+    await user.click(screen.getByTestId("user-menu"))
+    expect(await screen.findByRole("menuitem", { name: "Preferences" })).toHaveAttribute(
+      "href",
+      "/settings?g=household"
+    )
+    expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveAttribute(
+      "href",
+      "/profile?g=household"
+    )
+  })
+
+  it("lists every row in the collapsed rail", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    renderSidebar("/g/household", { collapsed: true })
+    const catalog = await screen.findByTestId("sidebar-catalog-group")
+    expect(await within(catalog).findByRole("link", { name: "Tags" })).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId("sidebar-manage-group")).getByRole("link", { name: "Trash" })
+    ).toBeInTheDocument()
+  })
+
+  it("has no axe violations with a folded and an open section", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    renderSidebar("/g/household/tags")
+    const catalog = await screen.findByTestId("sidebar-catalog-group")
+    await within(catalog).findByRole("link", { current: "page" })
+    // The sidebar renders without the page around it, so the landmark rule
+    // has nothing to check here.
+    expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations()
   })
 })

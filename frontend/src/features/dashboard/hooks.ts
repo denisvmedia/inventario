@@ -4,7 +4,9 @@ import { useMemo } from "react"
 import { useAllCommodities, useCommoditiesValue } from "@/features/commodities/hooks"
 import type { Commodity } from "@/features/commodities/api"
 import {
+  coveredWarrantyCount,
   effectiveWarrantyExpiry,
+  isListedByDefault,
   warrantyStatus,
   type CommodityWarrantyStatus,
 } from "@/features/commodities/constants"
@@ -29,17 +31,31 @@ export interface DashboardData {
   types: [string, number][]
   // Sum of the known item values in the group currency, precomputed by
   // `/commodities/values`: the current value, else the purchase price.
+  // Only in-use items that are not drafts count.
   totalValue: number
+  // In-use, non-draft items whose value `totalValue` includes. Zero means
+  // there is no known value to show, which is not the same as a total of 0.
+  valuedCount: number
   // Items left out of `totalValue` because neither amount is known.
   unvaluedCount: number
+  // Items no total includes: drafts (whatever their status), and the other
+  // items that are not in use. With the two counts above they add up to
+  // every item, so `totalItems` minus the value's items is never a mystery.
+  draftCount: number
+  inactiveCount: number
   // Five most recently added commodities, sorted by registered_date
   // descending (falling back to last_modified_date if registered_date
   // is missing). The list is what the "Recently Added" card renders.
   recent: Commodity[]
   // Warranty bucket counts (active / expiring / expired / none) over
-  // the loaded commodities slice. Drives the "Warranty Health" panel
-  // bars + the upper bound for the bar widths.
+  // the loaded commodities slice. The buckets are disjoint, so they drive
+  // the "Warranty health" distribution without counting an item twice.
   warrantyStatusCounts: Record<CommodityWarrantyStatus, number>
+  // Items whose warranty covers them today (ends today or later): the
+  // active and expiring buckets together. Reports and Profile show this
+  // as "Covered today", with the expiring bucket as the part that ends
+  // soon.
+  coveredWarranties: number
   // Items whose warranty status is "expiring" (≤60 days from expiry),
   // sorted by expiry ascending (next-to-expire first). Drives the
   // "Expiring Warranties" panel — capped at five rows so the panel
@@ -133,7 +149,9 @@ export function useDashboardData(): DashboardData {
 
   return useMemo<DashboardData>(() => {
     const list = commodities.data?.commodities ?? []
-    const { counts, expiring } = warrantyBuckets(list, 5, new Date(today))
+    // Warranty figures count the items All Items lists by default; the
+    // item count and the types count every item.
+    const { counts, expiring } = warrantyBuckets(list.filter(isListedByDefault), 5, new Date(today))
     const byType = new Map<string, number>()
     for (const { type } of list) {
       if (type) byType.set(type, (byType.get(type) ?? 0) + 1)
@@ -146,9 +164,13 @@ export function useDashboardData(): DashboardData {
       types: [...byType].sort((a, b) => b[1] - a[1]),
       totalItems: commodities.data?.total ?? list.length,
       totalValue: values.data?.globalValue ?? 0,
+      valuedCount: values.data?.valuedCount ?? 0,
       unvaluedCount: values.data?.unvaluedCount ?? 0,
+      draftCount: values.data?.draftCount ?? 0,
+      inactiveCount: values.data?.inactiveCount ?? 0,
       recent: recentlyAdded(list, 5),
       warrantyStatusCounts: counts,
+      coveredWarranties: coveredWarrantyCount(counts),
       expiringWarranties: expiring,
     }
   }, [

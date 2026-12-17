@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { useNavigate, useSearchParams } from "react-router-dom"
 
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
+import { pageHeading } from "@/components/ui/dialog-focus"
 import { useAreas } from "@/features/areas/hooks"
 import type { CreateCommodityRequest } from "@/features/commodities/api"
 import { useSubmitNewItem, type DraftRef } from "@/features/drafts/hooks"
@@ -116,10 +117,11 @@ export function CommodityCreateModalRoute() {
       const targetSlug = slug
       const targetId = created.id
       setOpen(false)
+      // The item page puts the focus on the new item's name (#3302).
       scheduleNavigate(() =>
         navigate(
           `/g/${encodeURIComponent(targetSlug)}/commodities/${encodeURIComponent(targetId)}`,
-          { replace: true }
+          { replace: true, state: { focusName: true } }
         )
       )
     } else {
@@ -144,6 +146,10 @@ export function CommodityCreateModalRoute() {
       draftKey={slug && userId ? addItemSlot(userId, slug) : undefined}
       serverDrafts
       resumeDraftId={resumeDraftId}
+      // The sidebar's or the Dashboard's Add item gets the focus back when
+      // the dialog closes. One that went away with the page under the
+      // dialog, or with the phone's sidebar, leaves it to the page heading.
+      returnFocusFallback={pageHeading}
     />
   )
 }

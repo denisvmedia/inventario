@@ -3,9 +3,9 @@ title: Warranties, loans & maintenance
 description: Track warranty expiry, lend items out, schedule recurring maintenance, and set your own reminders on items — with email reminders before each date arrives.
 ---
 
-Beyond *what* you own and *where* it lives, Inventario helps you stay on top of the things that have a clock attached: warranties that lapse, items you've lent to someone, recurring care like filter or oil changes, and any other date you want to remember about an item. Each of these has its own page in the sidebar so you can see everything at a glance, and Inventario can email you reminders before a date sneaks up on you.
+Beyond *what* you own and *where* it lives, Inventario helps you stay on top of the things that have a clock attached: warranties that lapse, items you've lent to someone, recurring care like filter or oil changes, and any other date you want to remember about an item. Each of these has its own page in the **Follow-up** section of the sidebar so you can see everything at a glance, and Inventario can email you reminders before a date sneaks up on you.
 
-![The Warranties overview page, with summary cards counting items by warranty status and tabs for Expiring, Active, Expired and No Warranty](../../assets/screenshots/warranties.png)
+![The Warranties overview page, with summary cards for covered, expired and undated warranties and tabs for Covered, Ending soon, Expired and No end date](../../assets/screenshots/warranties.png)
 
 This guide covers all of them. They share a pattern: a group-wide overview page in the sidebar for *seeing* what's coming up, and a place on each item for *editing* the details. The [Upcoming](#the-upcoming-page) page puts every dated entry from all of them in one list.
 
@@ -37,18 +37,36 @@ Items with a quantity greater than 1 are treated as a bundle and don't support p
 
 ### The Warranties page
 
-The warning beside **Warranties** in the sidebar counts the **Expiring**
-tab, including inactive items. It disappears when that tab is empty.
-The shortcut on **All Items** counts only items in the default active list.
+The warning beside **Warranties** in the sidebar counts the **Ending soon**
+tab. It disappears when that tab is empty.
 
-Open **Warranties** in the sidebar for a group-wide view. At the top, four summary cards count your items by warranty status. Below them, tabs let you focus on one bucket at a time:
+A warranty covers its item through the end date, including that day. Days
+are counted in UTC: on the end date the warranty counts as covered until
+midnight UTC, whatever your time zone. A warranty that ends within 60 days
+still covers the item, so it counts as covered and as ending soon.
+
+Warranty figures count only the items **All Items** lists by default: items
+in use that are not waiting for review. A sold, lost or stolen item, or an
+item marked as draft, keeps its warranty date but is on none of the tabs
+and in none of the counts. **Reports & Analytics**, this page, the sidebar,
+your profile and an area's **Covered today** all count the same way.
+
+Open **Warranties** in the sidebar for a group-wide view. At the top, three
+summary cards add up to those items: **Covered today**, with how many of
+those warranties end within 60 days, **Expired**, and **No end date**.
+Below them, tabs let you focus on one list at a time:
 
 | Tab | What's in it |
 | --- | --- |
-| **Expiring** | Warranties expiring in the next 60 days — the most actionable bucket, shown first. |
-| **Active** | Items still comfortably under warranty. |
-| **Expired** | Warranties that have already lapsed, most-recently-expired on top. |
-| **No Warranty** | Tracked items that don't have a warranty date set yet. |
+| **Covered** | Every warranty that covers its item today, the next to end on top. |
+| **Ending soon** | The covered warranties that end within the next 60 days. This tab opens first. |
+| **Expired** | Warranties whose end date has passed, most-recently-expired on top. |
+| **No end date** | Items that don't have a warranty end date set. |
+
+The **Warranty** filter on **All Items** offers the same date ranges without
+overlap: **More than 60 days left**, **Ends within 60 days**, **Expired** and
+**No end date**. With the list's default of hiding inactive items, select
+the first two to list the same items as **Covered today**.
 
 Each row shows the item name, its area, the expiry date, and a coloured "**N days left**" or "**N days ago**" line so you can see urgency at a glance. Click any row to jump straight to that item's **Warranty** tab.
 

@@ -318,7 +318,7 @@
     "currentPriceForeign": "Aktuální hodnota ({{groupCurrency}})",
     "currentPriceHelp": "Aktuální prodejní / pojistná hodnota v měně skupiny.",
     "draft": "Uložit jako koncept",
-    "draftHelp": "Povinná pole jsou nepovinná — dokončíte později",
+    "draftHelp": "Odložte ji nedokončenou a dokončete později",
     "extraSerialNumbers": "Další sériová čísla",
     "extraSerialNumbersHelp": "Vícedílné produkty jich mohou mít několik.",
     "foreignCurrencyBanner": "Skupina používá {{groupCurrency}}. Vyplňte alespoň jedno z níže uvedených polí, aby bylo možné hodnotu položky použít v reportech.",
@@ -346,6 +346,7 @@
     "sellerGone": "Tento prodejce byl smazán. Vyberte jiného nebo prodejce odeberte.",
     "sellerPlaceholder": "Vyberte prodejce",
     "sellerScanned": "Sken přečetl prodejce „{{name}}“.",
+    "sellerScannedSave": "Nejprve tohoto prodejce vytvořte nebo vyberte, nebo znovu stiskněte „{{action}}“ a uložte bez prodejce.",
     "sellerUseExisting": "Použít {{name}}",
     "serialNumber": "Sériové číslo",
     "serialNumberHelp": "Najdete na štítku zařízení nebo obalu",
@@ -533,9 +534,10 @@
         "sellerComment": "Prodejce: {{name}}",
         "title": "Vyplnit pomocí AI",
         "unavailable": {
-          "detail": "Pro vaši organizaci není nastaven žádný poskytovatel AI, takže položky vyplníte ručně. Správce ho může nastavit v administraci.",
+          "detail": "Pro vaši organizaci není nastaven žádný poskytovatel AI, takže položky vyplníte ručně.",
           "fillManually": "Vyplnit ručně",
-          "title": "Skenování pomocí AI není k dispozici"
+          "title": "Skenování pomocí AI není k dispozici",
+          "manual": "Skenování pomocí AI tu není k dispozici, údaje proto vyplňte ručně."
         }
       },
       "basics": {
@@ -686,7 +688,13 @@
       "tag": "Štítek {{tag}}",
       "tagAny": "Kterýkoli z: {{tag}}",
       "text": "Hledat „{{text}}“",
-      "untagged": "Bez štítků"
+      "untagged": "Bez štítků",
+      "warrantyRange": {
+        "active": "Záruka déle než 60 dní",
+        "expired": "Záruka vypršela",
+        "expiring": "Záruka končí do 60 dnů",
+        "none": "Záruka bez data konce"
+      }
     },
     "dashboard": {
       "count_one": "{{count}} položka",
@@ -1255,5 +1263,11 @@
     "titleMany_many": "Přesunout {{count}} položky do jiné skupiny",
     "titleMany_one": "Přesunout {{count}} položku do jiné skupiny",
     "titleMany_other": "Přesunout {{count}} položek do jiné skupiny"
+  },
+  "warrantyRange": {
+    "active": "Zbývá víc než 60 dní",
+    "expired": "Vypršela",
+    "expiring": "Končí do 60 dnů",
+    "none": "Bez data konce"
   }
 }

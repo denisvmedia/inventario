@@ -15,7 +15,9 @@ Chcete-li prohlídku vidět znovu, otevřete uživatelskou nabídku (klikněte n
 
 ## Nastavte první skupinu
 
-Pokud jste si založili účet bez první položky, klikněte na uvítací stránce na **Vytvořit skupinu**. Zadejte název a v poli **Měna skupiny** vyberte měnu pro aktuální hodnoty a součty. Pozdější změna vyžaduje migraci měny v [nastavení skupiny](../groups-and-sharing/). Zvolte **Domácnost** nebo **Sbírka** a klikněte na **Vytvořit skupinu**.
+Pokud jste si založili účet bez první položky, klikněte na uvítací stránce na **Vytvořit skupinu**. Zadejte název a v poli **Měna skupiny** vyberte měnu pro aktuální hodnoty a součty. Pozdější změna vyžaduje migraci měny v [nastavení skupiny](../groups-and-sharing/). Zvolte **Domácnost** nebo **Sbírka** a klikněte na **Vytvořit skupinu**. Nová skupina se otevře na stránce se všemi položkami, prázdná až do přidání první položky. Součty skupiny se objeví v přehledech, jakmile skupina obsahuje položky.
+
+Pokud vás někdo pozval do své skupiny, vlastní skupinu nepotřebujete. Otevřete odkaz s pozvánkou, který jste dostali e-mailem nebo ve zprávě, a zvolte **Přijmout pozvánku**. Uvítací stránka to připomíná pod textem **nebo se připojte pozvánkou**.
 
 Pokud jste před přihlášením zvolili **Přidejte svou první položku**, formulář první skupiny se otevře s navrženým názvem a měnou. Zkontrolujte je, vyberte typ inventáře a vytvořte skupinu. Pokud vás aplikace požádá o částky v měně skupiny, zadejte je a klikněte na **Uložit položku**. Nákupní cena zůstane v původní měně.
 
@@ -27,13 +29,15 @@ Pokud jste před přihlášením zvolili **Přidejte svou první položku**, for
 2. Otevře se dialog **Přidat položku**. Začít můžete dvěma způsoby:
    - **Vyplnit pomocí AI** — přetáhněte fotku nebo PDF s účtenkou či fakturou a nechte AI formulář předvyplnit (viz [Vyplnění pomocí AI](#vyplnění-pomocí-ai) níže).
    - **Vyplnit ručně** — údaje zadáte sami.
-3. Projděte jednotlivé kroky — **Základ → Nákup → Záruka → Doplňky → Soubory**:
-   - **Základ** — název, množství a hlavní údaje.
+3. Vyplňte krok **Základní údaje**: název, typ, množství a hlavní údaje. Jednoduché
+   položce to stačí, uložte ji tlačítkem **Přidat položku**.
+4. Chcete-li zadat víc, klikněte místo toho na **Pokračovat** a projděte další
+   kroky. Tlačítko **Přidat položku** je na každém kroku.
    - **Nákup** — datum nákupu, cena a měna.
    - **Záruka** — datum konce záruky a poznámky.
    - **Doplňky** — nepovinná pole včetně štítků.
    - **Soubory** — volitelně připojte fotky, účtenky nebo návody (můžete je doplnit i později).
-4. Kliknutím na tlačítko pro vytvoření položku uložíte. Nová položka se otevře, abyste ji mohli zkontrolovat.
+5. Nová položka se otevře, abyste ji mohli zkontrolovat.
 
 ![Dialog Přidat položku s možnostmi Vyplnit pomocí AI a Vyplnit ručně](../../../assets/screenshots/add-item-dialog.png)
 

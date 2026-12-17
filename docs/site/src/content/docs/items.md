@@ -32,8 +32,11 @@ menu sit above the list, so the first items show without scrolling. See
    - **Fill with AI** — drop in a photo or a receipt/invoice PDF and let AI
      pre-fill the form (see [The Add item dialog, step by step](#the-add-item-dialog-step-by-step)).
    - **Fill manually** — type the details yourself.
-4. Work through the steps and click **Add item** on the last step to save. Your
-   new item opens so you can review it.
+4. Fill in **Basics**. For a simple item the name, type and quantity are
+   enough: click **Add item** to save it right away. To record a purchase,
+   a warranty, extras or files first, click **Continue** instead; **Add item**
+   is on every step. Your new item opens so you can review it, with the
+   focus on its name.
 
 To add several items from a pile of receipts or photos at once, see
 [Add items from files](#add-items-from-files).
@@ -51,6 +54,18 @@ top: **Basics → Purchase → Warranty → Extras → Files**. Use **Continue**
 **Back** to move between them, or click a segment you've already visited to jump
 straight to it.
 
+**Add item** is on every step and saves what all the steps hold, including the
+files you added on **Files**. It checks every step first: a required field
+that is empty, or a value that needs fixing on a step you already filled in,
+such as a purchase date in the future or a custom field value, opens that
+step with the field marked instead of being skipped. Pressing Enter in a
+field moves on to the next step, it does not save.
+
+When you close the dialog with **Cancel**, Escape or the close button, the
+focus goes back to the **Add item** button you opened it with: the one in the
+sidebar, on the dashboard or on the page. When you opened the dialog from its
+web address, the focus goes to the **Add item** button on **All Items**.
+
 The same dialog edits an existing item when you click **All fields** on the
 item's edit form (see [Edit an item](#edit-an-item)). Its title then reads
 **Edit item**, every segment can be clicked from the start, and **Save changes**
@@ -65,8 +80,8 @@ AI scanning works when your group has an AI provider: the group's own, set up
 by a group administrator (see [Choose the group's AI scanning](../groups-and-sharing/#choose-the-groups-ai-scanning)),
 the organization's own, set up by an administrator in the back office, or the
 server's. When it has none, or AI scanning is turned off for the group,
-the dialog opens straight on the form with a note that AI scanning is not
-available, and you fill in the item yourself.
+the dialog opens straight on the form, with a short note below the **Basics**
+fields that AI scanning is not available, and you fill in the item yourself.
 
 If AI vision is available:
 
@@ -413,7 +428,10 @@ Totals add up the prices that are known and say how many items they leave out.
 An item's value is its current value, or its purchase price in the group
 currency when the current value is unknown. The **Estimated total value** card
 in **Reports & Analytics** and the **Est. value** of an area read, for example,
-"Excludes 2 items without a value". The insurance report does the same for its
+"Excludes 2 items without a value". When none of the items has a known value,
+the total shows **—** rather than a zero. Items marked as draft and items that
+are no longer in use never count towards the estimated total value; Reports &
+Analytics and your profile say how many there are. The insurance report does the same for its
 totals; see [Reports](../reports/).
 
 ## Save as draft
@@ -861,7 +879,10 @@ The **All Items** page lists every item in your group. Across the top you have:
 - **Fields** — filter by the values of your group's
   [custom fields](../custom-fields/#find-items-by-their-custom-fields). The
   menu appears once your group has a custom field.
-- **Warranty** — filter by warranty state (active, expiring, expired, or none).
+- **Warranty** — filter by the warranty end date: **More than 60 days left**,
+  **Ends within 60 days**, **Expired**, or **No end date**. The ranges do not
+  overlap. With inactive items hidden, the default, the first two list the
+  same items as **Covered today**.
 - **Lent out** — show only items currently lent out.
 - **No location** — show only items not placed in any area. Turning it on
   clears the **Location** filter.

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished } from "vitest"
 import { http as msw, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
 import { screen, waitFor } from "@testing-library/react"
@@ -10,6 +10,10 @@ import { server } from "@/test/server"
 import { clearAuth } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
+import { i18next } from "@/i18n"
+import csAuth from "@/i18n/locales/cs/auth.json"
+import enAuth from "@/i18n/locales/en/auth.json"
+import ruAuth from "@/i18n/locales/ru/auth.json"
 
 const api = (path: string) => `${window.location.origin}/api/v1${path}`
 
@@ -98,5 +102,66 @@ describe("VerifyEmailPage — error classification", () => {
     renderVerify("/verify-email?token=old")
 
     await waitFor(() => expect(screen.getByTestId("verify-expired")).toBeInTheDocument())
+  })
+})
+
+// #3291: the server's message is English. The page shows its own copy for
+// the status next to it, in the user's language.
+describe("VerifyEmailPage — success copy", () => {
+  const catalogs = { en: enAuth, cs: csAuth, ru: ruAuth }
+  // The bodies GET /verify-email answers, as go/apiserver/registration.go
+  // writes them.
+  const responses = {
+    verified: { message: "Email verified successfully. You can now log in.", status: "verified" },
+    already_verified: {
+      message: "Email already verified. You can log in now.",
+      status: "already_verified",
+    },
+  } as const
+
+  describe.each(Object.keys(catalogs) as (keyof typeof catalogs)[])("in %s", (lng) => {
+    const v = catalogs[lng].verify
+    const expected = {
+      verified: { title: v.successTitle, body: v.verifiedBody },
+      already_verified: { title: v.alreadyVerifiedTitle, body: v.alreadyVerifiedBody },
+    }
+
+    it.each(Object.keys(responses) as (keyof typeof responses)[])(
+      "shows the %s outcome and a sign-in action that opens sign-in",
+      async (status) => {
+        await i18next.changeLanguage(lng)
+        onTestFinished(async () => {
+          await i18next.changeLanguage("en")
+        })
+        server.use(msw.get(api("/verify-email"), () => HttpResponse.json(responses[status])))
+
+        renderVerify("/verify-email?token=tok-1")
+        const success = await screen.findByTestId("verify-success")
+        expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(expected[status].title)
+        expect(success).toHaveTextContent(expected[status].body)
+        expect(success).not.toHaveTextContent(responses[status].message)
+        const action = screen.getByRole("link", { name: v.signIn })
+        expect(action).toHaveAttribute("href", "/login")
+      }
+    )
+  })
+
+  it("falls back to the server's message for a status it does not know", async () => {
+    server.use(
+      msw.get(api("/verify-email"), () =>
+        HttpResponse.json({ message: "Email verified.", status: "something_new" })
+      )
+    )
+    renderVerify("/verify-email?token=tok-1")
+    const success = await screen.findByTestId("verify-success")
+    expect(success).toHaveTextContent(enAuth.verify.successTitle)
+    expect(success).toHaveTextContent("Email verified.")
+  })
+
+  it("falls back to the generic copy when the body is empty", async () => {
+    server.use(msw.get(api("/verify-email"), () => HttpResponse.json({})))
+    renderVerify("/verify-email?token=tok-1")
+    const success = await screen.findByTestId("verify-success")
+    expect(success).toHaveTextContent(enAuth.verify.successFallback)
   })
 })

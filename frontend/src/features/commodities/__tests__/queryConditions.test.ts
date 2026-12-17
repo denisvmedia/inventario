@@ -53,7 +53,7 @@ describe("queryConditions", () => {
       "Home",
       "Garage",
       "Seller Ikea",
-      "Expiring Soon",
+      "Warranty ends within 60 days",
       "Lent out",
       "Any of: RED",
       "Any of: BLUE",

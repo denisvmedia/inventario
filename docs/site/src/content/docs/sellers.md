@@ -15,7 +15,7 @@ sellers (see [Groups & sharing](../groups-and-sharing/)).
 
 ## Open the Sellers page
 
-Click **Sellers** in the **Group** section of the sidebar, or search for
+Click **Sellers** in the **Catalog** section of the sidebar, or search for
 "Sellers" in the search window at the top of every page.
 
 Each row shows the seller's name, the host of its website (a link that opens
@@ -77,7 +77,9 @@ on **Review extracted details**:
 - If not, Inventario creates nothing on its own. The **Purchase** step shows the
   name the scan read, with a **Create seller** button that opens the dialog
   with the name filled in. If a seller with that name exists by then,
-  the button offers to use it instead.
+  the button offers to use it instead. When you save from another step
+  before you have seen the **Purchase** step, the save opens **Purchase**
+  first; save again to keep the item without a seller.
 
 [Add items from files](../items/#add-items-from-files) works the same way: a
 draft made from a receipt names your group's seller with that name, or shows

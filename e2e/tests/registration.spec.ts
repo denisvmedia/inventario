@@ -115,6 +115,7 @@ test.describe('Register page — happy path', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           message: 'Registration successful. Please check your email to verify your account.',
+          status: 'verification_required',
         }),
       }),
     );
@@ -125,7 +126,7 @@ test.describe('Register page — happy path', () => {
     await fillAndSubmitRegister(page, 'E2E User', email, 'Password123!');
 
     await expect(page.locator('.success-message')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('.success-message')).toContainText('check your email');
+    await expect(page.locator('.success-message')).toContainText('Check your email');
   });
 });
 
@@ -184,7 +185,10 @@ test.describe('Registration mode — open', () => {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Registration successful. Please check your email to verify your account.' }),
+        body: JSON.stringify({
+          message: 'Registration successful. Please check your email to verify your account.',
+          status: 'verification_required',
+        }),
       }),
     );
 
@@ -192,17 +196,21 @@ test.describe('Registration mode — open', () => {
     await fillAndSubmitRegister(page, 'Open User', `open-${Date.now()}@example.com`, 'Password123!');
 
     await expect(page.locator('.success-message')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('.success-message')).toContainText('check your email');
+    await expect(page.locator('.success-message')).toContainText('Check your email');
+    await expect(page.locator('.success-message')).toContainText('verify your address');
   });
 });
 
 test.describe('Registration mode — approval', () => {
-  test('shows "pending administrator approval" success message', async ({ page }) => {
+  test('shows the "waiting for approval" success message', async ({ page }) => {
     await page.route('**/api/v1/register', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Registration successful. Your account is pending administrator approval.' }),
+        body: JSON.stringify({
+          message: 'Registration successful. Your account is pending administrator approval.',
+          status: 'approval_required',
+        }),
       }),
     );
 
@@ -210,7 +218,8 @@ test.describe('Registration mode — approval', () => {
     await fillAndSubmitRegister(page, 'Approval User', `approval-${Date.now()}@example.com`, 'Password123!');
 
     await expect(page.locator('.success-message')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('.success-message')).toContainText('pending administrator approval');
+    await expect(page.locator('.success-message')).toContainText('Waiting for approval');
+    await expect(page.locator('.success-message')).toContainText('once an administrator approves it');
   });
 });
 

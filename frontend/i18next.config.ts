@@ -207,6 +207,13 @@ export default defineConfig({
       "commodities:status.*",
       "commodities:sort.*",
       "commodities:warranty.*",
+      // commodities:warrantyRange.* — the warranty filter and the warranty
+      //   health chart name each CommodityWarrantyStatus as a range of the
+      //   end date via `t(\`commodities:warrantyRange.${status}\`)`.
+      "commodities:warrantyRange.*",
+      // commodities:savedViews.conditions.warrantyRange.* — the condition
+      //   chips of a saved view, same lookup.
+      "commodities:savedViews.conditions.warrantyRange.*",
       // commodities:form.step.ai.review.confidence.* — AiScanStep
       //   resolves the confidence chip via
       //   `t(\`commodities:form.step.ai.review.confidence.${band}\`)`
@@ -253,10 +260,12 @@ export default defineConfig({
       "commodities:detail.statusTransitionDialog.*",
       // warranties:list.tab.* — WarrantiesListPage builds tab labels
       //   via `t(\`warranties:list.tab.${s}\`)` over the closed
-      //   {all,active,expiring,expired,none} union.
+      //   {covered,expiring,expired,none} union.
       // warranties:list.empty.* — same shape, per-tab empty state copy.
+      // warranties:list.summary.* — same shape, per-card summary labels.
       "warranties:list.tab.*",
       "warranties:list.empty.*",
+      "warranties:list.summary.*",
       // commodities:detail.historyEvent.loanField.* — built from
       //   `t(\`commodities:detail.historyEvent.loanField.${key}\`)` over
       //   the four mutable loan fields (borrower_name, borrower_contact,

@@ -24,7 +24,7 @@ that type. Removing the set keeps those links; change them under
 
 ## Open the Custom fields page
 
-Click **Custom fields** in the **Group** section of the sidebar, or search for
+Click **Custom fields** in the **Catalog** section of the sidebar, or search for
 "Custom fields" in the search window at the top of every page.
 
 When your group has no fields, choose **Create field** or **Back to items**.
