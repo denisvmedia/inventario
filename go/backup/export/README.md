@@ -50,6 +50,8 @@ A link to a draft the archive does not carry is left out; a file with no other l
 
 Standalone files have no parent entity that could imply them into a selection, so they ride along with whole-class exports only — matching the legacy XML exporter.
 
+A location picked with `include_all` (what the wizard sends) selects all its areas, and an area picked with `include_all`, or selected that way, selects all its items (`expandSubtrees` in `inb_builder.go`); the rows it adds count as explicitly selected, so their files come along. Rows in the Trash are not selected. The legacy XML exporter ignores `include_all`.
+
 `selected_items` scopes entity files on the **explicit** selection, not on what the archive happens to emit: a selected commodity forces its parent location/area document to be emitted so the item has a home, but that implied parent's files stay out. Scoping on "emitted" instead would silently bundle a location's lease/floor plans into an archive where the user only picked one item — and would diverge from the legacy XML exporter, whose `selectedFileScope` is built from the selected item IDs alone (`service_legacy_xml.go`).
 
 A file whose blob is missing or unsized (orphan row, manual blob delete) is **dropped** from the document and the statistics in every branch. The tar header needs an exact size up front, and a restore hard-fails on a declared reference whose member never arrives.
@@ -78,7 +80,7 @@ The pre-#534 XML format (root `<inventory>` with base64-embedded file data) is *
 
 ### 1. Multiple Export Types
 - **Full group backup** (`full_database`): every row of the export's group outside the Trash; other groups are never in it
-- **Selected Items**: Export specific locations, areas, or commodities
+- **Selected Items**: Export specific locations, areas, or commodities; a location or area picked with `include_all` brings everything under it
 - **Locations / Areas / Commodities**: Scoped exports
 - **Imported**: Placeholder type for externally imported backups (skipped by the worker)
 
