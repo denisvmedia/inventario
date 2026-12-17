@@ -1242,11 +1242,11 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 #### 2026-12-17 — A new verification link from the verify page and from the sign-in error
 
-- **Issue/PR**: #3343 / PR (pending)
+- **Issue/PR**: #3343 / PR #3349
 - **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) `VerifyEmailScreen` gives the expired state a primary **Request new link** button that leads nowhere, and the invalid state a primary **Back to sign in** button. The mock has no page that asks for a new verification link, and its sign-in form has no error state.
 - **Reality**: The expired and the invalid state of `frontend/src/pages/auth/VerifyEmailPage.tsx` both show a full-width primary **Request new link** button with an `ArrowRight` icon above the existing **Back to sign in** text link. It opens `/resend-verification` (`frontend/src/pages/auth/ResendVerificationPage.tsx`), which copies the mock's forgot-password form: a **Back to sign in** link with `ArrowLeft`, the title "Get a new verification link", a muted subtitle, the Email field with the `Mail` icon and a full-width **Send link** button. A sent request shows the anatomy of the mock's `ForgotPasswordSent`: the `Mail` icon in a `bg-primary/10` circle, "Check your email", one neutral sentence naming the address in `font-medium text-foreground` ("If an account with the address … waits for its confirmation, we sent a new link to it. The link is valid for 24 hours."), the muted "Didn't get the email?" box with an outline **Send it again** button, and **Back to sign in**. A 429 shows a destructive `Alert`, "Too many requests from your network. Try again in an hour.", and any other failure a generic translated one. On `/login`, when sign-in is refused because the account is not active, the destructive `Alert` under the password field reads "This account is not active. It may still wait for its email confirmation or for an administrator, or an administrator deactivated it." and ends with an underlined link, **Send a new verification link**, that opens the same page with the address filled in. The sign-in form itself is unchanged.
 - **Why**: not present in mock. #3343: an expired link was a dead end for an account that signed up without approval, and the docs promised a way to get a new link from the sign-in page. The server answers every address the same way, so the page shows one neutral confirmation, and sign-in already refuses every inactive account with the same answer, so the link appears for all of them.
-- **Approved by**: pending, the owner's explicit approval was requested on 2026-12-17 and must be recorded before merge.
+- **Approved by**: user (explicit), 2026-12-17, for #3349.
 - **Reversion plan**: Follow the mock when it draws a page for a new verification link or a sign-in error state.
 
 #### 2026-12-17 — Sign-up form on phones and localized sign-up outcomes
@@ -1883,11 +1883,11 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 #### 2026-12-17 — Back office: a state for an account that waits for its email confirmation
 
-- **Issue/PR**: #3344 / PR (pending)
+- **Issue/PR**: #3344 / PR #3349
 - **Mock**: [`design-mocks/src/views/admin/admin-shared.tsx`](../../design-mocks/src/views/admin/admin-shared.tsx) `AccountStateBadge` has two states, **Active** (`status-active`) and **Blocked** (`status-expired`). [`UserDetailView.tsx`](../../design-mocks/src/views/admin/UserDetailView.tsx) offers **Block user** for an active user and **Unblock user** for a blocked one.
 - **Reality**: `AccountStateBadge` in `frontend/src/pages/admin/admin-shared.tsx` has a third state, **Waiting for email confirmation**, with the same dot-and-label anatomy in the `status-expiring` (amber) colors. It shows in the tenant's Users table and in the header of `frontend/src/pages/admin/AdminUserDetailPage.tsx`. For such an account the user page offers an outline **Activate without confirmation** button (`CircleCheck`) and the destructive outline **Block user**, not **Unblock user**. Activation opens the existing reason dialog titled "Activate this account?", which says the person can then sign in without confirming the address, with an **Activate account** button; the block dialog says that a blocked account stays inactive even if the address is confirmed later. The disabled **Impersonate** button's hint asks to activate the account first. The Users tab filter's **Blocked only** reads **Inactive only**, because it lists these accounts too.
 - **Why**: #3344: such an account looked like one an administrator blocked, and the only action offered did not say that it skips the email confirmation.
-- **Approved by**: pending, the owner's explicit approval was requested on 2026-12-17 and must be recorded before merge.
+- **Approved by**: user (explicit), 2026-12-17, for #3349.
 - **Reversion plan**: Follow the mock when it draws a third account state.
 
 #### 2026-05-21 — Admin user detail Sessions section is a count summary, not a per-session table
