@@ -267,6 +267,9 @@ test.describe('Change status (#3299)', () => {
       await route.fulfill({ response, json });
     });
     await page.goto(itemHref(id));
+    // The menu is also absent while the members load, so wait until the
+    // header shows the role the page decides on.
+    await expect(page.locator('header').getByTestId('current-role')).toHaveText('Viewer');
     const detail = page.getByTestId('page-commodity-detail');
     await expect(detail.getByTestId('commodity-detail-status-pill')).toHaveText('Lost');
     await expect(detail.getByTestId('commodity-detail-terminal-status-label')).toHaveText('Lost');

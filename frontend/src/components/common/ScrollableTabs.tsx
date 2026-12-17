@@ -1,4 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps } from "react"
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
@@ -58,23 +65,34 @@ export function ScrollableTabsList({
     el.scrollTo({ left: next, behavior: smooth && !reduced ? "smooth" : "auto" })
   }, [])
 
-  useLayoutEffect(() => {
-    const el = viewport.current
-    if (!el) return
-    const revealSelected = (smooth: boolean) => {
+  const revealSelected = useCallback(
+    (smooth: boolean) => {
+      const el = viewport.current
+      if (!el) return
       const selected = el.querySelector<HTMLElement>('[role="tab"][data-state="active"]')
       if (selected) reveal(selected, smooth)
       measure()
-    }
+    },
+    [reveal, measure]
+  )
+
+  // Instantly on the first render (a direct link), smoothly afterwards.
+  useLayoutEffect(() => {
     revealSelected(shown.current)
     shown.current = true
-    if (typeof ResizeObserver === "undefined") return
-    // Labels change width with the language, counts and fonts.
+  }, [value, revealSelected])
+
+  // Labels change width with the language, counts and fonts. One observer
+  // for the life of the strip: a new one reports at once with the old
+  // scroll position and would cut a smooth scroll short.
+  useEffect(() => {
+    const el = viewport.current
+    if (!el || typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver(() => revealSelected(false))
     observer.observe(el)
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
-  }, [value, reveal, measure])
+  }, [revealSelected])
 
   function page(direction: -1 | 1) {
     const el = viewport.current
@@ -108,12 +126,14 @@ export function ScrollableTabsList({
         </TabsPrimitive.List>
       </div>
       {/* Pointer shortcuts only: the tabs themselves stay reachable by
-          keyboard and screen readers, so these are hidden from both. */}
+          keyboard and screen readers, so these are hidden from both and
+          never take focus, which would fall to the page when one goes. */}
       {more.back ? (
         <button
           type="button"
           tabIndex={-1}
           aria-hidden="true"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => page(-1)}
           className="absolute top-0 bottom-px left-0 flex w-8 items-center justify-center bg-background text-muted-foreground hover:text-foreground"
           data-slot="scrollable-tabs-back"
@@ -127,6 +147,7 @@ export function ScrollableTabsList({
           type="button"
           tabIndex={-1}
           aria-hidden="true"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => page(1)}
           className="absolute top-0 right-0 bottom-px flex w-8 items-center justify-center bg-background text-muted-foreground hover:text-foreground"
           data-slot="scrollable-tabs-forward"

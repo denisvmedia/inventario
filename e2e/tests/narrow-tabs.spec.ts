@@ -22,8 +22,18 @@ import {
 const LANGUAGES = ['en', 'cs', 'ru'] as const;
 const WIDTHS = [360, 390] as const;
 
-// Show the app in another language without changing the seeded group.
+// Labels that show the language is in place before a tab is chosen.
+const LABELS = {
+  en: { maintenance: 'Maintenance', inbox: 'Inbox', upcoming: 'Upcoming' },
+  cs: { maintenance: 'Údržba', inbox: 'Schránka', upcoming: 'Nadcházející' },
+  ru: { maintenance: 'Обслуживание', inbox: 'Входящие', upcoming: 'Предстоящие' },
+} as const;
+
+// Show the app in another language without changing the seeded group: it
+// starts in that language, and the group settings keep it there instead of
+// switching after they load.
 async function useLanguage(page: Page, language: string) {
+  await page.addInitScript((lang) => localStorage.setItem('inventario-language', lang), language);
   await page.route('**/api/v1/g/*/settings', async (route) => {
     const response = await route.fetch();
     const json = { ...(await response.json()), appearanceLanguage: language };
@@ -118,7 +128,7 @@ test.describe('Tab strips on a phone (#3289)', () => {
         const edit = page.getByTestId('commodity-detail-edit');
         const panel = page.getByRole('tabpanel');
         await expect(strip).toBeVisible();
-        await expect(tab('maintenance')).toBeAttached();
+        await expect(tab('maintenance')).toHaveText(LABELS[language].maintenance);
 
         // More tabs lie to the right of Details.
         await expect(tab('details')).toHaveAttribute('aria-selected', 'true');
@@ -173,11 +183,12 @@ test.describe('Tab strips on a phone (#3289)', () => {
       for (const width of [...WIDTHS, 455]) {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(`/g/${encodeURIComponent(slug)}/inbox`);
+        const title = page.getByTestId('page-inbox').getByRole('heading', { level: 1 });
+        await expect(title).toHaveText(LABELS[language].inbox);
         const last = page.getByTestId('inbox-tab-intake');
         await last.tap();
         await expect(last).toHaveAttribute('aria-selected', 'true');
         await expect(page).toHaveURL(/[?&]reason=intake/);
-        const title = page.getByTestId('page-inbox').getByRole('heading', { level: 1 });
         await expectAligned(page, [title, page.getByTestId('inbox-tab-all'), last, page.getByRole('tabpanel')]);
       }
     });
@@ -187,13 +198,14 @@ test.describe('Tab strips on a phone (#3289)', () => {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(`/g/${encodeURIComponent(slug)}/upcoming`);
+        const title = page.getByTestId('page-upcoming').getByRole('heading', { level: 1 });
+        await expect(title).toHaveText(LABELS[language].upcoming);
         const tabs = page.getByTestId('upcoming-tabs').getByRole('tab');
         const last = tabs.last();
         await last.tap();
         await expect(last).toHaveAttribute('aria-selected', 'true');
         await expect(page).toHaveURL(/[?&]kind=/);
         await expectRevealed(last);
-        const title = page.getByTestId('page-upcoming').getByRole('heading', { level: 1 });
         await expectAligned(page, [title, page.getByTestId('upcoming-window'), page.getByRole('tabpanel')]);
 
         await last.focus();
