@@ -76,8 +76,9 @@ func applyDefaults(fields []configField) error {
 
 // applyEnv sets every field whose environment variable is set from that
 // variable. An empty variable sets a text field to the empty string; for a
-// field of any other kind (a number, a bool, a duration) it counts as unset,
-// since deploy templates render a value nobody gave as an empty string.
+// field of any other kind (a number, a bool, a duration), and for a text field
+// tagged env-empty:"unset" such as a duration held as text, it counts as
+// unset, since deploy templates render a value nobody gave as an empty string.
 func applyEnv(fields []configField) error {
 	var errs []error
 	for _, f := range fields {
@@ -100,11 +101,11 @@ func applyEnv(fields []configField) error {
 
 // envSource returns the variable that sets the field f: the first of its
 // variables that is set, skipping the ones set to an empty string unless f is
-// a text field.
+// a text field without env-empty:"unset".
 func envSource(f configField) (string, bool) {
-	text := f.field.Type.Kind() == reflect.String
+	emptyIsValue := f.field.Type.Kind() == reflect.String && f.field.Tag.Get("env-empty") != "unset"
 	for _, name := range f.envNames {
-		if v, ok := os.LookupEnv(name); ok && (v != "" || text) {
+		if v, ok := os.LookupEnv(name); ok && (v != "" || emptyIsValue) {
 			return name, true
 		}
 	}

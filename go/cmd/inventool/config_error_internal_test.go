@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -46,16 +47,26 @@ func TestRootCommand_ConfigErrorStopsTheCommand(t *testing.T) {
 // TestRootCommand_HelpIgnoresConfigError pins that help still works with a
 // broken config file.
 func TestRootCommand_HelpIgnoresConfigError(t *testing.T) {
-	c := qt.New(t)
-	shared.ResetConfigErrorsForTesting(c)
-	useConfigFile(c, "migrate:\n  preview: maybe\n")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{args: []string{"help", "db", "migrations", "generate"}, want: "--preview"},
+		{args: []string{}, want: "Usage:"},
+	} {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
+			c := qt.New(t)
+			shared.ResetConfigErrorsForTesting(c)
+			useConfigFile(c, "migrate:\n  preview: maybe\n")
 
-	cmd := newRootCommand("db", "migrations", "generate", "--help")
-	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetErr(&out)
+			cmd := newRootCommand(tc.args...)
+			var out bytes.Buffer
+			cmd.SetOut(&out)
+			cmd.SetErr(&out)
 
-	c.Assert(cmd.Execute(), qt.IsNil)
-	c.Assert(out.String(), qt.Contains, "--preview")
-	c.Assert(shared.ConfigError(), qt.IsNotNil)
+			c.Assert(cmd.Execute(), qt.IsNil)
+			c.Assert(out.String(), qt.Contains, tc.want)
+			c.Assert(shared.ConfigError(), qt.IsNotNil)
+		})
+	}
 }

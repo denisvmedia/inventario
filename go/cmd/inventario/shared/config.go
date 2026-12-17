@@ -39,7 +39,9 @@ func GetConfigFile() string {
 // its env tag names, prefixed with the section ("INVENTARIO_RUN_" for "run");
 // the key its yaml tag names in the section; the value of its env-default
 // tag. A value in the file wins over the default even when it is false, 0 or
-// empty, and an environment variable set to an empty string is a value too.
+// empty. An environment variable set to an empty string sets a text field to
+// the empty string and counts as unset for any other field, and for a text
+// field tagged env-empty:"unset".
 //
 // target is overwritten whatever happens. A value that cannot be parsed keeps
 // the default and is reported in the returned error, which names the key or
@@ -81,8 +83,8 @@ func TryReadVirtualSection(sectionName string, target any) {
 
 // readSection reads the section at the top-level key fileKey of the config
 // file, or the top level itself when fileKey is empty, into target. Defaults
-// come first, then the file, then the environment, so each one overrides the
-// one before it whatever value it sets.
+// come first, then the file, then the environment, so each one that sets a
+// field overrides the one before it.
 func readSection(fileKey, envPrefixFull string, target any) error {
 	targetValue := reflect.ValueOf(target).Elem()
 	section := reflect.New(targetValue.Type()).Elem()

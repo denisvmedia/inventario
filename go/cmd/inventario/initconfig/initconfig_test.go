@@ -89,6 +89,9 @@ func TestDeploymentGuideSectionExample_Applies(t *testing.T) {
 
 	restore := shared.GetConfigFile()
 	c.Cleanup(func() { shared.SetConfigFile(restore) })
+	shared.SetConfigFile(filepath.Join(c.TempDir(), "absent.yaml"))
+	var base backofficebootstrap.Config
+	c.Assert(shared.ReadSection("backoffice.bootstrap", &base), qt.IsNil)
 	shared.SetConfigFile(writeConfig(c, example))
 	var cfg backofficebootstrap.Config
 	c.Assert(shared.ReadSection("backoffice.bootstrap", &cfg), qt.IsNil)
@@ -96,7 +99,7 @@ func TestDeploymentGuideSectionExample_Applies(t *testing.T) {
 	got := tagValues(cfg)
 	c.Check(unknownKeys(keys, got), qt.HasLen, 0)
 	assertValuesApply(c, keys, got)
-	assertValuesDifferFromDefaults(c, keys, tagValues(backofficebootstrap.Config{}))
+	assertValuesDifferFromDefaults(c, keys, tagValues(base))
 }
 
 // deploymentGuideConfigExamples returns the two config.yaml examples of the

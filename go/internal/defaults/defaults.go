@@ -157,6 +157,11 @@ func GetServerAddr() string {
 	return defaultConfig.Server.Addr
 }
 
+// GetFileURLExpiration returns the default lifetime of a signed file URL
+func GetFileURLExpiration() string {
+	return defaultConfig.Server.FileURLExpiration
+}
+
 // GetUploadLocation returns the default upload location
 func GetUploadLocation() string {
 	return defaultConfig.Server.UploadLocation

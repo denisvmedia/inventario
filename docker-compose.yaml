@@ -470,8 +470,6 @@ services:
       # Mount source code for development testing
       - ./go:/app/go:ro
       - ./frontend:/app/frontend:ro
-      # Temporary upload location
-      - /tmp/test-uploads
     working_dir: /app/go
     # Default command runs all tests
     command: ["go", "test", "-v", "-timeout", "${GO_TEST_TIMEOUT:-10m}", "./..."]

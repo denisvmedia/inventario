@@ -17,6 +17,10 @@ import (
 // both `run apiserver` and `run workers`. Subcommand-specific flags (for
 // example --workers-only / --workers-exclude) live on the same struct but are
 // only bound to CLI flags on the subcommand that consumes them.
+//
+// A setting that holds a duration as text carries env-empty:"unset": an empty
+// environment variable leaves it to the config file or the default, as it
+// does for a number, and SetDefaults gives an empty value its default.
 type Config struct {
 	Addr           string `yaml:"addr" env:"ADDR" env-default:":3333"`
 	UploadLocation string `yaml:"upload_location" env:"UPLOAD_LOCATION" env-default:""`
@@ -32,21 +36,21 @@ type Config struct {
 	MaxConcurrentExports             int    `yaml:"max_concurrent_exports" env:"MAX_CONCURRENT_EXPORTS" env-default:"0"`
 	MaxConcurrentImports             int    `yaml:"max_concurrent_imports" env:"MAX_CONCURRENT_IMPORTS" env-default:"0"`
 	MaxConcurrentRestores            int    `yaml:"max_concurrent_restores" env:"MAX_CONCURRENT_RESTORES" env-default:"0"`
-	ExportPollInterval               string `yaml:"export_poll_interval" env:"EXPORT_POLL_INTERVAL" env-default:""`
-	ImportPollInterval               string `yaml:"import_poll_interval" env:"IMPORT_POLL_INTERVAL" env-default:""`
-	RestorePollInterval              string `yaml:"restore_poll_interval" env:"RESTORE_POLL_INTERVAL" env-default:""`
-	RefreshTokenCleanupInterval      string `yaml:"refresh_token_cleanup_interval" env:"REFRESH_TOKEN_CLEANUP_INTERVAL" env-default:""`
-	EmailVerificationCleanupInterval string `yaml:"email_verification_cleanup_interval" env:"EMAIL_VERIFICATION_CLEANUP_INTERVAL" env-default:""`
-	MagicLinkTokenCleanupInterval    string `yaml:"magic_link_token_cleanup_interval" env:"MAGIC_LINK_TOKEN_CLEANUP_INTERVAL" env-default:""`
-	OperationSlotCleanupInterval     string `yaml:"operation_slot_cleanup_interval" env:"OPERATION_SLOT_CLEANUP_INTERVAL" env-default:""`
-	GroupPurgeInterval               string `yaml:"group_purge_interval" env:"GROUP_PURGE_INTERVAL" env-default:""`
-	WarrantyReminderInterval         string `yaml:"warranty_reminder_interval" env:"WARRANTY_REMINDER_INTERVAL" env-default:""`
-	StorageQuotaReminderInterval     string `yaml:"storage_quota_reminder_interval" env:"STORAGE_QUOTA_REMINDER_INTERVAL" env-default:""`
+	ExportPollInterval               string `yaml:"export_poll_interval" env:"EXPORT_POLL_INTERVAL" env-default:"" env-empty:"unset"`
+	ImportPollInterval               string `yaml:"import_poll_interval" env:"IMPORT_POLL_INTERVAL" env-default:"" env-empty:"unset"`
+	RestorePollInterval              string `yaml:"restore_poll_interval" env:"RESTORE_POLL_INTERVAL" env-default:"" env-empty:"unset"`
+	RefreshTokenCleanupInterval      string `yaml:"refresh_token_cleanup_interval" env:"REFRESH_TOKEN_CLEANUP_INTERVAL" env-default:"" env-empty:"unset"`
+	EmailVerificationCleanupInterval string `yaml:"email_verification_cleanup_interval" env:"EMAIL_VERIFICATION_CLEANUP_INTERVAL" env-default:"" env-empty:"unset"`
+	MagicLinkTokenCleanupInterval    string `yaml:"magic_link_token_cleanup_interval" env:"MAGIC_LINK_TOKEN_CLEANUP_INTERVAL" env-default:"" env-empty:"unset"`
+	OperationSlotCleanupInterval     string `yaml:"operation_slot_cleanup_interval" env:"OPERATION_SLOT_CLEANUP_INTERVAL" env-default:"" env-empty:"unset"`
+	GroupPurgeInterval               string `yaml:"group_purge_interval" env:"GROUP_PURGE_INTERVAL" env-default:"" env-empty:"unset"`
+	WarrantyReminderInterval         string `yaml:"warranty_reminder_interval" env:"WARRANTY_REMINDER_INTERVAL" env-default:"" env-empty:"unset"`
+	StorageQuotaReminderInterval     string `yaml:"storage_quota_reminder_interval" env:"STORAGE_QUOTA_REMINDER_INTERVAL" env-default:"" env-empty:"unset"`
 	// WeeklyDigestInterval is how often the digest worker wakes up, not how
 	// often it sends: the send window opens on Monday at WeeklyDigestSendHourUTC
 	// and stays open until the week ends, and the per-week claim means only the
 	// first tick inside it sends anything (#1391).
-	WeeklyDigestInterval string `yaml:"weekly_digest_interval" env:"WEEKLY_DIGEST_INTERVAL" env-default:""`
+	WeeklyDigestInterval string `yaml:"weekly_digest_interval" env:"WEEKLY_DIGEST_INTERVAL" env-default:"" env-empty:"unset"`
 	// WeeklyDigestSendHourUTC is the hour on Monday, in UTC, at which the digest
 	// goes out. Per-user timezones are a follow-up.
 	//
@@ -54,25 +58,25 @@ type Config struct {
 	// distinguishable: with 0 as the zero value, an operator asking for 00:00
 	// would have it silently replaced by the built-in default.
 	WeeklyDigestSendHourUTC      int    `yaml:"weekly_digest_send_hour_utc" env:"WEEKLY_DIGEST_SEND_HOUR_UTC" env-default:"-1"`
-	LoanReminderInterval         string `yaml:"loan_reminder_interval" env:"LOAN_REMINDER_INTERVAL" env-default:""`
+	LoanReminderInterval         string `yaml:"loan_reminder_interval" env:"LOAN_REMINDER_INTERVAL" env-default:"" env-empty:"unset"`
 	LoanReminderDueSoonDays      int    `yaml:"loan_reminder_due_soon_days" env:"LOAN_REMINDER_DUE_SOON_DAYS" env-default:"0"`
-	MaintenanceReminderInterval  string `yaml:"maintenance_reminder_interval" env:"MAINTENANCE_REMINDER_INTERVAL" env-default:""`
-	ItemReminderInterval         string `yaml:"item_reminder_interval" env:"ITEM_REMINDER_INTERVAL" env-default:""`
-	CurrencyMigrationInterval    string `yaml:"currency_migration_interval" env:"CURRENCY_MIGRATION_INTERVAL" env-default:""`
-	CurrencyMigrationRetention   string `yaml:"currency_migration_retention" env:"CURRENCY_MIGRATION_RETENTION" env-default:""`
-	BusinessMetricsInterval      string `yaml:"business_metrics_interval" env:"BUSINESS_METRICS_INTERVAL" env-default:""`
-	WorkerControlRefreshInterval string `yaml:"worker_control_refresh_interval" env:"WORKER_CONTROL_REFRESH_INTERVAL" env-default:""`
+	MaintenanceReminderInterval  string `yaml:"maintenance_reminder_interval" env:"MAINTENANCE_REMINDER_INTERVAL" env-default:"" env-empty:"unset"`
+	ItemReminderInterval         string `yaml:"item_reminder_interval" env:"ITEM_REMINDER_INTERVAL" env-default:"" env-empty:"unset"`
+	CurrencyMigrationInterval    string `yaml:"currency_migration_interval" env:"CURRENCY_MIGRATION_INTERVAL" env-default:"" env-empty:"unset"`
+	CurrencyMigrationRetention   string `yaml:"currency_migration_retention" env:"CURRENCY_MIGRATION_RETENTION" env-default:"" env-empty:"unset"`
+	BusinessMetricsInterval      string `yaml:"business_metrics_interval" env:"BUSINESS_METRICS_INTERVAL" env-default:"" env-empty:"unset"`
+	WorkerControlRefreshInterval string `yaml:"worker_control_refresh_interval" env:"WORKER_CONTROL_REFRESH_INTERVAL" env-default:"" env-empty:"unset"`
 	// Orphan-file GC (#2237). Mode is off | report | delete and is validated
 	// at startup — an unknown value fails fast rather than silently defaulting
 	// a destructive knob.
-	OrphanFileGCInterval string `yaml:"orphan_file_gc_interval" env:"ORPHAN_FILE_GC_INTERVAL" env-default:""`
-	OrphanFileGCMinAge   string `yaml:"orphan_file_gc_min_age" env:"ORPHAN_FILE_GC_MIN_AGE" env-default:""`
+	OrphanFileGCInterval string `yaml:"orphan_file_gc_interval" env:"ORPHAN_FILE_GC_INTERVAL" env-default:"" env-empty:"unset"`
+	OrphanFileGCMinAge   string `yaml:"orphan_file_gc_min_age" env:"ORPHAN_FILE_GC_MIN_AGE" env-default:"" env-empty:"unset"`
 	OrphanFileGCMode     string `yaml:"orphan_file_gc_mode" env:"ORPHAN_FILE_GC_MODE" env-default:""`
 	// TrashRetention is how long a deleted item or file stays in Trash before
 	// the purge worker deletes it for good; TrashPurgeInterval is how often
 	// that worker runs.
-	TrashRetention     string `yaml:"trash_retention" env:"TRASH_RETENTION" env-default:""`
-	TrashPurgeInterval string `yaml:"trash_purge_interval" env:"TRASH_PURGE_INTERVAL" env-default:""`
+	TrashRetention     string `yaml:"trash_retention" env:"TRASH_RETENTION" env-default:"" env-empty:"unset"`
+	TrashPurgeInterval string `yaml:"trash_purge_interval" env:"TRASH_PURGE_INTERVAL" env-default:"" env-empty:"unset"`
 
 	JWTSecret      string `yaml:"jwt_secret" env:"JWT_SECRET" env-default:""`
 	FileSigningKey string `yaml:"file_signing_key" env:"FILE_SIGNING_KEY" env-default:""`
@@ -84,22 +88,22 @@ type Config struct {
 	// random seed makes every backup re-signable but means archives signed
 	// before a restart verify only with the public key printed at that boot.
 	BackupSigningKey              string `yaml:"backup_signing_key" env:"BACKUP_SIGNING_KEY" env-default:""`
-	FileURLExpiration             string `yaml:"file_url_expiration" env:"FILE_URL_EXPIRATION" env-default:"15m"`
-	ImpersonationTTL              string `yaml:"impersonation_ttl" env:"IMPERSONATION_TTL" env-default:"30m"`
+	FileURLExpiration             string `yaml:"file_url_expiration" env:"FILE_URL_EXPIRATION" env-default:"15m" env-empty:"unset"`
+	ImpersonationTTL              string `yaml:"impersonation_ttl" env:"IMPERSONATION_TTL" env-default:"30m" env-empty:"unset"`
 	ThumbnailMaxConcurrentPerUser int    `yaml:"thumbnail_max_concurrent_per_user" env:"THUMBNAIL_MAX_CONCURRENT_PER_USER" env-default:"0"`
 	ThumbnailRateLimitPerMinute   int    `yaml:"thumbnail_rate_limit_per_minute" env:"THUMBNAIL_RATE_LIMIT_PER_MINUTE" env-default:"0"`
 	ThumbnailBatchSize            int    `yaml:"thumbnail_batch_size" env:"THUMBNAIL_BATCH_SIZE" env-default:"0"`
-	ThumbnailPollInterval         string `yaml:"thumbnail_poll_interval" env:"THUMBNAIL_POLL_INTERVAL" env-default:""`
-	ThumbnailCleanupInterval      string `yaml:"thumbnail_cleanup_interval" env:"THUMBNAIL_CLEANUP_INTERVAL" env-default:""`
-	ThumbnailJobRetentionPeriod   string `yaml:"thumbnail_job_retention_period" env:"THUMBNAIL_JOB_RETENTION_PERIOD" env-default:""`
-	ThumbnailJobBatchTimeout      string `yaml:"thumbnail_job_batch_timeout" env:"THUMBNAIL_JOB_BATCH_TIMEOUT" env-default:""`
-	DetachedThumbnailJobTimeout   string `yaml:"detached_thumbnail_job_timeout" env:"DETACHED_THUMBNAIL_JOB_TIMEOUT" env-default:""`
+	ThumbnailPollInterval         string `yaml:"thumbnail_poll_interval" env:"THUMBNAIL_POLL_INTERVAL" env-default:"" env-empty:"unset"`
+	ThumbnailCleanupInterval      string `yaml:"thumbnail_cleanup_interval" env:"THUMBNAIL_CLEANUP_INTERVAL" env-default:"" env-empty:"unset"`
+	ThumbnailJobRetentionPeriod   string `yaml:"thumbnail_job_retention_period" env:"THUMBNAIL_JOB_RETENTION_PERIOD" env-default:"" env-empty:"unset"`
+	ThumbnailJobBatchTimeout      string `yaml:"thumbnail_job_batch_timeout" env:"THUMBNAIL_JOB_BATCH_TIMEOUT" env-default:"" env-empty:"unset"`
+	DetachedThumbnailJobTimeout   string `yaml:"detached_thumbnail_job_timeout" env:"DETACHED_THUMBNAIL_JOB_TIMEOUT" env-default:"" env-empty:"unset"`
 	TokenBlacklistRedisURL        string `yaml:"token_blacklist_redis_url" env:"TOKEN_BLACKLIST_REDIS_URL" env-default:""`
 	AuthRateLimitRedisURL         string `yaml:"auth_rate_limit_redis_url" env:"AUTH_RATE_LIMIT_REDIS_URL" env-default:""`
 	AuthRateLimitDisabled         bool   `yaml:"auth_rate_limit_disabled" env:"AUTH_RATE_LIMIT_DISABLED" env-default:"false"`
 	GlobalRateLimitRedisURL       string `yaml:"global_rate_limit_redis_url" env:"GLOBAL_RATE_LIMIT_REDIS_URL" env-default:""`
 	GlobalRateLimit               int    `yaml:"global_rate_limit" env:"GLOBAL_RATE_LIMIT" env-default:"1000"`
-	GlobalRateWindow              string `yaml:"global_rate_window" env:"GLOBAL_RATE_WINDOW" env-default:"1h"`
+	GlobalRateWindow              string `yaml:"global_rate_window" env:"GLOBAL_RATE_WINDOW" env-default:"1h" env-empty:"unset"`
 	GlobalRateLimitDisabled       bool   `yaml:"global_rate_limit_disabled" env:"GLOBAL_RATE_LIMIT_DISABLED" env-default:"false"`
 	TrustedProxies                string `yaml:"trusted_proxies" env:"TRUSTED_PROXIES" env-default:""`
 	GlobalRateTrustedProxies      string `yaml:"global_rate_trusted_proxies" env:"GLOBAL_RATE_TRUSTED_PROXIES" env-default:""`
@@ -155,7 +159,7 @@ type Config struct {
 	AIVisionOpenAIAPIKey     string `yaml:"ai_vision_openai_api_key" env:"AI_VISION_OPENAI_API_KEY" env-default:""`
 	AIVisionOpenAIModel      string `yaml:"ai_vision_openai_model" env:"AI_VISION_OPENAI_MODEL" env-default:"gpt-4o"`
 	AIVisionOpenAIBaseURL    string `yaml:"ai_vision_openai_base_url" env:"AI_VISION_OPENAI_BASE_URL" env-default:""`
-	AIVisionTimeout          string `yaml:"ai_vision_timeout" env:"AI_VISION_TIMEOUT" env-default:"60s"`
+	AIVisionTimeout          string `yaml:"ai_vision_timeout" env:"AI_VISION_TIMEOUT" env-default:"60s" env-empty:"unset"`
 	AIVisionMaxPhotos        int    `yaml:"ai_vision_max_photos" env:"AI_VISION_MAX_PHOTOS" env-default:"5"`
 	AIVisionMaxPhotoBytes    int    `yaml:"ai_vision_max_photo_bytes" env:"AI_VISION_MAX_PHOTO_BYTES" env-default:"10485760"`
 	AIVisionRateLimitPerHour int    `yaml:"ai_vision_rate_limit_per_hour" env:"AI_VISION_RATE_LIMIT_PER_HOUR" env-default:"30"`
@@ -370,7 +374,8 @@ type Config struct {
 // env var or a test set it to zero. The fields checked below treat zero as
 // "use the default" whichever of those set it; the fields whose tag is empty
 // or "0" get their default only here. Flags are bound after this runs, so a
-// zero passed as a flag stays zero.
+// zero passed as a flag stays zero (--max-upload-bytes aside, see
+// UploadLimit).
 func (c *Config) SetDefaults() {
 	if c.Addr == "" {
 		c.Addr = defaults.GetServerAddr()
@@ -400,6 +405,9 @@ func (c *Config) SetDefaults() {
 	}
 	if c.ProbeAddr == "" {
 		c.ProbeAddr = ":3334"
+	}
+	if c.FileURLExpiration == "" {
+		c.FileURLExpiration = defaults.GetFileURLExpiration()
 	}
 	if c.ImpersonationTTL == "" {
 		// #1750: 30 min is the spec default and also the hard ceiling

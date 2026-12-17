@@ -23,6 +23,7 @@ type defaultsSection struct {
 	Hour    int           `yaml:"hour" env:"HOUR" env-default:"-1"`
 	Name    string        `yaml:"name" env:"NAME" env-default:"stub"`
 	Timeout time.Duration `yaml:"timeout" env:"TIMEOUT" env-default:"30s"`
+	Window  string        `yaml:"window" env:"WINDOW" env-default:"1h" env-empty:"unset"`
 }
 
 var builtInDefaults = defaultsSection{
@@ -32,6 +33,7 @@ var builtInDefaults = defaultsSection{
 	Hour:    -1,
 	Name:    "stub",
 	Timeout: 30 * time.Second,
+	Window:  "1h",
 }
 
 // useConfigFile points the reader at a file holding content for the duration
@@ -67,6 +69,7 @@ zeros:
   hour: 0
   name: ""
   timeout: 0s
+  window: ""
 `)
 
 	got := builtInDefaults
@@ -124,13 +127,13 @@ func TestReadSection_EmptyEnvVarOverridesFileString(t *testing.T) {
 	c.Assert(got.Name, qt.Equals, "")
 }
 
-// TestReadSection_UnparseableEnvVarIsAnError pins that a variable that is not
-// a value of its field's type, here an empty string for a bool, is reported
-// with its name, and that the other fields are still read.
+// TestReadSection_EmptyEnvVarIsUnsetForNonTextFields pins that an empty
+// variable leaves a field that is not text, or a text field tagged
+// env-empty:"unset", to the file value or the default.
 func TestReadSection_EmptyEnvVarIsUnsetForNonTextFields(t *testing.T) {
 	c := qt.New(t)
 	useConfigFile(c, "zeros:\n  enabled: false\n  port: 2525\n")
-	for _, name := range []string{"ENABLED", "PORT", "LIMIT", "HOUR", "TIMEOUT"} {
+	for _, name := range []string{"ENABLED", "PORT", "LIMIT", "HOUR", "TIMEOUT", "WINDOW"} {
 		c.Setenv("INVENTARIO_ZEROS_"+name, "")
 	}
 
@@ -142,6 +145,21 @@ func TestReadSection_EmptyEnvVarIsUnsetForNonTextFields(t *testing.T) {
 	want.Port = 2525
 	c.Assert(got, qt.DeepEquals, want)
 }
+
+func TestReadSection_EmptyEnvVarKeepsFileValueOfTextFieldTaggedUnset(t *testing.T) {
+	c := qt.New(t)
+	useConfigFile(c, "zeros:\n  window: 30m\n")
+	c.Setenv("INVENTARIO_ZEROS_WINDOW", "")
+
+	var got defaultsSection
+	c.Assert(shared.ReadSection("zeros", &got), qt.IsNil)
+
+	c.Assert(got.Window, qt.Equals, "30m")
+}
+
+// TestReadSection_UnparseableEnvVarIsAnError pins that a variable that is not
+// a value of its field's type is reported with its name, and that the other
+// fields are still read.
 
 func TestReadSection_UnparseableEnvVarIsAnError(t *testing.T) {
 	c := qt.New(t)

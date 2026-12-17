@@ -41,10 +41,13 @@
   The error names the key or the variable to fix. A variable set to an empty
   string is not such a value: for a number, true/false or duration setting
   it now counts as unset, so the file value or the default applies, where
-  before it had the same effect as `abc`. The Helm chart now renders its
-  integer settings as plain integers, so a large value such as
-  `app.globalRateLimit: 1000000` reaches the server as `1000000` rather than
-  `1e+06`
+  before it had the same effect as `abc`. A duration setting held as text,
+  such as `INVENTARIO_RUN_EXPORT_POLL_INTERVAL`, also counts as unset when
+  empty, where before it meant the built-in default even over a value in the
+  file. The Helm chart now renders its integer settings as plain integers, so
+  a large value such as `app.globalRateLimit: 1000000` reaches the server as
+  `1000000` rather than `1e+06`, and a null one as empty, so the built-in
+  default applies
   ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
 - `--max-upload-bytes=0` now means the default limit of 1 GiB, as a 0 in
   `max_upload_bytes` or `INVENTARIO_RUN_MAX_UPLOAD_BYTES` already did. Before,

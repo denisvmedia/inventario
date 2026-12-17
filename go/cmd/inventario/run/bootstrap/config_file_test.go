@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/spf13/cobra"
@@ -174,4 +175,64 @@ func TestRegisterFlags_NegativeUploadLimitFlagDisablesTheLimit(t *testing.T) {
 	c.Assert(cmd.ParseFlags([]string{"--max-upload-bytes=-1"}), qt.IsNil)
 
 	c.Assert(cfg.UploadLimit(), qt.Equals, int64(-1))
+}
+
+// TestConfig_DurationTextFieldsTreatEmptyEnvAsUnset pins that every run
+// setting that holds a duration as text carries env-empty:"unset", so an
+// empty environment variable leaves it to the file value or the default as
+// it does for a number, and that no other text setting carries the tag.
+func TestConfig_DurationTextFieldsTreatEmptyEnvAsUnset(t *testing.T) {
+	c := qt.New(t)
+	clearRunEnv(c)
+	useRunConfigFile(c, "")
+	var cfg bootstrap.Config
+	c.Assert(shared.ReadSection("run", &cfg), qt.IsNil)
+	cfg.SetDefaults()
+
+	v := reflect.ValueOf(cfg)
+	for i := range v.NumField() {
+		field := v.Type().Field(i)
+		if field.Type.Kind() != reflect.String {
+			continue
+		}
+		_, err := time.ParseDuration(v.Field(i).String())
+		c.Check(field.Tag.Get("env-empty") == "unset", qt.Equals, err == nil,
+			qt.Commentf("%s defaults to %q", field.Name, v.Field(i).String()))
+	}
+}
+
+// TestConfigSetDefaults_EmptyDurationTextMeansDefault pins that an empty
+// value from the config file gives every duration held as text its default,
+// as an empty environment variable does.
+func TestConfigSetDefaults_EmptyDurationTextMeansDefault(t *testing.T) {
+	c := qt.New(t)
+	var cfg bootstrap.Config
+	cfg.SetDefaults()
+
+	v := reflect.ValueOf(cfg)
+	for i := range v.NumField() {
+		field := v.Type().Field(i)
+		if field.Tag.Get("env-empty") != "unset" {
+			continue
+		}
+		_, err := time.ParseDuration(v.Field(i).String())
+		c.Check(err, qt.IsNil, qt.Commentf("%s", field.Name))
+	}
+}
+
+func TestRegisterFlags_EmptyEnvVarKeepsFileDuration(t *testing.T) {
+	c := qt.New(t)
+	clearRunEnv(c)
+	useRunConfigFile(c, "run:\n  export_poll_interval: 30s\n  file_url_expiration: 30m\n")
+	c.Setenv("INVENTARIO_RUN_EXPORT_POLL_INTERVAL", "")
+	c.Setenv("INVENTARIO_RUN_FILE_URL_EXPIRATION", "")
+
+	cmd := &cobra.Command{Use: "run"}
+	var cfg bootstrap.Config
+	var dbCfg shared.DatabaseConfig
+	bootstrap.RegisterFlags(cmd, &cfg, &dbCfg)
+	c.Assert(cmd.ParseFlags(nil), qt.IsNil)
+
+	c.Assert(cfg.ExportPollInterval, qt.Equals, "30s")
+	c.Assert(cfg.FileURLExpiration, qt.Equals, "30m")
 }
