@@ -577,13 +577,16 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
 
   // An item just added opens with the focus on its name (#3302), so a
   // keyboard or screen reader user goes on from the new item. Once per
-  // visit: a later refetch leaves the focus where the user put it.
+  // item: a later refetch leaves the focus where the user put it. The id,
+  // not a flag, because the route keeps this component when an item added
+  // over another item's page replaces it.
   const nameRef = useRef<HTMLHeadingElement>(null)
-  const nameFocusedRef = useRef(false)
+  const nameFocusedForRef = useRef<string | null>(null)
   const focusName = !isSheet && !!origin?.focusName
   useEffect(() => {
-    if (!focusName || nameFocusedRef.current || !commodity?.id || !nameRef.current) return
-    nameFocusedRef.current = true
+    const itemId = commodity?.id
+    if (!focusName || !itemId || nameFocusedForRef.current === itemId || !nameRef.current) return
+    nameFocusedForRef.current = itemId
     nameRef.current.focus()
   }, [focusName, commodity?.id])
 

@@ -552,6 +552,12 @@ export function CommodityFormDialog({
   // (#2804). The Purchase step offers to create it; nothing is created
   // before the user agrees.
   const [scannedSeller, setScannedSeller] = useState("")
+  // The scanned seller the person was shown on the Purchase step. Saving
+  // from another step opens Purchase first while the offer is still open,
+  // so the name is not dropped unseen (#3297); a second save goes on
+  // without a seller.
+  const sellerOfferSeenRef = useRef("")
+  const [sellerOfferRaised, setSellerOfferRaised] = useState(false)
   const sellers = useSellers()
   const itemTypes = useItemTypeLookup()
   const toast = useAppToast()
@@ -777,6 +783,8 @@ export function CommodityFormDialog({
     // A seller the scan of a batch read but the group lacks is offered on
     // the Purchase step, as after a scan in this form.
     setScannedSeller(openDraft ? draftSellerName(starting as DraftValues) : "")
+    sellerOfferSeenRef.current = ""
+    setSellerOfferRaised(false)
     // Track whether reset() seeded values from a localStorage draft.
     // RHF uses the seeded values as the new "defaults" so isDirty
     // stays false — the Cancel → save-as-draft gate has to read this
@@ -1390,7 +1398,10 @@ export function CommodityFormDialog({
     leftForItemRef.current = true
     onOpenChange(false)
     const slug = formSlug ?? ""
-    navigate(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodityId)}`)
+    // The item page puts the focus on the item's name (#3302).
+    navigate(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodityId)}`, {
+      state: { focusName: true },
+    })
   }
 
   async function saveDraftAndClose(opts: { asNew?: boolean } = {}) {
@@ -1498,6 +1509,11 @@ export function CommodityFormDialog({
 
   const submit = async (values: CommodityFormInput) => {
     if (addingRef.current) return
+    if (sellerOfferPending(values)) {
+      setStep("purchase")
+      setSellerOfferRaised(true)
+      return
+    }
     const opening = openingRef.current
     addingRef.current = true
     setAdding(true)
@@ -1683,6 +1699,29 @@ export function CommodityFormDialog({
     if (target && target !== step) setStep(target)
   }
   const submitForm = () => void handleSubmit(submit, onInvalid)()
+
+  // sellerOfferPending tells whether the scan named a seller the group does
+  // not have, the item has no seller, and the person has not seen the
+  // offer to create it on the Purchase step.
+  const showSeller = !anonymous && !!activeSlug
+  function sellerOfferPending(values: CommodityFormInput): boolean {
+    if (!showSeller || !scannedSeller || values.seller_id) return false
+    return sellerOfferSeenRef.current !== scannedSeller
+  }
+
+  // The Purchase step shows the offer: from here a save goes on without it.
+  useEffect(() => {
+    if (step === "purchase" && scannedSeller) sellerOfferSeenRef.current = scannedSeller
+  }, [step, scannedSeller])
+
+  // A save that opened Purchase for the offer puts the focus on it.
+  useEffect(() => {
+    if (!sellerOfferRaised || step !== "purchase") return
+    document
+      .getElementById("commodity-seller-suggestion")
+      ?.querySelector<HTMLElement>("button")
+      ?.focus()
+  }, [sellerOfferRaised, step])
 
   // enteredScanValues lists what the form holds that the user entered, for
   // the review of an AI scan (#1626): such a field shows both values and
@@ -2220,8 +2259,19 @@ export function CommodityFormDialog({
                 watch={watch}
                 defaultCurrency={defaultCurrency}
                 // Sellers belong to a group; the anonymous flow has none.
-                showSeller={!anonymous && !!activeSlug}
+                showSeller={showSeller}
                 scannedSeller={scannedSeller}
+                scannedSellerNote={
+                  sellerOfferRaised
+                    ? t("commodities:fields.sellerScannedSave", {
+                        action: t(
+                          mode === "edit"
+                            ? "commodities:form.submitEdit"
+                            : "commodities:form.submitCreate"
+                        ),
+                      })
+                    : undefined
+                }
                 onScannedSellerDone={() => setScannedSeller("")}
               />
             ) : null}
@@ -2711,6 +2761,7 @@ function PurchaseStep(props: any) {
     defaultCurrency,
     showSeller,
     scannedSeller,
+    scannedSellerNote,
     onScannedSellerDone,
   } = props
   // No Purchase field is required, on a draft or a reviewed item: a
@@ -2768,6 +2819,7 @@ function PurchaseStep(props: any) {
               onChange={(next) => field.onChange(next)}
               error={errors.seller_id}
               suggestion={scannedSeller}
+              suggestionNote={scannedSellerNote}
               onSuggestionDone={onScannedSellerDone}
               renderLabel={(htmlFor, text) => <FieldLabel htmlFor={htmlFor}>{text}</FieldLabel>}
             />

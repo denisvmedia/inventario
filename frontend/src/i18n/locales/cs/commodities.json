@@ -346,6 +346,7 @@
     "sellerGone": "Tento prodejce byl smazán. Vyberte jiného nebo prodejce odeberte.",
     "sellerPlaceholder": "Vyberte prodejce",
     "sellerScanned": "Sken přečetl prodejce „{{name}}“.",
+    "sellerScannedSave": "Nejprve tohoto prodejce vytvořte nebo vyberte, nebo znovu stiskněte „{{action}}“ a uložte bez prodejce.",
     "sellerUseExisting": "Použít {{name}}",
     "serialNumber": "Sériové číslo",
     "serialNumberHelp": "Najdete na štítku zařízení nebo obalu",

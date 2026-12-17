@@ -3,7 +3,8 @@
 - **Add item** is on every step of the **Add item** dialog, so a simple item
   can be saved from **Basics** in one action. **Continue** still leads through
   Purchase, Warranty, Extras and Files. Saving checks every step and opens the
-  first one with a missing or invalid value. When AI scanning is unavailable,
+  first one with a missing or invalid value, or Purchase when a scan read a
+  seller your group does not have yet. When AI scanning is unavailable,
   a short note below the **Basics** fields says so in place of the notice
   above the name
   ([#3297](https://github.com/denisvmedia/inventario/issues/3297)).

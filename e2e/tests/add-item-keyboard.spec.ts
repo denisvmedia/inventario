@@ -15,7 +15,12 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { test } from '../fixtures/app-fixture.js';
-import { extractApiAuth, type ApiAuth } from './includes/commodities-api.js';
+import {
+  createCommodityViaAPI,
+  ensureLocationAndArea,
+  extractApiAuth,
+  type ApiAuth,
+} from './includes/commodities-api.js';
 import { createGroup, deleteGroup, type Group } from './includes/temporary-group.js';
 import { describeFocus, tabKey, tabTo } from '../utils/keyboard.js';
 
@@ -57,8 +62,8 @@ const nameField = (page: Page) => page.locator('#commodity-name');
 // openWith tabs to a launcher and presses Enter on it. The tooltips Tab
 // opened on its way (Search, Theme) are gone first: one still playing its
 // closing animation when the dialog opens takes the first Escape.
-async function openWith(page: Page, launcher: Locator) {
-  await tabTo(page, launcher);
+async function openWith(page: Page, launcher: Locator, { backwards = false } = {}) {
+  await tabTo(page, launcher, { backwards });
   await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0);
   await press(launcher, 'Enter');
   await expect(dialog(page)).toBeVisible();
@@ -89,6 +94,29 @@ async function pickType(page: Page) {
   }
   await press(option, 'Enter');
   await expect(type).toContainText('Other');
+}
+
+// addByKeyboard adds an item named `name` of type Other from Basics, opened
+// with `launcher`, and checks that its page opens with the focus on the name.
+async function addByKeyboard(
+  page: Page,
+  launcher: Locator,
+  name: string,
+  { backwards = false } = {},
+) {
+  await openWith(page, launcher, { backwards });
+  await fillManually(page);
+  await tabTo(page, nameField(page));
+  await page.keyboard.type(name);
+  await pickType(page);
+  const submit = dialog(page).getByTestId('commodity-form-submit');
+  await tabTo(page, submit);
+  await press(submit, 'Enter');
+  const heading = page.getByTestId('commodity-detail-name');
+  await expect(heading).toHaveText(name);
+  await expect(heading).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(heading, `focus moved to ${await describeFocus(page)}`).toBeFocused();
 }
 
 async function expectClosedOnto(page: Page, target: Locator) {
@@ -208,6 +236,18 @@ test.describe('Add a simple item from Basics (#3297)', () => {
     await expect(name, `focus moved to ${await describeFocus(page)}`).toBeFocused();
   });
 
+  test('two items in a row, the second added over the first', async ({ page }) => {
+    await openItems(page);
+    await addByKeyboard(page, page.getByTestId('commodities-add-button'), 'Kitchen scale');
+    const first = page.url();
+    // The sidebar's Add item, back up from the first item's name, opens the
+    // dialog over that page, which the second item then replaces.
+    await addByKeyboard(page, page.getByTestId('sidebar-add-item'), 'Bread knife', {
+      backwards: true,
+    });
+    expect(page.url()).not.toBe(first);
+  });
+
   test('by keyboard with AI scanning off: Basics opens first and the notice stays below', async ({
     page,
   }) => {
@@ -261,6 +301,30 @@ test.describe('Add a simple item on a phone (#3297)', () => {
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/reports$/);
     await expectClosedOnto(page, cta);
+  });
+
+  test('closing the dialog leaves a scrolled list where it was', async ({ page, request }) => {
+    const { areaId } = await ensureLocationAndArea(request, auth, group.slug);
+    for (let i = 1; i <= 24; i++) {
+      await createCommodityViaAPI(request, auth, group.slug, { name: `Shelf item ${i}`, areaId });
+    }
+    await openItems(page);
+    await expect(page.getByText('Shelf item 24')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const scrolled = await page.evaluate(() => window.scrollY);
+    expect(scrolled).toBeGreaterThan(300);
+
+    // The phone's sidebar closes as the dialog opens, so its Add item is
+    // gone when the dialog closes and the page takes the focus instead.
+    await page.locator('[data-sidebar="trigger"]').tap();
+    await page.getByTestId('sidebar-add-item').tap();
+    await expect(dialog(page)).toBeVisible();
+    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).tap();
+    await expect(dialog(page)).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`${itemsPath()}$`));
+    await page.waitForTimeout(300);
+    expect(await describeFocus(page)).not.toBe('<body>');
+    expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(scrolled, -1);
   });
 
   for (const scanning of ['on', 'off'] as const) {

@@ -300,7 +300,7 @@ describe("<CommodityFormDialog />", () => {
       })
     })
 
-    it("adds the item once when Add item is pressed twice", async () => {
+    it("adds the item once when Add item is pressed twice before it is disabled", async () => {
       const user = userEvent.setup()
       let finish: (v: { id: string }) => void = () => {}
       const onSubmit = renderCreate(
@@ -315,9 +315,13 @@ describe("<CommodityFormDialog />", () => {
       await user.type(await screen.findByLabelText(/^Name$/i), "Lamp")
       await pickSelect(user, /^Type$/i, /^Other$/i)
       const add = screen.getByTestId("commodity-form-submit")
-      await user.click(add)
-      await user.click(add)
+      // Both presses land in one task, before the first save disables the
+      // button: the second one passes validation and is turned away by the
+      // save in progress.
+      fireEvent.click(add)
+      fireEvent.click(add)
       await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(add).toBeDisabled()
       await act(async () => finish({ id: "new-item" }))
       expect(onSubmit).toHaveBeenCalledTimes(1)
     })

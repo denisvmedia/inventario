@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
@@ -63,14 +63,21 @@ describe("useDialogReturnFocus", () => {
     await waitFor(() => expect(launcher).toHaveFocus())
   })
 
-  it("focuses the fallback when the launcher is gone", async () => {
+  it("focuses the fallback, without scrolling, when the launcher is gone", async () => {
     const user = userEvent.setup()
+    const focus = vi.spyOn(HTMLElement.prototype, "focus")
     render(<Harness fallback={pageHeading} />)
     await user.click(screen.getByRole("button", { name: "Add item" }))
     await user.click(await screen.findByRole("button", { name: "Close and remove the launcher" }))
     const heading = screen.getByRole("heading", { name: "Items" })
     await waitFor(() => expect(heading).toHaveFocus())
     expect(heading).toHaveAttribute("tabindex", "-1")
+    // A list scrolled down on a phone stays where it was.
+    const onHeading = focus.mock.contexts.flatMap((el, i) =>
+      el === heading ? [focus.mock.calls[i]] : []
+    )
+    expect(onHeading).toEqual([[{ preventScroll: true }]])
+    focus.mockRestore()
   })
 
   it("leaves the focus in another dialog that is open", async () => {

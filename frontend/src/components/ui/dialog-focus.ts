@@ -34,8 +34,9 @@ function focusHeldByOpenDialog(): boolean {
 // button or a route has none, and the focus falls to <body>: a keyboard user
 // starts again from the top of the page. These handlers remember what had the
 // focus when the dialog opened and return there when it is still on the page;
-// otherwise to `fallback`, when given. A caller that sets the focus itself
-// calls `preventDefault()` in its own `onCloseAutoFocus`.
+// otherwise to `fallback`, when given, without scrolling the page to it. A
+// caller that sets the focus itself calls `preventDefault()` in its own
+// `onCloseAutoFocus`.
 //
 // Nothing moves when the focus is already in another open dialog, such as
 // a dialog that opened while this one was closing.
@@ -59,8 +60,13 @@ export function useDialogReturnFocus({
       if (event.defaultPrevented) return
       event.preventDefault()
       if (focusHeldByOpenDialog()) return
-      const target = recorded?.isConnected ? recorded : fallback?.()
-      target?.focus()
+      if (recorded?.isConnected) {
+        recorded.focus()
+        return
+      }
+      // The page stays where the person left it: a fallback near the top
+      // must not scroll a long list back up.
+      fallback?.()?.focus({ preventScroll: true })
     },
   }
 }

@@ -367,6 +367,7 @@
     "sellerGone": "This seller was deleted. Pick another one or clear the seller.",
     "sellerPlaceholder": "Pick a seller",
     "sellerScanned": "The scan read the seller “{{name}}”.",
+    "sellerScannedSave": "Create this seller or pick one first, or press {{action}} again to save without a seller.",
     "sellerUseExisting": "Use {{name}}",
     "serialNumber": "Serial number",
     "serialNumberHelp": "Found on device label or packaging",
