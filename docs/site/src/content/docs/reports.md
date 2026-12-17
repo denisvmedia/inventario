@@ -42,9 +42,11 @@ In the toolbar you'll find:
 
 Every report sheet ends with a footer showing your group name and the date the report was generated.
 
-On a phone, the generation date moves under the report title and the
-amount cards stack, so long names and large amounts stay readable. The
-printed page keeps the side-by-side layout.
+On a phone, or on a tablet with the sidebar open, the generation date
+moves under the report title and the amount cards stack, so long names
+and large amounts stay readable. The printed page keeps the date beside
+the title and the cards side by side. Amounts never break across lines;
+a large total in a narrow card is shown in a smaller size.
 
 ## Single-item report
 

@@ -18,7 +18,7 @@
 - The insurance report's Print / Save PDF button keeps its name for screen
   readers on phones, where it shows only the printer icon
   ([#3292](https://github.com/denisvmedia/inventario/issues/3292)).
-- On a phone, the insurance report shows the full generation date, long
-  names and large amounts instead of clipping them. The printed page keeps
-  its layout
+- On a phone or a tablet, the insurance report shows the full generation
+  date and long names instead of clipping them. Amounts stay on one line
+  on screen and on paper, up to 9,999,999.99 with a currency code
   ([#3293](https://github.com/denisvmedia/inventario/issues/3293)).

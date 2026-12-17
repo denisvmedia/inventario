@@ -189,14 +189,10 @@ test.describe("Sign-up form on phone widths (#3290)", () => {
           await expect(links).toHaveText(COPY[language].consentLinks);
           await expectInsideWidth(label.locator("*").or(label));
 
-          // The checkbox still ticks, each link takes focus on its own, and
-          // the reveal button shows the password.
+          // The checkbox still ticks and the reveal button shows the
+          // password. The keyboard test below reaches each link.
           await terms.click();
           await expect(terms).toHaveAttribute("data-state", "checked");
-          for (const link of await links.all()) {
-            await link.focus();
-            await expect(link).toBeFocused();
-          }
           await reveal.click();
           await expect(page.getByTestId("password")).toHaveAttribute(
             "type",

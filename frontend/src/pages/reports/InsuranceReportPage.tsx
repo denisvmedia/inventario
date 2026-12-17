@@ -488,14 +488,16 @@ export function InsuranceReportPage() {
               {/* Footer */}
               <Separator className="mb-6 mt-10" />
               <div
-                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 text-xs text-muted-foreground"
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2 text-xs text-muted-foreground sm:flex-nowrap"
                 data-testid="insurance-report-footer"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <Building2 className="size-3.5" aria-hidden="true" />
+                  <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
                   <span>{t("reports:insurance.footer", { group: groupName })}</span>
                 </div>
-                <span>{t("reports:insurance.footerGenerated", { date: generatedDate })}</span>
+                <span className="shrink-0">
+                  {t("reports:insurance.footerGenerated", { date: generatedDate })}
+                </span>
               </div>
             </div>
           </article>

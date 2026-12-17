@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { PhotoSection, type PhotoSize } from "./PhotoSection"
 import { UnavailableNote } from "./UnavailableNote"
 import { aggregateLocationTotals } from "../aggregate"
+import { reportAmountClass } from "../amount"
 import { coverToPhotos } from "../photos"
 import { reportSubtitle } from "../subtitle"
 
@@ -69,10 +70,11 @@ export function LocationReport({
     <div className="space-y-10" data-testid="report-location">
       {/* Header */}
       {/* The band bleeds to the sheet's edges, so its margins follow the
-          sheet's padding. Below sm the Generated date moves under the
+          sheet's padding. In a band narrower than 32rem, on a phone or on
+          a tablet beside the sidebar, the Generated date moves under the
           title instead of squeezing it (#3293). */}
-      <div className="-mx-5 -mt-6 bg-primary px-5 py-6 text-primary-foreground sm:-mx-10 sm:-mt-8 sm:px-10 sm:py-8 print:mx-0">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="@container -mx-5 -mt-6 bg-primary px-5 py-6 text-primary-foreground sm:-mx-10 sm:-mt-8 sm:px-10 sm:py-8 print:mx-0">
+        <div className="flex flex-col gap-4 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-6">
           <div className="min-w-0">
             <div className="mb-3 flex items-center gap-2">
               <Building2 className="size-5 opacity-70" aria-hidden="true" />
@@ -86,7 +88,7 @@ export function LocationReport({
             </h1>
             {groupName ? <p className="mt-1 text-sm opacity-70">{groupName}</p> : null}
           </div>
-          <div className="shrink-0 sm:text-right" data-testid="report-generated">
+          <div className="shrink-0 @lg:text-right" data-testid="report-generated">
             <div className="mb-1 text-xs uppercase tracking-widest opacity-70">
               {t("reports:insurance.generated")}
             </div>
@@ -98,35 +100,42 @@ export function LocationReport({
         </div>
       </div>
 
-      {/* Summary cards: stacked below sm so an amount keeps a full line. */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-        <SummaryCard
-          icon={Package}
-          label={t("reports:insurance.cards.totalItems")}
-          value={String(totals.count)}
-        />
-        <SummaryCard
-          icon={DollarSign}
-          label={t("reports:insurance.cards.totalPurchase")}
-          value={formatCurrency(totals.purchase.total, groupCurrency)}
-          note={
-            totals.purchase.excluded > 0
-              ? t("reports:insurance.cards.excludesUnpriced", { count: totals.purchase.excluded })
-              : undefined
-          }
-          testId="report-location-total-purchase"
-        />
-        <SummaryCard
-          icon={DollarSign}
-          label={t("reports:insurance.cards.totalValue")}
-          value={formatCurrency(totals.value.total, groupCurrency)}
-          note={
-            totals.value.excluded > 0
-              ? t("reports:insurance.cards.excludesUnvalued", { count: totals.value.excluded })
-              : undefined
-          }
-          testId="report-location-total-value"
-        />
+      {/* Summary cards. They share a row once the sheet is 39rem wide, which
+          A4 paper is, with Total Items only as wide as its label; the
+          sidebar can leave a tablet's sheet narrower than a phone's in
+          landscape, so the sheet decides rather than the screen (#3293). */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-3 @min-[39rem]:grid-cols-[minmax(0,auto)_minmax(0,1fr)_minmax(0,1fr)] @min-[39rem]:gap-4">
+          <SummaryCard
+            icon={Package}
+            label={t("reports:insurance.cards.totalItems")}
+            value={String(totals.count)}
+          />
+          <SummaryCard
+            icon={DollarSign}
+            label={t("reports:insurance.cards.totalPurchase")}
+            value={formatCurrency(totals.purchase.total, groupCurrency)}
+            amount
+            note={
+              totals.purchase.excluded > 0
+                ? t("reports:insurance.cards.excludesUnpriced", { count: totals.purchase.excluded })
+                : undefined
+            }
+            testId="report-location-total-purchase"
+          />
+          <SummaryCard
+            icon={DollarSign}
+            label={t("reports:insurance.cards.totalValue")}
+            value={formatCurrency(totals.value.total, groupCurrency)}
+            amount
+            note={
+              totals.value.excluded > 0
+                ? t("reports:insurance.cards.excludesUnvalued", { count: totals.value.excluded })
+                : undefined
+            }
+            testId="report-location-total-value"
+          />
+        </div>
       </div>
 
       {/* Per-item sections */}
@@ -161,7 +170,7 @@ export function LocationReport({
             {idx > 0 ? <Separator className="mb-10" /> : null}
 
             {/* Item heading */}
-            <div className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
               <div className="min-w-0">
                 <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -191,42 +200,49 @@ export function LocationReport({
               </div>
             </div>
 
-            {/* Financials + details */}
-            <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6">
-              <div className="space-y-3">
-                <ItemDetail
-                  icon={DollarSign}
-                  label={t("reports:insurance.cards.purchasePrice")}
-                  value={purchase}
-                  mono
-                />
-                <ItemDetail
-                  icon={DollarSign}
-                  label={t("reports:insurance.cards.estimatedValue")}
-                  value={value}
-                  mono
-                />
-              </div>
-              <div className="space-y-3">
-                <ItemDetail
-                  icon={Hash}
-                  label={t("reports:insurance.fields.serialNumber")}
-                  value={item.serial_number || noValue}
-                  mono
-                />
-                <ItemDetail
-                  icon={Calendar}
-                  label={t("reports:insurance.fields.purchaseDate")}
-                  value={
-                    item.purchase_date ? formatDate(item.purchase_date, { style: "long" }) : noValue
-                  }
-                />
-                <SellerDetail
-                  label={t("reports:insurance.fields.seller")}
-                  name={sellerNameFor(item.seller_id)}
-                  noValue={noValue}
-                  unavailable={t("reports:insurance.sellerUnavailable")}
-                />
+            {/* Financials + details, in two columns once the sheet has room
+                for an amount beside the serial number. */}
+            <div className="@container mb-6">
+              <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @md:gap-6">
+                <div className="space-y-3">
+                  <ItemDetail
+                    icon={DollarSign}
+                    label={t("reports:insurance.cards.purchasePrice")}
+                    value={purchase}
+                    mono
+                    nowrap
+                  />
+                  <ItemDetail
+                    icon={DollarSign}
+                    label={t("reports:insurance.cards.estimatedValue")}
+                    value={value}
+                    mono
+                    nowrap
+                  />
+                </div>
+                <div className="space-y-3">
+                  <ItemDetail
+                    icon={Hash}
+                    label={t("reports:insurance.fields.serialNumber")}
+                    value={item.serial_number || noValue}
+                    mono
+                  />
+                  <ItemDetail
+                    icon={Calendar}
+                    label={t("reports:insurance.fields.purchaseDate")}
+                    value={
+                      item.purchase_date
+                        ? formatDate(item.purchase_date, { style: "long" })
+                        : noValue
+                    }
+                  />
+                  <SellerDetail
+                    label={t("reports:insurance.fields.seller")}
+                    name={sellerNameFor(item.seller_id)}
+                    noValue={noValue}
+                    unavailable={t("reports:insurance.sellerUnavailable")}
+                  />
+                </div>
               </div>
             </div>
 
@@ -275,28 +291,35 @@ function SummaryCard({
   icon: Icon,
   label,
   value,
+  amount,
   note,
   testId,
 }: {
   icon: typeof Package
   label: string
   value: string
+  // An amount keeps one line and fits its card. Only an amount card is a
+  // size container: the Total Items column is sized by its content.
+  amount?: boolean
   // What the total leaves out, shown under it.
   note?: string
   testId?: string
 }) {
   return (
     <div
-      className="min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5"
+      className={cn(
+        "min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5",
+        amount && "@container"
+      )}
       data-testid={testId}
     >
       <div className="mb-2 flex items-center gap-2">
-        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {label}
         </span>
       </div>
-      <p className="text-xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-2xl">{value}</p>
+      <p className={amount ? reportAmountClass : "text-2xl font-bold tabular-nums"}>{value}</p>
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
     </div>
   )
@@ -307,12 +330,16 @@ function ItemDetail({
   label,
   value,
   mono,
+  nowrap,
   note,
 }: {
   icon: typeof Package
   label: string
   value: string
   mono?: boolean
+  // For an amount: one line, never broken inside the number. Other values
+  // wrap anywhere, so a long serial number stays inside the column.
+  nowrap?: boolean
   note?: string
 }) {
   return (
@@ -325,7 +352,8 @@ function ItemDetail({
         {value ? (
           <p
             className={cn(
-              "text-sm font-medium [overflow-wrap:anywhere]",
+              "text-sm font-medium",
+              nowrap ? "whitespace-nowrap" : "[overflow-wrap:anywhere]",
               mono ? "font-mono tabular-nums" : ""
             )}
           >

@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils"
 
 import { PhotoSection, type PhotoSize } from "./PhotoSection"
 import { UnavailableNote } from "./UnavailableNote"
+import { reportAmountClass } from "../amount"
 import { filesToPhotos } from "../photos"
 import { reportSubtitle } from "../subtitle"
 
@@ -154,10 +155,11 @@ export function ItemReport({
     <div className="space-y-8" data-testid="report-item">
       {/* Header */}
       {/* The band bleeds to the sheet's edges, so its margins follow the
-          sheet's padding. Below sm the Generated date moves under the
+          sheet's padding. In a band narrower than 32rem, on a phone or on
+          a tablet beside the sidebar, the Generated date moves under the
           title instead of squeezing it (#3293). */}
-      <div className="-mx-5 -mt-6 bg-primary px-5 py-6 text-primary-foreground sm:-mx-10 sm:-mt-8 sm:px-10 sm:py-8 print:mx-0">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="@container -mx-5 -mt-6 bg-primary px-5 py-6 text-primary-foreground sm:-mx-10 sm:-mt-8 sm:px-10 sm:py-8 print:mx-0">
+        <div className="flex flex-col gap-4 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-6">
           <div className="min-w-0">
             <div className="mb-3 flex items-center gap-2">
               <Package className="size-5 opacity-70" aria-hidden="true" />
@@ -170,7 +172,7 @@ export function ItemReport({
             </h1>
             {subtitle ? <p className="mt-1 text-sm opacity-70">{subtitle}</p> : null}
           </div>
-          <div className="shrink-0 sm:text-right" data-testid="report-generated">
+          <div className="shrink-0 @lg:text-right" data-testid="report-generated">
             <div className="mb-1 text-xs uppercase tracking-widest opacity-70">
               {t("reports:insurance.generated")}
             </div>
@@ -179,37 +181,38 @@ export function ItemReport({
         </div>
       </div>
 
-      {/* Value cards: stacked below sm so an amount keeps a full line. */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-        <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
-          <div className="mb-2 flex items-center gap-2">
-            <DollarSign className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t("reports:insurance.cards.purchasePrice")}
-            </span>
+      {/* Value cards. The columns follow the sheet's width, which the
+          sidebar narrows on tablets, rather than the screen's. An amount
+          keeps one line and shrinks with its card, so 9,999,999.99 with a
+          currency code fits (#3293). */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @md:gap-4">
+          <div className="@container min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
+            <div className="mb-2 flex items-center gap-2">
+              <DollarSign className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t("reports:insurance.cards.purchasePrice")}
+              </span>
+            </div>
+            <p className={reportAmountClass}>{purchasePrice}</p>
+            {commodity.purchase_date ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {formatDate(commodity.purchase_date, { style: "long" })}
+              </p>
+            ) : null}
           </div>
-          <p className="text-xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
-            {purchasePrice}
-          </p>
-          {commodity.purchase_date ? (
+          <div className="@container min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
+            <div className="mb-2 flex items-center gap-2">
+              <DollarSign className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t("reports:insurance.cards.estimatedValue")}
+              </span>
+            </div>
+            <p className={reportAmountClass}>{estimatedValue}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {formatDate(commodity.purchase_date, { style: "long" })}
+              {t("reports:insurance.cards.estimatedValueHint")}
             </p>
-          ) : null}
-        </div>
-        <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
-          <div className="mb-2 flex items-center gap-2">
-            <DollarSign className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t("reports:insurance.cards.estimatedValue")}
-            </span>
           </div>
-          <p className="text-xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
-            {estimatedValue}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("reports:insurance.cards.estimatedValueHint")}
-          </p>
         </div>
       </div>
 

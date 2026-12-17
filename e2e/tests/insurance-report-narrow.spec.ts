@@ -53,7 +53,8 @@ interface Seeded {
 }
 
 // A location with a long name holding an ordinary item (the issue's coffee
-// grinder) and one with a long name and large amounts.
+// grinder) and one with a long name and amounts in the millions, so the
+// location totals have as many digits as 9,999,999.99.
 async function seed(page: Page, request: APIRequestContext): Promise<Seeded> {
   const auth: ApiAuth = await extractApiAuth(page);
   const { slug, groupCurrency } = await resolveActiveGroup(request, auth);
@@ -99,8 +100,8 @@ async function seed(page: Page, request: APIRequestContext): Promise<Seeded> {
     {
       name: "Профессиональная эспрессо-машина с двойным бойлером и встроенной кофемолкой",
       areaId: area.id,
-      originalPrice: 1234567.89,
-      currentPrice: 987654.32,
+      originalPrice: 9876543.21,
+      currentPrice: 8765432.1,
       serialNumber: "SN-2026-0000-1111-2222-3333-4444",
     },
     groupCurrency,
@@ -187,6 +188,54 @@ async function expectNothingClipped(sheet: Locator) {
     .toEqual([]);
 }
 
+// An amount with its currency, as the browser's locale writes it.
+function formatAmount(page: Page, currency: string, amount: number) {
+  return page.evaluate(
+    ([cur, value]) =>
+      new Intl.NumberFormat(navigator.language, {
+        style: "currency",
+        currency: cur,
+      }).format(value),
+    [currency, amount] as [string, number],
+  );
+}
+
+// Every place the report shows an amount keeps it on one line: a total
+// broken after "CZK 1,234,6" reads as a smaller number.
+async function expectAmountsOnOneLine(
+  page: Page,
+  report: Locator,
+  amounts: number[],
+  currency: string,
+) {
+  const texts = await Promise.all(
+    amounts.map((amount) => formatAmount(page, currency, amount)),
+  );
+  await expect
+    .poll(() =>
+      report.evaluate((root, wanted) => {
+        const found: string[] = [];
+        for (const text of wanted) {
+          let seen = 0;
+          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const at = node.textContent!.indexOf(text);
+            if (at < 0) continue;
+            seen += 1;
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + text.length);
+            const lines = range.getClientRects().length;
+            if (lines !== 1) found.push(`"${text}" takes ${lines} lines`);
+          }
+          if (seen === 0) found.push(`"${text}" is missing`);
+        }
+        return found;
+      }, texts),
+    )
+    .toEqual([]);
+}
+
 // The full date, and each amount with its currency, as the browser's locale
 // writes them.
 async function expectReadable(
@@ -202,15 +251,9 @@ async function expectReadable(
   );
   await expect(report.getByTestId("report-generated")).toContainText(date);
   for (const amount of amounts) {
-    const text = await page.evaluate(
-      ([cur, value]) =>
-        new Intl.NumberFormat(navigator.language, {
-          style: "currency",
-          currency: cur,
-        }).format(value),
-      [currency, amount] as [string, number],
+    await expect(report).toContainText(
+      await formatAmount(page, currency, amount),
     );
-    await expect(report).toContainText(text);
   }
 }
 
@@ -218,7 +261,7 @@ test.describe("Insurance report on narrow screens (#3293)", () => {
   for (const language of LANGUAGES) {
     test.describe(language, () => {
       test.use({ locale: BROWSER_LOCALE[language] });
-      test(`${language}: item and location reports reflow at 320 to 390 px and print on A4`, async ({
+      test(`${language}: item and location reports fit phones, tablets, desktops and A4`, async ({
         page,
         request,
       }) => {
@@ -236,24 +279,32 @@ test.describe("Insurance report on narrow screens (#3293)", () => {
             {
               url: `${reportUrl}?mode=item&item=${data.longId}`,
               testId: "report-item",
-              amounts: [1234567.89, 987654.32],
+              amounts: [9876543.21, 8765432.1],
             },
             {
               url: `${reportUrl}?mode=location&location=${data.locationId}`,
               testId: "report-location",
-              amounts: [120, 85, 1234567.89, 987654.32, 1234687.89, 987739.32],
+              amounts: [120, 85, 9876543.21, 8765432.1, 9876663.21, 8765517.1],
             },
           ];
           for (const view of views) {
             await page.goto(view.url);
             const report = page.getByTestId(view.testId);
-            for (const width of [390, 360, 320]) {
+            // 768 px opens the sidebar, which leaves the sheet narrower
+            // than on a 700 px screen without it.
+            for (const width of [390, 360, 320, 700, 768, 1280]) {
               await page.setViewportSize({ width, height: 844 });
               await expect(report).toBeVisible();
               await expect(
                 page.getByTestId("insurance-report-print"),
               ).toBeEnabled();
               await expectReadable(page, report, view.amounts, data.currency);
+              await expectAmountsOnOneLine(
+                page,
+                report,
+                view.amounts,
+                data.currency,
+              );
               await expectNothingClipped(sheet);
               expect(
                 await page.evaluate(() => document.documentElement.scrollWidth),
@@ -267,6 +318,12 @@ test.describe("Insurance report on narrow screens (#3293)", () => {
               page.getByTestId("insurance-report-toolbar"),
             ).toBeHidden();
             await expectReadable(page, report, view.amounts, data.currency);
+            await expectAmountsOnOneLine(
+              page,
+              report,
+              view.amounts,
+              data.currency,
+            );
             await expectNothingClipped(sheet);
             // On paper the band keeps the sheet's 40 px inset rather than
             // bleeding, as before.
@@ -276,6 +333,23 @@ test.describe("Insurance report on narrow screens (#3293)", () => {
               sheet.evaluate((el) => el.getBoundingClientRect().left),
             ]);
             expect(Math.round(bandLeft - sheetLeft)).toBe(40);
+            // Paper keeps the wide layout: the date beside the title and the
+            // location totals in one row.
+            const top = (locator: Locator) =>
+              locator.evaluate((el) => el.getBoundingClientRect().top);
+            const titleBottom = await report
+              .locator("h1")
+              .evaluate((el) => el.getBoundingClientRect().bottom);
+            expect(
+              await top(report.getByTestId("report-generated")),
+            ).toBeLessThan(titleBottom);
+            if (view.testId === "report-location") {
+              const [purchaseTop, valueTop] = await Promise.all([
+                top(report.getByTestId("report-location-total-purchase")),
+                top(report.getByTestId("report-location-total-value")),
+              ]);
+              expect(Math.abs(purchaseTop - valueTop)).toBeLessThan(1);
+            }
             await page.emulateMedia({ media: "screen" });
           }
         } finally {
