@@ -107,6 +107,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/register",
   "/verify-email",
+  "/resend-verification",
   "/reset-password",
   "/magic-link",
   "/invite",

@@ -4,6 +4,7 @@
   "login": "Войти",
   "noGroup": "Без группы",
   "register": "Создать аккаунт",
+  "resendVerification": "Новая ссылка для подтверждения",
   "resetPassword": "Сбросить пароль",
   "surfaces": {
     "activeSessions": {

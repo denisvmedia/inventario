@@ -73,6 +73,7 @@ const SPECIAL_PURPOSE_PAGES = new Set<string>([
   "auth/LoginPage.tsx",
   "auth/MagicLinkPage.tsx",
   "auth/RegisterPage.tsx",
+  "auth/ResendVerificationPage.tsx",
   "auth/ResetPasswordPage.tsx",
   "auth/VerifyEmailPage.tsx",
   "backoffice/BackofficeLoginPage.tsx",

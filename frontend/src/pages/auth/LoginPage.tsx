@@ -26,7 +26,11 @@ import { peekPendingFirstItem } from "@/features/auth/firstItemHandoff"
 import { loginSchema, type LoginInput } from "@/features/auth/schemas"
 import { useFeatureFlag } from "@/features/feature-flags/hooks"
 import { sanitizeRedirectPath } from "@/lib/safe-redirect"
-import { isTenantSuspendedError, parseServerError } from "@/lib/server-error"
+import {
+  isAccountDisabledError,
+  isTenantSuspendedError,
+  parseServerError,
+} from "@/lib/server-error"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { FieldError } from "@/components/FieldError"
 
@@ -61,6 +65,10 @@ export function LoginPage() {
   // the resolver owns consumption.
   const [pendingFirstItem] = useState(() => peekPendingFirstItem())
   const [serverError, setServerError] = useState<string | null>(null)
+  // Set when sign-in is refused because the account is not active. The
+  // refusal is the same for every inactive account, so the page offers a new
+  // verification link to all of them; the link page answers neutrally too.
+  const [inactiveAccountEmail, setInactiveAccountEmail] = useState<string | null>(null)
   // mfaChallenge holds the step-1 → step-2 handoff. When non-null,
   // <MFAChallenge> takes over the page and the password form is hidden.
   const [mfaChallenge, setMfaChallenge] = useState<{ mfaToken: string; email: string } | null>(null)
@@ -126,7 +134,10 @@ export function LoginPage() {
   // notice doesn't sit on top of valid input.
   useEffect(() => {
     const sub = form.watch(() => {
-      if (serverError) setServerError(null)
+      if (serverError) {
+        setServerError(null)
+        setInactiveAccountEmail(null)
+      }
     })
     return () => sub.unsubscribe()
   }, [form, serverError])
@@ -197,6 +208,7 @@ export function LoginPage() {
 
   async function onSubmit(values: LoginInput) {
     setServerError(null)
+    setInactiveAccountEmail(null)
     try {
       const outcome = await loginMutation.mutateAsync({
         email: values.email.trim(),
@@ -210,6 +222,11 @@ export function LoginPage() {
         return
       }
     } catch (err) {
+      if (isAccountDisabledError(err)) {
+        setServerError(t("auth:login.errorAccountInactive"))
+        setInactiveAccountEmail(values.email.trim())
+        return
+      }
       setServerError(
         isTenantSuspendedError(err)
           ? t("auth:login.errorTenantSuspended")
@@ -228,6 +245,7 @@ export function LoginPage() {
   // request step never returns a challenge.
   async function onSendMagicLink() {
     setServerError(null)
+    setInactiveAccountEmail(null)
     const valid = await form.trigger("email")
     if (!valid) return
     const email = form.getValues("email").trim()
@@ -421,7 +439,19 @@ export function LoginPage() {
 
           {serverError ? (
             <Alert variant="destructive" data-testid="server-error">
-              <AlertDescription>{serverError}</AlertDescription>
+              <AlertDescription>
+                <p>{serverError}</p>
+                {inactiveAccountEmail !== null ? (
+                  <Link
+                    to="/resend-verification"
+                    state={{ email: inactiveAccountEmail }}
+                    className="font-medium underline underline-offset-4"
+                    data-testid="login-resend-verification"
+                  >
+                    {t("auth:login.resendVerification")}
+                  </Link>
+                ) : null}
+              </AlertDescription>
             </Alert>
           ) : null}
 

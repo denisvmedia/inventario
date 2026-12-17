@@ -4,6 +4,7 @@
   "login": "Přihlásit se",
   "noGroup": "Žádná skupina",
   "register": "Vytvořit účet",
+  "resendVerification": "Nový ověřovací odkaz",
   "resetPassword": "Obnovit heslo",
   "surfaces": {
     "activeSessions": {

@@ -48,6 +48,24 @@ export function isTenantSuspendedError(err: unknown): boolean {
   )
 }
 
+// The plain-text body of the 403 the BE answers a sign-in with when the
+// password is right and the account is not active (login in
+// go/apiserver/auth.go). It is the same whatever keeps the account inactive:
+// a missing email confirmation, a pending approval or a block.
+const ACCOUNT_DISABLED_BODY = "User account disabled"
+
+// isAccountDisabledError reports whether err is that 403, so the sign-in
+// page can show its own translated message and offer a new verification
+// link.
+export function isAccountDisabledError(err: unknown): boolean {
+  return (
+    err instanceof HttpError &&
+    err.status === 403 &&
+    typeof err.data === "string" &&
+    err.data.trim() === ACCOUNT_DISABLED_BODY
+  )
+}
+
 // Returns a user-facing message. Pass `fallback` for the copy to use when no
 // useful detail can be extracted (e.g. a 5xx with a stringified HTML page).
 export function parseServerError(err: unknown, fallback: string): string {

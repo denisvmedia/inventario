@@ -39,6 +39,11 @@ export const forgotPasswordSchema = z.object({
 })
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>
 
+export const resendVerificationSchema = z.object({
+  email: z.string().min(1, "auth:validation.emailRequired"),
+})
+export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>
+
 export const resetPasswordSchema = z
   .object({
     password: z.string().min(8, "auth:validation.passwordMinLength"),
