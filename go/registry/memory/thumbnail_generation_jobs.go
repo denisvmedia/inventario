@@ -204,6 +204,30 @@ func (r *ThumbnailGenerationJobRegistry) ClaimPending(_ context.Context, id stri
 	return true, nil
 }
 
+// FinishClaimed records the outcome of the run that holds the job's claim
+// under the write lock, the in-memory equivalent of the conditional UPDATE of
+// the postgres registry; see the interface doc.
+func (r *ThumbnailGenerationJobRegistry) FinishClaimed(_ context.Context, id string, claimedAt time.Time, outcome registry.ThumbnailRunOutcome) (bool, error) {
+	claimedAt = models.DBTime(claimedAt)
+	completedAt := models.DBTime(outcome.CompletedAt)
+
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	job, ok := r.items.Get(id)
+	if !ok || !r.isItemVisible(job) || job.Status != models.ThumbnailStatusProcessing ||
+		job.ProcessingStartedAt == nil || !job.ProcessingStartedAt.Equal(claimedAt) {
+		return false, nil
+	}
+	job.Status = outcome.Status
+	job.AttemptCount = outcome.AttemptCount
+	job.ErrorMessage = outcome.ErrorMessage
+	job.ProcessingCompletedAt = new(completedAt)
+	job.UpdatedAt = completedAt
+
+	return true, nil
+}
+
 // DeleteByFileID removes every thumbnail generation job referencing the
 // given file. Idempotent: when no job references the file it is a no-op
 // and returns nil, mirroring the postgres parameterized DELETE.

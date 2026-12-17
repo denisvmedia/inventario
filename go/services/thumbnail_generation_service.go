@@ -27,8 +27,9 @@ const StalledThumbnailJobError = "the thumbnail run ended without recording its 
 // from the run's deadline, not from the write. Decoding and resizing do not
 // watch the context, so a run can overrun its deadline; one that overran it
 // by more than the window may find its job settled by the stale-job reset
-// and claimed by another run, and its writes would land on that run's claim
-// and slot. They fail instead.
+// and claimed by another run. Its writes then fail, and would change nothing
+// if they ran: the outcome is written only under the run's own claim
+// (FinishClaimed), and the release names the run's own slot.
 const thumbnailFinishTimeout = 10 * time.Second
 
 // finishContext returns the context for the writes that end a run; see
@@ -63,15 +64,16 @@ type ThumbnailGenerationService struct {
 
 // ThumbnailGenerationConfig contains configuration for thumbnail generation
 type ThumbnailGenerationConfig struct {
+	// MaxConcurrentPerUser is how many thumbnail runs of one user may hold a
+	// concurrency slot at once.
 	MaxConcurrentPerUser int
 	RateLimitPerMinute   int
-	SlotDuration         time.Duration
 }
 
 // NewThumbnailGenerationService creates a new thumbnail generation service
 func NewThumbnailGenerationService(factorySet *registry.FactorySet, uploadLocation string, config ThumbnailGenerationConfig) *ThumbnailGenerationService {
 	fileService := NewFileService(factorySet, uploadLocation)
-	concurrencyService := NewThumbnailConcurrencyService(factorySet, config.MaxConcurrentPerUser, config.SlotDuration)
+	concurrencyService := NewThumbnailConcurrencyService(factorySet, config.MaxConcurrentPerUser)
 	rateLimitService := NewThumbnailRateLimitService(config.RateLimitPerMinute)
 
 	return &ThumbnailGenerationService{
@@ -227,13 +229,7 @@ func (s *ThumbnailGenerationService) ProcessThumbnailGeneration(ctx context.Cont
 	}
 
 	// Release the slot when the run ends, also when its deadline ended it.
-	defer func() {
-		releaseCtx, cancel := finishContext(ctx)
-		defer cancel()
-		if releaseErr := s.concurrencyService.ReleaseSlot(releaseCtx, job.UserID, job.ID); releaseErr != nil {
-			slog.ErrorContext(ctx, "Failed to release concurrency slot", "job_id", jobID, "user_id", job.UserID, "error", releaseErr)
-		}
-	}()
+	defer s.releaseSlot(ctx, job, slot.ID)
 
 	// Claim the job. One write moves it to processing and records when the
 	// run started, and only while the job is still pending, so a run that
@@ -250,12 +246,8 @@ func (s *ThumbnailGenerationService) ProcessThumbnailGeneration(ctx context.Cont
 		slog.DebugContext(ctx, "Skipping thumbnail job another run claimed", "job_id", jobID)
 		return nil
 	}
-	// The row now differs from the copy in what the claim wrote. Every later
-	// write of the run writes the whole row from this copy, so it must carry
-	// the claim too.
-	job.Status = models.ThumbnailStatusProcessing
-	job.ProcessingStartedAt = new(startedAt)
-	job.UpdatedAt = startedAt
+	// From here on the run writes the job only through recordOutcome, under
+	// the claim taken at startedAt.
 
 	slog.DebugContext(ctx, "Starting thumbnail generation", "job_id", jobID, "file_id", job.FileID, "user_id", job.UserID, "slot_id", slot.ID)
 
@@ -263,34 +255,81 @@ func (s *ThumbnailGenerationService) ProcessThumbnailGeneration(ctx context.Cont
 	fileRegistry := s.factorySet.FileRegistryFactory.CreateServiceRegistry()
 	file, err := fileRegistry.Get(ctx, job.FileID)
 	if err != nil {
-		s.markJobFailed(ctx, jobRegistry, job, "failed to get file: "+err.Error())
+		s.failRun(ctx, jobRegistry, job, startedAt, "failed to get file: "+err.Error())
 		return errxtrace.Wrap("failed to get file for thumbnail generation", err)
 	}
 
 	// Generate thumbnails
 	err = s.fileService.GenerateThumbnails(ctx, file)
 	if err != nil {
-		s.markJobFailed(ctx, jobRegistry, job, "failed to generate thumbnails: "+err.Error())
+		s.failRun(ctx, jobRegistry, job, startedAt, "failed to generate thumbnails: "+err.Error())
 		return errxtrace.Wrap("failed to generate thumbnails", err)
 	}
 
 	// Mark the job completed: the status and the completion time in one
-	// write. The error of an earlier attempt no longer applies. The deadline
-	// may have passed since the thumbnails were written, so the write does not
-	// use the run's context.
+	// write. The error of an earlier attempt no longer applies.
 	job.Status = models.ThumbnailStatusCompleted
 	job.ErrorMessage = ""
 	job.ProcessingCompletedAt = new(models.DBTime(time.Now()))
-	finishCtx, cancel := finishContext(ctx)
-	defer cancel()
-	_, err = jobRegistry.Update(finishCtx, *job)
+	recorded, err := s.recordOutcome(ctx, jobRegistry, job, startedAt)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to mark job as completed", "job_id", jobID, "error", err)
 		return errxtrace.Wrap("failed to mark job as completed", err)
 	}
+	if !recorded {
+		logLostClaim(ctx, job)
+		return nil
+	}
 
 	slog.InfoContext(ctx, "Completed thumbnail generation", "job_id", jobID, "file_id", job.FileID, "user_id", job.UserID)
 	return nil
+}
+
+// releaseSlot releases the run's concurrency slot. The deadline of ctx may
+// have passed, so the release runs under finishContext. A slot that is already
+// gone is not an error of the release: the stale-job reset or the cleanup took
+// the run for gone, or the file's deletion removed its job and slots.
+func (s *ThumbnailGenerationService) releaseSlot(ctx context.Context, job *models.ThumbnailGenerationJob, slotID string) {
+	releaseCtx, cancel := finishContext(ctx)
+	defer cancel()
+
+	err := s.concurrencyService.ReleaseSlot(releaseCtx, slotID)
+	switch {
+	case err == nil:
+	case errors.Is(err, registry.ErrNotFound):
+		slog.WarnContext(ctx, "Concurrency slot was already removed", "job_id", job.ID, "user_id", job.UserID, "slot_id", slotID)
+	default:
+		slog.ErrorContext(ctx, "Failed to release concurrency slot", "job_id", job.ID, "user_id", job.UserID, "slot_id", slotID, "error", err)
+	}
+}
+
+// recordOutcome writes the outcome the run's copy of the job carries, but only
+// while the job is still under the run's claim, taken at claimedAt; see
+// FinishClaimed. The deadline of ctx may have passed since the run did its
+// work, so the write runs under finishContext.
+func (s *ThumbnailGenerationService) recordOutcome(ctx context.Context, jobRegistry registry.ThumbnailGenerationJobRegistry, job *models.ThumbnailGenerationJob, claimedAt time.Time) (bool, error) {
+	writeCtx, cancel := finishContext(ctx)
+	defer cancel()
+
+	outcome := registry.ThumbnailRunOutcome{
+		Status:       job.Status,
+		AttemptCount: job.AttemptCount,
+		ErrorMessage: job.ErrorMessage,
+		CompletedAt:  time.Now(),
+	}
+	if job.ProcessingCompletedAt != nil {
+		outcome.CompletedAt = *job.ProcessingCompletedAt
+	}
+	return jobRegistry.FinishClaimed(writeCtx, job.ID, claimedAt, outcome)
+}
+
+// logLostClaim logs a run whose outcome was not recorded because the job is
+// no longer under its claim: the stale-job reset settled the job, counting
+// the run as a failed attempt, and another run may have claimed it since; or
+// the job is gone, deleted with its file.
+func logLostClaim(ctx context.Context, job *models.ThumbnailGenerationJob) {
+	slog.WarnContext(ctx, "Thumbnail job is no longer under this run's claim; its outcome is not recorded",
+		"job_id", job.ID, "file_id", job.FileID, "user_id", job.UserID, "outcome", job.Status, "error", job.ErrorMessage)
 }
 
 // GetPendingJobs returns pending thumbnail generation jobs
@@ -353,38 +392,70 @@ func (s *ThumbnailGenerationService) CleanupExpiredSlots(ctx context.Context, ol
 	return s.concurrencyService.CleanupExpiredSlots(ctx, olderThan)
 }
 
-// markJobFailed counts a failed attempt and writes it with the status that
-// follows in one write: pending while attempts are left, failed after the
-// last one. job is the run's copy of the row, current with the run's writes.
-// The write does not use the run's context, which has ended when the run's
-// deadline is what failed it.
+// countFailedAttempt counts a failed attempt on job, the caller's copy of the
+// row, and sets the status that follows: pending while attempts are left,
+// failed after the last one.
+func countFailedAttempt(job *models.ThumbnailGenerationJob, errorMessage string) {
+	job.AttemptCount++
+	job.ErrorMessage = errorMessage
+	job.Status = models.ThumbnailStatusFailed
+	if job.AttemptCount < job.MaxAttempts {
+		job.Status = models.ThumbnailStatusPending // Allow retry
+	}
+	job.ProcessingCompletedAt = new(models.DBTime(time.Now()))
+}
+
+// markJobFailed counts a failed attempt of a job no run has claimed and
+// writes it with the status that follows in one write. job is the copy of the
+// row the caller read.
 func (s *ThumbnailGenerationService) markJobFailed(ctx context.Context, jobRegistry registry.ThumbnailGenerationJobRegistry, job *models.ThumbnailGenerationJob, errorMessage string) {
 	writeCtx, cancel := finishContext(ctx)
 	defer cancel()
 
-	job.AttemptCount++
-	job.ErrorMessage = errorMessage
-
-	// If we've exceeded max attempts, mark as failed permanently
-	status := models.ThumbnailStatusFailed
-	if job.AttemptCount < job.MaxAttempts {
-		status = models.ThumbnailStatusPending // Allow retry
+	countFailedAttempt(job, errorMessage)
+	_, err := jobRegistry.Update(writeCtx, *job)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to update job after failure", "job_id", job.ID, "error", err)
+	} else {
+		countDeadLetter(job)
 	}
-	job.Status = status
-	job.ProcessingCompletedAt = new(models.DBTime(time.Now()))
+	logJobFailure(ctx, job)
+}
 
-	_, updateErr := jobRegistry.Update(writeCtx, *job)
-	if updateErr != nil {
-		slog.ErrorContext(ctx, "Failed to update job after failure", "job_id", job.ID, "error", updateErr)
-	} else if status == models.ThumbnailStatusFailed {
+// failRun counts a failed attempt of the run that claimed the job at
+// claimedAt and records it with the status that follows, under the run's
+// claim (recordOutcome). job is the run's copy of the row, current with the
+// run's writes.
+func (s *ThumbnailGenerationService) failRun(ctx context.Context, jobRegistry registry.ThumbnailGenerationJobRegistry, job *models.ThumbnailGenerationJob, claimedAt time.Time, errorMessage string) {
+	countFailedAttempt(job, errorMessage)
+	recorded, err := s.recordOutcome(ctx, jobRegistry, job, claimedAt)
+	switch {
+	case err != nil:
+		slog.ErrorContext(ctx, "Failed to update job after failure", "job_id", job.ID, "error", err)
+	case !recorded:
+		logLostClaim(ctx, job)
+		return
+	default:
+		countDeadLetter(job)
+	}
+	logJobFailure(ctx, job)
+}
+
+// countDeadLetter counts job as dead-lettered when the failed attempt just
+// written was its last.
+func countDeadLetter(job *models.ThumbnailGenerationJob) {
+	if job.Status == models.ThumbnailStatusFailed {
 		metrics.RecordJobDeadLettered(string(models.WorkerTypeThumbnail))
 	}
+}
 
+// logJobFailure logs a failed attempt of job.
+func logJobFailure(ctx context.Context, job *models.ThumbnailGenerationJob) {
 	// A job that will run again is a retry, so a warning; one that has used
 	// its last attempt failed for good (devdocs/logging.md, Levels).
 	level := slog.LevelError
-	if status == models.ThumbnailStatusPending {
+	if job.Status == models.ThumbnailStatusPending {
 		level = slog.LevelWarn
 	}
-	slog.Log(ctx, level, "Thumbnail generation job failed", "job_id", job.ID, "file_id", job.FileID, "attempt", job.AttemptCount, "max_attempts", job.MaxAttempts, "error", errorMessage)
+	slog.Log(ctx, level, "Thumbnail generation job failed", "job_id", job.ID, "file_id", job.FileID, "attempt", job.AttemptCount, "max_attempts", job.MaxAttempts, "error", job.ErrorMessage)
 }

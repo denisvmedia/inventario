@@ -296,6 +296,37 @@ func (r *ThumbnailGenerationJobRegistry) ClaimPending(ctx context.Context, id st
 	return claimed, nil
 }
 
+// FinishClaimed records the outcome of the run that holds the job's claim;
+// see the interface doc.
+func (r *ThumbnailGenerationJobRegistry) FinishClaimed(ctx context.Context, id string, claimedAt time.Time, outcome registry.ThumbnailRunOutcome) (bool, error) {
+	claimedAt = models.DBTime(claimedAt)
+	completedAt := models.DBTime(outcome.CompletedAt)
+
+	var recorded bool
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`
+			UPDATE %s
+			SET status = $1, attempt_count = $2, error_message = $3, processing_completed_at = $4, updated_at = $4
+			WHERE id = $5 AND status = $6 AND processing_started_at = $7`, r.tableNames.ThumbnailGenerationJobs())
+
+		res, err := tx.ExecContext(ctx, query,
+			outcome.Status, outcome.AttemptCount, outcome.ErrorMessage, completedAt,
+			id, models.ThumbnailStatusProcessing, claimedAt,
+		)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		recorded = n == 1
+		return err
+	})
+	if err != nil {
+		return false, errxtrace.Wrap("failed to record thumbnail run outcome", err, errx.Attrs("job_id", id))
+	}
+
+	return recorded, nil
+}
+
 // CleanupCompletedJobs removes completed/failed jobs older than the specified duration
 func (r *ThumbnailGenerationJobRegistry) CleanupCompletedJobs(ctx context.Context, olderThan time.Duration) error {
 	reg := r.newSQLRegistry()

@@ -12,6 +12,7 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	"go.5x5.cz/inventario/internal/typekit"
+	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 )
 
@@ -172,8 +173,12 @@ func (r *TxExecutor[T]) ClaimByStatus(ctx context.Context, id, from, to string) 
 
 // Insert writes entity as a new row. A row with timestamps gets them from
 // StampCreated first (see models.CreateStamper), so on success entity holds
-// the row as written.
+// the row as written. Insert assigns no id: the caller sets it, and an entity
+// with an empty one gets ErrIDRequired.
 func (r *TxExecutor[T]) Insert(ctx context.Context, entity *T) error {
+	if idable, ok := any(entity).(models.IDable); ok && idable.GetID() == "" {
+		return errxtrace.Classify(ErrIDRequired)
+	}
 	stampCreated(entity, time.Now())
 
 	var fields []string

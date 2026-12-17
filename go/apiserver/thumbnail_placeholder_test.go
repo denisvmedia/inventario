@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	qt "github.com/frankban/quicktest"
 
@@ -68,7 +67,6 @@ func TestServePlaceholderThumbnail_NoJobEnqueuesAndServesPlaceholder(t *testing.
 	config := services.ThumbnailGenerationConfig{
 		MaxConcurrentPerUser: 10,
 		RateLimitPerMinute:   60,
-		SlotDuration:         time.Minute,
 	}
 	thumbnailService := services.NewThumbnailGenerationService(fs, "", config)
 	c.Cleanup(thumbnailService.Stop)

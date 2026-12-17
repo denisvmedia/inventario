@@ -14,23 +14,24 @@ import (
 type ThumbnailConcurrencyService struct {
 	factorySet      *registry.FactorySet
 	maxSlotsPerUser int
-	slotDuration    time.Duration
 }
 
 // NewThumbnailConcurrencyService creates a new thumbnail concurrency service
-func NewThumbnailConcurrencyService(factorySet *registry.FactorySet, maxSlotsPerUser int, slotDuration time.Duration) *ThumbnailConcurrencyService {
+func NewThumbnailConcurrencyService(factorySet *registry.FactorySet, maxSlotsPerUser int) *ThumbnailConcurrencyService {
 	return &ThumbnailConcurrencyService{
 		factorySet:      factorySet,
 		maxSlotsPerUser: maxSlotsPerUser,
-		slotDuration:    slotDuration,
 	}
 }
 
-// AcquireSlot attempts to acquire a concurrency slot for a user
+// AcquireSlot gives the job a concurrency slot of its user, unless the user
+// already holds maxSlotsPerUser slots. The run holds the slot until it
+// releases it; a slot whose run died is removed by CleanupExpiredSlots or by
+// the stale-job reset.
 func (s *ThumbnailConcurrencyService) AcquireSlot(ctx context.Context, userID, jobID string) (*models.UserConcurrencySlot, error) {
 	slotRegistry := s.factorySet.UserConcurrencySlotRegistryFactory.CreateServiceRegistry()
 
-	slot, err := slotRegistry.AcquireSlot(ctx, userID, jobID, s.maxSlotsPerUser, s.slotDuration)
+	slot, err := slotRegistry.AcquireSlot(ctx, userID, jobID, s.maxSlotsPerUser)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to acquire concurrency slot", err)
 	}
@@ -38,11 +39,11 @@ func (s *ThumbnailConcurrencyService) AcquireSlot(ctx context.Context, userID, j
 	return slot, nil
 }
 
-// ReleaseSlot releases a concurrency slot for a user
-func (s *ThumbnailConcurrencyService) ReleaseSlot(ctx context.Context, userID, jobID string) error {
+// ReleaseSlot removes the slot with the given id.
+func (s *ThumbnailConcurrencyService) ReleaseSlot(ctx context.Context, slotID string) error {
 	slotRegistry := s.factorySet.UserConcurrencySlotRegistryFactory.CreateServiceRegistry()
 
-	err := slotRegistry.ReleaseSlot(ctx, userID, jobID)
+	err := slotRegistry.ReleaseSlot(ctx, slotID)
 	if err != nil {
 		return errxtrace.Wrap("failed to release concurrency slot", err)
 	}

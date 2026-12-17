@@ -53,7 +53,6 @@ func newThumbnailFixture(c *qt.C) *thumbnailFixture {
 		service: services.NewThumbnailGenerationService(fs, "memory://", services.ThumbnailGenerationConfig{
 			MaxConcurrentPerUser: 5,
 			RateLimitPerMinute:   50,
-			SlotDuration:         5 * time.Minute,
 		}),
 		file:   file,
 		reqCtx: appctx.WithUser(ctx, user),

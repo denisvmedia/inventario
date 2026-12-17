@@ -30,6 +30,13 @@ func (r ctxBoundJobs) Update(ctx context.Context, job models.ThumbnailGeneration
 	return r.ThumbnailGenerationJobRegistry.Update(ctx, job)
 }
 
+func (r ctxBoundJobs) FinishClaimed(ctx context.Context, id string, claimedAt time.Time, outcome registry.ThumbnailRunOutcome) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	return r.ThumbnailGenerationJobRegistry.FinishClaimed(ctx, id, claimedAt, outcome)
+}
+
 type ctxBoundJobFactory struct {
 	registry.ThumbnailGenerationJobRegistryFactory
 }
@@ -42,11 +49,11 @@ type ctxBoundSlots struct {
 	registry.UserConcurrencySlotRegistry
 }
 
-func (r ctxBoundSlots) ReleaseSlot(ctx context.Context, userID, jobID string) error {
+func (r ctxBoundSlots) ReleaseSlot(ctx context.Context, slotID string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return r.UserConcurrencySlotRegistry.ReleaseSlot(ctx, userID, jobID)
+	return r.UserConcurrencySlotRegistry.ReleaseSlot(ctx, slotID)
 }
 
 type ctxBoundSlotFactory struct {
@@ -209,14 +216,16 @@ func TestThumbnailGenerationService_JobThatAlwaysTimesOutFails(t *testing.T) {
 
 // deadRun leaves the job as a run does that took its slot and claimed the job
 // at claimedAt, then died without recording an outcome or releasing the slot.
-func (f *thumbnailFixture) deadRun(c *qt.C, job *models.ThumbnailGenerationJob, claimedAt time.Time) {
+// It returns the slot.
+func (f *thumbnailFixture) deadRun(c *qt.C, job *models.ThumbnailGenerationJob, claimedAt time.Time) *models.UserConcurrencySlot {
 	c.Helper()
 	ctx := context.Background()
-	_, err := f.fs.UserConcurrencySlotRegistryFactory.CreateServiceRegistry().AcquireSlot(ctx, job.UserID, job.ID, 5, time.Hour)
+	slot, err := f.fs.UserConcurrencySlotRegistryFactory.CreateServiceRegistry().AcquireSlot(ctx, job.UserID, job.ID, 5)
 	c.Assert(err, qt.IsNil)
 	claimed, err := f.fs.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry().ClaimPending(ctx, job.ID, claimedAt)
 	c.Assert(err, qt.IsNil)
 	c.Assert(claimed, qt.IsTrue)
+	return slot
 }
 
 // The stale-job reset counts the dead run as an attempt and gives back its
@@ -278,6 +287,79 @@ func TestThumbnailGenerationService_RunLongPastItsDeadlineLeavesTheNextRunAlone(
 	slots, err := f.fs.UserConcurrencySlotRegistryFactory.CreateServiceRegistry().GetUserSlots(ctx, job.UserID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(slots, qt.HasLen, 1)
+}
+
+// A run still working when the stale-job reset settles its job, and the job's
+// next run claims it, records no outcome over the next run's claim and does
+// not release the next run's slot, whether it completes or fails. Its context
+// has no deadline, so no timeout stops its writes: the outcome is written only
+// under the run's own claim, and the release names the run's own slot (#3143).
+func TestThumbnailGenerationService_LateRunLeavesTheNextRunAlone(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		file   func(f *thumbnailFixture, c *qt.C) *models.FileEntity
+		result qt.Checker
+	}{
+		{"the late run completes", (*thumbnailFixture).document, qt.IsNil},
+		{"the late run fails", func(f *thumbnailFixture, _ *qt.C) *models.FileEntity { return f.file }, qt.IsNotNil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			f := newThumbnailFixture(c)
+			ctx := context.Background()
+			jobs := f.fs.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
+			job := must.Must(f.service.RequestThumbnailGeneration(f.reqCtx, tc.file(f, c).ID))
+			files := f.pauseFileReads(c)
+			done := f.startRun(c, files, job.ID)
+
+			out, err := f.service.ResetStaleProcessingJobs(ctx, -time.Minute)
+			c.Assert(err, qt.IsNil)
+			c.Assert(out, qt.Equals, registry.StalledJobs{Requeued: 1})
+			next := f.deadRun(c, job, time.Now().Add(time.Minute))
+			claimed := must.Must(jobs.Get(ctx, job.ID))
+
+			files.Resume()
+			c.Assert(waitForRun(c, done), tc.result)
+
+			got, err := jobs.Get(ctx, job.ID)
+			c.Assert(err, qt.IsNil)
+			c.Assert(got, qt.DeepEquals, claimed)
+			slots, err := f.fs.UserConcurrencySlotRegistryFactory.CreateServiceRegistry().GetUserSlots(ctx, job.UserID)
+			c.Assert(err, qt.IsNil)
+			c.Assert(slots, qt.HasLen, 1)
+			c.Assert(slots[0].ID, qt.Equals, next.ID)
+		})
+	}
+}
+
+// A late run on the job's last attempt fails after the stale-job reset failed
+// the job for good. The reset counted the dead letter; the late run records
+// nothing and counts none, so the job counts once (#3143).
+func TestThumbnailGenerationService_LateRunOnTheLastAttemptCountsNoDeadLetter(t *testing.T) {
+	c := qt.New(t)
+	f := newThumbnailFixture(c)
+	ctx := context.Background()
+	jobs := f.fs.ThumbnailGenerationJobRegistryFactory.CreateServiceRegistry()
+	job := must.Must(f.service.RequestThumbnailGeneration(f.reqCtx, f.file.ID))
+	job.AttemptCount = job.MaxAttempts - 1
+	job = must.Must(jobs.Update(ctx, *job))
+	counter := metrics.JobsDeadLetteredFor(string(models.WorkerTypeThumbnail))
+	before := testutil.ToFloat64(counter)
+	files := f.pauseFileReads(c)
+	done := f.startRun(c, files, job.ID)
+
+	out, err := f.service.ResetStaleProcessingJobs(ctx, -time.Minute)
+	c.Assert(err, qt.IsNil)
+	c.Assert(out, qt.Equals, registry.StalledJobs{Failed: 1})
+	settled := must.Must(jobs.Get(ctx, job.ID))
+
+	files.Resume()
+	c.Assert(waitForRun(c, done), qt.IsNotNil)
+
+	c.Assert(testutil.ToFloat64(counter)-before, qt.Equals, float64(1))
+	got, err := jobs.Get(ctx, job.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(got, qt.DeepEquals, settled)
 }
 
 // A dead run on the job's last attempt fails the job for good, and the
