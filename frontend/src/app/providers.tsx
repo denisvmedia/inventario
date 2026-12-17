@@ -4,6 +4,8 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import { BrowserRouter } from "react-router-dom"
 
 import { ThemeProvider } from "@/components/theme-provider"
+// Before BrowserRouter listens to popstate; see the module's listener.
+import "@/components/ui/dialog-phone"
 import { AuthProvider } from "@/features/auth/AuthContext"
 import { HistoryGuardContext, type HistoryGuard } from "@/hooks/HistoryGuardContext"
 import { DensityProvider } from "@/hooks/useDensity"

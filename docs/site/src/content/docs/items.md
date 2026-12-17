@@ -947,8 +947,9 @@ On a narrow screen the toolbar keeps the search box and one row of buttons:
 - **Filters** opens a panel from the bottom of the screen with the filters
   listed above and **Hide inactive**. Each filter applies as soon as you pick
   it, and the panel's bottom button shows how many items match. Close the panel with that button,
-  the close button, or Escape. While filters apply, the **Filters** button
-  shows how many.
+  the close button, or Escape. The back gesture and the browser's **Back**
+  button close it too and keep you on the list with the filters you picked.
+  While filters apply, the **Filters** button shows how many.
 - The applied filters appear as chips under the search box, for example
   **In Use** or **Lent out**. Tap a chip to remove that filter, or **Clear
   filters** to remove them all, together with the search.

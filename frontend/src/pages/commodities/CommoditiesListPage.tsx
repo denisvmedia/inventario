@@ -66,7 +66,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { useBelowSm } from "@/components/ui/dialog-phone"
+import { useBelowSm, useCloseOnHistoryBack } from "@/components/ui/dialog-phone"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   CustomFieldColumnItems,
@@ -1741,14 +1741,15 @@ function LayoutToggles(props: ToolbarProps) {
 
 // The phone's filter panel: a bottom sheet with the same filter menus as the
 // wide toolbar. Filters apply as they are picked; the footer says how many
-// items match. It stays out of the browser history: the filters replace the
-// list's URL while it is open.
+// items match. Back closes it and stays on the list, with the filters picked
+// in it: they replace the list's URL while it is open.
 function FiltersPanel({
   triggerRef,
   ...props
 }: ToolbarProps & { triggerRef: RefObject<HTMLButtonElement | null> }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  useCloseOnHistoryBack(open, () => setOpen(false), { keepLocation: true })
   const doneRef = useRef<HTMLButtonElement>(null)
   const count = props.conditions.length
   return (

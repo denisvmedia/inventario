@@ -189,6 +189,29 @@ describe("<CommoditiesListPage /> on a phone", () => {
     expect(within(panel).getByTestId("commodities-filters-done")).toHaveFocus()
   })
 
+  // #3326: the router's own history is not the browser's in this harness;
+  // dialog-phone.test.tsx and e2e/tests/item-phone-toolbar.spec.ts cover
+  // the URL the step back lands on.
+  it("closes the filter panel on Back and keeps the filters picked in it", async () => {
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByTestId("commodity-card")
+    const trigger = screen.getByTestId("commodities-toggle-filters")
+    await user.click(trigger)
+    const panel = await screen.findByTestId("commodities-filters-panel")
+    await user.click(within(panel).getByTestId("commodities-filter-lent-out"))
+    await waitFor(() => expect(url().get("lent_out")).toBe("1"))
+
+    act(() => window.history.back())
+
+    await waitFor(() =>
+      expect(screen.queryByTestId("commodities-filters-panel")).not.toBeInTheDocument()
+    )
+    expect(url().get("lent_out")).toBe("1")
+    expect(screen.getAllByTestId("commodities-active-filter")).toHaveLength(1)
+    await waitFor(() => expect(trigger).toHaveFocus())
+  })
+
   it("keeps the search and an open save view dialog when the phone turns", async () => {
     const user = userEvent.setup()
     renderList("?lent_out=1")

@@ -90,8 +90,20 @@ const DIALOG_STACK_KEY = "inventarioDialogs"
 const liveDialogs = new Set<string>()
 const DOCUMENT_PREFIX = Math.random().toString(36).slice(2, 8)
 
-const realPushState = History.prototype.pushState
-const realReplaceState = History.prototype.replaceState
+const nativePushState = History.prototype.pushState
+const nativeReplaceState = History.prototype.replaceState
+
+// The history methods as the browser has them. Every write notes where a
+// dialog that keeps its location on Back stands.
+function realPushState(this: History, data: unknown, unused: string, url?: string | URL | null) {
+  nativePushState.call(this, data, unused, url)
+  noteKeptLocation()
+}
+
+function realReplaceState(this: History, data: unknown, unused: string, url?: string | URL | null) {
+  nativeReplaceState.call(this, data, unused, url)
+  noteKeptLocation()
+}
 
 function asRecord(state: unknown): Record<string, unknown> {
   return state && typeof state === "object" ? { ...(state as Record<string, unknown>) } : {}
@@ -111,7 +123,7 @@ function dialogStack(state: unknown): string[] {
  */
 export function takePageBackSteps(): number {
   const entries = dialogStack(window.history.state)
-  for (const id of entries) liveDialogs.delete(id)
+  for (const id of entries) forgetDialog(id)
   return 1 + entries.length
 }
 
@@ -125,6 +137,47 @@ function withStack(state: unknown, stack: string[]): Record<string, unknown> {
 interface HistoryEntry {
   state: unknown
   url: string
+}
+
+// Set on the entry a dialog that keeps its location on Back was opened on,
+// to the dialog's id, so a step back can tell it lands right below the
+// dialog's own entry.
+const DIALOG_BASE_KEY = "inventarioDialogBase"
+
+// The open dialogs that keep their location on Back, with the state and URL
+// their history entry has now.
+const keptLocations = new Map<string, HistoryEntry>()
+
+function noteKeptLocation() {
+  const top = dialogStack(window.history.state).at(-1)
+  if (top !== undefined && keptLocations.has(top)) {
+    keptLocations.set(top, { state: window.history.state, url: window.location.href })
+  }
+}
+
+function withoutBase(state: unknown): Record<string, unknown> {
+  const next = asRecord(state)
+  delete next[DIALOG_BASE_KEY]
+  return next
+}
+
+function forgetDialog(id: string) {
+  liveDialogs.delete(id)
+  keptLocations.delete(id)
+}
+
+// A step back from the entry of a dialog that keeps its location lands on
+// the entry the dialog was opened on. That entry takes the state and URL the
+// dialog's entry had, as it does when the dialog closes another way, before
+// the router reads them.
+function keepLocationOnBack() {
+  const state = asRecord(window.history.state)
+  const id = state[DIALOG_BASE_KEY]
+  if (typeof id !== "string" || !liveDialogs.has(id)) return
+  const kept = keptLocations.get(id)
+  const stack = dialogStack(state)
+  if (!kept || stack.includes(id)) return
+  realReplaceState.call(window.history, withStack(withoutBase(kept.state), stack), "", kept.url)
 }
 
 // Set while the dialog steps back over its own entry. The step is the
@@ -146,12 +199,21 @@ function stepBackUnderWay() {
 
 function onPopStateCapture(event: PopStateEvent) {
   const step = stepBackUnderWay()
-  if (!step) return
+  if (!step) {
+    keepLocationOnBack()
+    return
+  }
   pendingStepBack = null
   event.stopImmediatePropagation()
   realReplaceState.call(window.history, step.below.state, "", step.below.url)
   for (const entry of step.pushed) realPushState.call(window.history, entry.state, "", entry.url)
 }
+
+// Added when the module loads, so before the router's own listener: the
+// router reads the URL in its listener, and Chromium calls the popstate
+// listeners of a window in the order they were added, capture or not.
+// app/providers.tsx imports this module ahead of BrowserRouter for that.
+if (typeof window !== "undefined") window.addEventListener("popstate", onPopStateCapture, true)
 
 // While the dialog steps back, a push must not reach the browser: a browser
 // may drop the step back for it, or step back over it. The entry the dialog is
@@ -198,22 +260,25 @@ function patchHistory() {
     if (stack.length > 0 && dialogStack(data).length === 0) data = withStack(data, stack)
     realReplaceState.call(history, data, unused, url)
   }
-  window.addEventListener("popstate", onPopStateCapture, true)
 }
 
-function pushDialogEntry(id: string) {
+function pushDialogEntry(id: string, keepLocation: boolean) {
   patchHistory()
   liveDialogs.add(id)
   const state: unknown = window.history.state
   const stack = dialogStack(state).filter((entry) => entry !== id)
+  if (keepLocation) {
+    keptLocations.set(id, { state, url: window.location.href })
+    window.history.replaceState({ ...asRecord(state), [DIALOG_BASE_KEY]: id }, "")
+  }
   // The same URL and the router's fields (`key`, `idx`), so the router sees
   // the same location when the entry is popped.
-  pushEntry(withStack(state, [...stack, id]), "")
+  pushEntry(withStack(withoutBase(state), [...stack, id]), "")
 }
 
 function removeDialogEntry(id: string) {
   const stack = dialogStack(window.history.state)
-  liveDialogs.delete(id)
+  forgetDialog(id)
   // One step back at a time. During another one the entry stays; with the
   // dialog gone its marker no longer counts.
   if (stack[stack.length - 1] !== id || stepBackUnderWay()) return
@@ -258,8 +323,17 @@ function cancelRemoval(id: string) {
  * close asked about unsaved changes and the user kept editing), the entry is
  * pushed again, so the next step back asks again. Closing the dialog another
  * way takes its entry off; a page the app opens on close takes its place.
+ *
+ * A URL the app replaces while the dialog is open stays when the dialog
+ * closes another way. With `keepLocation` it stays on a step back too: the
+ * entry the dialog was opened on takes the dialog entry's URL and state. A
+ * panel whose changes apply to the page as they are made keeps them so.
  */
-export function useCloseOnHistoryBack(enabled: boolean, close: () => void) {
+export function useCloseOnHistoryBack(
+  enabled: boolean,
+  close: () => void,
+  { keepLocation = false }: { keepLocation?: boolean } = {}
+) {
   const reactId = React.useId()
   const id = `${DOCUMENT_PREFIX}${reactId}`
   const closeRef = React.useRef(close)
@@ -273,7 +347,7 @@ export function useCloseOnHistoryBack(enabled: boolean, close: () => void) {
   React.useEffect(() => {
     if (!enabled) return
     const kept = cancelRemoval(id) && dialogStack(window.history.state).at(-1) === id
-    if (!kept) pushDialogEntry(id)
+    if (!kept) pushDialogEntry(id, keepLocation)
     function onPopState() {
       if (dialogStack(window.history.state).includes(id)) return
       setBacks((n) => n + 1)
@@ -284,7 +358,7 @@ export function useCloseOnHistoryBack(enabled: boolean, close: () => void) {
       window.removeEventListener("popstate", onPopState)
       scheduleRemoval(id)
     }
-  }, [enabled, id, backs])
+  }, [enabled, id, backs, keepLocation])
 }
 
 // The CSS property the toaster adds to its bottom offset, set on <html>.
