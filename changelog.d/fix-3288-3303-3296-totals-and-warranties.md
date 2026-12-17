@@ -19,3 +19,8 @@
   up, and name the items to review and the items not in use it leaves out,
   with links to review or open them
   ([#3303](https://github.com/denisvmedia/inventario/issues/3303)).
+- The welcome page for a signed-in user without a group no longer shows
+  example figures that read as the user's own, or the claim that most users
+  start with 5 to 20 items. It says how to join a group with an invitation
+  link instead
+  ([#3296](https://github.com/denisvmedia/inventario/issues/3296)).

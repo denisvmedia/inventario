@@ -1911,6 +1911,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Empty / Error / Loading states
 
+#### 2026-12-17 — Welcome page without sample figures, with an invitation hint
+
+- **Issue/PR**: #3296
+- **Mock**: [NoGroupOnboardingView](../../design-mocks/src/views/EmptyStatesView.tsx) shows the hero, the create card and, under "or accept an invite", a card per pending invite with Decline and Accept. It has no stats strip.
+- **Reality**: Above the create card the page matches the mock: no figures and no stats strip. Under the divider, which reads "or join with an invitation", one muted card with a mail icon says to open the invitation link and choose Accept invitation, because no endpoint lists a user's pending invites. The description mentions joining with an invitation, and the arrow in the Create group button is hidden from screen readers.
+- **Why**: Example figures on this page read as the user's own inventory, and a user with no group has no figures yet. Invited users need to know that the link, not a new group, is their way in.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Replace the hint with the mock's pending-invite cards when an endpoint lists a user's invites.
+
 #### 2026-12-17 — First records, clear filters and read-only alternatives
 
 - **Issue/PR**: #3280

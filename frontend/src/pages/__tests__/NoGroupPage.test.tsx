@@ -67,24 +67,31 @@ describe("<NoGroupPage />", () => {
     expect(screen.queryByTestId("no-group-name-input")).not.toBeInTheDocument()
   })
 
-  it("renders the illustrative stats teaser strip above the CTA (#1390)", async () => {
+  // #3296: a new user has no figures, and example numbers read as theirs.
+  // The page shows none, makes no claim about typical inventories, and
+  // says how to join with an invitation instead.
+  it("shows no figures before the first group exists (#3296)", async () => {
     server.use(...baseHandlers)
     renderNoGroup()
-    expect(await screen.findByTestId("no-group-view")).toBeInTheDocument()
-    // All three teaser cards must render so the value-prop framing is
-    // there from first paint, and the cards are plain markers (no
-    // anchors) because the numbers are illustrative, not real.
-    const teaser = screen.getByTestId("no-group-teaser")
-    expect(teaser).toBeInTheDocument()
-    expect(screen.getByTestId("no-group-teaser-items")).toBeInTheDocument()
-    expect(screen.getByTestId("no-group-teaser-warranties")).toBeInTheDocument()
-    expect(screen.getByTestId("no-group-teaser-value")).toBeInTheDocument()
-    expect(screen.getByTestId("no-group-teaser-items").tagName).toBe("DIV")
-    // Pin DOM order: the teaser must precede the CTA so the value-prop
-    // framing reads before the user is asked to commit. A bare presence
-    // assertion wouldn't catch a reflow that swapped the two.
+    const view = await screen.findByTestId("no-group-view")
+    expect(screen.queryByTestId("no-group-teaser")).not.toBeInTheDocument()
+    expect(view.textContent).not.toMatch(/\d/)
+    expect(view).not.toHaveTextContent(/most users/i)
+    expect(view).not.toHaveTextContent("→")
+  })
+
+  it("explains how to join with an invitation, after the create action", async () => {
+    server.use(...baseHandlers)
+    renderNoGroup()
+    const invite = await screen.findByTestId("no-group-invite")
+    expect(invite).toHaveTextContent("or join with an invitation")
+    expect(invite).toHaveTextContent("Open the invitation link")
+    // Nothing in the block looks like a link it is not.
+    expect(invite.querySelector("a, button")).toBeNull()
     const cta = screen.getByTestId("no-group-create-button")
-    expect(teaser.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    expect(cta.compareDocumentPosition(invite) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    // The arrow in the button is decoration; the name is the label alone.
+    expect(screen.getByRole("button", { name: "Create group" })).toBe(cta)
   })
 
   it("clicking the CTA reveals the inline create-group form", async () => {
