@@ -32,7 +32,6 @@ const RISK_LABEL: Record<Risk, "safe" | "moderate" | "destructive"> = {
 export interface RestoreOptionsFormValue {
   description: string
   strategy: RestoreStrategy
-  include_file_data: boolean
   dry_run: boolean
 }
 
@@ -127,22 +126,6 @@ export function RestoreOptionsForm({
           </div>
         </div>
       )}
-
-      <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-3">
-        <div className="flex flex-col gap-0.5">
-          <p className="text-sm font-medium">{t("exports:restore.includeFileData")}</p>
-          <p className="text-xs text-muted-foreground">
-            {t("exports:restore.includeFileDataDescription")}
-          </p>
-        </div>
-        <Switch
-          checked={value.include_file_data}
-          onCheckedChange={(checked) => patch({ include_file_data: checked })}
-          disabled={disabled}
-          data-testid="restore-include-file-data"
-          aria-label={t("exports:restore.includeFileData")}
-        />
-      </div>
 
       <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-3">
         <div className="flex flex-col gap-0.5">

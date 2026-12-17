@@ -32,7 +32,6 @@ export interface RestoreDialogProps {
 const defaultState: RestoreOptionsFormValue = {
   description: "",
   strategy: "merge_add",
-  include_file_data: true,
   dry_run: true,
 }
 
@@ -113,7 +112,6 @@ function RestoreDialogContent({
           description: state.description,
           options: {
             strategy: state.strategy,
-            include_file_data: state.include_file_data,
             dry_run: state.dry_run,
           },
         },

@@ -3,6 +3,7 @@ package models
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"sync"
 	"sync/atomic"
@@ -97,6 +98,17 @@ type User struct {
 	Name string `json:"name" db:"name"`
 	//ptah:schema:field name="is_active" type="BOOLEAN" not_null="true" default="true"
 	IsActive bool `json:"is_active" db:"is_active"`
+	// PendingEmailVerification is true while an inactive account waits only
+	// for its owner to confirm the email address: self-registration in open
+	// mode sets it. Confirming the address activates such an account and
+	// clears the flag. An account without the flag (deactivated by an
+	// administrator, or waiting for approval) stays inactive when its address
+	// is confirmed, and gets no new verification link. Every administrative
+	// change of IsActive clears the flag through SetActive, and a move to
+	// another tenant clears it. Only Create sets it: UserRegistry.Update
+	// keeps a cleared flag cleared.
+	//ptah:schema:field name="pending_email_verification" type="BOOLEAN" not_null="true" default="false"
+	PendingEmailVerification bool `json:"-" db:"pending_email_verification" userinput:"false"`
 	//ptah:schema:field name="last_login_at" type="TIMESTAMP"
 	LastLoginAt *time.Time `json:"last_login_at" db:"last_login_at" userinput:"false"`
 	// DefaultGroupID is the user's preferred landing group after login.
@@ -219,15 +231,44 @@ func (u *User) SetPassword(password string) error {
 	if err != nil {
 		return err
 	}
+	bcryptRuns.Add(1)
 
 	u.PasswordHash = string(hashedPassword)
 	return nil
 }
 
-// CheckPassword verifies if the provided password matches the user's password
+// CheckPassword verifies if the provided password matches the user's password.
+//
+// An account without a password (OAuth-only, #1394) matches nothing, but it
+// still pays a bcrypt comparison: bcrypt rejects an empty hash at once, and a
+// fast "Invalid credentials" would tell such an account apart from an
+// unknown email and from an account with a password, which both pay one.
 func (u *User) CheckPassword(password string) bool {
+	if u.PasswordHash == "" {
+		EqualizePasswordTiming(password)
+		return false
+	}
 	err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password))
+	// A malformed hash fails before any hashing, so only a match or a
+	// mismatch counts as work.
+	if err == nil || errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+		bcryptRuns.Add(1)
+	}
 	return err == nil
+}
+
+// bcryptRuns counts the bcrypt computations SetPassword, CheckPassword and
+// EqualizePasswordTiming run, each at the cost of the hash involved. Nothing
+// in production reads it.
+var bcryptRuns atomic.Int64
+
+// BcryptRunsForTesting returns how many bcrypt computations SetPassword,
+// CheckPassword and EqualizePasswordTiming have run in this process. A test
+// compares it before and after a request to check that two answers a caller
+// must not tell apart paid the same hashing work. The count is process-wide,
+// so such a test must not run in parallel with tests that hash passwords.
+func BcryptRunsForTesting() int64 {
+	return bcryptRuns.Load()
 }
 
 // dummyHashes caches one bcrypt hash per cost factor. bcrypt is deliberately
@@ -262,6 +303,7 @@ func EqualizePasswordTiming(password string) {
 		}
 		hash, _ = dummyHashes.LoadOrStore(cost, generated)
 	}
+	bcryptRuns.Add(1)
 	_ = bcrypt.CompareHashAndPassword(hash.([]byte), []byte(password))
 }
 
@@ -287,6 +329,21 @@ func ValidatePassword(password string) error {
 	}
 
 	return nil
+}
+
+// AwaitsEmailConfirmation reports whether confirming the email address is
+// the only step left before the account is active: the account is inactive,
+// waits for the confirmation, and has never signed in.
+func (u *User) AwaitsEmailConfirmation() bool {
+	return !u.IsActive && u.PendingEmailVerification && u.LastLoginAt == nil
+}
+
+// SetActive sets IsActive as an administrator decides it, and clears
+// PendingEmailVerification: after an administrator has activated or
+// deactivated the account, confirming its email address changes nothing.
+func (u *User) SetActive(active bool) {
+	u.IsActive = active
+	u.PendingEmailVerification = false
 }
 
 // UpdateLastLogin updates the user's last login timestamp
