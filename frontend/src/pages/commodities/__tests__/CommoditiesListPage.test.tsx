@@ -514,6 +514,42 @@ describe("<CommoditiesListPage />", () => {
     await waitFor(() => expect(status).toHaveTextContent("2 items"))
   })
 
+  it("keeps what the live region said while the same list loads again", async () => {
+    // A window focus refetches the list; an empty list must not empty the
+    // region and say "No items yet" once more.
+    let hold: Promise<void> | null = null
+    let release = () => {}
+    let held = 0
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      msw.get(apiUrl(`/g/${SLUG}/commodities`), async () => {
+        if (hold) {
+          held++
+          await hold
+        }
+        return HttpResponse.json({ data: [] })
+      })
+    )
+    const { queryClient } = renderList()
+    const status = await screen.findByTestId("commodities-results-status")
+    await waitFor(() => expect(status).toHaveTextContent("No items yet"))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+
+    const said: string[] = []
+    const observer = new MutationObserver(() => said.push(status.textContent ?? ""))
+    observer.observe(status, { childList: true, characterData: true, subtree: true })
+    hold = new Promise<void>((resolve) => (release = resolve))
+    void queryClient.refetchQueries({ type: "active" })
+    await waitFor(() => expect(held).toBeGreaterThan(0))
+    expect(status).toHaveTextContent("No items yet")
+    release()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    observer.disconnect()
+    expect(status).toHaveTextContent("No items yet")
+    expect(said).toEqual([])
+  })
+
   it("links the selection to a label sheet (#2807)", async () => {
     const user = userEvent.setup()
     server.use(

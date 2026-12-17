@@ -633,13 +633,17 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   const isError = list.isError || (checkHidden && inclusive.isError)
   const isEmpty = !isLoading && !isError && rows.length === 0
   const hasFilters = hasCommodityFilters(fixedAreaId ? { ...query, areaId: "" } : query)
-  // What a screen reader hears when a search or a filter changes the
-  // results, since the count on the page changes without a word. Empty
-  // while the results load, so the same count is said again.
+  // What a screen reader hears when a search, a filter, the sort or the
+  // page changes the results, since the count on the page changes without a
+  // word. The region empties while a new query loads (the first load, or the
+  // previous results shown as placeholder data), so the count is said again
+  // even when it is the same. A refetch of the same query (window focus, a
+  // change saved elsewhere) keeps the text, so the region speaks again only
+  // when that refetch changes the count.
   const resultsStatus =
-    !listEnabled || isLoading || isError || list.isPlaceholderData
+    !listEnabled || !list.isSuccess || list.isPlaceholderData || beyondLastPage
       ? ""
-      : !isEmpty
+      : total > 0
         ? t("commodities:list.subtitle", { count: total })
         : hasFilters
           ? t("commodities:list.emptyFilteredTitle")
