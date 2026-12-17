@@ -6,6 +6,9 @@ import { pageHeading } from "@/components/ui/dialog-focus"
 const SETTLE_MS = 60
 // How long to wait for the next page to show its heading.
 const HEADING_WAIT_MS = 3000
+// How long after a press a focus that leaves for nowhere counts as taken
+// off by the press.
+const PRESS_MS = 500
 
 function focusIsLost(doc: Document): boolean {
   const active = doc.activeElement
@@ -76,16 +79,17 @@ export function installFocusRecovery(doc: Document = document): () => void {
     disabledWhileFocused = false
     dialog = last?.closest('[role="dialog"],[role="alertdialog"]') ?? null
   }
-  // Focus the person took off a control that stays as it was (a click on
-  // the page's background) is not given back.
+  // Focus the person took off a control with a press on the page's
+  // background is not given back. A focus lost any other way is: the
+  // browser also takes it off a control disabled while a request runs,
+  // and the control can be enabled again before anything looks at it.
+  let pressedAt = -Infinity
+  const onPointerDown = () => {
+    pressedAt = performance.now()
+  }
   const onFocusOut = (event: FocusEvent) => {
-    const target = event.target
-    if (event.relatedTarget || target !== last || !(target instanceof HTMLElement)) return
-    setTimeout(() => {
-      if (last === target && target.isConnected && !target.matches(":disabled")) {
-        last = null
-      }
-    }, 0)
+    if (event.relatedTarget || event.target !== last) return
+    if (performance.now() - pressedAt < PRESS_MS) last = null
   }
   const observer = new MutationObserver(() => {
     const control = last
@@ -115,6 +119,7 @@ export function installFocusRecovery(doc: Document = document): () => void {
 
   doc.addEventListener("focusin", onFocusIn, true)
   doc.addEventListener("focusout", onFocusOut, true)
+  doc.addEventListener("pointerdown", onPointerDown, true)
   observer.observe(doc.body, {
     childList: true,
     subtree: true,
@@ -124,6 +129,7 @@ export function installFocusRecovery(doc: Document = document): () => void {
   return () => {
     doc.removeEventListener("focusin", onFocusIn, true)
     doc.removeEventListener("focusout", onFocusOut, true)
+    doc.removeEventListener("pointerdown", onPointerDown, true)
     observer.disconnect()
     clearTimeout(timer)
     stopWaiting?.()

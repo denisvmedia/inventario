@@ -81,6 +81,24 @@ describe("installFocusRecovery", () => {
     el.blur()
   }
 
+  it("gives the focus back when the browser takes it off only after the request", async () => {
+    // The browser can move the focus off a disabled control late, once the
+    // control is enabled again; the dialog it is in then goes.
+    const dialog = document.createElement("div")
+    dialog.setAttribute("role", "dialog")
+    dialog.innerHTML = '<button id="save">Save</button>'
+    document.body.append(dialog)
+    const save = byId("save")
+    save.focus()
+    save.setAttribute("disabled", "")
+    await Promise.resolve()
+    save.removeAttribute("disabled")
+    save.blur()
+    await wait(10)
+    dialog.remove()
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector("h1")))
+  })
+
   it("gives the focus back to a control a request disabled", async () => {
     const field = byId("next")
     field.focus()
@@ -103,6 +121,7 @@ describe("installFocusRecovery", () => {
   it("does not give the focus back after a click on the background", async () => {
     const field = byId("next")
     field.focus()
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }))
     field.blur()
     await wait(10)
     field.setAttribute("disabled", "")
