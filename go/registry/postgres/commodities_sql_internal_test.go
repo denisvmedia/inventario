@@ -51,8 +51,8 @@ func TestCommodityListSQL(t *testing.T) {
 			opts: registry.CommodityListOptions{
 				Statuses: []models.CommodityStatus{"in_use", "sold"},
 			},
-			want: selectPrefix + "draft = $1 AND status IN ($2, $3) ORDER BY LOWER(name) ASC, id ASC LIMIT $4 OFFSET $5",
-			args: []any{false, "in_use", "sold", 24, 0},
+			want: selectPrefix + "draft = $1 AND status = ANY($2) ORDER BY LOWER(name) ASC, id ASC LIMIT $3 OFFSET $4",
+			args: []any{false, []string{"in_use", "sold"}, 24, 0},
 		},
 		{
 			name: "IncludeInactive drops both defaults",
@@ -167,13 +167,19 @@ func TestCommodityListSQL(t *testing.T) {
 			args: []any{24, 0},
 		},
 		{
-			name: "types and statuses become IN lists",
+			name: "types and statuses become array arguments",
 			opts: registry.CommodityListOptions{
 				Types:    []models.CommodityType{"equipment", "consumable"},
 				Statuses: []models.CommodityStatus{"in_use"},
 			},
-			want: selectPrefix + "draft = $1 AND type IN ($2, $3) AND status IN ($4) ORDER BY LOWER(name) ASC, id ASC LIMIT $5 OFFSET $6",
-			args: []any{false, "equipment", "consumable", "in_use", 24, 0},
+			want: selectPrefix + "draft = $1 AND type = ANY($2) AND status = ANY($3) ORDER BY LOWER(name) ASC, id ASC LIMIT $4 OFFSET $5",
+			args: []any{false, []string{"equipment", "consumable"}, []string{"in_use"}, 24, 0},
+		},
+		{
+			name: "sellers become an array argument",
+			opts: registry.CommodityListOptions{SellerIDs: []string{"seller-1", "seller-2"}},
+			want: selectPrefix + "draft = $1 AND status = $2 AND seller_id = ANY($3) ORDER BY LOWER(name) ASC, id ASC LIMIT $4 OFFSET $5",
+			args: []any{false, "in_use", []string{"seller-1", "seller-2"}, 24, 0},
 		},
 		{
 			name: "an explicit area wins over Unassigned",
@@ -296,9 +302,9 @@ func TestCommodityCountSQLSharesThePredicate(t *testing.T) {
 	countSQL, countArgs := countSB.Build()
 
 	c.Check(countSQL, qt.Equals,
-		"SELECT COUNT(*) FROM commodities WHERE deleted_at IS NULL AND draft = $1 AND status IN ($2) AND "+
+		"SELECT COUNT(*) FROM commodities WHERE deleted_at IS NULL AND draft = $1 AND status = ANY($2) AND "+
 			"(search_text ILIKE $3 OR brand ILIKE $4 OR model ILIKE $5)")
-	c.Check(countArgs, qt.DeepEquals, []any{false, "in_use", "%drill%", "%drill%", "%drill%"})
+	c.Check(countArgs, qt.DeepEquals, []any{false, []string{"in_use"}, "%drill%", "%drill%", "%drill%"})
 }
 
 func TestCommodityTagCountsSQL(t *testing.T) {
