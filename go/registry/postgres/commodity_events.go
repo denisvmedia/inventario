@@ -199,7 +199,7 @@ func commodityEventWhere(commodityID string, opts registry.CommodityEventListOpt
 	cond := sqlb.NewCond()
 	exprs := []string{cond.Equal("commodity_id", commodityID)}
 	if len(opts.Kinds) > 0 {
-		exprs = append(exprs, cond.In("kind", anyStrings(opts.Kinds)...))
+		exprs = append(exprs, anyOf(cond, "kind", opts.Kinds))
 	}
 	return andWhere(cond, exprs...)
 }
