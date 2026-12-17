@@ -151,12 +151,22 @@ export function WarrantiesListPage() {
   const today = useUtcDay()
   const rows = useMemo<BucketRow[]>(() => {
     const now = new Date(today)
-    return (list.data?.commodities ?? []).map((c) => ({
+    const out = (list.data?.commodities ?? []).map((c) => ({
       commodity: c,
       expiresAt: effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at }),
       status: warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now),
     }))
-  }, [list.data?.commodities, today])
+    // The server orders by end date and breaks ties by id; rows that end on
+    // the same day read by name, and Expired lists the latest first with
+    // its ties in reverse, as the tab always has.
+    out.sort(
+      (a, b) =>
+        (a.expiresAt ?? "").localeCompare(b.expiresAt ?? "") ||
+        (a.commodity.name ?? "").toLowerCase().localeCompare((b.commodity.name ?? "").toLowerCase())
+    )
+    if (tab === "expired") out.reverse()
+    return out
+  }, [list.data?.commodities, today, tab])
 
   // The figures show once every count has arrived, so the cards and the
   // badges always add up.

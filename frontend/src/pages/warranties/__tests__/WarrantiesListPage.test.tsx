@@ -135,6 +135,37 @@ describe("<WarrantiesListPage />", () => {
     expect(await screen.findByTestId("warranties-row-c-active")).toHaveTextContent("Fridge")
   })
 
+  // The server breaks a tie on the end date by id; the tab reads such rows
+  // by name, and Expired lists them in reverse with its latest-first order.
+  it("lists warranties that end on the same day by name", async () => {
+    const soon = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const lapsed = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.listByQuery(SLUG, [
+        commodityRes("a1", { name: "Zebra lamp", warranty_expires_at: soon }),
+        commodityRes("a2", { name: "Armchair", warranty_expires_at: soon }),
+        commodityRes("b1", { name: "Zebra kettle", warranty_expires_at: lapsed }),
+        commodityRes("b2", { name: "Anvil", warranty_expires_at: lapsed }),
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() =>
+      expect(screen.getAllByTestId(/^warranties-row-/).map((r) => r.dataset.testid)).toEqual([
+        "warranties-row-a2",
+        "warranties-row-a1",
+      ])
+    )
+    await user.click(screen.getByTestId("warranties-tab-expired"))
+    await waitFor(() =>
+      expect(screen.getAllByTestId(/^warranties-row-/).map((r) => r.dataset.testid)).toEqual([
+        "warranties-row-b1",
+        "warranties-row-b2",
+      ])
+    )
+  })
+
   it("preselects the tab matching ?tab=expired", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
