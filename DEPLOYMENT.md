@@ -248,12 +248,18 @@ Keys are written with underscores. Most keys under `run` are the
 and the setting keeps its default.
 Environment variables override the file, and flags override both.
 
-The file cannot set `false`, `0` or an empty string where the default is
-something else: the reader replaces that value with the default. So
-`smtp_use_tls`, `enable_api_docs`, `magic_link_login_enabled` and
-`feature_currency_migration` stay on, and `weekly_digest_send_hour_utc: 0`
-keeps the default hour. Set such a value with its environment variable or flag
-instead.
+A value in the file wins over the default, also when it is `false`, `0` or an
+empty string, and it means what the same value in the environment variable
+means: `smtp_use_tls: false` turns TLS off, `weekly_digest_send_hour_utc: 0`
+sends the digest at midnight UTC. A key with no value (`smtp_port:`) keeps the
+default. A value that cannot be parsed, such as `smtp_port: "abc"`, or a key
+written twice stops every `inventario` command with an error that names the
+key; so does an environment variable that cannot be parsed, such as
+`INVENTARIO_RUN_SMTP_PORT=abc`. An environment variable set to an empty string
+counts as unset for a number, a true/false or a duration setting, so the file
+value or the default applies; for a text setting it is a value and replaces
+the value in the file with an empty one. Help and shell completion still
+work.
 
 ```yaml
 # db_dsn is a top-level key (not nested under a "database:" key).
@@ -278,6 +284,21 @@ run:
   max_concurrent_imports: 1
   thumbnail_max_concurrent_per_user: 5
   thumbnail_rate_limit_per_minute: 50
+```
+
+The settings of other commands are in sections of their own. The name of
+such a section is one top-level key with dots in it, such as
+`backoffice.bootstrap` for `inventario backoffice bootstrap` and
+`migrate.data` for `inventario db migrate data`, and its environment
+variables start with `INVENTARIO_` and the section name in upper case, with
+underscores for the dots (`INVENTARIO_BACKOFFICE_BOOTSTRAP_EMAIL`). The same
+section written as nested keys (`backoffice:` with `bootstrap:` under it) is
+an error that stops the command.
+
+```yaml
+backoffice.bootstrap:
+  email: "ops@example.com"
+  name: "Platform Operator"
 ```
 
 ### Security Considerations

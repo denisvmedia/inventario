@@ -45,16 +45,15 @@ The application can be configured using environment variables in the `.env` file
 | `POSTGRES_PASSWORD` | `inventario_password` | PostgreSQL password |
 | `POSTGRES_PORT` | `5432` | PostgreSQL port (host mapping) |
 | `INVENTARIO_PORT` | `3333` | Inventario application port (host mapping) |
-| `INVENTARIO_RUN_ADDR` | `:3333` | Inventario bind address |
-| `INVENTARIO_RUN_UPLOAD_LOCATION` | `file:///app/uploads?create_dir=1` | Upload storage location |
+| `INVENTARIO_UPLOAD_LOCATION` | `file:///app/uploads?create_dir=1` | Upload storage location |
 | `TZ` | `UTC` | Timezone |
 
-> The `run` server reads its settings under the `INVENTARIO_RUN_` prefix
-> (`INVENTARIO_RUN_ADDR`, `INVENTARIO_RUN_UPLOAD_LOCATION`, …). The bundled
-> `docker-compose.yaml` still passes the un-prefixed `INVENTARIO_ADDR` /
-> `INVENTARIO_UPLOAD_LOCATION`, which the server ignores — it works only because
-> the built-in defaults happen to be the same values. Use the prefixed names for
-> anything you actually want to take effect.
+> The `run` server reads its settings under the `INVENTARIO_RUN_` prefix. The
+> `.env` file only fills in `docker-compose.yaml`, so a variable in it reaches
+> the server only when `docker-compose.yaml` passes it on:
+> `INVENTARIO_UPLOAD_LOCATION` reaches it as `INVENTARIO_RUN_UPLOAD_LOCATION`.
+> The server listens on `:3333` inside the container; `INVENTARIO_PORT` changes
+> the port on the host.
 
 ### Data Persistence
 

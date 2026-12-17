@@ -169,11 +169,11 @@ services:
       INVENTARIO_DB_DSN: "postgres://${POSTGRES_USER:-inventario}:${POSTGRES_PASSWORD:-inventario_password}@postgres:5432/${POSTGRES_DB:-inventario}?sslmode=disable"
       
       # Server configuration
-      INVENTARIO_ADDR: ":3333"
+      INVENTARIO_RUN_ADDR: ":3333"
       
       # File storage configuration
       # TODO: Migrate to MinIO object storage for better scalability and cloud-native deployment
-      INVENTARIO_UPLOAD_LOCATION: "file:///app/uploads?create_dir=1"
+      INVENTARIO_RUN_UPLOAD_LOCATION: "file:///app/uploads?create_dir=1"
       
       # Security configuration
       INVENTARIO_RUN_JWT_SECRET: ${JWT_SECRET:-}

@@ -40,20 +40,15 @@ type Config struct {
 	// default of true (see services/backoffice.resolveMFAEnforced): the
 	// operator must enrol TOTP via `inventario backoffice mfa setup` before
 	// /backoffice/login will issue a session token (a no-secret MFAEnforced=true
-	// row fails closed with HTTP 501). A plain bool would be unsafe here —
-	// shared.ReadSection overwrites this struct from a zero-valued wrapper, and
-	// cleanenv can't tell an omitted YAML/env key from an explicit `false` (both
-	// are the bool zero value), so an env-default on a bool could silently flip
-	// an operator's explicit `mfa_enforced: false` back to true or leave a
-	// partially-populated config section insecurely false. The pointer makes the
-	// unset/true/false states explicit; demo/preview pass --mfa-enforced=false
-	// to provision a password-only operator (issue #1967).
+	// row fails closed with HTTP 501). The pointer keeps the unset/true/false
+	// states explicit and leaves the secure default to the service rather than
+	// to a tag here; demo/preview pass --mfa-enforced=false to provision a
+	// password-only operator (issue #1967).
 	//
-	// NOTE: there is intentionally NO `env:` tag here. cleanenv (the env reader
-	// behind shared.ReadSection) has no case for pointer kinds in its
-	// parseValue switch, so a `*bool` falls through to the default arm and
-	// returns `unsupported type .` — a logged-and-swallowed error
-	// (TryReadSection is non-fatal) that spammed every Helm Job run. Nothing
+	// NOTE: there is intentionally NO `env:` tag here. cleanenv, which parses
+	// the environment variables for shared.ReadSection, has no case for
+	// pointer kinds, so a `*bool` with an env tag fails to parse whenever the
+	// variable holds a value, and that config error stops the command. Nothing
 	// relies on the Go-side env binding: the Helm Jobs read
 	// INVENTARIO_BACKOFFICE_BOOTSTRAP_MFA_ENFORCED in shell and forward it as
 	// the --mfa-enforced CLI flag (job-init-data.yaml / job-setup.yaml), and the

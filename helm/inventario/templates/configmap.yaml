@@ -12,25 +12,27 @@ data:
   # Off by default; the preview/demo overlay sets app.debugUI=true.
   INVENTARIO_DEBUG_UI: {{ .Values.app.debugUI | default false | quote }}
   # Swagger/OpenAPI docs UI toggle (#2113 L-5). Off by default so production does
-  # not expose the interactive /swagger surface. The Go config reader (cleanenv)
+  # not expose the interactive /swagger surface. The Go config reader
   # reads `run` config under the INVENTARIO_RUN_ prefix, so the `ENABLE_API_DOCS`
   # env tag in cmd/inventario/run/bootstrap/config.go resolves at runtime to
   # INVENTARIO_RUN_ENABLE_API_DOCS.
   INVENTARIO_RUN_ENABLE_API_DOCS: {{ .Values.app.enableApiDocs | default false | quote }}
   INVENTARIO_RUN_UPLOAD_LOCATION: {{ include "inventario.uploadLocation" . | quote }}
   INVENTARIO_RUN_FILE_URL_EXPIRATION: {{ .Values.app.fileUrlExpiration | quote }}
-  INVENTARIO_RUN_MAX_CONCURRENT_EXPORTS: {{ .Values.app.maxConcurrentExports | quote }}
-  INVENTARIO_RUN_MAX_CONCURRENT_IMPORTS: {{ .Values.app.maxConcurrentImports | quote }}
-  INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER: {{ .Values.app.thumbnailMaxConcurrentPerUser | quote }}
-  INVENTARIO_RUN_THUMBNAIL_RATE_LIMIT_PER_MINUTE: {{ .Values.app.thumbnailRateLimitPerMinute | quote }}
+  # Integers go through inventario.intEnv (_helpers.tpl), which renders
+  # 1000000 as "1000000" rather than "1e+06" and an empty value as "".
+  INVENTARIO_RUN_MAX_CONCURRENT_EXPORTS: {{ include "inventario.intEnv" (dict "key" "app.maxConcurrentExports" "value" .Values.app.maxConcurrentExports) }}
+  INVENTARIO_RUN_MAX_CONCURRENT_IMPORTS: {{ include "inventario.intEnv" (dict "key" "app.maxConcurrentImports" "value" .Values.app.maxConcurrentImports) }}
+  INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER: {{ include "inventario.intEnv" (dict "key" "app.thumbnailMaxConcurrentPerUser" "value" .Values.app.thumbnailMaxConcurrentPerUser) }}
+  INVENTARIO_RUN_THUMBNAIL_RATE_LIMIT_PER_MINUTE: {{ include "inventario.intEnv" (dict "key" "app.thumbnailRateLimitPerMinute" "value" .Values.app.thumbnailRateLimitPerMinute) }}
   INVENTARIO_RUN_PUBLIC_URL: {{ include "inventario.publicUrl" . | quote }}
   INVENTARIO_RUN_ALLOWED_ORIGINS: {{ .Values.app.allowedOrigins | quote }}
-  INVENTARIO_RUN_GLOBAL_RATE_LIMIT: {{ .Values.app.globalRateLimit | quote }}
+  INVENTARIO_RUN_GLOBAL_RATE_LIMIT: {{ include "inventario.intEnv" (dict "key" "app.globalRateLimit" "value" .Values.app.globalRateLimit) }}
   INVENTARIO_RUN_GLOBAL_RATE_WINDOW: {{ .Values.app.globalRateWindow | quote }}
   INVENTARIO_RUN_GLOBAL_RATE_LIMIT_DISABLED: {{ .Values.app.globalRateLimitDisabled | quote }}
   INVENTARIO_RUN_TRUSTED_PROXIES: {{ .Values.app.trustedProxies | quote }}
   INVENTARIO_RUN_GLOBAL_RATE_TRUSTED_PROXIES: {{ .Values.app.globalRateTrustedProxies | quote }}
-  # Feature flags. The Go config reader (cleanenv) reads `run` config
+  # Feature flags. The Go config reader reads `run` config
   # under the INVENTARIO_RUN_ prefix, so the `FEATURE_*` env tag in
   # cmd/inventario/run/bootstrap/config.go resolves at runtime to
   # INVENTARIO_RUN_FEATURE_*. See values.yaml `features:` block.
@@ -55,7 +57,7 @@ data:
   {{- else }}
   INVENTARIO_RUN_EMAIL_PROVIDER: {{ .Values.email.provider | quote }}
   INVENTARIO_RUN_SMTP_HOST: {{ .Values.email.smtp.host | quote }}
-  INVENTARIO_RUN_SMTP_PORT: {{ .Values.email.smtp.port | quote }}
+  INVENTARIO_RUN_SMTP_PORT: {{ include "inventario.intEnv" (dict "key" "email.smtp.port" "value" .Values.email.smtp.port) }}
   INVENTARIO_RUN_SMTP_USERNAME: {{ .Values.email.smtp.username | quote }}
   INVENTARIO_RUN_SMTP_USE_TLS: {{ .Values.email.smtp.useTls | quote }}
   {{- end }}
@@ -64,8 +66,8 @@ data:
   # Feedback destination (#1387). Empty → the endpoint returns a typed 503
   # (feedback.not_configured) and the dialog shows a "not configured" toast.
   INVENTARIO_RUN_SUPPORT_EMAIL: {{ .Values.email.supportEmail | quote }}
-  INVENTARIO_RUN_EMAIL_QUEUE_WORKERS: {{ .Values.email.queueWorkers | quote }}
-  INVENTARIO_RUN_EMAIL_QUEUE_MAX_RETRIES: {{ .Values.email.queueMaxRetries | quote }}
+  INVENTARIO_RUN_EMAIL_QUEUE_WORKERS: {{ include "inventario.intEnv" (dict "key" "email.queueWorkers" "value" .Values.email.queueWorkers) }}
+  INVENTARIO_RUN_EMAIL_QUEUE_MAX_RETRIES: {{ include "inventario.intEnv" (dict "key" "email.queueMaxRetries" "value" .Values.email.queueMaxRetries) }}
   INVENTARIO_RUN_LOG_EMAIL_URLS: {{ .Values.email.logUrls | quote }}
   INVENTARIO_RUN_ALLOW_STUB_EMAIL: {{ .Values.email.allowStub | default false | quote }}
   INVENTARIO_RUN_SENDGRID_BASE_URL: {{ .Values.email.sendgrid.baseUrl | quote }}
@@ -81,12 +83,9 @@ data:
   INVENTARIO_RUN_AI_VISION_OPENAI_BASE_URL: {{ .Values.aivision.openaiBaseUrl | quote }}
   INVENTARIO_RUN_AI_VISION_TIMEOUT: {{ .Values.aivision.timeout | quote }}
   INVENTARIO_RUN_AI_VISION_EFFORT: {{ .Values.aivision.effort | quote }}
-  # int64 coercion: Helm loads YAML numbers as float64, and `quote` would render
-  # a large value like 10485760 in scientific notation ("1.048576e+07"), which
-  # the Go int env parser rejects. int64 forces a plain integer string.
-  INVENTARIO_RUN_AI_VISION_MAX_PHOTOS: {{ .Values.aivision.maxPhotos | int64 | quote }}
-  INVENTARIO_RUN_AI_VISION_MAX_PHOTO_BYTES: {{ .Values.aivision.maxPhotoBytes | int64 | quote }}
-  INVENTARIO_RUN_AI_VISION_RATE_LIMIT_PER_HOUR: {{ .Values.aivision.rateLimitPerHour | int64 | quote }}
+  INVENTARIO_RUN_AI_VISION_MAX_PHOTOS: {{ include "inventario.intEnv" (dict "key" "aivision.maxPhotos" "value" .Values.aivision.maxPhotos) }}
+  INVENTARIO_RUN_AI_VISION_MAX_PHOTO_BYTES: {{ include "inventario.intEnv" (dict "key" "aivision.maxPhotoBytes" "value" .Values.aivision.maxPhotoBytes) }}
+  INVENTARIO_RUN_AI_VISION_RATE_LIMIT_PER_HOUR: {{ include "inventario.intEnv" (dict "key" "aivision.rateLimitPerHour" "value" .Values.aivision.rateLimitPerHour) }}
   # Public, unauthenticated photo-scan endpoint (#1988). Default false; spends
   # real vendor tokens with no auth wall — opt in deliberately.
   INVENTARIO_RUN_PUBLIC_AI_VISION_SCAN_ENABLED: {{ .Values.aivision.publicScanEnabled | quote }}

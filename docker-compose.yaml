@@ -191,12 +191,13 @@ services:
       # Database configuration
       INVENTARIO_DB_DSN: "postgres://${POSTGRES_USER:-inventario}:${POSTGRES_PASSWORD:-inventario_password}@postgres:5432/${POSTGRES_DB:-inventario}?sslmode=disable"
 
-      # Server configuration
-      INVENTARIO_ADDR: ":3333"
+      # Server configuration. The port mapping and the healthcheck expect
+      # :3333 inside the container; INVENTARIO_PORT changes the host port.
+      INVENTARIO_RUN_ADDR: ":3333"
       INVENTARIO_RUN_PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3333}
 
-      # File storage configuration
-      INVENTARIO_UPLOAD_LOCATION: "${INVENTARIO_UPLOAD_LOCATION:-file:///app/uploads?create_dir=1}"
+      # File storage configuration. The default is the volume mounted below.
+      INVENTARIO_RUN_UPLOAD_LOCATION: "${INVENTARIO_UPLOAD_LOCATION:-file:///app/uploads?create_dir=1}"
 
       # Security configuration.
       # Empty defaults → backend auto-generates ephemeral random keys (dev only).
@@ -241,8 +242,9 @@ services:
       # middleware, and worker, set FEATURE_CURRENCY_MIGRATION=false in .env;
       # compose forwards it as the env-prefixed INVENTARIO_RUN_ name the binary
       # reads (run section → INVENTARIO_RUN_; see ReadSection in
-      # go/cmd/inventario/shared/config.go). A YAML config key cannot turn it off
-      # (false re-defaults to true) — the env var is the only off-switch (#1618).
+      # go/cmd/inventario/shared/config.go). This line always sets the
+      # variable, and a variable overrides config.yaml, so for this service the
+      # .env setting is the switch.
       INVENTARIO_RUN_FEATURE_CURRENCY_MIGRATION: ${FEATURE_CURRENCY_MIGRATION:-true}
       # Subscription plans are on hold and hidden by default (#1389). Set
       # ENABLE_PLANS=true in .env to show the plan badge, the Upgrade link,
@@ -460,8 +462,6 @@ services:
 
       # Application configuration for tests
       INVENTARIO_DB_DSN: "postgres://${POSTGRES_TEST_USER:-inventario_test}:${POSTGRES_TEST_PASSWORD:-test_password}@postgres-test:5432/${POSTGRES_TEST_DB:-inventario_test}?sslmode=disable&pool_max_conns=1&pool_min_conns=1"
-      INVENTARIO_ADDR: ":3333"
-      INVENTARIO_UPLOAD_LOCATION: "file:///tmp/test-uploads?create_dir=1"
 
       # Test environment
       TZ: UTC
@@ -471,8 +471,6 @@ services:
       # Mount source code for development testing
       - ./go:/app/go:ro
       - ./frontend:/app/frontend:ro
-      # Temporary upload location
-      - /tmp/test-uploads
     working_dir: /app/go
     # Default command runs all tests
     command: ["go", "test", "-v", "-timeout", "${GO_TEST_TIMEOUT:-10m}", "./..."]

@@ -25,6 +25,19 @@ import (
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute(args ...string) {
+	err := shared.ExecuteRoot(newRootCommand(args...))
+	if err != nil {
+		// Most failures exit 1. A command that wants a wrapper script to be
+		// able to tell its failure apart — `db migrate up` on a dirty
+		// revision, which no amount of retrying will clear (#2416) — returns
+		// an error carrying its own status. See command.ExitCoder.
+		os.Exit(command.ExitCodeFor(err)) //revive:disable-line:deep-exit
+	}
+}
+
+// newRootCommand builds the command tree for args. Every command reads its
+// config section here.
+func newRootCommand(args ...string) *cobra.Command {
 	var dbConfig shared.DatabaseConfig
 
 	var rootCmd = &cobra.Command{
@@ -49,6 +62,10 @@ TODO: complete command docs
 
 Use "inventario [command] --help" for detailed information about each command.`,
 		Args: cobra.NoArgs, // Disallow unknown subcommands
+		// The commands read their config sections while the tree is built,
+		// before anything can fail; this is where what they could not read
+		// stops the command. Help and shell completion skip the check.
+		PersistentPreRunE: shared.RejectConfigErrors,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
@@ -79,12 +96,5 @@ Use "inventario [command] --help" for detailed information about each command.`,
 	rootCmd.AddCommand(version.New())
 	// Defaults come from the environment; --help must not print secrets.
 	shared.RedactSecretDefaults(rootCmd)
-	err := rootCmd.Execute()
-	if err != nil {
-		// Most failures exit 1. A command that wants a wrapper script to be
-		// able to tell its failure apart — `db migrate up` on a dirty
-		// revision, which no amount of retrying will clear (#2416) — returns
-		// an error carrying its own status. See command.ExitCoder.
-		os.Exit(command.ExitCodeFor(err)) //revive:disable-line:deep-exit
-	}
+	return rootCmd
 }

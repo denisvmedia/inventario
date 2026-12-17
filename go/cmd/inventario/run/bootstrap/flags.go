@@ -20,7 +20,7 @@ func RegisterFlags(cmd *cobra.Command, cfg *Config, dbConfig *shared.DatabaseCon
 	flags.StringVar(&cfg.ProbeAddr, "probe-addr", cfg.ProbeAddr,
 		"Bind address for the probe listener serving /healthz, /readyz and /metrics. Keep it off the ingress (#2244).")
 	flags.StringVar(&cfg.UploadLocation, "upload-location", cfg.UploadLocation, "Location for the uploaded files")
-	flags.Int64Var(&cfg.MaxUploadBytes, "max-upload-bytes", cfg.MaxUploadBytes, "Maximum size of a single uploaded file in bytes (default 1 GiB); a negative value disables the limit")
+	flags.Int64Var(&cfg.MaxUploadBytes, "max-upload-bytes", cfg.MaxUploadBytes, "Maximum size of a single uploaded file in bytes; 0 means the default of 1 GiB and a negative value disables the limit")
 	shared.RegisterDatabaseFlags(cmd, dbConfig)
 	flags.IntVar(&cfg.MaxConcurrentExports, "max-concurrent-exports", cfg.MaxConcurrentExports, "Maximum number of concurrent export processes")
 	flags.IntVar(&cfg.MaxConcurrentImports, "max-concurrent-imports", cfg.MaxConcurrentImports, "Maximum number of concurrent import processes")

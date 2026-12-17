@@ -751,3 +751,29 @@ kill "$server_pid" 2>/dev/null || true
 wait "$server_pid" 2>/dev/null || true
 trap - EXIT
 {{- end -}}
+
+{{/*
+inventario.intEnv renders an integer setting for an environment variable;
+call it with a dict of "key", the values key for error messages, and "value".
+Helm loads YAML numbers as float64, and quote alone renders 1000000 as
+"1e+06", which the server refuses, so a number goes through int64; a number
+with a fraction fails the render rather than lose it. A null or empty value
+renders as "", which the server reads as unset, so the built-in default
+applies; any other string is passed on as it is, so the server can name the
+variable if it is not a number. Any other kind of value, true or false
+among them, fails the render: int64 would turn it into 0 or 1.
+*/}}
+{{- define "inventario.intEnv" -}}
+{{- $v := .value -}}
+{{- if kindIs "invalid" $v -}}
+""
+{{- else if kindIs "string" $v -}}
+{{ $v | quote }}
+{{- else if not (has (kindOf $v) (list "float64" "float32" "int" "int64" "int32" "uint" "uint64" "uint32")) -}}
+{{- fail (printf "%s must be a whole number, got %v" .key $v) -}}
+{{- else if ne (float64 $v) (floor $v) -}}
+{{- fail (printf "%s must be a whole number, got %v" .key $v) -}}
+{{- else -}}
+{{ $v | int64 | quote }}
+{{- end -}}
+{{- end -}}

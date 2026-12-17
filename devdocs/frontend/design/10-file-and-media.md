@@ -148,8 +148,8 @@ Upload behavior:
 The backend enforces:
 
 - Max single-file size: set by the operator with `--max-upload-bytes`
-  (`INVENTARIO_RUN_MAX_UPLOAD_BYTES`), 1 GiB by default; a negative value
-  turns the limit off. A larger file is refused with `413`.
+  (`INVENTARIO_RUN_MAX_UPLOAD_BYTES`), 1 GiB by default; 0 means the default
+  and a negative value turns the limit off. A larger file is refused with `413`.
 - Allowed content types, sniffed from the bytes rather than taken from
   the file name (`go/internal/mimekit`): JPEG, PNG, GIF and WebP images,
   PDF, plain text, CSV, JSON, ZIP, Word, Excel and PowerPoint documents,

@@ -1007,8 +1007,6 @@ jobs:
     env:
       INVENTARIO_DB_DSN: postgres://postgres@localhost:5432/inventario?sslmode=disable
       INVENTARIO_LOG_FORMAT: json
-      INVENTARIO_ADDR: ":3333"
-      INVENTARIO_UPLOAD_LOCATION: "file:///tmp/inventario-uploads?create_dir=1"
       INVENTARIO_RUN_AUTH_RATE_LIMIT_DISABLED: "true"
       INVENTARIO_RUN_GLOBAL_RATE_LIMIT_DISABLED: "true"
       # Shared admin piles up many groups across parallel workers (#1388
@@ -1128,7 +1126,6 @@ jobs:
           INVENTARIO_RUN_AI_VISION_PROVIDER: "mock"
           INVENTARIO_RUN_AI_VISION_RATE_LIMIT_PER_HOUR: "0"
         run: |
-          mkdir -p /tmp/inventario-uploads
           nohup ./bin/inventario run > /tmp/inventario.log 2>&1 &
           echo $! > /tmp/inventario.pid
           echo "Waiting for http://localhost:3333/readyz..."

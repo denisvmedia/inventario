@@ -1,7 +1,9 @@
 package shared_test
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -51,4 +53,14 @@ func TestCloseDBBackends_LogsACloseError(t *testing.T) {
 	c.Assert(logs.String(), qt.Contains, "level=WARN")
 	c.Assert(logs.String(), qt.Contains, "Failed to close the database connections")
 	c.Assert(logs.String(), qt.Contains, "close failed")
+}
+
+// captureSlog swaps the default slog logger for one writing to a buffer for the
+// duration of the test, returning the buffer.
+func captureSlog(c *qt.C) *bytes.Buffer {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	c.Cleanup(func() { slog.SetDefault(prev) })
+	return &buf
 }

@@ -458,8 +458,8 @@ app:
   # Expose the interactive Swagger/OpenAPI docs UI at /swagger (#2113 L-5).
   # OFF by default so production installs do not advertise the full API surface
   # to anonymous callers. Flip to true on dev/preview overlays if you want the
-  # docs UI. Read by the app as a `run`-section bool, so cleanenv resolves the
-  # `ENABLE_API_DOCS` env tag under the INVENTARIO_RUN_ prefix.
+  # docs UI. Read by the app as a `run`-section bool, so the config reader
+  # resolves the `ENABLE_API_DOCS` env tag under the INVENTARIO_RUN_ prefix.
   # Env: INVENTARIO_RUN_ENABLE_API_DOCS
   enableApiDocs: false
 
