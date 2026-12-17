@@ -1192,7 +1192,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) puts the consent text in the shadcn `Label`, a flex row, and keeps **Create account** on one line. Its success screen after sign-up always reads "Check your email", and the verified screen's **Continue to app** opens the sign-in form.
 - **Reality**: The consent label is a block of prose, so the sentence and both links wrap and stay separate focus stops. The form column can shrink to the screen, and **Create account** wraps at large text sizes. The sign-up success screen takes its copy from the server's `status`: **Check your email** with the verification step, **Waiting for approval** for a server that approves accounts, or **Account created** after an invitation. An unknown status keeps the server's message. The verified screen has a separate title for an address confirmed earlier, and its button reads **Sign in**.
 - **Why**: In Russian the consent row outgrew a 360 px screen. The server's English message reached Czech and Russian screens. The button label has to name where it leads.
-- **Approved by**: user (explicit) for the P2 issues within their acceptance criteria.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
 - **Reversion plan**: Reconcile when the mock covers phone widths and the other sign-up outcomes.
 
 #### 2026-11-26 — Profile plan badge, Upgrade link and `/plans` page hidden when plans are off
@@ -2152,6 +2152,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws tenant actions; otherwise permanent.
 
 ### Reports
+
+#### 2026-12-17 — Insurance report on phones
+
+- **Issue/PR**: #3292, #3293
+- **Mock**: [InsuranceReportView](../../design-mocks/src/views/InsuranceReportView.tsx) pads the sheet and its header band by 40 px, puts the Generated date to the right of the title and keeps the value and summary cards in two and three columns at every width. Below `sm` its Print button shows a short visible "Print" label.
+- **Reality**: Below `sm` the sheet and band use 20 px of padding, the Generated date sits under the title, the value, summary and detail grids use one column, and amounts use `text-xl` and may wrap. From `sm` up, which includes the printed page, the layout follows the mock. Below `sm` the Print button shows only its icon, with the full localized "Print / Save PDF" name kept as screen reader text.
+- **Why**: At 390 px the header clipped the date and the two cards left almost no room for an amount. The icon-only button had no accessible name.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile when the mock covers phone widths.
 
 #### 2026-12-17 — Insurance report thumbnails
 

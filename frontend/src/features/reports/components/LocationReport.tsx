@@ -68,22 +68,25 @@ export function LocationReport({
   return (
     <div className="space-y-10" data-testid="report-location">
       {/* Header */}
-      <div className="-mx-10 -mt-8 bg-primary px-10 py-8 text-primary-foreground print:-mx-0">
-        <div className="flex items-start justify-between gap-6">
-          <div>
+      {/* The band bleeds to the sheet's edges, so its margins follow the
+          sheet's padding. Below sm the Generated date moves under the
+          title instead of squeezing it (#3293). */}
+      <div className="-mx-5 -mt-6 bg-primary px-5 py-6 text-primary-foreground sm:-mx-10 sm:-mt-8 sm:px-10 sm:py-8 print:mx-0">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          <div className="min-w-0">
             <div className="mb-3 flex items-center gap-2">
               <Building2 className="size-5 opacity-70" aria-hidden="true" />
               <span className="text-sm font-medium uppercase tracking-widest opacity-70">
                 {t("reports:insurance.locationReportTitle")}
               </span>
             </div>
-            <h1 className="text-3xl font-bold leading-tight tracking-tight">
+            <h1 className="text-2xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
               {locationIcon ? <span aria-hidden="true">{locationIcon} </span> : null}
               {locationName}
             </h1>
             {groupName ? <p className="mt-1 text-sm opacity-70">{groupName}</p> : null}
           </div>
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 sm:text-right" data-testid="report-generated">
             <div className="mb-1 text-xs uppercase tracking-widest opacity-70">
               {t("reports:insurance.generated")}
             </div>
@@ -95,8 +98,8 @@ export function LocationReport({
         </div>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-4">
+      {/* Summary cards: stacked below sm so an amount keeps a full line. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <SummaryCard
           icon={Package}
           label={t("reports:insurance.cards.totalItems")}
@@ -158,9 +161,9 @@ export function LocationReport({
             {idx > 0 ? <Separator className="mb-10" /> : null}
 
             {/* Item heading */}
-            <div className="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <div className="mb-1 flex items-center gap-2">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <div className="min-w-0">
+                <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                     {typeLabel || noValue}
                   </span>
@@ -169,7 +172,9 @@ export function LocationReport({
                     {areaLabelFor(item.area_id)}
                   </span>
                 </div>
-                <h2 className="text-xl font-bold tracking-tight">{brandedName(item)}</h2>
+                <h2 className="text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
+                  {brandedName(item)}
+                </h2>
                 {reportSubtitle(item) ? (
                   <p className="text-sm text-muted-foreground">{reportSubtitle(item)}</p>
                 ) : null}
@@ -187,7 +192,7 @@ export function LocationReport({
             </div>
 
             {/* Financials + details */}
-            <div className="mb-6 grid grid-cols-2 gap-6">
+            <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6">
               <div className="space-y-3">
                 <ItemDetail
                   icon={DollarSign}
@@ -281,14 +286,17 @@ function SummaryCard({
   testId?: string
 }) {
   return (
-    <div className="rounded-xl border border-border bg-muted/30 p-5" data-testid={testId}>
+    <div
+      className="min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5"
+      data-testid={testId}
+    >
       <div className="mb-2 flex items-center gap-2">
         <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {label}
         </span>
       </div>
-      <p className="text-2xl font-bold tabular-nums">{value}</p>
+      <p className="text-xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-2xl">{value}</p>
       {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
     </div>
   )
@@ -308,14 +316,21 @@ function ItemDetail({
   note?: string
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex min-w-0 items-start gap-3">
       <div className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-muted">
         <Icon className="size-3 text-muted-foreground" aria-hidden="true" />
       </div>
-      <div>
+      <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>
         {value ? (
-          <p className={cn("text-sm font-medium", mono ? "font-mono tabular-nums" : "")}>{value}</p>
+          <p
+            className={cn(
+              "text-sm font-medium [overflow-wrap:anywhere]",
+              mono ? "font-mono tabular-nums" : ""
+            )}
+          >
+            {value}
+          </p>
         ) : null}
         {note ? <UnavailableNote text={note} /> : null}
       </div>

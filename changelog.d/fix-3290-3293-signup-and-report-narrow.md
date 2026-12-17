@@ -15,3 +15,10 @@
   the language you use, and an account that waits for approval says so.
   The verified screen's button reads **Sign in**, which is where it leads
   ([#3291](https://github.com/denisvmedia/inventario/issues/3291)).
+- The insurance report's Print / Save PDF button keeps its name for screen
+  readers on phones, where it shows only the printer icon
+  ([#3292](https://github.com/denisvmedia/inventario/issues/3292)).
+- On a phone, the insurance report shows the full generation date, long
+  names and large amounts instead of clipping them. The printed page keeps
+  its layout
+  ([#3293](https://github.com/denisvmedia/inventario/issues/3293)).

@@ -153,21 +153,24 @@ export function ItemReport({
   return (
     <div className="space-y-8" data-testid="report-item">
       {/* Header */}
-      <div className="-mx-10 -mt-8 bg-primary px-10 py-8 text-primary-foreground print:-mx-0">
-        <div className="flex items-start justify-between gap-6">
-          <div>
+      {/* The band bleeds to the sheet's edges, so its margins follow the
+          sheet's padding. Below sm the Generated date moves under the
+          title instead of squeezing it (#3293). */}
+      <div className="-mx-5 -mt-6 bg-primary px-5 py-6 text-primary-foreground sm:-mx-10 sm:-mt-8 sm:px-10 sm:py-8 print:mx-0">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          <div className="min-w-0">
             <div className="mb-3 flex items-center gap-2">
               <Package className="size-5 opacity-70" aria-hidden="true" />
               <span className="text-sm font-medium uppercase tracking-widest opacity-70">
                 {t("reports:insurance.itemReportTitle")}
               </span>
             </div>
-            <h1 className="text-3xl font-bold leading-tight tracking-tight">
+            <h1 className="text-2xl font-bold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
               {brandedName(commodity)}
             </h1>
             {subtitle ? <p className="mt-1 text-sm opacity-70">{subtitle}</p> : null}
           </div>
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 sm:text-right" data-testid="report-generated">
             <div className="mb-1 text-xs uppercase tracking-widest opacity-70">
               {t("reports:insurance.generated")}
             </div>
@@ -176,30 +179,34 @@ export function ItemReport({
         </div>
       </div>
 
-      {/* Value cards */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="rounded-xl border border-border bg-muted/30 p-5">
+      {/* Value cards: stacked below sm so an amount keeps a full line. */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
           <div className="mb-2 flex items-center gap-2">
             <DollarSign className="size-4 text-muted-foreground" aria-hidden="true" />
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {t("reports:insurance.cards.purchasePrice")}
             </span>
           </div>
-          <p className="text-2xl font-bold tabular-nums">{purchasePrice}</p>
+          <p className="text-xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
+            {purchasePrice}
+          </p>
           {commodity.purchase_date ? (
             <p className="mt-1 text-xs text-muted-foreground">
               {formatDate(commodity.purchase_date, { style: "long" })}
             </p>
           ) : null}
         </div>
-        <div className="rounded-xl border border-border bg-muted/30 p-5">
+        <div className="min-w-0 rounded-xl border border-border bg-muted/30 p-4 sm:p-5">
           <div className="mb-2 flex items-center gap-2">
             <DollarSign className="size-4 text-muted-foreground" aria-hidden="true" />
             <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {t("reports:insurance.cards.estimatedValue")}
             </span>
           </div>
-          <p className="text-2xl font-bold tabular-nums">{estimatedValue}</p>
+          <p className="text-xl font-bold tabular-nums [overflow-wrap:anywhere] sm:text-2xl">
+            {estimatedValue}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {t("reports:insurance.cards.estimatedValueHint")}
           </p>
@@ -211,15 +218,17 @@ export function ItemReport({
         <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           {t("reports:insurance.sections.itemDetails")}
         </h2>
-        <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+        <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-x-8">
           {details.map(({ icon: Icon, label, value, note }, i) => (
-            <div key={i} className="flex items-start gap-3">
+            <div key={i} className="flex min-w-0 items-start gap-3">
               <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
                 <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">{label}</p>
-                {value ? <p className="mt-0.5 text-sm font-medium">{value}</p> : null}
+                {value ? (
+                  <p className="mt-0.5 text-sm font-medium [overflow-wrap:anywhere]">{value}</p>
+                ) : null}
                 {note ? <UnavailableNote text={note} /> : null}
               </div>
             </div>
@@ -240,8 +249,8 @@ export function ItemReport({
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background">
             <WarrantyIcon className={cn("size-4", wConfig.text)} aria-hidden="true" />
           </div>
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className={cn("text-sm font-semibold", wConfig.text)}>
                 {t(wConfig.i18nKey)}
               </span>
@@ -276,7 +285,7 @@ export function ItemReport({
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               {t("reports:insurance.sections.notes")}
             </h2>
-            <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm leading-relaxed text-foreground whitespace-pre-wrap">
+            <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm leading-relaxed text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">
               {commodity.comments}
             </p>
           </div>
