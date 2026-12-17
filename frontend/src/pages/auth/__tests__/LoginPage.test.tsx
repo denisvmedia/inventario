@@ -22,6 +22,12 @@ function LocationProbe() {
   return <div data-testid="loc" data-pathname={loc.pathname} data-search={loc.search} />
 }
 
+// Shows the history state the page navigated with.
+function StateProbe() {
+  const loc = useLocation()
+  return <div data-testid="state-probe">{JSON.stringify(loc.state)}</div>
+}
+
 function renderLogin(initial = "/login") {
   return renderWithProviders({
     initialPath: initial,
@@ -205,6 +211,83 @@ describe("<LoginPage />", () => {
     const banner = await screen.findByTestId("server-error")
     expect(banner).toHaveTextContent(/is suspended, so you cannot sign in/)
     expect(banner).not.toHaveTextContent("Tenant suspended")
+  })
+
+  // #3343: the BE answers a right password for an inactive account with the
+  // same plain-text 403 whatever keeps it inactive. The page translates it and
+  // offers a new verification link, carrying the address to the link page.
+  it("offers a new verification link when the account is not active", async () => {
+    server.use(
+      msw.post(
+        api("/auth/login"),
+        () => new HttpResponse("User account disabled\n", { status: 403 })
+      )
+    )
+    const user = userEvent.setup()
+    renderWithProviders({
+      initialPath: "/login",
+      routes: (
+        <>
+          <Route
+            path="/login"
+            element={
+              <AuthProvider>
+                <LoginPage />
+              </AuthProvider>
+            }
+          />
+          <Route path="/resend-verification" element={<StateProbe />} />
+        </>
+      ),
+    })
+    await user.type(screen.getByTestId("email"), " waiting@example.com ")
+    await user.type(screen.getByTestId("password"), "secret-pw")
+    await user.click(screen.getByTestId("login-button"))
+
+    const banner = await screen.findByTestId("server-error")
+    expect(banner).toHaveTextContent(/This account is not active/)
+    expect(banner).not.toHaveTextContent("User account disabled")
+    const link = screen.getByTestId("login-resend-verification")
+    expect(link).toHaveTextContent("Send a new verification link")
+    expect(link).toHaveAttribute("href", "/resend-verification")
+
+    await user.click(link)
+    expect(await screen.findByTestId("state-probe")).toHaveTextContent(
+      JSON.stringify({ email: "waiting@example.com" })
+    )
+  })
+
+  it("drops the new-link offer once the address is edited", async () => {
+    server.use(
+      msw.post(
+        api("/auth/login"),
+        () => new HttpResponse("User account disabled\n", { status: 403 })
+      )
+    )
+    const user = userEvent.setup()
+    renderLogin()
+    await user.type(screen.getByTestId("email"), "waiting@example.com")
+    await user.type(screen.getByTestId("password"), "secret-pw")
+    await user.click(screen.getByTestId("login-button"))
+    await screen.findByTestId("login-resend-verification")
+
+    await user.type(screen.getByTestId("email"), "x")
+    expect(screen.queryByTestId("server-error")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("login-resend-verification")).not.toBeInTheDocument()
+  })
+
+  it("offers no verification link for other refusals", async () => {
+    server.use(
+      msw.post(api("/auth/login"), () => new HttpResponse("Tenant suspended\n", { status: 403 }))
+    )
+    const user = userEvent.setup()
+    renderLogin()
+    await user.type(screen.getByTestId("email"), "alex@example.com")
+    await user.type(screen.getByTestId("password"), "secret-pw")
+    await user.click(screen.getByTestId("login-button"))
+
+    await screen.findByTestId("server-error")
+    expect(screen.queryByTestId("login-resend-verification")).not.toBeInTheDocument()
   })
 
   it("falls back to generic copy when a 5xx returns an opaque body", async () => {

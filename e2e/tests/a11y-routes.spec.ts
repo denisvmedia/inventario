@@ -433,6 +433,12 @@ const ROUTES: RouteCase[] = [
     ready: (page) => page.locator('.status-message:not(.verifying)'),
   },
   {
+    route: '/resend-verification',
+    plane: 'public',
+    url: () => '/resend-verification',
+    ready: testId('resend-verification-page'),
+  },
+  {
     route: '/magic-link',
     variant: 'invalid link',
     plane: 'public',

@@ -83,8 +83,23 @@ function seedDetail(seen: Seen, opts: { tenantStatus?: number } = {}) {
             group_membership_count: 2,
             last_login_at: "2026-05-01T10:00:00Z",
           },
+          {
+            id: "user-2",
+            name: "Grace Hopper",
+            email: "grace@northwind.example.com",
+            is_active: false,
+            group_membership_count: 0,
+          },
+          {
+            id: "user-3",
+            name: "New Sign-up",
+            email: "new@northwind.example.com",
+            is_active: false,
+            awaits_email_confirmation: true,
+            group_membership_count: 0,
+          },
         ],
-        meta: { total: 1, page: 1, per_page: 20, total_pages: 1 },
+        meta: { total: 3, page: 1, per_page: 20, total_pages: 1 },
       })
     }),
     http.get(api("/admin/groups"), ({ request }) => {
@@ -201,6 +216,21 @@ describe("AdminTenantDetailPage", () => {
     await waitFor(() => expect(screen.getByText("HQ Inventory")).toBeInTheDocument())
   })
 
+  it("tells an account that waits for its email confirmation from a blocked one", async () => {
+    seedDetail({} as Seen)
+    renderPage()
+
+    const rows = await screen.findAllByTestId("admin-tenant-user-row")
+    const stateOf = (name: string) => {
+      const row = rows.find((r) => within(r).queryByText(name))
+      if (!row) throw new Error(`no row for ${name}`)
+      return within(row).getAllByRole("cell")[3]
+    }
+    expect(stateOf("Ada Lovelace")).toHaveTextContent("Active")
+    expect(stateOf("Grace Hopper")).toHaveTextContent("Blocked")
+    expect(stateOf("New Sign-up")).toHaveTextContent("Waiting for email confirmation")
+  })
+
   it("applies the Users isActive filter as ?is_active and persists it", async () => {
     const seen = {} as Seen
     seedDetail(seen)
@@ -210,7 +240,7 @@ describe("AdminTenantDetailPage", () => {
     expect(seen.usersActive).toBeNull()
 
     await userEvent.click(screen.getByTestId("admin-tenant-users-filter"))
-    await userEvent.click(screen.getByRole("option", { name: "Blocked only" }))
+    await userEvent.click(screen.getByRole("option", { name: "Inactive only" }))
 
     await waitFor(() => expect(seen.usersActive).toBe("false"))
     await waitFor(() =>

@@ -76,6 +76,11 @@ const ResetPasswordPage = lazy(() =>
 const VerifyEmailPage = lazy(() =>
   import("@/pages/auth/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage }))
 )
+const ResendVerificationPage = lazy(() =>
+  import("@/pages/auth/ResendVerificationPage").then((m) => ({
+    default: m.ResendVerificationPage,
+  }))
+)
 const MagicLinkPage = lazy(() =>
   import("@/pages/auth/MagicLinkPage").then((m) => ({ default: m.MagicLinkPage }))
 )
@@ -274,7 +279,7 @@ const BackofficeMePage = lazy(() =>
 //
 // Tree layout, top-down:
 //   - public (no auth required): login, register, forgot-password,
-//     reset-password, verify-email, invite/:token.
+//     reset-password, verify-email, resend-verification, invite/:token.
 //   - auth-required, with the GroupProvider mounted so any descendant can
 //     use useCurrentGroup and the http client picks up the URL slug:
 //     - group-exempt onboarding-friendly routes (mirrors the legacy
@@ -313,6 +318,7 @@ export function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/resend-verification" element={<ResendVerificationPage />} />
         <Route path="/magic-link" element={<MagicLinkPage />} />
         <Route path="/invite/:token" element={<InviteAcceptPage />} />
 

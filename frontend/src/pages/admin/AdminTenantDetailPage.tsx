@@ -514,7 +514,7 @@ function TenantUsersTab({
           <SelectContent>
             <SelectItem value="all">{t("tenantDetail.users.filter.all")}</SelectItem>
             <SelectItem value="true">{t("tenantDetail.users.filter.active")}</SelectItem>
-            <SelectItem value="false">{t("tenantDetail.users.filter.blocked")}</SelectItem>
+            <SelectItem value="false">{t("tenantDetail.users.filter.inactive")}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -581,7 +581,10 @@ function TenantUsersTab({
                         {user.group_membership_count ?? 0}
                       </TableCell>
                       <TableCell className="py-3.5">
-                        <AccountStateBadge active={user.is_active} />
+                        <AccountStateBadge
+                          active={user.is_active}
+                          awaitsEmailConfirmation={user.awaits_email_confirmation}
+                        />
                       </TableCell>
                       <TableCell className="pr-4 py-3.5 text-sm text-muted-foreground">
                         {user.last_login_at

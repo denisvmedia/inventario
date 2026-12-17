@@ -4,6 +4,7 @@
   "login": "Sign in",
   "noGroup": "No group",
   "register": "Create account",
+  "resendVerification": "New verification link",
   "resetPassword": "Reset password",
   "surfaces": {
     "activeSessions": {

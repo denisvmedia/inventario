@@ -141,10 +141,23 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
   // rolls back to the server's authoritative value if the mutation fails.
   // Seeded from the query and only ever moved by an optimistic write or a
   // rollback — the post-success invalidation re-fetches the real value.
+  // Block and unblock both end an account's wait for its email
+  // confirmation, so the optimistic value covers that flag too.
   const [optimisticActive, setOptimisticActive] = useState<boolean | undefined>(undefined)
   const active = optimisticActive ?? user.is_active
+  // An inactive account that becomes active when its owner confirms the
+  // email address. Nobody blocked it, so it is offered activation without
+  // the confirmation instead of Unblock.
+  const awaitsEmailConfirmation =
+    active === false && optimisticActive === undefined && user.awaits_email_confirmation === true
 
-  const [dialog, setDialog] = useState<"block" | "unblock" | "impersonate" | null>(null)
+  const [dialog, setDialog] = useState<"block" | "unblock" | "activate" | "impersonate" | null>(
+    null
+  )
+  // Whether the account waited for its email confirmation when the dialog
+  // opened: the optimistic flip ends the wait while the request is in
+  // flight, and the dialog keeps the copy it was opened with.
+  const [dialogAwaiting, setDialogAwaiting] = useState(false)
   const [reason, setReason] = useState("")
   // Inline error banner state for a failed block / unblock / impersonate.
   // A single discriminated value: `{ kind: "typed", key }` carries a known
@@ -175,7 +188,8 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
   const reasonLength = [...reason.trim()].length
   const reasonInvalid = reasonLength === 0 || reasonLength > REASON_MAX
 
-  function openDialog(kind: "block" | "unblock" | "impersonate") {
+  function openDialog(kind: "block" | "unblock" | "activate" | "impersonate") {
+    setDialogAwaiting(awaitsEmailConfirmation)
     setReason("")
     setActionError(null)
     setDialog(kind)
@@ -220,8 +234,11 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
     )
   }
 
+  // Unblock and "activate without the confirmation" are the same request:
+  // both set the account active and end any wait for the confirmation.
   function handleUnblock() {
     const trimmed = reason.trim()
+    const activating = dialog === "activate"
     setActionError(null)
     setOptimisticActive(true)
     unblockMutation.mutate(
@@ -230,7 +247,12 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
         onSuccess: () => {
           setOptimisticActive(undefined)
           closeDialog()
-          toast.success(t("userDetail.unblock.success", { name: user.name ?? "" }))
+          const name = user.name ?? ""
+          toast.success(
+            activating
+              ? t("userDetail.activate.success", { name })
+              : t("userDetail.unblock.success", { name })
+          )
         },
         onError: (err) => {
           setOptimisticActive(undefined)
@@ -262,9 +284,11 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
   const impersonateDisabledTitle =
     user.is_system_admin === true
       ? t("userDetail.impersonateAdminHint")
-      : active === false
-        ? t("userDetail.impersonateBlockedHint")
-        : undefined
+      : awaitsEmailConfirmation
+        ? t("userDetail.impersonateAwaitingHint")
+        : active === false
+          ? t("userDetail.impersonateBlockedHint")
+          : undefined
 
   return (
     <>
@@ -286,7 +310,10 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
               <h1 className="text-2xl font-semibold tracking-tight">
                 {user.name || t("userDetail.fallbackName")}
               </h1>
-              <AccountStateBadge active={active} />
+              <AccountStateBadge
+                active={active}
+                awaitsEmailConfirmation={awaitsEmailConfirmation}
+              />
             </div>
             <p className="mt-0.5 text-sm text-muted-foreground">{user.email || "—"}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -321,10 +348,24 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
             <UserCog className="size-3.5" />
             {t("userDetail.impersonate")}
           </Button>
-          {/* Explicit tri-state: an active user gets Block, an inactive
-              user gets Unblock, and an unknown `is_active` (a malformed
-              response) renders neither rather than defaulting to Unblock. */}
-          {active === true ? (
+          {/* Explicit states: an active user gets Block, an inactive
+              user gets Unblock, an account that waits for its email
+              confirmation gets both activation without it and Block, and
+              an unknown `is_active` (a malformed response) renders none
+              rather than defaulting to Unblock. */}
+          {awaitsEmailConfirmation ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => openDialog("activate")}
+              data-testid="admin-user-activate"
+            >
+              <CircleCheck className="size-3.5" />
+              {t("userDetail.activate.action")}
+            </Button>
+          ) : null}
+          {active === true || awaitsEmailConfirmation ? (
             <Button
               size="sm"
               variant="outline"
@@ -478,16 +519,22 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
             <DialogTitle>
               {dialog === "impersonate"
                 ? t("userDetail.impersonateDialog.title")
-                : dialog === "unblock"
-                  ? t("userDetail.unblock.confirmTitle")
-                  : t("userDetail.block.confirmTitle")}
+                : dialog === "activate"
+                  ? t("userDetail.activate.confirmTitle")
+                  : dialog === "unblock"
+                    ? t("userDetail.unblock.confirmTitle")
+                    : t("userDetail.block.confirmTitle")}
             </DialogTitle>
             <DialogDescription>
               {dialog === "impersonate"
                 ? t("userDetail.impersonateDialog.body")
-                : dialog === "unblock"
-                  ? t("userDetail.unblock.confirmBody", { name: user.name ?? "" })
-                  : t("userDetail.block.confirmBody", { name: user.name ?? "" })}
+                : dialog === "activate"
+                  ? t("userDetail.activate.confirmBody", { name: user.name ?? "" })
+                  : dialog === "unblock"
+                    ? t("userDetail.unblock.confirmBody", { name: user.name ?? "" })
+                    : dialogAwaiting
+                      ? t("userDetail.block.confirmBodyAwaiting", { name: user.name ?? "" })
+                      : t("userDetail.block.confirmBody", { name: user.name ?? "" })}
             </DialogDescription>
           </DialogHeader>
 
@@ -542,13 +589,15 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
               >
                 {t("userDetail.impersonateDialog.confirm")}
               </Button>
-            ) : dialog === "unblock" ? (
+            ) : dialog === "unblock" || dialog === "activate" ? (
               <Button
                 onClick={handleUnblock}
                 disabled={pending || reasonInvalid}
                 data-testid="admin-user-action-confirm"
               >
-                {t("userDetail.unblock.action")}
+                {dialog === "activate"
+                  ? t("userDetail.activate.confirm")
+                  : t("userDetail.unblock.action")}
               </Button>
             ) : (
               <Button
