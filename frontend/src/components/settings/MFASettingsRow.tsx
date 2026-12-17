@@ -19,6 +19,13 @@ import { useMFAStatus } from "@/features/auth/hooks"
 // Loading / error states keep the row visible with a muted badge so
 // the user can still see "we tried to load this" rather than the
 // row disappearing.
+
+// LOW_BACKUP_CODES is the count of unused backup codes at or below which the
+// row warns. Setup issues 10 (services.MFABackupCodeCount), so the warning
+// starts after the seventh code is used. Disabling two-factor authentication
+// and setting it up again is the way to get a new set.
+const LOW_BACKUP_CODES = 3
+
 export function MFASettingsRow() {
   const { t } = useTranslation()
   const status = useMFAStatus()
@@ -70,11 +77,13 @@ export function MFASettingsRow() {
                 ? t("settings:privacy.mfa.descriptionActive")
                 : t("settings:privacy.mfa.descriptionInactive")}
           </p>
-          {isActive && status.data && status.data.backupCodesRemaining < 10 ? (
+          {isActive && status.data && status.data.backupCodesRemaining <= LOW_BACKUP_CODES ? (
             <p className="mt-1 text-xs text-amber-600" data-testid="privacy-mfa-backup-warning">
-              {t("settings:privacy.mfa.backupCodesRemaining", {
-                count: status.data.backupCodesRemaining,
-              })}
+              {status.data.backupCodesRemaining > 0
+                ? t("settings:privacy.mfa.backupCodesRemaining", {
+                    count: status.data.backupCodesRemaining,
+                  })
+                : t("settings:privacy.mfa.backupCodesNone")}
             </p>
           ) : null}
         </div>

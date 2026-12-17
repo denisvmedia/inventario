@@ -142,13 +142,13 @@ test.describe("Sign-up form on phone widths (#3290)", () => {
         page,
       }) => {
         await useLanguage(page, language);
-        // Reject the weak password the way the server does, so its error
-        // shows without depending on the server's password rules.
+        // Refuse the sign-up the way a server with closed registration
+        // does, so its error shows without depending on the server's mode.
         await page.route("**/api/v1/register", (route) =>
           route.fulfill({
-            status: 400,
+            status: 403,
             contentType: "text/plain",
-            body: "password must be at least 8 characters long",
+            body: "Registrations are currently closed",
           }),
         );
         const form = page.locator("form.register-form-content");
@@ -177,11 +177,12 @@ test.describe("Sign-up form on phone widths (#3290)", () => {
 
           await expect(links).toHaveCount(2);
           await fillForm(page, "N".repeat(101), "someone@example.com", "x");
-          // Submitting with the terms unticked and a name over 100
-          // characters shows two field errors.
+          // Submitting with the terms unticked, a name over 100 characters
+          // and a short password shows three field errors.
           await page.getByTestId("register-button").click();
           await expect(page.getByTestId("terms-error")).toBeVisible();
           await expect(page.getByTestId("name-error")).toBeVisible();
+          await expect(page.getByTestId("password-error")).toBeVisible();
           await expectInsideWidth(controls.or(page.locator(".error-message")));
 
           // Neither link is shortened, and every line box of the consent
@@ -200,6 +201,7 @@ test.describe("Sign-up form on phone widths (#3290)", () => {
           );
 
           await page.getByTestId("name").fill("Someone");
+          await page.getByTestId("password").fill("Correct-Horse-Battery-9");
           await page.getByTestId("register-button").click();
           await expect(page.getByTestId("server-error")).toBeVisible();
           await expectInsideWidth(

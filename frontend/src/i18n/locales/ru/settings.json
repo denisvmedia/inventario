@@ -303,11 +303,12 @@
   },
   "privacy": {
     "mfa": {
-      "backupCodesRemaining_one": "Остался только {{count}} резервный код — скоро сгенерируйте новые.",
-      "backupCodesRemaining_few": "Осталось только {{count}} резервных кода — скоро сгенерируйте новые.",
-      "backupCodesRemaining_many": "Осталось только {{count}} резервных кодов — скоро сгенерируйте новые.",
-      "backupCodesRemaining_other": "Осталось только {{count}} резервного кода — скоро сгенерируйте новые.",
-      "descriptionActive": "TOTP включён в вашей учётной записи. Нажмите, чтобы отключить или сгенерировать новые коды.",
+      "backupCodesNone": "Резервных кодов не осталось.",
+      "backupCodesRemaining_one": "Остался только {{count}} резервный код.",
+      "backupCodesRemaining_few": "Осталось только {{count}} резервных кода.",
+      "backupCodesRemaining_many": "Осталось только {{count}} резервных кодов.",
+      "backupCodesRemaining_other": "Осталось только {{count}} резервного кода.",
+      "descriptionActive": "TOTP включён в вашей учётной записи. Нажмите, чтобы отключить. Чтобы получить новые резервные коды, отключите TOTP и настройте его заново.",
       "descriptionInactive": "Добавьте приложение-аутентификатор, чтобы запрашивать код при входе.",
       "descriptionUnavailable": "Не удалось загрузить статус MFA. Обновите страницу или повторите попытку позже.",
       "disable": {

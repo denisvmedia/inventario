@@ -2,28 +2,38 @@ import { z } from "zod"
 
 import { utf8Bytes } from "@/lib/text-length"
 
-// Auth form schemas. Each schema mirrors the legacy `frontend/src/views/*View.schema.ts`
-// rules so the e2e behavior stays compatible during the dual-bundle window:
-// client-side validation is intentionally loose where the server owns the
-// real rule (email format, password complexity), surfacing only the gating
-// rules ("non-empty", "matches confirmation") that affect the submit button.
+// Auth form schemas. The server owns the email format rule, so an email field
+// only has to be filled in. A field that sets a password checks the server's
+// whole password rule, so the form refuses what the server would refuse.
 //
-// Strings keep raw "Email is required" English fallbacks; pages translate
-// each error key via the auth namespace at render time. RHF's `errors[name]?.message`
-// holds these literal strings so tests don't need to plumb i18n into the
-// schemas themselves.
+// Messages are i18n keys in the auth namespace; pages translate them at render
+// time, so tests don't need to plumb i18n into the schemas themselves.
 
 // The server refuses a new password over 72 bytes, the most bcrypt can hash.
 // A letter outside ASCII takes two bytes or more, so the check counts bytes,
 // not characters. Sign-in and re-authentication fields only check a password
-// that exists, so they do not carry the limit.
+// that exists, so they do not carry the rule.
 export const PASSWORD_MAX_BYTES = 72
 
 function fitsPasswordLimit(value: string): boolean {
   return utf8Bytes(value) <= PASSWORD_MAX_BYTES
 }
 
-const PASSWORD_TOO_LONG = "auth:validation.passwordTooLong"
+// newPassword is the server's rule for a password it stores
+// (models.ValidatePassword): at least 8 characters, at most 72 bytes, an
+// upper-case letter, a lower-case letter and a digit. zod's .min() counts code
+// points, as the server counts runes. The server tests each character with
+// Go's unicode.IsUpper, IsLower and IsDigit, which are the Unicode categories
+// Lu, Ll and Nd, so a letter or digit of any script counts: Ж, ž and ٣ as well
+// as A, z and 3. A form shows the first message only, in the order the server
+// checks.
+const newPassword = z
+  .string()
+  .min(8, "auth:validation.passwordMinLength")
+  .refine(fitsPasswordLimit, "auth:validation.passwordTooLong")
+  .regex(/\p{Lu}/u, "auth:validation.passwordNoUppercase")
+  .regex(/\p{Ll}/u, "auth:validation.passwordNoLowercase")
+  .regex(/\p{Nd}/u, "auth:validation.passwordNoDigit")
 
 // rememberMe is intentionally absent: the field existed in the design mock
 // but the auth-storage layer always uses localStorage, so a checkbox would
@@ -38,10 +48,9 @@ export type LoginInput = z.infer<typeof loginSchema>
 export const registerSchema = z.object({
   name: z.string().min(1, "auth:validation.nameRequired").max(100, "auth:validation.nameTooLong"),
   email: z.string().min(1, "auth:validation.emailRequired"),
-  password: z
-    .string()
-    .min(1, "auth:validation.passwordRequired")
-    .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
+  // An empty field says the password is required; anything else meets the
+  // whole rule.
+  password: z.string().min(1, "auth:validation.passwordRequired").pipe(newPassword),
   // Boolean refined to "must be true" rather than `z.literal(true)` so the
   // inferred input type is just `boolean` — the form holds `false` until the
   // user opts in, and zod surfaces the error at submit time.
@@ -65,10 +74,7 @@ export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>
 
 export const resetPasswordSchema = z
   .object({
-    password: z
-      .string()
-      .min(8, "auth:validation.passwordMinLength")
-      .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
+    password: newPassword,
     confirmPassword: z.string().min(1, "auth:validation.passwordConfirmRequired"),
   })
   .superRefine((value, ctx) => {
@@ -101,18 +107,14 @@ export const profileEditSchema = z.object({
 })
 export type ProfileEditInput = z.infer<typeof profileEditSchema>
 
-// Cross-field rule on /profile/edit's password card — current required,
-// new required and ≥8 chars (matching the reset-password rule), confirm
-// must match new, and new must differ from current to surface the
-// "this is the same password you already had" mistake without a server
-// round-trip.
+// Cross-field rule on /profile/edit's password card: current required, new
+// meets the server's rule, confirm must match new, and new must differ from
+// current to surface the "this is the same password you already had" mistake
+// without a server round-trip.
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "auth:validation.passwordRequired"),
-    newPassword: z
-      .string()
-      .min(8, "auth:validation.passwordMinLength")
-      .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
+    newPassword,
     confirmPassword: z.string().min(1, "auth:validation.passwordConfirmRequired"),
   })
   .superRefine((value, ctx) => {
@@ -139,10 +141,7 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 // current-password check when the user has no hash on file.
 export const setPasswordSchema = z
   .object({
-    newPassword: z
-      .string()
-      .min(8, "auth:validation.passwordMinLength")
-      .refine(fitsPasswordLimit, PASSWORD_TOO_LONG),
+    newPassword,
     confirmPassword: z.string().min(1, "auth:validation.passwordConfirmRequired"),
   })
   .superRefine((value, ctx) => {
