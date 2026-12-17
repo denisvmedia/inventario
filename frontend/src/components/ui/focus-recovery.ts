@@ -57,18 +57,24 @@ export function focusPageHeadingWhenShown(doc: Document = document): () => void 
 //
 // It works on the whole document, so every page gets it without opting in;
 // a page that has a better place for the focus puts it there itself, and
-// focus the person moved is never taken back.
+// focus the person moved is never taken back. A control removed from a
+// dialog is left to the dialog while it is on the page: an open one keeps
+// the focus in itself, and a closing one gives it back to its opener once
+// it has gone (dialog-focus.ts).
 export function installFocusRecovery(doc: Document = document): () => void {
   // The control that has the focus, or had it until an action took it.
   let last: HTMLElement | null = null
   // `last` was disabled while it had the focus.
   let disabledWhileFocused = false
+  // The dialog `last` is in.
+  let dialog: Element | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopWaiting: (() => void) | undefined
 
   const onFocusIn = (event: FocusEvent) => {
     last = event.target instanceof HTMLElement ? event.target : null
     disabledWhileFocused = false
+    dialog = last?.closest('[role="dialog"],[role="alertdialog"]') ?? null
   }
   // Focus the person took off a control that stays as it was (a click on
   // the page's background) is not given back.
@@ -95,7 +101,9 @@ export function installFocusRecovery(doc: Document = document): () => void {
       control.focus({ preventScroll: true })
       return
     }
+    if (dialog?.isConnected) return
     last = null
+    dialog = null
     disabledWhileFocused = false
     clearTimeout(timer)
     timer = setTimeout(() => {

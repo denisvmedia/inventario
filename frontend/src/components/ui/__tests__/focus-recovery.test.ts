@@ -58,6 +58,21 @@ describe("installFocusRecovery", () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  it("leaves a control removed from a dialog to the dialog until it has gone", async () => {
+    const dialog = document.createElement("div")
+    dialog.setAttribute("role", "dialog")
+    dialog.innerHTML = '<button id="reveal">Show coordinates</button>'
+    document.body.append(dialog)
+    byId("reveal").focus()
+    // The dialog's content goes first, as it starts to close.
+    byId("reveal").remove()
+    await wait(120)
+    expect(document.activeElement).toBe(document.body)
+    // Once it has gone and nothing took the focus, the heading takes it.
+    dialog.remove()
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector("h1")))
+  })
+
   // jsdom keeps the focus on a disabled control, so these tests take it off
   // the way a browser does once the control is disabled.
   async function disable(el: HTMLElement) {
