@@ -468,8 +468,8 @@ export function CommodityFormDialog({
   // own nor the server's (#3169). The group's intake limits say so before
   // anything is uploaded; the dialog then opens on Basics and tells the
   // user up front instead of failing the first scan. While the limits are
-  // loading, the AI step is offered, and it shows the same notice if the
-  // answer comes back "off".
+  // loading, the AI step is offered; if the answer comes back "off", the
+  // dialog moves on to Basics, which says so.
   const intakeLimits = useIntakeLimits(enableAiScan && !anonymous)
   const aiUnavailable = enableAiScan && !anonymous && intakeLimits.data?.enabled === false
 
@@ -2229,10 +2229,7 @@ export function CommodityFormDialog({
                 {t("commodities:drafts.loading")}
               </p>
             ) : null}
-            {!resumeLoading && step === "ai" && aiUnavailable && !aiSeenAvailable && !aiInUse ? (
-              <AiUnavailableNotice onSkip={skipToBasics} />
-            ) : null}
-            {!resumeLoading && step === "ai" && (!aiUnavailable || aiSeenAvailable || aiInUse) ? (
+            {!resumeLoading && step === "ai" ? (
               <AiScanStep
                 slug={activeSlug ?? ""}
                 defaultCurrency={defaultCurrency}
@@ -4102,25 +4099,5 @@ function FieldError({ error }: { error: any }) {
     <p className="text-xs text-destructive" role="alert">
       {t(error.message)}
     </p>
-  )
-}
-
-// AiUnavailableNotice takes the place of the scanner when the tenant has no
-// AI provider (#3169): it says so and offers manual entry.
-function AiUnavailableNotice({ onSkip }: { onSkip: () => void }) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex flex-col gap-4" data-testid="ai-scan-unavailable">
-      <Alert>
-        <Sparkles aria-hidden="true" className="size-4" />
-        <AlertTitle>{t("commodities:form.step.ai.unavailable.title")}</AlertTitle>
-        <AlertDescription>{t("commodities:form.step.ai.unavailable.detail")}</AlertDescription>
-      </Alert>
-      <div className="flex justify-end">
-        <Button type="button" onClick={onSkip} data-testid="ai-scan-unavailable-fill-manually">
-          {t("commodities:form.step.ai.unavailable.fillManually")}
-        </Button>
-      </div>
-    </div>
   )
 }

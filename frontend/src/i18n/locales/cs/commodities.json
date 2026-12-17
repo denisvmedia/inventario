@@ -535,9 +535,6 @@
         "sellerComment": "Prodejce: {{name}}",
         "title": "Vyplnit pomocí AI",
         "unavailable": {
-          "detail": "Pro vaši organizaci není nastaven žádný poskytovatel AI, takže položky vyplníte ručně.",
-          "fillManually": "Vyplnit ručně",
-          "title": "Skenování pomocí AI není k dispozici",
           "manual": "Skenování pomocí AI tu není k dispozici, údaje proto vyplňte ručně."
         }
       },
