@@ -599,6 +599,51 @@ describe("<InventoryOverview />", () => {
     expect(reads).toBe(2)
   })
 
+  // A read that began on the previous day and is still under way at
+  // midnight must not stand for the new day: the day is part of the key, so
+  // the new day sends its own read.
+  it("reads the counts for the new day when the first read crosses midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T23:59:59Z") })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    let reads = 0
+    let releaseFirst: () => void = () => {}
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, []),
+      http.get(apiUrl(`/g/${SLUG}/commodities/counts`), async () => {
+        reads++
+        const read = reads
+        if (read === 1) await firstHeld
+        return HttpResponse.json({
+          data: {
+            types: { other: 2 },
+            warranty_statuses:
+              read === 1
+                ? { active: 0, expiring: 1, expired: 0, none: 1 }
+                : { active: 0, expiring: 0, expired: 1, none: 1 },
+          },
+        })
+      }),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    await waitFor(() => expect(reads).toBe(1))
+    vi.setSystemTime(new Date("2026-03-11T00:00:30Z"))
+    act(() => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    releaseFirst()
+    const expired = await screen.findByTestId("dashboard-warranty-health-expired")
+    await waitFor(() => expect(expired).toHaveTextContent("1"))
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
+    expect(reads).toBe(2)
+  })
+
   // The whole list stops after ALL_COMMODITIES_MAX_PAGES pages, so in a
   // large group it can miss the warranties that end next. The panel lists
   // what the server returns for them, sorted by end date (#3362).

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useCurrentGroup, useOptionalCurrentGroup } from "@/features/group/GroupContext"
@@ -222,30 +221,19 @@ export function useCommoditiesValue({ enabled = true }: QueryOptions = {}) {
 }
 
 // Fetches the active group's item counts per type and per warranty status.
-// The server buckets warranties by its UTC day, so a new UTC day reads them
-// again; the counts stay on screen while they reload. The sidebar's totals
-// invalidate the whole group on the same day change, and a read already
-// under way is kept rather than sent twice.
+// The server buckets warranties by its UTC day, so the UTC day is part of
+// the key: a new day is a new read, even when a read that began the day
+// before is still under way. The previous day's counts stay on screen while
+// the new ones load.
 export function useCommodityCounts({ enabled = true }: QueryOptions = {}) {
   const { currentGroup } = useCurrentGroup()
   const slug = currentGroup?.slug ?? ""
-  const client = useQueryClient()
   const day = useUtcDay()
-  const lastDay = useRef(day)
-  useEffect(() => {
-    if (day === lastDay.current) return
-    lastDay.current = day
-    if (slug) {
-      void client.invalidateQueries(
-        { queryKey: commodityKeys.counts(slug) },
-        { cancelRefetch: false }
-      )
-    }
-  }, [day, client, slug])
   return useQuery<CommodityCounts>({
-    queryKey: commodityKeys.counts(slug),
+    queryKey: commodityKeys.counts(slug, day),
     queryFn: ({ signal }) => getCommodityCounts(signal),
     enabled,
+    placeholderData: (prev) => prev,
   })
 }
 
