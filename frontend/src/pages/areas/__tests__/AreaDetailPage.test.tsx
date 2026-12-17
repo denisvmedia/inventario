@@ -290,6 +290,52 @@ describe("<AreaDetailPage />", () => {
     expect(screen.queryByTestId("commodities-table")).not.toBeInTheDocument()
   })
 
+  // #3356: the Items stat counts what the list shows, active items by
+  // default; the delete takes the inactive ones too. The dialog states the
+  // server's count and how many of the items are inactive.
+  it("states how many of the area's items are inactive in the delete dialog", async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.detail(
+        SLUG,
+        "a1",
+        areaResource("a1", { name: "Kitchen", location_id: "loc1" })
+      ),
+      ...locationHandlers.detail(SLUG, "loc1", locationResource("loc1", { name: "Main House" })),
+      ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Main House" })]),
+      ...commodityHandlers.values(SLUG, { areaTotals: [] }),
+      ...fileHandlers.list(SLUG, []),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const url = new URL(request.url)
+        const active = [
+          commodityResource("c1", { name: "Espresso", area_id: "a1", status: "in_use" }),
+          commodityResource("c2", { name: "Toaster", area_id: "a1", status: "in_use" }),
+        ]
+        if (url.searchParams.get("include_inactive") === "true") {
+          return HttpResponse.json(
+            commodityListBody([
+              ...active,
+              commodityResource("c3", { name: "Old Blender", area_id: "a1", status: "sold" }),
+            ])
+          )
+        }
+        return HttpResponse.json(commodityListBody(active))
+      })
+    )
+    renderDetail(`/g/${SLUG}/areas/a1`)
+    await waitFor(() =>
+      expect(screen.getByTestId("area-detail-items-total")).toHaveTextContent("2")
+    )
+    await user.click(screen.getByTestId("area-detail-delete"))
+    const dialog = await screen.findByTestId("delete-with-items-dialog")
+    expect(
+      within(dialog).getByText(
+        "This area still holds 3 items, 1 of them inactive. Choose what happens to them."
+      )
+    ).toBeInTheDocument()
+  })
+
   // #3303: the area's estimated value reads like the group's in Reports.
   describe("what the area's estimated value covers (#3303)", () => {
     async function renderArea(areaTotal: Parameters<typeof commodityHandlers.values>[1]) {

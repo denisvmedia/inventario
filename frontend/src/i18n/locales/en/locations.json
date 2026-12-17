@@ -37,11 +37,15 @@
     "areaDescription": "Items already filed in this area will lose their area assignment. This cannot be undone.",
     "areaTitle": "Delete area \"{{name}}\"?",
     "locationDescription": "This cannot be undone.",
-    "locationTitle": "Delete location \"{{name}}\"?"
+    "locationTitle": "Delete location \"{{name}}\"?",
+    "locationWithAreasDescription_one": "Its {{count}} area is deleted too. This cannot be undone.",
+    "locationWithAreasDescription_other": "Its {{count}} areas are deleted too. This cannot be undone."
   },
   "deleteWithItems": {
     "areaDescription_one": "This area still holds {{count}} item. Choose what happens to it.",
     "areaDescription_other": "This area still holds {{count}} items. Choose what happens to them.",
+    "areaDescriptionInactive_one": "This area still holds {{count}} inactive item. Choose what happens to it.",
+    "areaDescriptionInactive_other": "This area still holds {{count}} items, {{inactive}} of them inactive. Choose what happens to them.",
     "areaTitle": "Delete area \"{{name}}\"?",
     "areaUnlinkHelp": "The items stay in your inventory but become un-located. Only the area is removed.",
     "areaUnlinkLabel": "Keep items, just remove the area",
@@ -50,6 +54,8 @@
     "cascadeLabel": "Delete everything",
     "locationDescription_one": "This location still holds {{count}} item. Choose what happens to it.",
     "locationDescription_other": "This location still holds {{count}} items. Choose what happens to them.",
+    "locationDescriptionInactive_one": "This location still holds {{count}} inactive item. Choose what happens to it.",
+    "locationDescriptionInactive_other": "This location still holds {{count}} items, {{inactive}} of them inactive. Choose what happens to them.",
     "locationTitle": "Delete location \"{{name}}\"?",
     "locationUnlinkHelp_one": "The items stay in your inventory but become un-located. The location and its {{count}} area are removed (the items survive).",
     "locationUnlinkHelp_other": "The items stay in your inventory but become un-located. The location and its {{count}} areas are removed (the items survive).",
