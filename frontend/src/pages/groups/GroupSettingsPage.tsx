@@ -112,7 +112,8 @@ const SECTIONS: SectionMeta[] = [
 //                    (#1887: pulled out of the page header into its
 //                    own sub-section)
 //   - Data           per-group storage usage + exports shortcut
-//   - Management     destructive actions (delete group)
+//   - Management     destructive actions (delete group); owners only,
+//                    the server refuses anyone else
 //
 // Group `id` (UUID) is the path key here, not the slug — slugs are
 // random and not in URLs that admin tools reach for. Sub-pages that
@@ -241,7 +242,12 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
               <DataSection groupSlug={group.slug ?? null} isAdmin={isAdmin} />
             ) : null}
             {shown === "management" ? (
-              <ManagementSection groupId={groupId} groupName={group.name ?? ""} isAdmin={isAdmin} />
+              <ManagementSection
+                groupId={groupId}
+                groupName={group.name ?? ""}
+                isOwner={isOwner}
+                membersLoading={membersQuery.isLoading}
+              />
             ) : null}
           </div>
         </div>
@@ -769,26 +775,42 @@ function DataSection({ groupSlug, isAdmin }: { groupSlug: string | null; isAdmin
   )
 }
 
-// ManagementSection — destructive group lifecycle actions. Admin-only;
-// non-admins see an empty-state explainer instead.
+// ManagementSection — destructive group lifecycle actions. Only an owner
+// can delete a group (the server's requireGroupOwner on DELETE /groups/{id}),
+// so admins and the other roles see who can instead of the danger zone.
 function ManagementSection({
   groupId,
   groupName,
-  isAdmin,
+  isOwner,
+  membersLoading,
 }: {
   groupId: string
   groupName: string
-  isAdmin: boolean
+  isOwner: boolean
+  membersLoading: boolean
 }) {
   const { t } = useTranslation()
   const [deleteOpen, setDeleteOpen] = useState(false)
 
-  if (!isAdmin) {
+  // The role comes with the member list; until then neither the danger
+  // zone nor the owner-only line is known to be right.
+  if (membersLoading) {
     return (
       <div className="space-y-6" data-testid="group-section-management">
         <SectionTitle>{t("groups:settings.sections.management")}</SectionTitle>
-        <div className="rounded-xl border border-border bg-muted/30 p-5 text-sm text-muted-foreground">
-          {t("members:adminOnlyHelp")}
+      </div>
+    )
+  }
+
+  if (!isOwner) {
+    return (
+      <div className="space-y-6" data-testid="group-section-management">
+        <SectionTitle>{t("groups:settings.sections.management")}</SectionTitle>
+        <div
+          className="rounded-xl border border-border bg-muted/30 p-5 text-sm text-muted-foreground"
+          data-testid="delete-group-owner-only"
+        >
+          {t("groups:settings.deleteOwnerOnly")}
         </div>
       </div>
     )
