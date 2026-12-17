@@ -115,7 +115,17 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
   popover — a red ghost icon button on hover.
 - `text-accent-foreground` on `bg-accent` — the label, the check mark, and
   the secondary text and icons of a highlighted menu, select or command
-  item.
+  item, and all content of a selected file row, also on the `/10` tints of
+  its category chip and leading tile.
+- `text-accent-foreground` on `bg-accent` in light mode and `text-foreground`
+  on `bg-accent/50` in dark mode — a ghost button on hover, over the page, a
+  card, a popover, muted and the sidebar.
+- `text-muted-foreground`, `text-foreground` and `text-primary` on
+  `bg-accent/40` in light mode and `bg-accent/15` in dark mode — a selected
+  file in the Attach existing picker.
+- White on `bg-destructive` in light mode and on the opaque mix of
+  destructive at 60% and the popover in dark mode — the tag filter's
+  exclude mark.
 - `text-status-*` on `bg-status-*/10` — warranty and other status badges.
 - `text-tag-*` on `bg-tag-*/10` and `/15` — tag chips.
 - `text-chart-N-foreground` on `bg-chart-N/10` — file categories, the
@@ -127,8 +137,12 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
 modes, over the card and the page background, and fail on a `text-chart-N`
 class without `-foreground`, on a red menu item without the destructive
 variant, on muted or colored content (text, an icon, a check mark) in an
-item that keeps its color when the item is highlighted, and on a red ghost
-button without the dark hover tint. The axe sweep in
+item or a `data-[...]:bg-accent` row that keeps its color when the item is
+highlighted, on an element that sets `bg-accent` without
+`text-accent-foreground` in the same state, and on a red ghost button
+without the dark hover tint and text. The ghost hover pair is read from
+`buttonVariants`, the picker tint and the exclude mark from their source
+files. The axe sweep in
 `e2e/tests/a11y-routes.spec.ts` runs
 `color-contrast` on every route in both themes, and on a focused
 destructive menu item.
@@ -160,10 +174,26 @@ Hard rules:
   own keeps its color; a custom row that highlights on the accent sets
   `text-accent-foreground` with the accent and lets its muted content
   follow (see [components.md](components.md#content-of-menu-select-and-command-items)).
-- **A red ghost button sets its dark hover tint.** The ghost variant's
-  `dark:hover:bg-accent/50` outranks `hover:bg-destructive/10`, and red on
-  that amber tint is about 2.3:1; add `dark:hover:bg-destructive/10` (see
-  [components.md](components.md#delete-triggers)).
+- **A selected row on the accent follows the same rule.** On the full
+  accent the foreground is 2.25:1 in dark mode, muted text 1.28:1 and the
+  category and tag colors 1.0:1 to 1.4:1. The row sets
+  `data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground`
+  and its content `in-data-[selected=true]:text-current`. A selected tile
+  that keeps its content's colors takes a tint on which muted text passes
+  in both modes and marks the selection another way, such as a ring. In
+  dark mode that is 15% of the accent on the page (4.88:1) and 10% on a
+  card (4.86:1).
+- **A red ghost button sets its dark hover tint and text.** The ghost
+  variant's `dark:hover:bg-accent/50` and `dark:hover:text-foreground`
+  outrank `hover:bg-destructive/10` and `hover:text-destructive`; red on that
+  amber tint is about 2.3:1, and without a dark text class the icon loses
+  its red. Add `dark:hover:bg-destructive/10 dark:hover:text-destructive`
+  (see [components.md](components.md#delete-triggers)).
+- **White on red takes the dark red fill.** White on the dark mode
+  `--destructive` is 2.89:1. The destructive button and badge use
+  `dark:bg-destructive/60`; a mark inside a menu item, where a highlighted
+  item's accent would show through that tint, takes the same color mixed
+  opaque with the popover, as the tag filter's exclude mark does.
 - **Don't fade active text.** `text-muted-foreground/80` falls under
   4.5:1 on the page; text that has to be read takes the full token.
   `primary-foreground` on `primary` keeps at least 70% opacity, since 60%
