@@ -97,13 +97,13 @@ describe("useCommoditySelection with memory", () => {
     queryKey: string
     pageKey: string
     entry: string
+    replaced?: boolean
     holding?: { commodities: { id?: string }[]; total: number; selectionDigest: string }
   }
 
   function mount(props: Props) {
     return renderHook(
-      ({ queryKey, pageKey, entry, holding }: Props) =>
-        useCommoditySelection(queryKey, pageKey, { entry, holding }),
+      ({ queryKey, pageKey, ...memory }: Props) => useCommoditySelection(queryKey, pageKey, memory),
       { initialProps: props }
     )
   }
@@ -149,12 +149,59 @@ describe("useCommoditySelection with memory", () => {
     const view = mount(list)
     act(() => view.result.current.selectAllMatching(30, "digest-30"))
     // A page change keeps "all matching"; the router gives the entry a new key.
-    view.rerender({ ...list, pageKey: "2/25", entry: "entry-1b" })
+    view.rerender({ ...list, pageKey: "2/25", entry: "entry-1b", replaced: true })
+    expect(view.result.current.count).toBe(30)
     view.unmount()
 
     const back = mount({ ...list, pageKey: "2/25", entry: "entry-1b" })
     expect(back.result.current.allMatching).toBe(true)
     expect(back.result.current.count).toBe(30)
+  })
+
+  it("keeps each entry's selection while the list stays on screen", () => {
+    const view = mount(list)
+    act(() => view.result.current.togglePage(["a", "b"]))
+    // A link to the same list, the Items link in the sidebar.
+    view.rerender({ ...list, entry: "entry-2" })
+    expect(view.result.current.count).toBe(0)
+    act(() => view.result.current.toggle("c", ["c"]))
+    // Back, then Forward.
+    view.rerender({ ...list, entry: "entry-1" })
+    expect([...view.result.current.ids]).toEqual(["a", "b"])
+    view.rerender({ ...list, entry: "entry-2" })
+    expect([...view.result.current.ids]).toEqual(["c"])
+  })
+
+  it("checks the items picked before the list loads too", () => {
+    function leaveWith(ids: string[]) {
+      const view = mount(list)
+      act(() => view.result.current.clear())
+      act(() => view.result.current.togglePage(ids))
+      view.unmount()
+    }
+
+    // The rows the list showed before still take clicks while it loads.
+    leaveWith(["a", "b", "c"])
+    const toggled = mount(list)
+    act(() => toggled.result.current.toggle("a", ["a", "b", "c"]))
+    toggled.rerender({ ...list, holding: holding(["a", "c"]) })
+    expect([...toggled.result.current.ids]).toEqual(["c"])
+    toggled.unmount()
+
+    leaveWith(["a", "b"])
+    const paged = mount(list)
+    act(() => paged.result.current.togglePage(["x", "y"]))
+    paged.rerender({ ...list, holding: holding(["a", "x", "y"]) })
+    expect([...paged.result.current.ids].sort()).toEqual(["a", "x", "y"])
+    paged.unmount()
+
+    // A bulk request that keeps some of the items selected.
+    leaveWith(["a", "b"])
+    const settled = mount(list)
+    const version = settled.result.current.version
+    act(() => settled.result.current.settle(version, ["a", "b"]))
+    settled.rerender({ ...list, holding: holding(["a"]) })
+    expect([...settled.result.current.ids]).toEqual(["a"])
   })
 
   it("drops the items the list no longer holds once it loads", () => {

@@ -538,12 +538,13 @@ describe("<CommoditiesListPage />", () => {
       )
     }
 
-    // The group stays mounted around both pages, as the app's shell keeps it.
-    function renderListAndItem() {
+    // The group stays mounted around both pages, as the app's shell keeps it,
+    // with the shell's link to the list.
+    function renderListAndItem(initialPath = `/g/${SLUG}/commodities`) {
       setAccessToken("good-token")
       return renderWithProviders({
         withAuth: true,
-        initialPath: `/g/${SLUG}/commodities`,
+        initialPath,
         routes: (
           <Route
             path="/g/:groupSlug"
@@ -551,6 +552,9 @@ describe("<CommoditiesListPage />", () => {
               <GroupProvider>
                 <ConfirmProvider>
                   <WhenRoleKnown>
+                    <Link to={`/g/${SLUG}/commodities`} data-testid="shell-items">
+                      Items
+                    </Link>
                     <Outlet />
                   </WhenRoleKnown>
                 </ConfirmProvider>
@@ -638,6 +642,24 @@ describe("<CommoditiesListPage />", () => {
 
       await screen.findAllByTestId("commodity-card")
       expect(checked()).toEqual([])
+      expect(screen.queryByTestId("commodities-bulk-count")).not.toBeInTheDocument()
+    })
+
+    it("starts without a selection from a link to the list on screen", async () => {
+      const user = userEvent.setup()
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...areaHandlers.list(SLUG, areaFixture),
+        ...commodityHandlers.list(SLUG, items)
+      )
+      // The view is not part of the query: the list stays mounted.
+      renderListAndItem(`/g/${SLUG}/commodities?view=compact`)
+      const rows = await screen.findAllByTestId("commodity-card")
+      await user.click(within(rows[0]).getByTestId("commodity-select"))
+
+      await user.click(screen.getByTestId("shell-items"))
+
+      await waitFor(() => expect(checked()).toEqual([]))
       expect(screen.queryByTestId("commodities-bulk-count")).not.toBeInTheDocument()
     })
   })

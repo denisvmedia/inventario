@@ -9,7 +9,13 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
+import {
+  NavigationType,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+} from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import {
   ArrowUpDown,
@@ -416,8 +422,10 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   // matching item is selected. Back to this list's history entry, from an
   // item's page, brings it back without the items the list no longer holds;
   // see features/commodities/selection.
+  const navigationType = useNavigationType()
   const selection = useCommoditySelection(queryKey, `${page}/${perPage}`, {
     entry: listLocation.key,
+    replaced: navigationType === NavigationType.Replace,
     holding:
       listEnabled && list.isSuccess && !list.isPlaceholderData && !list.isFetching
         ? list.data

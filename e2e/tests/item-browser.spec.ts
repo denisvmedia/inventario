@@ -332,7 +332,17 @@ test.describe('Item browser (#3250–3253, #3255)', () => {
       await expect(select(ids[2])).not.toBeChecked();
       await expect(count).toHaveText('1 item selected');
 
-      // The list opened again from the sidebar starts without a selection.
+      // The sidebar's Items link starts without a selection, also from the
+      // list itself, and Back brings the selection back.
+      await page.locator('a[data-nav-id="items"]').click();
+      await expect(page).not.toHaveURL(origin);
+      await expect(item(ids[0])).toBeVisible();
+      await expect(select(ids[0])).not.toBeChecked();
+      await expect(count).toHaveCount(0);
+      await page.goBack();
+      await expect(page).toHaveURL(origin);
+      await expect(select(ids[0])).toBeChecked();
+      await expect(count).toHaveText('1 item selected');
       await page.locator('a[data-nav-id="locations"]').click();
       await expect(page).toHaveURL(/\/locations$/);
       await page.locator('a[data-nav-id="items"]').click();
