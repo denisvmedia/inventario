@@ -20,6 +20,10 @@ const HEADING_WAIT_MS = 3000
 // off by the press.
 const PRESS_MS = 500
 
+// The id of a shell's main region: the page, without the sidebar, the top
+// bar and the banners. The skip link moves the focus there.
+export const MAIN_CONTENT_ID = "main-content"
+
 function focusIsLost(doc: Document): boolean {
   const active = doc.activeElement
   return !active || active === doc.body
@@ -44,6 +48,21 @@ export function keyboardFocused(): boolean {
 // page's heading (focusPageHeadingWhenShown), not back to the opener.
 export function currentPage(): string {
   return window.location.pathname + window.location.search
+}
+
+// focusMainContent moves the focus to the start of the main region, for the
+// skip link: the next Tab goes to the first control of the page, which is a
+// back link or a breadcrumb on some pages, not the heading. The region is
+// focusable only until it loses the focus; one that stayed focusable would
+// take the focus from every click on the page's background.
+export function focusMainContent(doc: Document = document): void {
+  const main = doc.getElementById(MAIN_CONTENT_ID)
+  if (!main) return
+  if (!main.hasAttribute("tabindex")) {
+    main.setAttribute("tabindex", "-1")
+    main.addEventListener("blur", () => main.removeAttribute("tabindex"), { once: true })
+  }
+  main.focus()
 }
 
 // focusPageHeadingWhenShown moves the focus to the heading of the page in

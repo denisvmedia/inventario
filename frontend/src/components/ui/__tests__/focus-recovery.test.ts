@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { waitFor } from "@testing-library/react"
 
 import {
+  focusMainContent,
   installFocusRecovery,
   SCOPE_MOUNT_EVENT,
   SCOPE_UNMOUNT_EVENT,
@@ -213,5 +214,36 @@ describe("installFocusRecovery", () => {
     field.removeAttribute("disabled")
     await wait(20)
     expect(document.activeElement).toBe(document.body)
+  })
+})
+
+describe("focusMainContent", () => {
+  beforeEach(() => {
+    document.body.innerHTML =
+      '<a id="skip" href="#main-content">Skip</a><main id="main-content"><button id="first">Back</button></main>'
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ""
+  })
+
+  it("focuses the main region until it loses the focus", () => {
+    const main = document.getElementById("main-content")!
+    document.getElementById("skip")!.focus()
+    focusMainContent()
+    expect(main).toHaveFocus()
+    expect(main).toHaveAttribute("tabindex", "-1")
+    document.getElementById("first")!.focus()
+    // A region that stayed focusable would take the focus from every click
+    // on the page's background.
+    expect(main).not.toHaveAttribute("tabindex")
+  })
+
+  it("does nothing without a main region", () => {
+    document.body.innerHTML = '<a id="skip" href="#main-content">Skip</a>'
+    const skip = document.getElementById("skip")!
+    skip.focus()
+    focusMainContent()
+    expect(skip).toHaveFocus()
   })
 })

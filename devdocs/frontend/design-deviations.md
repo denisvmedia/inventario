@@ -1553,6 +1553,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Navigation & App shell
 
+#### 2026-12-17 — Skip link to the main content
+
+- **Issue/PR**: #3320
+- **Mock**: [App](../../design-mocks/src/App.tsx) and [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) have no skip link. The first Tab stops are the sidebar's group switcher, Add item and links, then the top bar, about 20 on the Items page before its search box.
+- **Reality**: `frontend/src/components/SkipLink.tsx` is the first Tab stop of the app shell (`app/Shell.tsx`) and of the back office shell (`app/AdminShell.tsx`). It sits above the top edge of the screen until it has the focus, then shows in the top left corner as a small default [button](../../design-mocks/src/views/UIShowcaseView.tsx) (`size="sm"`, primary fill, the buttons' focus ring) that reads **Skip to main content**. Enter moves the focus to the start of the page's `<main id="main-content">`, which draws no outline, so the next Tab goes to the page's first control.
+- **Why**: Without it a keyboard user passes every control of the sidebar and the top bar on each page before reaching the page, which fails WCAG 2.4.1 (Bypass Blocks).
+- **Approved by**: user (explicit), 2026-12-17, for the #3320 skip link.
+- **Reversion plan**: permanent, unless `inventario-design` adds a skip link of its own.
+
 #### 2026-12-17 — Sidebar sections for records, follow-up work and setup
 
 - **Issue/PR**: #3301

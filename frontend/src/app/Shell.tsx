@@ -8,7 +8,9 @@ import { CurrencyMigrationBanner } from "@/components/CurrencyMigrationBanner"
 import { ImpersonationBanner } from "@/components/ImpersonationBanner"
 import { InviteBanner } from "@/components/InviteBanner"
 import { OnboardingTour } from "@/components/OnboardingTour"
+import { SkipLink } from "@/components/SkipLink"
 import { TopBar } from "@/components/TopBar"
+import { MAIN_CONTENT_ID } from "@/components/ui/focus-recovery"
 import { Toaster } from "@/components/ui/sonner"
 import { useAuth } from "@/features/auth/AuthContext"
 import { ImpersonationProvider } from "@/features/admin/impersonation/ImpersonationContext"
@@ -33,11 +35,12 @@ import { RouteTitleProvider } from "@/components/routing/RouteTitle"
 // SidebarInset via <Outlet />.
 //
 //   <SidebarProvider> — shadcn sidebar state (collapsed/expanded, mobile)
+//   ├─ <SkipLink />     ← the first Tab stop, to the page in <main>
 //   ├─ <AppSidebar />
 //   └─ <SidebarInset>
 //        <TopBar />
 //        <InviteBanner />  ← driven by data; #1413 wires the count
-//        <main>
+//        <main id="main-content">
 //          <Outlet />        ← the actual page (Dashboard, Locations, ...)
 //        </main>
 //      </SidebarInset>
@@ -109,6 +112,7 @@ export function Shell() {
           <ImpersonationProvider>
             <OnboardingTourControlsProvider value={tourControls}>
               <SidebarProvider>
+                <SkipLink />
                 {/* The user-menu entry is left out while the tour cannot
                     start; Settings → Help shows its row disabled with the
                     reason. */}
@@ -122,7 +126,7 @@ export function Shell() {
                   {/* count=0 today — once the invites query lands (#1413) it will
                       read from the user's pending-invites list. */}
                   <InviteBanner count={0} />
-                  <main className="flex-1 overflow-y-auto">
+                  <main id={MAIN_CONTENT_ID} className="flex-1 overflow-y-auto outline-none">
                     <div className="container mx-auto p-6">
                       <Outlet />
                     </div>
