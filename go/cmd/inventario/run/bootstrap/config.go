@@ -25,8 +25,9 @@ type Config struct {
 	// and deliberately bypasses the 1 MiB request-body cap, so without this
 	// limit one user can fill the shared storage with an unbounded upload.
 	// Default 1 GiB (1<<30). A NEGATIVE value disables the cap (explicit
-	// opt-out); 0 means the default, which SetDefaults puts back whichever
-	// source set the 0.
+	// opt-out). A 0 from the config file or the environment means the
+	// default, which SetDefaults puts back; SetDefaults runs before the flags
+	// are parsed, so --max-upload-bytes=0 stays 0, which disables the cap too.
 	MaxUploadBytes                   int64  `yaml:"max_upload_bytes" env:"MAX_UPLOAD_BYTES" env-default:"1073741824"`
 	MaxConcurrentExports             int    `yaml:"max_concurrent_exports" env:"MAX_CONCURRENT_EXPORTS" env-default:"0"`
 	MaxConcurrentImports             int    `yaml:"max_concurrent_imports" env:"MAX_CONCURRENT_IMPORTS" env-default:"0"`
@@ -365,10 +366,11 @@ type Config struct {
 // from YAML/env so the flag registrations see the final defaults.
 //
 // shared.ReadSection starts every field at its env-default tag, so a field
-// with a non-empty tag is zero here only when the config file, an env var or
-// a test set it to zero. The fields checked below treat zero as "use the
-// default" whichever source set it; the fields with an empty tag get their
-// default only here.
+// whose tag is not the zero value is zero here only when the config file, an
+// env var or a test set it to zero. The fields checked below treat zero as
+// "use the default" whichever of those set it; the fields whose tag is empty
+// or "0" get their default only here. Flags are bound after this runs, so a
+// zero passed as a flag stays zero.
 func (c *Config) SetDefaults() {
 	if c.Addr == "" {
 		c.Addr = defaults.GetServerAddr()

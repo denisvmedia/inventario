@@ -257,7 +257,8 @@ written twice stops every `inventario` command with an error that names the
 key; so does an environment variable that cannot be parsed, such as
 `INVENTARIO_RUN_SMTP_PORT=abc` or `INVENTARIO_RUN_SMTP_USE_TLS=""`. An
 environment variable set to an empty string is a value: for a text setting it
-replaces the value in the file with an empty one. `--help` still works.
+replaces the value in the file with an empty one. Help and shell completion
+still work.
 
 ```yaml
 # db_dsn is a top-level key (not nested under a "database:" key).

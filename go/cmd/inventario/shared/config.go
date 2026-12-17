@@ -134,11 +134,50 @@ func ConfigError() error {
 
 // RejectConfigErrors is the PersistentPreRunE of a root command: it returns
 // ConfigError, without the usage text, which says nothing about a config
-// problem.
+// problem. Help and shell completion still work, so the operator can look up
+// the setting to fix.
 func RejectConfigErrors(cmd *cobra.Command, _ []string) error {
+	if readsNoConfig(cmd) {
+		return nil
+	}
 	err := ConfigError()
 	if err != nil {
 		cmd.SilenceUsage = true
 	}
 	return err
+}
+
+// readsNoConfig reports the commands that only print help or completions:
+// the bare root command, cobra's help command, its completion commands and
+// the hidden requests a shell sends for completions.
+func readsNoConfig(cmd *cobra.Command) bool {
+	if cmd == cmd.Root() {
+		return true
+	}
+	for c := cmd; c != nil; c = c.Parent() {
+		switch c.Name() {
+		case "help", "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+			return true
+		}
+	}
+	return false
+}
+
+// testingCleanup is the part of testing.TB that ResetConfigErrorsForTesting
+// needs.
+type testingCleanup interface {
+	Cleanup(func())
+}
+
+// ResetConfigErrorsForTesting empties what ConfigError returns, now and when
+// the test ends, so a test that records a config error does not leak it into
+// the next one.
+func ResetConfigErrorsForTesting(t testingCleanup) {
+	reset := func() {
+		readErrorsMu.Lock()
+		defer readErrorsMu.Unlock()
+		clear(readErrors)
+	}
+	reset()
+	t.Cleanup(reset)
 }

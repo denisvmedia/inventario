@@ -241,8 +241,8 @@ services:
       # middleware, and worker, set FEATURE_CURRENCY_MIGRATION=false in .env;
       # compose forwards it as the env-prefixed INVENTARIO_RUN_ name the binary
       # reads (run section → INVENTARIO_RUN_; see ReadSection in
-      # go/cmd/inventario/shared/config.go). A YAML config key cannot turn it off
-      # (false re-defaults to true) — the env var is the only off-switch (#1618).
+      # go/cmd/inventario/shared/config.go). `feature_currency_migration: false`
+      # in the run section of config.yaml turns it off too.
       INVENTARIO_RUN_FEATURE_CURRENCY_MIGRATION: ${FEATURE_CURRENCY_MIGRATION:-true}
       # Subscription plans are on hold and hidden by default (#1389). Set
       # ENABLE_PLANS=true in .env to show the plan badge, the Upgrade link,

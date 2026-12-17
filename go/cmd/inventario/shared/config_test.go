@@ -172,6 +172,36 @@ zeros:
 	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta("config file "+path+": zeros.enabled: line 4: the key is already set at line 3"))
 }
 
+// TestReadSection_MergeKeyYieldsToExplicitKeys pins that a key written next
+// to a merge key wins over the merged value, wherever it stands.
+func TestReadSection_MergeKeyYieldsToExplicitKeys(t *testing.T) {
+	c := qt.New(t)
+	useConfigFile(c, `
+base: &base
+  port: 25
+  name: merged
+zeros:
+  port: 2525
+  <<: *base
+`)
+
+	var got defaultsSection
+	c.Assert(shared.ReadSection("zeros", &got), qt.IsNil)
+
+	c.Assert(got.Port, qt.Equals, 2525)
+	c.Assert(got.Name, qt.Equals, "merged")
+}
+
+func TestReadVirtualSection_TopLevelKeyWrittenTwiceIsAnError(t *testing.T) {
+	c := qt.New(t)
+	path := useConfigFile(c, "db_dsn: \"memory://\"\ndb_dsn: \"postgres://db\"\n")
+
+	var got shared.DatabaseConfig
+	err := shared.ReadVirtualSection(".", &got)
+
+	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta("config file "+path+": db_dsn: line 2: the key is already set at line 1"))
+}
+
 func TestReadSection_InvalidYAMLIsAnError(t *testing.T) {
 	c := qt.New(t)
 	path := useConfigFile(c, "zeros:\n  name: a: b\n")
@@ -284,6 +314,7 @@ run:
 // root command's PersistentPreRunE returns it without the usage text.
 func TestTryReadSection_StopsTheCommand(t *testing.T) {
 	c := qt.New(t)
+	shared.ResetConfigErrorsForTesting(c)
 	path := useConfigFile(c, "trysection:\n  port: abc\n")
 
 	var got defaultsSection
@@ -292,6 +323,7 @@ func TestTryReadSection_StopsTheCommand(t *testing.T) {
 	c.Assert(shared.ConfigError(), qt.ErrorMatches,
 		"(?s).*"+regexp.QuoteMeta("config file "+path+": trysection.port: line 2: cannot unmarshal !!str `abc` into int")+".*")
 	cmd := &cobra.Command{Use: "run"}
+	(&cobra.Command{Use: "inventario"}).AddCommand(cmd)
 	c.Assert(shared.RejectConfigErrors(cmd, nil), qt.ErrorMatches, "(?s).*trysection.port.*")
 	c.Assert(cmd.SilenceUsage, qt.IsTrue)
 }

@@ -64,7 +64,7 @@ Use "inventario [command] --help" for detailed information about each command.`,
 		Args: cobra.NoArgs, // Disallow unknown subcommands
 		// The commands read their config sections while the tree is built,
 		// before anything can fail; this is where what they could not read
-		// stops the command. --help does not get here.
+		// stops the command. Help and shell completion skip the check.
 		PersistentPreRunE: shared.RejectConfigErrors,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()

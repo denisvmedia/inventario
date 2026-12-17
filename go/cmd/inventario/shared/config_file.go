@@ -58,13 +58,25 @@ func readConfigFile(path, fileKey string, section reflect.Value) []error {
 		errs = append(errs, checkKeys(path, keyPrefix, node)...)
 	}
 
-	for i := 0; i+1 < len(node.Content); i += 2 {
-		pair := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: node.Content[i : i+2]}
-		if err := decodeNode(pair, section); err != nil {
-			errs = append(errs, fmt.Errorf("config file %s: %s%s: %w", path, keyPrefix, node.Content[i].Value, err))
+	// Merge keys ("<<: *base") first, so a key written next to one wins over
+	// the merged value wherever it stands, as in a decode of the whole
+	// mapping.
+	for _, merges := range []bool{true, false} {
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			if isMergeKey(node.Content[i]) != merges {
+				continue
+			}
+			pair := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Content: node.Content[i : i+2]}
+			if err := decodeNode(pair, section); err != nil {
+				errs = append(errs, fmt.Errorf("config file %s: %s%s: %w", path, keyPrefix, node.Content[i].Value, err))
+			}
 		}
 	}
 	return errs
+}
+
+func isMergeKey(n *yaml.Node) bool {
+	return n.Kind == yaml.ScalarNode && n.Tag == "!!merge"
 }
 
 // decodeNode decodes node into the struct section, leaving the fields it does
@@ -85,7 +97,7 @@ func checkKeys(path, keyPrefix string, m *yaml.Node) []error {
 	seen := make(map[string]int)
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		key := m.Content[i]
-		if key.Value == "<<" {
+		if isMergeKey(key) {
 			continue
 		}
 		if line, ok := seen[key.Value]; ok {

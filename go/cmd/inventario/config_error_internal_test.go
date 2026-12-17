@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -30,6 +31,7 @@ func useConfigFile(c *qt.C, content string) string {
 // it, with the key in the message and without the usage text.
 func TestRootCommand_ConfigErrorStopsTheCommand(t *testing.T) {
 	c := qt.New(t)
+	shared.ResetConfigErrorsForTesting(c)
 	path := useConfigFile(c, "run:\n  smtp_port: abc\n")
 
 	cmd := newRootCommand("version")
@@ -42,17 +44,29 @@ func TestRootCommand_ConfigErrorStopsTheCommand(t *testing.T) {
 	c.Assert(out.String(), qt.Not(qt.Contains), "Usage:")
 }
 
-// TestRootCommand_HelpIgnoresConfigError pins that --help still works with a
-// broken config file, so the operator can look up the flag to fix it.
+// TestRootCommand_HelpIgnoresConfigError pins that help and shell completion
+// still work with a broken config file, so the operator can look up the
+// setting to fix.
 func TestRootCommand_HelpIgnoresConfigError(t *testing.T) {
-	c := qt.New(t)
-	useConfigFile(c, "run:\n  smtp_port: abc\n")
+	for _, args := range [][]string{
+		{"run", "--help"},
+		{"help", "run"},
+		{},
+		{"completion", "bash"},
+		{"__complete", "ru"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			c := qt.New(t)
+			shared.ResetConfigErrorsForTesting(c)
+			useConfigFile(c, "run:\n  smtp_port: abc\n")
 
-	cmd := newRootCommand("run", "--help")
-	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetErr(&out)
+			cmd := newRootCommand(args...)
+			var out bytes.Buffer
+			cmd.SetOut(&out)
+			cmd.SetErr(&out)
 
-	c.Assert(cmd.Execute(), qt.IsNil)
-	c.Assert(out.String(), qt.Contains, "--smtp-port")
+			c.Assert(cmd.Execute(), qt.IsNil)
+			c.Assert(shared.ConfigError(), qt.IsNotNil)
+		})
+	}
 }

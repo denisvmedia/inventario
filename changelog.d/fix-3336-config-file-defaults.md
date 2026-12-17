@@ -9,10 +9,10 @@
   ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
 - A value in `config.yaml` that cannot be parsed, such as `smtp_port: "abc"`,
   a key written twice, or a file that is not valid YAML now stops the command
-  with an error that names the file and the key. Before, the bad key, or the
-  whole file, was dropped without a word. The same goes for a section written
-  as nested keys (`backoffice:` with `bootstrap:` under it), which was ignored:
-  a command's section is one top-level key with dots in it,
+  with an error that names the file and the key or line. Before, the bad key,
+  or the whole file, was dropped without a word. The same goes for a section
+  written as nested keys (`backoffice:` with `bootstrap:` under it), which was
+  ignored: a command's section is one top-level key with dots in it,
   `backoffice.bootstrap:`
   ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
 
@@ -25,17 +25,21 @@
   `magic_link_login_enabled: false` turns magic-link sign-in off,
   `feature_currency_migration: false` turns currency migration off,
   `weekly_digest_send_hour_utc: 0` sends the digest at midnight UTC,
-  `email_queue_max_retries: 0` stops retrying failed emails, and
+  `email_queue_max_retries: 0` stops retrying failed emails,
+  `ai_vision_rate_limit_per_hour: 0` removes the hourly scan limit, and
   `db_dsn: ""` no longer means `memory://`, so `inventario run` stops with
   "unknown registry". Settings in environment variables and flags are not
   affected
   ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
-- Every `inventario` and `inventool` command, `--help` aside, now refuses to
-  start when `config.yaml` has a value that cannot be parsed, a key written
-  twice, a command section written as nested keys or invalid YAML, or when an
-  environment variable read by any command cannot be parsed, for example
-  `INVENTARIO_RUN_SMTP_PORT=abc` or `INVENTARIO_RUN_SMTP_USE_TLS=""`. Before,
-  such a file value was ignored, and such a variable was logged while the
-  settings read after it in the same section lost their environment variables
-  and defaults. The error names the key or the variable to fix
+- Every `inventario` and `inventool` command, help and shell completion
+  aside, now refuses to start when `config.yaml` has a value that cannot be
+  parsed, a key written twice, a command section written as nested keys or
+  invalid YAML, or when an environment variable read by any command cannot be
+  parsed, for example `INVENTARIO_RUN_SMTP_PORT=abc` or
+  `INVENTARIO_RUN_SMTP_USE_TLS=""`. Before, such a file value was ignored, and
+  such a variable was logged while the settings read after it in the same
+  section lost their environment variables and defaults. The error names the
+  key or the variable to fix. The Helm chart now renders its integer settings
+  as plain integers, so a large value such as `app.globalRateLimit: 1000000`
+  reaches the server as `1000000` rather than `1e+06`
   ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).

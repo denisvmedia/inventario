@@ -12,9 +12,10 @@
 # under "run" is INVENTARIO_RUN_ followed by the key in upper case
 # (INVENTARIO_RUN_ADDR, INVENTARIO_RUN_UPLOAD_LOCATION).
 #
-# A value here wins over the default, also when it is false, 0 or "". A value
-# that cannot be parsed, such as smtp_port: "abc", stops every inventario
-# command with an error that names the key.
+# A value here wins over the default, also when it is false, 0 or "", and
+# means what the same value in the environment variable means. A value that
+# cannot be parsed, such as smtp_port: "abc", stops every inventario command
+# with an error that names the key.
 #
 # The settings of other commands go in sections whose name is one top-level
 # key with dots in it, such as "backoffice.bootstrap:" for
