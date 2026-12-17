@@ -29,8 +29,8 @@ async function toggleWarranties(page: Page, group: Group): Promise<string[]> {
   return body.data.attributes.hidden_sections as string[]
 }
 
-function inventoryNav(page: Page) {
-  return page.getByTestId('sidebar-inventory-group')
+function followUpNav(page: Page) {
+  return page.getByTestId('sidebar-followup-group')
 }
 
 async function openAddItemStepper(page: Page, group: Group) {
@@ -53,7 +53,7 @@ test.describe('Hidden sections (#1607)', () => {
 
       // Shown by default.
       await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
-      await expect(inventoryNav(page).getByRole('link', { name: 'Warranties' })).toBeVisible()
+      await expect(followUpNav(page).getByRole('link', { name: 'Warranties' })).toBeVisible()
       await expect(page.getByTestId('dashboard-warranty-health')).toBeVisible()
 
       // Hide.
@@ -62,7 +62,7 @@ test.describe('Hidden sections (#1607)', () => {
 
       await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
       await expect(page.getByTestId('dashboard-commodities-count')).toBeVisible()
-      await expect(inventoryNav(page).getByRole('link', { name: 'Warranties' })).toHaveCount(0)
+      await expect(followUpNav(page).getByRole('link', { name: 'Warranties' })).toHaveCount(0)
       await expect(page.getByTestId('dashboard-warranty-health')).toHaveCount(0)
       await expect(page.getByTestId('dashboard-expiring-warranties')).toHaveCount(0)
       await expect(page.getByTestId('dashboard-active-warranties')).toHaveCount(0)
@@ -82,7 +82,7 @@ test.describe('Hidden sections (#1607)', () => {
       expect(await toggleWarranties(page, group)).toEqual([])
 
       await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
-      await expect(inventoryNav(page).getByRole('link', { name: 'Warranties' })).toBeVisible()
+      await expect(followUpNav(page).getByRole('link', { name: 'Warranties' })).toBeVisible()
       await expect(page.getByTestId('dashboard-warranty-health')).toBeVisible()
 
       stepper = await openAddItemStepper(page, group)

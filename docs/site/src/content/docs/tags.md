@@ -27,7 +27,7 @@ There is no combined "All" view — you're always looking at exactly one kind at
 
 ## Open the Tags page
 
-1. Click **Tags** in the sidebar.
+1. Click **Tags** in the **Catalog** section of the sidebar.
 2. The page opens on **Item tags** by default. Use the switcher near the top to change to **File tags** whenever you need to.
 
 If your group has no tags of that kind, choose **Create tag** to get started. Viewers can open items or files to browse them.

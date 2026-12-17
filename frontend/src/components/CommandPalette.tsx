@@ -1,26 +1,14 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { defaultFilter } from "cmdk"
 import {
   ArrowRight,
   Box,
   FileText,
-  FolderOpen,
-  HardDriveDownload,
-  FileBarChart,
   ListFilter,
-  ListPlus,
   MapPin,
   Package,
   Search,
-  Settings,
-  Shapes,
-  ShieldCheck,
-  SlidersHorizontal,
-  Store,
   Tag,
-  Trash2,
-  User,
-  Users,
   type LucideIcon,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
@@ -38,8 +26,6 @@ import {
 import { commodityListHref, primarySearchMatch } from "@/features/commodities/query"
 import { useOptionalAuth } from "@/features/auth/AuthContext"
 import { useCurrentGroup } from "@/features/group/GroupContext"
-import type { LocationGroup } from "@/features/group/api"
-import { isSectionHidden, type GroupSection } from "@/features/group/sections"
 import type {
   AreaAttrs,
   CommodityAttrs,
@@ -63,114 +49,10 @@ import {
 import { useTagLabel } from "@/features/tags/hooks"
 import { useCustomFieldName } from "@/features/customFields/hooks"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
-import { withGroupQuery } from "@/lib/group-aware-url"
-import { useNavLabel } from "@/lib/nav-labels"
-
-interface PaletteEntry {
-  // Translation key (under common:nav.*). The palette label is the same
-  // string as the sidebar.
-  labelKey: string
-  // Resolves to a path; null hides the entry (used for group-scoped routes
-  // when the user has no active group). Receives the active group so each
-  // entry can pick what it needs (slug, id, or none) — same signature as
-  // AppSidebar.NavEntry.
-  to: (group: LocationGroup | null) => string | null
-  icon: typeof Search
-  // The group section the entry belongs to; the entry leaves the palette
-  // while the active group hides it (#1607).
-  section?: GroupSection
-}
-
-const NAVIGATION: PaletteEntry[] = [
-  {
-    labelKey: "common:nav.reports",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/reports` : null),
-    icon: FileBarChart,
-  },
-  {
-    labelKey: "common:nav.search",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/search` : null),
-    icon: Search,
-  },
-  {
-    labelKey: "common:nav.locations",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/locations` : null),
-    icon: MapPin,
-  },
-  {
-    labelKey: "common:nav.items",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/commodities` : null),
-    icon: Package,
-  },
-  {
-    labelKey: "common:nav.warranties",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/warranties` : null),
-    icon: ShieldCheck,
-    section: "warranties",
-  },
-  {
-    labelKey: "common:nav.tags",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/tags` : null),
-    icon: Tag,
-  },
-  {
-    labelKey: "common:nav.sellers",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/sellers` : null),
-    icon: Store,
-  },
-  {
-    labelKey: "common:nav.itemTypes",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/item-types` : null),
-    icon: Shapes,
-  },
-  {
-    labelKey: "common:nav.customFields",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/custom-fields` : null),
-    icon: ListPlus,
-  },
-  {
-    labelKey: "common:nav.files",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/files` : null),
-    icon: FolderOpen,
-  },
-  {
-    labelKey: "common:nav.members",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/members` : null),
-    icon: Users,
-  },
-  {
-    labelKey: "common:nav.backup",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/exports` : null),
-    icon: HardDriveDownload,
-  },
-  {
-    // Settings → real GroupSettingsPage at /groups/:id/settings,
-    // mirroring AppSidebar's MANAGE.system entry.
-    labelKey: "common:nav.system",
-    to: (g) => (g?.id ? `/groups/${encodeURIComponent(g.id)}/settings` : null),
-    icon: Settings,
-  },
-  {
-    labelKey: "common:nav.trash",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/trash` : null),
-    icon: Trash2,
-  },
-  {
-    labelKey: "common:nav.profile",
-    to: (g) => withGroupQuery("/profile", g?.slug),
-    icon: User,
-  },
-  {
-    labelKey: "common:nav.preferences",
-    to: (g) => withGroupQuery("/settings", g?.slug),
-    icon: SlidersHorizontal,
-  },
-]
-
-// Translation keys above are full namespace-qualified paths (e.g.
-// "common:nav.reports") so we can pass them straight to t() as a
-// variable and avoid template-literal extraction noise from
-// i18next-cli (see the matching note in AppSidebar.tsx).
+import { useNavLabels, useNavSectionLabel } from "@/lib/nav-labels"
+import type { NavSectionId, ResolvedDestination } from "@/features/navigation/destinations"
+import { useNavDestinations } from "@/features/navigation/hooks"
+import { namesPage, pageMatchScore } from "@/features/navigation/match"
 
 // The server search runs from this many characters on, a moment after the
 // typing stops.
@@ -182,14 +64,18 @@ const OTHER_LIMIT = 3
 const RECENT_LIMIT = 5
 
 // Search results and recent entries carry values with this prefix. The
-// server has already matched them, so the palette keeps them as they are;
-// cmdk's own fuzzy match only narrows the navigation entries. Results score
-// as high as an exact navigation match and come first in the list, so they
-// stay above the navigation entries.
+// server has already matched them, so the palette keeps them as they are.
 const RESULT_PREFIX = "result:"
+// Pages carry this prefix before their visible label, which cmdk's fuzzy
+// match narrows.
+const PAGE_PREFIX = "page:"
 
+// cmdk sorts the rows by this score and the groups by their best row.
 function paletteFilter(value: string, search: string, keywords?: string[]): number {
   if (value.startsWith(RESULT_PREFIX)) return 1
+  if (value.startsWith(PAGE_PREFIX)) {
+    return pageMatchScore(value.slice(PAGE_PREFIX.length), search, keywords)
+  }
   return defaultFilter(value, search, keywords)
 }
 
@@ -201,23 +87,34 @@ const RESOURCE_ICON: Record<RecentEntry["type"], LucideIcon> = {
   file: FileText,
 }
 
-interface PaletteRowProps {
-  entry: PaletteEntry
-  target: string | null
-  onSelect: (path: string | null) => void
+interface PageRowProps {
+  destination: ResolvedDestination
+  label: string
+  onSelect: (path: string) => void
 }
 
-// PaletteRow is broken out so `useNavLabel` (a hook) can be called once
-// per entry without violating the rules-of-hooks ordering (mapping inside
-// the parent component would call the hook in a loop, which is fine in
-// React 19 but read-only-disallowed by the rule).
-function PaletteRow({ entry, target, onSelect }: PaletteRowProps) {
-  const label = useNavLabel(entry.labelKey)
-  const Icon = entry.icon
+function PageSection({ section }: { section: NavSectionId }) {
+  const label = useNavSectionLabel(section)
+  return <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{label}</span>
+}
+
+// A page, set apart from the records: it sits in the Pages group and names
+// the sidebar section it belongs to, where a record names its kind.
+function PageRow({ destination, label, onSelect }: PageRowProps) {
+  const Icon = destination.icon
+  const { placement } = destination
   return (
-    <CommandItem value={label} disabled={!target} onSelect={() => onSelect(target)}>
-      <Icon className="size-4" />
-      <span>{label}</span>
+    <CommandItem
+      value={`${PAGE_PREFIX}${label}`}
+      onSelect={() => onSelect(destination.href)}
+      data-testid={`palette-page-${destination.id}`}
+      data-nav-id={destination.id}
+    >
+      <Icon className="size-4" aria-hidden="true" />
+      <span className="truncate">{label}</span>
+      {placement !== "footer" && placement !== "palette" ? (
+        <PageSection section={placement} />
+      ) : null}
     </CommandItem>
   )
 }
@@ -334,16 +231,41 @@ export function CommandPalette({
   )
 }
 
+// cmdk 1.1 selects the first row when the query changes, but it can leave
+// the list scrolled to the row selected before, which a page row outlives
+// ("lent", then an empty query). Brings the selected row back into view,
+// with the heading of the group it opens, as cmdk does on arrow keys.
+function useRevealSelection(list: RefObject<HTMLDivElement | null>, query: string) {
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const row = list.current?.querySelector<HTMLElement>('[cmdk-item][aria-selected="true"]')
+      if (!row) return
+      if (row.parentElement?.firstElementChild === row) {
+        row
+          .closest("[cmdk-group]")
+          ?.querySelector("[cmdk-group-heading]")
+          ?.scrollIntoView({ block: "nearest" })
+      }
+      row.scrollIntoView({ block: "nearest" })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [list, query])
+}
+
 function PaletteBody({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const guard = useGuardedAction()
   const { currentGroup } = useCurrentGroup()
+  const { destinations } = useNavDestinations()
+  const labels = useNavLabels()
   const groupSlug = currentGroup?.slug ?? null
   const userId = useOptionalAuth()?.user?.id
   const recentKey = userId && groupSlug ? recentScope(userId, groupSlug) : null
   const [query, setQuery] = useState("")
   const trimmedQuery = query.trim()
+  const listRef = useRef<HTMLDivElement>(null)
+  useRevealSelection(listRef, trimmedQuery)
   const debouncedQuery = useDebouncedValue(trimmedQuery, SEARCH_DEBOUNCE_MS)
   const searching = groupSlug !== null && trimmedQuery.length >= MIN_SEARCH_CHARS
   // Results are shown for the query as typed only; while the debounce
@@ -423,6 +345,27 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   const showResults = searching && !pending && groupSlug !== null
 
+  // The pages the sidebar links to, under the same rules, plus Search
+  // (#3294). When the query names one ("lent", "In service"), the pages come
+  // first and Enter opens the best of them; otherwise they follow the
+  // records. cmdk orders the rows inside a group by score, but not the
+  // groups, so the group moves here.
+  const pagesFirst =
+    trimmedQuery !== "" &&
+    destinations.some((d) => namesPage(labels[d.labelKey] ?? "", trimmedQuery))
+  const pages = (
+    <CommandGroup heading={t("common:shell.commandGroupPages")} data-testid="palette-group-pages">
+      {destinations.map((destination) => (
+        <PageRow
+          key={destination.id}
+          destination={destination}
+          label={labels[destination.labelKey] ?? destination.labelKey}
+          onSelect={go}
+        />
+      ))}
+    </CommandGroup>
+  )
+
   return (
     <>
       <CommandInput
@@ -441,7 +384,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           {status.text}
         </p>
       ) : null}
-      <CommandList>
+      <CommandList ref={listRef}>
+        {pagesFirst ? pages : null}
         {trimmedQuery && groupSlug ? (
           <>
             <CommandGroup heading={t("common:shell.commandGroupSearch")}>
@@ -647,19 +591,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             <CommandSeparator />
           </>
         ) : null}
-
-        <CommandGroup heading={t("common:shell.commandGroupNavigation")}>
-          {NAVIGATION.filter(
-            (entry) => !entry.section || !isSectionHidden(currentGroup, entry.section)
-          ).map((entry) => (
-            <PaletteRow
-              key={entry.labelKey}
-              entry={entry}
-              target={entry.to(currentGroup)}
-              onSelect={go}
-            />
-          ))}
-        </CommandGroup>
+        {pagesFirst ? null : pages}
       </CommandList>
     </>
   )

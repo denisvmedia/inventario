@@ -5,7 +5,10 @@ description: Manage your Inventario profile, preferences, password, two-factor a
 
 Everything about your account, your preferences, and keeping it secure lives in
 one place. In the sidebar, under **Personal**, you'll find **Profile** (your
-identity and groups at a glance) and **Preferences** (the settings hub). This
+identity and groups at a glance) and **Preferences** (the settings hub). Both
+are also in the user menu at the bottom of the sidebar. **Preferences** are
+your own and apply in every group; **Group settings**, in the **Group**
+section, belong to the group you are in and are shared by its members. This
 guide walks through the parts of **Preferences** that are about *you* rather than
 your inventory: your profile details, how the app looks and speaks to you,
 account security, sign-in methods, and where to get help.

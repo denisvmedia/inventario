@@ -1481,6 +1481,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Navigation & App shell
 
+#### 2026-12-17 — Sidebar sections for records, follow-up work and setup
+
+- **Issue/PR**: #3301
+- **Mock**: [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) has three open sections: **Inventory** (Dashboard, Locations, All Items, Warranties), **Manage** (Tags, Files, Members, Backup, Settings) and **Personal** (Profile, Preferences). The user menu offers Profile and Preferences. The list scrolls without a hint.
+- **Reality**: `frontend/src/features/navigation/destinations.ts` defines the rows and sections for the sidebar and the command palette. **Inventory** holds All Items, Locations, Files and Reports & Analytics. **Follow-up** holds Inbox, Upcoming, Warranties, Maintenance, Lent out and In service, with the saved views below them. **Catalog** (Tags, Sellers, Item types, Custom fields) and **Group** (Members, Backup, Group settings, Trash) fold behind their labels with the [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) Collapsible pattern. They start closed, keep the member's choice in local storage, open for a page that belongs to them and stay open in the icon rail. **Personal** keeps Profile and Preferences, and the user menu offers both as in the mock. The group's settings link reads **Group settings** in place of **Settings**. The scrolling part fades the edge where rows are hidden. A small **More** button on the lower edge scrolls it, except in the rail. The current row is scrolled into view, clear of the fade, until the member scrolls the list. Help and the user menu stay in the fixed footer.
+- **Why**: At 1366 × 840 the previous order put Files and the follow-up pages below catalog and group administration, often under the fold, and gave no sign that the list scrolled. Two rows named Settings and Preferences did not say which was the group's and which the member's.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock when `inventario-design` draws the follow-up pages, catalog setup and group administration in its sidebar.
+
+#### 2026-12-17 — Command palette pages follow the sidebar
+
+- **Issue/PR**: #3294
+- **Mock**: [CommandPalette](../../design-mocks/src/components/CommandPalette.tsx) lists a fixed **Navigate** group with a description per row, above the recent records, whatever the query.
+- **Reality**: `frontend/src/components/CommandPalette.tsx` builds its **Pages** group from the same destinations and rules as the sidebar (group, hidden sections, no group), plus Search, so neither list can offer a page the other lacks. Saved views are item lists and stay out of it. Each row other than Search and Help names the sidebar section it belongs to in place of a description. With nothing typed, the pages follow the recent records. When the query names a page by the start of its label or of a word in it, ignoring case and accents, the **Pages** group moves above the search handoff and the records, and Enter opens the best match. Otherwise the pages, loose matches included, follow the records.
+- **Why**: The palette listed a hand-written subset that had drifted from the sidebar and left out Inbox, Upcoming, Maintenance, Lent out, In service and Reports. With a page typed by name, the search handoff came first and Enter searched records instead of opening the page.
+- **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
+- **Reversion plan**: Follow the mock if `inventario-design` changes its palette's navigation group.
+
 #### 2026-12-17 — Location context and work waiting for review
 
 - **Issue/PR**: #3254, #3277, #3278, #3248

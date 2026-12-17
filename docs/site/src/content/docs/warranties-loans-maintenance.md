@@ -3,7 +3,7 @@ title: Warranties, loans & maintenance
 description: Track warranty expiry, lend items out, schedule recurring maintenance, and set your own reminders on items — with email reminders before each date arrives.
 ---
 
-Beyond *what* you own and *where* it lives, Inventario helps you stay on top of the things that have a clock attached: warranties that lapse, items you've lent to someone, recurring care like filter or oil changes, and any other date you want to remember about an item. Each of these has its own page in the sidebar so you can see everything at a glance, and Inventario can email you reminders before a date sneaks up on you.
+Beyond *what* you own and *where* it lives, Inventario helps you stay on top of the things that have a clock attached: warranties that lapse, items you've lent to someone, recurring care like filter or oil changes, and any other date you want to remember about an item. Each of these has its own page in the **Follow-up** section of the sidebar so you can see everything at a glance, and Inventario can email you reminders before a date sneaks up on you.
 
 ![The Warranties overview page, with summary cards counting items by warranty status and tabs for Expiring, Active, Expired and No Warranty](../../assets/screenshots/warranties.png)
 
