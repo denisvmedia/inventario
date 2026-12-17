@@ -284,9 +284,15 @@ gen_secret() {
 # Returns 0 only if the password has an upper, a lower, and a digit (the
 # backend's ValidatePassword policy). Used in an `if` so `set -e` is exempt.
 password_meets_policy() {
-  case "$1" in *[A-Z]*) ;; *) return 1 ;; esac
-  case "$1" in *[a-z]*) ;; *) return 1 ;; esac
-  case "$1" in *[0-9]*) ;; *) return 1 ;; esac
+  # bcrypt hashes at most 72 bytes; LC_ALL=C makes ${#} count bytes.
+  local bytes
+  bytes="$(LC_ALL=C; printf '%s' "${#1}")"
+  [ "$bytes" -le 72 ] || return 1
+  # Character classes follow the locale, so in a UTF-8 locale a Czech or
+  # Russian letter counts as the server counts it.
+  case "$1" in *[[:upper:]]*) ;; *) return 1 ;; esac
+  case "$1" in *[[:lower:]]*) ;; *) return 1 ;; esac
+  case "$1" in *[[:digit:]]*) ;; *) return 1 ;; esac
   return 0
 }
 
@@ -859,13 +865,13 @@ main() {
       ADMIN_PASSWORD="$(gen_password)"
       ADMIN_PASSWORD_GENERATED=1
     elif [ "${#ADMIN_PASSWORD}" -lt 8 ] || ! password_meets_policy "$ADMIN_PASSWORD"; then
-      die "--admin-password must be >= 8 chars with an upper-case letter, a lower-case letter, and a digit."
+      die "--admin-password must be >= 8 chars and at most 72 bytes, with an upper-case letter, a lower-case letter, and a digit."
     fi
     if [ -z "$BACKOFFICE_PASSWORD" ]; then
       BACKOFFICE_PASSWORD="$(gen_password)"
       BACKOFFICE_PASSWORD_GENERATED=1
     elif [ "${#BACKOFFICE_PASSWORD}" -lt 8 ] || ! password_meets_policy "$BACKOFFICE_PASSWORD"; then
-      die "--backoffice-password must be >= 8 chars with an upper-case letter, a lower-case letter, and a digit."
+      die "--backoffice-password must be >= 8 chars and at most 72 bytes, with an upper-case letter, a lower-case letter, and a digit."
     fi
   fi
 

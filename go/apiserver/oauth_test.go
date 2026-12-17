@@ -657,6 +657,43 @@ func TestOAuthCallback_NoMatch_ProvisionsNewUser(t *testing.T) {
 	c.Assert(f.auditLogger.actions(), qt.Contains, "oauth_register")
 }
 
+// A provider's display name is whatever its user typed there. A name the
+// account could not keep as it is (a control character, more than 100
+// characters, nothing but control characters) is made to fit, so the sign-up
+// goes through instead of failing on the name.
+func TestOAuthCallback_NoMatch_ProvisionsUserWithAFittingName(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		displayName string
+		want        string
+	}{
+		{name: "a NUL", displayName: "New\x00User", want: "New User"},
+		{name: "line breaks and a tab", displayName: " New\r\n\tUser\n", want: "New User"},
+		{name: "over 100 characters", displayName: strings.Repeat("ž", 101), want: strings.Repeat("ž", 100)},
+		{name: "only control characters", displayName: "\x00\x01", want: "fitting-name"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			profile := oauthsvc.Profile{
+				ProviderUserID: "google-sub-fitting-name",
+				Email:          "fitting-name@example.com",
+				EmailVerified:  true,
+				DisplayName:    tc.displayName,
+			}
+			f := newOAuthFixture(t, oauthFixtureOpts{stubProfile: &profile, registrationMode: models.RegistrationModeOpen})
+
+			state := f.signState(models.OAuthProviderGoogle, "")
+			rec := f.callCallback(models.OAuthProviderGoogle, state, "code-fitting-name", state)
+
+			c.Assert(rec.Code, qt.Equals, http.StatusFound)
+			c.Assert(rec.Header().Get("Location"), qt.Equals, "/")
+			created, err := f.userRegistry.GetByEmail(context.Background(), oauthTestTenantID, "fitting-name@example.com")
+			c.Assert(err, qt.IsNil)
+			c.Assert(created.Name, qt.Equals, tc.want)
+		})
+	}
+}
+
 // =============================================================================
 // Registration mode on OAuth sign-up
 // =============================================================================

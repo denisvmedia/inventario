@@ -160,7 +160,7 @@ func (api *PasswordResetAPI) handleForgotPassword(w http.ResponseWriter, r *http
 // @Produce json
 // @Param data body ResetPasswordRequest true "Reset token and new password"
 // @Success 200 {object} map[string]string "OK"
-// @Failure 400 {string} string "Bad Request - missing, invalid, or expired token"
+// @Failure 400 {string} string "Bad Request - missing, invalid, or expired token, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit"
 // @Failure 500 {string} string "Internal Server Error"
 // @Router /reset-password [post]
 func (api *PasswordResetAPI) handleResetPassword(w http.ResponseWriter, r *http.Request) {

@@ -20,8 +20,15 @@ To see the tour again, open the user menu (click your name at the bottom of the 
 ## Create your account
 
 On the sign-in page, choose **Create one**. Enter your name, email and a
-password, accept the terms and click **Create account**. The next screen
-says what your account is waiting for, in the language you signed up in:
+password, accept the terms and click **Create account**.
+
+The password needs at least 8 characters, with an upper-case letter, a
+lower-case letter and a digit, and can be at most 72 bytes long. A letter
+outside plain ASCII, such as `č` or `ж`, takes two bytes, so a password in
+Czech or Russian reaches the limit in fewer than 72 characters.
+
+The next screen says what your account is waiting for, in the language you
+signed up in:
 
 - **Check your email**: open the link in the verification email. The
   page confirms your address, and **Sign in** opens the sign-in form.

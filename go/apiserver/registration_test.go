@@ -356,16 +356,11 @@ func accountSnapshot(c *qt.C, userReg registry.UserRegistry, email string) *mode
 	return new(*user)
 }
 
-// bcrypt refuses a password over 72 bytes, which ValidatePassword lets
-// through. The refusal must reach a known email the same way it reaches a
-// new one: a duplicate that skipped the hash would answer 200 where a new
-// email gets 500, and the status alone would reveal the account.
-func TestHandleRegister_OverlongPasswordDoesNotRevealExistingAccount(t *testing.T) {
-	c := qt.New(t)
-	const email = "someone@example.com"
-	password := "Password1" + strings.Repeat("x", 72)
-	c.Assert(models.ValidatePassword(password), qt.IsNil)
-
+// refusedRegistrationAnswers posts payload for email once per registration
+// variant and returns each answer as "status body". A refused registration
+// must not hash the password or change any account, whatever the variant.
+func refusedRegistrationAnswers(c *qt.C, email string, payload map[string]string) map[string]string {
+	c.Helper()
 	variants := registrationVariants(email)
 	answers := make(map[string]string, len(variants))
 	for _, v := range variants {
@@ -378,19 +373,69 @@ func TestHandleRegister_OverlongPasswordDoesNotRevealExistingAccount(t *testing.
 			RateLimiter:          services.NewInMemoryAuthRateLimiter(),
 		}, models.RegistrationModeOpen)
 
-		w := postRegister(c, r, map[string]string{
-			"email":    email,
-			"name":     "Someone",
-			"password": password,
-		})
+		runs := models.BcryptRunsForTesting()
+		w := postRegister(c, r, payload)
 
 		answers[v.name] = fmt.Sprintf("%d %s", w.Code, w.Body.String())
+		c.Assert(models.BcryptRunsForTesting()-runs, qt.Equals, int64(0),
+			qt.Commentf("%s: the refused registration hashed the password", v.name))
 		c.Assert(accountSnapshot(c, userReg, email), qt.DeepEquals, before,
 			qt.Commentf("%s: the refused registration changed the accounts", v.name))
 	}
-	for _, v := range variants[1:] {
-		c.Assert(answers[v.name], qt.Equals, answers[variants[0].name],
-			qt.Commentf("the %s answer differs from the %s answer", v.name, variants[0].name))
+	return answers
+}
+
+// assertSameRefusal checks that every variant got the 400 the fresh email
+// got, so the answer does not tell whether the email has an account.
+func assertSameRefusal(c *qt.C, answers map[string]string, message string) {
+	c.Helper()
+	want := fmt.Sprintf("%d %s\n", http.StatusBadRequest, message)
+	for name, answer := range answers {
+		c.Assert(answer, qt.Equals, want, qt.Commentf("the %s answer", name))
+	}
+}
+
+// bcrypt cannot hash a password over 72 bytes, so ValidatePassword refuses
+// one, before the hash and before the duplicate check: a new email and a
+// known one get the same 400.
+func TestHandleRegister_OverlongPasswordDoesNotRevealExistingAccount(t *testing.T) {
+	c := qt.New(t)
+	const email = "someone@example.com"
+	password := "Password1" + strings.Repeat("x", 64)
+	c.Assert(models.ValidatePassword(password), qt.IsNotNil)
+
+	answers := refusedRegistrationAnswers(c, email, map[string]string{
+		"email":    email,
+		"name":     "Someone",
+		"password": password,
+	})
+	assertSameRefusal(c, answers, "password must be at most 72 bytes long")
+}
+
+// A name the account could not keep is refused with a field error before the
+// duplicate check. A NUL is the case that matters most: PostgreSQL cannot
+// store it, so a new email failed at the insert with 500 while a known one
+// got 200.
+func TestHandleRegister_InvalidNameDoesNotRevealExistingAccount(t *testing.T) {
+	const email = "someone@example.com"
+	for _, tc := range []struct {
+		name     string
+		userName string
+		message  string
+	}{
+		{name: "a NUL", userName: "Some\x00one", message: "name: must not contain control characters."},
+		{name: "a line break", userName: "Some\none", message: "name: must not contain control characters."},
+		{name: "over 100 characters", userName: strings.Repeat("ž", 101), message: "name: the length must be between 1 and 100."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			answers := refusedRegistrationAnswers(c, email, map[string]string{
+				"email":    email,
+				"name":     tc.userName,
+				"password": "Password123",
+			})
+			assertSameRefusal(c, answers, tc.message)
+		})
 	}
 }
 

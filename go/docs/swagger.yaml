@@ -10000,7 +10000,9 @@ paths:
               type: string
             type: object
         "400":
-          description: Bad Request
+          description: Bad Request - a missing field, or a new password that is not
+            8 characters to 72 bytes with an upper-case letter, a lower-case letter
+            and a digit
           schema:
             type: string
         "401":
@@ -10235,7 +10237,8 @@ paths:
       description: |-
         Update the authenticated user's profile. Both fields are optional and
         a field left out keeps its stored value. name, when sent, must not be
-        blank (at most 100 characters).
+        blank, at most 100 characters, without control characters such as a
+        tab or a line break.
         default_group_id (#1263, #1592): send a group UUID the
         user is a member of to set, or null to clear (only allowed when the
         user has zero memberships; otherwise rejected with 400). Email, role,
@@ -18256,9 +18259,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: 'Create a user. Valid invite_token: account active, no email verification
-        (caller still POSTs /invites/{token}/accept after login). Without an invite:
-        mode decides (open, approval, or 403 closed).'
+      description: |-
+        Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).
+        The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 characters to 72 bytes,
+        with an upper-case letter, a lower-case letter and a digit.
       parameters:
       - description: Registration data (optionally including invite_token)
         in: body
@@ -18281,9 +18285,9 @@ paths:
           schema:
             $ref: '#/definitions/apiserver.RegisterResponse'
         "400":
-          description: Bad Request - invalid body, expired/used invite, invalid password,
-            or registration email (trim + case-insensitive) does not match invitee
-            email
+          description: Bad Request - invalid body, expired/used invite, a name or
+            password that breaks the rules in the description, or registration email
+            (trim + case-insensitive) does not match invitee email
           schema:
             type: string
         "403":
@@ -18356,7 +18360,9 @@ paths:
               type: string
             type: object
         "400":
-          description: Bad Request - missing, invalid, or expired token
+          description: Bad Request - missing, invalid, or expired token, or a new
+            password that is not 8 characters to 72 bytes with an upper-case letter,
+            a lower-case letter and a digit
           schema:
             type: string
         "500":

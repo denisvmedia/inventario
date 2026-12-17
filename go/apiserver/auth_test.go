@@ -1959,6 +1959,27 @@ func TestAuthAPI_UpdateCurrentUser(t *testing.T) {
 		c.Assert(stored.Name, qt.Equals, "Original Name")
 	})
 
+	t.Run("a name with a control character is rejected", func(t *testing.T) {
+		for _, name := range []string{"New\x00Name", "New\nName"} {
+			c := qt.New(t)
+			testUser := setupUser(t)
+			userRegistry := &mockUserRegistryForAuth{users: map[string]*models.User{"user-123": testUser}}
+			authHandler := apiserver.Auth(apiserver.AuthParams{UserRegistry: userRegistry, JWTSecret: jwtSecret})
+
+			req, resp := makeRequest(t, makeToken(t), map[string]any{"name": name})
+
+			router := chi.NewRouter()
+			authHandler(router)
+			router.ServeHTTP(resp, req)
+
+			c.Assert(resp.Code, qt.Equals, http.StatusBadRequest, qt.Commentf("%q", name))
+			c.Assert(resp.Body.String(), qt.Equals, "name: must not contain control characters.\n")
+			stored, storedErr := userRegistry.Get(context.Background(), "user-123")
+			c.Assert(storedErr, qt.IsNil)
+			c.Assert(stored.Name, qt.Equals, "Original Name")
+		}
+	})
+
 	t.Run("default_group_id for a group the user does not belong to is rejected", func(t *testing.T) {
 		c := qt.New(t)
 		testUser := setupUser(t)
@@ -2173,6 +2194,29 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		router.ServeHTTP(resp, req)
 
 		c.Assert(resp.Code, qt.Equals, http.StatusBadRequest)
+	})
+
+	t.Run("new password over 72 bytes is rejected", func(t *testing.T) {
+		c := qt.New(t)
+		testUser := setupUser(t)
+		userRegistry := &mockUserRegistryForAuth{users: map[string]*models.User{"user-123": testUser}}
+		authHandler := apiserver.Auth(apiserver.AuthParams{UserRegistry: userRegistry, JWTSecret: jwtSecret})
+
+		// 41 characters, 74 bytes: each Cyrillic letter takes two.
+		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
+			CurrentPassword: "OldPassword123",
+			NewPassword:     "NewPass1" + strings.Repeat("ж", 33),
+		})
+
+		router := chi.NewRouter()
+		authHandler(router)
+		router.ServeHTTP(resp, req)
+
+		c.Assert(resp.Code, qt.Equals, http.StatusBadRequest)
+		c.Assert(resp.Body.String(), qt.Equals, "password must be at most 72 bytes long\n")
+		stored, err := userRegistry.Get(context.Background(), "user-123")
+		c.Assert(err, qt.IsNil)
+		c.Assert(stored.CheckPassword("OldPassword123"), qt.IsTrue)
 	})
 
 	t.Run("missing current password", func(t *testing.T) {

@@ -31,16 +31,28 @@ func TestBcryptRunsForTesting(t *testing.T) {
 	c.Assert(models.BcryptRunsForTesting()-before, qt.Equals, int64(1), qt.Commentf("EqualizePasswordTiming"))
 }
 
-// A password bcrypt refuses is never hashed, so it must not count as work.
+// A password SetPassword refuses is never hashed, so it must not count as
+// work. That includes one over the 72 bytes bcrypt can hash: validation
+// refuses it before bcrypt sees it.
 func TestBcryptRunsForTesting_RefusedPasswordCountsNothing(t *testing.T) {
-	c := qt.New(t)
-	models.SetBcryptCostForTesting(t, bcrypt.MinCost)
-	var user models.User
+	for _, tc := range []struct {
+		name     string
+		password string
+	}{
+		{name: "too weak", password: "password"},
+		{name: "over 72 bytes", password: "Password1" + strings.Repeat("x", 64)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			models.SetBcryptCostForTesting(t, bcrypt.MinCost)
+			var user models.User
 
-	before := models.BcryptRunsForTesting()
-	err := user.SetPassword("Password1" + strings.Repeat("x", 72))
-	c.Assert(err, qt.ErrorIs, bcrypt.ErrPasswordTooLong)
-	c.Assert(models.BcryptRunsForTesting(), qt.Equals, before)
+			before := models.BcryptRunsForTesting()
+			c.Assert(user.SetPassword(tc.password), qt.IsNotNil)
+			c.Assert(models.BcryptRunsForTesting(), qt.Equals, before)
+			c.Assert(user.PasswordHash, qt.Equals, "")
+		})
+	}
 }
 
 // An OAuth-only account (#1394) has no password hash, and bcrypt rejects an

@@ -146,7 +146,7 @@ Passwords are **required and confirmed by default**.
 - `Required()` / `Optional()` — set field requirement
 - `WithConfirmation()` / `NoConfirmation()` — enable/disable the confirmation prompt
 - `MinLength(n)` — minimum length
-- `ValidateStrength()` — require 8+ chars with upper, lower, and a digit
+- `ValidateStrength()` — require 8 characters to 72 bytes with upper, lower, and a digit
 - `ValidateCustom(func(string) error)` — custom validation
 - `SetReader(*Reader)` — swap the reader (used in tests)
 
@@ -173,7 +173,7 @@ Validation is attached per field via the `Validate*` methods listed above. Under
 
 - `IsValidEmail(string) bool`
 - `IsValidSlug(string) bool`
-- `IsValidPassword(string) bool` (8+ chars with upper, lower, and a digit)
+- `IsValidPassword(string) bool` (8 characters to 72 bytes with upper, lower, and a digit)
 
 A failed validation surfaces as an `AnswerError` (see `errors.go`), which the field's `Prompt` loop catches and re-prompts on. A missing required field surfaces as a `RequiredFieldError`.
 

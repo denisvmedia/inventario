@@ -274,3 +274,39 @@ describe("<RegisterPage /> success copy", () => {
     )
   })
 })
+
+// #3333: the server refuses a password over 72 bytes, which a Russian or Czech
+// password reaches in fewer characters. The form says so in the user's
+// language before anything is sent.
+describe("<RegisterPage /> password byte limit", () => {
+  const catalogs = { en: enAuth, cs: csAuth, ru: ruAuth }
+
+  it.each(Object.keys(catalogs) as (keyof typeof catalogs)[])(
+    "in %s, refuses a password of 37 characters that takes 73 bytes",
+    async (lng) => {
+      await i18next.changeLanguage(lng)
+      onTestFinished(async () => {
+        await i18next.changeLanguage("en")
+      })
+      let posted = false
+      server.use(
+        msw.post(api("/register"), () => {
+          posted = true
+          return HttpResponse.json({ message: "", status: "verification_required" })
+        })
+      )
+      const user = userEvent.setup()
+      renderRegister()
+      await user.type(screen.getByTestId("name"), "Alex")
+      await user.type(screen.getByTestId("email"), "alex@example.com")
+      await user.type(screen.getByTestId("password"), "Пароль1" + "ж".repeat(30))
+      await user.click(screen.getByTestId("terms"))
+      await user.click(screen.getByTestId("register-button"))
+
+      expect(await screen.findByTestId("password-error")).toHaveTextContent(
+        catalogs[lng].validation.passwordTooLong
+      )
+      expect(posted).toBe(false)
+    }
+  )
+})

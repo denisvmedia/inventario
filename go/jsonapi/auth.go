@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jellydator/validation"
 
-	"go.5x5.cz/inventario/models/rules"
+	"go.5x5.cz/inventario/models"
 )
 
 var _ render.Binder = (*UpdateProfileRequest)(nil)
@@ -99,15 +99,15 @@ func (req *UpdateProfileRequest) Bind(r *http.Request) error {
 }
 
 // ValidateWithContext validates the UpdateProfileRequest using the established
-// validation pattern. A name that is present must not be blank and must not
-// exceed 100 characters.
+// validation pattern. A name that is present follows models.UserNameRules: not
+// blank, at most 100 characters, no control characters.
 // When DefaultGroupID is provided (non-nil), it must look like a UUID so we fail
 // fast before hitting the DB; membership checks happen in the handler because
 // they need registry access.
 func (req *UpdateProfileRequest) ValidateWithContext(ctx context.Context) error {
 	var fields []*validation.FieldRules
 	if req.NameSet {
-		fields = append(fields, validation.Field(&req.Name, rules.NotEmpty, validation.RuneLength(1, 100)))
+		fields = append(fields, validation.Field(&req.Name, models.UserNameRules()...))
 	}
 	if req.DefaultGroupIDSet && req.DefaultGroupID != nil {
 		fields = append(fields, validation.Field(&req.DefaultGroupID, validation.By(validateUUIDPointer)))

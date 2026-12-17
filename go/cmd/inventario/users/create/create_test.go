@@ -2,6 +2,8 @@ package create_test
 
 import (
 	"context"
+	"io"
+	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -423,6 +425,29 @@ func TestCommand_PasswordValidation_ErrorPath(t *testing.T) {
 			c.Assert(err.Error(), qt.Contains, tt.errorMsg)
 		})
 	}
+}
+
+// A password bcrypt cannot hash is refused with the rule it breaks, and no
+// user is created. Two bytes per Cyrillic letter put 41 characters over the
+// 72-byte limit.
+func TestCommand_CreateRefusesPasswordOver72Bytes(t *testing.T) {
+	c := qt.New(t)
+	setupMemoryAsPostgresWithTenant(c)
+	cmd := create.New(&shared.DatabaseConfig{DBDSN: "postgres://test:test@localhost/test"})
+	cobraCmd := cmd.Cmd()
+	cobraCmd.SetOut(io.Discard)
+	cobraCmd.SetErr(io.Discard)
+	cobraCmd.SetArgs([]string{
+		"--email=long-password@example.com",
+		"--name=Test User",
+		"--tenant=test-tenant",
+		"--no-interactive",
+		"--password=Test1234" + strings.Repeat("ж", 33),
+	})
+
+	err := cobraCmd.Execute()
+
+	c.Assert(err, qt.ErrorMatches, `failed to create user: failed to set password: password must be at most 72 bytes long`)
 }
 
 func TestPasswordValidation_Function_HappyPath(t *testing.T) {

@@ -1156,7 +1156,8 @@ func Auth(params AuthParams) func(r chi.Router) {
 // @Summary Update current user profile
 // @Description Update the authenticated user's profile. Both fields are optional and
 // @Description a field left out keeps its stored value. name, when sent, must not be
-// @Description blank (at most 100 characters).
+// @Description blank, at most 100 characters, without control characters such as a
+// @Description tab or a line break.
 // @Description default_group_id (#1263, #1592): send a group UUID the
 // @Description user is a member of to set, or null to clear (only allowed when the
 // @Description user has zero memberships; otherwise rejected with 400). Email, role,
@@ -1306,7 +1307,7 @@ func (api *AuthAPI) applyDefaultGroupUpdate(w http.ResponseWriter, r *http.Reque
 // @Produce json
 // @Param data body ChangePasswordRequest true "Change password request"
 // @Success 200 {object} map[string]string "OK"
-// @Failure 400 {string} string "Bad Request"
+// @Failure 400 {string} string "Bad Request - a missing field, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit"
 // @Failure 401 {string} string "Unauthorized"
 // @Router /auth/change-password [post]
 func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request) {

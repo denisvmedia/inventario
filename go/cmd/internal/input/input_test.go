@@ -446,6 +446,42 @@ func TestPatterns(t *testing.T) {
 			function: input.IsValidPassword,
 			expected: false,
 		},
+		{
+			name:     "password of 72 bytes",
+			inputStr: "TestPassword123" + strings.Repeat("x", 57),
+			function: input.IsValidPassword,
+			expected: true,
+		},
+		{
+			name:     "Czech password",
+			inputStr: "Žluťoučký7",
+			function: input.IsValidPassword,
+			expected: true,
+		},
+		{
+			name:     "Russian password",
+			inputStr: "Пароль2024",
+			function: input.IsValidPassword,
+			expected: true,
+		},
+		{
+			name:     "Russian password without an upper-case letter",
+			inputStr: "пароль2024",
+			function: input.IsValidPassword,
+			expected: false,
+		},
+		{
+			name:     "password of fewer than 8 characters in more than 8 bytes",
+			inputStr: "Aa1жжж",
+			function: input.IsValidPassword,
+			expected: false,
+		},
+		{
+			name:     "password over 72 bytes",
+			inputStr: "TestPassword123" + strings.Repeat("ж", 29),
+			function: input.IsValidPassword,
+			expected: false,
+		},
 	}
 
 	for _, tt := range tests {

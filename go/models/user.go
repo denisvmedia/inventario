@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"regexp"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jellydator/validation"
 	"golang.org/x/crypto/bcrypt"
@@ -209,11 +210,24 @@ func (u *User) ValidateWithContext(ctx context.Context) error {
 
 	fields = append(fields,
 		validation.Field(&u.Email, rules.NotEmpty, validation.RuneLength(1, 255), validation.Match(EmailPattern)),
-		validation.Field(&u.Name, rules.NotEmpty, validation.RuneLength(1, 100)),
+		validation.Field(&u.Name, UserNameRules()...),
 		validation.Field(&u.TenantID, rules.NotEmpty),
 	)
 
 	return validation.ValidateStructWithContext(ctx, u, fields...)
+}
+
+// UserNameMaxLength is the most characters (Unicode code points) a user's
+// name may have.
+const UserNameMaxLength = 100
+
+// UserNameRules are the rules a user's name follows: not blank, at most
+// UserNameMaxLength characters, and one line of text without control
+// characters (a name needs no tab or line break). User.ValidateWithContext
+// applies them to Name; a request that sets a name checks it with them
+// before it touches the database.
+func UserNameRules() []validation.Rule {
+	return []validation.Rule{rules.NotEmpty, validation.RuneLength(1, UserNameMaxLength), rules.NoControlCharacters}
 }
 
 // SetPassword hashes and sets the user's password.
@@ -307,27 +321,39 @@ func EqualizePasswordTiming(password string) {
 	_ = bcrypt.CompareHashAndPassword(hash.([]byte), []byte(password))
 }
 
+// PasswordMaxBytes is the longest password, in bytes of UTF-8, that bcrypt
+// can hash. A letter outside ASCII takes two bytes or more, so a password in
+// Czech or Russian reaches the limit in fewer than 72 characters.
+const PasswordMaxBytes = 72
+
 // ValidatePassword validates a password without setting it
 func ValidatePassword(password string) error {
-	if len(password) < 8 {
+	if utf8.RuneCountInString(password) < 8 {
 		return validation.NewError("validation_password_too_short", "password must be at least 8 characters long")
 	}
 
-	// Check for at least one uppercase letter
-	if matched, _ := regexp.MatchString(`[A-Z]`, password); !matched {
+	// bcrypt refuses to hash more than 72 bytes, so a longer password could
+	// never be stored.
+	if len(password) > PasswordMaxBytes {
+		return validation.NewError("validation_password_too_long", "password must be at most 72 bytes long")
+	}
+
+	// The letters and digits of any script count, so Ж, ž and ٣ qualify as
+	// well as A, z and 3.
+	var hasUpper, hasLower, hasDigit bool
+	for _, r := range password {
+		hasUpper = hasUpper || unicode.IsUpper(r)
+		hasLower = hasLower || unicode.IsLower(r)
+		hasDigit = hasDigit || unicode.IsDigit(r)
+	}
+	switch {
+	case !hasUpper:
 		return validation.NewError("validation_password_no_uppercase", "password must contain at least one uppercase letter")
-	}
-
-	// Check for at least one lowercase letter
-	if matched, _ := regexp.MatchString(`[a-z]`, password); !matched {
+	case !hasLower:
 		return validation.NewError("validation_password_no_lowercase", "password must contain at least one lowercase letter")
-	}
-
-	// Check for at least one digit
-	if matched, _ := regexp.MatchString(`[0-9]`, password); !matched {
+	case !hasDigit:
 		return validation.NewError("validation_password_no_digit", "password must contain at least one digit")
 	}
-
 	return nil
 }
 
