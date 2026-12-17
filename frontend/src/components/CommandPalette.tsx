@@ -96,7 +96,11 @@ interface PageRowProps {
 
 function PageSection({ section }: { section: NavSectionId }) {
   const label = useNavSectionLabel(section)
-  return <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{label}</span>
+  return (
+    <span className="ml-auto truncate pl-2 text-xs text-muted-foreground in-data-[selected=true]:text-current">
+      {label}
+    </span>
+  )
 }
 
 // A page, set apart from the records: it sits in the Pages group and names
@@ -164,7 +168,9 @@ function ResultRow({
       <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2">
         <span className="truncate text-sm font-medium">{title}</span>
         {subtitle ? (
-          <span className="truncate text-xs text-muted-foreground">{subtitle}</span>
+          <span className="truncate text-xs text-muted-foreground in-data-[selected=true]:text-current">
+            {subtitle}
+          </span>
         ) : null}
       </div>
     </CommandItem>

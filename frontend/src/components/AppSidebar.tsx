@@ -620,7 +620,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                       real link; SPA navigation goes through react-router's
                       <Link>. */}
                   <Link to={profile?.href ?? "/profile"} onClick={closeMobileSidebar}>
-                    <User className="size-4 text-muted-foreground" />
+                    <User className="size-4 text-muted-foreground in-data-[highlighted]:text-current" />
                     {t("common:nav.profile")}
                   </Link>
                 </DropdownMenuItem>
@@ -628,7 +628,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                     the list to the Personal section. */}
                 <DropdownMenuItem asChild className="gap-2 dropdown-item--preferences">
                   <Link to={preferences?.href ?? "/settings"} onClick={closeMobileSidebar}>
-                    <SlidersHorizontal className="size-4 text-muted-foreground" />
+                    <SlidersHorizontal className="size-4 text-muted-foreground in-data-[highlighted]:text-current" />
                     {t("common:nav.preferences")}
                   </Link>
                 </DropdownMenuItem>
@@ -641,7 +641,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                     }}
                     data-testid="restart-tour"
                   >
-                    <Sparkles className="size-4 text-muted-foreground" />
+                    <Sparkles className="size-4 text-muted-foreground in-data-[highlighted]:text-current" />
                     {t("common:onboarding.restartMenuItem")}
                   </DropdownMenuItem>
                 ) : null}

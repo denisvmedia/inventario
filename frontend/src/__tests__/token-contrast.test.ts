@@ -83,6 +83,12 @@ const FOCUS_TINTS = readdirSync(UI)
 // A check mark or an icon is a graphic, which needs 3:1.
 const MIN_ICON = 3
 
+// A highlighted menu, select or command item: the accent over the popover.
+const HIGHLIGHT: readonly Layer[] = [
+  ["popover", 1],
+  ["accent", 1],
+]
+
 function expectAll(mode: Mode, cases: Case[], min = MIN) {
   for (const c of cases) {
     expect(measure(mode, c), `${c.text} on ${label(c.on)}`).toBeGreaterThanOrEqual(min)
@@ -152,13 +158,33 @@ describe.each(MODES)("%s mode", (mode) => {
       [
         { text: "primary", on: [["popover", 1]] },
         { text: "muted-foreground", on: [["popover", 1]] },
+        { text: "accent-foreground", on: HIGHLIGHT },
+      ],
+      MIN_ICON
+    )
+  })
+
+  // #3335: the secondary text and icons of a highlighted menu, select or
+  // command item. At rest they are muted on the popover; on the accent they
+  // take the item's accent-foreground, as the label does. The group
+  // switcher's icon is primary on a primary/10 tile, at rest and over the
+  // accent when it follows.
+  it("secondary text reaches 4.5:1 at rest and on a highlighted item", () => {
+    expectAll(mode, [
+      { text: "muted-foreground", on: [["popover", 1]] },
+      { text: "accent-foreground", on: HIGHLIGHT },
+    ])
+    expectAll(
+      mode,
+      [
         {
-          text: "accent-foreground",
+          text: "primary",
           on: [
             ["popover", 1],
-            ["accent", 1],
+            ["primary", 0.1],
           ],
         },
+        { text: "accent-foreground", on: [...HIGHLIGHT, ["primary", 0.1]] },
       ],
       MIN_ICON
     )
@@ -455,46 +481,133 @@ describe("red menu items", () => {
   })
 })
 
-// #3148: a menu, select or command item highlights on the accent. A check
-// mark with a color of its own keeps that color there unless it follows the
-// item's text, and primary on the accent is 1.75:1 in dark mode, muted
-// 1.28:1. Radix marks a highlighted item with data-highlighted, cmdk with
-// data-selected="true". The scan sees a Check or CheckIcon with a text
-// color class; one without a class takes the item's own svg color.
-describe("check marks on a highlighted item", () => {
+// #3148, #3335: a menu, select or command item highlights on the accent and
+// its label takes accent-foreground. Content with a text color of its own
+// keeps that color there unless it follows the item's text: muted is 1.28:1
+// on the accent in dark mode and 3.76:1 in light mode, primary 1.75:1. Radix
+// marks a highlighted item with data-highlighted, cmdk with
+// data-selected="true", and the content follows with
+// `in-data-[highlighted]:text-current` or
+// `in-data-[selected=true]:text-current`. An icon without a text class takes
+// the item's muted svg color, which the primitive lets follow the item in
+// every state that puts it on the accent. Content on an opaque tile of its
+// own keeps its color, but an icon without a text class there is still
+// muted by the primitive, so it takes a class too. The scan reads the string
+// literals in each element's className and follows the components defined
+// in the same file; a class held in a constant or a component imported from
+// another file is not seen.
+describe("content of a highlighted item", () => {
   const HIGHLIGHTED: Record<string, string> = {
     DropdownMenuItem: "data-[highlighted]",
     DropdownMenuCheckboxItem: "data-[highlighted]",
     DropdownMenuRadioItem: "data-[highlighted]",
     DropdownMenuSubTrigger: "data-[highlighted]",
+    "DropdownMenuPrimitive.Item": "data-[highlighted]",
+    "DropdownMenuPrimitive.CheckboxItem": "data-[highlighted]",
+    "DropdownMenuPrimitive.RadioItem": "data-[highlighted]",
+    "DropdownMenuPrimitive.SubTrigger": "data-[highlighted]",
     SelectItem: "data-[highlighted]",
     "SelectPrimitive.Item": "data-[highlighted]",
     CommandItem: "data-[selected=true]",
+    "CommandPrimitive.Item": "data-[selected=true]",
   }
-  const CHECKS = new Set(["Check", "CheckIcon"])
+  const MUTED_ICONS = "[&_svg:not([class*='text-'])]:text-muted-foreground"
+  // The items whose primitive in src/components/ui carries MUTED_ICONS.
+  const MUTES_ICONS = new Set([
+    "DropdownMenuItem",
+    "DropdownMenuSubTrigger",
+    "SelectItem",
+    "CommandItem",
+  ])
 
-  function stuckChecks(file: string, code: string): string[] {
+  // A text-* utility, after its variants and the `!` modifier, that sets a
+  // color other than the item's own: not a size, an alignment or a wrap
+  // mode.
+  const NOT_A_COLOR =
+    /^text-(xs|sm|base|lg|\d?xl|\[\d[^\]]*\]|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|current|inherit|accent-foreground)$/
+  const isTextColor = (c: string) => {
+    const utility = (c.split(":").pop() ?? "").replace(/^!|!$/g, "")
+    return utility.startsWith("text-") && !NOT_A_COLOR.test(utility)
+  }
+  // An opaque background without a variant: a tile the content sits on.
+  const isOpaqueBg = (c: string) => /^bg-(?!transparent$)[a-z][\w-]*$/.test(c)
+
+  function localComponents(source: ts.SourceFile): Map<string, ts.Node> {
+    const found = new Map<string, ts.Node>()
+    const visit = (node: ts.Node) => {
+      if (ts.isFunctionDeclaration(node) && node.name) found.set(node.name.text, node)
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+        found.set(node.name.text, node.initializer)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    return found
+  }
+
+  function lucideIcons(source: ts.SourceFile): Set<string> {
+    const found = new Set<string>()
+    for (const s of source.statements) {
+      if (
+        ts.isImportDeclaration(s) &&
+        ts.isStringLiteral(s.moduleSpecifier) &&
+        s.moduleSpecifier.text === "lucide-react" &&
+        s.importClause?.namedBindings &&
+        ts.isNamedImports(s.importClause.namedBindings)
+      ) {
+        for (const e of s.importClause.namedBindings.elements) found.add(e.name.text)
+      }
+    }
+    return found
+  }
+
+  type Item = { state: string; mutesIcons: boolean }
+
+  function stuckContent(file: string, code: string): string[] {
     const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+    const components = localComponents(source)
+    const icons = lucideIcons(source)
     const found: string[] = []
-    const visit = (node: ts.Node, highlighted: string | undefined) => {
+    const visit = (node: ts.Node, item: Item | undefined, onTile: boolean, seen: Set<string>) => {
       const tag = jsxTag(node)
       const name = tag?.tagName.getText(source)
-      let inside = highlighted
+      let inside = item
+      let tile = onTile
       if (tag && name) {
-        inside = HIGHLIGHTED[name] ?? highlighted
         const className = attribute(tag, source, "className")
-        if (highlighted && CHECKS.has(name) && className) {
-          const classes = classesIn(className)
-          const colored = classes.some((c) => c.startsWith("text-") && c !== "text-current")
-          if (colored && !classes.includes(`in-${highlighted}:text-current`)) {
-            found.push(`${file}:${lineOf(source, tag)}: <${name}>`)
+        const classes = className ? classesIn(className) : []
+        const at = `${file}:${lineOf(source, tag)}: <${name}>`
+        const state = HIGHLIGHTED[name]
+        if (state) {
+          const mutesIcons = MUTES_ICONS.has(name) || classes.includes(MUTED_ICONS)
+          inside = { state, mutesIcons }
+          tile = false
+          // The primitive: every state that puts the item on the accent
+          // lets an icon without a text class follow the item's text.
+          if (classes.includes(MUTED_ICONS)) {
+            for (const c of classes.filter((c) => c.endsWith(":bg-accent"))) {
+              const variant = c.slice(0, -":bg-accent".length)
+              if (!classes.includes(`${variant}:[&_svg:not([class*='text-'])]:text-current`)) {
+                found.push(`${at} ${variant}`)
+              }
+            }
           }
+        } else if (item) {
+          tile = onTile || classes.some(isOpaqueBg)
+          const follows = classes.includes(`in-${item.state}:text-current`)
+          if (!tile && classes.some(isTextColor) && !follows) found.push(at)
+          const isIcon = icons.has(name) || name.endsWith("Icon")
+          if (onTile && item.mutesIcons && isIcon && !classes.some((c) => c.includes("text-"))) {
+            found.push(at)
+          }
+          const local = components.get(name)
+          if (local && !seen.has(name)) visit(local, item, tile, new Set([...seen, name]))
         }
       }
-      ts.forEachChild(node, (child) => visit(child, inside))
+      ts.forEachChild(node, (child) => visit(child, inside, tile, seen))
     }
-    visit(source, undefined)
-    return found
+    visit(source, undefined, false, new Set())
+    return [...new Set(found)]
   }
 
   it.each([
@@ -521,16 +634,102 @@ describe("check marks on a highlighted item", () => {
     ],
     ['<DropdownMenuItem><Check className="size-4" /></DropdownMenuItem>', false],
     ['<p><Check className="size-4 text-primary" /></p>', false],
+    [
+      '<DropdownMenuItem><span className="text-xs text-muted-foreground">Hint</span></DropdownMenuItem>',
+      true,
+    ],
+    [
+      '<DropdownMenuItem><span className="text-xs text-muted-foreground in-data-[highlighted]:text-current">Hint</span></DropdownMenuItem>',
+      false,
+    ],
+    ['<SelectItem><Icon className="size-3.5 text-muted-foreground" /></SelectItem>', true],
+    ['<DropdownMenuItem><Icon className="dark:text-status-expiring" /></DropdownMenuItem>', true],
+    ['<CommandItem><span className="text-muted-foreground/70">EUR</span></CommandItem>', true],
+    [
+      '<DropdownMenuItem><span className="text-[10px] font-medium">Note</span></DropdownMenuItem>',
+      false,
+    ],
+    ['<DropdownMenuItem className="text-muted-foreground"><Plus />New</DropdownMenuItem>', false],
+    // A translucent tile lets the accent through; an opaque one does not.
+    [
+      '<DropdownMenuItem><div className="bg-primary/10"><Building2 className="text-primary" /></div></DropdownMenuItem>',
+      true,
+    ],
+    [
+      '<CommandItem><div className="bg-muted"><Icon className="text-muted-foreground" /></div></CommandItem>',
+      false,
+    ],
+    [
+      '<CommandItem><span className="bg-primary text-primary-foreground">3</span></CommandItem>',
+      false,
+    ],
+    // An icon without a text class on a tile is muted by the primitive.
+    [
+      '<CommandItem><span className="bg-primary"><CheckIcon className="size-3" /></span></CommandItem>',
+      true,
+    ],
+    [
+      '<CommandItem><span className="bg-primary"><CheckIcon className="size-3 text-current" /></span></CommandItem>',
+      false,
+    ],
+    [
+      '<DropdownMenuCheckboxItem><span className="bg-primary"><CheckIcon className="size-3" /></span></DropdownMenuCheckboxItem>',
+      false,
+    ],
+    // The primitives.
+    [
+      "<DropdownMenuPrimitive.Item className=\"focus:bg-accent [&_svg:not([class*='text-'])]:text-muted-foreground\" />",
+      true,
+    ],
+    [
+      "<DropdownMenuPrimitive.Item className=\"focus:bg-accent [&_svg:not([class*='text-'])]:text-muted-foreground focus:[&_svg:not([class*='text-'])]:text-current\" />",
+      false,
+    ],
+    [
+      "<DropdownMenuPrimitive.SubTrigger className=\"focus:bg-accent data-[state=open]:bg-accent [&_svg:not([class*='text-'])]:text-muted-foreground focus:[&_svg:not([class*='text-'])]:text-current\" />",
+      true,
+    ],
+    [
+      "<CommandPrimitive.Item className=\"data-[selected=true]:bg-accent [&_svg:not([class*='text-'])]:text-muted-foreground focus:[&_svg:not([class*='text-'])]:text-current\" />",
+      true,
+    ],
+    ['<DropdownMenuPrimitive.CheckboxItem className="focus:bg-accent" />', false],
   ])("%s is flagged: %s", (jsx, stuck) => {
-    expect(stuckChecks("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(stuck)
+    expect(stuckContent("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(stuck)
   })
 
-  it("a colored check mark follows the item's text when highlighted", () => {
+  it.each([
+    [
+      'function Count() { return <span className="text-muted-foreground">3</span> }\nconst x = <CommandItem><Count /></CommandItem>',
+      true,
+    ],
+    [
+      'const Count = () => <span className="text-muted-foreground in-data-[selected=true]:text-current">3</span>\nconst x = <CommandItem><Count /></CommandItem>',
+      false,
+    ],
+    [
+      'function Count() { return <span className="text-muted-foreground">3</span> }\nconst x = <p><Count /></p>',
+      false,
+    ],
+    [
+      'import { Ban } from "lucide-react"\nfunction Mark() { return <span className="bg-destructive"><Ban className="size-3" /></span> }\nconst x = <CommandItem><Mark /></CommandItem>',
+      true,
+    ],
+  ])("a component of the same file: %s is flagged: %s", (code, stuck) => {
+    expect(stuckContent("fixture.tsx", code).length > 0).toBe(stuck)
+  })
+
+  it("content with a color of its own follows the item's text when highlighted", () => {
+    const ITEM =
+      /\b(DropdownMenu\w*(Item|SubTrigger)|SelectItem|CommandItem|\w+Primitive\.(Item|CheckboxItem|RadioItem|SubTrigger))\b/
     const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
       const code = readFileSync(join(SRC, f), "utf8")
-      return /\bCheck(Icon)?\b/.test(code) ? stuckChecks(f, code) : []
+      return ITEM.test(code) ? stuckContent(f, code) : []
     })
-    expect(offenders).toEqual([])
+    const mutedOnAccent = MODES.map(
+      (mode) => `${mode} ${measure(mode, { text: "muted-foreground", on: HIGHLIGHT }).toFixed(2)}:1`
+    )
+    expect(offenders, `muted-foreground on the accent: ${mutedOnAccent.join(", ")}`).toEqual([])
   })
 })
 

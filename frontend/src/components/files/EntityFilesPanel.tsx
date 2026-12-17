@@ -223,7 +223,7 @@ export function EntityFilesPanel({
                     <Link2 aria-hidden="true" className="mt-0.5" />
                     <span>
                       {existingLabel}
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground in-data-[highlighted]:text-current">
                         {t("files:attachExisting.description")}
                       </span>
                     </span>

@@ -92,7 +92,7 @@ export function GroupSelector() {
                 className="gap-2 p-2"
               >
                 <div className="flex size-6 items-center justify-center rounded-md bg-primary/10 shrink-0">
-                  <Building2 className="size-3.5 text-primary" />
+                  <Building2 className="size-3.5 text-primary in-data-[highlighted]:text-current" />
                 </div>
                 {/* TODO(#1647): description subtitle (mock parity with
                     design-mocks/.../LocationGroupSwitcher.tsx) once BE lands

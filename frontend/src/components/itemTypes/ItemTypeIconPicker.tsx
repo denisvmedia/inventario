@@ -44,7 +44,7 @@ export function ItemTypeIconPicker({
             title={label}
             className={cn(
               "flex h-9 items-center justify-center rounded-md border border-border text-muted-foreground outline-none transition-colors",
-              "hover:bg-accent hover:text-foreground",
+              "hover:bg-accent hover:text-accent-foreground",
               "data-[state=checked]:border-primary data-[state=checked]:bg-primary/10 data-[state=checked]:text-foreground",
               "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
               "disabled:cursor-not-allowed disabled:opacity-50"

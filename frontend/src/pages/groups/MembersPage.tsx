@@ -852,12 +852,12 @@ function InviteDialog({
                     <SelectItem key={r} value={r} data-testid={`invite-role-option-${r}`}>
                       <div className="flex items-center gap-2">
                         <Icon
-                          className="size-3.5 text-muted-foreground shrink-0"
+                          className="size-3.5 shrink-0 text-muted-foreground in-data-[highlighted]:text-current"
                           aria-hidden="true"
                         />
                         <div>
                           <p className="font-medium">{t(`members:roles.${r}`)}</p>
-                          <p className="text-xs text-muted-foreground">
+                          <p className="text-xs text-muted-foreground in-data-[highlighted]:text-current">
                             {t(`members:roleDescriptions.${r}`)}
                           </p>
                         </div>

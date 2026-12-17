@@ -53,18 +53,21 @@ export function GroupRoleCluster() {
           <button
             type="button"
             className={cn(
-              "group-selector__trigger inline-flex h-7 min-w-0 max-w-[14rem] items-center gap-1.5 rounded-md border",
+              "group group-selector__trigger inline-flex h-7 min-w-0 max-w-[14rem] items-center gap-1.5 rounded-md border",
               "border-border bg-background px-2 text-xs font-medium leading-none",
               "transition-colors hover:bg-accent hover:text-accent-foreground",
               "focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              "data-[state=open]:bg-accent"
+              "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground"
             )}
           >
             <span className="group-selector__name truncate">
               {currentGroup?.name ?? t("common:shell.noActiveGroup")}
             </span>
             <span className="sr-only">{t("common:shell.switchGroup")}</span>
-            <ChevronsUpDown className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <ChevronsUpDown
+              className="size-3 shrink-0 text-muted-foreground group-hover:text-current group-data-[state=open]:text-current"
+              aria-hidden="true"
+            />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent

@@ -329,7 +329,7 @@ function MemberRow({
                 const Icon = cfg.icon
                 return (
                   <SelectItem key={option} value={option}>
-                    <Icon className="size-3.5 text-muted-foreground shrink-0" />
+                    <Icon className="size-3.5 shrink-0 text-muted-foreground in-data-[highlighted]:text-current" />
                     {t(cfg.i18nKey)}
                   </SelectItem>
                 )
@@ -507,7 +507,7 @@ function AddMemberDialog({
                   const Icon = cfg.icon
                   return (
                     <SelectItem key={option} value={option}>
-                      <Icon className="size-3.5 text-muted-foreground shrink-0" />
+                      <Icon className="size-3.5 shrink-0 text-muted-foreground in-data-[highlighted]:text-current" />
                       {t(cfg.i18nKey)}
                     </SelectItem>
                   )

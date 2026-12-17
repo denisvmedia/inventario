@@ -247,7 +247,7 @@ export function SavedViewControl({ query, layout, compact = false }: SavedViewCo
                       <span className="truncate">{view.name}</span>
                       {view.queryError ? (
                         <AlertTriangle
-                          className="ml-auto size-3.5 text-status-expiring"
+                          className="ml-auto size-3.5 text-status-expiring in-data-[highlighted]:text-current"
                           aria-label={t("commodities:savedViews.queryError.short")}
                         />
                       ) : null}

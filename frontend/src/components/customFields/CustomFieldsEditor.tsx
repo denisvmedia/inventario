@@ -143,7 +143,7 @@ export function CustomFieldsEditor({
                 data-testid={`custom-field-add-${field.id}`}
               >
                 <span className="truncate">{field.name}</span>
-                <span className="ml-auto pl-3 text-xs text-muted-foreground">
+                <span className="ml-auto pl-3 text-xs text-muted-foreground in-data-[highlighted]:text-current">
                   {t(`customFields:types.${field.type}`)}
                 </span>
               </DropdownMenuItem>
