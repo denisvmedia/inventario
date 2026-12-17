@@ -287,6 +287,12 @@ func TestValidatePassword(t *testing.T) {
 				expectedErr: "password must contain at least one digit",
 			},
 			{
+				// 6 characters, 9 bytes.
+				name:        "fewer than 8 characters in more than 8 bytes",
+				password:    "Aa1жжж",
+				expectedErr: "password must be at least 8 characters long",
+			},
+			{
 				name:        "73 bytes",
 				password:    "Valid1Aa" + strings.Repeat("x", 65),
 				expectedErr: "password must be at most 72 bytes long",

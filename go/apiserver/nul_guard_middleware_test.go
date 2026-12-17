@@ -57,6 +57,7 @@ func TestRejectNULCharacters_RefusesNUL(t *testing.T) {
 		{nulGuardRequest{name: "as a JSON escape after an escaped backslash", method: http.MethodPut, target: "/api/v1/auth/me", contentType: "application/json", body: `{"name":"\\\u0000"}`}, "body"},
 		{nulGuardRequest{name: "as a JSON escape in a key", method: http.MethodPatch, target: "/api/v1/g/home/commodities/1", contentType: "application/vnd.api+json", body: `{"\u0000":1}`}, "body"},
 		{nulGuardRequest{name: "as a JSON escape without a content type", method: http.MethodPost, target: "/api/v1/auth/login", body: `{"email":"\u0000"}`}, "body"},
+		{nulGuardRequest{name: "in the body of a DELETE", method: http.MethodDelete, target: "/api/v1/groups/g1/collection-set", contentType: "application/json", body: `{"ids":["\u0000"]}`}, "body"},
 		{nulGuardRequest{name: "as a raw byte", method: http.MethodPost, target: "/api/v1/auth/login", contentType: "text/plain", body: "a\x00b"}, "body"},
 		{nulGuardRequest{name: "in a form-encoded body", method: http.MethodPost, target: "/api/v1/g/home/locations", contentType: "application/x-www-form-urlencoded; charset=utf-8", body: "name=a%00b"}, "body"},
 	} {

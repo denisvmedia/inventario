@@ -453,6 +453,12 @@ func TestPatterns(t *testing.T) {
 			expected: true,
 		},
 		{
+			name:     "password of fewer than 8 characters in more than 8 bytes",
+			inputStr: "Aa1жжж",
+			function: input.IsValidPassword,
+			expected: false,
+		},
+		{
 			name:     "password over 72 bytes",
 			inputStr: "TestPassword123" + strings.Repeat("ж", 29),
 			function: input.IsValidPassword,

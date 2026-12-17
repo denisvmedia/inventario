@@ -257,11 +257,7 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 	// Every check of the submitted values runs before the duplicate check, so
 	// a value the server refuses gets the same answer for a new email and for
 	// one that has an account.
-	if err := validateRegistrationText(req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if err := models.ValidatePassword(req.Password); err != nil {
+	if err := validateRegistrationInput(req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -302,10 +298,9 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 		PendingEmailVerification: !inviteBypass && mode == models.RegistrationModeOpen,
 	}
 	// Hash before the duplicate check, so a new email and a known one pay the
-	// same bcrypt work and fail the same way (bcrypt refuses a password over
-	// 72 bytes). An answer that skipped the hash would come back measurably
-	// sooner for an email that already has an account. The hash of a
-	// duplicate is discarded; nothing is written for it.
+	// same bcrypt work. An answer that skipped the hash would come back
+	// measurably sooner for an email that already has an account. The hash of
+	// a duplicate is discarded; nothing is written for it.
 	if err := user.SetPassword(req.Password); err != nil {
 		slog.ErrorContext(r.Context(), "Failed to hash the password during registration", "error", err)
 		http.Error(w, "Failed to process registration", http.StatusInternalServerError)
@@ -351,15 +346,20 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, success)
 }
 
-// validateRegistrationText checks the name by the rules of a stored user and
-// refuses a control character in the email, so a value the database cannot
-// store, or a name the account could not keep, is a 400 with the field named
-// instead of a failed insert.
-func validateRegistrationText(req RegisterRequest) error {
-	return validation.Errors{
+// validateRegistrationInput checks the name by the rules of a stored user,
+// refuses a control character in the email and checks the password rules, so
+// a value the database cannot store, a name the account could not keep or a
+// password bcrypt cannot hash is a 400 that names the rule instead of a
+// failed insert.
+func validateRegistrationInput(req RegisterRequest) error {
+	err := validation.Errors{
 		"email": validation.Validate(req.Email, rules.NoControlCharacters),
 		"name":  validation.Validate(req.Name, models.UserNameRules()...),
 	}.Filter()
+	if err != nil {
+		return err
+	}
+	return models.ValidatePassword(req.Password)
 }
 
 // recordRegistrationLanguage stores the UI language the registration request

@@ -1,6 +1,9 @@
 package input
 
-import "regexp"
+import (
+	"regexp"
+	"unicode/utf8"
+)
 
 // Package-level compiled regex patterns for validation
 var (
@@ -28,7 +31,7 @@ const passwordMaxBytes = 72
 
 // IsValidPassword checks if the given string meets password requirements
 func IsValidPassword(password string) bool {
-	if len(password) < 8 || len(password) > passwordMaxBytes {
+	if utf8.RuneCountInString(password) < 8 || len(password) > passwordMaxBytes {
 		return false
 	}
 	return hasLowerPattern.MatchString(password) &&

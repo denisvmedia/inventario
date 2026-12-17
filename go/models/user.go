@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jellydator/validation"
 	"golang.org/x/crypto/bcrypt"
@@ -327,7 +328,7 @@ const PasswordMaxBytes = 72
 
 // ValidatePassword validates a password without setting it
 func ValidatePassword(password string) error {
-	if len(password) < 8 {
+	if utf8.RuneCountInString(password) < 8 {
 		return validation.NewError("validation_password_too_short", "password must be at least 8 characters long")
 	}
 

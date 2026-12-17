@@ -54,7 +54,7 @@ func intakeDeliveryPath(path string) bool {
 //   - the decoded path, and the raw query string for "%00", the only way a
 //     NUL can appear in it (Go refuses a request line with a raw control
 //     character);
-//   - the body of a POST, PUT or PATCH that is not multipart, up to
+//   - the body of a POST, PUT, PATCH or DELETE that is not multipart, up to
 //     nulScanMaxBodyBytes, for a raw NUL byte, a JSON escape \u0000 whose
 //     backslash is not itself escaped, and "%00" in a form-encoded body.
 //
@@ -102,7 +102,10 @@ func RejectNULCharacters() func(http.Handler) http.Handler {
 // bodyHasNUL reads the body of a request RejectNULCharacters scans, restores
 // it for the handler, and reports whether it carries a NUL.
 func bodyHasNUL(r *http.Request) (bool, error) {
-	if r.Method != http.MethodPost && r.Method != http.MethodPut && r.Method != http.MethodPatch {
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		// These carry a body the handler reads.
+	default:
 		return false, nil
 	}
 	if r.Body == nil || r.Body == http.NoBody {
