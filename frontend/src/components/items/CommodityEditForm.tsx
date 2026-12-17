@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Controller, useForm, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
@@ -168,6 +168,15 @@ export function CommodityEditForm({
   // The fields stay locked while a save runs: an edit typed meanwhile would
   // not be in the request, and the reset after it would drop the edit.
   const saving = isSubmitting || !!isPending
+
+  // The form replaces the item's page, and with it the Edit button that had
+  // the focus: the name, the first field, takes it. Focus that is somewhere
+  // already stays there.
+  const { setFocus } = form
+  useEffect(() => {
+    const active = document.activeElement
+    if (!active || active === document.body) setFocus("name")
+  }, [setFocus])
 
   async function persist(values: CommodityFormInput): Promise<boolean> {
     setServerError(null)
