@@ -43,8 +43,8 @@ CONFIGURATION:
 
   The command reads database configuration from:
   1. Command line flag: --db-dsn
-  2. Environment variable: DB_DSN
-  3. Configuration file: db-dsn setting
+  2. Environment variable: INVENTARIO_DB_DSN
+  3. Configuration file: the top-level db_dsn key
 
   PostgreSQL connection string format:
     postgres://user:password@host:port/database?sslmode=disable`,
