@@ -18,9 +18,9 @@ appear only when there are matches. The warranty link also depends on the
 group showing Warranties. Use **Clear location** beside a selected location
 to include every location and unplaced items again, keeping your search.
 
-On a phone, use **Filters and sort** below the search box to open or
-collapse the controls. Closing them keeps your filters. **Clear filters**
-stays visible while a filter is active. The same controls work inside an area.
+On a phone, the search box, **Filters**, **Views** and a sort and layout
+menu sit above the list, so the first items show without scrolling. See
+[On a phone](#on-a-phone). The same controls work inside an area.
 
 ## Add an item
 
@@ -878,7 +878,8 @@ The **All Items** page lists every item in your group. Across the top you have:
 - **Hide inactive / Showing inactive** — switch between the default list
   and a list that also includes items marked as drafts and items in an end status.
 
-Three buttons at the right of the toolbar switch the layout:
+Three buttons at the right of the toolbar switch the layout (on a phone,
+the sort and layout menu does):
 
 - **Photo cards** (the default) — a card per item with its cover photo on top,
   then the name, area, status, tags, purchase date, and value. The grid fits
@@ -907,6 +908,24 @@ the page URL, so a bookmarked or shared page shows the same items on any device.
 
 **Views**, next to the layout buttons, keeps the current filters under a name;
 see [Saved views](#saved-views).
+
+### On a phone
+
+On a narrow screen the toolbar keeps the search box and one row of buttons:
+
+- **Filters** opens a panel from the bottom of the screen with the filters
+  listed above and **Hide inactive**. Each filter applies as soon as you pick
+  it, and the panel's bottom button shows how many items match. Close the panel with that button,
+  the close button, or Escape. While filters apply, the **Filters** button
+  shows how many.
+- The applied filters appear as chips under the search box, for example
+  **In Use** or **Lent out**. Tap a chip to remove that filter, or **Clear
+  filters** to remove them all, together with the search.
+- **Views**, on All Items, shows its bookmark icon until a saved view is
+  open, then the view's name.
+- The arrows button opens the sort and layout menu: **Sort by**, **Order**
+  (**Ascending** or **Descending**), the three layouts, and in the List layout
+  the **Columns** to show when your group has custom fields.
 
 :::tip[Bookmark a filtered view]
 Your filters and sort are kept in the page URL, so you can bookmark or share a
