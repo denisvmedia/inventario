@@ -21,6 +21,8 @@ data:
   INVENTARIO_RUN_FILE_URL_EXPIRATION: {{ .Values.app.fileUrlExpiration | quote }}
   # int64 before quote on every integer: Helm loads YAML numbers as float64,
   # and quote alone renders 1000000 as "1e+06", which the server refuses.
+  # int64 also renders an empty or non-numeric value as "0", so give these
+  # keys numbers: email.queueMaxRetries 0, for example, means no retries.
   INVENTARIO_RUN_MAX_CONCURRENT_EXPORTS: {{ .Values.app.maxConcurrentExports | int64 | quote }}
   INVENTARIO_RUN_MAX_CONCURRENT_IMPORTS: {{ .Values.app.maxConcurrentImports | int64 | quote }}
   INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER: {{ .Values.app.thumbnailMaxConcurrentPerUser | int64 | quote }}

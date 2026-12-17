@@ -97,9 +97,6 @@ func checkKeys(path, keyPrefix string, m *yaml.Node) []error {
 	seen := make(map[string]int)
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		key := m.Content[i]
-		if isMergeKey(key) {
-			continue
-		}
 		if line, ok := seen[key.Value]; ok {
 			errs = append(errs, fmt.Errorf("config file %s: %s%s: line %d: the key is already set at line %d", path, keyPrefix, key.Value, key.Line, line))
 			continue

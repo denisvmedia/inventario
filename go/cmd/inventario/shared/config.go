@@ -147,11 +147,16 @@ func RejectConfigErrors(cmd *cobra.Command, _ []string) error {
 	return err
 }
 
+// HelpOnlyAnnotation marks a command whose RunE only prints its help, such as
+// a group of subcommands; RejectConfigErrors lets it run.
+const HelpOnlyAnnotation = "inventario/help-only"
+
 // readsNoConfig reports the commands that only print help or completions:
-// the bare root command, cobra's help command, its completion commands and
-// the hidden requests a shell sends for completions.
+// the bare root command, a command marked with HelpOnlyAnnotation, cobra's
+// help command, its completion commands and the hidden requests a shell
+// sends for completions.
 func readsNoConfig(cmd *cobra.Command) bool {
-	if cmd == cmd.Root() {
+	if cmd == cmd.Root() || cmd.Annotations[HelpOnlyAnnotation] != "" {
 		return true
 	}
 	for c := cmd; c != nil; c = c.Parent() {

@@ -192,6 +192,24 @@ zeros:
 	c.Assert(got.Name, qt.Equals, "merged")
 }
 
+func TestReadSection_MergeKeyWrittenTwiceIsAnError(t *testing.T) {
+	c := qt.New(t)
+	path := useConfigFile(c, `
+base: &base
+  port: 25
+other: &other
+  name: merged
+zeros:
+  <<: *base
+  <<: *other
+`)
+
+	var got defaultsSection
+	err := shared.ReadSection("zeros", &got)
+
+	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta("config file "+path+": zeros.<<: line 8: the key is already set at line 7"))
+}
+
 func TestReadVirtualSection_TopLevelKeyWrittenTwiceIsAnError(t *testing.T) {
 	c := qt.New(t)
 	path := useConfigFile(c, "db_dsn: \"memory://\"\ndb_dsn: \"postgres://db\"\n")

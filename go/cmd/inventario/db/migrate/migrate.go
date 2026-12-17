@@ -91,7 +91,8 @@ ROLLING BACK:
   upgrade you are reversing restored first; an upgrade refused before any
   migration ran needs no restore. Appendix D of PRODUCTION.md shows how to tell the two apart, and
   how to run down migrations on a development database with the Ptah CLI.`,
-		Args: cobra.NoArgs, // Disallow unknown subcommands
+		Args:        cobra.NoArgs, // Disallow unknown subcommands
+		Annotations: map[string]string{shared.HelpOnlyAnnotation: "true"},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},

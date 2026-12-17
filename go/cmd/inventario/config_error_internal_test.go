@@ -48,24 +48,30 @@ func TestRootCommand_ConfigErrorStopsTheCommand(t *testing.T) {
 // still work with a broken config file, so the operator can look up the
 // setting to fix.
 func TestRootCommand_HelpIgnoresConfigError(t *testing.T) {
-	for _, args := range [][]string{
-		{"run", "--help"},
-		{"help", "run"},
-		{},
-		{"completion", "bash"},
-		{"__complete", "ru"},
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{args: []string{"run", "--help"}, want: "--smtp-port"},
+		{args: []string{"help", "run"}, want: "--smtp-port"},
+		{args: []string{}, want: "Usage:"},
+		{args: []string{"db"}, want: "Usage:"},
+		{args: []string{"db", "migrate"}, want: "Usage:"},
+		{args: []string{"completion", "bash"}, want: "bash completion"},
+		{args: []string{"__complete", "ru"}, want: "run"},
 	} {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {
 			c := qt.New(t)
 			shared.ResetConfigErrorsForTesting(c)
 			useConfigFile(c, "run:\n  smtp_port: abc\n")
 
-			cmd := newRootCommand(args...)
+			cmd := newRootCommand(tc.args...)
 			var out bytes.Buffer
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 
 			c.Assert(cmd.Execute(), qt.IsNil)
+			c.Assert(out.String(), qt.Contains, tc.want)
 			c.Assert(shared.ConfigError(), qt.IsNotNil)
 		})
 	}
