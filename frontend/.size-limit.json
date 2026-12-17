@@ -8,13 +8,13 @@
   {
     "name": "CSS",
     "path": "dist/assets/index-*.css",
-    "limit": "23 KB",
+    "limit": "24 KB",
     "gzip": true
   },
   {
-    "name": "Lazy real pages (Dashboard + NotFound + RootRedirect)",
+    "name": "Lazy real pages (InventoryOverview + NotFound + RootRedirect)",
     "path": [
-      "dist/assets/Dashboard-*.js",
+      "dist/assets/InventoryOverview-*.js",
       "dist/assets/NotFound-*.js",
       "dist/assets/RootRedirect-*.js"
     ],

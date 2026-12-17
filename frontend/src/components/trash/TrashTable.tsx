@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom"
+import { useCurrentGroup } from "@/features/group/GroupContext"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { RotateCcw, Trash2 } from "lucide-react"
@@ -8,22 +10,35 @@ import { formatDate } from "@/lib/intl"
 
 // Pieces shared by the item and file tables of the Trash page.
 
-export function TrashEmptyState({ testId }: { testId: string }) {
+export function TrashEmptyState({ tab }: { tab: "items" | "files" }) {
   const { t } = useTranslation()
+  const { currentGroup } = useCurrentGroup()
+  const isItems = tab === "items"
   return (
     <div
       className="rounded-xl border border-border bg-card p-6 text-center space-y-3"
-      data-testid={testId}
+      data-testid={`trash-${tab}-empty`}
     >
-      <div className="flex justify-center">
-        <div className="flex size-12 items-center justify-center rounded-full bg-muted">
-          <Trash2 className="size-5 text-muted-foreground" aria-hidden="true" />
-        </div>
+      <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
+        <Trash2 className="size-5 text-muted-foreground" aria-hidden="true" />
       </div>
       <div className="space-y-1">
-        <p className="text-sm font-semibold">{t("trash:empty.title")}</p>
-        <p className="text-xs text-muted-foreground leading-relaxed">{t("trash:empty.body")}</p>
+        <h2 className="text-sm font-semibold">
+          {isItems ? t("trash:empty.items") : t("trash:empty.files")}
+        </h2>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          {isItems ? t("trash:empty.itemsHint") : t("trash:empty.filesHint")}
+        </p>
       </div>
+      {currentGroup?.slug && (
+        <Button asChild size="sm" variant="outline">
+          <Link
+            to={`/g/${encodeURIComponent(currentGroup.slug)}/${isItems ? "commodities" : "files"}`}
+          >
+            {isItems ? t("common:tracking.openItems") : t("common:nav.files")}
+          </Link>
+        </Button>
+      )}
     </div>
   )
 }

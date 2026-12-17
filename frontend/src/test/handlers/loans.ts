@@ -41,19 +41,22 @@ export function listForCommodity(slug: string, commodityID: string, items: LoanA
 export function listGroup(slug: string, items: LoanWithCommodity[] = []) {
   return [
     http.get(apiUrl(`/g/${encodeURIComponent(slug)}/loans`), ({ request }) => {
-      // GET /loans paginates server-side (commodity_loans.go::listGroupLoans),
-      // so the mock slices too — otherwise a page-2 request would be answered
-      // with page 1 and a pager test would pass without a pager. `state` is
-      // left to the caller's fixture: deriving open/overdue/returned from the
-      // dates here would just be a second implementation of it.
       const params = new URL(request.url).searchParams
+      const state = params.get("state")
+      const today = new Date().toISOString().slice(0, 10)
+      const records = items.filter((row) => {
+        if (state === "returned") return !!row.returned_at
+        if (state === "open") return !row.returned_at
+        if (state === "overdue")
+          return !row.returned_at && !!row.due_back_at && row.due_back_at < today
+        return true
+      })
       const perPage = Math.min(Number(params.get("per_page")) || 50, 100)
-      const page = Math.max(Number(params.get("page")) || 1, 1)
-      const start = Math.min((page - 1) * perPage, items.length)
-      const paged = items.slice(start, start + perPage)
+      const start = (Math.max(Number(params.get("page")) || 1, 1) - 1) * perPage
+      const paged = records.slice(start, start + perPage)
       return HttpResponse.json({
         data: paged,
-        meta: { loans: paged.length, total: items.length },
+        meta: { loans: paged.length, total: records.length },
       })
     }),
   ]

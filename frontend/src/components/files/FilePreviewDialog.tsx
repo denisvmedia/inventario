@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { Download, File as FileIcon, Trash2 } from "lucide-react"
 
+import { inlinePreviewUrl } from "@/features/files/gallery"
 import { ImageViewer } from "@/components/files/ImageViewer"
 import { PdfViewer } from "@/components/files/PdfViewer"
 import { Badge } from "@/components/ui/badge"
@@ -71,11 +72,12 @@ export function FilePreviewDialog({ file, onClose, onDelete, tagLabel }: FilePre
     onClose()
   }
 
-  if (isImageMime(mime) && downloadUrl) {
+  const inlineUrl = inlinePreviewUrl(mime, file.signedUrl)
+  if (isImageMime(mime) && inlineUrl) {
     // ImageViewer is already a self-contained fullscreen overlay; we
     // pass through `open` + `onOpenChange` and let it render the
     // toolbar (zoom / pan / close + an optional delete pill when
-    // `onDelete` is wired). Skipping the viewer when `downloadUrl`
+    // `onDelete` is wired). Skipping the viewer when `inlineUrl`
     // is missing avoids handing the viewer an empty `<img src="">`
     // (which loads the current page); we fall through to the
     // catch-all branch below in that case so the user still sees
@@ -86,7 +88,8 @@ export function FilePreviewDialog({ file, onClose, onDelete, tagLabel }: FilePre
         onOpenChange={(next) => {
           if (!next) onClose()
         }}
-        url={downloadUrl}
+        url={inlineUrl}
+        downloadUrl={downloadUrl}
         alt={title}
         onDelete={onDelete ? handleDelete : undefined}
       />

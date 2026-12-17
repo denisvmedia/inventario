@@ -2,14 +2,13 @@ import { useMemo, useRef, useState, type ReactNode } from "react"
 import { Controller, useForm, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, ChevronRight, ListChecks, RefreshCw } from "lucide-react"
+import { ArrowLeft, ListChecks, RefreshCw } from "lucide-react"
 
 import { CurrencyCombobox } from "@/components/CurrencyCombobox"
 import { CustomFieldsEditor } from "@/components/customFields/CustomFieldsEditor"
 import { useCustomFieldsBinding } from "@/components/customFields/useCustomFieldsBinding"
 import { BrandModelFields } from "@/components/items/BrandModelFields"
 import { SellerField } from "@/components/sellers/SellerField"
-import { ListPager } from "@/components/ListPager"
 import { ServerErrorBanner } from "@/components/ServerErrorBanner"
 import {
   LocationAreaFields,
@@ -41,7 +40,6 @@ import { customFieldsRequest } from "@/features/customFields/values"
 import { useOptionalCurrentGroup } from "@/features/group/GroupContext"
 import { useSectionVisible } from "@/features/group/sections"
 import { useAppToast } from "@/hooks/useAppToast"
-import type { ListNavigation, ListNeighbor } from "@/hooks/useListNavigation"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { currencyMeta, priceInputPaddingClass } from "@/lib/currency-meta"
 import { applyServerFieldErrors } from "@/lib/form-errors"
@@ -96,20 +94,16 @@ export interface CommodityEditFormProps {
   /** Reads the item again and opens a fresh form on it. */
   onReload: () => void
   reloading?: boolean
-  /** The list the item was opened from; inactive when there is none. */
-  nav: ListNavigation
-  hrefFor: (target: ListNeighbor) => string
-  /** Leaves the form for the item's read view. */
+  /** Leaves for the collection or the detail view that opened this editor. */
   onExit: () => void
-  /** Moves to another item of the list, in its edit form. */
-  onGoTo: (target: ListNeighbor) => void
+  /** Shared with the All fields save, which also leaves this form. */
+  leaving: React.RefObject<boolean>
+  allFieldsOpen?: boolean
   /** Opens the step-by-step dialog with the values entered so far. */
   onAllFields: (draft: Commodity) => void
   /** Names of the items the item's link fields point at (meta.linked_items). */
   linkedItems?: Record<string, { name?: string; trashed?: boolean }>
   className?: string
-  /** Extra classes for the sticky header, e.g. room for a sheet's close button. */
-  headerClassName?: string
 }
 
 // The item's edit form, in place of the read view: the mock's ItemEditForm
@@ -117,10 +111,6 @@ export interface CommodityEditFormProps {
 // Location, Purchase, Warranty, Notes & Tags, and the group's custom fields
 // (#2803) when it has any; Cancel and Save Changes stay at the bottom of the
 // view while it scrolls.
-//
-// Opened from a list, the header also holds Previous / Next and the footer
-// "Save and next", which follow the list's filters and order
-// (hooks/useListNavigation.ts). Leaving with unsaved edits asks first.
 export function CommodityEditForm({
   commodity,
   areas,
@@ -131,14 +121,12 @@ export function CommodityEditForm({
   stale: staleProp,
   onReload,
   reloading,
-  nav,
-  hrefFor,
   onExit,
-  onGoTo,
+  leaving,
+  allFieldsOpen,
   onAllFields,
   linkedItems,
   className,
-  headerClassName,
 }: CommodityEditFormProps) {
   const { t } = useTranslation()
   const toast = useAppToast()
@@ -232,19 +220,15 @@ export function CommodityEditForm({
     return ok
   }
 
-  const { guard, dialog } = useUnsavedChangesGuard({ dirty: isDirty, onSave: save })
+  const { guard, dialog } = useUnsavedChangesGuard({
+    dirty: isDirty,
+    reloadOnly: allFieldsOpen,
+    onSave: save,
+    history: allFieldsOpen ? undefined : { leaving, pending: saving },
+  })
 
   async function handleSave() {
     if (!isDirty || (await save())) onExit()
-  }
-
-  async function handleSaveAndNext() {
-    // The target is read before saving: an edit that takes this item out of
-    // the list's filter must not change which item comes next.
-    const target = nav.next
-    if (!target) return
-    if (isDirty && !(await save())) return
-    onGoTo(target)
   }
 
   // The values to send: those of the fields this client knows, and a clear
@@ -292,17 +276,13 @@ export function CommodityEditForm({
 
   return (
     <div className={cn("flex flex-col gap-0", className)} data-testid="commodity-edit-form">
-      <div
-        className={cn(
-          "sticky top-0 z-10 mb-5 flex items-center gap-2 border-b border-border bg-background pt-5 pb-4",
-          headerClassName
-        )}
-      >
+      <div className="sticky top-0 z-10 mb-5 flex items-center gap-2 border-b border-border bg-background pt-5 pb-4">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className="-ml-1 size-8 shrink-0"
+          disabled={saving}
           onClick={() => guard(onExit)}
           aria-label={t("commodities:editForm.stopEditing")}
           data-testid="commodity-edit-back"
@@ -325,31 +305,7 @@ export function CommodityEditForm({
           <ListChecks className="size-3.5" aria-hidden="true" />
           {t("commodities:editForm.allFields")}
         </Button>
-        {nav.active ? (
-          <ListPager
-            nav={nav}
-            hrefFor={hrefFor}
-            onNavigate={(target) => guard(() => onGoTo(target))}
-            labels={{
-              pager: t("commodities:listNav.label"),
-              previous: t("commodities:listNav.previous"),
-              next: t("commodities:listNav.next"),
-            }}
-            testIdPrefix="commodity-edit"
-            className="shrink-0"
-          />
-        ) : null}
       </div>
-
-      {nav.active && !nav.loading && !nav.inList ? (
-        <p
-          className="-mt-2 mb-4 text-sm text-muted-foreground"
-          data-testid="commodity-edit-not-in-list"
-        >
-          {t("commodities:listNav.notInList")}
-        </p>
-      ) : null}
-
       <form
         id="commodity-edit-form"
         onSubmit={(e) => {
@@ -479,15 +435,16 @@ export function CommodityEditForm({
                 />
               )}
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <EditField
                 label={t("commodities:fields.originalPrice")}
                 htmlFor="edit-price"
                 hint={t("commodities:fields.originalPriceHelp")}
                 error={errors.original_price ?? errors.original_price_currency}
               >
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <PriceInput
+                    paired
                     id="edit-price"
                     symbol={purchaseSymbol}
                     invalid={!!errors.original_price}
@@ -680,6 +637,7 @@ export function CommodityEditForm({
             type="button"
             variant="outline"
             className="flex-1"
+            disabled={saving}
             onClick={() => guard(onExit)}
             data-testid="commodity-edit-cancel"
           >
@@ -688,25 +646,12 @@ export function CommodityEditForm({
           <Button
             type="submit"
             form="commodity-edit-form"
-            variant={nav.active ? "outline" : "default"}
             className="flex-1"
             disabled={saving}
             data-testid="commodity-edit-save"
           >
             {t("commodities:editForm.save")}
           </Button>
-          {nav.active ? (
-            <Button
-              type="button"
-              className="flex-1 gap-1"
-              onClick={handleSaveAndNext}
-              disabled={saving || !nav.next}
-              data-testid="commodity-edit-save-next"
-            >
-              {t("commodities:editForm.saveAndNext")}
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Button>
-          ) : null}
         </div>
       </div>
 
@@ -764,11 +709,12 @@ export function EditField({
 
 function PriceInput({
   symbol,
+  paired,
   invalid,
   ...props
-}: React.ComponentProps<"input"> & { symbol: string; invalid?: boolean }) {
+}: React.ComponentProps<"input"> & { symbol: string; paired?: boolean; invalid?: boolean }) {
   return (
-    <div className="relative flex-1">
+    <div className={cn("relative h-fit min-w-0", paired && "flex-[1_1_9rem]")}>
       <span
         aria-hidden="true"
         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 select-none text-sm text-muted-foreground"

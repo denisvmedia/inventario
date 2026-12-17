@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react"
+import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 
@@ -9,7 +10,7 @@ import { initI18n } from "@/i18n"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
-import { groupHandlers, maintenanceHandlers } from "@/test/handlers"
+import { apiUrl, groupHandlers, maintenanceHandlers } from "@/test/handlers"
 import { renderWithProviders } from "@/test/render"
 import { WhenGroupLoaded } from "@/test/group-loaded"
 import { server } from "@/test/server"
@@ -36,7 +37,8 @@ beforeEach(() => {
 function renderTab({
   commodityCount,
   canEdit = true,
-}: { commodityCount?: number; canEdit?: boolean } = {}) {
+  canStart = true,
+}: { commodityCount?: number; canEdit?: boolean; canStart?: boolean } = {}) {
   return renderWithProviders({
     initialPath: `/g/${SLUG}/commodities/${COMMODITY_ID}`,
     routes: (
@@ -51,6 +53,7 @@ function renderTab({
                     commodityId={COMMODITY_ID}
                     commodityCount={commodityCount}
                     canEdit={canEdit}
+                    canStart={canStart}
                   />
                 </WhenGroupLoaded>
               </main>
@@ -71,6 +74,36 @@ describe("<MaintenanceTab />", () => {
     renderTab()
     expect(await screen.findByTestId("maintenance-add")).toBeInTheDocument()
     expect(await screen.findByText(/No maintenance schedules yet/i)).toBeInTheDocument()
+  })
+
+  it.each([
+    { canEdit: false, canStart: true, explanation: "A member who can edit" },
+    { canEdit: true, canStart: false, explanation: "hidden Maintenance" },
+  ])(
+    "explains why schedules cannot be started for $explanation",
+    async ({ canEdit, canStart, explanation }) => {
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...maintenanceHandlers.listForCommodity(SLUG, COMMODITY_ID, [])
+      )
+      renderTab({ canEdit, canStart })
+      expect(await screen.findByTestId("maintenance-tab-empty")).toHaveTextContent(explanation)
+      expect(screen.queryByTestId("maintenance-add")).not.toBeInTheDocument()
+    }
+  )
+
+  it("offers retry instead of a first schedule when loading fails", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      http.get(
+        apiUrl(`/g/${SLUG}/commodities/${COMMODITY_ID}/maintenance`),
+        () => new HttpResponse(null, { status: 500 })
+      )
+    )
+    renderTab()
+    expect(await screen.findByTestId("maintenance-tab-error")).toBeVisible()
+    expect(screen.queryByTestId("maintenance-tab-empty")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("maintenance-add")).not.toBeInTheDocument()
   })
 
   it("renders a row with the per-schedule Mark Done CTA", async () => {

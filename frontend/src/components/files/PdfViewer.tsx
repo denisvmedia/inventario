@@ -2,17 +2,16 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } f
 import { useTranslation } from "react-i18next"
 import { ChevronLeft, ChevronRight, Download, Maximize2, Minus, Plus } from "lucide-react"
 
+import { usePreviewSize } from "./usePreviewSize"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import type { PdfPromiseRef } from "@/features/files/embedded"
 import { pdfjsLib } from "@/lib/pdfjs"
 import { detachableCopy, getCachedPdfBytes, rememberBytes } from "@/lib/pdf-bytes-cache"
 
-const MIN_SCALE = 0.5
+const MIN_SCALE = 0.1
 const MAX_SCALE = 3
 const SCALE_STEP = 0.25
-// Inline panel preview opens at 100% (the side-panel default); zoom in/out
-// from there. The fullscreen reader has its own fit-to-width default.
-const DEFAULT_SCALE = 1
-
 // pdfjs-dist canvas viewer ported from the legacy
 // `frontend/src/components/PDFViewerCanvas.vue`. Supports paged
 // navigation, zoom in/out, and download. Multi-page "view all"
@@ -21,6 +20,10 @@ const DEFAULT_SCALE = 1
 // reading flow on the React side.
 export interface PdfViewerProps {
   url: string
+  pdfRef?: PdfPromiseRef
+  page?: number
+  onPageChange?: (page: number) => void
+  fill?: boolean
   onError?: (err: Error) => void
   // When provided, the toolbar surfaces a fullscreen affordance. The
   // file-detail sheet passes this on its inline viewer to pop the PDF into a
@@ -29,17 +32,33 @@ export interface PdfViewerProps {
   onRequestFullscreen?: () => void
 }
 
-export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps) {
+export function PdfViewer({
+  url,
+  pdfRef,
+  onError,
+  onRequestFullscreen,
+  page: sharedPage,
+  onPageChange,
+  fill = false,
+}: PdfViewerProps) {
   const { t } = useTranslation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const { ref: scrollRef, width, height } = usePreviewSize()
   // Drag-to-pan bookkeeping: pointer origin + scroll offset captured on
   // pointerdown. Kept in a ref so the move handler doesn't re-render the
   // viewer on every mouse move.
   const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   const [pdf, setPdf] = useState<pdfjsLib.PDFDocumentProxy | null>(null)
-  const [page, setPage] = useState(1)
-  const [scale, setScale] = useState(DEFAULT_SCALE)
+  const [localPage, setLocalPage] = useState(1)
+  const page = sharedPage ?? localPage
+  const setPage = onPageChange ?? setLocalPage
+  const [base, setBase] = useState({ page: 0, width: 0, height: 0 })
+  const [manual, setManual] = useState<number | null>(null)
+  const fit =
+    base.page === page && width > 0 && height > 0 && base.width && base.height
+      ? Math.min(width / base.width, height / base.height, 1)
+      : 1
+  const scale = manual ?? fit
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   // Download progress in [0, 1] while the document streams in, or null when
@@ -64,6 +83,8 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
     const task = cached
       ? pdfjsLib.getDocument({ data: detachableCopy(cached) })
       : pdfjsLib.getDocument({ url })
+    // The metadata dialog can inspect this document without a second fetch.
+    if (pdfRef) pdfRef.current = task.promise
     // pdf.js streams the document and reports byte progress; surface it so
     // the user sees a determinate loading bar like a browser's native viewer.
     task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => {
@@ -75,7 +96,8 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
         if (cancelled) return
         if (!cached) rememberBytes(doc, url)
         setPdf(doc)
-        setPage(1)
+        setLocalPage(1)
+        setManual(null)
         setLoading(false)
       })
       .catch((err: Error) => {
@@ -86,9 +108,10 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
       })
     return () => {
       cancelled = true
+      if (pdfRef) pdfRef.current = null
       task.destroy()
     }
-  }, [url, onError])
+  }, [url, onError, pdfRef])
 
   // Render the current page whenever pdf / page / scale changes. The
   // canvas keeps its DOM identity so the browser doesn't repaint twice
@@ -107,6 +130,11 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
       // the on-screen size tracks the zoom indicator 1:1. The CSS size is
       // what overflows the surrounding `overflow-auto` container, so zooming
       // in genuinely enlarges the page and the result can be scrolled.
+      const original = pageProxy.getViewport({ scale: 1 })
+      if (base.page !== page || base.width !== original.width || base.height !== original.height) {
+        setBase({ page, width: original.width, height: original.height })
+        return
+      }
       const dpr = window.devicePixelRatio || 1
       const viewport = pageProxy.getViewport({ scale })
       const renderViewport = pageProxy.getViewport({ scale: scale * dpr })
@@ -127,7 +155,7 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
       cancelled = true
       renderTask?.cancel()
     }
-  }, [pdf, page, scale])
+  }, [pdf, page, scale, base])
 
   // Click-and-drag panning of a zoomed page. The canvas overflows the
   // `overflow-auto` container, so panning is just driving scrollLeft/scrollTop
@@ -135,7 +163,7 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
   // browser's native momentum scrolling.
   function onPanStart(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.pointerType !== "mouse" || e.button !== 0) return
-    const el = scrollRef.current
+    const el = e.currentTarget
     if (!el) return
     // Nothing to pan to while the page fits — leave clicks alone.
     if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) return
@@ -144,7 +172,7 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
   }
 
   function onPanMove(e: ReactPointerEvent<HTMLDivElement>) {
-    const el = scrollRef.current
+    const el = e.currentTarget
     const pan = panRef.current
     if (!el || !pan) return
     el.scrollLeft = pan.left - (e.clientX - pan.x)
@@ -152,7 +180,7 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
   }
 
   function onPanEnd(e: ReactPointerEvent<HTMLDivElement>) {
-    const el = scrollRef.current
+    const el = e.currentTarget
     if (el?.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
     panRef.current = null
   }
@@ -160,12 +188,15 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
   const numPages = pdf?.numPages ?? 0
 
   return (
-    <div className="flex flex-col gap-2" data-testid="file-pdf-viewer">
-      <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 p-2 text-sm">
+    <div
+      className={cn("flex min-h-0 flex-col gap-2", fill ? "flex-1" : "h-[70dvh]")}
+      data-testid="file-pdf-viewer"
+    >
+      <div className="flex shrink-0 flex-wrap items-center gap-1 rounded-md border bg-muted/40 p-1 text-sm max-sm:text-xs max-sm:[&_button]:size-8 max-sm:[&_button]:p-1">
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setPage((p) => Math.max(1, p - 1))}
+          onClick={() => setPage(Math.max(1, page - 1))}
           disabled={page <= 1 || loading}
           aria-label={t("files:viewer.prevPage", { defaultValue: "Previous page" })}
           data-testid="pdf-viewer-prev"
@@ -178,31 +209,33 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setPage((p) => Math.min(numPages, p + 1))}
+          onClick={() => setPage(Math.min(numPages, page + 1))}
           disabled={page >= numPages || loading}
           aria-label={t("files:viewer.nextPage", { defaultValue: "Next page" })}
           data-testid="pdf-viewer-next"
         >
           <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
-        <span className="mx-2 h-4 w-px bg-border" aria-hidden="true" />
+        <span className="mx-1 h-4 w-px bg-border max-sm:hidden" aria-hidden="true" />
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setScale((s) => Math.max(MIN_SCALE, s - SCALE_STEP))}
-          disabled={loading}
+          onClick={() =>
+            setManual(scale - SCALE_STEP <= fit ? null : Math.max(MIN_SCALE, scale - SCALE_STEP))
+          }
+          disabled={loading || manual === null}
           aria-label={t("files:viewer.zoomOut", { defaultValue: "Zoom out" })}
           data-testid="pdf-viewer-zoom-out"
         >
           <Minus className="size-4" aria-hidden="true" />
         </Button>
-        <span className="min-w-12 text-center tabular-nums" data-testid="pdf-viewer-zoom-level">
+        <span className="min-w-10 text-center tabular-nums" data-testid="pdf-viewer-zoom-level">
           {Math.round(scale * 100)}%
         </span>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setScale((s) => Math.min(MAX_SCALE, s + SCALE_STEP))}
+          onClick={() => setManual(Math.min(MAX_SCALE, scale + SCALE_STEP))}
           disabled={loading}
           aria-label={t("files:viewer.zoomIn", { defaultValue: "Zoom in" })}
           data-testid="pdf-viewer-zoom-in"
@@ -222,16 +255,18 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
             <Maximize2 className="size-4" aria-hidden="true" />
           </Button>
         ) : null}
-        <Button asChild variant="outline" size="sm" data-testid="pdf-viewer-download">
-          <a href={url} download>
-            <Download className="mr-2 size-4" aria-hidden="true" />
-            {t("files:detail.download")}
-          </a>
-        </Button>
+        {!fill ? (
+          <Button asChild variant="outline" size="sm" data-testid="pdf-viewer-download">
+            <a href={url} download>
+              <Download className="mr-2 size-4" aria-hidden="true" />
+              {t("files:detail.download")}
+            </a>
+          </Button>
+        ) : null}
       </div>
       {loading ? (
         <div
-          className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-3 rounded-md border text-sm text-muted-foreground"
+          className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-3 rounded-md border text-sm text-muted-foreground"
           data-testid="pdf-viewer-loading"
         >
           <span>{t("common:loading", { defaultValue: "Loading…" })}</span>
@@ -261,7 +296,7 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
         </div>
       ) : error ? (
         <div
-          className="flex aspect-[4/5] w-full items-center justify-center rounded-md border bg-muted/40 text-sm text-destructive"
+          className="flex min-h-0 w-full flex-1 items-center justify-center rounded-md border bg-muted/40 text-sm text-destructive"
           data-testid="pdf-viewer-error"
         >
           {t("files:detail.previewLoadError")}
@@ -269,7 +304,7 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
       ) : (
         <div
           ref={scrollRef}
-          className="cursor-grab overflow-auto rounded-md border bg-muted/40 p-2 active:cursor-grabbing"
+          className="min-h-0 flex-1 cursor-grab overflow-auto overscroll-contain rounded-md border bg-muted/40 active:cursor-grabbing"
           onPointerDown={onPanStart}
           onPointerMove={onPanMove}
           onPointerUp={onPanEnd}
@@ -283,7 +318,7 @@ export function PdfViewer({ url, onError, onRequestFullscreen }: PdfViewerProps)
               left edge the start of a zoomed page stays scrollable. The grab
               cursor + pointer handlers add click-and-drag panning so the parts
               that don't fit on screen can be dragged into view. */}
-          <div className="flex min-w-fit justify-center">
+          <div className="flex min-h-full min-w-fit items-center justify-center">
             <canvas ref={canvasRef} className="block" data-testid="pdf-viewer-canvas" />
           </div>
         </div>

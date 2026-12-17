@@ -87,7 +87,9 @@
     "usageTrashed_few": "{{count}} v koši",
     "usageTrashed_many": "{{count}} v koši",
     "usageTrashed_one": "{{count}} v koši",
-    "usageTrashed_other": "{{count}} v koši"
+    "usageTrashed_other": "{{count}} v koši",
+    "firstGuide": "Vytvořte typ, třeba Fotoaparáty. Položky pak snadno vyhledáte pomocí filtru Typ.",
+    "firstViewer": "Typy seskupují podobné položky, třeba fotoaparáty. Vytvářet je mohou členové s právem úprav."
   },
   "removal": {
     "confirm": "Smazat typ",

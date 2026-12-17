@@ -35,6 +35,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-17 — Shared item browser, search, compact cards, and direct item links
+
+- **Issue/PR**: #3250, #3251, #3252, #3253, #3255 under #3247
+- **Mock**: [ItemsPanel](../../design-mocks/src/components/ItemsPanel.tsx) shares a grid and list between All Items and an area. The grid stacks the name and badges under an icon. One click opens the item.
+- **Reality**: Both routes share all three layouts, search help, filters, selection, and pagination. The area fixes the scope, offers **Add item** above the list, and counts active warranties across matching pages. The [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) button and popover patterns cover the search help and compact disclosure. The list wraps values, aligns its header and rows by container width, and moves extra columns to labeled fields. Compact cards place the thumbnail beside the name, one identifying line and the value. The status icons and down arrow open the complete values. **Details** opens the full page in each layout.
+- **Why**: We compared an underlined name with a separate **Quick view** button against a card-wide preview with **Details** on populated desktop and phone layouts. The name link was a small touch target on short names and the longer preview button left less room for identifying text. Both designs took two keyboard stops for the two destinations. Keeping the card-wide preview maintains the first stop and familiar tap target. The explicit page link costs space on each card but needs no hover or modifier. With the same 24 synthetic items in both themes, the number of fully visible compact cards rose from 9 to 21 at 1440 × 900 and from 3 to 7 at 390 × 844. Photo mode fit 10 and 4 respectively.
+- **Approved by**: user (explicit) for the #3247 acceptance criteria using the existing visual language.
+- **Reversion plan**: Reconcile the responsive rows, compact disclosure, and direct links when the design mock covers these flows.
+
+#### 2026-12-17 — Item gallery in Quick view and full details
+
+- **Issue/PR**: #3263, #3264, #3265
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) shows a photo grid. [ImageViewerView](../../design-mocks/src/views/ImageViewerView.tsx) starts at 100% and puts zoom and thumbnails together.
+- **Reality**: The existing cover in Quick view opens the same gallery as full details. Both use a dark viewer with a responsive toolbar, Fit and 100% actions, 10% to 300% manual zoom, bounded dragging and a separate scrollable thumbnail strip for multiple photos. Escape restores the cover's focus without moving the panel.
+- **Why**: A large photo must fit above the strip at any window size. Paging the item photos keeps the full count reachable, including a pinned cover beyond the first batch.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Reconcile when the mock includes the shared gallery and Quick view interactions.
+
 #### 2026-12-16 — Find and review an item saved as a draft
 
 - **Issue/PR**: #3286
@@ -635,7 +653,25 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2897 by the 2026-11-27 goal to work through the backlog
 - **Reversion plan**: Follow the mock if `inventario-design` draws a location filter; otherwise permanent.
 
+#### 2026-12-17 — Quick view and the full-page item editor
+
+- **Issue/PR**: #3256, #3257, #3258, #3259, #3260
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) scrolls the entire sheet and replaces its contents with the editing form.
+- **Reality**: The sheet keeps the cover, title, status, Close, **View full details** and **Edit** above one scrollable area. The header shrinks on short screens. An unplaced item's prompt wraps and has its own dismiss button. Opening full details or the editor replaces the preview in history. Item pages and the editor retain the originating URL without the generic pager or **Save and next** introduced by #2795. Only Inbox review advances through items.
+- **Why**: Users can reach either destination immediately, edit on a full page, and return to the collection without reopening a preview. The editor asks before losing changes on Back.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Reconcile the layout when the mock separates preview and editing. Keep the history behavior and the dedicated Inbox review controls.
+
 ### Dashboard / Overview
+
+#### 2026-12-17 — All Items at group home, overview in reports
+
+- **Issue/PR**: #3248, #3249
+- **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) opens the group on statistics.
+- **Reality**: The group index opens the canonical [items list](../../design-mocks/src/views/ItemsView.tsx). Its short summary links to active items without a location and those with expiring warranties. Reports & Analytics holds the insurance report, group totals, a breakdown by type, recent items, warranty cards and saved views.
+- **Why**: People can search and add items immediately. Reports use the entire group and link back to equivalent filters.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.
 
 #### 2026-11-26 — Warranty cards leave the dashboard while warranties are hidden
 
@@ -768,6 +804,33 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Files & Attachments
 
+#### 2026-12-17 — Original file metadata
+
+- **Issue/PR**: #3275, part of #3247
+- **Mock**: `design-mocks/src/components/FileDetail.tsx` lists the upload date and other Inventario properties. Its dialog edits those properties.
+- **Reality**: The shared file detail sheet has an outline **Original file metadata** button above the filename. A read-only dialog uses the sheet's label and value rows and a separate **Show coordinates** action.
+- **Why**: not present in mock. The file's embedded title and dates can differ from the editable record. The button and dialog follow `UIShowcaseView.tsx`.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Adopt the mock's embedded metadata layout when available and keep GPS opt-in.
+
+#### 2026-12-17 — File preview controls and available height
+
+- **Issue/PR**: #3266, #3267, #3268
+- **Mock**: [FileDetail](../../design-mocks/src/components/FileDetail.tsx) uses a static preview. [PdfViewerView](../../design-mocks/src/views/PdfViewerView.tsx) starts at 100%.
+- **Reality**: The sheet uses the space between the header, metadata and actions to fit each image or PDF page. Metadata scrolls separately. The small expand icon has a neutral background on hover, focus and touch. The full reader and preview share the page number. Photo previews and Open use the inline URL. Download keeps the original. Files without a browser view omit Open.
+- **Why**: Users need to read a complete page on short screens and open a photo in a tab without starting a download.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Reconcile when the mock includes live previews and separate browser and download actions.
+
+#### 2026-12-17 — Inspect a file before linking it and guide the first attachment
+
+- **Issue/PR**: [#3271](https://github.com/denisvmedia/inventario/issues/3271), [#3274](https://github.com/denisvmedia/inventario/issues/3274), [#3284](https://github.com/denisvmedia/inventario/issues/3284)
+- **Mock**: `FileBrowserView`, `FilePreviewDialog` and `EmptyStatesView` show the library, preview and first-use layouts. The mock omits the attachment picker and the upload or link menu for an empty place.
+- **Reality**: The picker offers grid and list views with separate preview and attach buttons. A preview keeps the target visible when expanded. Empty locations and areas offer one Add files menu. The library and item tab hide empty filters and give examples. Filtered misses have a reset action.
+- **Why**: Users can distinguish files before attaching them, reuse a single copy and upload a first file directly to the intended destination.
+- **Approved by**: user (explicit, epic #3247)
+- **Reversion plan**: Align with the mock when it includes the picker, attachment choices and empty sections.
+
 #### 2026-12-16 — Browse and search every file in Attach existing
 
 - **Issue/PR**: [#3272](https://github.com/denisvmedia/inventario/issues/3272), [#3273](https://github.com/denisvmedia/inventario/issues/3273)
@@ -896,6 +959,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Tags
 
+#### 2026-12-17 — Linked usage counts on the Tags page
+
+- **Issue/PR**: #3279
+- **Mock**: [TagsView](../../design-mocks/src/views/TagsView.tsx) shows two sample item names, a remainder and actions on hover.
+- **Reality**: The name and count form one link to the filtered items or files. Item counts include inactive items. The label wraps, the edit and delete buttons stay visible for editors, and the count moves below the label on a phone. An empty scope offers its own example. A filtered miss offers **Clear search**.
+- **Why**: Sampling the first page of items hid associations and the preview pills wrapped unevenly. The server counts the entire group by kind.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Keep the complete counts and adopt the mock once it supports both kinds and touch controls.
+
 #### 2026-11-29 — Tag colors reach 4.5:1 on their tint
 
 - **Issue/PR**: #3107 / PR _pending_
@@ -982,6 +1054,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock once `inventario-design` adds an item types view.
 
 ### Custom fields
+
+#### 2026-12-17 — First field in a group
+
+- **Issue/PR**: #3283
+- **Mock**: No custom fields view. [EmptyStatesView](../../design-mocks/src/views/EmptyStatesView.tsx) pairs an icon with primary and secondary actions.
+- **Reality**: **Create field** and **Back to items** follow two examples. Viewers get the link only. After creation the list explains where to add a value. The pencil and trash icons stay visible for editors, and a search miss offers **Clear search**.
+- **Why**: Not present in mock. New members need to see how a group field relates to an individual item.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Follow the mock once it includes custom fields and the viewer role.
 
 #### 2026-11-27 — Custom field delete: drafts counted
 
@@ -1094,6 +1175,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2909 by the 2026-11-27 goal to work through the backlog
 - **Reversion plan**: Follow the mock if `inventario-design` adds a service dialog.
 
+#### 2026-12-17 — Editable field surfaces and price prefixes
+
+- **Issue/PR**: #3261, #3262
+- **Mock**: [UI Showcase](../../design-mocks/src/views/UIShowcaseView.tsx) uses transparent controls with a faint border. [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) pairs the purchase amounts in two columns.
+- **Reality**: Shared text, numeric, select and multiline controls use field surface and border tokens. Read-only text has a dashed boundary and muted fill. Disabled controls have a muted fill and reduced opacity. The editor stacks price fields on small screens and centers each currency symbol within its own input.
+- **Why**: Inputs stay recognizable in either theme. Wrapped help and validation messages no longer shift a neighboring prefix.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Adopt equivalent mock tokens when available and retain coverage for long currency codes and narrow screens.
+
 ### Auth & Profile
 
 #### 2026-11-26 — Profile plan badge, Upgrade link and `/plans` page hidden when plans are off
@@ -1142,6 +1232,16 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Permanent.
 
 ### Layout & Page chrome
+
+#### 2026-12-17 — Narrow page headers and item filters
+
+- **Issue/PR**: #3248, #3249, #3250, #3253, #3276, #3277, #3280, #3284
+- **Mock**: [ItemsPanel](../../design-mocks/src/components/ItemsPanel.tsx) presents filters inline. The desktop layout assumes room for actions beside the page title.
+- **Reality**: Headers wrap actions before the title loses space. Phone inventory pages avoid a second horizontal inset. Below 640px the shared browser puts filters and sorting behind a disclosure, leaving search, clear and view controls reachable. Files uses the picker's short search hint with the full description as its accessible name. Inbox and warranty tabs wrap. Report rows stack the badge below the item on narrow containers.
+- **Why**: At 320px translated actions overlapped the heading and several rows of controls pushed the first item off the screen.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile when the mock covers short and narrow translated layouts.
+
 
 #### 2026-05-25 — Canonical page widths + PageHeader: two named tokens (narrow / wide) instead of the mock's case-by-case max-w-\*
 
@@ -1380,6 +1480,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws the page.
 
 ### Navigation & App shell
+
+#### 2026-12-17 — Location context and work waiting for review
+
+- **Issue/PR**: #3254, #3277, #3278, #3248
+- **Mock**: [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) links to a separate dashboard and omits the tracking totals.
+- **Reality**: All Items comes first. The sidebar, tour and command palette point to Reports & Analytics. Areas keep Locations current. Inbox, Warranties, Lent out and In service show group counts. On phones the sticky header keeps both rows above the content and list and report pages use a single horizontal inset.
+- **Why**: The current section stays clear. Pending work and deadlines are visible before opening a page. A single inset leaves room for search and actions on narrow screens.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.
 
 #### 2026-12-16 — Two rows for the top bar on narrow screens
 
@@ -1784,6 +1893,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Empty / Error / Loading states
 
+#### 2026-12-17 — First records, clear filters and read-only alternatives
+
+- **Issue/PR**: #3280
+- **Mock**: [EmptyStatesView](../../design-mocks/src/views/EmptyStatesView.tsx) shows first use without the full set of roles, tabs and query states.
+- **Reality**: Items, places, sellers, item types and warranties omit idle search or summaries on first use. Empty tabs in Trash name the collection and link back to its source. Backup offers writes only to owners and administrators. Inbox and Upcoming let a member leave a filter with no results.
+- **Why**: An empty tab can coexist with records elsewhere. Members need a usable next step even when they cannot create a record. See the [coverage checklist](empty-states.md).
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile the corresponding first-use and filtered states when they reach the upstream mock.
+
+#### 2026-12-17 — Only actionable checks and first-use guidance for tracking
+
+- **Issue/PR**: #3276, #3278, #3280, #3281
+- **Mock**: [EmptyStatesView](../../design-mocks/src/views/EmptyStatesView.tsx) provides a page-level pattern without dedicated tracking histories or Inbox checks.
+- **Reality**: A first loan or repair starts from Open items. Tabs keep group totals when a filter has no matches, with Show all to restore the history. The Inbox omits empty optional checks and keeps their loading and retry states.
+- **Why**: Members can distinguish an empty history, an empty tab and a failed request.
+- **Approved by**: user (explicit) for #3247, retaining the existing visual language.
+- **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.
+
 #### 2026-05-20 — Admin 403 page reuses the 404 empty-state pattern
 
 - **Issue/PR**: #1752 / PR #1773
@@ -1961,6 +2088,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Other
 
+#### 2026-12-17 — First maintenance schedule
+
+- **Issue/PR**: #3282
+- **Mock**: No inventory maintenance page or tab. The [showcase empty state](../../design-mocks/src/views/UIShowcaseView.tsx) pairs an explanation with a button.
+- **Reality**: A calendar icon and **Open items** point to the current group’s items. The item tab places one **Add schedule** action next to a filter example when allowed. Viewers and ineligible items get guidance. The group table includes paused schedules and page controls for more than 100 rows.
+- **Why**: Not present in mock. The group overview needs a route to the item where a schedule starts. The absence of upcoming work alone says nothing about existing schedules.
+- **Approved by**: user (explicit) for #3247
+- **Reversion plan**: Align with the mock when it covers the group overview and the item tab.
+
 #### 2026-05-17 — Maintenance reminders surface (#1368) has no design mock
 
 - **Issue/PR**: #1368 / PR (this branch)
@@ -2007,6 +2143,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws tenant actions; otherwise permanent.
 
 ### Reports
+
+#### 2026-12-17 — Insurance report thumbnails
+
+- **Issue/PR**: #3269
+- **Mock**: [InsuranceReportView](../../design-mocks/src/views/InsuranceReportView.tsx) uses a three-column square photo grid.
+- **Reality**: Both report modes use an adaptive grid of uncropped photos up to 300 CSS pixels wide. Print uses two columns and waits for higher-resolution images where available.
+- **Why**: A small square crop can hide the ends of an item or cut off its label. The largest thumbnail preserves detail on dense displays and paper without loading each original.
+- **Approved by**: user (explicit) for #3247.
+- **Reversion plan**: Reconcile when the mock includes adaptive thumbnails and print sizes.
 
 #### 2026-12-16 — Wait for the selected item's photo list before printing
 

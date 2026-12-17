@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils"
 export interface ExportRowProps {
   export: Export
   detailHref: string
-  onDelete: () => void
+  onDelete?: () => void
   onRestore?: () => void
 }
 
@@ -145,22 +145,24 @@ export function ExportRow({ export: exp, detailHref, onDelete, onRestore }: Expo
           )}
         </div>
 
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          onClick={onDelete}
-          disabled={isDeleted}
-          data-testid={`export-row-${exp.id}-delete`}
-          aria-label={t("exports:actions.delete")}
-          className="size-8 shrink-0 text-muted-foreground transition-opacity hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
-        >
-          <Trash2 className="size-4" aria-hidden="true" />
-        </Button>
+        {onDelete && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={onDelete}
+            disabled={isDeleted}
+            data-testid={`export-row-${exp.id}-delete`}
+            aria-label={t("exports:actions.delete")}
+            className="size-8 shrink-0 text-muted-foreground transition-opacity hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
       {isCompleted && !isDeleted && (
-        <div className="flex items-center gap-2 sm:shrink-0 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+        <div className="flex items-center gap-2 sm:shrink-0 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           {showRestore && (
             <Button
               type="button"

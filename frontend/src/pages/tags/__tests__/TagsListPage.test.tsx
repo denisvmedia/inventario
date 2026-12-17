@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { http, HttpResponse } from "msw"
@@ -14,13 +14,7 @@ import { __resetHttpForTests } from "@/lib/http"
 import { createQueryClient } from "@/lib/query-client"
 import { TagsListPage } from "@/pages/tags/TagsListPage"
 import { toastSpies } from "@/test/global-mocks"
-import {
-  apiUrl,
-  commodityHandlers,
-  groupHandlers,
-  memberHandlers,
-  tagHandlers,
-} from "@/test/handlers"
+import { apiUrl, groupHandlers, memberHandlers, tagHandlers } from "@/test/handlers"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
 import { server } from "@/test/server"
@@ -73,26 +67,9 @@ beforeEach(() => {
   server.use(...memberHandlers.asRole("g1", "owner"))
 })
 
-// One commodity tagged with "kitchen" so the row's preview-chip path
-// renders. The Tags page client-side aggregates commodities into a
-// `slug → [items]` map, so we need at least one row that references the
-// tag fixture below.
-const commodityFixture = [
-  {
-    id: "c1",
-    type: "commodities",
-    attributes: {
-      name: "Espresso machine",
-      short_name: "Espresso",
-      tags: ["kitchen"],
-    },
-  },
-]
-
 function seed() {
   server.use(
     ...groupHandlers.list(groupFixture),
-    ...commodityHandlers.list(SLUG, commodityFixture),
     ...tagHandlers.stats(SLUG, {
       tags_total: 3,
       commodity_tags_total: 2,
@@ -141,7 +118,7 @@ describe("<TagsListPage />", () => {
     renderPage()
     expect(await screen.findByTestId("tag-row-kitchen")).toBeVisible()
     expect(screen.getByTestId("tag-row-kitchen-usage")).toHaveTextContent("2 items")
-    expect(screen.getByTestId("tag-row-garden-usage")).toHaveTextContent(/Not used yet/i)
+    expect(screen.getByTestId("tag-row-garden-usage")).toHaveTextContent("0 items")
   })
 
   it("switches to the file-tags view via the kind toggle", async () => {
@@ -175,13 +152,86 @@ describe("<TagsListPage />", () => {
     )
   })
 
-  it("renders item-preview chips for tags with usage", async () => {
+  it("uses the complete per-kind totals even when no sample items are available", async () => {
     seed()
+    const label = "A".repeat(90)
+    const user = userEvent.setup()
+    const commodityRequests: string[] = []
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        commodityRequests.push(request.url)
+        return HttpResponse.json({ data: [] })
+      }),
+      http.get(apiUrl(`/g/${SLUG}/tags`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        const files = params.get("kind") === "file"
+        const usage = files ? { files: 1, commodities: 0 } : { files: 0, commodities: 105 }
+        const meta = params.get("include") === "usage" ? { usage } : undefined
+        return HttpResponse.json({
+          data: [{ id: "t1", slug: "rare", label, color: "amber", meta }],
+        })
+      })
+    )
     renderPage()
-    // The Tags page pulls /commodities once, builds a slug→items map and
-    // surfaces up to 2 names + an overflow count on each row.
-    const preview = await screen.findByTestId("tag-row-kitchen-preview")
-    expect(preview).toHaveTextContent("Espresso")
+    expect(await screen.findByTestId("tag-row-rare-link")).toHaveTextContent(label)
+    expect(screen.getByTestId("tag-row-rare-link")).toHaveTextContent("105 items")
+    expect(screen.getByRole("button", { name: `Edit tag ${label}` })).toBeVisible()
+    await user.click(screen.getByTestId("tags-view-file"))
+    await waitFor(() => expect(screen.getByTestId("tag-row-rare-link")).toHaveTextContent("1 file"))
+    expect(screen.getByTestId("tag-row-rare-link")).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/files?tags=rare`
+    )
+    expect(commodityRequests).toEqual([])
+  })
+
+  it("switches scopes and resets the page after paging through a large tag list", async () => {
+    seed()
+    const user = userEvent.setup()
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/tags`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        const slug = `${params.get("kind")}-${params.get("page")}`
+        return HttpResponse.json({
+          data: [{ id: "t1", slug, label: slug, color: "amber" }],
+          meta: { total: 101 },
+        })
+      })
+    )
+    renderPage()
+    await user.click(await screen.findByTestId("tags-pagination-page-2"))
+    expect(await screen.findByTestId("tag-row-commodity-2")).toBeVisible()
+    await user.click(screen.getByTestId("tags-view-file"))
+    expect(await screen.findByTestId("tag-row-file-1")).toBeVisible()
+  })
+
+  it("offers a single create action with a scope-specific example before first use", async () => {
+    seed()
+    server.use(...tagHandlers.list(SLUG, []))
+    renderPage()
+    expect(await screen.findByTestId("tags-list-empty")).toHaveTextContent("Fragile")
+    expect(screen.getAllByTestId("tags-create-button")).toHaveLength(1)
+    expect(screen.queryByTestId("tags-sort")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("tags-search-input")).not.toBeInTheDocument()
+  })
+
+  it("preserves search controls and clears a filtered miss", async () => {
+    seed()
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/tags`), ({ request }) => {
+        const filtered = new URL(request.url).searchParams.has("q")
+        return HttpResponse.json({
+          data: filtered ? [] : [{ id: "t1", slug: "rare", label: "Rare", color: "amber" }],
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(await screen.findByTestId("tags-search-input"), "absent")
+    const miss = await screen.findByTestId("tags-list-empty")
+    expect(miss).toHaveTextContent("absent")
+    await user.click(within(miss).getByRole("button", { name: "Clear search" }))
+    expect(await screen.findByTestId("tag-row-rare")).toBeVisible()
   })
 
   it("opens the create dialog from the CTA", async () => {
@@ -319,7 +369,6 @@ describe("<TagsListPage />", () => {
   it("renders the error block when /tags returns 500", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, []),
       ...tagHandlers.stats(SLUG, {
         tags_total: 0,
         items_tagged: 0,
@@ -348,6 +397,24 @@ describe("<TagsListPage />", () => {
 
 describe("<TagsListPage /> as a viewer (#2886)", () => {
   // The server takes tag writes from users, admins and owners only.
+  it("offers the matching list instead of a create action for an empty scope", async () => {
+    const user = userEvent.setup()
+    seed()
+    server.use(...memberHandlers.asRole("g1", "viewer"), ...tagHandlers.list(SLUG, []))
+    renderPage()
+    expect(await screen.findByRole("link", { name: "Open items" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities`
+    )
+    await user.click(screen.getByTestId("tags-view-file"))
+    expect(await screen.findByRole("link", { name: "Open files" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/files`
+    )
+    expect(screen.queryByTestId("tags-create-button")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("tags-inline-create-toggle")).not.toBeInTheDocument()
+  })
+
   it("offers no create, rename or delete", async () => {
     server.use(...memberHandlers.asRole("g1", "viewer"))
     seed()

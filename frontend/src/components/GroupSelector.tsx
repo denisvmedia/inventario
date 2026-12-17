@@ -3,6 +3,7 @@ import { Building2, Check, ChevronsUpDown, Plus, Settings } from "lucide-react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
+import { useGuardedAction } from "@/hooks/HistoryGuardContext"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +27,7 @@ import { withGroupQuery } from "@/lib/group-aware-url"
 export function GroupSelector() {
   const { groups, currentGroup } = useCurrentGroup()
   const navigate = useNavigate()
+  const guard = useGuardedAction()
   const params = useParams<{ groupSlug?: string }>()
   const { t } = useTranslation()
   const switchGroup = useSwitchGroup()
@@ -112,7 +114,7 @@ export function GroupSelector() {
                   setOpen(false)
                   // The :id in the path is enough to resolve the group
                   // (GroupContext.idFromPath fallback), so no ?g= here.
-                  navigate(`/groups/${encodeURIComponent(currentGroup.id!)}/settings`)
+                  guard(() => navigate(`/groups/${encodeURIComponent(currentGroup.id!)}/settings`))
                 }}
               >
                 <div className="flex size-6 items-center justify-center rounded-md border border-dashed border-border">
@@ -128,7 +130,7 @@ export function GroupSelector() {
                 // /groups/new is path-clean; pin the active group as
                 // ?g= so the sidebar keeps its inventory rows while the
                 // user fills out the create-group form.
-                navigate(withGroupQuery("/groups/new", currentGroup?.slug))
+                guard(() => navigate(withGroupQuery("/groups/new", currentGroup?.slug)))
               }}
             >
               <div className="flex size-6 items-center justify-center rounded-md border border-dashed border-border">

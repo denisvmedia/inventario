@@ -1,5 +1,4 @@
 import type { ReactNode } from "react"
-import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Calendar, type LucideIcon } from "lucide-react"
 
@@ -7,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
+import { CommodityPageLink, CommodityPreviewLink } from "@/components/items/CommodityListLinks"
 import { SearchMatchHint } from "@/components/items/SearchMatchHint"
 import { PHOTO_CARD_IMAGE_SIZES } from "@/components/items/photoCardSizes"
 import { TagPill } from "@/components/tags/TagPill"
@@ -30,7 +30,6 @@ export interface CommodityCardProps {
   listContext: ListContext
   selected: boolean
   onToggleSelected: (id: string) => void
-  onPreview: (id: string) => void
   areaName: (id?: string) => string
   // The icon of an item type, by slug.
   typeIcon: (type?: string) => LucideIcon | undefined
@@ -59,7 +58,7 @@ export function CommodityPhotoGrid({
   return (
     <div className="@container">
       <div
-        className="grid grid-cols-2 gap-4 @xl:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5 @6xl:grid-cols-6"
+        className="grid grid-cols-1 gap-4 @min-[17rem]:grid-cols-2 @xl:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5 @6xl:grid-cols-6"
         {...rest}
       >
         {children}
@@ -78,7 +77,6 @@ export function CommodityPhotoCard({
   listContext,
   selected,
   onToggleSelected,
-  onPreview,
   areaName,
   typeIcon,
   tagLabel,
@@ -92,8 +90,6 @@ export function CommodityPhotoCard({
   const { t } = useTranslation()
   const id = row.id ?? ""
   const detailHref = slug && id ? commodityHref(slug, id, listContext) : "#"
-  const status = row.status as CommodityStatusValue | undefined
-  const tone = status ? COMMODITY_STATUS_TONES[status] : ""
   const area = areaName(row.area_id)
   const brandModel = brandModelText(row)
   const purchaseDateShort = row.purchase_date
@@ -102,17 +98,10 @@ export function CommodityPhotoCard({
   const purchaseDateLabel = purchaseDateShort
     ? t("commodities:card.purchasedOn", { date: purchaseDateShort })
     : undefined
-  // A plain click opens the item over the list; a modified or middle click
-  // falls through to the link, for a new tab.
-  function handleCardClick(e: React.MouseEvent<HTMLAnchorElement>) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-    e.preventDefault()
-    onPreview(id)
-  }
   return (
     <Card
       className={cn(
-        "relative gap-0 py-0 transition-all hover:-translate-y-0.5 hover:shadow-md",
+        "relative min-w-0 gap-0 py-0 transition-all hover:-translate-y-0.5 hover:shadow-md",
         row.draft && "border-dashed opacity-70"
       )}
       data-testid="commodity-card"
@@ -122,13 +111,8 @@ export function CommodityPhotoCard({
       {/* The card-wide link sits under the content, which lets clicks
           through (`pointer-events-none`); the checkbox and the tag pills
           take their own clicks above it. Same pattern as the compact card. */}
-      <Link
-        to={detailHref}
-        aria-label={row.name ?? ""}
-        onClick={handleCardClick}
-        className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring/50"
-        data-testid="commodity-card-link"
-      />
+      <CommodityPreviewLink href={detailHref} name={row.name} />
+      <CommodityPageLink href={detailHref} name={row.name} photo />
       <div className="pointer-events-none relative aspect-[4/3] overflow-hidden rounded-t-xl border-b">
         <CommodityThumb
           fill
@@ -146,7 +130,7 @@ export function CommodityPhotoCard({
         onCheckedChange={() => onToggleSelected(id)}
         aria-label={t("commodities:list.selectItem", { name: row.name ?? "" })}
         data-testid="commodity-select"
-        className="pointer-events-auto absolute top-2 left-2 z-10 bg-background dark:bg-background"
+        className="pointer-events-auto absolute top-2 left-2 z-10 size-5 after:absolute after:-inset-2 bg-background dark:bg-background"
       />
       <div className="pointer-events-none flex flex-1 flex-col gap-1.5 p-3">
         <div className="min-w-0">
@@ -173,42 +157,7 @@ export function CommodityPhotoCard({
           ) : null}
           <SearchMatchHint match={match} tagLabel={tagLabel} />
         </div>
-        <div className="flex flex-wrap items-center gap-1">
-          {row.draft ? (
-            <Badge variant="outline" className="h-4 border-dashed px-1 text-[10px]">
-              {t("commodities:list.draftBadge")}
-            </Badge>
-          ) : null}
-          {lent ? (
-            <Badge
-              variant="secondary"
-              className="h-4 px-1 text-[10px]"
-              data-testid="commodity-lent-badge"
-            >
-              {t("loans:badge.lentOut")}
-            </Badge>
-          ) : null}
-          {inService ? (
-            <Badge
-              variant="secondary"
-              className="h-4 px-1 text-[10px]"
-              data-testid="commodity-in-service-badge"
-            >
-              {t("services:badge.inService")}
-            </Badge>
-          ) : null}
-          {status && status !== "in_use" ? (
-            <span className={cn("rounded-full border px-1.5 py-0.5 text-[10px] font-medium", tone)}>
-              {t(`commodities:status.${status}`)}
-            </span>
-          ) : null}
-          <WarrantyBadge
-            source={{ warranty_expires_at: row.warranty_expires_at }}
-            showIcon={false}
-            className="h-4 px-1.5 text-[10px]"
-            data-testid="commodity-card-warranty"
-          />
-        </div>
+        <CommodityBadges row={row} lent={lent} inService={inService} />
         {row.tags && row.tags.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {row.tags.slice(0, 3).map((tagSlug) => {
@@ -220,14 +169,14 @@ export function CommodityPhotoCard({
                   color={tag.color}
                   size="xs"
                   href={tagHref(tagSlug)}
-                  className="pointer-events-auto relative z-10"
+                  className="pointer-events-auto relative z-10 h-auto min-h-4 max-w-full [overflow-wrap:anywhere]"
                   data-testid="commodity-card-tag"
                 />
               )
             })}
           </div>
         ) : null}
-        <div className="mt-auto flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
           {purchaseDateShort ? (
             <span
               className="inline-flex min-w-0 items-center gap-1"
@@ -241,12 +190,61 @@ export function CommodityPhotoCard({
           ) : (
             <span />
           )}
-          <span className="shrink-0 font-medium text-foreground">
+          <span className="max-w-full font-medium text-foreground [overflow-wrap:anywhere]">
             {formatPrice(row.current_price, currency, "—", formatCurrency)}
           </span>
         </div>
       </div>
     </Card>
+  )
+}
+
+export function CommodityBadges({
+  row,
+  lent,
+  inService,
+  table,
+}: Pick<CommodityCardProps, "row" | "lent" | "inService"> & { table?: boolean }) {
+  const { t } = useTranslation()
+  const status = row.status as CommodityStatusValue | undefined
+  const tone = status ? COMMODITY_STATUS_TONES[status] : ""
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1 [&>*]:h-auto [&>*]:min-h-4 [&>*]:max-w-full [&>*]:whitespace-normal [&>*]:[overflow-wrap:anywhere]">
+      {row.draft ? (
+        <Badge variant="outline" className="h-4 border-dashed px-1 text-[10px]">
+          {t("commodities:list.draftBadge")}
+        </Badge>
+      ) : null}
+      {lent ? (
+        <Badge
+          variant="secondary"
+          className="h-4 px-1 text-[10px]"
+          data-testid="commodity-lent-badge"
+        >
+          {t("loans:badge.lentOut")}
+        </Badge>
+      ) : null}
+      {inService ? (
+        <Badge
+          variant="secondary"
+          className="h-4 px-1 text-[10px]"
+          data-testid="commodity-in-service-badge"
+        >
+          {t("services:badge.inService")}
+        </Badge>
+      ) : null}
+      {status && status !== "in_use" ? (
+        <span className={cn("rounded-full border px-1.5 py-0.5 text-[10px] font-medium", tone)}>
+          {t(`commodities:status.${status}`)}
+        </span>
+      ) : null}
+      <WarrantyBadge
+        source={{ warranty_expires_at: row.warranty_expires_at }}
+        showIcon={false}
+        className="h-4 px-1.5 text-[10px]"
+        data-testid={table ? "commodity-row-warranty" : "commodity-card-warranty"}
+      />
+    </div>
   )
 }
 

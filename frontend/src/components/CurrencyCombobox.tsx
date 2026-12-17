@@ -85,9 +85,9 @@ export function CurrencyCombobox({
           aria-label={ariaLabel ?? t("groups:create.currencyAriaLabel")}
           disabled={disabled}
           className={cn(
-            "flex h-9 items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs",
+            "flex h-9 items-center justify-between rounded-md border border-field-border bg-field disabled:bg-muted px-3 py-1 text-sm shadow-xs",
             "transition-[color,box-shadow] outline-none placeholder:text-muted-foreground",
-            "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
             "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
             "disabled:cursor-not-allowed disabled:opacity-50",
             "font-mono uppercase",

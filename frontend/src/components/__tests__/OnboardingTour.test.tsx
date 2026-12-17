@@ -10,7 +10,7 @@ import { OnboardingTour, TOUR_STEPS, resolveShownSteps } from "@/components/Onbo
 const ALL_TARGETS = [
   "welcome",
   "add-item",
-  "nav-dashboard",
+  "nav-reports",
   "nav-locations",
   "nav-items",
   "nav-warranties",
@@ -200,7 +200,7 @@ describe("OnboardingTour", () => {
     expect(shown).toEqual([
       "welcome",
       "addItem",
-      "navDashboard",
+      "navReports",
       "navItems",
       "navWarranties",
       "navFiles",
@@ -211,11 +211,11 @@ describe("OnboardingTour", () => {
   it("Back returns to the previous shown step, skipping the missing one", () => {
     mountTargets(ALL_TARGETS.filter((k) => k !== "nav-locations"))
     render(<StatefulTour onFinish={() => {}} onClose={() => {}} />)
-    // welcome → addItem → navDashboard → navItems
+    // welcome → addItem → navReports → navItems
     for (let i = 0; i < 3; i += 1) fireEvent.click(screen.getByTestId("onboarding-next"))
     expect(screen.getByTestId("onboarding-card")).toHaveAttribute("data-step", "navItems")
     fireEvent.click(screen.getByTestId("onboarding-prev"))
-    expect(screen.getByTestId("onboarding-card")).toHaveAttribute("data-step", "navDashboard")
+    expect(screen.getByTestId("onboarding-card")).toHaveAttribute("data-step", "navReports")
   })
 
   it("keeps its steps while hidden, even when the targets go away for a moment", async () => {

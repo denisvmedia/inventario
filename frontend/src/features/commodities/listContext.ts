@@ -1,18 +1,8 @@
-// The Items list as a list context (lib/list-context.ts): how its URL turns
-// into a query, and how an item opened from it finds its way back and to its
-// neighbors. CommoditiesListPage and the item page both read the list URL
-// through `parseCommoditiesListParams`, so they ask the server the same
-// question under the same query key and share the cached pages.
-import { listPageQuery, type ListPageSource } from "@/hooks/useListNavigation"
-import {
-  listContextPage,
-  listContextParams,
-  withListContext,
-  type ListContext,
-} from "@/lib/list-context"
+// Shared Items list parameters and return URLs. Only Inbox review uses
+// item-to-item navigation, with its own source in features/inbox.
+import { withListContext, type ListContext } from "@/lib/list-context"
 
-import { listCommodities, type ListCommoditiesOptions } from "./api"
-import { commodityKeys } from "./keys"
+import type { ListCommoditiesOptions } from "./api"
 import { commodityQueryToListOptions, parseCommodityQuery, type CommodityQuery } from "./query"
 
 /** The page sizes the Items list offers, smallest first. */
@@ -92,31 +82,6 @@ export function parsePageSize(raw: string | null): CommoditiesPageSize | undefin
 
 export function commoditiesListPath(slug: string): string {
   return `/g/${encodeURIComponent(slug)}/commodities`
-}
-
-/** True when the context is the group's Items list, the one an item can walk. */
-export function isCommoditiesListContext(ctx: ListContext, slug: string): boolean {
-  return !!slug && ctx.pathname === commoditiesListPath(slug)
-}
-
-/** The Items list behind a context, as a source for useListNavigation. */
-export function commoditiesListSource(ctx: ListContext, slug: string): ListPageSource {
-  const base = parseCommoditiesListParams(listContextParams(ctx), { remembered: false })
-  return {
-    pageSize: base.perPage,
-    page: listContextPage(ctx),
-    pageQuery: (page) => {
-      const opts = commoditiesListOptions({ ...base, page })
-      return listPageQuery({
-        queryKey: commodityKeys.list(slug, opts),
-        queryFn: ({ signal }) => listCommodities({ ...opts, signal }),
-        select: (data) => ({
-          ids: data.commodities.map((c) => c.id ?? ""),
-          total: data.total,
-        }),
-      })
-    },
-  }
 }
 
 /**

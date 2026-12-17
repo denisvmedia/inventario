@@ -33,7 +33,7 @@ function HiddenSectionNotice({ section }: { section: GroupSection }) {
   const settingsHref = currentGroup?.id
     ? `/groups/${encodeURIComponent(currentGroup.id)}/settings?section=sections`
     : null
-  const dashboardHref = currentGroup?.slug ? `/g/${encodeURIComponent(currentGroup.slug)}` : "/"
+  const inventoryHref = currentGroup?.slug ? `/g/${encodeURIComponent(currentGroup.slug)}` : "/"
 
   return (
     <>
@@ -62,7 +62,7 @@ function HiddenSectionNotice({ section }: { section: GroupSection }) {
               </Button>
             ) : null}
             <Button asChild size="sm" variant="outline">
-              <Link to={dashboardHref}>{t("groups:hiddenSection.goToDashboard")}</Link>
+              <Link to={inventoryHref}>{t("groups:hiddenSection.goToItems")}</Link>
             </Button>
           </div>
         </div>

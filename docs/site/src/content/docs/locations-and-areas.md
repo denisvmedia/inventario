@@ -15,7 +15,7 @@ This page walks you through creating and editing both, placing items, the "No lo
 - An **area** belongs to exactly one location, and is where items actually live — an item is filed under an area, never directly under a location.
 - An item's location is derived from its area: pick the area, and Inventario knows which location it's in.
 
-Open **Locations** in the sidebar to see every location in your current group. Each location is a card showing its icon, name, a one-line description (or address), and stat chips for how many **areas** and **items** it holds. Click a card to open the location, where you'll see its areas laid out as tiles and a Files panel underneath. Click an area tile to open the area, which shows the items inside it with search, filters, sorting, and a grid/list toggle.
+Open **Locations** in the sidebar to see every location in your current group. Each location is a card showing its icon, name, a one-line description (or address), and stat chips for how many **areas** and **items** it holds. Click a card to open the location, where you'll see its areas laid out as tiles and a Files panel underneath. Click an area tile to open the area, which shows the items inside it with the same search, filters, sorting, and three layouts as **All Items**.
 
 To see every item of a location at once, across its areas, choose the location in the **Location** filter on **All Items**, or use **Show items** next to the location in [search](../getting-started/#find-anything). See [The All Items page](../items/#the-all-items-page-search-filter-sort).
 
@@ -57,7 +57,23 @@ Then:
 
 The area shows up as a tile on its location's page. Click the tile to open the area and start adding items.
 
-![An area detail page listing the items inside it with search, filters, and a grid/list toggle](../../assets/screenshots/area-detail.png)
+Choose **Add item** above the search box to file a new item directly in
+this area. Switch between **Photo cards**, **Compact cards**, and **List**
+as on [All Items](../items/#the-all-items-page-search-filter-sort).
+The area stays fixed when you clear filters, follow a tag, or select all
+matching items for a bulk edit. The item and active warranty counts follow
+the filters. Estimated value covers the whole area.
+
+Select a card or row for **Quick view**, or choose **Details** to open the
+item page. Browser Back returns to this area with its search and page intact.
+
+![An area with compact cards, item counts, search, filters, and layout choices](../../assets/screenshots/area-detail.png)
+
+To save a floor plan or a room photo, open the **Files** panel and click
+**Add files**. Choose **Upload from device** for a new file or
+[**Choose from Files**](../files-and-photos/#attach-a-file-you-already-have)
+to link an existing one. Both options appear directly in the panel once
+it has an attachment.
 
 ## Create a place from an item
 
@@ -94,7 +110,7 @@ the layouts and printing tips, see
 
 ## Assign an item to an area
 
-When you first create an item, Inventario doesn't ask where it lives — you can save it and place it later (see [Items](../items/) for the full add flow). You file an item into an area from its **Edit** form, or from the pencil next to **Location** on its **Details** tab:
+When you create an item from **All Items**, you can save it and place it later (see [Items](../items/) for the full add flow). You file an item into an area from its **Edit** form, or from the pencil next to **Location** on its **Details** tab:
 
 1. Open the item and click **Edit**, or click the pencil next to **Location**.
 2. Use the paired **Location** and **Area** pickers:
@@ -151,6 +167,6 @@ Un-located items show up under the **No location** filter on the Items list, so 
 
 - [Items](../items/) — adding, editing, and finding the things you store.
 - [Files & photos](../files-and-photos/) — locations and areas have their own Files panels, too.
-- [Reports](../reports/) — generate an insurance report scoped to a single location.
+- [Reports & Analytics](../reports/) — generate an insurance report scoped to a single location.
 - [Tags](../tags/) — flexible labels that work across items, independent of where they're stored.
 - [Backup & restore](../backup-and-restore/) — export a full database or just selected locations, areas, or items.

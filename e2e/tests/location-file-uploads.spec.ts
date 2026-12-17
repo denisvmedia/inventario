@@ -47,6 +47,7 @@ test.describe('Location quick-attach', () => {
     await expect(page.getByTestId('entity-files-panel-empty')).toBeVisible()
 
     recorder.log(`Step ${step++}: opening attach dialog + uploading 2 files`)
+    await page.getByTestId('entity-files-panel-add').click()
     await page.getByTestId('entity-files-panel-attach').click()
     await uploadViaDialog(
       page,

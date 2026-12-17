@@ -114,6 +114,21 @@ describe("<FilesListPage />", () => {
     expect(await screen.findByTestId("files-empty")).toBeInTheDocument()
   })
 
+  it("clears a filtered miss and keeps the selected layout", async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(SLUG, [fileRow("first")]),
+      ...fileHandlers.counts(SLUG, { all: 1 })
+    )
+    renderPage(`/g/${SLUG}/files?q=missing&tags=invoice&category=documents&view=grid`)
+    const clear = await screen.findByRole("button", { name: "Clear filters" })
+    expect(screen.getByTestId("files-search-input")).toHaveValue("missing")
+    await user.click(clear)
+    expect(await screen.findByTestId("file-card-first")).toBeVisible()
+    expect(screen.getByTestId("files-search-input")).toHaveValue("")
+  })
+
   it("lists files returned from the BE and renders them as list rows by default", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -145,7 +160,7 @@ describe("<FilesListPage />", () => {
     // sum across the three remaining buckets.
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...fileHandlers.list(SLUG, []),
+      ...fileHandlers.list(SLUG, [fileRow("f1")], { total: 11 }),
       ...fileHandlers.counts(SLUG, { all: 11, images: 3, documents: 6, other: 2 })
     )
     renderPage()
@@ -234,6 +249,7 @@ describe("<FilesListPage />", () => {
     )
     renderPage()
     expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(screen.queryByTestId("files-empty")).toBeNull()
   })
 
   it("renders the empty-state with the upload CTA when no filters are active", async () => {
@@ -244,6 +260,9 @@ describe("<FilesListPage />", () => {
     )
     renderPage()
     await screen.findByTestId("files-empty")
+    expect(screen.queryByTestId("files-search-input")).toBeNull()
+    expect(screen.queryByTestId("files-tile-all")).toBeNull()
+    expect(screen.getAllByRole("button", { name: /upload/i })).toHaveLength(1)
     // The empty-state subtitle is the no-filters branch; ensures the
     // hasFilters=false render path is covered.
     expect(screen.getByRole("button", { name: /upload your first file/i })).toBeInTheDocument()
@@ -437,8 +456,8 @@ describe("<FilesListPage />", () => {
     const user = userEvent.setup()
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...fileHandlers.list(SLUG, []),
-      ...fileHandlers.counts(SLUG, { all: 0 })
+      ...fileHandlers.list(SLUG, [fileRow("f1")]),
+      ...fileHandlers.counts(SLUG, { all: 1 })
     )
     renderPage()
     const pill = await screen.findByTestId("files-tag-pill-warranty")
@@ -461,9 +480,9 @@ describe("<FilesListPage />", () => {
       ]),
       http.get(apiUrl(`/g/${SLUG}/files`), ({ request }) => {
         queries.push(new URL(request.url).searchParams)
-        return HttpResponse.json({ data: [], meta: { total: 0 } })
+        return HttpResponse.json({ data: [fileRow("f1").attributes], meta: { total: 1 } })
       }),
-      ...fileHandlers.counts(SLUG, { all: 0 })
+      ...fileHandlers.counts(SLUG, { all: 1 })
     )
     renderPage()
     await user.click(await screen.findByTestId("files-tag-picker"))

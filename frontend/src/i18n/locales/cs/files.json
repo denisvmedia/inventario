@@ -105,12 +105,15 @@
   "empty": {
     "filteredSubtitle": "Zkuste jinou kategorii, hledaný výraz nebo štítek.",
     "filteredTitle": "Vašim filtrům neodpovídají žádné soubory",
-    "subtitle": "Nahrajte fotky, faktury nebo dokumenty a připojte je k položkám a umístěním.",
-    "title": "Zatím žádné soubory",
-    "uploadCta": "Nahrát první soubor"
+    "subtitle": "Mějte fotky, účtenky a návody na jednom místě. Jedna účtenka může patřit k více položkám.",
+    "title": "Soubory vaší skupiny",
+    "uploadCta": "Nahrát první soubor",
+    "clearFilters": "Zrušit filtry",
+    "showAll": "Zobrazit všechny soubory",
+    "viewer": "Až někdo ze skupiny nahraje fotky, účtenky nebo návody, najdete je tady."
   },
   "entityPanel": {
-    "attach": "Připojit soubory",
+    "attach": "Nahrát ze zařízení",
     "description_one": "{{count}} soubor připojen",
     "description_few": "{{count}} soubory připojeny",
     "description_many": "{{count}} souboru připojeno",
@@ -119,11 +122,13 @@
     "dropOverlay_area": "Přetáhněte soubory pro připojení k této oblasti",
     "dropOverlay_commodity": "Přetáhněte soubory pro připojení k této položce",
     "dropOverlay_location": "Přetáhněte soubory pro připojení k tomuto umístění",
-    "empty": "Zatím nejsou připojeny žádné soubory.",
-    "errorDescription": "Soubory pro tuto entitu se nepodařilo načíst. Zkuste to za chvíli znovu.",
+    "errorDescription": "Zkontrolujte připojení a zkuste to znovu.",
     "errorTitle": "Soubory se nepodařilo načíst",
     "title": "Soubory",
-    "attachExisting": "Připojit existující"
+    "attachExisting": "Vybrat ze souborů",
+    "add": "Přidat soubory",
+    "emptyLocation": "Zatím tu nejsou žádné soubory. K tomuto místu může patřit fotka budovy, půdorys nebo nájemní smlouva.",
+    "emptyArea": "Zatím tu nejsou žádné soubory. K této oblasti může patřit fotka místnosti, půdorys nebo účtenka za opravu."
   },
   "list": {
     "columnCategory": "Kategorie",
@@ -221,6 +226,7 @@
   "viewer": {
     "close": "Zavřít",
     "continuousView": "Plynulé posouvání",
+    "fit": "Přizpůsobit",
     "fitPage": "Přizpůsobit stránce",
     "fitWidth": "Přizpůsobit šířce",
     "fullscreen": "Celá obrazovka",
@@ -230,6 +236,11 @@
     "prevImage": "Předchozí obrázek",
     "prevPage": "Předchozí stránka",
     "reset": "Obnovit přiblížení",
+    "retry": "Načíst fotky znovu",
+    "scrollBack": "Posunout náhledy doleva",
+    "scrollForward": "Posunout náhledy doprava",
+    "shortcuts": "Šipkami měníte fotky, + a − mění přiblížení, F přizpůsobí velikost a 0 nastaví 100 %.",
+    "showImage": "Zobrazit fotku {{number}}, {{name}}",
     "singlePageView": "Zobrazení jedné stránky",
     "toggleThumbnails": "Přepnout náhledy stránek",
     "zoomIn": "Přiblížit",
@@ -241,7 +252,7 @@
     "attached": "Soubor {{title}} připojen",
     "attachedTo": "Soubor {{title}} připojen k {{name}}",
     "attachLabel": "Připojit {{title}}",
-    "description": "Soubor se jen propojí, nezkopíruje: všude, kde je připojen, zůstává jedním souborem a nezabírá další místo.",
+    "description": "Výběrem souboru se přidá odkaz bez vytvoření kopie.",
     "done": "Hotovo",
     "empty": "Žádné odpovídající soubory.",
     "end": "Konec výsledků.",
@@ -249,7 +260,13 @@
     "range": "{{start}}–{{end}} z {{total}}",
     "searchPlaceholder": "Hledat soubory…",
     "title": "Připojit existující soubor",
-    "titleWithName": "Připojit existující soubor k {{name}}"
+    "titleWithName": "Připojit existující soubor k {{name}}",
+    "clearSearch": "Vymazat hledání",
+    "exitFullscreen": "Ukončit režim celé obrazovky",
+    "first": "V souborech skupiny zatím nic není. Nahrajte sem fotku nebo účtenku a rovnou se připojí.",
+    "preview": "Náhled",
+    "previewLabel": "Náhled souboru {{title}}",
+    "unsupported": "Pro tento typ souboru není náhled k dispozici."
   },
   "links": {
     "detachTitle": "Odpojit soubor „{{file}}“ od „{{name}}“?",
@@ -278,5 +295,40 @@
       "draft": "Koncept",
       "intake": "Přidáno ze souborů"
     }
+  },
+  "original": {
+    "author": "Autor",
+    "captured": "Pořízeno",
+    "created": "Vytvořeno",
+    "description": "Vlastnosti uložené v souboru jsou jen pro čtení. Data jsou v původním formátu.",
+    "dimensions": "Uložené rozměry",
+    "hide": "Skrýt souřadnice",
+    "large": "Metadata lze zobrazit u souborů do {{limit}} MiB. Originál si můžete stáhnout.",
+    "location": "Poloha GPS",
+    "make": "Výrobce fotoaparátu",
+    "missing": "Neuvedeno",
+    "model": "Model fotoaparátu",
+    "modified": "Změněno",
+    "noZone": "(neznámé časové pásmo)",
+    "orientation": "Orientace (EXIF)",
+    "pages": "Počet stran",
+    "pdfTitle": "Uložený název",
+    "pixels": "{{width}} × {{height}} px",
+    "placement": {
+      "clockwise": "90° doprava",
+      "counterclockwise": "90° doleva",
+      "flip": "Svisle převráceno",
+      "inverted": "Otočeno o 180°",
+      "mirror": "Vodorovně převráceno",
+      "transpose": "Převráceno podle hlavní úhlopříčky",
+      "transverse": "Převráceno podle vedlejší úhlopříčky",
+      "upright": "Normální"
+    },
+    "reading": "Načítání metadat…",
+    "reveal": "Zobrazit souřadnice",
+    "source": "Vlastnosti souboru",
+    "title": "Metadata původního souboru",
+    "unreadable": "Soubor se nepodařilo přečíst. Může být poškozený, uzamčený nebo nedostupný. Zkuste ho znovu otevřít.",
+    "unsupported": "Metadata lze zobrazit pouze pro soubory JPEG, PNG a PDF."
   }
 }

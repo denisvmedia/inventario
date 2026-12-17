@@ -77,11 +77,12 @@
     "countLabel_other": "{{count}} exportů",
     "deletedBadge": "Smazáno",
     "description": "Vytvářejte stažitelné zálohy svého inventáře a využijte existující exporty k obnově dat do této skupiny.",
-    "empty": "Zatím žádné exporty — vytvořte první a uchovejte si zálohu této skupiny.",
-    "emptyFiltered": "Žádné smazané exporty.",
+    "empty": "Žádné zálohy k zobrazení",
     "imported": "Naimportováno",
     "sectionHeader": "Exporty",
-    "title": "Záloha a obnova"
+    "title": "Záloha a obnova",
+    "emptyGuide": "Před stěhováním si uložte kopii této skupiny pomocí volby „Nový export“.",
+    "emptyViewer": "O zálohu této skupiny požádejte vlastníka nebo správce."
   },
   "polling": {
     "live": "Živě"

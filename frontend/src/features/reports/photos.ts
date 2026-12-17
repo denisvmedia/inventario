@@ -3,49 +3,44 @@ import type { ListedFile } from "@/features/files/api"
 
 import type { PhotoSize, ReportPhoto } from "./components/PhotoSection"
 
-// pickFileUrl resolves the best image URL for the requested size from a
-// signed-URL payload. For `thumb` we prefer a small/medium thumbnail
-// (smaller payload for the grid); for `full` we prefer the original `url`
-// and only fall back to a thumbnail.
-function pickFileUrl(
-  signed: { url?: string; thumbnails?: Record<string, string> } | undefined,
-  size: PhotoSize
-): string | undefined {
-  if (!signed) return undefined
-  const thumb = signed.thumbnails?.small ?? signed.thumbnails?.medium ?? signed.thumbnails?.large
-  if (size === "thumb") return thumb ?? signed.url
-  return signed.url ?? thumb
+// Both reports draw thumbnails up to 300 CSS pixels across. Prefer the
+// 300/600 pair over the original, including on high-density screens.
+function reportPhoto(
+  size: PhotoSize,
+  name: string,
+  thumbnails?: Record<string, string>,
+  original?: string
+): ReportPhoto[] {
+  const { small, medium, large } = thumbnails ?? {}
+  const url =
+    size === "full" ? original || large || medium || small : medium || large || small || original
+  if (!url) return []
+  return [
+    {
+      url,
+      name,
+      highResolution: size === "thumb" && medium && large ? large : undefined,
+      fallback: [large, medium, small].filter((src): src is string => !!src && src !== url),
+    },
+  ]
 }
 
-// filesToPhotos maps the image-category files attached to a commodity
-// (from `useFiles({ linkedEntityType: "commodity", category: "images" })`)
-// to displayable report photos, dropping any row without a usable URL.
 export function filesToPhotos(rows: ListedFile[], size: PhotoSize): ReportPhoto[] {
-  const out: ReportPhoto[] = []
-  for (const row of rows) {
-    const url = pickFileUrl(row.signedUrl, size)
-    if (!url) continue
-    const name = row.file.title?.trim() || row.file.path?.trim() || row.file.id
-    out.push({ url, name })
-  }
-  return out
+  return rows.flatMap(({ file, signedUrl }) =>
+    reportPhoto(
+      size,
+      file.title?.trim() || file.path?.trim() || file.id,
+      signedUrl?.thumbnails,
+      signedUrl?.inline_url || signedUrl?.url
+    )
+  )
 }
 
-// coverToPhotos maps a single list-mode cover descriptor to a one-element
-// photo list (Location mode shows the cover thumbnail per item). The cover
-// carries only a `thumbnails` map (no full-size URL), so both sizes resolve
-// from it. Returns an empty list when the cover is missing or has no usable
-// URL.
+// Location mode has only the cover variants, even for Full size.
 export function coverToPhotos(
   cover: CommodityCover | undefined,
   size: PhotoSize,
   name: string
 ): ReportPhoto[] {
-  if (!cover?.thumbnails) return []
-  const small = cover.thumbnails.small
-  const medium = cover.thumbnails.medium
-  const large = cover.thumbnails.large
-  const url = size === "thumb" ? (small ?? medium ?? large) : (large ?? medium ?? small)
-  if (!url) return []
-  return [{ url, name }]
+  return reportPhoto(size, name, cover?.thumbnails)
 }

@@ -1,9 +1,18 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import {
   ArrowUpDown,
-  Calendar,
+  CircleHelp,
   ChevronDown,
   Eye,
   EyeOff,
@@ -13,11 +22,13 @@ import {
   List,
   ListFilter,
   MapPinOff,
+  Package,
   Plus,
   Search,
   type LucideIcon,
 } from "lucide-react"
 
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -34,6 +45,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -50,24 +62,27 @@ import { CustomFieldValue } from "@/components/customFields/CustomFieldValue"
 import { CommodityBulkActions } from "@/components/items/CommodityBulkActions"
 import {
   CommodityPhotoCard,
+  CommodityBadges,
   CommodityPhotoGrid,
   CommodityPhotoGridSkeleton,
   type CommodityCardProps,
 } from "@/components/items/CommodityPhotoCard"
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
+import { InventorySummary } from "@/components/items/InventorySummary"
 import { InboxNotice } from "@/components/items/InboxNotice"
 import { IntakeCard } from "@/components/items/IntakeCard"
 import { IntakeUploadDialog } from "@/components/items/IntakeUploadDialog"
 import { SearchMatchHint } from "@/components/items/SearchMatchHint"
 import { TagFilterMenu } from "@/components/tags/TagFilterMenu"
-import { TagPill } from "@/components/tags/TagPill"
+import { CommodityCompactCard } from "@/components/items/CommodityCompactCard"
+import { CommodityPageLink, CommodityPreviewLink } from "@/components/items/CommodityListLinks"
 import { RouteTitle } from "@/components/routing/RouteTitle"
-import { WarrantyBadge } from "@/components/warranty/WarrantyBadge"
 import { useAreas } from "@/features/areas/hooks"
 import type { CustomField } from "@/features/customFields/api"
 import { useCustomFieldColumns } from "@/features/customFields/columns"
 import { isSortableField, sortsDescendingFirst } from "@/features/customFields/conditions"
 import { useCustomFields } from "@/features/customFields/hooks"
+import { ItemBackdropContext } from "@/hooks/useItemReturn"
 import { useLocations } from "@/features/locations/hooks"
 import { brandModelText } from "@/features/commodities/brand"
 import { CommodityThumb } from "@/features/commodities/CommodityThumb"
@@ -77,7 +92,6 @@ import { useSubmitNewItem, type DraftRef } from "@/features/drafts/hooks"
 import {
   COMMODITY_SORT_OPTIONS,
   COMMODITY_STATUSES,
-  COMMODITY_STATUS_TONES,
   COMMODITY_WARRANTY_STATUSES,
   type CommoditySortOption,
   type CommodityStatusValue,
@@ -91,6 +105,7 @@ import {
 import type {
   Commodity,
   CreateCommodityRequest,
+  ListCommoditiesOptions,
   LinkedItemSummary,
 } from "@/features/commodities/api"
 import {
@@ -111,7 +126,6 @@ import {
   COMMODITIES_PAGE_SIZES,
   COMMODITIES_PAGE_SIZE_PARAM,
   commodityHref,
-  commoditiesListPath,
   commoditiesListOptions,
   parsePageSize,
   parseCommoditiesListParams,
@@ -119,7 +133,7 @@ import {
   type CommoditiesPageSize,
 } from "@/features/commodities/listContext"
 import { useCommoditySelection } from "@/features/commodities/selection"
-import { COMMODITIES_VIEW_MODE_KEY } from "@/features/commodities/viewMode"
+import { AREA_VIEW_MODE_KEY, COMMODITIES_VIEW_MODE_KEY } from "@/features/commodities/viewMode"
 import { useGroupMigrationLock } from "@/features/currency-migration/lock"
 import { useOptionalAuth } from "@/features/auth/AuthContext"
 import { addItemSlot } from "@/features/commodities/draft"
@@ -141,7 +155,7 @@ import {
   useOpenedSavedView,
 } from "@/features/saved-views/SavedViewControl"
 import { useAppToast } from "@/hooks/useAppToast"
-import { formatCurrency, formatDate } from "@/lib/intl"
+import { formatCurrency } from "@/lib/intl"
 import { listContextFromLocation, type ListContext } from "@/lib/list-context"
 import { getServerErrorCode, getServerErrorMeta } from "@/lib/server-error"
 import { cn } from "@/lib/utils"
@@ -169,6 +183,15 @@ function isViewMode(value: unknown): value is ViewMode {
 // print labels and delete, on the picked rows or on every item the query
 // matches. A new query clears the selection.
 export function CommoditiesListPage() {
+  return <CommodityBrowser />
+}
+
+interface CommodityBrowserProps {
+  fixedAreaId?: string
+  summary?: (options: ListCommoditiesOptions, total: number | null | undefined) => ReactNode
+}
+
+export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps) {
   const { t } = useTranslation()
   const { currentGroup } = useCurrentGroup()
   const enabled = !!currentGroup
@@ -183,13 +206,24 @@ export function CommoditiesListPage() {
   // re-renders on tab/filter changes, so this hook re-runs and the
   // closure always carries the freshest list URL.
   const listLocation = useLocation()
+  const backdrop = useContext(ItemBackdropContext)
 
   // ---- URL → state ------------------------------------------------------
   // The filter half of the URL is the item query contract
   // (features/commodities/query). The item page reads the same URL through
   // the same parser when it walks this list (features/commodities/listContext),
   // so both share the cache.
-  const listParams = useMemo(() => parseCommoditiesListParams(searchParams), [searchParams])
+  // An area's path owns the scope. Ignore conflicting location filters
+  // even on hand-edited links. The same query drives the list, counts,
+  // tag facets and the server's "select all matching" request.
+  const listParams = useMemo(() => {
+    if (!fixedAreaId) return parseCommoditiesListParams(searchParams)
+    const scoped = new URLSearchParams(searchParams)
+    scoped.delete("location")
+    scoped.delete("unassigned")
+    scoped.set("area", fixedAreaId)
+    return parseCommoditiesListParams(scoped)
+  }, [searchParams, fixedAreaId])
   const { page, perPage, query } = listParams
   const search = query.text
   const types = query.types
@@ -204,8 +238,7 @@ export function CommoditiesListPage() {
   const sortDesc = query.sortDesc
   // One string per distinct query, for effects that react to any change.
   const queryKey = writeCommodityQuery(new URLSearchParams(), query).toString()
-  // Items opened from here carry this list in `?from=`, for Back and for
-  // Previous / Next on the item page.
+  // Items opened from here carry the exact collection URL for Back.
   const listContext = listContextFromLocation(listLocation)
   const urlView = searchParams.get("view")
   // Local override remembers a toolbar flip per-device. `null` means
@@ -217,8 +250,14 @@ export function CommoditiesListPage() {
   // Settings drops the flip on the device it is changed on.
   const [storedView, setStoredView] = useState<ViewMode | null>(() => {
     if (typeof window === "undefined") return null
-    const raw = localStorage.getItem(COMMODITIES_VIEW_MODE_KEY)
-    return isViewMode(raw) ? raw : null
+    try {
+      const raw =
+        localStorage.getItem(COMMODITIES_VIEW_MODE_KEY) ??
+        (fixedAreaId ? localStorage.getItem(AREA_VIEW_MODE_KEY) : null)
+      return isViewMode(raw) ? raw : null
+    } catch {
+      return null
+    }
   })
   const settingsQuery = useUserSettings()
   // Validate the server value the same way we validate `urlView` and
@@ -256,7 +295,7 @@ export function CommoditiesListPage() {
   useEffect(() => {
     if (urlPageSize !== undefined || perPage === COMMODITIES_PAGE_SIZE) return
     // As the backdrop of an open item the list must not navigate.
-    if (!slug || window.location.pathname !== commoditiesListPath(slug)) return
+    if (!slug || window.location.pathname !== listLocation.pathname) return
     setSearchParamsRef.current(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -265,7 +304,7 @@ export function CommoditiesListPage() {
       },
       { replace: true }
     )
-  }, [urlPageSize, perPage, slug])
+  }, [urlPageSize, perPage, slug, listLocation.pathname])
   // Re-seed input when URL search param changes (back/forward).
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setSearchInput(search), [search])
@@ -276,7 +315,10 @@ export function CommoditiesListPage() {
     // the 300ms: by then window.location is the item's URL, so the write
     // navigates back to the list and closes the item's panel.
     if (trimmed === search) return
+    const pathWhenTyped = window.location.pathname
     const handle = window.setTimeout(() => {
+      // The list can still be mounted underneath Quick view.
+      if (window.location.pathname !== pathWhenTyped) return
       const live = new URLSearchParams(window.location.search)
       const liveQuery = parseCommodityQuery(live)
       if (liveQuery.text === trimmed) return
@@ -328,8 +370,9 @@ export function CommoditiesListPage() {
   // Files dropped on the page, or picked with "Add from files", go to the
   // intake dialog, which uploads them and queues them for the AI scan.
   const canWrite = useGroupPermissions().canEditContent
-  const intakeLimits = useIntakeLimits(enabled && canWrite)
-  const intakeEnabled = canWrite && !migrationLock.locked && !!intakeLimits.data?.enabled
+  const intakeLimits = useIntakeLimits(enabled && canWrite && !fixedAreaId)
+  const intakeEnabled =
+    !fixedAreaId && canWrite && !migrationLock.locked && !!intakeLimits.data?.enabled
   const [intakeOpen, setIntakeOpen] = useState(false)
   const [intakeFiles, setIntakeFiles] = useState<File[]>([])
   const drop = useFileDrop(intakeEnabled && !intakeOpen, (files) => {
@@ -406,22 +449,6 @@ export function CommoditiesListPage() {
     // sync), so no disable directive needed.
     setCreateOpen(isCreateRoute)
   }, [isCreateRoute, migrationLock.locked, slug, navigate])
-  // ---- Row → Sheet overlay -------------------------------------------
-  // #1546 modal-routes pattern. A bare row click navigates to
-  // /commodities/:id and stamps the current list URL onto
-  // `state.background`. The router (see app/router.tsx) reads that
-  // state and renders TWO trees: this list as the backdrop + the
-  // CommodityDetailSheet on top. The URL update is what makes back /
-  // forward / `?tab=` deep-links work for the in-session drill-in.
-  // Cmd/Ctrl/Shift-click + middle-button still fall through to the
-  // underlying `<Link>` so opening in a new tab gets the full page
-  // (the new tab carries no `state.background`, so the modal tree
-  // stays unmounted there).
-  function openCommodityInSheet(id: string) {
-    if (!slug || !id) return
-    navigate(commodityHref(slug, id, listContext), { state: { background: listLocation } })
-  }
-
   // ---- URL helpers -------------------------------------------------------
   function updateParams(patch: (params: URLSearchParams) => void, opts?: { keepPage?: boolean }) {
     const next = new URLSearchParams(searchParams)
@@ -434,6 +461,7 @@ export function CommoditiesListPage() {
   // the first page. Parameters the query does not own stay as they are.
   function updateQuery(patch: Partial<CommodityQuery>) {
     const next = writeCommodityQuery(searchParams, { ...query, ...patch })
+    if (fixedAreaId) next.delete("area")
     next.delete("page")
     setSearchParams(next, { replace: true })
   }
@@ -510,7 +538,11 @@ export function CommoditiesListPage() {
   }
   function setViewMode(mode: ViewMode) {
     setStoredView(mode)
-    if (typeof window !== "undefined") localStorage.setItem(COMMODITIES_VIEW_MODE_KEY, mode)
+    try {
+      localStorage.setItem(COMMODITIES_VIEW_MODE_KEY, mode)
+    } catch {
+      // The URL still records the layout when storage is disabled.
+    }
     updateParams((p) => p.set("view", mode), { keepPage: true })
   }
   function goToPage(p: number) {
@@ -549,16 +581,35 @@ export function CommoditiesListPage() {
   const serviceCounts = serviceCountsQuery.data ?? {}
   const total = list.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / perPage))
+  // Moving the last row off the last page must not hide earlier pages.
+  // Wait for the current query, and never navigate under an open preview.
+  const beyondLastPage =
+    listEnabled &&
+    !backdrop &&
+    list.isSuccess &&
+    !list.isPlaceholderData &&
+    !list.isFetching &&
+    page > totalPages
+  useEffect(() => {
+    if (!beyondLastPage) return
+    const next = new URLSearchParams(searchParams)
+    if (totalPages > 1) next.set("page", String(totalPages))
+    else next.delete("page")
+    setSearchParams(next, { replace: true })
+  }, [beyondLastPage, totalPages, searchParams, setSearchParams])
+
   // The rows of this page the selection covers, for the row checkboxes.
   const pageIds = rows.map((r) => r.id ?? "").filter(Boolean)
   const checked = selection.checkedOn(pageIds)
   const isLoading =
+    !enabled ||
     list.isLoading ||
+    beyondLastPage ||
     (total === 0 && list.isFetching) ||
     (checkHidden && (inclusive.isFetching || inclusive.isPlaceholderData))
   const isError = list.isError || (checkHidden && inclusive.isError)
   const isEmpty = !isLoading && !isError && rows.length === 0
-  const hasFilters = hasCommodityFilters(query)
+  const hasFilters = hasCommodityFilters(fixedAreaId ? { ...query, areaId: "" } : query)
   // A link can carry a filter the server refuses (a hand-edited URL, a
   // value from a newer version). The 400 names the parameter; the page
   // says so instead of showing a generic load error.
@@ -598,9 +649,10 @@ export function CommoditiesListPage() {
       if (!slug) return undefined
       const next = writeCommodityQuery(searchParams, withIncludedTag(query, tagSlug))
       next.delete("page")
-      return `/g/${encodeURIComponent(slug)}/commodities?${next.toString()}`
+      if (fixedAreaId) next.delete("area")
+      return `${listLocation.pathname}?${next.toString()}`
     },
-    [slug, searchParams, query]
+    [slug, searchParams, query, fixedAreaId, listLocation.pathname]
   )
 
   // ---- Handlers ----------------------------------------------------------
@@ -610,12 +662,19 @@ export function CommoditiesListPage() {
   // attach files / fix typos. The list page is one back-button away.
   async function handleCreate(values: CreateCommodityRequest, draft?: DraftRef) {
     const opening = createOpeningRef.current
-    const created = await create.submit(values, draft)
+    const created = await create.submit(
+      fixedAreaId ? { ...values, area_id: fixedAreaId } : values,
+      draft
+    )
     toast.success(t("commodities:toast.created"))
     if (createOpeningRef.current !== opening) return created
     setCreateOpen(false)
     if (slug && created?.id) {
-      navigate(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(created.id)}`)
+      if (fixedAreaId) {
+        navigate(commodityHref(slug, created.id, listContext), { state: { fromCollection: true } })
+      } else {
+        navigate(`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(created.id)}`)
+      }
     }
     // The draft brought the Files step's attachments along. The dialog
     // uses the returned id only when it has no draft (edit mode).
@@ -633,259 +692,316 @@ export function CommoditiesListPage() {
     }
   }
 
+  const initialValues = useMemo(
+    () => (fixedAreaId ? { area_id: fixedAreaId } : undefined),
+    [fixedAreaId]
+  )
+  const addButton = canWrite ? (
+    <Button
+      type="button"
+      onClick={() => setCreateOpen(true)}
+      data-testid="commodities-add-button"
+      className="gap-2"
+      disabled={migrationLock.locked}
+      title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
+      aria-disabled={migrationLock.locked || undefined}
+    >
+      <Plus className="size-4" aria-hidden="true" />
+      {t("commodities:list.addItem")}
+    </Button>
+  ) : null
+  const first =
+    isEmpty &&
+    !hasFilters &&
+    !searchInput &&
+    !fixedAreaId &&
+    listEnabled &&
+    !list.isPlaceholderData &&
+    total === 0 &&
+    hidden?.total === 0
+  const browser = (
+    <>
+      <Toolbar
+        first={first}
+        fixedArea={!!fixedAreaId}
+        searchInput={searchInput}
+        onSearchInput={setSearchInput}
+        types={types}
+        typeOptions={typeOptions}
+        statuses={statuses}
+        areaId={areaId}
+        locationId={locationId}
+        locations={locationsQuery.data ?? []}
+        warrantyFilter={warrantyFilter}
+        lentOutOnly={lentOutOnly}
+        unassignedOnly={unassignedOnly}
+        includeInactive={includeInactive}
+        sort={validSort}
+        sortDesc={sortDesc}
+        viewMode={viewMode}
+        areas={areas.data ?? []}
+        sellerIds={query.sellerIds}
+        sellers={sellers.data ?? []}
+        hasFilters={hasFilters}
+        onToggleType={toggleType}
+        onToggleStatus={toggleStatus}
+        onSetArea={setAreaFilter}
+        onSetLocation={setLocationFilter}
+        onToggleSeller={toggleSeller}
+        onToggleWarranty={toggleWarranty}
+        onToggleLentOut={toggleLentOut}
+        onToggleUnassigned={toggleUnassigned}
+        missing={query}
+        onToggleMissing={toggleMissing}
+        tagFilter={query.tags}
+        tagOptions={tagIndex.tags}
+        tagCounts={tagCounts.data}
+        tagFilterUnreadable={unreadableTagParamCount(query)}
+        onSetTagFilter={(tags) => updateQuery(withTagFilter(query, tags))}
+        onTagMenuOpenChange={setTagMenuOpen}
+        onSetSort={setSort}
+        customFields={customFields.data}
+        customFieldConditions={query.customFields}
+        onSetCustomFieldConditions={(conditions) => updateQuery({ customFields: conditions })}
+        customFieldSort={query.customFieldSort}
+        onSetCustomFieldSort={setCustomFieldSort}
+        columnsMenu={
+          viewMode === "list" && (customFields.data?.length ?? 0) > 0 ? (
+            <CustomFieldColumnsMenu
+              fields={customFields.data ?? []}
+              columns={columnIds}
+              onChange={setColumnIds}
+            />
+          ) : undefined
+        }
+        onToggleInactive={toggleInactive}
+        onClearFilters={clearFilters}
+        onSetViewMode={setViewMode}
+        savedViews={fixedAreaId ? undefined : <SavedViewControl query={query} layout={viewMode} />}
+      />
+
+      <CommodityBulkActions
+        selection={selection}
+        rows={rows}
+        total={total}
+        // A placeholder is the previous query's page, whose digest names
+        // other items; "Select all matching" waits for the real one.
+        selectionDigest={list.isPlaceholderData ? "" : (list.data?.selectionDigest ?? "")}
+        query={query}
+        slug={slug}
+        areas={areas.data ?? []}
+        listContext={listContext}
+        locked={migrationLock.locked}
+        canEdit={canWrite}
+      />
+
+      {openedView.broken ? (
+        <SavedViewQueryErrorAlert view={openedView.broken} />
+      ) : openedView.unknown ? (
+        <SavedViewUnavailableAlert onRetry={openedView.retry} />
+      ) : openedView.pending ? (
+        <ListLoading viewMode={viewMode} />
+      ) : invalidQuery !== null ? (
+        <Alert variant="destructive" data-testid="commodities-invalid-query">
+          <AlertTitle>{t("commodities:list.invalidQueryTitle")}</AlertTitle>
+          <AlertDescription className="flex flex-col items-start gap-2">
+            <span>
+              {t("commodities:list.invalidQueryDescription", { parameter: invalidQuery })}
+            </span>
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              {t("commodities:filter.clear")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : isError ? (
+        <Alert variant="destructive" data-testid="commodities-error">
+          <AlertTitle>{t("commodities:list.errorTitle")}</AlertTitle>
+          <AlertDescription>{t("commodities:list.errorDescription")}</AlertDescription>
+        </Alert>
+      ) : isLoading ? (
+        <ListLoading viewMode={viewMode} />
+      ) : hidden && hidden.total > 0 ? (
+        <Card data-testid="commodities-hidden">
+          <CardHeader>
+            <CardTitle>{t("commodities:list.hiddenTitle", { count: hidden.total })}</CardTitle>
+            <CardDescription className="[overflow-wrap:anywhere]">
+              {hidden.total === 1 && hidden.commodities[0]?.draft && hidden.commodities[0].name
+                ? t("commodities:list.hiddenDraft", { name: hidden.commodities[0].name })
+                : t("commodities:list.hiddenDescription")}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={toggleInactive} data-testid="commodities-show-hidden">
+              {t("commodities:list.showHidden")}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : first ? (
+        <GuidedEmpty
+          icon={Package}
+          title={t("commodities:list.emptyTitle")}
+          testId="commodities-empty"
+          description={
+            canWrite ? t("commodities:list.emptyDescription") : t("commodities:list.firstViewer")
+          }
+        ></GuidedEmpty>
+      ) : isEmpty ? (
+        <EmptyState hasFilters={hasFilters} onClear={clearFilters} inArea={!!fixedAreaId} />
+      ) : viewMode !== "list" ? (
+        <CommoditiesGrid
+          variant={viewMode === "grid" ? "photo" : "compact"}
+          rows={rows}
+          slug={slug}
+          listContext={listContext}
+          selected={checked}
+          onToggleSelected={(id) => selection.toggle(id, pageIds)}
+          areaName={areaName}
+          typeIcon={typeIcon}
+          tagLabel={tagLabel}
+          resolveTag={resolveTag}
+          tagHref={tagHref}
+          currency={currentGroup?.group_currency ?? "USD"}
+          loanCounts={loanCounts}
+          serviceCounts={serviceCounts}
+          matches={matches}
+        />
+      ) : (
+        <CommoditiesTable
+          rows={rows}
+          slug={slug}
+          listContext={listContext}
+          selected={checked}
+          onToggleSelected={(id) => selection.toggle(id, pageIds)}
+          onToggleSelectAll={() => selection.togglePage(pageIds)}
+          columns={columns}
+          linkedItems={linkedItems}
+          areaName={areaName}
+          typeIcon={typeIcon}
+          tagLabel={tagLabel}
+          resolveTag={resolveTag}
+          tagHref={tagHref}
+          currency={currentGroup?.group_currency ?? "USD"}
+          loanCounts={loanCounts}
+          serviceCounts={serviceCounts}
+          matches={matches}
+        />
+      )}
+
+      {/* The page size choice shows once there is more than the smallest
+            page to show. */}
+      {!isError && total > COMMODITIES_PAGE_SIZES[0] ? (
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between [&>nav]:flex-wrap">
+          <PageSizeSelect value={perPage} onChange={setPageSize} />
+          {totalPages > 1 ? (
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onChange={goToPage}
+              testId="commodities-pagination"
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  )
   return (
     <>
-      <RouteTitle title={t("commodities:list.documentTitle")} />
-      <Page width="wide" data-testid="page-commodities" {...drop.handlers}>
-        {drop.dragging ? (
-          <div
-            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-6"
-            data-testid="intake-drop-overlay"
+      {fixedAreaId ? (
+        <>
+          {summary?.(
+            listOptions,
+            isError ? null : list.isPlaceholderData ? undefined : list.data?.total
+          )}
+          {addButton && <div className="flex justify-end">{addButton}</div>}
+          {browser}
+        </>
+      ) : (
+        <>
+          <RouteTitle title={t("commodities:list.documentTitle")} />
+          <Page
+            width="wide"
+            className="min-w-0 max-sm:px-0"
+            data-testid="page-commodities"
+            {...drop.handlers}
           >
-            <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-primary bg-card px-10 py-8 text-center">
-              <FileUp className="size-8 text-primary" aria-hidden="true" />
-              <p className="text-base font-medium">{t("commodities:intake.drop.title")}</p>
-              <p className="text-sm text-muted-foreground">
-                {t("commodities:intake.drop.description")}
-              </p>
-            </div>
-          </div>
-        ) : null}
-        <PageHeader
-          className="max-sm:[&>div]:flex-col"
-          title={t("commodities:list.heading")}
-          subtitle={total > 0 ? t("commodities:list.subtitle", { count: total }) : undefined}
-          subtitleClassName="leading-7"
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {intakeEnabled ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={openIntake}
-                  data-testid="commodities-add-from-files"
-                  className="gap-2"
-                >
-                  <FileUp className="size-4" aria-hidden="true" />
-                  {t("commodities:intake.addFromFiles")}
-                </Button>
-              ) : null}
-              {canWrite ? (
-                <Button
-                  type="button"
-                  onClick={() => setCreateOpen(true)}
-                  data-testid="commodities-add-button"
-                  className="gap-2"
-                  disabled={migrationLock.locked}
-                  title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
-                  aria-disabled={migrationLock.locked || undefined}
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  {t("commodities:list.addItem")}
-                </Button>
-              ) : null}
-            </div>
-          }
-        />
-
-        <IntakeCard />
-
-        <InboxNotice onShowHidden={!includeInactive && total > 0 ? toggleInactive : undefined} />
-
-        <Toolbar
-          searchInput={searchInput}
-          onSearchInput={setSearchInput}
-          types={types}
-          typeOptions={typeOptions}
-          statuses={statuses}
-          areaId={areaId}
-          locationId={locationId}
-          locations={locationsQuery.data ?? []}
-          warrantyFilter={warrantyFilter}
-          lentOutOnly={lentOutOnly}
-          unassignedOnly={unassignedOnly}
-          includeInactive={includeInactive}
-          sort={validSort}
-          sortDesc={sortDesc}
-          viewMode={viewMode}
-          areas={areas.data ?? []}
-          sellerIds={query.sellerIds}
-          sellers={sellers.data ?? []}
-          hasFilters={hasFilters}
-          onToggleType={toggleType}
-          onToggleStatus={toggleStatus}
-          onSetArea={setAreaFilter}
-          onSetLocation={setLocationFilter}
-          onToggleSeller={toggleSeller}
-          onToggleWarranty={toggleWarranty}
-          onToggleLentOut={toggleLentOut}
-          onToggleUnassigned={toggleUnassigned}
-          missing={query}
-          onToggleMissing={toggleMissing}
-          tagFilter={query.tags}
-          tagOptions={tagIndex.tags}
-          tagCounts={tagCounts.data}
-          tagFilterUnreadable={unreadableTagParamCount(query)}
-          onSetTagFilter={(tags) => updateQuery(withTagFilter(query, tags))}
-          onTagMenuOpenChange={setTagMenuOpen}
-          onSetSort={setSort}
-          customFields={customFields.data}
-          customFieldConditions={query.customFields}
-          onSetCustomFieldConditions={(conditions) => updateQuery({ customFields: conditions })}
-          customFieldSort={query.customFieldSort}
-          onSetCustomFieldSort={setCustomFieldSort}
-          columnsMenu={
-            viewMode === "list" && (customFields.data?.length ?? 0) > 0 ? (
-              <CustomFieldColumnsMenu
-                fields={customFields.data ?? []}
-                columns={columnIds}
-                onChange={setColumnIds}
-              />
-            ) : undefined
-          }
-          onToggleInactive={toggleInactive}
-          onClearFilters={clearFilters}
-          onSetViewMode={setViewMode}
-          savedViews={<SavedViewControl query={query} layout={viewMode} />}
-        />
-
-        <CommodityBulkActions
-          selection={selection}
-          rows={rows}
-          total={total}
-          // A placeholder is the previous query's page, whose digest names
-          // other items; "Select all matching" waits for the real one.
-          selectionDigest={list.isPlaceholderData ? "" : (list.data?.selectionDigest ?? "")}
-          query={query}
-          slug={slug}
-          areas={areas.data ?? []}
-          listContext={listContext}
-          locked={migrationLock.locked}
-          canEdit={canWrite}
-        />
-
-        {openedView.broken ? (
-          <SavedViewQueryErrorAlert view={openedView.broken} />
-        ) : openedView.unknown ? (
-          <SavedViewUnavailableAlert onRetry={openedView.retry} />
-        ) : openedView.pending ? (
-          <ListLoading viewMode={viewMode} />
-        ) : invalidQuery !== null ? (
-          <Alert variant="destructive" data-testid="commodities-invalid-query">
-            <AlertTitle>{t("commodities:list.invalidQueryTitle")}</AlertTitle>
-            <AlertDescription className="flex flex-col items-start gap-2">
-              <span>
-                {t("commodities:list.invalidQueryDescription", { parameter: invalidQuery })}
-              </span>
-              <Button variant="outline" size="sm" onClick={clearFilters}>
-                {t("commodities:filter.clear")}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : isError ? (
-          <Alert variant="destructive" data-testid="commodities-error">
-            <AlertTitle>{t("commodities:list.errorTitle")}</AlertTitle>
-            <AlertDescription>{t("commodities:list.errorDescription")}</AlertDescription>
-          </Alert>
-        ) : isLoading ? (
-          <ListLoading viewMode={viewMode} />
-        ) : hidden && hidden.total > 0 ? (
-          <Card data-testid="commodities-hidden">
-            <CardHeader>
-              <CardTitle>{t("commodities:list.hiddenTitle", { count: hidden.total })}</CardTitle>
-              <CardDescription className="[overflow-wrap:anywhere]">
-                {hidden.total === 1 && hidden.commodities[0]?.draft && hidden.commodities[0].name
-                  ? t("commodities:list.hiddenDraft", { name: hidden.commodities[0].name })
-                  : t("commodities:list.hiddenDescription")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button onClick={toggleInactive} data-testid="commodities-show-hidden">
-                {t("commodities:list.showHidden")}
-              </Button>
-            </CardContent>
-          </Card>
-        ) : isEmpty ? (
-          <EmptyState
-            hasFilters={hasFilters}
-            onClear={clearFilters}
-            onAdd={canWrite ? () => setCreateOpen(true) : undefined}
-          />
-        ) : viewMode !== "list" ? (
-          <CommoditiesGrid
-            variant={viewMode === "grid" ? "photo" : "compact"}
-            rows={rows}
-            slug={slug}
-            listContext={listContext}
-            selected={checked}
-            onToggleSelected={(id) => selection.toggle(id, pageIds)}
-            onPreview={openCommodityInSheet}
-            areaName={areaName}
-            typeIcon={typeIcon}
-            tagLabel={tagLabel}
-            resolveTag={resolveTag}
-            tagHref={tagHref}
-            currency={currentGroup?.group_currency ?? "USD"}
-            loanCounts={loanCounts}
-            serviceCounts={serviceCounts}
-            matches={matches}
-          />
-        ) : (
-          <CommoditiesTable
-            rows={rows}
-            slug={slug}
-            listContext={listContext}
-            selected={checked}
-            onToggleSelected={(id) => selection.toggle(id, pageIds)}
-            onToggleSelectAll={() => selection.togglePage(pageIds)}
-            onPreview={openCommodityInSheet}
-            columns={columns}
-            linkedItems={linkedItems}
-            areaName={areaName}
-            typeIcon={typeIcon}
-            tagLabel={tagLabel}
-            resolveTag={resolveTag}
-            tagHref={tagHref}
-            currency={currentGroup?.group_currency ?? "USD"}
-            loanCounts={loanCounts}
-            serviceCounts={serviceCounts}
-            matches={matches}
-          />
-        )}
-
-        {/* The page size choice shows once there is more than the smallest
-            page to show. */}
-        {!isError && total > COMMODITIES_PAGE_SIZES[0] ? (
-          <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-between">
-            <PageSizeSelect value={perPage} onChange={setPageSize} />
-            {totalPages > 1 ? (
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onChange={goToPage}
-                testId="commodities-pagination"
-              />
+            {drop.dragging ? (
+              <div
+                className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-6"
+                data-testid="intake-drop-overlay"
+              >
+                <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-primary bg-card px-10 py-8 text-center">
+                  <FileUp className="size-8 text-primary" aria-hidden="true" />
+                  <p className="text-base font-medium">{t("commodities:intake.drop.title")}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {t("commodities:intake.drop.description")}
+                  </p>
+                </div>
+              </div>
             ) : null}
-          </div>
-        ) : null}
-      </Page>
+            <PageHeader
+              className="max-sm:[&>div]:flex-col"
+              title={t("commodities:list.heading")}
+              subtitle={
+                locationId || (listEnabled && total > 0 && !list.isPlaceholderData) ? (
+                  <InventorySummary
+                    key={slug}
+                    query={query}
+                    total={
+                      listEnabled && !list.isPlaceholderData && list.isSuccess ? total : undefined
+                    }
+                    location={locationsQuery.data?.find((l) => l.id === locationId)?.name}
+                    onClearLocation={() => updateQuery({ locationId: "", areaId: "" })}
+                  />
+                ) : undefined
+              }
+              subtitleClassName="leading-7"
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  {intakeEnabled ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={openIntake}
+                      data-testid="commodities-add-from-files"
+                      className="gap-2"
+                    >
+                      <FileUp className="size-4" aria-hidden="true" />
+                      {t("commodities:intake.addFromFiles")}
+                    </Button>
+                  ) : null}
+                  {addButton}
+                </div>
+              }
+            />
+
+            <IntakeCard />
+
+            <InboxNotice
+              onShowHidden={!includeInactive && total > 0 ? toggleInactive : undefined}
+            />
+
+            {browser}
+          </Page>
+        </>
+      )}
 
       <CommodityFormDialog
         key={resumeDraftId ?? "new"}
         open={canWrite && createOpen}
         onOpenChange={handleCreateOpenChange}
         mode="create"
+        initialValues={initialValues}
         areas={areas.data ?? []}
         locations={locationsQuery.data ?? []}
         defaultCurrency={currentGroup?.group_currency ?? "USD"}
         onSubmit={handleCreate}
         isPending={create.isPending}
-        draftKey={slug && userId ? addItemSlot(userId, slug) : undefined}
+        draftKey={slug && userId ? addItemSlot(userId, slug, fixedAreaId) : undefined}
         serverDrafts
         resumeDraftId={resumeDraftId}
       />
 
-      {intakeLimits.data ? (
+      {!fixedAreaId && intakeLimits.data ? (
         <IntakeUploadDialog
           open={intakeOpen}
           onOpenChange={setIntakeOpen}
@@ -914,6 +1030,8 @@ const MISSING_FILTERS = ["noPhoto", "noPurchasePrice", "noPurchaseDate"] as cons
 type MissingFilter = (typeof MISSING_FILTERS)[number]
 
 interface ToolbarProps {
+  first: boolean
+  fixedArea: boolean
   searchInput: string
   onSearchInput: (v: string) => void
   types: string[]
@@ -1025,8 +1143,66 @@ function MissingFilterMenu({
   )
 }
 
+// Keep saved views mounted when the initial response is empty. A group can
+// have saved searches before its first item or after its last one is deleted.
 function Toolbar(props: ToolbarProps) {
   const { t } = useTranslation()
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="commodities-toolbar">
+      {!props.first && <SearchAndFilters {...props} />}
+      <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+        {!props.first && props.columnsMenu}
+        {props.savedViews}
+        {!props.first && (
+          <>
+            <Button
+              variant={props.viewMode === "grid" ? "secondary" : "ghost"}
+              size="icon"
+              className="size-8"
+              onClick={() => props.onSetViewMode("grid")}
+              aria-label={t("commodities:list.viewGrid")}
+              aria-pressed={props.viewMode === "grid"}
+              title={t("commodities:list.viewGrid")}
+              data-testid="commodities-view-grid"
+            >
+              <LayoutGrid className="size-4" aria-hidden="true" />
+            </Button>
+            <Button
+              variant={props.viewMode === "compact" ? "secondary" : "ghost"}
+              size="icon"
+              className="size-8"
+              onClick={() => props.onSetViewMode("compact")}
+              aria-label={t("commodities:list.viewCompact")}
+              aria-pressed={props.viewMode === "compact"}
+              title={t("commodities:list.viewCompact")}
+              data-testid="commodities-view-compact"
+            >
+              <LayoutList className="size-4" aria-hidden="true" />
+            </Button>
+            <Button
+              variant={props.viewMode === "list" ? "secondary" : "ghost"}
+              size="icon"
+              className="size-8"
+              onClick={() => props.onSetViewMode("list")}
+              aria-label={t("commodities:list.viewList")}
+              aria-pressed={props.viewMode === "list"}
+              title={t("commodities:list.viewList")}
+              data-testid="commodities-view-list"
+            >
+              <List className="size-4" aria-hidden="true" />
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SearchAndFilters(props: ToolbarProps) {
+  const { t } = useTranslation()
+  const searchHelp = useId()
+  const filtersID = useId()
+  const [filtersOpen, setFiltersOpen] = useState(props.hasFilters)
   const sortableFields = (props.customFields ?? []).filter(isSortableField)
   // With a location picked, the area filter offers that location's areas,
   // and the area picked before, so it can be cleared.
@@ -1042,340 +1218,408 @@ function Toolbar(props: ToolbarProps) {
         : t("customFields:filter.someField")))
     : ""
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative flex-1 min-w-48 max-w-md">
+    <>
+      <search
+        aria-label={t("commodities:list.searchLabel")}
+        className="relative min-w-[min(100%,15rem)] max-w-md flex-1"
+      >
         <Search
           className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
           aria-hidden="true"
         />
         <Input
           type="search"
+          aria-label={t("commodities:list.searchLabel")}
+          aria-describedby={searchHelp}
           placeholder={t("commodities:list.searchPlaceholder")}
           value={props.searchInput}
           onChange={(e) => props.onSearchInput(e.target.value)}
-          className="pl-9"
+          className="pr-10 pl-9"
           data-testid="commodities-search"
         />
-      </div>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant={props.types.length > 0 ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            data-testid="commodities-filter-type"
-          >
-            <ListFilter className="size-3.5" aria-hidden="true" />
-            {t("commodities:filter.type")}
-            {props.types.length > 0 ? (
-              <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-xs">
-                {props.types.length}
-              </Badge>
-            ) : null}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-44">
-          <DropdownMenuLabel>{t("commodities:filter.type")}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {props.typeOptions.map(({ slug, label, Icon }) => (
-            <DropdownMenuCheckboxItem
-              key={slug}
-              checked={props.types.includes(slug)}
-              onCheckedChange={() => props.onToggleType(slug)}
-              data-testid={`commodities-filter-type-${slug}`}
+        <span id={searchHelp} className="sr-only">
+          {t("commodities:list.searchFields")}
+        </span>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground"
+              aria-label={t("commodities:list.searchHelp")}
+              data-testid="commodities-search-help"
             >
-              <Icon aria-hidden="true" />
-              {label}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant={props.statuses.length > 0 ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            data-testid="commodities-filter-status"
+              <CircleHelp className="size-4" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="max-w-[calc(100vw-2rem)] text-sm"
+            aria-label={t("commodities:list.searchHelp")}
           >
-            <ListFilter className="size-3.5" aria-hidden="true" />
-            {t("commodities:filter.status")}
-            {props.statuses.length > 0 ? (
-              <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-xs">
-                {props.statuses.length}
-              </Badge>
-            ) : null}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-48">
-          <DropdownMenuLabel>{t("commodities:filter.status")}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {COMMODITY_STATUSES.map((s) => (
-            <DropdownMenuCheckboxItem
-              key={s}
-              checked={props.statuses.includes(s)}
-              onCheckedChange={() => props.onToggleStatus(s)}
-            >
-              {t(`commodities:status.${s}`)}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            {t("commodities:list.searchFields")}
+          </PopoverContent>
+        </Popover>
+      </search>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant={props.locationId ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            data-testid="commodities-filter-location"
-          >
-            <ListFilter className="size-3.5" aria-hidden="true" />
-            {t("commodities:filter.location")}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-56">
-          <DropdownMenuLabel>{t("commodities:filter.location")}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup value={props.locationId} onValueChange={props.onSetLocation}>
-            <DropdownMenuRadioItem value="">
-              {t("commodities:filter.locationAll")}
-            </DropdownMenuRadioItem>
-            {props.locations.map((l) => (
-              <DropdownMenuRadioItem
-                key={l.id}
-                value={l.id ?? ""}
-                data-testid={`commodities-filter-location-${l.id}`}
-              >
-                {l.name}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant={props.areaId ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            data-testid="commodities-filter-area"
-          >
-            <ListFilter className="size-3.5" aria-hidden="true" />
-            {t("commodities:filter.area")}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-56">
-          <DropdownMenuLabel>{t("commodities:filter.area")}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup value={props.areaId} onValueChange={props.onSetArea}>
-            <DropdownMenuRadioItem value="">
-              {t("commodities:filter.areaAll")}
-            </DropdownMenuRadioItem>
-            {areaOptions.map((a) => (
-              <DropdownMenuRadioItem key={a.id} value={a.id ?? ""}>
-                {a.name}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      {/* Shown once the group has a seller, or while the URL filters by
-          one (a deleted seller's link), so the filter can be cleared. */}
-      {props.sellers.length > 0 || props.sellerIds.length > 0 ? (
+      <Button
+        type="button"
+        variant={props.hasFilters ? "secondary" : "outline"}
+        size="sm"
+        className="sm:hidden"
+        aria-expanded={filtersOpen}
+        aria-controls={filtersID}
+        data-testid="commodities-toggle-filters"
+        onClick={() => setFiltersOpen((open) => !open)}
+      >
+        <ListFilter className="size-4" aria-hidden="true" />
+        {t("commodities:filter.controls")}
+        <ChevronDown className={cn("size-4", filtersOpen && "rotate-180")} aria-hidden="true" />
+      </Button>
+      <div id={filtersID} className={filtersOpen ? "contents" : "hidden sm:contents"}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              variant={props.sellerIds.length > 0 ? "default" : "outline"}
+              variant={props.types.length > 0 ? "default" : "outline"}
               size="sm"
               className="gap-1.5"
-              data-testid="commodities-filter-seller"
+              data-testid="commodities-filter-type"
             >
               <ListFilter className="size-3.5" aria-hidden="true" />
-              {t("commodities:filter.seller")}
-              {props.sellerIds.length > 0 ? (
+              {t("commodities:filter.type")}
+              {props.types.length > 0 ? (
                 <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-xs">
-                  {props.sellerIds.length}
+                  {props.types.length}
                 </Badge>
               ) : null}
               <ChevronDown className="size-3.5" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
-            <DropdownMenuLabel>{t("commodities:filter.seller")}</DropdownMenuLabel>
+          <DropdownMenuContent align="start" className="w-44">
+            <DropdownMenuLabel>{t("commodities:filter.type")}</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {props.sellers.map((s) => (
+            {props.typeOptions.map(({ slug, label, Icon }) => (
               <DropdownMenuCheckboxItem
-                key={s.id}
-                checked={props.sellerIds.includes(s.id)}
-                onCheckedChange={() => props.onToggleSeller(s.id)}
+                key={slug}
+                checked={props.types.includes(slug)}
+                onCheckedChange={() => props.onToggleType(slug)}
+                data-testid={`commodities-filter-type-${slug}`}
               >
-                <span className="truncate">{s.name}</span>
+                <Icon aria-hidden="true" />
+                {label}
               </DropdownMenuCheckboxItem>
             ))}
-            {props.sellerIds
-              .filter((id) => !props.sellers.some((s) => s.id === id))
-              .map((id) => (
-                <DropdownMenuCheckboxItem
-                  key={id}
-                  checked
-                  onCheckedChange={() => props.onToggleSeller(id)}
-                >
-                  <span className="truncate italic text-muted-foreground">
-                    {t("commodities:filter.sellerUnknown")}
-                  </span>
-                </DropdownMenuCheckboxItem>
-              ))}
           </DropdownMenuContent>
         </DropdownMenu>
-      ) : null}
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant={props.warrantyFilter.length > 0 ? "default" : "outline"}
-            size="sm"
-            className="gap-1.5"
-            data-testid="commodities-filter-warranty"
-          >
-            <ListFilter className="size-3.5" aria-hidden="true" />
-            {t("commodities:filter.warranty")}
-            {props.warrantyFilter.length > 0 ? (
-              <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-xs">
-                {props.warrantyFilter.length}
-              </Badge>
-            ) : null}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-44">
-          <DropdownMenuLabel>{t("commodities:filter.warranty")}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {COMMODITY_WARRANTY_STATUSES.map((w) => (
-            <DropdownMenuCheckboxItem
-              key={w}
-              checked={props.warrantyFilter.includes(w)}
-              onCheckedChange={() => props.onToggleWarranty(w)}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant={props.statuses.length > 0 ? "default" : "outline"}
+              size="sm"
+              className="gap-1.5"
+              data-testid="commodities-filter-status"
             >
-              {t(`commodities:warranty.${w}`)}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+              <ListFilter className="size-3.5" aria-hidden="true" />
+              {t("commodities:filter.status")}
+              {props.statuses.length > 0 ? (
+                <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-xs">
+                  {props.statuses.length}
+                </Badge>
+              ) : null}
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuLabel>{t("commodities:filter.status")}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {COMMODITY_STATUSES.map((s) => (
+              <DropdownMenuCheckboxItem
+                key={s}
+                checked={props.statuses.includes(s)}
+                onCheckedChange={() => props.onToggleStatus(s)}
+              >
+                {t(`commodities:status.${s}`)}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
-      <TagFilterMenu
-        label={t("commodities:filter.tags")}
-        testIdPrefix="commodities-filter-tags"
-        tags={props.tagOptions}
-        value={props.tagFilter}
-        unreadable={props.tagFilterUnreadable}
-        onChange={props.onSetTagFilter}
-        counts={props.tagCounts?.tags}
-        untaggedCount={props.tagCounts?.untagged}
-        allowExclude
-        allowMode
-        allowUntagged
-        onOpenChange={props.onTagMenuOpenChange}
-      />
-
-      {/* Shown once the group has a custom field, or while the URL has a
-          condition (on a deleted field), so it can be removed. */}
-      {(props.customFields?.length ?? 0) > 0 || props.customFieldConditions.length > 0 ? (
-        <CustomFieldFilterMenu
-          fields={props.customFields}
-          conditions={props.customFieldConditions}
-          onChange={props.onSetCustomFieldConditions}
-        />
-      ) : null}
-
-      <Button
-        type="button"
-        variant={props.lentOutOnly ? "default" : "outline"}
-        size="sm"
-        className="gap-1.5"
-        onClick={props.onToggleLentOut}
-        aria-pressed={props.lentOutOnly}
-        data-testid="commodities-filter-lent-out"
-      >
-        <ListFilter className="size-3.5" aria-hidden="true" />
-        {t("commodities:filter.lentOut")}
-      </Button>
-
-      <Button
-        type="button"
-        variant={props.unassignedOnly ? "default" : "outline"}
-        size="sm"
-        className="gap-1.5"
-        onClick={props.onToggleUnassigned}
-        aria-pressed={props.unassignedOnly}
-        data-testid="commodities-filter-unassigned"
-      >
-        <MapPinOff className="size-3.5" aria-hidden="true" />
-        {t("commodities:filter.unassigned")}
-      </Button>
-
-      <MissingFilterMenu missing={props.missing} onToggle={props.onToggleMissing} />
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-1.5" data-testid="commodities-sort">
-            <ArrowUpDown className="size-3.5" aria-hidden="true" />
-            {props.customFieldSort ? (
-              <span className="max-w-32 truncate">{sortFieldLabel}</span>
-            ) : (
-              t(`commodities:sort.${props.sort}`)
-            )}
-            {props.sortDesc ? (
-              <span aria-hidden="true" className="text-xs">
-                ↓
-              </span>
-            ) : (
-              <span aria-hidden="true" className="text-xs">
-                ↑
-              </span>
-            )}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-48">
-          <DropdownMenuLabel>{t("commodities:sort.label")}</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {COMMODITY_SORT_OPTIONS.map((f) => (
-            <DropdownMenuCheckboxItem
-              key={f}
-              checked={!props.customFieldSort && props.sort === f}
-              onCheckedChange={() => props.onSetSort(f)}
-            >
-              {t(`commodities:sort.${f}`)}
-            </DropdownMenuCheckboxItem>
-          ))}
-          {sortableFields.length > 0 ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t("customFields:sort.label")}</DropdownMenuLabel>
-              {sortableFields.map((f) => (
-                <DropdownMenuCheckboxItem
-                  key={f.id}
-                  checked={props.customFieldSort === f.id}
-                  onCheckedChange={() => props.onSetCustomFieldSort(f)}
-                  data-testid={`commodities-sort-cf-${f.id}`}
+        {!props.fixedArea && (
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant={props.locationId ? "default" : "outline"}
+                  size="sm"
+                  className="gap-1.5"
+                  data-testid="commodities-filter-location"
                 >
-                  <span className="truncate">{f.name}</span>
+                  <ListFilter className="size-3.5" aria-hidden="true" />
+                  {t("commodities:filter.location")}
+                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuLabel>{t("commodities:filter.location")}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuRadioGroup
+                  value={props.locationId}
+                  onValueChange={props.onSetLocation}
+                >
+                  <DropdownMenuRadioItem value="">
+                    {t("commodities:filter.locationAll")}
+                  </DropdownMenuRadioItem>
+                  {props.locations.map((l) => (
+                    <DropdownMenuRadioItem
+                      key={l.id}
+                      value={l.id ?? ""}
+                      data-testid={`commodities-filter-location-${l.id}`}
+                    >
+                      {l.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant={props.areaId ? "default" : "outline"}
+                  size="sm"
+                  className="gap-1.5"
+                  data-testid="commodities-filter-area"
+                >
+                  <ListFilter className="size-3.5" aria-hidden="true" />
+                  {t("commodities:filter.area")}
+                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuLabel>{t("commodities:filter.area")}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuRadioGroup value={props.areaId} onValueChange={props.onSetArea}>
+                  <DropdownMenuRadioItem value="">
+                    {t("commodities:filter.areaAll")}
+                  </DropdownMenuRadioItem>
+                  {areaOptions.map((a) => (
+                    <DropdownMenuRadioItem key={a.id} value={a.id ?? ""}>
+                      {a.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        )}
+        {/* Shown once the group has a seller, or while the URL filters by
+          one (a deleted seller's link), so the filter can be cleared. */}
+        {props.sellers.length > 0 || props.sellerIds.length > 0 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant={props.sellerIds.length > 0 ? "default" : "outline"}
+                size="sm"
+                className="gap-1.5"
+                data-testid="commodities-filter-seller"
+              >
+                <ListFilter className="size-3.5" aria-hidden="true" />
+                {t("commodities:filter.seller")}
+                {props.sellerIds.length > 0 ? (
+                  <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-xs">
+                    {props.sellerIds.length}
+                  </Badge>
+                ) : null}
+                <ChevronDown className="size-3.5" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
+              <DropdownMenuLabel>{t("commodities:filter.seller")}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {props.sellers.map((s) => (
+                <DropdownMenuCheckboxItem
+                  key={s.id}
+                  checked={props.sellerIds.includes(s.id)}
+                  onCheckedChange={() => props.onToggleSeller(s.id)}
+                >
+                  <span className="truncate">{s.name}</span>
                 </DropdownMenuCheckboxItem>
               ))}
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+              {props.sellerIds
+                .filter((id) => !props.sellers.some((s) => s.id === id))
+                .map((id) => (
+                  <DropdownMenuCheckboxItem
+                    key={id}
+                    checked
+                    onCheckedChange={() => props.onToggleSeller(id)}
+                  >
+                    <span className="truncate italic text-muted-foreground">
+                      {t("commodities:filter.sellerUnknown")}
+                    </span>
+                  </DropdownMenuCheckboxItem>
+                ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
 
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant={props.warrantyFilter.length > 0 ? "default" : "outline"}
+              size="sm"
+              className="gap-1.5"
+              data-testid="commodities-filter-warranty"
+            >
+              <ListFilter className="size-3.5" aria-hidden="true" />
+              {t("commodities:filter.warranty")}
+              {props.warrantyFilter.length > 0 ? (
+                <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-xs">
+                  {props.warrantyFilter.length}
+                </Badge>
+              ) : null}
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-44">
+            <DropdownMenuLabel>{t("commodities:filter.warranty")}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {COMMODITY_WARRANTY_STATUSES.map((w) => (
+              <DropdownMenuCheckboxItem
+                key={w}
+                checked={props.warrantyFilter.includes(w)}
+                onCheckedChange={() => props.onToggleWarranty(w)}
+              >
+                {t(`commodities:warranty.${w}`)}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <TagFilterMenu
+          label={t("commodities:filter.tags")}
+          testIdPrefix="commodities-filter-tags"
+          tags={props.tagOptions}
+          value={props.tagFilter}
+          unreadable={props.tagFilterUnreadable}
+          onChange={props.onSetTagFilter}
+          counts={props.tagCounts?.tags}
+          untaggedCount={props.tagCounts?.untagged}
+          allowExclude
+          allowMode
+          allowUntagged
+          onOpenChange={props.onTagMenuOpenChange}
+        />
+
+        {/* Shown once the group has a custom field, or while the URL has a
+          condition (on a deleted field), so it can be removed. */}
+        {(props.customFields?.length ?? 0) > 0 || props.customFieldConditions.length > 0 ? (
+          <CustomFieldFilterMenu
+            fields={props.customFields}
+            conditions={props.customFieldConditions}
+            onChange={props.onSetCustomFieldConditions}
+          />
+        ) : null}
+
+        <Button
+          type="button"
+          variant={props.lentOutOnly ? "default" : "outline"}
+          size="sm"
+          className="gap-1.5"
+          onClick={props.onToggleLentOut}
+          aria-pressed={props.lentOutOnly}
+          data-testid="commodities-filter-lent-out"
+        >
+          <ListFilter className="size-3.5" aria-hidden="true" />
+          {t("commodities:filter.lentOut")}
+        </Button>
+
+        {!props.fixedArea && (
+          <Button
+            type="button"
+            variant={props.unassignedOnly ? "default" : "outline"}
+            size="sm"
+            className="gap-1.5"
+            onClick={props.onToggleUnassigned}
+            aria-pressed={props.unassignedOnly}
+            data-testid="commodities-filter-unassigned"
+          >
+            <MapPinOff className="size-3.5" aria-hidden="true" />
+            {t("commodities:filter.unassigned")}
+          </Button>
+        )}
+        <MissingFilterMenu missing={props.missing} onToggle={props.onToggleMissing} />
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="gap-1.5" data-testid="commodities-sort">
+              <ArrowUpDown className="size-3.5" aria-hidden="true" />
+              {props.customFieldSort ? (
+                <span className="max-w-32 truncate">{sortFieldLabel}</span>
+              ) : (
+                t(`commodities:sort.${props.sort}`)
+              )}
+              {props.sortDesc ? (
+                <span aria-hidden="true" className="text-xs">
+                  ↓
+                </span>
+              ) : (
+                <span aria-hidden="true" className="text-xs">
+                  ↑
+                </span>
+              )}
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            <DropdownMenuLabel>{t("commodities:sort.label")}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {COMMODITY_SORT_OPTIONS.map((f) => (
+              <DropdownMenuCheckboxItem
+                key={f}
+                checked={!props.customFieldSort && props.sort === f}
+                onCheckedChange={() => props.onSetSort(f)}
+              >
+                {t(`commodities:sort.${f}`)}
+              </DropdownMenuCheckboxItem>
+            ))}
+            {sortableFields.length > 0 ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("customFields:sort.label")}</DropdownMenuLabel>
+                {sortableFields.map((f) => (
+                  <DropdownMenuCheckboxItem
+                    key={f.id}
+                    checked={props.customFieldSort === f.id}
+                    onCheckedChange={() => props.onSetCustomFieldSort(f)}
+                    data-testid={`commodities-sort-cf-${f.id}`}
+                  >
+                    <span className="truncate">{f.name}</span>
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <Button
+          variant={props.includeInactive ? "secondary" : "ghost"}
+          size="sm"
+          className="gap-1.5"
+          onClick={props.onToggleInactive}
+          data-testid="commodities-toggle-inactive"
+        >
+          {props.includeInactive ? (
+            <Eye className="size-3.5" aria-hidden="true" />
+          ) : (
+            <EyeOff className="size-3.5" aria-hidden="true" />
+          )}
+          {props.includeInactive
+            ? t("commodities:filter.inactiveShown")
+            : t("commodities:filter.inactiveHidden")}
+        </Button>
+      </div>
       {props.hasFilters ? (
         <Button
           variant="ghost"
@@ -1386,65 +1630,7 @@ function Toolbar(props: ToolbarProps) {
           {t("commodities:filter.clear")}
         </Button>
       ) : null}
-
-      <Button
-        variant={props.includeInactive ? "secondary" : "ghost"}
-        size="sm"
-        className="gap-1.5"
-        onClick={props.onToggleInactive}
-        data-testid="commodities-toggle-inactive"
-      >
-        {props.includeInactive ? (
-          <Eye className="size-3.5" aria-hidden="true" />
-        ) : (
-          <EyeOff className="size-3.5" aria-hidden="true" />
-        )}
-        {props.includeInactive
-          ? t("commodities:filter.inactiveShown")
-          : t("commodities:filter.inactiveHidden")}
-      </Button>
-
-      <div className="ml-auto flex items-center gap-1">
-        {props.columnsMenu}
-        {props.savedViews}
-        <Button
-          variant={props.viewMode === "grid" ? "secondary" : "ghost"}
-          size="icon"
-          className="size-8"
-          onClick={() => props.onSetViewMode("grid")}
-          aria-label={t("commodities:list.viewGrid")}
-          aria-pressed={props.viewMode === "grid"}
-          title={t("commodities:list.viewGrid")}
-          data-testid="commodities-view-grid"
-        >
-          <LayoutGrid className="size-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant={props.viewMode === "compact" ? "secondary" : "ghost"}
-          size="icon"
-          className="size-8"
-          onClick={() => props.onSetViewMode("compact")}
-          aria-label={t("commodities:list.viewCompact")}
-          aria-pressed={props.viewMode === "compact"}
-          title={t("commodities:list.viewCompact")}
-          data-testid="commodities-view-compact"
-        >
-          <LayoutList className="size-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant={props.viewMode === "list" ? "secondary" : "ghost"}
-          size="icon"
-          className="size-8"
-          onClick={() => props.onSetViewMode("list")}
-          aria-label={t("commodities:list.viewList")}
-          aria-pressed={props.viewMode === "list"}
-          title={t("commodities:list.viewList")}
-          data-testid="commodities-view-list"
-        >
-          <List className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
-    </div>
+    </>
   )
 }
 
@@ -1462,10 +1648,10 @@ function ListLoading({ viewMode }: { viewMode: ViewMode }) {
               <div className="flex items-center gap-3 px-5 py-3.5">
                 <Skeleton className="size-9 rounded-lg" />
                 <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-3 w-40" />
-                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-3 w-full max-w-40" />
+                  <Skeleton className="h-3 w-full max-w-24" />
                 </div>
-                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-3 w-full max-w-20" />
               </div>
             </li>
           ))}
@@ -1474,17 +1660,20 @@ function ListLoading({ viewMode }: { viewMode: ViewMode }) {
     )
   }
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="commodities-loading">
+    <div
+      className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
+      data-testid="commodities-loading"
+    >
       {Array.from({ length: 6 }).map((_, i) => (
         <Card key={i}>
           <CardHeader>
             <Skeleton className="size-9 rounded-lg" />
             <Skeleton className="mt-2 h-4 w-32" />
-            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-3 w-full max-w-24" />
           </CardHeader>
           <CardContent>
             <div className="flex justify-between">
-              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-3 w-full max-w-20" />
               <Skeleton className="h-3 w-12" />
             </div>
           </CardContent>
@@ -1495,13 +1684,12 @@ function ListLoading({ viewMode }: { viewMode: ViewMode }) {
 }
 
 interface EmptyStateProps {
+  inArea: boolean
   hasFilters: boolean
   onClear: () => void
-  // Absent for a member who may not add items; the card then has no button.
-  onAdd?: () => void
 }
 
-function EmptyState({ hasFilters, onClear, onAdd }: EmptyStateProps) {
+function EmptyState({ inArea, hasFilters, onClear }: EmptyStateProps) {
   const { t } = useTranslation()
   if (hasFilters) {
     return (
@@ -1521,17 +1709,13 @@ function EmptyState({ hasFilters, onClear, onAdd }: EmptyStateProps) {
   return (
     <Card data-testid="commodities-empty">
       <CardHeader>
-        <CardTitle>{t("commodities:list.emptyTitle")}</CardTitle>
-        <CardDescription>{t("commodities:list.emptyDescription")}</CardDescription>
+        <CardTitle>
+          {inArea ? t("locations:areaDetail.items.empty") : t("commodities:list.emptyTitle")}
+        </CardTitle>
+        <CardDescription>
+          {inArea ? t("locations:areaDetail.items.guide") : t("commodities:list.emptyDescription")}
+        </CardDescription>
       </CardHeader>
-      {onAdd ? (
-        <CardContent>
-          <Button onClick={onAdd} className="gap-2">
-            <Plus className="size-4" aria-hidden="true" />
-            {t("commodities:list.addItem")}
-          </Button>
-        </CardContent>
-      ) : null}
     </Card>
   )
 }
@@ -1545,7 +1729,6 @@ interface CommoditiesGridProps {
   listContext: ListContext
   selected: ReadonlySet<string>
   onToggleSelected: (id: string) => void
-  onPreview: (id: string) => void
   areaName: (id?: string) => string
   // The icon of an item type, by slug.
   typeIcon: (type?: string) => LucideIcon | undefined
@@ -1578,7 +1761,6 @@ function CommoditiesGrid({
   listContext,
   selected,
   onToggleSelected,
-  onPreview,
   areaName,
   typeIcon,
   tagLabel,
@@ -1596,7 +1778,6 @@ function CommoditiesGrid({
       listContext,
       selected: selected.has(row.id ?? ""),
       onToggleSelected,
-      onPreview,
       areaName,
       typeIcon,
       tagLabel,
@@ -1610,7 +1791,7 @@ function CommoditiesGrid({
     return variant === "photo" ? (
       <CommodityPhotoCard key={row.id} {...props} />
     ) : (
-      <CommodityGridCard key={row.id} {...props} />
+      <CommodityCompactCard key={row.id} {...props} />
     )
   })
   if (variant === "photo") {
@@ -1621,199 +1802,15 @@ function CommoditiesGrid({
     )
   }
   return (
-    <div
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      data-testid="commodities-grid"
-      data-view="compact"
-    >
-      {cards}
+    <div className="@container">
+      <div
+        className="grid grid-cols-1 gap-2 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4"
+        data-testid="commodities-grid"
+        data-view="compact"
+      >
+        {cards}
+      </div>
     </div>
-  )
-}
-
-function CommodityGridCard({
-  row,
-  slug,
-  listContext,
-  selected,
-  onToggleSelected,
-  onPreview,
-  areaName,
-  typeIcon,
-  tagLabel,
-  resolveTag,
-  tagHref,
-  currency,
-  lent,
-  inService,
-  match,
-}: CommodityCardProps) {
-  const { t } = useTranslation()
-  const id = row.id ?? ""
-  const detailHref = slug && id ? commodityHref(slug, id, listContext) : "#"
-  const status = row.status as CommodityStatusValue | undefined
-  const tone = status ? COMMODITY_STATUS_TONES[status] : ""
-  const draftLabel = t("commodities:list.draftBadge")
-  const statusLabel = status ? t(`commodities:status.${status}`) : ""
-  const purchaseDateShort = row.purchase_date
-    ? formatDate(row.purchase_date, { style: "short" })
-    : null
-  const purchaseDateLabel = purchaseDateShort
-    ? t("commodities:card.purchasedOn", { date: purchaseDateShort })
-    : null
-  // The mock's "brand · model" line; an item with neither shows its short
-  // name there instead.
-  const subtitle = brandModelText(row) || row.short_name
-  // Bare click opens the Sheet preview; ctrl/cmd/shift-click and
-  // middle-click fall through to the underlying Link so the user can
-  // open the canonical URL in a new tab. shiftKey/aux-button check
-  // mirrors react-router's own DOM-link guard.
-  function handleCardClick(e: React.MouseEvent<HTMLAnchorElement>) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-    e.preventDefault()
-    onPreview(id)
-  }
-  return (
-    <Card
-      className={cn(
-        "relative cursor-pointer gap-3 transition-all hover:shadow-md hover:-translate-y-0.5",
-        row.draft && "opacity-70 border-dashed"
-      )}
-      data-testid="commodity-card"
-      data-commodity-id={id}
-      data-variant="compact"
-    >
-      {/* Card-wide click target: an absolute overlay <Link>. Because it
-          is a *positioned* sibling, it paints ON TOP of the (static)
-          card content — so inert columns carry `pointer-events-none` to
-          let clicks fall through to it. Interactive children (the
-          Checkbox) must therefore BOTH re-enable pointer events
-          (`pointer-events-auto`) AND lift themselves above the overlay
-          (`relative z-10`); without the z-lift the link sits over the
-          checkbox and steals its click, opening the detail sheet
-          instead of toggling selection (#1965). Pattern: LocationsListPage / #1638. */}
-      <Link
-        to={detailHref}
-        aria-label={row.name ?? ""}
-        onClick={handleCardClick}
-        className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring/50"
-        data-testid="commodity-card-link"
-      />
-      <CardHeader className="pb-2">
-        <div className="pointer-events-none flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              checked={selected}
-              onCheckedChange={() => onToggleSelected(id)}
-              aria-label={t("commodities:list.selectItem", { name: row.name ?? "" })}
-              data-testid="commodity-select"
-              className="relative z-10 pointer-events-auto"
-            />
-            <CommodityThumb
-              cover={row.cover}
-              type={row.type}
-              icon={typeIcon(row.type)}
-              name={row.name}
-              size={36}
-              testId="commodity-card-thumb"
-            />
-          </div>
-          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            {row.draft ? (
-              <Badge variant="outline" className="text-[10px] h-4 px-1 border-dashed">
-                {draftLabel}
-              </Badge>
-            ) : null}
-            {lent ? (
-              <Badge
-                variant="secondary"
-                className="text-[10px] h-4 px-1"
-                data-testid="commodity-lent-badge"
-              >
-                {t("loans:badge.lentOut")}
-              </Badge>
-            ) : null}
-            {inService ? (
-              <Badge
-                variant="secondary"
-                className="text-[10px] h-4 px-1"
-                data-testid="commodity-in-service-badge"
-              >
-                {t("services:badge.inService")}
-              </Badge>
-            ) : null}
-            {status && status !== "in_use" ? (
-              <span
-                className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-full border", tone)}
-              >
-                {statusLabel}
-              </span>
-            ) : null}
-            <WarrantyBadge
-              source={{ warranty_expires_at: row.warranty_expires_at }}
-              showIcon={false}
-              className="h-4 px-1.5 text-[10px]"
-              data-testid="commodity-card-warranty"
-            />
-          </div>
-        </div>
-        <CardTitle
-          className="pointer-events-none mt-2 text-sm font-semibold leading-tight"
-          data-testid="commodity-card-title"
-        >
-          {row.name}
-        </CardTitle>
-        <CardDescription
-          className="pointer-events-none truncate text-xs"
-          data-testid="commodity-card-subtitle"
-        >
-          {subtitle}
-        </CardDescription>
-        <SearchMatchHint match={match} tagLabel={tagLabel} className="pointer-events-none" />
-      </CardHeader>
-      <CardContent className="pointer-events-none">
-        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate" data-testid="commodity-card-area">
-              {areaName(row.area_id)}
-            </span>
-            {purchaseDateShort ? (
-              <span
-                className="inline-flex shrink-0 items-center gap-1"
-                aria-label={purchaseDateLabel ?? undefined}
-                title={purchaseDateLabel ?? undefined}
-                data-testid="commodity-card-purchase-date"
-              >
-                <Calendar className="size-3" aria-hidden="true" />
-                {purchaseDateShort}
-              </span>
-            ) : null}
-          </div>
-          <span className="shrink-0 font-medium text-foreground">
-            {formatPrice(row.current_price, currency, "—", formatCurrency)}
-          </span>
-        </div>
-        {row.tags && row.tags.length > 0 ? (
-          <div className="mt-2 flex flex-wrap gap-1">
-            {row.tags.slice(0, 3).map((tagSlug) => {
-              const tag = resolveTag(tagSlug)
-              return (
-                // Above the card-wide link, like the checkbox.
-                <TagPill
-                  key={tagSlug}
-                  label={tag.label}
-                  color={tag.color}
-                  size="xs"
-                  href={tagHref(tagSlug)}
-                  className="pointer-events-auto relative z-10"
-                  data-testid="commodity-card-tag"
-                />
-              )
-            })}
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
   )
 }
 
@@ -1832,7 +1829,6 @@ function CommoditiesTable({
   selected,
   onToggleSelected,
   onToggleSelectAll,
-  onPreview,
   areaName,
   typeIcon,
   tagLabel,
@@ -1845,69 +1841,68 @@ function CommoditiesTable({
 }: CommoditiesTableProps) {
   const { t } = useTranslation()
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id ?? ""))
-  function handleRowClick(id: string, e: React.MouseEvent<HTMLAnchorElement>) {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
-    e.preventDefault()
-    onPreview(id)
-  }
+  // Match header and row tracks to the table's available width. Below
+  // 48rem the area and badges sit below the name. Extra columns that
+  // cannot fit move into a labeled grid in each row, with the full value.
+  const inlineFields = columns.length <= 2
+  const tracks = cn(
+    "grid grid-cols-[1.25rem_minmax(0,1fr)_5rem] items-center gap-2 px-2 [overflow-wrap:anywhere]",
+    "@lg:grid-cols-[1.25rem_minmax(0,1fr)_7rem_5rem] @lg:gap-3 @lg:px-4",
+    "@3xl:grid-cols-[1.25rem_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_5rem]",
+    columns.length === 1 &&
+      "@5xl:grid-cols-[1.25rem_minmax(0,2fr)_repeat(3,minmax(0,1fr))_7rem_5rem]",
+    columns.length === 2 &&
+      "@5xl:grid-cols-[1.25rem_minmax(0,2fr)_repeat(4,minmax(0,1fr))_7rem_5rem]"
+  )
   return (
-    <Card className="overflow-hidden p-0" data-testid="commodities-table">
-      <div className="flex items-center gap-3 border-b border-border px-5 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <Card className="@container min-w-0 gap-0 p-0" data-testid="commodities-table">
+      <div
+        className={cn(
+          tracks,
+          "border-b py-2 text-xs font-medium tracking-wide text-muted-foreground uppercase"
+        )}
+      >
         <Checkbox
           checked={allSelected}
           onCheckedChange={onToggleSelectAll}
           aria-label={t("commodities:list.selectAll")}
+          className="relative size-5 after:absolute after:-inset-2"
         />
-        <span className="flex-1">{t("commodities:list.headerName")}</span>
-        <span className="hidden sm:block w-32">{t("commodities:list.headerArea")}</span>
-        <span className="hidden sm:block w-24">{t("commodities:list.headerStatus")}</span>
-        {columns.map((f) => (
-          <span
-            key={f.id}
-            className="hidden md:block w-28 truncate"
-            data-testid={`commodities-column-header-${f.id}`}
-          >
-            {f.name}
-          </span>
-        ))}
-        <span className="w-24 text-right">{t("commodities:list.headerValue")}</span>
+        <span className="@lg:pl-11">{t("commodities:list.headerName")}</span>
+        <span className="hidden @3xl:block">{t("commodities:list.headerArea")}</span>
+        <span className="hidden @3xl:block">{t("commodities:list.headerStatus")}</span>
+        {inlineFields &&
+          columns.map((f) => (
+            <span key={f.id} className="hidden @5xl:block">
+              {f.name}
+            </span>
+          ))}
+        <span className="hidden text-right @lg:block">{t("commodities:list.headerValue")}</span>
       </div>
-      <ul>
-        {rows.map((row, i) => {
+      <ul className="divide-y">
+        {rows.map((row) => {
           const id = row.id ?? ""
-          const detailHref = slug && id ? commodityHref(slug, id, listContext) : "#"
-          const status = row.status as CommodityStatusValue | undefined
-          const tone = status ? COMMODITY_STATUS_TONES[status] : ""
+          const href = slug && id ? commodityHref(slug, id, listContext) : "#"
+          const price = formatPrice(row.current_price, currency, "—", formatCurrency)
+          const subtitle = brandModelText(row) || row.short_name
+          const area = areaName(row.area_id)
           return (
-            <li key={id} data-testid="commodity-row" data-commodity-id={id}>
-              {i > 0 ? <Separator /> : null}
-              <div
-                className={cn(
-                  "group relative flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50",
-                  row.draft && "opacity-70"
-                )}
-              >
-                {/* Whole-row click target — same overlay pattern as the
-                    grid card: the absolute <Link> paints over the static
-                    columns, so inert columns get `pointer-events-none`
-                    and the Checkbox needs `relative z-10 pointer-events-auto`
-                    to sit above the overlay (else the row link steals the
-                    checkbox click and opens the sheet — #1965). */}
-                <Link
-                  to={detailHref}
-                  aria-label={row.name ?? ""}
-                  onClick={(e) => handleRowClick(id, e)}
-                  className="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/50"
-                  data-testid="commodity-row-link"
-                />
-                <Checkbox
-                  checked={selected.has(id)}
-                  onCheckedChange={() => onToggleSelected(id)}
-                  aria-label={t("commodities:list.selectItem", { name: row.name ?? "" })}
-                  data-testid="commodity-row-select"
-                  className="relative z-10 pointer-events-auto"
-                />
-                <div className="pointer-events-none">
+            <li
+              key={id}
+              data-testid="commodity-row"
+              data-commodity-id={id}
+              className={cn(tracks, "relative py-2 transition-colors hover:bg-muted/50")}
+            >
+              <CommodityPreviewLink href={href} name={row.name} row />
+              <Checkbox
+                checked={selected.has(id)}
+                onCheckedChange={() => onToggleSelected(id)}
+                aria-label={t("commodities:list.selectItem", { name: row.name ?? "" })}
+                data-testid="commodity-row-select"
+                className="relative z-10 size-5 after:absolute after:-inset-2"
+              />
+              <div className="pointer-events-none flex min-w-0 items-center gap-2">
+                <div className="hidden shrink-0 @lg:block">
                   <CommodityThumb
                     cover={row.cover}
                     type={row.type}
@@ -1917,84 +1912,77 @@ function CommoditiesTable({
                     testId="commodity-row-thumb"
                   />
                 </div>
-                <div className="pointer-events-none flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="truncate text-sm font-medium" data-testid="commodity-row-title">
-                      {row.name}
-                    </p>
-                    {(loanCounts?.[id] ?? 0) > 0 ? (
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px] h-4 px-1"
-                        data-testid="commodity-lent-badge"
-                      >
-                        {t("loans:badge.lentOut")}
-                      </Badge>
-                    ) : null}
-                    {(serviceCounts?.[id] ?? 0) > 0 ? (
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px] h-4 px-1"
-                        data-testid="commodity-in-service-badge"
-                      >
-                        {t("services:badge.inService")}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  {brandModelText(row) || row.short_name ? (
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium" data-testid="commodity-row-title">
+                    {row.name}
+                  </p>
+                  {subtitle && subtitle !== row.name ? (
                     <p
-                      className="text-xs text-muted-foreground truncate"
+                      className="text-xs text-muted-foreground"
                       data-testid="commodity-row-subtitle"
                     >
-                      {brandModelText(row) || row.short_name}
+                      {subtitle}
                     </p>
                   ) : null}
-                  <SearchMatchHint match={primarySearchMatch(matches?.[id])} tagLabel={tagLabel} />
+                  <SearchMatchHint
+                    match={primarySearchMatch(matches?.[id])}
+                    tagLabel={tagLabel}
+                    className="whitespace-normal"
+                  />
+                  {area && <p className="text-xs text-muted-foreground @3xl:hidden">{area}</p>}
+                  <p className="text-xs font-medium tabular-nums @lg:hidden">{price}</p>
                 </div>
-                <span className="pointer-events-none hidden sm:block w-32 truncate text-xs text-muted-foreground">
-                  {areaName(row.area_id)}
-                </span>
-                <span className="pointer-events-none hidden sm:flex w-24 items-center">
-                  {status && status !== "in_use" ? (
-                    <span
-                      className={cn(
-                        "text-xs font-medium px-2 py-0.5 rounded-full border inline-block",
-                        tone
-                      )}
-                    >
-                      {t(`commodities:status.${status}`)}
-                    </span>
-                  ) : (
-                    <WarrantyBadge
-                      source={{ warranty_expires_at: row.warranty_expires_at }}
-                      showIcon={false}
-                      className="h-5 px-1.5 text-[10px]"
-                      data-testid="commodity-row-warranty"
-                    />
-                  )}
-                </span>
-                {columns.map((f) => {
-                  const raw = (row.custom_fields as Record<string, unknown> | undefined)?.[f.id]
-                  return (
-                    <span
-                      key={f.id}
-                      className="pointer-events-none hidden md:block w-28 truncate text-xs text-muted-foreground"
-                      data-testid={`commodity-row-cf-${f.id}`}
-                    >
-                      {raw === undefined || raw === null ? (
-                        "—"
-                      ) : (
-                        // Plain text: the row is one link, so a value
-                        // cannot link on its own.
-                        <CustomFieldValue field={f} raw={raw} linkedItems={linkedItems} plain />
-                      )}
-                    </span>
-                  )
-                })}
-                <span className="pointer-events-none w-24 text-right text-sm font-medium">
-                  {formatPrice(row.current_price, currency, "—", formatCurrency)}
-                </span>
               </div>
+              <span className="pointer-events-none hidden text-xs text-muted-foreground @3xl:block">
+                {area || "—"}
+              </span>
+              <div className="pointer-events-none col-start-2 row-start-2 @lg:pl-11 @3xl:col-start-auto @3xl:row-start-auto @3xl:pl-0 empty:hidden @3xl:empty:block">
+                <CommodityBadges
+                  row={row}
+                  lent={(loanCounts?.[id] ?? 0) > 0}
+                  inService={(serviceCounts?.[id] ?? 0) > 0}
+                  table
+                />
+              </div>
+              {!!columns.length && (
+                <dl
+                  className={cn(
+                    "pointer-events-none order-last col-span-full grid min-w-0 gap-2 border-t border-dashed pt-2 text-xs @sm:grid-cols-2 @3xl:grid-cols-3",
+                    inlineFields && "@5xl:order-none @5xl:contents"
+                  )}
+                >
+                  {columns.map((f) => {
+                    const raw = (row.custom_fields as Record<string, unknown> | undefined)?.[f.id]
+                    return (
+                      <div key={f.id} className="min-w-0">
+                        <dt
+                          className={cn(
+                            "font-medium text-muted-foreground",
+                            inlineFields && "@5xl:sr-only"
+                          )}
+                          data-testid={`commodities-column-header-${f.id}`}
+                        >
+                          {f.name}
+                        </dt>
+                        <dd
+                          className="[&>span]:max-w-full"
+                          data-testid={`commodity-row-cf-${f.id}`}
+                        >
+                          {raw == null ? (
+                            "—"
+                          ) : (
+                            <CustomFieldValue field={f} raw={raw} linkedItems={linkedItems} plain />
+                          )}
+                        </dd>
+                      </div>
+                    )
+                  })}
+                </dl>
+              )}
+              <span className="pointer-events-none hidden text-right text-sm font-medium tabular-nums @lg:block">
+                {price}
+              </span>
+              <CommodityPageLink href={href} name={row.name} />
             </li>
           )
         })}
@@ -2015,7 +2003,7 @@ function PageSizeSelect({
   const { t } = useTranslation()
   const labelId = useId()
   return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
       <span id={labelId}>{t("commodities:list.pageSize")}</span>
       <Select
         value={String(value)}

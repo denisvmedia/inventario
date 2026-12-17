@@ -14,6 +14,7 @@ codebase uses.
 | --- | --- |
 | [coding-standards.md](coding-standards.md) | Naming, file structure, imports, formatting, console policy. |
 | [components.md](components.md) | Deciding where a new component lives (`components/ui` vs `components/` vs `features/<x>/components`). |
+| [empty-states.md](empty-states.md) | Checking first use, completed work and empty searches across pages, tabs and inline lists. |
 | [styles-and-tokens.md](styles-and-tokens.md) | Adding a color, working with Tailwind v4 `@theme`, dark mode, density. |
 | [forms.md](forms.md) | Building a form with react-hook-form + zod and surfacing server errors. |
 | [icons.md](icons.md) | Picking an icon, sizing it, deciding `aria-hidden` vs `aria-label`. |

@@ -11,10 +11,20 @@ how to find, sort, and bulk-edit items on the **All Items** page.
 
 ![The All Items page showing a grid of inventory items with search and filter controls](../../assets/screenshots/items-list.png)
 
+**All Items** is the starting page for each group. Its count follows the
+current filters. In the default view, select the number without a location
+or with a warranty expiring soon to open the matching items. These links
+appear only when there are matches. The warranty link also depends on the
+group showing Warranties. Use **Clear location** beside a selected location
+to include every location and unplaced items again, keeping your search.
+
+On a phone, use **Filters and sort** below the search box to open or
+collapse the controls. Closing them keeps your filters. **Clear filters**
+stays visible while a filter is active. The same controls work inside an area.
+
 ## Add an item
 
-1. Click **Add item** (the button is on the Dashboard and on the **All Items**
-   page).
+1. Click **Add item** in the sidebar or on **All Items**.
 2. The **Add item** dialog opens. If AI scanning is enabled on your server, it
    starts on the **Fill with AI** screen; otherwise it opens straight on the
    form.
@@ -29,10 +39,9 @@ To add several items from a pile of receipts or photos at once, see
 [Add items from files](#add-items-from-files).
 
 :::tip
-Items don't have to be placed in a location to be saved. If you skip the area,
-the item shows a small banner offering to **Place in location** — do that
-whenever you like, or leave it unassigned. See
-[Locations & areas](../locations-and-areas/).
+To file an item as you add it, open its [area](../locations-and-areas/)
+and choose **Add item** above the area's search box. You can also add an
+item from **All Items** and assign a location later.
 :::
 
 ## The Add item dialog, step by step
@@ -244,7 +253,7 @@ The form is split across the five steps. Only a handful of fields are required
 | **Product URLs** | Links to the product page, support, or docs. Add as many as you like. |
 | **Type** * | One of your group's [item types](../item-types/). A new group starts with **Appliance**, **Electronics**, **Equipment**, **Furniture**, **Clothes**, and **Other**. Choose **New type** at the end of the list to add one without leaving the form. |
 | **Quantity** * | How many you own (see [Quantity and bundles](#quantity-and-bundles)). |
-| **Location** / **Area** | Only when you edit an item; a new item is placed after it is saved. Where the item lives: pick a location first, then an area. Both are optional. Owners and administrators can also add a new location or area from the pickers. See [Locations & areas](../locations-and-areas/). |
+| **Location** / **Area** | The pickers appear when you edit. Adding an item from an area's own list files it there automatically. Where the item lives: pick a location first, then an area. Both are optional. Owners and administrators can also add a new location or area from the pickers. See [Locations & areas](../locations-and-areas/). |
 | **Status** | Only when you edit an item, and only shown: change it with **Change Status** on the item page (see [Status lifecycle](#status-lifecycle)). A new item starts as **In Use**. |
 
 ### Purchase
@@ -349,10 +358,9 @@ shows each file's state, as for **Add item**.
 - A file that was uploaded but could not be attached to the item goes to the
   [Trash](../trash/) when you close the dialog without retrying, or remove the
   file from the list.
-- If you leave the dialog while a file is still being sent, for example with
-  the browser's Back button, that file is not attached to the item: once its
-  upload finishes it goes to the [Trash](../trash/). Files attached before you
-  left stay on the item, and your changes are not saved.
+- While files are uploading and the edit is being saved, **Back** within
+  Inventario keeps the editor open. If a save fails, **Discard** leaves any
+  files that were already attached on the item.
 
 ## Quantity and bundles
 
@@ -380,7 +388,7 @@ one of:
 
 :::note
 Supplying one of these makes the item reportable in your group currency, which
-matters for [Reports](../reports/) and dashboards. Your group's currency is set
+matters for [Reports & Analytics](../reports/). Your group's currency is set
 in [Settings & account](../settings-and-account/).
 :::
 
@@ -404,7 +412,7 @@ you sort.
 Totals add up the prices that are known and say how many items they leave out.
 An item's value is its current value, or its purchase price in the group
 currency when the current value is unknown. The **Estimated total value** card
-on the dashboard and the **Est. value** of an area read, for example,
+in **Reports & Analytics** and the **Est. value** of an area read, for example,
 "Excludes 2 items without a value". The insurance report does the same for its
 totals; see [Reports](../reports/).
 
@@ -518,8 +526,16 @@ the dialog uploaded for an item it did not create to the [Trash](../trash/).
 
 ## The item detail page
 
-Opening an item shows its detail page, with the cover photo, key facts, and a
-row of tabs.
+In **Quick view**, the name, status, cover, **View full details**, and **Edit**
+stay at the top as you scroll. If the item has no area, choose **Place in
+location** to assign one. The × inside the suggestion hides it for this visit.
+The × at the top closes Quick view and returns to the list.
+
+![Quick view with View full details and Edit above the item properties](../../assets/screenshots/item-quick-view.png)
+
+Choose **View full details** for the full page and all its tabs. Browser
+**Back** then returns to the collection in one step. **Forward** opens the
+full page again. A link opened in a new tab goes straight to the full page.
 
 When the item has a photo, its [cover photo](#the-cover-photo) sits beside the
 name and key facts (above them on a phone). When the item has more than one
@@ -547,11 +563,11 @@ its type icon instead.
 - **Supplies** — consumables associated with the item.
 - **Maintenance** — maintenance schedule and history.
 
-![The Files tab of an item showing attached photos and documents with a grid/list toggle](../../assets/screenshots/item-files.png)
+![The Files tab of an item with a linked photo, upload and attach actions, and a grid or list toggle](../../assets/screenshots/item-files.png)
 
 The header also has:
 
-- **Edit** — turns the details into an edit form (see
+- **Edit** opens the full-page editor (see
   [Edit an item](#edit-an-item)).
 - **Insurance Report** and **Print** — printable views (see [Reports](../reports/)
   and [Print an item](#print-an-item)).
@@ -601,9 +617,10 @@ or save it as a PDF; the buttons don't appear on paper.
 
 ## Edit an item
 
-Click **Edit** on the item page, or in the side panel that opens from the
-**All Items** page. The details give way to an edit form in the same place,
-grouped into sections:
+Choose **Edit** in Quick view or on the item page. Both open the same
+full-page form. You can also bookmark the item address followed by `/edit`.
+
+The form groups related fields together.
 
 - **Identity** — name, brand, model, short name, quantity, type, and serial
   number. The brand suggests the brands already used in your group, as in the
@@ -624,22 +641,24 @@ grouped into sections:
 - **Custom fields** — when the group has [custom fields](../custom-fields/),
   the ones the item has a value for, and **Add field** for the others.
 
-**Save changes** and **Cancel** stay at the bottom of the view while you
-scroll. The arrow at the top also leaves the form. If you have unsaved changes,
-Inventario asks whether to **Save** them, **Discard** them, or **Keep editing**.
-Reloading or closing the tab asks your browser to confirm.
+![Purchase fields in light and dark themes with an original USD price and the current value in Czech korunas](../../assets/screenshots/item-edit-fields.png)
 
-:::caution
-The browser's own **Back** button does not ask first. Unsaved changes are lost
-if you use it.
-:::
+**Save changes** and **Cancel** stay at the bottom as you scroll. From Quick
+view they return to the collection. From the full item page they return to
+the tab you were on. If you opened the editor directly, they show that
+item's full page.
+
+When you leave with unsaved edits, choose **Save**, **Discard**, or
+**Keep editing**. This also applies when you switch groups, follow a search
+result, or use the back arrow or your browser's **Back** button within
+Inventario. Reloading or closing the tab asks your browser to confirm.
 
 Links, extra serial numbers, part numbers, status, and the draft switch are not
 on this form. **All fields** opens the step-by-step dialog with everything you
 have typed so far. The dialog shows the status but does not change it.
-
-The edit form has its own address (the item's address followed by `/edit`), so
-reloading the page keeps you in it.
+If you close the dialog after making changes, **Discard** keeps the edits
+you made on the main form before opening **All fields**. Saving in the
+dialog saves both sets of edits and closes the editor.
 
 If the item changes after you open the edit form, for example because a bulk
 action added a tag to it or someone saved it on another device, **Save
@@ -662,27 +681,14 @@ stays as it is.
 **Place in location** on the placement banner opens the same location quick
 edit.
 
-### Go through a list one item at a time
+### Return to your collection
 
-When you open an item from the **All Items** page, it keeps the list you came
-from, with its search, filters, sort, and page:
+**Back to items** takes you to the collection you opened the item from,
+including its area or saved view, search, filters, sort order, layout and
+page. If the item still matches, you can continue from its card or row.
 
-- The item page, the side panel, and the edit form show the item's place in
-  that list (for example, "4 of 17") and arrows to the previous and next item.
-- Moving to the previous or next item keeps the tab you are on, and on the
-  **Files** tab the filter you picked, so you can check the photos of each item
-  in turn.
-- **Back to items** returns to that list, on the page you reached.
-- On the edit form, **Save and next** saves the item and opens the next item's
-  edit form. It moves on to the list's next page when needed.
-
-If an edit takes an item out of the list, for example because you renamed it so
-it no longer matches the search, the page says so. **Save and next** still opens
-the item that came after it.
-
-An item opened from the [Inbox](../inbox/#review-the-items-one-by-one) walks
-the inbox's items to review the same way, and **Back to inbox** returns to the
-inbox.
+To work through draft items without picking each one from the list, use
+[Review one by one in the Inbox](../inbox/#review-the-items-one-by-one).
 
 ## Move an item to another group
 
@@ -787,6 +793,10 @@ the first photo you attached. To set or change it, open the **Files** tab, find
 the image you want, and choose to set it as the cover. You can also clear the
 cover to fall back to the first photo.
 
+In Quick view, click the cover or focus it and press Enter to open the
+[photo gallery](../files-and-photos/#images). Choose a thumbnail to change
+photos. Press Esc to return to Quick view at the same place.
+
 Only an image attached to the item as one of its photos can be the cover. An
 image the item holds as a document, for example one first attached to another
 item and then attached here as a document, has no cover button.
@@ -834,8 +844,9 @@ The **All Items** page lists every item in your group. Across the top you have:
 
 - **Search** — type in the search box to find items by name, short name, brand,
   model, serial number (including extra serial numbers), part number, tag,
-  notes, warranty notes, status note, or asset ID (`A-0042`). See [Searching for
-  items](#searching-for-items).
+  notes, warranty notes, status note, custom field text or options, or asset ID
+  (`A-0042`). The question mark in the box shows which fields you can search.
+  See [Searching for items](#searching-for-items).
 - **Type** — filter by one or more of your group's [item types](../item-types/).
 - **Status** — filter by **In Use**, **Sold**, **Lost**, **Disposed**,
   **Written Off**, **Donated**, or **Stolen**.
@@ -870,12 +881,22 @@ The **All Items** page lists every item in your group. Across the top you have:
 Three buttons at the right of the toolbar switch the layout:
 
 - **Photo cards** (the default) — a card per item with its cover photo on top,
-  then the name, area, status, tags, purchase date, and value. Two cards per row
-  on a phone, up to six on a wide screen.
-- **Compact cards** — the same facts with a small photo beside the name, three
-  cards per row at most.
-- **List** — a table with one row per item. **Columns** adds up to four of
-  your group's custom fields to the table.
+  then the name, area, status, tags, purchase date, and value. The grid fits
+  up to six cards per row on a wide screen.
+- **Compact cards** — a thumbnail beside the name, area, and value. A search
+  match can take the place of the area line. Use the down arrow below
+  **Details** to read the full text, check status labels, or see tags and
+  the purchase date.
+- **List** — one row per item. **Columns** adds up to four of your group's
+  custom fields. On narrow screens the area, value, and status move under
+  the item name. Custom fields that need more room appear with their labels
+  below the row.
+
+In any layout, select a card or row for **Quick view**, or choose **Details**
+to go straight to the item page. Both links can also open in a new tab.
+Use the checkbox to select items for bulk actions. Browser Back returns
+you to the same search and page. These controls also work inside an
+[area](../locations-and-areas/).
 
 When there are more than 24 items, **Items per page** under the list shows
 **24**, **48**, or **96** items per page. Inventario remembers the layout and
@@ -956,16 +977,16 @@ a name, so a list you open often is one click away.
 1. Set up the list the way you want it.
 2. Click **Views** in the toolbar and choose **Save view…**.
 3. Give the view a name (up to 60 characters) and pick an icon.
-4. Choose where it shows: **Sidebar**, **Dashboard**, or both.
+4. Choose where it shows: **Sidebar**, **Reports & Analytics**, or both.
 5. Click **Save view**.
 
 A view in the sidebar appears under **Saved views** with the number of items it
-lists. A view on the Dashboard gets a card with that number and its first five
+lists. A view in **Reports & Analytics** gets a card with that number and its first five
 items. The number is counted the same way as the list, so the sidebar, the
-Dashboard and the opened view agree.
+overview and the opened view agree.
 
-Where a view shows is your own choice. Putting a view in your sidebar or on
-your Dashboard, or taking it off, changes only what you see: every member
+Where a view shows is your own choice. Putting a view in your sidebar or in
+**Reports & Analytics**, or taking it off, changes only what you see: every member
 places the views they can see for themselves.
 
 Dates in a view stay relative: a view of **Expiring Soon** warranties shows the
@@ -991,14 +1012,14 @@ views that use it.
 **Manage views** in the **Views** menu, or the gear next to **Saved views** in
 the sidebar, opens the **Saved views** page with every view you can see: your
 own and the shared ones. Each row shows the view's filters, and the item count
-of a view in your sidebar or on your Dashboard. You can put any of them in
-your sidebar or on your Dashboard. A view you can change also lets you rename
+of a view in your sidebar or in **Reports & Analytics**. You can put any of them in
+your sidebar or in **Reports & Analytics**. A view you can change also lets you rename
 it or change its icon (**Edit**), move it up or down, and delete it. To change
 a view's filters, open it, adjust the list, and choose **Save changes**.
 
-Until you keep views of your own, the Dashboard offers a few to start with:
+Until you keep views of your own, **Reports & Analytics** offers a few to start with:
 **Expiring warranties**, **Lent out**, **Without a location** and
-**Untagged**. **Add** saves one to the sidebar and the Dashboard; the **×**
+**Untagged**. **Add** saves one to the sidebar and **Reports & Analytics**. The **×**
 hides the suggestions.
 
 #### Personal and shared views
@@ -1006,15 +1027,15 @@ hides the suggestions.
 A view is **personal**: only you see it. Tick **Share with the group** when you
 save or edit it to show it to everyone in the group. Other members find a
 shared view in the **Views** menu and on the **Saved views** page; it shows in
-their sidebar or on their Dashboard only after they put it there. Sharing a
+their sidebar or in **Reports & Analytics** only after they put it there. Sharing a
 view shares the filter, not access: each member sees the items they can see.
 Viewers can keep personal views; sharing needs the **User** role or higher.
 
 You can change and delete your personal views. You can change a shared view
 you created while you have the **User** role or higher; with the **Viewer**
 role you can still delete it. Administrators and owners can change or delete
-any shared view. When a view stops being shared, it leaves the sidebar and the
-Dashboard of the other members.
+any shared view. When a view stops being shared, it leaves other members’ sidebars and
+overviews.
 
 You can keep up to 50 views of your own in a group, and a group can have up to
 50 shared views.

@@ -230,6 +230,7 @@ describe("<CommodityFormDialog /> files added while editing (#2916)", () => {
     const uploaded = fake.files[0].id
 
     await user.click(screen.getByTestId("commodity-form-cancel"))
+    await user.click(await screen.findByTestId("unsaved-changes-discard"))
     expect(onOpenChange).toHaveBeenCalledWith(false)
     await waitFor(() => expect(fake.trashed).toEqual([uploaded]))
     expect(onSubmit).not.toHaveBeenCalled()
@@ -263,7 +264,7 @@ describe("<CommodityFormDialog /> files added while editing (#2916)", () => {
     expect(pendingRows()[0]).toHaveTextContent("b.png")
   })
 
-  // The dialog unmounts (browser Back) while a file is on its way: the save
+  // The dialog unmounts while a file is on its way: the save
   // stops, and the file reaches neither the item nor stays without one.
   it("moves a file uploaded after the dialog went away to Trash, not onto the item", async () => {
     const fake = draftHandlers.backend(SLUG)

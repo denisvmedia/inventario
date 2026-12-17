@@ -206,7 +206,7 @@ export function daysOverdue(
   now: Date = new Date()
 ): number {
   if (!isOpen(loan) || !loan.due_back_at) return 0
-  const due = new Date(`${loan.due_back_at}T00:00:00`)
+  const due = new Date(`${loan.due_back_at}T00:00:00Z`)
   if (Number.isNaN(due.getTime())) return 0
   const diff = now.getTime() - due.getTime()
   if (diff <= 0) return 0

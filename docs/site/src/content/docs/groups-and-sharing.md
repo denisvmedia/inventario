@@ -72,7 +72,7 @@ Not every inventory needs every part of Inventario: a group for a book collectio
 
 | Section | What hiding it removes |
 | --- | --- |
-| **Warranties** | The **Warranties** page, the warranty cards on the Dashboard, the warranty counts on area and location pages, the **Warranty** step of the item form, and warranty reminder emails. |
+| **Warranties** | The **Warranties** page, the warranty cards in **Reports & Analytics**, the warranty counts on area and location pages, the **Warranty** step of the item form, and warranty reminder emails. |
 | **Maintenance and repairs** | The **Maintenance** and **In service** pages, adding a schedule or sending an item for service, and maintenance reminder emails. |
 | **Loans** | The **Lent out** page, lending an item out, and loan reminder emails. |
 | **Upcoming** | The **Upcoming** page. |
@@ -188,7 +188,7 @@ Besides items, a **User** can manage the group's files, tags, sellers, item type
 
 A group can have more than one owner. The **Members** page also shows quick stats at the top: total **Members**, **Admins & Owners**, and **Pending invites**.
 
-Every member, viewers included, can keep personal [saved views](../items/#saved-views) of the item list. Sharing a view with the group takes the **User** role or higher, and administrators and owners can change or delete any shared view. A shared view shares the filter only: each member sees the items their own access allows. Sharing does not put the view in anyone's sidebar or on their Dashboard; each member decides that for themselves.
+Every member, viewers included, can keep personal [saved views](../items/#saved-views) of the item list. Sharing a view with the group takes the **User** role or higher, and administrators and owners can change or delete any shared view. A shared view shares the filter only: each member sees the items their own access allows. Sharing does not put the view in anyone's sidebar or in **Reports & Analytics**; each member decides that for themselves.
 
 :::note
 If you're a User or Viewer, you can see the member list but you won't see the invite, role-change, or remove controls — those are limited to admins and owners.
@@ -249,7 +249,7 @@ When a member leaves or is removed, what was personal to them in the group is
 deleted at the same moment, and does not come back if they are invited again:
 
 - their personal [saved views](../items/#saved-views), and where they showed
-  views in the sidebar and on the Dashboard;
+  views in the sidebar and in **Reports & Analytics**;
 - their notification settings for the group;
 - the [item reminders](../warranties-loans-maintenance/#item-reminders) they
   set;

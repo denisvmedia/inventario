@@ -30,7 +30,7 @@
     "draftsOnly_many": "Žádná položka nemá hodnotu tohoto pole, ale má ji {{count}} konceptu. Smazáním pole se hodnoty z konceptů odeberou.",
     "draftsOnly_other": "Žádná položka nemá hodnotu tohoto pole, ale má ji {{count}} konceptů. Smazáním pole se hodnoty z konceptů odeberou."
   },
-  "description": "Pole, která skupina přidává ke svým položkám, například SPZ nebo bajonet objektivu. Typ pole se nikdy nemění, název a možnosti ano.",
+  "description": "Vlastní pole platí pro celou skupinu, například bajonet objektivu u fotoaparátů nebo registrační značka u vozidel. Hodnota se zadává u každé položky zvlášť.",
   "detail": {
     "no": "Ne",
     "trashed": "v koši",
@@ -108,6 +108,7 @@
     "value": "Hodnota"
   },
   "list": {
+    "backToItems": "Zpět na položky",
     "delete": "Smazat {{name}}",
     "edit": "Upravit {{name}}",
     "empty": "Zatím žádná vlastní pole.",
@@ -133,7 +134,8 @@
     "usageTrashed_few": "{{count}} v koši",
     "usageTrashed_many": "{{count}} v koši",
     "usageTrashed_one": "{{count}} v koši",
-    "usageTrashed_other": "{{count}} v koši"
+    "usageTrashed_other": "{{count}} v koši",
+    "useField": "Chcete-li zadat hodnotu, upravte položku a v části Vlastní pole zvolte Přidat pole."
   },
   "search": {
     "clear": "Vymazat hledání",

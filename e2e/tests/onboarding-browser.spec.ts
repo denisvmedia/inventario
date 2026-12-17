@@ -267,7 +267,7 @@ test.describe('Onboarding through the browser', () => {
       expect(response.status()).toBe(201);
       const { data } = await response.json();
       expect(data.attributes).toMatchObject({ name: 'Byt', group_currency: 'CZK', hidden_sections: ['warranties'] });
-      await expect(page).toHaveURL(new RegExp(`/g/${data.attributes.slug}/?$`));
+      await expect(page).toHaveURL(new RegExp(`/g/${data.attributes.slug}/commodities/?$`));
     });
   });
 });

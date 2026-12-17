@@ -266,7 +266,7 @@ func loanStateWhere(state registry.LoanState, now time.Time) *sqlb.WhereClause {
 		exprs = append(exprs,
 			"returned_at IS NULL",
 			"due_back_at IS NOT NULL",
-			cond.LessThan("due_back_at", now.Format("2006-01-02")),
+			cond.LessThan("due_back_at", now.UTC().Format(time.DateOnly)),
 		)
 	case registry.LoanStateReturned:
 		exprs = append(exprs, "returned_at IS NOT NULL")

@@ -21,8 +21,10 @@
   "list": {
     "delete": "Delete {{name}}",
     "edit": "Edit {{name}}",
-    "empty": "No sellers yet. Add one here, or from the Purchase step of an item.",
+    "empty": "No sellers yet",
     "emptyFiltered": "No sellers match “{{query}}”.",
+    "firstGuide": "Save a store you buy from often, then choose it in the Purchase step when you add a camera or a lens.",
+    "firstViewer": "Members who edit items can record a store at purchase. You can then browse what came from it.",
     "loadError": "Could not load the sellers.",
     "results_one": "{{count}} result",
     "results_other": "{{count}} results",

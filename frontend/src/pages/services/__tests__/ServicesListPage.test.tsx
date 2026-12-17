@@ -61,6 +61,11 @@ describe("<ServicesListPage />", () => {
     await waitFor(() => expect(document.title).toBe("In service · Inventario"))
     expect(await screen.findByTestId("in-service-empty")).toBeInTheDocument()
     expect(screen.queryByTestId("in-service-table")).toBeNull()
+    expect(screen.queryByRole("tablist")).toBeNull()
+    expect(screen.getByRole("link", { name: "Open items" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities`
+    )
   })
 
   it("renders the table with one row per service + commodity link + cost", async () => {
@@ -162,19 +167,68 @@ describe("<ServicesListPage />", () => {
     expect(row).toHaveTextContent("—")
   })
 
-  it("updates the URL state when a tab is clicked", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, []))
+  const history = [
+    {
+      id: "earlier",
+      commodity_id: "c1",
+      provider_name: "Workshop",
+      sent_at: "2025-01-02",
+      returned_at: "2025-02-01",
+    },
+  ]
+  it("keeps history and offers All on an empty open tab", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, history))
+    renderPage(`/g/${SLUG}/in-service?state=open`)
+    const empty = await screen.findByTestId("in-service-empty")
+    expect(empty).toHaveTextContent("Show all")
+    await waitFor(() =>
+      expect(screen.getByTestId("in-service-state-completed")).toHaveTextContent("(1)")
+    )
+    expect(screen.getByTestId("in-service-state-open")).toHaveTextContent("(0)")
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show all" }))
+    expect(await screen.findByTestId("in-service-row-earlier")).toBeInTheDocument()
+  })
+  it("uses group totals, including records beyond the first page", async () => {
+    const many = Array.from({ length: 53 }, (_, index) => ({
+      ...history[0],
+      id: "row" + index,
+      returned_at: null,
+      expected_return_at:
+        index === 52 ? "2025-02-01" : index === 51 ? new Date().toISOString().slice(0, 10) : null,
+    }))
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...serviceHandlers.listGroup(SLUG, [...many, ...history])
+    )
     const user = userEvent.setup()
     renderPage()
-    await screen.findByTestId("in-service-empty")
+    await screen.findByTestId("in-service-table")
+    for (const [tab, count] of Object.entries({ all: 54, open: 53, overdue: 1, completed: 1 })) {
+      await waitFor(() =>
+        expect(screen.getByTestId("in-service-state-" + tab)).toHaveTextContent(`(${count})`)
+      )
+    }
+    await user.click(screen.getByTestId("services-pagination-page-2"))
+    expect(await screen.findByTestId("in-service-row-row52")).toBeInTheDocument()
+    await user.click(screen.getByTestId("in-service-state-overdue"))
+    await waitFor(() => expect(screen.queryByTestId("in-service-row-earlier")).toBeNull())
+    expect(await screen.findByTestId("in-service-row-row52")).toBeInTheDocument()
+    expect(screen.getByTestId("in-service-state-overdue")).toHaveClass("font-bold")
+  })
+
+  it("updates the URL state when a tab is clicked", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, history))
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("in-service-state-tabs")
     await user.click(screen.getByTestId("in-service-state-overdue"))
     expect(screen.getByTestId("in-service-state-overdue")).toHaveAttribute("aria-selected", "true")
   })
 
   it("preselects the tab matching ?state=completed", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, []))
+    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, history))
     renderPage(`/g/${SLUG}/in-service?state=completed`)
-    await screen.findByTestId("in-service-empty")
+    await screen.findByTestId("in-service-state-tabs")
     expect(screen.getByTestId("in-service-state-completed")).toHaveAttribute(
       "aria-selected",
       "true"
@@ -182,17 +236,17 @@ describe("<ServicesListPage />", () => {
   })
 
   it("falls back to 'all' for an unknown state param", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, []))
+    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, history))
     renderPage(`/g/${SLUG}/in-service?state=bogus`)
-    await screen.findByTestId("in-service-empty")
+    await screen.findByTestId("in-service-state-tabs")
     expect(screen.getByTestId("in-service-state-all")).toHaveAttribute("aria-selected", "true")
   })
 
   it("clicking 'all' clears the ?state= param from the URL", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, []))
+    server.use(...groupHandlers.list(groupFixture), ...serviceHandlers.listGroup(SLUG, history))
     const user = userEvent.setup()
     renderPage(`/g/${SLUG}/in-service?state=open`)
-    await screen.findByTestId("in-service-empty")
+    await screen.findByTestId("in-service-state-tabs")
     await user.click(screen.getByTestId("in-service-state-all"))
     expect(screen.getByTestId("in-service-state-all")).toHaveAttribute("aria-selected", "true")
   })

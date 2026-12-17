@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react"
 import { ChevronRight, FileBarChart, Shield } from "lucide-react"
 import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
@@ -8,10 +9,12 @@ import { RouteTitle } from "@/components/routing/RouteTitle"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { cn } from "@/lib/utils"
 
-// ReportsLandingPage (#1370) — the Reports section root. Lists the report
-// types the group can generate. Today there is a single card (Insurance
-// report); the page is structured as a card grid so future report types
-// drop in as additional entries without reworking the layout.
+// Keep report generation available even while the overview loads. The
+// standalone insurance route and its print layout never mount analytics.
+const Overview = lazy(() =>
+  import("@/components/dashboard/InventoryOverview").then((m) => ({ default: m.InventoryOverview }))
+)
+
 export function ReportsLandingPage() {
   const { t } = useTranslation()
   const { currentGroup } = useCurrentGroup()
@@ -19,11 +22,11 @@ export function ReportsLandingPage() {
   const insuranceHref = slug ? `/g/${encodeURIComponent(slug)}/reports/insurance` : "#"
 
   return (
-    <Page width="wide" data-testid="page-reports">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-reports">
       <RouteTitle title={t("reports:landing.title")} />
       <PageHeader title={t("reports:landing.title")} subtitle={t("reports:landing.description")} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <ReportCard
           to={insuranceHref}
           icon={Shield}
@@ -32,6 +35,9 @@ export function ReportsLandingPage() {
           testId="reports-card-insurance"
         />
       </div>
+      <Suspense fallback={null}>
+        <Overview key={slug} />
+      </Suspense>
     </Page>
   )
 }
@@ -49,7 +55,7 @@ function ReportCard({ to, icon: Icon, title, description, testId }: ReportCardPr
   return (
     <Card
       className={cn(
-        "group relative flex items-start gap-3 p-5 transition-all",
+        "group relative flex flex-row items-center gap-3 p-5 transition-all",
         interactive && "hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-sm"
       )}
       data-testid={testId}

@@ -85,14 +85,17 @@ const WARRANTY_EXPIRING_DAYS = 60
 // `warranty_expires_at` column (#1367). The pre-#1535 fallback that
 // read the date out of a `warranty:YYYY-MM-DD` tag was removed once
 // migration 1779400000 drained those tags into the column.
-export function warrantyStatus(input: { warranty_expires_at?: string }): CommodityWarrantyStatus {
+export function warrantyStatus(
+  input: { warranty_expires_at?: string },
+  now = new Date()
+): CommodityWarrantyStatus {
   const effective = effectiveWarrantyExpiry(input)
   if (!effective) return "none"
   // Explicit null check, not truthy: parseWarrantyDate returns 0 for
   // `1970-01-01` (Date.parse anchor), which a `ms ? ...` ternary would
   // misclassify as "none" instead of "expired".
   const ms = parseWarrantyDate(effective)
-  return ms !== null ? classifyDays(ms) : "none"
+  return ms !== null ? classifyDays(ms, now) : "none"
 }
 
 // effectiveWarrantyExpiry returns the YYYY-MM-DD string the rest of
@@ -121,8 +124,7 @@ function parseWarrantyDate(s: string | undefined): number | null {
 // (e.g., "expiring" at 23:00 UTC, "expired" at 00:30 UTC the next day
 // purely from the wall-clock hours offset) and disagree with the
 // server-side filter, which buckets by whole UTC days.
-function classifyDays(expiresAt: number): CommodityWarrantyStatus {
-  const now = new Date()
+function classifyDays(expiresAt: number, now: Date): CommodityWarrantyStatus {
   const todayUTC = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
   const days = (expiresAt - todayUTC) / (1000 * 60 * 60 * 24)
   if (days < 0) return "expired"

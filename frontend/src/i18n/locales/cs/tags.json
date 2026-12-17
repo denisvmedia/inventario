@@ -16,7 +16,7 @@
   "create": {
     "button": "Vytvořit štítek"
   },
-  "description": "Spravujte štítky, které můžete připojit k položkám a souborům. Přejmenování štítku přepíše jeho odkazy všude; smazání používaného štítku vyžaduje potvrzení.",
+  "description": "Zvolte název a barvu štítku. Změny se projeví všude, kde se tento štítek používá.",
   "filter": {
     "clear": "Zrušit výběr",
     "empty": "Žádné štítky nenalezeny.",
@@ -54,12 +54,17 @@
     "toggle": "Nový štítek"
   },
   "list": {
-    "delete": "Smazat štítek",
-    "edit": "Upravit štítek",
+    "browse": "Výběrem štítku nebo počtu zobrazíte všechny odpovídající položky či soubory.",
+    "delete": "Smazat štítek {{label}}",
+    "edit": "Upravit štítek {{label}}",
     "emptyFiltered": "Žádné štítky neodpovídají dotazu „{{query}}“.",
-    "emptyScopeCommodity": "Zatím žádné štítky používané u položek — přiřaďte některý v kroku Doplňky dialogu Přidat položku, abyste tento seznam naplnili.",
-    "emptyScopeFile": "Zatím žádné štítky používané u souborů — přiřaďte některý ve vstupu štítků u souboru, abyste tento seznam naplnili.",
+    "emptyScopeCommodity": "Zatím žádné štítky položek",
+    "emptyScopeFile": "Zatím žádné štítky souborů",
+    "fileExample": "Štítek „Účtenka“ pomůže najít nákupní doklady mezi všemi soubory.",
+    "itemExample": "Štítek „Křehké“ usnadní před stěhováním hledání položek na různých místech.",
     "loadError": "Štítky se nepodařilo načíst: {{error}}",
+    "openFiles": "Otevřít soubory",
+    "openItems": "Otevřít položky",
     "results_one": "{{count}} výsledek",
     "results_few": "{{count}} výsledky",
     "results_many": "{{count}} výsledku",
@@ -75,8 +80,7 @@
     "usageItems_one": "{{count}} položka",
     "usageItems_few": "{{count}} položky",
     "usageItems_many": "{{count}} položky",
-    "usageItems_other": "{{count}} položek",
-    "usageNone": "Zatím nepoužito"
+    "usageItems_other": "{{count}} položek"
   },
   "removal": {
     "confirmAction": "Smazat",

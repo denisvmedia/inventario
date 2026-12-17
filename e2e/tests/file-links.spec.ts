@@ -193,6 +193,20 @@ test.describe("One file, several items (#2806)", () => {
     await expect(
       dialog.getByTestId(`attach-existing-row-${receiptId}`),
     ).toContainText(editedTitle);
+    await dialog.getByTestId("attach-existing-view-list").click();
+    const inspect = dialog.getByTestId(`attach-existing-preview-${receiptId}`);
+    await inspect.press("Space");
+    const preview = page.getByTestId("attach-existing-preview");
+    await expect(preview).toContainText(itemC.name);
+    await expect(preview.getByTestId("pdf-viewer-canvas")).toBeVisible();
+    await preview.getByTestId("attach-existing-expand").click();
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(inspect).toBeFocused();
+    await expect(dialog.getByTestId("attach-existing-view-list")).toHaveAttribute("aria-pressed", "true");
+    await expect(dialog.getByTestId("attach-existing-search")).toHaveValue(`KUCHYN receipt.v2 ${run}.PDF`);
+    expect((await linksOf(request, auth, slug, receiptId)).links).toHaveLength(2);
     await dialog.getByTestId(`attach-existing-attach-${receiptId}`).click();
     await expect(
       dialog.getByTestId(`attach-existing-row-${receiptId}`),

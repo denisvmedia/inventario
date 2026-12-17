@@ -65,9 +65,9 @@
     }
   },
   "landing": {
-    "description": "Vytvářejte tisknutelné sestavy z vašeho inventáře.",
+    "description": "Prohlédněte si inventář této skupiny a připravte sestavy k tisku.",
     "insuranceCardDescription": "Tisknutelný inventární výkaz pro jednu položku nebo celé umístění — hodnoty, záruka a fotografie.",
     "insuranceCardTitle": "Pojistná zpráva",
-    "title": "Sestavy"
+    "title": "Sestavy a analýzy"
   }
 }

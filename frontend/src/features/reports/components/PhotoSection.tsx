@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Image as ImageIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -8,20 +9,19 @@ import { cn } from "@/lib/utils"
 export interface ReportPhoto {
   url: string
   name: string
+  highResolution?: string
+  fallback?: string[]
 }
 
 export type PhotoSize = "thumb" | "full"
 
-// PhotoSection renders the item photographs block (#1370). `thumb` lays
-// the images out in a 3-col square grid; `full` stacks them at a larger
-// contained size. Mirrors the design mock's PhotoSection. Renders nothing
-// when there are no photos.
 interface PhotoSectionProps {
   photos: ReportPhoto[]
   imageSize: PhotoSize
+  forPrint?: boolean
 }
 
-export function PhotoSection({ photos, imageSize }: PhotoSectionProps) {
+export function PhotoSection({ photos, imageSize, forPrint = false }: PhotoSectionProps) {
   const { t } = useTranslation()
   if (photos.length === 0) return null
   return (
@@ -32,28 +32,69 @@ export function PhotoSection({ photos, imageSize }: PhotoSectionProps) {
         {/* Single non-plural key (count is interpolated) to keep en/cs/ru
             key-sets identical for the i18n parity check. */}
       </h3>
-      {imageSize === "thumb" ? (
-        <div className="grid grid-cols-3 gap-2">
-          {photos.map((p, i) => (
-            <div
-              key={`${p.url}-${i}`}
-              className="aspect-square overflow-hidden rounded-lg border border-border bg-muted"
-            >
-              <img src={p.url} alt={p.name} className={cn("size-full object-cover")} />
-            </div>
-          ))}
-        </div>
+      <div
+        className={
+          imageSize === "thumb"
+            ? "grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3 print:grid-cols-2"
+            : "space-y-3"
+        }
+      >
+        {photos.map((photo, i) => (
+          <ReportImage
+            key={imageSize + photo.url + i}
+            photo={photo}
+            compact={imageSize === "thumb"}
+            forPrint={forPrint}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ReportImage({
+  photo,
+  compact,
+  forPrint,
+}: {
+  photo: ReportPhoto
+  compact: boolean
+  forPrint: boolean
+}) {
+  const [failed, setFailed] = useState<Set<string>>(new Set())
+  const url = [photo.url, ...(photo.fallback ?? [])].find((src) => !failed.has(src))
+  const responsive = !failed.size && photo.highResolution
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-center overflow-hidden border border-border bg-muted print:break-inside-avoid",
+        compact ? "h-56 w-full max-w-[300px] rounded-lg print:h-[55mm]" : "rounded-xl"
+      )}
+    >
+      {url ? (
+        <picture className={cn("block w-full", compact && "h-full")}>
+          {responsive ? (
+            <source media={forPrint ? "all" : "print"} srcSet={photo.highResolution} />
+          ) : null}
+          <img
+            src={url}
+            alt={photo.name}
+            srcSet={responsive ? `${photo.url} 1x, ${photo.highResolution} 2x` : undefined}
+            onError={(event) => {
+              const src = event.currentTarget.currentSrc
+              const broken =
+                src &&
+                photo.highResolution &&
+                src === new URL(photo.highResolution, document.baseURI).href
+                  ? photo.highResolution
+                  : url
+              setFailed((prev) => new Set(prev).add(broken))
+            }}
+            className={cn("w-full object-contain", compact ? "h-full" : "max-h-[480px]")}
+          />
+        </picture>
       ) : (
-        <div className="space-y-3">
-          {photos.map((p, i) => (
-            <div
-              key={`${p.url}-${i}`}
-              className="overflow-hidden rounded-xl border border-border bg-muted"
-            >
-              <img src={p.url} alt={p.name} className="max-h-[480px] w-full object-contain" />
-            </div>
-          ))}
-        </div>
+        <span className="p-3 text-sm text-muted-foreground">{photo.name}</span>
       )}
     </div>
   )

@@ -234,6 +234,8 @@ export interface PdfFullViewerProps {
   url: string
   title?: string
   onClose?: () => void
+  page?: number
+  onPageChange?: (page: number) => void
 }
 
 // Fullscreen, Chrome-style PDF reader: a page-thumbnail rail, continuous-scroll
@@ -241,7 +243,13 @@ export interface PdfFullViewerProps {
 // manual zoom. Deliberately omits print / drawing / rotate. The lighter inline
 // `PdfViewer` stays the in-panel preview; this is what the detail sheet's
 // fullscreen expand hosts.
-export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
+export function PdfFullViewer({
+  url,
+  title,
+  onClose,
+  page: sharedPage,
+  onPageChange,
+}: PdfFullViewerProps) {
   const { t } = useTranslation()
   // State-backed (callback ref) so the ResizeObserver + IntersectionObserver
   // can use the scroll element as their root without reading a ref during
@@ -263,13 +271,17 @@ export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
 
   const [pdf, setPdf] = useState<pdfjsLib.PDFDocumentProxy | null>(null)
   const [base, setBase] = useState<{ width: number; height: number } | null>(null)
+  const [pageSize, setPageSize] = useState<{ page: number; width: number; height: number }>()
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const [scale, setScale] = useState(1)
   const [fitMode, setFitMode] = useState<FitMode>("width")
-  const [viewMode, setViewMode] = useState<ViewMode>("continuous")
-  const [page, setPage] = useState(1)
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    (sharedPage ?? 1) > 1 ? "paged" : "continuous"
+  )
+  const [page, setPage] = useState(sharedPage ?? 1)
+  const [initialPage] = useState(sharedPage ?? 1)
   // Editable draft for the page-number field, kept separate from the committed
   // `page` so typing a multi-digit number doesn't navigate on every keystroke.
   const [pageInput, setPageInput] = useState("1")
@@ -286,7 +298,7 @@ export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
     setBase(null)
     setError(null)
     setProgress(null)
-    setPage(1)
+    setPage(initialPage)
     // See PdfViewer: the inline panel and this reader share one byte cache, so
     // expanding an already-open PDF does not download it again (#1977).
     const cached = getCachedPdfBytes(url)
@@ -312,7 +324,7 @@ export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
       cancelled = true
       task.destroy()
     }
-  }, [url])
+  }, [url, initialPage])
 
   // Track the scroll area's size so fit-to-width / fit-to-page can react to
   // viewport + sidebar changes.
@@ -329,15 +341,31 @@ export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
     return () => ro.disconnect()
   }, [rootEl])
 
+  // In single-page mode a landscape page can follow a portrait. Use
+  // its own dimensions for fit and for the reserved canvas slot.
+  const activeSize = viewMode === "paged" && pageSize?.page === page ? pageSize : base
+  useEffect(() => {
+    if (!pdf || viewMode !== "paged") return
+    let disposed = false
+    void pdf.getPage(page).then((proxy) => {
+      if (disposed) return
+      const { width, height } = proxy.getViewport({ scale: 1 })
+      setPageSize({ page, width, height })
+    })
+    return () => {
+      disposed = true
+    }
+  }, [page, pdf, viewMode])
+
   // Recompute the scale whenever a fit mode is active and the area / document
   // changes. Manual zoom clears the fit mode so it stops snapping back.
   useEffect(() => {
-    if (!fitMode || !base || area.width <= 0) return
-    const fitW = (area.width - FIT_GUTTER) / base.width
-    const fitP = Math.min(fitW, (area.height - FIT_GUTTER) / base.height)
+    if (!fitMode || !activeSize || area.width <= 0) return
+    const fitW = (area.width - FIT_GUTTER) / activeSize.width
+    const fitP = Math.min(fitW, (area.height - FIT_GUTTER) / activeSize.height)
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setScale(clampScale(fitMode === "width" ? fitW : fitP))
-  }, [fitMode, base, area])
+  }, [fitMode, activeSize, area])
 
   const registerRef = useCallback((n: number, el: HTMLDivElement | null) => {
     if (el) pageEls.current.set(n, el)
@@ -361,7 +389,8 @@ export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPageInput(String(page))
-  }, [page])
+    onPageChange?.(page)
+  }, [page, onPageChange])
 
   const commitPageInput = useCallback(() => {
     goToPage(Number(pageInput) || 1)
@@ -484,7 +513,7 @@ export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
           <PanelLeft className="size-4" aria-hidden="true" />
         </Button>
         {title ? (
-          <span className="line-clamp-1 max-w-[28ch] text-sm font-medium" title={title}>
+          <span className="hidden max-w-[28ch] truncate lg:block text-sm font-medium" title={title}>
             {title}
           </span>
         ) : null}
@@ -701,7 +730,7 @@ export function PdfFullViewer({ url, title, onClose }: PdfFullViewerProps) {
             </div>
           ) : (
             <div className="flex min-w-fit justify-center p-4">
-              <PagedPage pdf={pdf} pageNumber={page} scale={scale} base={base} />
+              <PagedPage pdf={pdf} pageNumber={page} scale={scale} base={activeSize ?? base} />
             </div>
           )}
         </div>

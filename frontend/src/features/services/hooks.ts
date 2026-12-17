@@ -56,8 +56,27 @@ export function useGroupServices(opts: ListGroupServicesOptions = {}, query: Que
     queryFn: ({ signal }) => listGroupServices({ ...opts, signal }),
     // See useServicesForCommodity — same group-slug gating rationale.
     enabled: (query.enabled ?? true) && !!slug,
-    placeholderData: (prev) => prev,
   })
+}
+
+// Reuse the list endpoint and its group-scoped cache and invalidation.
+// Only one row is requested per state. The total covers every page.
+export function useServiceTotals({ enabled = true, history = false } = {}) {
+  const open = useGroupServices({ state: "open", perPage: 1 }, { enabled })
+  const overdue = useGroupServices({ state: "overdue", perPage: 1 }, { enabled })
+  const all = useGroupServices({ state: "all", perPage: 1 }, { enabled: enabled && history })
+  const completed = useGroupServices(
+    { state: "completed", perPage: 1 },
+    { enabled: enabled && history }
+  )
+  return {
+    all: all.isSuccess ? all.data.total : undefined,
+    open: open.isSuccess ? open.data.total : undefined,
+    overdue: overdue.isSuccess ? overdue.data.total : undefined,
+    completed: completed.isSuccess ? completed.data.total : undefined,
+    allError: all.isError,
+    retryAll: all.refetch,
+  }
 }
 
 export function useServiceCounts(commodityIDs: string[], { enabled = true }: QueryOptions = {}) {

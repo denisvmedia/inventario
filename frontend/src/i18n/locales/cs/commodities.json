@@ -156,11 +156,11 @@
       "dropFiles": "Přetáhněte soubory nebo",
       "dropImages": "Přetáhněte obrázky nebo",
       "dropInvoices": "Přetáhněte faktury nebo",
-      "emptyAll": "Zatím nejsou připojeny žádné soubory.",
-      "emptyDocuments": "Zatím žádné dokumenty. Návody, záruky, certifikáty.",
-      "emptyImages": "Zatím žádné obrázky. Přidejte obrázky položky, abyste je mohli použít na kartách.",
-      "emptyInvoices": "Zatím žádné faktury. Přidejte doklady o nákupu, aby se zobrazily v reportech.",
-      "emptyOther": "Zatím žádné další soubory."
+      "emptyAll": "Fotka pomůže položku rozpoznat. Díky účtence nebo návodu budou údaje o nákupu a údržbě po ruce.",
+      "emptyDocuments": "Tady se zobrazí návody, záruční listy a certifikáty k položce.",
+      "emptyImages": "Zatím žádné obrázky. Fotka položky nebo sériového čísla ji pomůže rozpoznat.",
+      "emptyInvoices": "Tady se zobrazí účtenky a faktury se štítkem faktura.",
+      "emptyOther": "Tady se zobrazí ostatní přílohy, například ZIP archiv projektu."
     },
     "historyDescription": "Každá změna této položky — kdo, kdy a co se změnilo.",
     "historyEmpty": "Zatím žádná aktivita.",
@@ -389,7 +389,8 @@
     "tags": "Štítky",
     "type": "Typ",
     "unassigned": "Bez umístění",
-    "warranty": "Záruka"
+    "warranty": "Záruka",
+    "controls": "Filtry a řazení"
   },
   "form": {
     "addFailed": "Položku se nepodařilo přidat.",
@@ -397,7 +398,7 @@
     "addRetryHint": "Nic se nepřidá, dokud se nenahrají všechny soubory. Nahrané soubory zůstávají v seznamu Uloženo s konceptem, kde je můžete odebrat, a Zkusit znovu pokračuje tam, kde se skončilo.",
     "assignLocationBanner": {
       "cta": "Umístit do umístění",
-      "dismiss": "Zavřít",
+      "dismiss": "Skrýt návrh umístění",
       "title": "Umístit tuto položku do umístění?"
     },
     "back": "Zpět",
@@ -597,9 +598,9 @@
   },
   "list": {
     "addItem": "Přidat položku",
-    "documentTitle": "Položky",
+    "documentTitle": "Všechny položky",
     "draftBadge": "Koncept",
-    "emptyDescription": "Přidejte svou první položku inventáře a začněte sledovat, co vlastníte.",
+    "emptyDescription": "Začněte třeba fotoaparátem. Zadejte název a typ a případně přiložte fotku nebo účtenku.",
     "emptyFilteredDescription": "Zkuste rozšířit vyhledávání nebo vymazat filtry.",
     "emptyFilteredTitle": "Žádné položky neodpovídají těmto filtrům",
     "emptyTitle": "Zatím žádné položky",
@@ -609,7 +610,7 @@
     "headerName": "Položka",
     "headerStatus": "Stav",
     "headerValue": "Hodnota",
-    "heading": "Položky",
+    "heading": "Všechny položky",
     "hiddenDescription": "Položky označené jako koncepty a položky, které se už nepoužívají, jsou ve výchozím nastavení skryté.",
     "hiddenDraft": "Položka „{{name}}“ je uložená jako koncept. Otevřete ji a zkontrolujte údaje.",
     "hiddenTitle_one": "{{count}} skrytá položka",
@@ -619,23 +620,34 @@
     "invalidQueryDescription": "Odkaz žádá filtr, který seznam položek neumí použít ({{parameter}}). Vymažte filtry a zobrazte své položky.",
     "invalidQueryTitle": "Tento filtr není podporován",
     "pageSize": "Položek na stránku",
-    "searchPlaceholder": "Hledat podle názvu, značky, modelu, sériového čísla, čísla dílu, štítku, poznámek nebo inventárního čísla…",
+    "searchPlaceholder": "Hledat položky…",
     "selectAll": "Vybrat vše viditelné",
     "selectItem": "Vybrat {{name}}",
     "showHidden": "Zobrazit skryté položky",
-    "subtitle_one": "{{count}} položka v této skupině",
-    "subtitle_few": "{{count}} položky v této skupině",
-    "subtitle_many": "{{count}} položky v této skupině",
-    "subtitle_other": "{{count}} položek v této skupině",
+    "subtitle_one": "{{count}} položka",
+    "subtitle_few": "{{count}} položky",
+    "subtitle_many": "{{count}} položky",
+    "subtitle_other": "{{count}} položek",
     "viewCompact": "Kompaktní karty",
     "viewGrid": "Karty s fotografiemi",
-    "viewList": "Seznam"
-  },
-  "pagination": {
-    "label": "Stránkování",
-    "next": "Další stránka",
-    "pageOf": "Stránka {{page}} z {{total}}",
-    "previous": "Předchozí stránka"
+    "viewList": "Seznam",
+    "clearLocation": "Zrušit umístění",
+    "unplaced_one": "{{count}} bez umístění",
+    "unplaced_other": "{{count}} bez umístění",
+    "expiring_one": "Brzy končí {{count}} záruka",
+    "expiring_other": "Brzy končí {{count}} záruk",
+    "expiring_few": "Brzy končí {{count}} záruky",
+    "expiring_many": "Brzy končí {{count}} záruk",
+    "unplaced_few": "{{count}} bez umístění",
+    "unplaced_many": "{{count}} bez umístění",
+    "details": "Detail",
+    "fullPage": "Detail položky {{name}}",
+    "inspect": "Zobrazit všechny údaje o položce {{name}}",
+    "quickView": "Rychlý náhled položky {{name}}",
+    "searchFields": "Hledejte podle názvu, krátkého názvu, značky, modelu, sériového čísla, čísla dílu, štítku, poznámek (včetně poznámek k záruce a stavu), textu nebo možností vlastních polí či inventárního čísla.",
+    "searchHelp": "Podle čeho lze hledat?",
+    "searchLabel": "Hledat položky",
+    "firstViewer": "Zde uvidíte položky přidané členy skupiny. Máte přístup pouze pro čtení."
   },
   "print": {
     "back": "Zpět",
@@ -696,10 +708,10 @@
       "placement": "Zobrazit v",
       "save": "Uložit",
       "shared": "Sdílet se skupinou",
-      "sharedHint": "Všichni ve skupině najdou pohled v nabídce Pohledy a na stránce Uložené pohledy. V postranním panelu nebo na přehledu se jim zobrazí, až když si ho tam přidají. Každý člen stále vidí jen položky, které vidět smí.",
+      "sharedHint": "Všichni ve skupině najdou pohled v nabídce Pohledy a na stránce Uložené pohledy. V postranním panelu nebo v sestavách a analýzách se jim zobrazí, až když si ho tam přidají. Každý člen stále vidí jen položky, které vidět smí.",
       "sharedNeedsRole": "Pohledy mohou sdílet jen členové s rolí uživatel a vyšší.",
       "showInSidebar": "Postranní panel",
-      "showOnDashboard": "Přehled"
+      "showOnDashboard": "Sestavy a analýzy"
     },
     "icons": {
       "alert": "Upozornění",
@@ -945,7 +957,6 @@
     "hiddenFieldError": "Je třeba opravit pole, které tento formulář nezobrazuje. Otevřete všechna pole a opravte ho.",
     "reload": "Načíst znovu",
     "save": "Uložit změny",
-    "saveAndNext": "Uložit a další",
     "sections": {
       "identity": "Identita",
       "location": "Umístění",
@@ -956,12 +967,6 @@
     "stopEditing": "Ukončit úpravy",
     "warrantyExpiry": "Konec záruky",
     "warrantyExpiryHint": "Nechte prázdné, pokud záruka není"
-  },
-  "listNav": {
-    "label": "Položky v tomto seznamu",
-    "next": "Další položka",
-    "notInList": "Tato položka není mezi aktuálními výsledky seznamu.",
-    "previous": "Předchozí položka"
   },
   "quickEdit": {
     "edit": "Upravit: {{field}}",

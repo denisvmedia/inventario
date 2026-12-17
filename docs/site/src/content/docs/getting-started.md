@@ -5,10 +5,14 @@ description: A quick tour of Inventario and how to add your first item, by hand 
 
 Welcome! Inventario helps you keep track of everything you own — what it is, where it lives, what it cost, and which warranties are still active. This page gets you from an empty account to your first saved item, then points you at the deeper guides.
 
-![The Inventario dashboard with the Add item button](../../assets/screenshots/dashboard.png)
+When you sign in or switch groups, **All Items** opens for the group you
+chose. Search for a name or serial number, choose **Add item**, or use
+**Add from files** if your group has access to file intake.
+
+![All Items with search and add actions](../../assets/screenshots/items-list.png)
 
 :::tip[Take the built-in tour]
-The app includes a short product tour of the sidebar: **Add item**, the Dashboard, Locations, All Items, Warranties, and Files. It starts by itself the first time you open a group. If you have no group yet, the tour waits until you create or join one.
+The app includes a short product tour of the sidebar: **Add item**, Reports & Analytics, Locations, All Items, Warranties, and Files. It starts by itself the first time you open a group. If you have no group yet, the tour waits until you create or join one.
 
 To see the tour again, open the user menu (click your name at the bottom of the sidebar) and choose **Restart product tour**, or open **Preferences → Help & support** and choose **Restart product tour**. The tour points at the sidebar, so it is not offered in a window too narrow to show the sidebar.
 :::
@@ -33,7 +37,7 @@ files. For a draft, check the details and choose
 
 An **item** is anything you want to keep track of — an appliance, a laptop, a piece of furniture, a tool. You can fill in the details by hand, or let AI read a photo or receipt and pre-fill them for you.
 
-1. Click **Add item**. The button is on the Dashboard and on the All Items page.
+1. Click **Add item**. The button is in the sidebar and on **All Items**.
 2. The **Add item** dialog opens. You can start two ways:
    - **Fill with AI** — drop in a photo or a receipt/invoice PDF and let AI pre-fill the form for you (see [Fill with AI](#fill-with-ai) below).
    - **Fill manually** — type the details yourself.
@@ -117,7 +121,7 @@ Once your first item is in, here's how to make the most of Inventario:
 - **[Item types](../item-types/)** — your group's own list of item types, with names and icons.
 - **[Files & photos](../files-and-photos/)** — attach receipts, manuals, and photos, and browse every file in one place.
 - **[Warranties, loans & maintenance](../warranties-loans-maintenance/)** — track what's under warranty, what you've lent out, and upcoming upkeep.
-- **[Reports](../reports/)** — generate insurance and inventory views you can print or share.
+- **[Reports & Analytics](../reports/)** — generate insurance and inventory views you can print or share.
 - **[Backup & restore](../backup-and-restore/)** — export your data to keep your own copy or move it to another instance.
 - **[Groups & sharing](../groups-and-sharing/)** — invite other people into your group and give each of them a role.
 

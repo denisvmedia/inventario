@@ -14,6 +14,9 @@ import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
 import { areaKeys } from "@/features/areas/keys"
+import { loanKeys } from "@/features/loans/keys"
+import { serviceKeys } from "@/features/services/keys"
+import { tagKeys } from "@/features/tags/keys"
 import { commodityKeys } from "@/features/commodities/keys"
 import type { Schema } from "@/types"
 
@@ -168,29 +171,35 @@ describe("useAreas + mutations", () => {
     expect(new URL(capturedUrl).searchParams.get("strategy")).toBe("unlink")
   })
 
-  it("invalidates the commodity group + area list caches on a strategy delete", async () => {
-    server.use(
-      ...groupHandlers.list(groupFixture),
-      ...areaHandlers.list(SLUG, [areaResource("a1", { name: "Workshop", location_id: "loc1" })]),
-      ...areaHandlers.remove(SLUG, "a1")
-    )
-    const client = newClient()
-    const invalidateSpy = vi.spyOn(client, "invalidateQueries")
-    const { result } = renderHook(() => ({ list: useAreas(), remove: useDeleteArea() }), {
-      wrapper: makeWrapper(client),
-    })
+  it.each(["unlink", "cascade"] as const)(
+    "invalidates the affected group counts on %s",
+    async (strategy) => {
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...areaHandlers.list(SLUG, [areaResource("a1", { name: "Workshop", location_id: "loc1" })]),
+        ...areaHandlers.remove(SLUG, "a1")
+      )
+      const client = newClient()
+      const invalidateSpy = vi.spyOn(client, "invalidateQueries")
+      const { result } = renderHook(() => ({ list: useAreas(), remove: useDeleteArea() }), {
+        wrapper: makeWrapper(client),
+      })
 
-    await waitFor(() => expect(result.current.list.data?.length).toBe(1))
-    invalidateSpy.mockClear()
+      await waitFor(() => expect(result.current.list.data?.length).toBe(1))
+      invalidateSpy.mockClear()
 
-    await result.current.remove.mutateAsync({ id: "a1", strategy: "unlink" })
+      await result.current.remove.mutateAsync({ id: "a1", strategy })
 
-    await waitFor(() => {
-      const keys = invalidateSpy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))
-      expect(keys).toContain(JSON.stringify(commodityKeys.group(SLUG)))
-      expect(keys).toContain(JSON.stringify(areaKeys.list(SLUG)))
-    })
-  })
+      await waitFor(() => {
+        const keys = invalidateSpy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))
+        expect(keys).toContain(JSON.stringify(commodityKeys.group(SLUG)))
+        for (const tracked of [loanKeys, serviceKeys, tagKeys]) {
+          expect(keys.includes(JSON.stringify(tracked.group(SLUG)))).toBe(strategy === "cascade")
+        }
+        expect(keys).toContain(JSON.stringify(areaKeys.list(SLUG)))
+      })
+    }
+  )
 
   it("does NOT touch the commodity cache on a default (no-strategy) delete", async () => {
     server.use(

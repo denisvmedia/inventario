@@ -37,7 +37,7 @@
   },
   "hiddenSection": {
     "description": "A group admin turned this section off for all members. Its data is kept, and an admin can show the section again in the group settings.",
-    "goToDashboard": "Go to dashboard",
+    "goToItems": "Go to All Items",
     "openSettings": "Open group settings",
     "title": "{{section}} is hidden in this group"
   },
@@ -206,7 +206,7 @@
         "label": "Upcoming"
       },
       "warranties": {
-        "description": "The Warranties page and its dashboard cards, the Warranty step of the item form, and warranty reminder emails.",
+        "description": "The Warranties page and its cards in Reports & Analytics, the Warranty step of the item form, and warranty reminder emails.",
         "label": "Warranties"
       }
     },

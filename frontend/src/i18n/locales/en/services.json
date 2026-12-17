@@ -35,7 +35,10 @@
     "title": "Send for service"
   },
   "list": {
-    "empty": "No service rows match the current filter.",
+    "empty": "No service has been completed yet.",
+    "firstGuide": "To track a camera repair, open the item and choose Send for service.",
+    "firstTitle": "Nothing is in service",
+    "firstViewer": "When a group member records a repair, you’ll see who is working on it and when to expect it back.",
     "headerCost": "Cost",
     "headerExpectedReturnAt": "Expected back",
     "headerItem": "Item",
@@ -51,13 +54,13 @@
     "stateCompleted": "Completed",
     "stateOpen": "Open",
     "stateOverdue": "Overdue",
-    "subtitle": "Items currently with workshops or service centers.",
+    "subtitle": "Check expected return dates and review past repairs.",
     "title": "In service"
   },
   "tab": {
     "blockedByLoan": "This item is currently lent out to {{borrower}}. Mark the loan as returned before sending it for service — a commodity can only be in one place at a time.",
     "emptyState": "Not currently in service. Use this when you hand the item to a workshop or service center.",
-    "emptyStateReadOnly": "services:tab.emptyStateReadOnly",
+    "emptyStateReadOnly": "This item is not in service.",
     "historyTitle": "Past services",
     "sendButton": "Send for service…",
     "title": "In service"

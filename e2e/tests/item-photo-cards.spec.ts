@@ -160,9 +160,24 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
     await expect(viewer).toBeVisible();
     const position = viewer.getByTestId("image-viewer-position");
     await expect(position).toHaveText(/[12] \/ 2/);
+    const photo = viewer.getByTestId("image-viewer-img");
+    await expect(photo).toHaveAttribute("src", /disposition=inline/);
+    const open = viewer.getByTestId("image-viewer-open");
+    await expect(open).toHaveAttribute("href", (await photo.getAttribute("src"))!);
+    const [tab] = await Promise.all([page.waitForEvent("popup"), open.click()]);
+    await expect(tab.locator("img")).toBeVisible();
+    await tab.close();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      viewer.getByTestId("image-viewer-download").click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^photo-[12]-.+\.jpg$/);
     const before = await position.textContent();
+    await viewer.getByTestId("image-viewer-reset").click();
     await viewer.getByTestId("image-viewer-next").click();
     await expect(position).not.toHaveText(before ?? "");
+    await expect(viewer.getByTestId("image-viewer-fit")).toHaveAttribute("aria-pressed", "true");
+    await expect(viewer.getByTestId("image-viewer-track").locator('[aria-current=true]')).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(viewer).toHaveCount(0);
 
@@ -174,6 +189,35 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
       .getByTestId("commodity-card-thumb");
     await expect(thumb).toHaveAttribute("data-state", "image");
     await expect(thumb.locator("img")).toHaveAttribute("srcset", /\/large\b.* 600w/);
+
+    // Quick view stays open behind the gallery, including when its
+    // properties have been scrolled and the list has an active query.
+    await page.setViewportSize({ width: 390, height: 568 });
+    const listUrl = page.url();
+    await page.locator(`[data-commodity-id="${id}"]`).getByTestId("commodity-card-link").click();
+    const sheet = page.getByTestId("commodity-detail-sheet");
+    await expect(sheet).toBeVisible();
+    const sheetUrl = page.url();
+    const trigger = sheet.getByTestId("commodity-detail-cover");
+    await trigger.focus();
+    const properties = sheet.getByTestId("commodity-preview-properties");
+    const scrollRegion = (await properties.count()) ? properties : sheet;
+    const scrolled = await scrollRegion.evaluate((el) => {
+      el.scrollTop = 42;
+      return el.scrollTop;
+    });
+    await page.keyboard.press("Enter");
+    await expect(viewer).toBeVisible();
+    await expect(viewer.getByTestId("image-viewer-track").locator("button")).toHaveCount(2);
+    await expect.poll(async () => (await box(photo)).bottom <= (await box(viewer.getByTestId("image-viewer-strip"))).top + 1).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    expect(page.url()).toBe(sheetUrl);
+    expect(await scrollRegion.evaluate((el) => el.scrollTop)).toBe(scrolled);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(listUrl);
   });
 });
 
@@ -205,17 +249,26 @@ async function uploadPhotos(page: Page, run: string, count: number): Promise<voi
   const image = fs.readFileSync(path.join("fixtures", "files", "image.jpg"));
   await page.getByTestId("commodity-files-upload-zone").click();
   await expect(page.getByTestId("files-upload-dialog")).toBeVisible();
-  await page.getByTestId("files-upload-input").setInputFiles(
-    Array.from({ length: count }, (_, i) => ({
+  // A PDF in the Images category must not add a photo to the count or strip.
+  await page.getByTestId("files-upload-input").setInputFiles([
+    ...Array.from({ length: count }, (_, i) => ({
       name: `photo-${i + 1}-${run}.jpg`,
       mimeType: "image/jpeg",
       buffer: Buffer.concat([image, Buffer.from(`e2e ${run} ${i}`)]),
     })),
-  );
+    {
+      name: `invoice-${run}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.concat([
+        fs.readFileSync(path.join("fixtures", "files", "invoice.pdf")),
+        Buffer.from(`e2e ${run}`),
+      ]),
+    },
+  ]);
   await page.getByTestId("files-upload-next").click();
   const rows = page.locator('[data-testid^="files-upload-metadata-item-"]');
-  await expect(rows).toHaveCount(count);
-  for (let i = 0; i < count; i += 1) {
+  await expect(rows).toHaveCount(count + 1);
+  for (let i = 0; i <= count; i += 1) {
     await rows
       .nth(i)
       .locator('[data-testid^="files-upload-meta-category-"]')

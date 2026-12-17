@@ -21,7 +21,7 @@
   "list": {
     "delete": "Smazat {{name}}",
     "edit": "Upravit {{name}}",
-    "empty": "Zatím žádní prodejci. Přidejte je zde nebo v kroku Nákup u položky.",
+    "empty": "Zatím žádní prodejci",
     "emptyFiltered": "Hledání „{{query}}“ neodpovídá žádný prodejce.",
     "loadError": "Prodejce se nepodařilo načíst.",
     "results_few": "{{count}} výsledky",
@@ -36,7 +36,9 @@
     "usageItems_many": "{{count}} položky",
     "usageItems_one": "{{count}} položka",
     "usageItems_other": "{{count}} položek",
-    "usageNone": "Zatím bez položek"
+    "usageNone": "Zatím bez položek",
+    "firstGuide": "Uložte obchod, kde často nakupujete. Při přidávání fotoaparátu nebo objektivu ho zvolte v kroku Nákup.",
+    "firstViewer": "Členové s právem úprav mohou u nákupu uvést obchod. Pak si zde můžete prohlédnout jeho položky."
   },
   "removal": {
     "confirmAction": "Smazat prodejce",

@@ -1,5 +1,6 @@
 import {
   BellRing,
+  TriangleAlert,
   CalendarClock,
   ChevronsUpDown,
   CircleHelp,
@@ -8,7 +9,6 @@ import {
   HandCoins,
   HardDriveDownload,
   Inbox,
-  LayoutDashboard,
   ListPlus,
   LogOut,
   MapPin,
@@ -27,9 +27,10 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react"
-import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router-dom"
+import { Link, useLocation, useMatch, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 
+import { useGuardedAction } from "@/hooks/HistoryGuardContext"
 import {
   Sidebar,
   SidebarContent,
@@ -65,7 +66,7 @@ import { useAuth } from "@/features/auth/AuthContext"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
 import { useGroupMigrationLock } from "@/features/currency-migration/lock"
-import { useInboxCount } from "@/features/inbox/hooks"
+import { useNavigationTotals, type NavTotals } from "@/hooks/useNavigationTotals"
 import { useWhatsNewUnread } from "@/features/whats-new/hooks"
 import { WhatsNewDot, WhatsNewUnreadLabel } from "@/features/whats-new/WhatsNewDot"
 import { SidebarSavedViews } from "@/features/saved-views/SidebarSavedViews"
@@ -73,7 +74,7 @@ import type { LocationGroup } from "@/features/group/api"
 import { isSectionHidden, type GroupSection } from "@/features/group/sections"
 
 interface NavEntry {
-  // Full translation key (namespace-qualified, e.g. "common:nav.dashboard").
+  // Full translation key (namespace-qualified, e.g. "common:nav.items").
   // Resolved via the useNavLabel hook so each cell-arm is a literal t() call
   // the i18next-cli extractor can verify against the catalog. See
   // src/lib/nav-labels.ts for the matching switch.
@@ -84,14 +85,12 @@ interface NavEntry {
   // sidebar keeps its group-aware nav after the user clicks Profile.
   to: (group: LocationGroup | null) => string | null
   icon: LucideIcon
-  // Optional product-tour selector — when set, the rendered NavLink
+  // Optional product-tour selector — when set, the rendered Link
   // carries `data-tour="<tourKey>"` so the OnboardingTour overlay
   // (#1543) can target it. Only the rows the tour walks through need
   // one.
   tourKey?: string
-  // A count shown at the end of the row. The inbox shows the server's
-  // count of what it holds.
-  badge?: "inbox"
+  badge?: keyof NavTotals
   // The group section the entry belongs to. The row leaves the sidebar
   // while the active group hides that section (#1607).
   section?: GroupSection
@@ -109,10 +108,10 @@ interface NavEntry {
 // drop the user out of their group context.
 const INVENTORY: NavEntry[] = [
   {
-    labelKey: "common:nav.dashboard",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}` : null),
-    icon: LayoutDashboard,
-    tourKey: "nav-dashboard",
+    labelKey: "common:nav.items",
+    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/commodities` : null),
+    icon: Package,
+    tourKey: "nav-items",
   },
   {
     labelKey: "common:nav.inbox",
@@ -127,12 +126,6 @@ const INVENTORY: NavEntry[] = [
     tourKey: "nav-locations",
   },
   {
-    labelKey: "common:nav.items",
-    to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/commodities` : null),
-    icon: Package,
-    tourKey: "nav-items",
-  },
-  {
     labelKey: "common:nav.upcoming",
     to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/upcoming` : null),
     icon: BellRing,
@@ -142,6 +135,7 @@ const INVENTORY: NavEntry[] = [
     labelKey: "common:nav.warranties",
     to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/warranties` : null),
     icon: ShieldCheck,
+    badge: "warranties",
     tourKey: "nav-warranties",
     section: "warranties",
   },
@@ -155,12 +149,14 @@ const INVENTORY: NavEntry[] = [
     labelKey: "common:nav.lent",
     to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/lent` : null),
     icon: HandCoins,
+    badge: "loans",
     section: "loans",
   },
   {
     labelKey: "common:nav.inService",
     to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/in-service` : null),
     icon: Wrench,
+    badge: "services",
     section: "maintenance",
   },
 ]
@@ -226,6 +222,7 @@ const REPORTS: NavEntry[] = [
     labelKey: "common:nav.reports",
     to: (g) => (g?.slug ? `/g/${encodeURIComponent(g.slug)}/reports` : null),
     icon: FileBarChart,
+    tourKey: "nav-reports",
   },
 ]
 
@@ -249,6 +246,7 @@ const PERSONAL: NavEntry[] = [
 // login screen for a plane they may have no account on (#2475).
 interface NavRowProps {
   entry: NavEntry
+  totals?: NavTotals
   group: LocationGroup | null
   onNavigate: () => void
 }
@@ -256,16 +254,12 @@ interface NavRowProps {
 // A "section root" is a top-level entry whose target has subroutes that
 // should keep the row highlighted (e.g. `/g/:slug/locations` should stay
 // active on `/g/:slug/locations/new`, `/g/:slug/locations/:id`, etc.).
-// The Dashboard target `/g/:slug` is NOT a section root — keeping it
-// active on every group-scoped subroute would highlight Dashboard for
-// the entire app. We detect a section route as "/g/<slug>/<segment>"
-// (3+ segments after the host).
 function isGroupSectionRoute(target: string): boolean {
   const segments = target.split("/").filter(Boolean)
   return segments[0] === "g" && segments.length >= 3
 }
 
-function NavRow({ entry, group, onNavigate }: NavRowProps) {
+function NavRow({ entry, group, onNavigate, totals }: NavRowProps) {
   const target = entry.to(group)
   // useMatch matches against pathname only (it ignores query strings), so
   // the ?g=<slug> suffix on Personal entries doesn't disturb the pattern.
@@ -281,53 +275,64 @@ function NavRow({ entry, group, onNavigate }: NavRowProps) {
       : targetPath
     : "__never_match__"
   const match = useMatch(matchPattern)
+  const area = useMatch("/g/:groupSlug/areas/*")
   const label = useNavLabel(entry.labelKey)
+  const { t } = useTranslation()
   if (!target || !targetPath) return null
   const Icon = entry.icon
-  const isActive = !!match
-  // NavLink's `end` makes the link active only on an exact path match.
-  // For section roots we want the inverse — subroutes belong to the same
-  // section, so drop `end` and let prefix matching highlight the row.
-  const navLinkEnd = !isGroupSectionRoute(targetPath)
+  // Area routes are siblings of /locations but belong to its navigation tree.
+  const isActive =
+    !!match ||
+    (entry.labelKey === "common:nav.locations" && !!area && area.params.groupSlug === group?.slug)
+  const counts = entry.badge ? totals?.[entry.badge] : undefined
+  let name = label
+  let suffix
+  let attention = false
+  if (counts?.kind === "tracking") {
+    const { open, overdue } = counts
+    attention = overdue > 0
+    name = `${label}, ${t("common:nav.openCount", { total: open })}, ${t("common:nav.overdueCount", { total: overdue })}`
+    suffix = (
+      <span aria-hidden="true">
+        {" "}
+        ({open}) <span className={attention ? "text-destructive" : undefined}>({overdue})</span>
+      </span>
+    )
+  } else if (counts && counts.total > 0) {
+    const { total } = counts
+    const inbox = counts.kind === "inbox"
+    attention = inbox
+    const detail = inbox
+      ? t("inbox:sidebarCount", { count: total })
+      : t("common:nav.expiringCount", { total })
+    name = `${label}, ${detail}`
+    suffix = (
+      <span aria-hidden="true">
+        {" "}
+        {inbox ? null : <TriangleAlert className="inline size-3.5 text-status-expiring" />} (
+        <span data-testid={inbox ? "sidebar-inbox-count" : "sidebar-warranty-count"}>{total}</span>)
+      </span>
+    )
+  }
   return (
     <SidebarMenuItem>
-      {/* `isActive` flows into SidebarMenuButton's `data-active` attribute,
-          which the shadcn primitive's CSS selectors hang off (`data-[active=true]`).
-          asChild forwards the data attribute to the underlying NavLink so the
-          highlighted styles actually fire. */}
-      <SidebarMenuButton asChild tooltip={label} isActive={isActive}>
-        <NavLink to={target} end={navLinkEnd} onClick={onNavigate} data-tour={entry.tourKey}>
-          <Icon className="size-4" />
-          <span>{label}</span>
-          {entry.badge === "inbox" ? <InboxCountName /> : null}
-        </NavLink>
+      <SidebarMenuButton asChild tooltip={name} isActive={isActive}>
+        <Link
+          to={target}
+          aria-label={name}
+          aria-current={isActive ? "page" : undefined}
+          onClick={onNavigate}
+          data-tour={entry.tourKey}
+        >
+          <Icon className="size-4" aria-hidden="true" />
+          <span className={cn("tabular-nums", attention && "font-bold")}>
+            {label}
+            {suffix}
+          </span>
+        </Link>
       </SidebarMenuButton>
-      {entry.badge === "inbox" ? <InboxBadge /> : null}
     </SidebarMenuItem>
   )
-}
-
-// The inbox row's count (#2794), from the server's count of the group's
-// inbox. Hidden while the inbox is empty or the count is loading. The badge
-// sits outside the link, so screen readers hear the count through
-// InboxCountName, inside the link's name, and the badge is hidden from them.
-function InboxBadge() {
-  const count = useInboxCount()
-  const total = count.data?.total ?? 0
-  if (total === 0) return null
-  return (
-    <SidebarMenuBadge aria-hidden="true" data-testid="sidebar-inbox-count">
-      {total}
-    </SidebarMenuBadge>
-  )
-}
-
-function InboxCountName() {
-  const { t } = useTranslation("inbox")
-  const count = useInboxCount()
-  const total = count.data?.total ?? 0
-  if (total === 0) return null
-  return <span className="sr-only">{`, ${t("inbox:sidebarCount", { count: total })}`}</span>
 }
 
 interface AppSidebarProps {
@@ -344,6 +349,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
   const { canEditContent } = useGroupPermissions()
   const migrationLock = useGroupMigrationLock()
   const navigate = useNavigate()
+  const guard = useGuardedAction()
   const location = useLocation()
   const { t } = useTranslation()
   // Help leads to Settings → Help, where the What's new row is, so it
@@ -358,6 +364,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
   // "no sections → sections" once the cache settles. Personal stays
   // always-on (its entries are path-clean and resolve without a group).
   const showGroupSections = groups === undefined || groups.length > 0
+  const totals = useNavigationTotals()
 
   function closeMobileSidebar() {
     if (isMobile) setOpenMobile(false)
@@ -392,13 +399,13 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
             isMobile || state === "expanded" ? "px-3" : "justify-center px-0"
           )}
         >
-          <NavLink
+          <Link
             to="/"
             onClick={closeMobileSidebar}
             className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <AppLogo className={cn(state === "collapsed" && !isMobile && "[&_span]:hidden")} />
-          </NavLink>
+          </Link>
         </div>
         <div className="px-2 group-data-[collapsible=icon]:px-0">
           <GroupSelector />
@@ -430,7 +437,12 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                 // in router.tsx renders the create dialog on top of
                 // whatever page the user is on right now, instead of
                 // swapping the underlying page to the items list.
-                navigate(addItemHref, { state: { background: location } })
+                // After a confirmed departure, unmount the editor so a
+                // discarded draft cannot reappear under the create dialog.
+                guard(
+                  () => navigate(addItemHref, { state: { background: location } }),
+                  () => navigate(addItemHref)
+                )
               }}
               className={cn(
                 "w-full justify-start gap-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0",
@@ -456,6 +468,25 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                   <NavRow
                     key={e.labelKey}
                     entry={e}
+                    totals={totals}
+                    group={currentGroup}
+                    onNavigate={closeMobileSidebar}
+                  />
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : null}
+
+        {showGroupSections ? (
+          <SidebarGroup data-testid="sidebar-reports-group">
+            <SidebarGroupLabel>{t("common:nav.groupReports")}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {REPORTS.map((e) => (
+                  <NavRow
+                    key={e.labelKey}
+                    entry={e}
                     group={currentGroup}
                     onNavigate={closeMobileSidebar}
                   />
@@ -473,24 +504,6 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
             <SidebarGroupContent>
               <SidebarMenu>
                 {MANAGE.map((e) => (
-                  <NavRow
-                    key={e.labelKey}
-                    entry={e}
-                    group={currentGroup}
-                    onNavigate={closeMobileSidebar}
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ) : null}
-
-        {showGroupSections ? (
-          <SidebarGroup data-testid="sidebar-reports-group">
-            <SidebarGroupLabel>{t("common:nav.groupReports")}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {REPORTS.map((e) => (
                   <NavRow
                     key={e.labelKey}
                     entry={e}
@@ -615,9 +628,9 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
                 <DropdownMenuItem
                   variant="destructive"
                   className="gap-2 dropdown-item--logout"
-                  onSelect={async () => {
+                  onSelect={() => {
                     closeMobileSidebar()
-                    await logout()
+                    guard(() => void logout())
                   }}
                   data-testid="sign-out"
                 >

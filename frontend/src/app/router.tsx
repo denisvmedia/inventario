@@ -15,13 +15,18 @@ import { UngroupedRedirect } from "@/components/routing/UngroupedRedirect"
 import { PlansRoute } from "@/components/routing/PlansRoute"
 import { AdminShell } from "@/app/AdminShell"
 import { Shell } from "@/app/Shell"
+import { ItemBackdropContext, useItemReturn } from "@/hooks/useItemReturn"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 
 // Real pages are code-split — each one becomes its own chunk so adding a
 // new real page later doesn't grow the entry bundle.
-const DashboardPage = lazy(() =>
-  import("@/pages/Dashboard").then((m) => ({ default: m.DashboardPage }))
-)
+// Canonicalize group bookmarks in place. Keep filters, saved views and
+// anchors, and avoid a second history entry when Back leaves the inventory.
+function InventoryHome() {
+  const { search, hash } = useLocation()
+  return <Navigate replace to={{ pathname: "commodities", search, hash }} />
+}
+
 const LocationsListPage = lazy(() =>
   import("@/pages/locations/LocationsListPage").then((m) => ({ default: m.LocationsListPage }))
 )
@@ -47,7 +52,7 @@ const UIShowcasePage = import.meta.env.DEV
   ? lazy(() => import("@/pages/UIShowcasePage").then((m) => ({ default: m.UIShowcasePage })))
   : null
 // RootGate (#1988) owns the public "/" — anonymous users see the landing
-// CTA, authed users resolve to their dashboard via RootRedirect (which it
+// CTA, authed users resolve to their inventory via RootRedirect (which it
 // wraps in its own GroupProvider). It replaces the old nested
 // "/"→RootRedirect route that lived inside the GroupRequiredRoute tree.
 const RootGate = lazy(() => import("@/app/RootGate").then((m) => ({ default: m.RootGate })))
@@ -127,7 +132,7 @@ const CommodityDetailSheet = lazy(() =>
   }))
 )
 // CommodityCreateModalRoute renders the create dialog as a modal
-// overlay over whatever page the user was on (Dashboard, Locations,
+// overlay over whatever page the user was on (Reports, Locations,
 // etc.). Mounted only when navigation to /commodities/new carried
 // `state.background`; direct deep-links to /commodities/new fall
 // through to CommoditiesListPage.
@@ -293,7 +298,12 @@ export function AppRoutes() {
   // is undefined and the page tree resolves against the current
   // location as today, falling through to the full-page detail.
   const location = useLocation()
-  const background = (location.state as { background?: Location } | null)?.background
+  useItemReturn(location)
+  // Older history entries can still carry a background on an edit URL.
+  // Never resolve the main tree against it for a full-page editor.
+  const background = /\/commodities\/[^/]+\/edit\/?$/.test(location.pathname)
+    ? undefined
+    : (location.state as { background?: Location } | null)?.background
   return (
     <Suspense fallback={null}>
       <Routes location={background ?? location}>
@@ -337,7 +347,9 @@ export function AppRoutes() {
           element={
             <ProtectedRoute>
               <GroupProvider>
-                <Shell />
+                <ItemBackdropContext value={!!background}>
+                  <Shell />
+                </ItemBackdropContext>
               </GroupProvider>
             </ProtectedRoute>
           }
@@ -414,7 +426,7 @@ export function AppRoutes() {
             }
           >
             <Route path="/g/:groupSlug">
-              <Route index element={<DashboardPage />} />
+              <Route index element={<InventoryHome />} />
               <Route path="locations" element={<LocationsListPage />} />
               <Route path="locations/new" element={<LocationsListPage initialMode="create" />} />
               <Route path="locations/:id" element={<LocationDetailPage />} />
@@ -574,9 +586,7 @@ export function AppRoutes() {
           i.e. an in-session drill-in from the items list. The print
           subroute is intentionally left out: it's a full-page-only
           surface (the user explicitly went to the print view, not a
-          quick peek). The /edit subroute renders the same sheet —
-          the edit dialog opens by side effect once mounted, mirroring
-          the full-page behaviour. */}
+          quick peek). Editing always uses a full page. */}
       {background ? (
         <Routes>
           <Route
@@ -607,7 +617,6 @@ export function AppRoutes() {
               }
             >
               <Route path="/g/:groupSlug/commodities/:id" element={<CommodityDetailSheet />} />
-              <Route path="/g/:groupSlug/commodities/:id/edit" element={<CommodityDetailSheet />} />
               <Route path="/g/:groupSlug/commodities/new" element={<CommodityCreateModalRoute />} />
             </Route>
           </Route>

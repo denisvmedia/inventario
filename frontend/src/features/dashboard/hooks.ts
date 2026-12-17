@@ -1,3 +1,4 @@
+import { useUtcDay } from "@/hooks/useUtcDay"
 import { useMemo } from "react"
 
 import { useAllCommodities, useCommoditiesValue } from "@/features/commodities/hooks"
@@ -25,6 +26,7 @@ export interface DashboardData {
   // Total number of commodities in the active group. Drives the
   // "Total Items" stat card.
   totalItems: number
+  types: [string, number][]
   // Sum of the known item values in the group currency, precomputed by
   // `/commodities/values`: the current value, else the purchase price.
   totalValue: number
@@ -79,7 +81,8 @@ export function recentlyAdded(commodities: Commodity[], limit: number): Commodit
 // later doesn't multiply the work.
 export function warrantyBuckets(
   commodities: Commodity[],
-  expiringLimit: number
+  expiringLimit: number,
+  now = new Date()
 ): {
   counts: Record<CommodityWarrantyStatus, number>
   expiring: ExpiringWarrantyRow[]
@@ -93,7 +96,7 @@ export function warrantyBuckets(
   const expiringRows: ExpiringWarrantyRow[] = []
   for (const c of commodities) {
     const expiresAt = effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at })
-    const s = warrantyStatus({ warranty_expires_at: c.warranty_expires_at })
+    const s = warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)
     counts[s]++
     // `expiring` only resolves when expiresAt is a parseable
     // YYYY-MM-DD, so this branch is always reached with a real date.
@@ -118,23 +121,29 @@ export function warrantyBuckets(
 export function useDashboardData(): DashboardData {
   const { currentGroup } = useCurrentGroup()
   const enabled = !!currentGroup
+  const today = useUtcDay()
   // The whole set, not the first page. Warranty health is presented as a
   // group-wide distribution, and computing it from 100 rows made the
   // percentages quietly wrong past that — and an expiring warranty on item
   // 101 invisible — next to a group-wide item count on the same screen
   // (#2128). useAllCommodities stops after one request when the group fits
   // in a page, so the extra cost only appears where the truncation did.
-  const commodities = useAllCommodities({}, { enabled })
+  const commodities = useAllCommodities({ includeInactive: true }, { enabled })
   const values = useCommoditiesValue({ enabled })
 
   return useMemo<DashboardData>(() => {
     const list = commodities.data?.commodities ?? []
-    const { counts, expiring } = warrantyBuckets(list, 5)
+    const { counts, expiring } = warrantyBuckets(list, 5, new Date(today))
+    const byType = new Map<string, number>()
+    for (const { type } of list) {
+      if (type) byType.set(type, (byType.get(type) ?? 0) + 1)
+    }
     return {
       // Treat "waiting for group" as still-loading so the page renders
       // skeletons rather than an empty state.
       isLoading: !enabled || commodities.isLoading || values.isLoading,
       isError: commodities.isError || values.isError,
+      types: [...byType].sort((a, b) => b[1] - a[1]),
       totalItems: commodities.data?.total ?? list.length,
       totalValue: values.data?.globalValue ?? 0,
       unvaluedCount: values.data?.unvaluedCount ?? 0,
@@ -144,6 +153,7 @@ export function useDashboardData(): DashboardData {
     }
   }, [
     enabled,
+    today,
     commodities.data,
     commodities.isLoading,
     commodities.isError,

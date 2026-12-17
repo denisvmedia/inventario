@@ -1,3 +1,8 @@
+import { ShieldCheck } from "lucide-react"
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
+import { Button } from "@/components/ui/button"
+import { useGroupPermissions } from "@/features/group/roles"
+import { useUtcDay } from "@/hooks/useUtcDay"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useSearchParams } from "react-router-dom"
@@ -68,6 +73,7 @@ export function WarrantiesListPage() {
   const { t } = useTranslation(["warranties", "commodities", "common"])
   const { currentGroup } = useCurrentGroup()
   const slug = currentGroup?.slug ?? ""
+  const { canEditContent } = useGroupPermissions()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = parseTab(searchParams.get("tab"))
 
@@ -98,7 +104,9 @@ export function WarrantiesListPage() {
   // a single pass keeps the page responsive even when the dataset
   // grows; the alternative (four `filter()` calls) re-walks the array
   // four times for the same result.
+  const today = useUtcDay()
   const buckets = useMemo(() => {
+    const now = new Date(today)
     const out: Record<CommodityWarrantyStatus, BucketRow[]> = {
       active: [],
       expiring: [],
@@ -107,7 +115,7 @@ export function WarrantiesListPage() {
     }
     for (const c of list.data?.commodities ?? []) {
       const expiresAt = effectiveWarrantyExpiry({ warranty_expires_at: c.warranty_expires_at })
-      const s = warrantyStatus({ warranty_expires_at: c.warranty_expires_at })
+      const s = warrantyStatus({ warranty_expires_at: c.warranty_expires_at }, now)
       out[s].push({ commodity: c, expiresAt })
     }
     // Sort by expiry ascending: surfaces the most-actionable rows
@@ -120,7 +128,7 @@ export function WarrantiesListPage() {
     }
     out.expired.reverse()
     return out
-  }, [list.data?.commodities])
+  }, [list.data?.commodities, today])
 
   const counts: Record<CommodityWarrantyStatus, number> = {
     active: buckets.active.length,
@@ -139,107 +147,128 @@ export function WarrantiesListPage() {
   const rows = buckets[tab]
 
   return (
-    <Page width="wide" data-testid="page-warranties">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-warranties">
       <RouteTitle title={t("warranties:list.title")} />
       <PageHeader title={t("warranties:list.title")} subtitle={t("warranties:list.subtitle")} />
 
-      {/* Status summary cards — counts mirror the per-tab badges. */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="warranties-summary">
-        {VALID_TABS.map((status) => {
-          const visual = WARRANTY_STATUS_CONFIG[status]
-          const Icon = visual.icon
-          return (
-            <Card
-              key={status}
-              className={cn("gap-3 border", visual.bg, visual.border)}
-              data-testid={`warranties-summary-${status}`}
-            >
-              <CardHeader className="pb-1">
-                <Icon className={cn("size-5", visual.text)} aria-hidden="true" />
-              </CardHeader>
-              <CardContent>
-                <p className={cn("text-2xl font-bold", visual.text)}>{counts[status]}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{t(visual.i18nKey)}</p>
-              </CardContent>
-            </Card>
-          )
-        })}
-      </div>
-
-      <div
-        role="tablist"
-        className="flex gap-1 border-b border-border"
-        data-testid="warranties-tabs"
-      >
-        {VALID_TABS.map((s) => {
-          const visual = WARRANTY_STATUS_CONFIG[s]
-          const showCounter = TAB_COUNTERS.has(s) && counts[s] > 0
-          return (
-            <button
-              key={s}
-              role="tab"
-              type="button"
-              aria-selected={tab === s}
-              onClick={() => setTab(s)}
-              data-testid={`warranties-tab-${s}`}
-              className={cn(
-                "inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px",
-                tab === s
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t(`warranties:list.tab.${s}`)}
-              {showCounter ? (
-                <Badge
-                  variant="outline"
-                  className={cn("h-4 px-1 text-[10px]", visual.text, visual.border)}
-                  data-testid={`warranties-tab-${s}-count`}
-                >
-                  {counts[s]}
-                </Badge>
-              ) : null}
-            </button>
-          )
-        })}
-      </div>
-
-      {list.isLoading || areas.isLoading ? (
-        <div className="flex flex-col gap-2" data-testid="warranties-loading">
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-        </div>
-      ) : list.isError ? (
-        // Only the commodities query. areas just supplies a name lookup that
-        // falls back to "", so failing it costs a label, not the rows.
-        <ListLoadError testId="warranties-error" onRetry={() => void list.refetch()} />
-      ) : rows.length === 0 ? (
-        <EmptyState tab={tab} />
+      {list.isSuccess && !list.isPlaceholderData && list.data.total === 0 ? (
+        <GuidedEmpty
+          icon={ShieldCheck}
+          title={t("warranties:list.firstTitle")}
+          testId="warranties-empty"
+          description={
+            canEditContent ? t("warranties:list.firstGuide") : t("warranties:list.firstViewer")
+          }
+        >
+          <Button size="sm" asChild>
+            <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
+              {t("common:tracking.openItems")}
+            </Link>
+          </Button>
+        </GuidedEmpty>
       ) : (
-        <Card className="overflow-hidden p-0" data-testid="warranties-list">
-          <ul>
-            {rows.map(({ commodity, expiresAt }, i) => (
-              <li key={commodity.id ?? `idx-${i}`}>
-                {i > 0 ? <Separator /> : null}
-                <WarrantyRow
-                  commodity={commodity}
-                  expiresAt={expiresAt}
-                  slug={slug}
-                  status={tab}
-                  areaName={areaName(commodity.area_id)}
-                />
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <>
+          {/* Status summary cards — counts mirror the per-tab badges. */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="warranties-summary">
+            {VALID_TABS.map((status) => {
+              const visual = WARRANTY_STATUS_CONFIG[status]
+              const Icon = visual.icon
+              return (
+                <Card
+                  key={status}
+                  className={cn("gap-3 border", visual.bg, visual.border)}
+                  data-testid={`warranties-summary-${status}`}
+                >
+                  <CardHeader className="pb-1">
+                    <Icon className={cn("size-5", visual.text)} aria-hidden="true" />
+                  </CardHeader>
+                  <CardContent>
+                    <p className={cn("text-2xl font-bold", visual.text)}>
+                      {list.isSuccess && !list.isPlaceholderData ? counts[status] : "—"}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t(visual.i18nKey)}</p>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+
+          <div
+            role="tablist"
+            className="flex flex-wrap gap-1 border-b border-border"
+            data-testid="warranties-tabs"
+          >
+            {VALID_TABS.map((s) => {
+              const visual = WARRANTY_STATUS_CONFIG[s]
+              const showCounter = TAB_COUNTERS.has(s) && counts[s] > 0
+              return (
+                <button
+                  key={s}
+                  role="tab"
+                  type="button"
+                  aria-selected={tab === s}
+                  onClick={() => setTab(s)}
+                  data-testid={`warranties-tab-${s}`}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px",
+                    tab === s
+                      ? "border-primary text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {t(`warranties:list.tab.${s}`)}
+                  {showCounter ? (
+                    <Badge
+                      variant="outline"
+                      className={cn("h-4 px-1 text-[10px]", visual.text, visual.border)}
+                      data-testid={`warranties-tab-${s}-count`}
+                    >
+                      {counts[s]}
+                    </Badge>
+                  ) : null}
+                </button>
+              )
+            })}
+          </div>
+
+          {list.isPending || list.isPlaceholderData || areas.isLoading ? (
+            <div className="flex flex-col gap-2" data-testid="warranties-loading">
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
+              <Skeleton className="h-14" />
+            </div>
+          ) : list.isError ? (
+            // Only the commodities query. areas just supplies a name lookup that
+            // falls back to "", so failing it costs a label, not the rows.
+            <ListLoadError testId="warranties-error" onRetry={() => void list.refetch()} />
+          ) : rows.length === 0 ? (
+            <EmptyState tab={tab} slug={slug} />
+          ) : (
+            <Card className="overflow-hidden p-0" data-testid="warranties-list">
+              <ul>
+                {rows.map(({ commodity, expiresAt }, i) => (
+                  <li key={commodity.id ?? `idx-${i}`}>
+                    {i > 0 ? <Separator /> : null}
+                    <WarrantyRow
+                      commodity={commodity}
+                      expiresAt={expiresAt}
+                      slug={slug}
+                      status={tab}
+                      areaName={areaName(commodity.area_id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
       )}
     </Page>
   )
 }
 
-function EmptyState({ tab }: { tab: WarrantyTab }) {
-  const { t } = useTranslation(["warranties"])
+function EmptyState({ tab, slug }: { tab: WarrantyTab; slug: string }) {
+  const { t } = useTranslation(["warranties", "common"])
   const visual = WARRANTY_STATUS_CONFIG[tab]
   const Icon = visual.icon
   return (
@@ -249,6 +278,11 @@ function EmptyState({ tab }: { tab: WarrantyTab }) {
     >
       <Icon className="size-8 text-muted-foreground/30" aria-hidden="true" />
       <p className="text-sm text-muted-foreground">{t(`warranties:list.empty.${tab}`)}</p>
+      <Button variant="outline" size="sm" asChild>
+        <Link to={`/g/${encodeURIComponent(slug)}/commodities?inactive=1`}>
+          {t("common:tracking.openItems")}
+        </Link>
+      </Button>
     </div>
   )
 }

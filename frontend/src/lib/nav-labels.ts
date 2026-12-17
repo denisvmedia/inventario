@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 
 // useNavLabel resolves the visible label for a sidebar / command-palette
 // nav entry from its full namespace-qualified `labelKey` (e.g.
-// "common:nav.dashboard").
+// "common:nav.items").
 //
 // We call `t()` with explicit string literals here — one per case — so
 // i18next-cli's AST extractor sees real keys and never invents a literal
@@ -15,8 +15,6 @@ import { useTranslation } from "react-i18next"
 export function useNavLabel(labelKey: string): string {
   const { t } = useTranslation()
   switch (labelKey) {
-    case "common:nav.dashboard":
-      return t("common:nav.dashboard")
     case "common:nav.inbox":
       return t("common:nav.inbox")
     case "common:nav.locations":

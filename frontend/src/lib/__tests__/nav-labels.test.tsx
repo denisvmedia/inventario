@@ -9,7 +9,7 @@ describe("useNavLabel", () => {
   // exist (the en bundle is preloaded by setup.ts) and that the helper
   // covers every nav item the sidebar / palette declare.
   const cases: Array<[string, string]> = [
-    ["common:nav.dashboard", "Dashboard"],
+    ["common:nav.reports", "Reports & Analytics"],
     ["common:nav.locations", "Locations"],
     ["common:nav.items", "All Items"],
     ["common:nav.warranties", "Warranties"],

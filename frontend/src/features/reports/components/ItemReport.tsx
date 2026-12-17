@@ -43,6 +43,7 @@ interface ItemReportProps {
   // /files surface). Drives the photo gallery.
   imageFiles: ListedFile[]
   imageSize: PhotoSize
+  forPrint?: boolean
   // "{Location} · {Area}" breadcrumb for the item's area.
   areaLabel: string
   // The seller the item was bought from, "" for none, null when the sellers
@@ -61,6 +62,7 @@ export function ItemReport({
   commodity,
   imageFiles,
   imageSize,
+  forPrint,
   areaLabel,
   sellerName = "",
   groupCurrency,
@@ -262,7 +264,7 @@ export function ItemReport({
       {photos.length > 0 ? (
         <>
           <Separator />
-          <PhotoSection photos={photos} imageSize={imageSize} />
+          <PhotoSection photos={photos} imageSize={imageSize} forPrint={forPrint} />
         </>
       ) : null}
 

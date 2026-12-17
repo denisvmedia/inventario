@@ -34,7 +34,7 @@ trash for the rest.
 
 An item in the trash is out of the way:
 
-- It does not appear in item lists, search, the dashboard, reports, the
+- It does not appear in item lists, search, reports, the
   Upcoming page, or the warranty, lent-out, in-service, and maintenance pages,
   and it is left out of totals and counts.
 - You get no warranty, loan, maintenance, or item reminders for it, and it is

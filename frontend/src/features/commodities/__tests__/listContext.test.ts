@@ -4,13 +4,10 @@ import {
   COMMODITIES_PAGE_SIZE,
   commodityHref,
   commoditiesListOptions,
-  commoditiesListSource,
-  isCommoditiesListContext,
   parseCommoditiesListParams,
   parsePageSize,
   storeCommoditiesPageSize,
 } from "@/features/commodities/listContext"
-import { commodityKeys } from "@/features/commodities/keys"
 import { parseListContext } from "@/lib/list-context"
 
 const SLUG = "home"
@@ -125,60 +122,6 @@ describe("commoditiesListOptions", () => {
       sort: "name",
       sortDesc: false,
     })
-  })
-})
-
-describe("commoditiesListSource", () => {
-  it("queries each page under the list page's own query key", () => {
-    const ctx = parseListContext(`${SCOPE}/commodities?q=lamp&page=2`, SCOPE)!
-    const source = commoditiesListSource(ctx, SLUG)
-    expect(source.page).toBe(2)
-    expect(source.pageSize).toBe(COMMODITIES_PAGE_SIZE)
-    const listPageOpts = commoditiesListOptions(
-      parseCommoditiesListParams(new URLSearchParams("q=lamp&page=3"))
-    )
-    expect(source.pageQuery(3).queryKey).toEqual(commodityKeys.list(SLUG, listPageOpts))
-  })
-
-  it("breaks the pages where the list did, at the list's page size", () => {
-    const ctx = parseListContext(`${SCOPE}/commodities?per_page=96&page=2`, SCOPE)!
-    const source = commoditiesListSource(ctx, SLUG)
-    expect(source.pageSize).toBe(96)
-    const listPageOpts = commoditiesListOptions(
-      parseCommoditiesListParams(new URLSearchParams("per_page=96&page=2"))
-    )
-    expect(source.pageQuery(2).queryKey).toEqual(commodityKeys.list(SLUG, listPageOpts))
-  })
-
-  it("reads the list's size from the context, not from this device", () => {
-    // Another tab may have picked a size since the list wrote its URL.
-    storeCommoditiesPageSize(96)
-    const ctx = parseListContext(`${SCOPE}/commodities?q=lamp`, SCOPE)!
-    expect(commoditiesListSource(ctx, SLUG).pageSize).toBe(24)
-  })
-
-  it("reduces a page to its ids and the list total", () => {
-    const ctx = parseListContext(`${SCOPE}/commodities`, SCOPE)!
-    const query = commoditiesListSource(ctx, SLUG).pageQuery(1)
-    expect(
-      query.select({
-        commodities: [{ id: "c1" }, { id: "c2" }],
-        total: 30,
-        covers: {},
-      })
-    ).toEqual({ ids: ["c1", "c2"], total: 30 })
-  })
-})
-
-describe("isCommoditiesListContext", () => {
-  it("accepts only the group's Items list", () => {
-    expect(isCommoditiesListContext(parseListContext(`${SCOPE}/commodities`, SCOPE)!, SLUG)).toBe(
-      true
-    )
-    expect(isCommoditiesListContext(parseListContext(`${SCOPE}/files`, SCOPE)!, SLUG)).toBe(false)
-    expect(isCommoditiesListContext(parseListContext(`${SCOPE}/commodities`, SCOPE)!, "")).toBe(
-      false
-    )
   })
 })
 

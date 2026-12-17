@@ -220,9 +220,19 @@ describe("<CommodityFilesTab />", () => {
     expect(screen.queryByTestId(`file-card-cover-${borrowed.id}`)).toBeNull()
   })
 
+  it("gives a viewer examples without upload controls or empty filters", async () => {
+    server.use(...seed([]))
+    renderTab({ readOnly: true })
+    expect(await screen.findByTestId("commodity-files-empty")).toHaveTextContent(
+      "receipt or manual"
+    )
+    expect(screen.queryByTestId("commodity-files-upload-zone")).toBeNull()
+    expect(screen.queryByTestId("commodity-files-chip-bar")).toBeNull()
+  })
+
   it("switches the upload-zone copy by active chip", async () => {
     const user = userEvent.setup()
-    server.use(...seed([]))
+    server.use(...seed([{ id: invoiceFixture.id, attributes: invoiceFixture }]))
     renderTab()
     const zone = await screen.findByTestId("commodity-files-upload-zone")
     expect(zone).toHaveTextContent(/Drop files or/i)
@@ -291,6 +301,8 @@ describe("<CommodityFilesTab />", () => {
     await user.click(screen.getByTestId("commodity-files-chip-images"))
     const empty = await screen.findByTestId("commodity-files-empty")
     expect(empty).toHaveTextContent(/No images yet/i)
+    await user.click(screen.getByRole("button", { name: "Show all files" }))
+    expect(await screen.findByTestId(`file-card-${invoiceFixture.id}`)).toBeVisible()
   })
 
   it("opens the right-side FileDetailSheet in place (not fullscreen) when a file is activated (#1966)", async () => {

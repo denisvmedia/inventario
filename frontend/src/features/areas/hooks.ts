@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useCurrentGroup } from "@/features/group/GroupContext"
 
+import { invalidateItemCounts } from "@/features/commodities/invalidateItemCounts"
 import { commodityKeys } from "@/features/commodities/keys"
 import { trashKeys } from "@/features/trash/keys"
 
@@ -141,6 +142,7 @@ export function useDeleteArea() {
       if (vars.strategy) {
         qc.invalidateQueries({ queryKey: commodityKeys.group(slug) })
         qc.invalidateQueries({ queryKey: trashKeys.group(slug) })
+        if (vars.strategy === "cascade") invalidateItemCounts(qc, slug)
       }
     },
   })

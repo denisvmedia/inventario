@@ -1,8 +1,9 @@
 {
-  "documentTitle": "Dashboard",
+  "byType": "Items by type",
+  "empty": "The overview will appear when this group has its first item.",
   "error": {
     "description": "We couldn't load your inventory summary. Refresh the page to retry, or contact support if the problem keeps happening.",
-    "title": "Unable to load dashboard"
+    "title": "Unable to load the overview"
   },
   "expiringWarranties": {
     "daysAgo_one": "{{count}} day ago",
@@ -37,7 +38,7 @@
     "totalValueExcludes_other": "Excludes {{count}} items without a value",
     "totalValueSub": "Sum of current values or purchase prices"
   },
-  "tagline": "Everything you own, at a glance.",
+  "tagline": "Item counts include inactive items and drafts. The value in {{currency}} covers only items in use, excluding drafts.",
   "warrantyHealth": {
     "description": "Status distribution across all items.",
     "empty": "No items yet. Warranty distribution lights up once you start tracking inventory.",

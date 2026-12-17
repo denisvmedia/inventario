@@ -4,14 +4,19 @@ import { File as FileIcon, Maximize2 } from "lucide-react"
 import { PdfViewer } from "@/components/files/PdfViewer"
 import { FadeInImage } from "@/components/ui/fade-in-image"
 import { isImageMime, isPdfMime } from "@/features/files/constants"
+import type { PdfPromiseRef } from "@/features/files/embedded"
 import { cn } from "@/lib/utils"
 
 export interface FilePreviewProps {
   mime?: string
   url?: string
+  pdfRef?: PdfPromiseRef
   alt: string
   onExpandImage?: () => void
+  onPreviewError?: (url: string) => void
   onExpandPdf?: () => void
+  page?: number
+  onPageChange?: (page: number) => void
   // "sheet" bleeds an image to the edges of the detail panel, whose body is
   // inset by px-5. "pane" keeps it inside a bordered box, for a column on a
   // page.
@@ -25,9 +30,13 @@ export interface FilePreviewProps {
 export function FilePreview({
   mime,
   url,
+  pdfRef,
   alt,
   onExpandImage,
+  onPreviewError,
   onExpandPdf,
+  page,
+  onPageChange,
   variant = "sheet",
 }: FilePreviewProps) {
   const { t } = useTranslation()
@@ -37,27 +46,26 @@ export function FilePreview({
       <button
         type="button"
         onClick={onExpandImage}
-        // `min-h` reserves a box for the fade-in shimmer and centers a short
-        // `object-contain` image so the preview doesn't grow from a
-        // zero-height placeholder.
+        aria-label={t("files:viewer.fullscreen") + " " + alt}
         className={cn(
-          "group relative flex min-h-[12rem] items-center justify-center overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "group relative flex items-center justify-center overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           variant === "sheet"
-            ? "-mx-5 w-[calc(100%+2.5rem)] focus-visible:ring-inset"
-            : "w-full rounded-xl border border-border"
+            ? "-mx-5 min-h-0 w-[calc(100%+2.5rem)] flex-1 focus-visible:ring-inset"
+            : "min-h-[12rem] w-full rounded-xl border border-border"
         )}
         data-testid="file-preview-image-trigger"
       >
         <FadeInImage
           src={url}
+          onError={() => onPreviewError?.(url)}
           alt={alt}
           className={cn(
             "w-full object-contain",
-            variant === "sheet" ? "max-h-[60vh]" : "max-h-[75vh]"
+            variant === "sheet" ? "h-full min-h-0" : "max-h-[75vh]"
           )}
           data-testid="file-preview-image"
         />
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-end gap-1 bg-gradient-to-t from-black/60 to-transparent p-2 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="pointer-events-none absolute right-2 bottom-2 rounded-full border bg-background/90 p-2 text-foreground opacity-0 motion-safe:transition-opacity motion-safe:duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
           <Maximize2 className="size-3.5" aria-hidden="true" />
         </span>
       </button>
@@ -65,12 +73,21 @@ export function FilePreview({
   }
 
   if (isPdfMime(mime) && url) {
-    return <PdfViewer url={url} onRequestFullscreen={onExpandPdf} />
+    return (
+      <PdfViewer
+        pdfRef={pdfRef}
+        page={page}
+        onPageChange={onPageChange}
+        fill={variant === "sheet"}
+        url={url}
+        onRequestFullscreen={onExpandPdf}
+      />
+    )
   }
 
   return (
     <div
-      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-muted/40 px-6 py-10 text-center"
+      className="flex min-h-0 flex-col items-center justify-center gap-3 rounded-xl border border-border bg-muted/40 px-6 py-6 short:flex-row short:py-1 text-center"
       data-testid="file-detail-no-preview"
     >
       <div className="flex size-14 items-center justify-center rounded-xl border border-border bg-background">

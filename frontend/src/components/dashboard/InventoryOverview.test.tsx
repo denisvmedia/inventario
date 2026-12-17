@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import i18next from "i18next"
 
-import { DashboardPage } from "@/pages/Dashboard"
+import { InventoryOverview } from "@/components/dashboard/InventoryOverview"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
@@ -13,6 +13,7 @@ import { server } from "@/test/server"
 import {
   commodityHandlers,
   groupHandlers,
+  inboxHandlers,
   memberHandlers,
   savedViewHandlers,
 } from "@/test/handlers"
@@ -46,7 +47,7 @@ function renderDashboard() {
         element={
           <GroupProvider>
             <WhenRoleKnown>
-              <DashboardPage />
+              <InventoryOverview />
             </WhenRoleKnown>
           </GroupProvider>
         }
@@ -60,11 +61,15 @@ beforeEach(() => {
   __resetGroupContextForTests()
   __resetHttpForTests()
   // Every test runs as the group's owner unless it registers another role.
-  server.use(...savedViewHandlers.none(SLUG), ...memberHandlers.asRole("g1", "owner"))
+  server.use(
+    ...savedViewHandlers.none(SLUG),
+    ...inboxHandlers.backend(SLUG, []).handlers,
+    ...memberHandlers.asRole("g1", "owner")
+  )
   localStorage.removeItem(`savedViews:suggestionsDismissed:${SLUG}`)
 })
 
-describe("<DashboardPage />", () => {
+describe("<InventoryOverview />", () => {
   it("renders the heading + tagline", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -72,24 +77,22 @@ describe("<DashboardPage />", () => {
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
-    expect(await screen.findByRole("heading", { name: /overview/i, level: 1 })).toBeInTheDocument()
-    expect(screen.getByText(/everything you own/i)).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: /overview/i, level: 2 })).toBeInTheDocument()
+    expect(screen.getByText(/include inactive/i)).toHaveTextContent(
+      "only items in use, excluding drafts"
+    )
   })
 
-  it("shows zero totals + the empty 'recently added' state for a fresh group", async () => {
+  it("offers a route to items without a grid of zeros for a fresh group", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.list(SLUG, []),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
-    await waitFor(() =>
-      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("0")
-    )
-    // Hero `total-value` uses `formatCurrency({ compact: true })` so a
-    // narrow stat-card cell never clips a long string. Bare "$0" — no cents.
-    expect(screen.getByTestId("dashboard-total-value")).toHaveTextContent("$0")
-    expect(screen.getByText(/nothing here yet/i)).toBeInTheDocument()
+    expect(await screen.findByTestId("analytics-empty")).toHaveTextContent("All Items")
+    expect(screen.queryByTestId("dashboard-commodities-count")).toBeNull()
+    expect(screen.queryByTestId("dashboard-total-value")).toBeNull()
   })
 
   it("renders real totals + recent additions from the API", async () => {
@@ -135,7 +138,9 @@ describe("<DashboardPage />", () => {
   it("keeps the usual caption when every item has a value", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("i1", { name: "Chair", type: "furniture" }),
+      ]),
       ...commodityHandlers.values(SLUG, { globalTotal: 10, valuedCount: 1, unvaluedCount: 0 })
     )
     renderDashboard()
@@ -181,7 +186,7 @@ describe("<DashboardPage />", () => {
             element={
               <GroupProvider>
                 <WhenRoleKnown>
-                  <DashboardPage />
+                  <InventoryOverview />
                 </WhenRoleKnown>
               </GroupProvider>
             }
@@ -209,7 +214,9 @@ describe("<DashboardPage />", () => {
     ]
     server.use(
       ...groupHandlers.list(hufGroup),
-      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("i1", { name: "Chair", type: "furniture" }),
+      ]),
       // 100M HUF — well past the 1e7 threshold. The compact form drops
       // every grouping comma and renders "HUF 100M" instead of "HUF
       // 100,000,000" (15 chars, clips on mobile).
@@ -219,7 +226,7 @@ describe("<DashboardPage />", () => {
     // Wait for the commodities query to resolve (matches the loading
     // gate the page uses) before asserting on the value cell.
     await waitFor(() =>
-      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("0")
+      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("1")
     )
     // Intl uses a non-breaking space between "HUF" and "100M" — match
     // via regex so the test isn't fragile to which whitespace
@@ -233,15 +240,22 @@ describe("<DashboardPage />", () => {
   it("links each stat card to its drill-down (commodities or warranties tab)", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.list(SLUG, [
+        commodityResource("i1", { name: "Chair", type: "furniture" }),
+      ]),
       ...commodityHandlers.values(SLUG, {})
     )
     renderDashboard()
     await waitFor(() =>
       expect(screen.getByTestId("dashboard-commodities-count").closest("a")).toHaveAttribute(
         "href",
-        `/g/${SLUG}/commodities`
+        `/g/${SLUG}/commodities?inactive=1`
       )
+    )
+    const typeLink = await screen.findByTestId("analytics-types")
+    expect(typeLink.querySelector("a")).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities?type=furniture&inactive=1`
     )
     expect(screen.getByTestId("dashboard-total-value").closest("a")).toHaveAttribute(
       "href",
@@ -355,7 +369,7 @@ describe("<DashboardPage />", () => {
             element={
               <GroupProvider>
                 <WhenRoleKnown>
-                  <DashboardPage />
+                  <InventoryOverview />
                 </WhenRoleKnown>
               </GroupProvider>
             }
@@ -434,7 +448,7 @@ describe("<DashboardPage />", () => {
   })
 })
 
-describe("<DashboardPage /> — saved views", () => {
+describe("<InventoryOverview /> — saved views", () => {
   it("shows each view put on the dashboard with its count and first items", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -506,7 +520,7 @@ describe("<DashboardPage /> — saved views", () => {
   })
 })
 
-describe("<DashboardPage /> in a group that hides sections (#1607)", () => {
+describe("<InventoryOverview /> in a group that hides sections (#1607)", () => {
   it("leaves out the warranty cards while the group hides warranties", async () => {
     server.use(
       ...groupHandlers.list([{ ...groupFixture[0], hidden_sections: ["warranties", "loans"] }]),

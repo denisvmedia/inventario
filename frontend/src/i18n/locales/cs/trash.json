@@ -45,8 +45,10 @@
     "purgeItemsTitle_other": "Smazat {{count}} položek hned?"
   },
   "empty": {
-    "body": "Smazané položky a soubory tu čekají, dokud je neobnovíte nebo trvale nesmažete.",
-    "title": "Koš je prázdný"
+    "files": "Žádné smazané soubory",
+    "filesHint": "Tady najdete samostatně smazané účtenky. Soubory smazané s položkou zůstávají u ní na kartě Položky.",
+    "items": "Žádné smazané položky",
+    "itemsHint": "Smazaná položka se tu zobrazí se svými soubory, třeba s účtenkou nebo návodem."
   },
   "subtitleNoRetention": "Smazané položky a soubory tu nějakou dobu zůstanou. Potom budou trvale smazány.",
   "subtitle_few": "Smazané položky a soubory tu zůstanou {{count}} dny. Potom budou trvale smazány.",

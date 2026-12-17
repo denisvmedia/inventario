@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Check, File as FileIcon, FileImage, FileText, Search } from "lucide-react"
+import { Search, Upload } from "lucide-react"
 
 import { Pagination, pageWithin } from "@/components/common/Pagination"
-import { Badge } from "@/components/ui/badge"
+import { FileViewToggle } from "@/components/files/FileViewToggle"
+import { PickerFile } from "@/components/files/PickerFile"
+import { PickerPreview } from "@/components/files/PickerPreview"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -15,26 +17,19 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ordinaryLinks, type FileEntity, type FileLinkEntityType } from "@/features/files/api"
+import type { ListedFile, FileLinkEntityType } from "@/features/files/api"
 import { useAttachFile, useFiles } from "@/features/files/hooks"
-import { useLinkSummary } from "@/features/files/labels"
+import type { FilesViewMode } from "@/features/files/useFilesViewMode"
 import { useAppToast } from "@/hooks/useAppToast"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
-import { appendExt } from "@/lib/filename"
 
 const PAGE_SIZE = 20
 
 export interface AttachExistingFileDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  onUpload?: () => void
   entity: { type: FileLinkEntityType; id: string; name?: string }
-}
-
-function RowIcon({ file }: { file: FileEntity }) {
-  const className = "size-4 shrink-0 text-muted-foreground"
-  if (file.category === "images") return <FileImage className={className} aria-hidden="true" />
-  if (file.category === "documents") return <FileText className={className} aria-hidden="true" />
-  return <FileIcon className={className} aria-hidden="true" />
 }
 
 // AttachExistingFileDialog lets the user attach a file the group already holds
@@ -45,6 +40,7 @@ export function AttachExistingFileDialog({
   open,
   onOpenChange,
   entity,
+  onUpload,
 }: AttachExistingFileDialogProps) {
   const { t } = useTranslation()
   const toast = useAppToast()
@@ -52,7 +48,11 @@ export function AttachExistingFileDialog({
   const [requestedPage, setPage] = useState(1)
   const results = useRef<HTMLDivElement>(null)
   const debounced = useDebouncedValue(search)
-  const linkSummary = useLinkSummary()
+  const [view, setView] = useState<FilesViewMode>("grid")
+  const [selectedId, setSelectedId] = useState<string>()
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   const attach = useAttachFile()
   const [pendingId, setPendingId] = useState<string | null>(null)
 
@@ -62,6 +62,8 @@ export function AttachExistingFileDialog({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSearch("")
       setPage(1)
+      setSelectedId(undefined)
+      setPreviewOpen(false)
     }
   }, [open])
 
@@ -70,20 +72,34 @@ export function AttachExistingFileDialog({
     { picker: true, search: debounced, page: requestedPage, perPage: PAGE_SIZE },
     { enabled: open && !typing }
   )
-  const loading = typing || query.isLoading
+  const loading = typing || query.isPending
   const { page, totalPages } = pageWithin(requestedPage, setPage, query.data?.total, PAGE_SIZE)
   const rows = query.data?.files ?? []
   const total = query.data?.total ?? 0
   const start = (page - 1) * PAGE_SIZE
 
+  const selected = rows.find((row) => row.file.id === selectedId)
+  const noFiles = query.isSuccess && !typing && !search && total === 0
+  const destination = entity.name
+    ? t("files:attachExisting.titleWithName", { name: entity.name })
+    : t("files:attachExisting.title")
+
+  function changeSearch(value: string) {
+    setSearch(value)
+    setPage(1)
+    setSelectedId(undefined)
+    if (results.current) results.current.scrollTop = 0
+  }
+
   function changePage(next: number) {
+    setSelectedId(undefined)
     setPage(next)
     // Return keyboard and scroll position to the first result on the new page.
     results.current?.focus()
     if (results.current) results.current.scrollTop = 0
   }
 
-  async function onAttach(file: FileEntity & { id: string }) {
+  async function onAttach(file: ListedFile["file"]) {
     setPendingId(file.id)
     try {
       await attach.mutateAsync({ fileId: file.id, entityType: entity.type, entityId: entity.id })
@@ -108,154 +124,165 @@ export function AttachExistingFileDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         variant="fullscreen-mobile"
-        className="sm:max-h-[80vh] sm:max-w-xl"
+        className="sm:flex sm:max-h-[90dvh] sm:max-w-3xl sm:flex-col"
         data-testid="attach-existing-dialog"
       >
         <DialogHeader>
-          <DialogTitle>
-            {entity.name
-              ? t("files:attachExisting.titleWithName", {
-                  name: entity.name,
-                  defaultValue: "Attach an existing file to {{name}}",
-                })
-              : t("files:attachExisting.title", { defaultValue: "Attach an existing file" })}
-          </DialogTitle>
-          <DialogDescription>
-            {t("files:attachExisting.description", {
-              defaultValue:
-                "The file is linked, not copied: it stays one file wherever it is attached and uses no extra storage.",
-            })}
-          </DialogDescription>
+          <DialogTitle className="pr-6 wrap-anywhere">{destination}</DialogTitle>
+          {!noFiles ? (
+            <DialogDescription>{t("files:attachExisting.description")}</DialogDescription>
+          ) : (
+            <DialogDescription data-testid="attach-existing-empty">
+              {t("files:attachExisting.first")}
+            </DialogDescription>
+          )}
         </DialogHeader>
 
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-              if (results.current) results.current.scrollTop = 0
-            }}
-            placeholder={t("files:attachExisting.searchPlaceholder", {
-              defaultValue: "Search files…",
-            })}
-            aria-label={t("files:attachExisting.searchPlaceholder", {
-              defaultValue: "Search files…",
-            })}
-            className="pl-8"
-            data-testid="attach-existing-search"
-          />
-        </div>
+        {noFiles ? (
+          onUpload ? (
+            <Button
+              type="button"
+              className="self-center"
+              onClick={() => {
+                onOpenChange(false)
+                onUpload()
+              }}
+              data-testid="attach-existing-upload"
+            >
+              <Upload aria-hidden="true" />
+              {t("files:entityPanel.attach")}
+            </Button>
+          ) : null
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={search}
+                  ref={input}
+                  onChange={(e) => changeSearch(e.target.value)}
+                  placeholder={t("files:attachExisting.searchPlaceholder", {
+                    defaultValue: "Search files…",
+                  })}
+                  aria-label={t("files:attachExisting.searchPlaceholder", {
+                    defaultValue: "Search files…",
+                  })}
+                  className="pl-8"
+                  data-testid="attach-existing-search"
+                />
+              </div>
 
-        <p role="status" className="text-xs text-muted-foreground">
-          {loading ? (
-            t("common:loading")
-          ) : query.isError ? (
-            t("files:attachExisting.failed")
-          ) : total > 0 ? (
-            t("files:attachExisting.range", { start: start + 1, end: start + rows.length, total })
-          ) : (
-            <span data-testid="attach-existing-empty">{t("files:attachExisting.empty")}</span>
-          )}
-          {!loading && !query.isError && total > 0 && page === totalPages
-            ? " " + t("files:attachExisting.end")
-            : null}
-        </p>
-        <div
-          ref={results}
-          hidden={!loading && !query.isError && !rows.length}
-          tabIndex={-1}
-          className="max-h-80 min-h-24 overflow-y-auto rounded-md border focus-visible:ring-2 focus-visible:ring-ring max-sm:max-h-none"
-        >
-          {loading ? (
-            <div className="flex flex-col gap-2 p-3">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-full" />
+              {rows.length && !query.isError ? (
+                <FileViewToggle
+                  value={view}
+                  testIdPrefix="attach-existing-view"
+                  onChange={(mode) => {
+                    setView(mode)
+                    if (selected)
+                      requestAnimationFrame(() =>
+                        opener.current?.scrollIntoView?.({ block: "nearest" })
+                      )
+                  }}
+                />
+              ) : null}
             </div>
-          ) : query.isError ? (
-            <div className="flex justify-center p-6">
+
+            <p role="status" className="text-xs text-muted-foreground">
+              {loading ? (
+                t("common:loading")
+              ) : query.isError ? (
+                t("files:attachExisting.failed")
+              ) : total > 0 ? (
+                t("files:attachExisting.range", {
+                  start: start + 1,
+                  end: start + rows.length,
+                  total,
+                })
+              ) : (
+                <span data-testid="attach-existing-empty">{t("files:attachExisting.empty")}</span>
+              )}
+              {!loading && !query.isError && total > 0 && page === totalPages
+                ? " " + t("files:attachExisting.end")
+                : null}
+            </p>
+            {!loading && query.isSuccess && !total && search ? (
               <Button
+                type="button"
+                className="self-start"
                 variant="outline"
-                onClick={() => void query.refetch()}
-                disabled={query.isFetching}
+                onClick={() => {
+                  changeSearch("")
+                  input.current?.focus()
+                }}
               >
-                {t("common:serverError.retry")}
+                {t("files:attachExisting.clearSearch")}
               </Button>
-            </div>
-          ) : (
-            <ul className="divide-y">
-              {rows.map(({ file }) => {
-                const links = ordinaryLinks(file)
-                const already = links.some(
-                  (l) => l.entity_type === entity.type && l.entity_id === entity.id
-                )
-                const summary = linkSummary(links)
-                const title = file.title || file.path || file.id
-                const filename = appendExt(file.path ?? "", file.ext)
-                return (
-                  <li
-                    key={file.id}
-                    className="flex items-center gap-3 px-3 py-2 text-sm"
-                    data-testid={`attach-existing-row-${file.id}`}
+            ) : null}
+            <div
+              data-testid="attach-existing-results"
+              ref={results}
+              hidden={!loading && !query.isError && !rows.length}
+              tabIndex={-1}
+              className="max-h-[55dvh] min-h-24 overflow-y-auto rounded-md border focus-visible:ring-2 focus-visible:ring-ring max-sm:max-h-none"
+            >
+              {loading ? (
+                <div className="flex flex-col gap-2 p-3">
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              ) : query.isError ? (
+                <div className="flex justify-center p-6">
+                  <Button
+                    variant="outline"
+                    onClick={() => void query.refetch()}
+                    disabled={query.isFetching}
                   >
-                    <RowIcon file={file} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium" title={title}>
-                        {title}
-                      </p>
-                      {filename && filename !== title ? (
-                        <p className="truncate text-xs text-muted-foreground" title={filename}>
-                          {filename}
-                        </p>
-                      ) : null}
-                      <p className="truncate text-xs text-muted-foreground">
-                        {summary ||
-                          t("files:links.standalone", { defaultValue: "Not attached to anything" })}
-                      </p>
-                    </div>
-                    {already ? (
-                      <Badge variant="secondary" className="gap-1">
-                        <Check className="size-3" aria-hidden="true" />
-                        {t("files:attachExisting.alreadyAttached", { defaultValue: "Attached" })}
-                      </Badge>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void onAttach(file)}
-                        disabled={pendingId !== null || query.isFetching || query.isPaused}
-                        aria-label={t("files:attachExisting.attachLabel", {
-                          title,
-                          defaultValue: "Attach {{title}}",
-                        })}
-                        data-testid={`attach-existing-attach-${file.id}`}
-                      >
-                        {t("files:attachExisting.attach", { defaultValue: "Attach" })}
-                      </Button>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-        {!loading && !query.isError && totalPages > 1 ? (
-          <div className="*:flex-wrap">
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              onChange={changePage}
-              testId="attach-existing-pagination"
-            />
-          </div>
-        ) : null}
-
+                    {t("common:serverError.retry")}
+                  </Button>
+                </div>
+              ) : (
+                <ul
+                  className={
+                    view === "grid" ? "grid grid-cols-2 gap-2 p-2 sm:grid-cols-3" : "divide-y"
+                  }
+                >
+                  {rows.map((item) => (
+                    <PickerFile
+                      key={item.file.id}
+                      item={item}
+                      entity={entity}
+                      grid={view === "grid"}
+                      selected={selectedId === item.file.id}
+                      onPreview={(button) => {
+                        opener.current = button
+                        setSelectedId(item.file.id)
+                        setPreviewOpen(true)
+                      }}
+                      disabled={pendingId !== null || query.isFetching || query.isPaused}
+                      onAttach={() => void onAttach(item.file)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </div>
+            {!loading && !query.isError && totalPages > 1 ? (
+              <div className="*:flex-wrap">
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  onChange={changePage}
+                  testId="attach-existing-pagination"
+                />
+              </div>
+            ) : null}
+          </>
+        )}
         <DialogFooter>
           <Button
             variant="outline"
@@ -265,6 +292,16 @@ export function AttachExistingFileDialog({
             {t("files:attachExisting.done", { defaultValue: "Done" })}
           </Button>
         </DialogFooter>
+        {previewOpen && selected && !query.isError ? (
+          <PickerPreview
+            item={selected}
+            destination={destination}
+            onClose={() => setPreviewOpen(false)}
+            restoreFocus={() => opener.current?.focus({ preventScroll: true })}
+            retry={query.refetch}
+            refreshing={query.isFetching}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )

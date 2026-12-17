@@ -10,9 +10,10 @@ offers the step that clears it.
 
 Open **Inbox** from the second row of the **Inventory** section in the
 sidebar. The number next to it is how many records in the group need
-attention. Other places lead to the inbox too:
+attention. A bold **Inbox** and its count appear when there is work to review.
+You can also reach the inbox from two other pages.
 
-- The dashboard shows a **Needs attention** card with the same number and what
+- **Reports & Analytics** shows a **Needs attention** card with the same number and what
   it is made of, for example "2 drafts to finish · 1 item to review · 1 batch
   of files to finish". Click it to open the inbox.
 - The **All Items** page shows a line with the drafts and the items to review
@@ -20,10 +21,10 @@ attention. Other places lead to the inbox too:
   page lists in its own **Added from files** card.
 
 The card, the line and the number are hidden while there is nothing for them
-to show. If the number cannot be loaded, the dashboard card says so, with
+to show. If the number cannot be loaded, the overview card says so, with
 **Retry** and a link to the inbox.
 
-![The Inbox with two drafts, three items marked as draft and a batch of files, and the Missing details card below](../../assets/screenshots/inbox.png)
+![The Inbox with three items to review and a separate check for items without tags](../../assets/screenshots/inbox.png)
 
 ## What is in the inbox
 
@@ -92,19 +93,17 @@ review bar with its place in the list, for example "Item 1 of 4 to review":
   back in the inbox.
 - **Skip** opens the next item and leaves this one in the inbox.
 
-![An item opened with Review one by one, with the review bar showing Item 1 of 3 to review, Skip, and Mark as reviewed](../../assets/screenshots/inbox-review-bar.png)
+![An item opened with Review one by one, with the review bar showing the position, Skip, and Mark as reviewed](../../assets/screenshots/inbox-review-bar.png)
 
-Edit the item on its page as usual in between: the fields of the **Details**
-tab, or **Edit** for the whole form. **Mark as reviewed** waits while a field
-of the **Details** tab is open or being saved; save or cancel it first. If you
-open a field, a dialog or a confirmation on the item, in any of its tabs,
-before the next item opens, you stay on the item. Marking an item as reviewed changes nothing else
-on it but its **Last Edited** date. **Previous** and **Next** at the top, and **Save and next** in the edit
-form, move through the same list (see
-[Go through a list one item at a time](../items/#go-through-a-list-one-item-at-a-time)).
-Close the panel to return to the inbox. On the full item page, for example
-after **View full details** in the panel, **Back to inbox** at the top does the
-same.
+Use the pencil beside a field to edit it in place. Save or cancel the change
+before choosing **Mark as reviewed**. A review updates **Last Edited** and
+clears the draft mark. If you open a field, dialog or confirmation before the
+next item loads, you stay on the current item.
+
+For a longer edit, choose **View full details**, then **Edit**. Saving
+returns to that item's page so you can continue reviewing. Choosing **Edit**
+directly in Quick view returns you to the inbox after saving. Close Quick
+view or choose **Back to inbox** on the full page to leave the review.
 
 ## Finish a batch of files
 
@@ -131,7 +130,9 @@ so a failed scan is not forgotten.
 
 An item that lacks a detail is not unfinished, so it is not in the inbox and
 not in its count. The **Missing details** section under the list shows how
-many items lack each detail and opens **All Items** with the matching filter:
+many items lack each detail and opens **All Items** with the matching filter.
+A row disappears when its last match is fixed. The whole section disappears
+when all these checks are clear. A failed check offers **Retry**.
 
 - **Items without a location** turns on the **No location** filter.
 - **Items without a photo**, **Items without a purchase price**, and **Items

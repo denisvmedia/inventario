@@ -27,19 +27,24 @@ that type. Removing the set keeps those links; change them under
 Click **Custom fields** in the **Group** section of the sidebar, or search for
 "Custom fields" in the search window at the top of every page.
 
+When your group has no fields, choose **Create field** or **Back to items**.
+Viewers can read the examples and return to the group's items.
+
+![The first custom field screen with examples and a link back to items](../../assets/screenshots/custom-fields-first.png)
+
 The page lists the group's fields by name. Each row shows the field's name, its
 type, and the number of items that have a value for it. Items in the
 [Trash](../trash/) are counted on their own, as "N in Trash". A **Select**
 field also shows how many options it has.
 
 Type in the search box to keep the fields whose name contains the text. Upper
-and lower case don't matter.
+and lower case don't matter. Choose **Clear search** if nothing matches.
 
 ![The Custom fields page listing six fields with their types and item counts](../../assets/screenshots/custom-fields.png)
 
 ## Add a field
 
-1. Click **New field**.
+1. Click **Create field** for the first field or **New field** for the next one.
 2. Enter a **Name**, up to 60 characters. Each name is used once in the group:
    "plate" and "Plate" count as the same name.
 3. Pick a **Type**. The type cannot be changed later.
@@ -47,6 +52,9 @@ and lower case don't matter.
    and type its label. A select field needs at least one option and keeps up to
    100, each with a label of up to 100 characters and used once in the field.
 5. Click **Create field**.
+
+To enter a value, click **Back to items**, open the item and click **Edit**.
+In **Custom fields**, choose **Add field** and select the field you created.
 
 A group keeps up to 200 custom fields. When it has that many, delete a field
 before you add another.
@@ -86,7 +94,7 @@ options, so save the options before you pick one as a default.
 
 ## Rename a field or change its options
 
-Point at a row and click the pencil. Items keep their values when you rename a
+Click the pencil beside the field. Items keep their values when you rename a
 field or an option, so they show the new name at once. Filters, saved views,
 list columns and item type defaults name a field by its identity, not its
 name, so they keep working too.
@@ -100,7 +108,7 @@ items when you save; the dialog says how many items that is before you click
 
 ## Delete a field
 
-Point at a row and click the bin.
+Click the trash icon beside the field.
 
 - When no item and no [draft](../items/#save-as-draft) has a value for the
   field, confirm and the field is removed. A field a draft shows empty does not
@@ -165,8 +173,10 @@ On **All Items** (see [Items](../items/#the-all-items-page-search-filter-sort)):
   once to sort by it, and again to reverse the order. Items without a value
   come last in both directions. Long text and **Link to an item** fields do
   not sort.
-- In the **List** layout, **Columns** shows up to four custom fields as
-  columns. The choice is kept on this device, for each group.
+- In **List**, choose **Columns** to show up to four custom fields. One or
+  two fields can fit alongside the item on wide screens. With more fields or
+  less room, their labels and values appear below each item. The choice is
+  kept on this device for each group and applies inside areas too.
 
 The comparisons a field offers depend on its type:
 

@@ -13,24 +13,17 @@ test.describe('Application Navigation', () => {
     await navigateWithAuth(page, '/');
 
     // Verify the home page loaded correctly
-    await expect(page.locator('h1')).toContainText('Overview');
+    await expect(page.locator('h1')).toContainText('All Items');
 
-    // Verify navigation labels are visible in the shell. The React port
-    // uses shadcn's sidebar primitive (no <nav> / role=navigation wrapper),
-    // so we scope to the sidebar surface (`data-slot="sidebar"`) to avoid
-    // strict-mode dupes against repeated links inside the dashboard
-    // StatCards body. Same labels otherwise (Dashboard ⇆ Home etc.).
     const sidebar = page.locator('[data-slot="sidebar"]').first();
     await expect(sidebar).toBeVisible();
-    await expect(sidebar.getByRole('link', { name: /^Dashboard$/ })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: /^Reports & Analytics$/ })).toBeVisible();
     await expect(sidebar.getByRole('link', { name: /^Locations$/ })).toBeVisible();
     await expect(sidebar.getByRole('link', { name: /^All Items$/ })).toBeVisible();
     await expect(sidebar.getByRole('link', { name: /^Settings$/ })).toBeVisible();
 
-    // Phase 5 rewrote the home dashboard: the old `.navigation-cards`
-    // grid was replaced with read-only StatCards. Verify one of the
-    // stable hooks renders so the home view is fully painted.
-    await expect(page.locator('[data-testid="dashboard-total-value"]')).toBeVisible();
+    await expect(sidebar.getByRole('link', {name:'All Items'})).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('commodities-search')).toBeVisible();
   });
 
   test('should navigate to locations page', async ({ page }) => {

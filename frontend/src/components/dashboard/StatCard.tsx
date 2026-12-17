@@ -57,7 +57,7 @@ export function StatCard({
   const card = (
     <Card
       className={cn(
-        "gap-3 transition-colors",
+        "h-full gap-3 transition-colors",
         to && "hover:border-primary/30 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring"
       )}
       aria-labelledby={labelId}
@@ -79,7 +79,7 @@ export function StatCard({
           </>
         ) : (
           <>
-            <p className={cn("text-2xl font-bold tracking-tight", tone)}>{value}</p>
+            <p className={cn("text-2xl font-bold tracking-tight wrap-anywhere", tone)}>{value}</p>
             {sub ? <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p> : null}
           </>
         )}

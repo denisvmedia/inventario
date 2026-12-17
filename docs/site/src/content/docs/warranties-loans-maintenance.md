@@ -10,7 +10,7 @@ Beyond *what* you own and *where* it lives, Inventario helps you stay on top of 
 This guide covers all of them. They share a pattern: a group-wide overview page in the sidebar for *seeing* what's coming up, and a place on each item for *editing* the details. The [Upcoming](#the-upcoming-page) page puts every dated entry from all of them in one list.
 
 :::note[A section is missing?]
-A group administrator can hide **Warranties**, **Maintenance and repairs**, **Loans**, and **Upcoming** for the whole group. A hidden section leaves the sidebar, the Dashboard, and the item pages, and its reminder emails stop; items keep the data they already hold. See [Hide sections the group doesn't use](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
+A group administrator can hide **Warranties**, **Maintenance and repairs**, **Loans**, and **Upcoming** for the whole group. A hidden section leaves the sidebar, **Reports & Analytics**, and the item pages, and its reminder emails stop; items keep the data they already hold. See [Hide sections the group doesn't use](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
 :::
 
 ## Warranties
@@ -36,6 +36,10 @@ Items with a quantity greater than 1 are treated as a bundle and don't support p
 :::
 
 ### The Warranties page
+
+The warning beside **Warranties** in the sidebar counts the **Expiring**
+tab, including inactive items. It disappears when that tab is empty.
+The shortcut on **All Items** counts only items in the default active list.
 
 Open **Warranties** in the sidebar for a group-wide view. At the top, four summary cards count your items by warranty status. Below them, tabs let you focus on one bucket at a time:
 
@@ -86,6 +90,16 @@ Returned loans drop into a **Past loans** list below the card so you keep a hist
 
 ### The Lent out page
 
+The two numbers beside **Lent out** and **In service** in the sidebar
+count open and overdue records in that order. For example, **(7) (2)**
+means two of the seven open records are overdue. The overdue count turns
+red and the entry turns bold. Records due today or without a due date
+are still on time. Dates change at midnight UTC.
+
+Each tab counts the entire group. If a tab is empty, choose **Show all**
+to return to the history. Before the first loan or repair, **Open items**
+takes you to the current group to choose an item.
+
 Open **Lent out** in the sidebar for a group-wide table of every loan. Filter with the tabs along the top:
 
 - **All** — every loan (the default).
@@ -125,13 +139,18 @@ Finished services move to a **Past services** list below the card.
 
 ### The In service page
 
+The sidebar counts and tabs work [the same way as for loans](#the-lent-out-page).
+Use the page controls below the table for more than 50 records.
+
 Open **In service** in the sidebar for a group-wide table of every service record, with the item, provider, reason, dates, cost, and a status: **At provider**, **Overdue by N days** once the expected-back date has passed, or **Back** on the return date. The tabs along the top show **All**, **Open**, **Overdue**, or **Completed** records.
 
 ## Maintenance schedules
 
 A maintenance schedule is recurring care attached to an item — replacing a water filter, an oil change, descaling a machine. You set how often it's due, and Inventario tracks the next due date and reminds you before it arrives.
 
-![The Maintenance page listing schedules sorted by next-due date, with Overdue and Due soon badges](../../assets/screenshots/maintenance.png)
+If your group has no schedules, choose **Open items** on the **Maintenance** page. Members who can edit items can add schedules.
+
+![The Maintenance page before the first schedule, with an Open items button](../../assets/screenshots/maintenance.png)
 
 ### Add a schedule
 
@@ -140,9 +159,9 @@ A maintenance schedule is recurring care attached to an item — replacing a wat
 3. Fill in the **Add maintenance schedule** dialog:
    - **Title** — what the task is, for example "Replace water filter".
    - **Every (days)** — how often the task recurs.
-   - **Next due (optional)** — a starting due date. Leave it blank to start the clock from when you first mark it done.
+   - **Next due (optional)** — a starting due date. Leave it blank to set the first due date one interval from today.
    - **Notes** — optional details, like "Use NSF-53 filter, comes in 2-packs".
-4. Click **Create**. The schedule appears as a card with its next-due date.
+4. Click **Create**. The schedule appears on the item and on the group’s **Maintenance** page.
 
 :::note
 Like warranties and loans, maintenance can't be set on a bundle (quantity greater than 1). Split it into separate items first.
@@ -161,7 +180,7 @@ Cards are tinted and badged by urgency: **Overdue** (with how many days) or **Du
 
 ### The Maintenance page
 
-Open **Maintenance** in the sidebar for a group-wide table of every schedule, sorted by next-due date. Each row shows the item, the schedule title and its interval, the next-due date (with an **Overdue** or **Due soon** badge), and when it was last done. Click an item name to open its **Maintenance** tab. Rows that are overdue or due soon are highlighted so the urgent ones stand out.
+Open **Maintenance** in the sidebar for a group-wide table of every schedule, sorted by next-due date. Each row shows the item, the schedule title and its interval, the next-due date (with an **Overdue** or **Due soon** badge), and when it was last done. Click an item name to open its **Maintenance** tab. Rows that are overdue or due soon are highlighted. Paused schedules stay in the list. When there are more than 100 schedules, use the page numbers below the table.
 
 ## Item reminders
 
@@ -246,5 +265,5 @@ again.
 
 - [Items](../items/) — adding items and editing their details, including the Warranty step.
 - [Files & photos](../files-and-photos/) — attaching receipts, certificates, and manuals.
-- [Reports](../reports/) — printable views of your inventory.
+- [Reports & Analytics](../reports/) — printable views of your inventory.
 - [Settings & account](../settings-and-account/) — notification preferences.

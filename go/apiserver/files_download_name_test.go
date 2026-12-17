@@ -102,3 +102,61 @@ func TestDownload_ContentDispositionFilename(t *testing.T) {
 		})
 	}
 }
+
+// Follow the exact three links returned by the file sheet. Both image
+// sources must open in a browser tab, while Download saves the original.
+func TestDownload_PhotoPreviewAndOriginal(t *testing.T) {
+	for _, tt := range []struct {
+		mime string
+		ext  string
+	}{
+		{"image/jpeg", ".jpg"},
+		{"image/png", ".png"},
+	} {
+		t.Run(tt.mime, func(t *testing.T) {
+			c := qt.New(t)
+			params, user, group := newParams()
+			handler := apiserver.APIServer(params, &mockRestoreWorker{})
+			ctx := appctx.WithGroup(appctx.WithUser(t.Context(), user), group)
+			regs := must.Must(params.FactorySet.CreateUserRegistrySet(ctx))
+			bucket := must.Must(blob.OpenBucket(ctx, params.UploadLocation))
+			defer bucket.Close()
+			key := blobkeys.BuildFileBlobKey(user.TenantID, "f47ac10b-58cc-4372-a567-0e02b2c3d479", tt.ext)
+			c.Assert(bucket.WriteAll(ctx, key, []byte("original"), nil), qt.IsNil)
+			file := must.Must(regs.FileRegistry.Create(ctx, models.FileEntity{
+				TenantGroupAwareEntityID: models.TenantGroupAwareEntityID{
+					TenantID: user.TenantID, GroupID: group.ID, CreatedByUserID: user.ID,
+				},
+				Title: "Camera", Type: models.FileTypeImage, Category: models.FileCategoryImages,
+				File: &models.File{Path: "camera", OriginalPath: key, Ext: tt.ext, MIMEType: tt.mime},
+			}))
+			thumb := blobkeys.BuildThumbnailBlobKey(user.TenantID, file.ID, "large")
+			c.Assert(bucket.WriteAll(ctx, thumb, []byte("thumbnail"), nil), qt.IsNil)
+
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/g/"+group.Slug+"/files/"+file.ID, nil)
+			addTestUserAuthHeader(req, user.ID)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+			c.Assert(rr.Code, qt.Equals, http.StatusOK)
+			var detail jsonapi.FileResponse
+			c.Assert(json.Unmarshal(rr.Body.Bytes(), &detail), qt.IsNil)
+			c.Assert(detail.Meta, qt.IsNotNil)
+			links := detail.Meta.SignedUrls[file.ID]
+			for _, target := range []struct {
+				url, mime, disposition, body string
+			}{
+				{links.InlineURL, tt.mime, "inline; filename=camera" + tt.ext, "original"},
+				{links.Thumbnails["large"], "image/jpeg", "inline; filename=" + file.ID + "_large.jpg", "thumbnail"},
+				{links.URL, tt.mime, "attachment; filename=camera" + tt.ext, "original"},
+			} {
+				c.Assert(target.url, qt.Not(qt.Equals), "")
+				response := httptest.NewRecorder()
+				handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target.url, nil))
+				c.Assert(response.Code, qt.Equals, http.StatusOK)
+				c.Assert(response.Header().Get("Content-Type"), qt.Equals, target.mime)
+				c.Assert(response.Header().Get("Content-Disposition"), qt.Equals, target.disposition)
+				c.Assert(response.Body.String(), qt.Equals, target.body)
+			}
+		})
+	}
+}

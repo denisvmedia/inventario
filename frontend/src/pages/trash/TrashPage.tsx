@@ -37,8 +37,8 @@ export function TrashPage() {
 
   const items = useTrashedCommodities(FIRST_PAGE)
   const files = useTrashedFiles(FIRST_PAGE)
-  const itemCount = items.data?.total ?? 0
-  const fileCount = files.data?.total ?? 0
+  const itemCount = items.isSuccess ? items.data.total : undefined
+  const fileCount = files.isSuccess ? files.data.total : undefined
   const retentionDays = items.data?.retentionDays || files.data?.retentionDays || 0
   const emptyMutation = useEmptyTrash()
 
@@ -66,7 +66,7 @@ export function TrashPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-trash">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-trash">
       <RouteTitle title={t("trash:title")} />
       <PageHeader
         title={t("trash:title")}
@@ -77,7 +77,10 @@ export function TrashPage() {
         }
         subtitleClassName="max-w-prose"
         actions={
-          permissions.canPurge && itemCount + fileCount > 0 ? (
+          permissions.canPurge &&
+          itemCount !== undefined &&
+          fileCount !== undefined &&
+          itemCount + fileCount > 0 ? (
             <Button
               variant="destructive"
               size="sm"
@@ -95,10 +98,10 @@ export function TrashPage() {
       <Tabs value={tab} onValueChange={setTab} data-testid="trash-tabs">
         <TabsList variant="line" className="justify-start">
           <TabsTrigger value="items" data-testid="trash-tab-items">
-            {t("trash:tabs.items", { n: itemCount })}
+            {t("trash:tabs.items", { n: itemCount ?? "…" })}
           </TabsTrigger>
           <TabsTrigger value="files" data-testid="trash-tab-files">
-            {t("trash:tabs.files", { n: fileCount })}
+            {t("trash:tabs.files", { n: fileCount ?? "…" })}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="items" className="mt-4">

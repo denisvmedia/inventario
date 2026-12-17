@@ -1,11 +1,12 @@
 import { Plus, Search, Shapes, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 
 import { ItemTypeDeleteDialog } from "@/components/itemTypes/ItemTypeDeleteDialog"
 import { ItemTypeFormDialog } from "@/components/itemTypes/ItemTypeFormDialog"
 import { ItemTypeRow } from "@/components/itemTypes/ItemTypeRow"
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -92,121 +93,146 @@ export function ItemTypesListPage() {
     }
   }
 
+  const first =
+    !!groupSlug &&
+    typesQuery.isSuccess &&
+    !typesQuery.isPlaceholderData &&
+    all.length === 0 &&
+    !urlQuery &&
+    !pendingSearch
+  const createButton = canEditContent ? (
+    <Button
+      type="button"
+      onClick={() => setDialog({ open: true, itemType: null })}
+      data-testid="item-types-create-button"
+    >
+      <Plus className="mr-1.5 size-4" aria-hidden="true" />
+      {t("itemTypes:create")}
+    </Button>
+  ) : undefined
   return (
-    <Page width="wide" data-testid="page-item-types">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-item-types">
       <RouteTitle title={t("itemTypes:title")} />
       <PageHeader
         title={t("itemTypes:title")}
         subtitle={t("itemTypes:description")}
-        actions={
-          canEditContent ? (
-            <Button
-              type="button"
-              onClick={() => setDialog({ open: true, itemType: null })}
-              data-testid="item-types-create-button"
-            >
-              <Plus className="mr-1.5 size-4" aria-hidden="true" />
-              {t("itemTypes:create")}
-            </Button>
-          ) : undefined
-        }
+        actions={first ? undefined : createButton}
       />
 
-      <div className="flex flex-col gap-4">
-        <div className="relative max-w-md">
-          <Label htmlFor="item-types-search-input" className="sr-only">
-            {t("itemTypes:search.label")}
-          </Label>
-          <Search
-            className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            id="item-types-search-input"
-            type="search"
-            value={pendingSearch}
-            onChange={(e) => setPendingSearch(e.target.value)}
-            placeholder={t("itemTypes:search.placeholder")}
-            className={cn("pl-8", pendingSearch ? "pr-8" : undefined)}
-            data-testid="item-types-search-input"
-          />
-          {pendingSearch ? (
-            <button
-              type="button"
-              onClick={() => setPendingSearch("")}
-              aria-label={t("itemTypes:search.clear")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              data-testid="item-types-search-clear"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
-
-        {typesQuery.isError ? (
-          <div
-            className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
-            role="alert"
-            data-testid="item-types-list-error"
-          >
-            {parseServerError(typesQuery.error, t("itemTypes:list.loadError"))}
+      {first ? (
+        <GuidedEmpty
+          icon={Shapes}
+          title={t("itemTypes:list.empty")}
+          testId="item-types-list-empty"
+          description={
+            canEditContent ? t("itemTypes:list.firstGuide") : t("itemTypes:list.firstViewer")
+          }
+        >
+          {createButton ?? (
+            <Button asChild size="sm">
+              <Link to={`/g/${encodeURIComponent(groupSlug)}/commodities`}>
+                {t("common:tracking.openItems")}
+              </Link>
+            </Button>
+          )}
+        </GuidedEmpty>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="relative max-w-md">
+            <Label htmlFor="item-types-search-input" className="sr-only">
+              {t("itemTypes:search.label")}
+            </Label>
+            <Search
+              className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="item-types-search-input"
+              type="search"
+              value={pendingSearch}
+              onChange={(e) => setPendingSearch(e.target.value)}
+              placeholder={t("itemTypes:search.placeholder")}
+              className={cn("pl-8", pendingSearch ? "pr-8" : undefined)}
+              data-testid="item-types-search-input"
+            />
+            {pendingSearch ? (
+              <button
+                type="button"
+                onClick={() => setPendingSearch("")}
+                aria-label={t("itemTypes:search.clear")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                data-testid="item-types-search-clear"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : null}
           </div>
-        ) : (
-          <div
-            className="overflow-hidden rounded-xl border border-border bg-card"
-            data-testid="item-types-list-container"
-          >
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <p
-                className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
-                data-testid="item-types-list-count"
-              >
-                {urlQuery
-                  ? t("itemTypes:list.results", { count: visible.length })
-                  : t("itemTypes:list.total", { count: all.length })}
-              </p>
-            </div>
 
-            {isInitialLoading ? (
-              <div className="flex flex-col gap-2 p-4" data-testid="item-types-list-loading">
-                {Array.from({ length: 6 }).map((_, idx) => (
-                  <Skeleton key={idx} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : visible.length === 0 ? (
-              <div
-                className="flex flex-col items-center justify-center gap-3 py-16 text-center"
-                data-testid="item-types-list-empty"
-              >
-                <Shapes aria-hidden="true" className="size-8 text-muted-foreground/30" />
-                <p className="text-sm text-muted-foreground">
+          {typesQuery.isError ? (
+            <div
+              className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+              role="alert"
+              data-testid="item-types-list-error"
+            >
+              {parseServerError(typesQuery.error, t("itemTypes:list.loadError"))}
+            </div>
+          ) : (
+            <div
+              className="overflow-hidden rounded-xl border border-border bg-card"
+              data-testid="item-types-list-container"
+            >
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <p
+                  className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
+                  data-testid="item-types-list-count"
+                >
                   {urlQuery
-                    ? t("itemTypes:list.emptyFiltered", { query: urlQuery })
-                    : t("itemTypes:list.empty")}
+                    ? t("itemTypes:list.results", { count: visible.length })
+                    : t("itemTypes:list.total", { count: all.length })}
                 </p>
               </div>
-            ) : (
-              <ul className="divide-y divide-border" data-testid="item-types-list">
-                {visible.map((itemType) => (
-                  <li key={itemType.id}>
-                    <ItemTypeRow
-                      itemType={itemType}
-                      href={
-                        groupSlug ? commodityTypeHref(groupSlug, itemType.slug ?? "") : undefined
-                      }
-                      onEdit={
-                        canEditContent ? () => setDialog({ open: true, itemType }) : undefined
-                      }
-                      onDelete={canEditContent ? () => setDeleting(itemType) : undefined}
-                      canDelete={all.length > 1}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
+
+              {isInitialLoading ? (
+                <div className="flex flex-col gap-2 p-4" data-testid="item-types-list-loading">
+                  {Array.from({ length: 6 }).map((_, idx) => (
+                    <Skeleton key={idx} className="h-10 w-full" />
+                  ))}
+                </div>
+              ) : visible.length === 0 ? (
+                <div
+                  className="flex flex-col items-center justify-center gap-3 py-16 text-center"
+                  data-testid="item-types-list-empty"
+                >
+                  <Shapes aria-hidden="true" className="size-8 text-muted-foreground/30" />
+                  <p className="text-sm text-muted-foreground">
+                    {urlQuery
+                      ? t("itemTypes:list.emptyFiltered", { query: urlQuery })
+                      : t("itemTypes:list.empty")}
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-border" data-testid="item-types-list">
+                  {visible.map((itemType) => (
+                    <li key={itemType.id}>
+                      <ItemTypeRow
+                        itemType={itemType}
+                        href={
+                          groupSlug ? commodityTypeHref(groupSlug, itemType.slug ?? "") : undefined
+                        }
+                        onEdit={
+                          canEditContent ? () => setDialog({ open: true, itemType }) : undefined
+                        }
+                        onDelete={canEditContent ? () => setDeleting(itemType) : undefined}
+                        canDelete={all.length > 1}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <ItemTypeFormDialog
         open={canEditContent && dialog.open}

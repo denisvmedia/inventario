@@ -1,85 +1,34 @@
-/**
- * E2E smoke for the bulk-actions UX (#1330 PR 5.5).
- *
- * The full bulk-delete / bulk-move round-trip needs seeded entities,
- * which the existing CRUD spec set covers separately. This spec just
- * verifies the per-card checkbox + BulkActionsBar are present on the
- * commodity / file list views, the bar mounts only when a row is
- * selected, and the clear button puts it back into the empty state.
- */
-import { test } from '../fixtures/app-fixture.js'
 import { expect } from '@playwright/test'
-import { navigateTo, TO_COMMODITIES, TO_HOME } from './includes/navigate.js'
-import { navigateWithAuth } from './includes/auth.js'
 
+import { test } from '../fixtures/app-fixture.js'
+import { gotoScoped } from './includes/group-url.js'
+import { navigateTo, TO_HOME } from './includes/navigate.js'
+
+// Wait for the seeded card and exercise its actual checkbox. Counting
+// legacy selectors before data arrived skipped both smoke tests.
 test.describe('Bulk actions — selection UX', () => {
-  test('Commodities list: selecting a card opens BulkActionsBar; clear closes it', async ({
-    page,
-    recorder,
-  }) => {
-    await navigateTo(page, recorder, TO_COMMODITIES)
+  for (const list of ['commodities', 'files'] as const) {
+    test(`${list} card selection opens and closes the bulk bar`, async ({ page, recorder }) => {
+      await navigateTo(page, recorder, TO_HOME)
+      await expect(page).toHaveURL(/\/commodities$/)
+      await gotoScoped(page, `/${list}?view=grid`)
+      const checkbox = list === 'commodities'
+        ? page.getByTestId('commodity-card').first().getByTestId('commodity-select')
+        : page.getByTestId('files-grid').getByTestId(/^file-card-checkbox-/).first()
+      const bar = page.getByTestId(`${list}-bulk-bar`)
+      await expect(checkbox).toBeVisible()
+      await expect(bar).toBeHidden()
 
-    const bar = page.locator('[data-testid="bulk-actions-bar"]')
-    await expect(bar).toBeHidden()
+      await checkbox.click()
+      await expect(checkbox).toBeChecked()
+      await expect(bar).toBeVisible()
+      await expect(bar).toContainText('1')
+      await expect(bar.getByTestId(`${list}-bulk-delete`)).toBeVisible()
+      await expect(bar.getByTestId(`${list}-bulk-move`)).toBeVisible()
 
-    const firstCheckbox = page.locator('[data-testid^="commodity-select-"]').first()
-    const cardCount = await page.locator('[data-testid^="commodity-select-"]').count()
-    test.skip(cardCount === 0, 'No commodities seeded — cannot exercise bulk-actions UX')
-
-    // The checkbox is an absolutely-positioned overlay on top of the
-    // CommodityCard; if the card lives below the fold, the click hits
-    // an offscreen point and Playwright bails. Scroll into view first
-    // (force:true bypasses the visibility heuristic that flags
-    // absolute-positioned children of `position:relative` parents).
-    // Reka's CheckboxRoot is a `<button role="checkbox">`; webkit's
-    // strict actionability check rejects clicks even after a successful
-    // `scrollIntoViewIfNeeded` because the absolutely-positioned overlay
-    // sits at the same coordinates as the parent CommodityCard and
-    // Playwright's "stable + visible" gate flakes. `dispatchEvent('click')`
-    // skips every actionability check and just fires the synthetic event;
-    // the underlying `@update:model-value` handler still runs.
-    await firstCheckbox.scrollIntoViewIfNeeded()
-    await firstCheckbox.dispatchEvent('click')
-
-    await expect(bar).toBeVisible()
-    await expect(bar.locator('[data-testid="bulk-actions-count"]')).toContainText('1')
-    await expect(bar.locator('[data-testid="bulk-action-delete"]')).toBeVisible()
-    await expect(bar.locator('[data-testid="bulk-action-move"]')).toBeVisible()
-
-    await bar.locator('[data-testid="bulk-actions-clear"]').click()
-    await expect(bar).toBeHidden()
-  })
-
-  test('Files list: selecting a card opens BulkActionsBar; clear closes it', async ({
-    page,
-    recorder,
-  }) => {
-    // Land inside a group first so /files is rewritten correctly.
-    await navigateTo(page, recorder, TO_HOME)
-    await navigateWithAuth(page, '/files', recorder)
-
-    const bar = page.locator('[data-testid="bulk-actions-bar"]')
-    await expect(bar).toBeHidden()
-
-    const firstCheckbox = page.locator('[data-testid^="file-select-"]').first()
-    const cardCount = await page.locator('[data-testid^="file-select-"]').count()
-    test.skip(cardCount === 0, 'No files seeded — cannot exercise bulk-actions UX')
-
-    // Reka's CheckboxRoot is a `<button role="checkbox">`; webkit's
-    // strict actionability check rejects clicks even after a successful
-    // `scrollIntoViewIfNeeded` because the absolutely-positioned overlay
-    // sits at the same coordinates as the parent CommodityCard and
-    // Playwright's "stable + visible" gate flakes. `dispatchEvent('click')`
-    // skips every actionability check and just fires the synthetic event;
-    // the underlying `@update:model-value` handler still runs.
-    await firstCheckbox.scrollIntoViewIfNeeded()
-    await firstCheckbox.dispatchEvent('click')
-
-    await expect(bar).toBeVisible()
-    await expect(bar.locator('[data-testid="bulk-actions-count"]')).toContainText('1')
-    await expect(bar.locator('[data-testid="bulk-action-delete"]')).toBeVisible()
-
-    await bar.locator('[data-testid="bulk-actions-clear"]').click()
-    await expect(bar).toBeHidden()
-  })
+      await checkbox.click()
+      await expect(checkbox).not.toBeChecked()
+      await expect(bar).toBeHidden()
+    })
+  }
 })

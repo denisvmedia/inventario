@@ -90,7 +90,7 @@ export function ExpiringWarranties({ items, isLoading = false }: ExpiringWarrant
                         ? `/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(id)}?tab=warranty`
                         : "#"
                     }
-                    className="flex w-full items-center justify-between px-6 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 outline-none"
+                    className="flex w-full items-center justify-between @max-sm:flex-col @max-sm:items-start @max-sm:gap-2 @max-sm:[&>*]:max-w-full px-6 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 outline-none"
                     data-testid="dashboard-expiring-warranty-row"
                   >
                     <div className="min-w-0">

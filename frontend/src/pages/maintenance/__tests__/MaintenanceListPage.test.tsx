@@ -1,4 +1,6 @@
 import { screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
 import { beforeAll, beforeEach, describe, expect, it } from "vitest"
 
@@ -9,8 +11,9 @@ import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
 import { MaintenanceListPage } from "@/pages/maintenance/MaintenanceListPage"
-import { groupHandlers, maintenanceHandlers } from "@/test/handlers"
+import { apiUrl, groupHandlers, maintenanceHandlers, memberHandlers } from "@/test/handlers"
 import { renderWithProviders } from "@/test/render"
+import { WhenRoleKnown } from "@/test/role-known"
 import { server } from "@/test/server"
 import type { Schema } from "@/types"
 
@@ -29,11 +32,13 @@ beforeEach(() => {
   __resetHttpForTests()
   setAccessToken("good-token")
   setCurrentGroupSlug(SLUG)
+  server.use(...memberHandlers.asRole("g1", "owner"))
 })
 
 function renderPage(initialPath = `/g/${SLUG}/maintenance`) {
   return renderWithProviders({
     initialPath,
+    withAuth: true,
     routes: (
       <Route
         path="/g/:groupSlug/maintenance"
@@ -41,7 +46,9 @@ function renderPage(initialPath = `/g/${SLUG}/maintenance`) {
           <ConfirmProvider>
             <GroupProvider>
               <main>
-                <MaintenanceListPage />
+                <WhenRoleKnown>
+                  <MaintenanceListPage />
+                </WhenRoleKnown>
               </main>
             </GroupProvider>
           </ConfirmProvider>
@@ -58,6 +65,11 @@ describe("<MaintenanceListPage />", () => {
     // The top bar and the browser tab name the page.
     await waitFor(() => expect(document.title).toBe("Maintenance · Inventario"))
     expect(await screen.findByTestId("maintenance-empty")).toBeInTheDocument()
+    expect(screen.getByTestId("maintenance-empty")).toHaveTextContent("choose Maintenance")
+    expect(screen.getByRole("link", { name: "Open items" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities`
+    )
     expect(screen.queryByTestId("maintenance-table")).toBeNull()
   })
 
@@ -85,6 +97,43 @@ describe("<MaintenanceListPage />", () => {
     expect(link).toBeTruthy()
     expect(link?.getAttribute("href")).toContain("/commodities/c1")
     expect(link?.getAttribute("href")).toContain("tab=maintenance")
+  })
+
+  it("explains who can add schedules to a viewer", async () => {
+    server.use(
+      ...memberHandlers.asRole("g1", "viewer"),
+      ...groupHandlers.list(groupFixture),
+      ...maintenanceHandlers.listGroup(SLUG, [])
+    )
+    renderPage()
+    expect(await screen.findByTestId("maintenance-empty")).toHaveTextContent("Members who can edit")
+    expect(screen.getByRole("link", { name: "Open items" })).toBeVisible()
+  })
+
+  it("keeps later pages of paused schedules reachable even when nothing is due", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      http.get(apiUrl(`/g/${SLUG}/maintenance`), ({ request }) => {
+        const page = new URL(request.url).searchParams.get("page")
+        return HttpResponse.json({
+          data: [
+            {
+              id: `ms-${page}`,
+              commodity_id: "c1",
+              title: "Replace filter",
+              interval_days: 90,
+              enabled: false,
+            },
+          ],
+          meta: { total: 101 },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByTestId("maintenance-pagination-page-2"))
+    expect(await screen.findByTestId("maintenance-row-ms-2")).toHaveTextContent("Paused")
+    expect(screen.queryByTestId("maintenance-empty")).not.toBeInTheDocument()
   })
 
   it("flags overdue schedules with the Overdue badge", async () => {

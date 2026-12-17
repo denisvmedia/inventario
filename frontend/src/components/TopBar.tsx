@@ -23,9 +23,9 @@ export function TopBar() {
     <CommandPaletteProvider>
       {/* An expanded sidebar can leave as little room as a phone. Keep
           navigation and search beside the title in either case. */}
-      <header className="@container sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-x-2 border-b border-border bg-background px-4">
+      <header className="@container sticky top-0 z-10 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 border-b border-border bg-background px-4">
         <SidebarTrigger className="-ml-1 shrink-0" />
-        <Separator orientation="vertical" className="h-4" />
+        <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
         <div className="flex items-center gap-2 text-sm min-w-0">
           <span className="font-medium truncate" data-testid="topbar-title">
             {title}

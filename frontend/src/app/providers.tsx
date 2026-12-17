@@ -1,15 +1,29 @@
-import { useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import { BrowserRouter } from "react-router-dom"
 
 import { ThemeProvider } from "@/components/theme-provider"
 import { AuthProvider } from "@/features/auth/AuthContext"
+import { HistoryGuardContext, type HistoryGuard } from "@/hooks/HistoryGuardContext"
 import { DensityProvider } from "@/hooks/useDensity"
 import { createQueryClient } from "@/lib/query-client"
 
 interface ProvidersProps {
   children: ReactNode
+}
+
+// Mount inside BrowserRouter so this layout effect registers before the
+// router's own history listener. A guard installed by a page alone can
+// run too late: the router may have already unmounted the dirty form.
+function HistoryGuardProvider({ children }: ProvidersProps) {
+  const guard = useRef<HistoryGuard | null>(null)
+  useLayoutEffect(() => {
+    const onPop = (event: PopStateEvent) => guard.current?.onPop(event)
+    window.addEventListener("popstate", onPop, true)
+    return () => window.removeEventListener("popstate", onPop, true)
+  }, [])
+  return <HistoryGuardContext value={guard}>{children}</HistoryGuardContext>
 }
 
 // One place that wires every cross-cutting context the app needs.
@@ -26,7 +40,9 @@ export function Providers({ children }: ProvidersProps) {
       <DensityProvider defaultDensity="comfortable" storageKey="inventario-density">
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
-            <AuthProvider>{children}</AuthProvider>
+            <HistoryGuardProvider>
+              <AuthProvider>{children}</AuthProvider>
+            </HistoryGuardProvider>
           </BrowserRouter>
           {/* The e2e stack turns the devtools off: their corner button
               covers what a production build shows there. */}

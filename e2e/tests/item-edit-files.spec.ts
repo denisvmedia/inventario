@@ -6,8 +6,8 @@
  *      says so; Retry attaches it and saves the changes.
  *   2. Cancel after a failed attach moves the upload to Trash, so no file is
  *      left in the group without an item.
- *   3. A file still being sent when browser Back takes the member off the
- *      item is not attached; once its upload ends it goes to Trash.
+ *   3. Browser Back during an upload leaves the pending save in place.
+ *      Once it finishes the file is attached and the list is visible.
  *
  * Names carry a suffix unique to the run, so rows from parallel specs in
  * the same group do not match.
@@ -168,6 +168,7 @@ test.describe("Files added while editing an item (#2916)", () => {
     await expect(form.getByTestId("draft-save-error")).toContainText("image.jpg");
 
     await form.getByTestId("commodity-form-cancel").click();
+    await page.getByTestId("unsaved-changes-discard").click();
     await expect(form).toBeHidden();
 
     const ours = async () =>
@@ -186,12 +187,12 @@ test.describe("Files added while editing an item (#2916)", () => {
     }
   });
 
-  test("moves a file still being sent when Back leaves the item to Trash", async ({
+  test("keeps the editor open on Back during upload and attaches once", async ({
     page,
     request,
   }) => {
     const id = await create(request, `Kettle ${run}`);
-    // The upload answers once the member has left the dialog.
+    // Hold the upload until Back has tried to leave the editor.
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -203,10 +204,6 @@ test.describe("Files added while editing an item (#2916)", () => {
       await held;
       await route.continue();
     });
-    const uploaded = page.waitForResponse(
-      (r) => r.url().includes(`/g/${slug}/uploads/file`) && r.request().method() === "POST",
-    );
-
     // The item opens from the Items list inside the app, so Back stays in it.
     await page.goto(`/g/${encodeURIComponent(slug)}/commodities?q=${run}`);
     await page
@@ -217,6 +214,7 @@ test.describe("Files added while editing an item (#2916)", () => {
     await expect(page.getByTestId("commodity-detail-sheet")).toBeVisible();
     await page.getByTestId("commodity-detail-edit").click();
     await page.waitForURL((url) => url.pathname.endsWith("/edit"));
+    const editor = page.url();
     await page.getByTestId("commodity-edit-all-fields").click();
     const form = page.getByTestId("commodity-form-dialog");
     await form
@@ -226,30 +224,22 @@ test.describe("Files added while editing an item (#2916)", () => {
     await form
       .locator('[data-testid="commodity-files-dropzone"] input[type="file"]')
       .setInputFiles(["fixtures/files/image.jpg"]);
+    const title = `Uploading ${run}`;
+    await form.getByLabel("Title of image.jpg").fill(title);
     await form.getByTestId("commodity-form-submit").click();
-    await expect.poll(() => uploading).toBe(true);
+    try {
+      await expect.poll(() => uploading).toBe(true);
+      await page.goBack();
+      await expect(page).toHaveURL(editor);
+      await expect(form).toBeVisible();
+      await expect(form.getByTestId("commodity-form-submit")).toBeDisabled();
+      await expect(page.getByTestId("commodity-detail-sheet")).toHaveCount(0);
+    } finally {
+      release();
+    }
 
-    // Back to the item, then Back to the list: the item, with its dialog,
-    // goes away.
-    await page.goBack();
-    await page.waitForURL((url) => !url.pathname.endsWith("/edit"));
-    await page.goBack();
     await page.waitForURL((url) => url.pathname.endsWith("/commodities"));
     await expect(form).toBeHidden();
-    release();
-
-    const body = (await (await uploaded).json()) as { data?: { id: string }; id?: string };
-    const fileId = body.data?.id ?? body.id;
-    expect(fileId, "upload answer carries the file id").toBeTruthy();
-    await expect
-      .poll(async () => (await trashedFiles(request, auth, slug)).some((f) => f.id === fileId))
-      .toBe(true);
-    expect(await itemFileTitles(request, auth, slug, id)).toEqual([]);
-
-    await request
-      .delete(`/api/v1/g/${encodeURIComponent(slug)}/trash/files/${encodeURIComponent(fileId!)}`, {
-        headers: headers(auth),
-      })
-      .catch(() => {});
+    expect(await itemFileTitles(request, auth, slug, id)).toEqual([title]);
   });
 });

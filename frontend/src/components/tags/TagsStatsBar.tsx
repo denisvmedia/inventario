@@ -41,27 +41,27 @@ export function TagsStatsBar({ stats, kind, loading, testId }: TagsStatsBarProps
   const showPlaceholder = loading && stats === undefined
   const tiles = kind === "file" ? FILE_TILES : COMMODITY_TILES
   return (
-    <div className="grid grid-cols-3 gap-3" data-testid={testId ?? "tags-stats"}>
+    <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid={testId ?? "tags-stats"}>
       {tiles.map(({ key, labelKey, icon: Icon }) => {
         const value = stats?.[key]
         return (
           <div
             key={key}
-            className="rounded-xl border border-border bg-card px-4 py-3 flex items-center gap-3"
+            className="rounded-xl border border-border bg-card px-2 py-3 flex gap-3 sm:items-center sm:px-4"
             data-testid={`tags-stats-${key.replace(/_/g, "-")}`}
           >
-            <div className="flex size-8 items-center justify-center rounded-lg bg-muted shrink-0">
+            <div className="hidden size-8 sm:flex items-center justify-center rounded-lg bg-muted shrink-0">
               <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
             </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground truncate">{t(labelKey)}</p>
+            <div className="flex min-w-0 flex-col justify-between">
+              <p className="text-xs text-muted-foreground wrap-anywhere">{t(labelKey)}</p>
               <p
                 className={cn(
                   "text-lg font-semibold leading-tight tabular-nums",
                   showPlaceholder && "text-muted-foreground"
                 )}
               >
-                {showPlaceholder ? "—" : (value ?? 0)}
+                {showPlaceholder ? "—" : (value ?? "—")}
               </p>
             </div>
           </div>

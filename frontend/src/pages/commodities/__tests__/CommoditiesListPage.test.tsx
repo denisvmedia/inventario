@@ -652,7 +652,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -690,7 +691,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -733,7 +735,8 @@ describe("<CommoditiesListPage />", () => {
         { id: "l2", type: "locations", attributes: { id: "l2", name: "Cottage" } },
       ]),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -767,7 +770,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -1352,7 +1356,8 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -1384,7 +1389,8 @@ describe("<CommoditiesListPage />", () => {
         { id: "s2", name: "Corner Market", item_count: 0 },
       ]),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).search)
+        const url = new URL(request.url)
+        if (url.searchParams.get("per_page") !== "1") queries.push(url.search)
         return HttpResponse.json({ data: [commodityRes("c1", { name: "Item" })] })
       })
     )
@@ -1624,6 +1630,39 @@ describe("<CommoditiesListPage />", () => {
     expect(await screen.findByTestId("commodity-card")).toBeInTheDocument()
   })
 
+  it("links inventory totals to matching filters using one-row count requests", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        const count = params.get("per_page") === "1"
+        const total = count
+          ? params.get("warranty_status") === "expiring"
+            ? 3
+            : params.get("unassigned") === "true"
+              ? 6
+              : 0
+          : 82
+        return HttpResponse.json({
+          data: [commodityRes("c1", { name: "Item" })],
+          meta: { commodities: total },
+        })
+      })
+    )
+    renderList(`/g/${SLUG}/commodities?page=2&view=grid`)
+    const summary = await screen.findByTestId("inventory-summary")
+    expect(summary).toHaveTextContent("82 items")
+    expect(await within(summary).findByText("6 without a location")).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities?view=grid&unassigned=1`
+    )
+    expect(await within(summary).findByText("3 warranties expiring soon")).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities?view=grid&warranty=expiring`
+    )
+  })
+
   it("offers 24, 48 or 96 items per page and keeps the first item in view (#2797)", async () => {
     const user = userEvent.setup()
     const queries: URLSearchParams[] = []
@@ -1631,7 +1670,9 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).searchParams)
+        const params = new URL(request.url).searchParams
+        // Track the paginated list separately from the group summary.
+        if (!params.has("unassigned") && !params.has("warranty_status")) queries.push(params)
         return HttpResponse.json({
           data: [commodityRes("c1", { name: "Item" })],
           meta: { commodities: 120 },
@@ -1659,7 +1700,9 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).searchParams)
+        const params = new URL(request.url).searchParams
+        // Track the paginated list separately from the group summary.
+        if (!params.has("unassigned") && !params.has("warranty_status")) queries.push(params)
         return HttpResponse.json({
           data: [commodityRes("c1", { name: "Item" })],
           meta: { commodities: 200 },
@@ -1681,7 +1724,9 @@ describe("<CommoditiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...areaHandlers.list(SLUG, areaFixture),
       msw.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
-        queries.push(new URL(request.url).searchParams)
+        const params = new URL(request.url).searchParams
+        // Track the paginated list separately from the group summary.
+        if (!params.has("unassigned") && !params.has("warranty_status")) queries.push(params)
         return HttpResponse.json({
           data: [commodityRes("c1", { name: "Item" })],
           meta: { commodities: 120 },

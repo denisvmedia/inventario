@@ -109,7 +109,7 @@ What it captures (filename → page):
 | `02-register.png`          | `/register`                       | Account creation (#1407)                     |
 | `03-forgot-password.png`   | `/forgot-password`                | Password reset request (#1407)               |
 | `04-not-found.png`         | `/some-nonexistent-route`         | Styled NotFound (#1404)                      |
-| `10-dashboard.png`         | `/g/:slug/`                       | Dashboard with stat cards + recent (#1408)   |
+| `10-all-items.png` | `/g/:slug/` | All Items with group summary and add actions |
 | `11-locations.png`         | `/g/:slug/locations`              | Locations list with nested areas (#1409)     |
 | `12-locations-new.png`     | `/g/:slug/locations/new`          | Location-create dialog opens via deep link   |
 | `13-location-detail.png`   | `/g/:slug/locations/:id`          | Single-location detail (#1409)               |

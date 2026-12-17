@@ -18,8 +18,8 @@ Tags come in two kinds, and they're kept apart on purpose:
 
 Because the two sets are independent, you can reuse the same name in both — an "invoice" file tag and an "invoice" item tag are two different tags. At the top of the Tags page a switcher lets you flip between them:
 
-- **Item tags** — shows the tags used on items.
-- **File tags** — shows the tags used on files.
+- **Item tags** — labels for items.
+- **File tags** — labels for files.
 
 :::note
 There is no combined "All" view — you're always looking at exactly one kind at a time. The page remembers which one you were last on, so it reopens where you left off.
@@ -30,11 +30,9 @@ There is no combined "All" view — you're always looking at exactly one kind at
 1. Click **Tags** in the sidebar.
 2. The page opens on **Item tags** by default. Use the switcher near the top to change to **File tags** whenever you need to.
 
-At the top you'll see a small stats bar for the kind you're viewing — for item tags it shows **Item tags** (the total), **Tagged items**, and **Untagged items**; for file tags it shows **File tags**, **Tagged files**, and **Untagged files**.
+If your group has no tags of that kind, choose **Create tag** to get started. Viewers can open items or files to browse them.
 
-:::tip
-A tag only appears in these lists once it's actually used somewhere. A brand-new account shows an empty list with a hint like *"No tags used on items yet"* until you apply your first tag.
-:::
+Once you have tags, the three totals show how many tags you have, how many items or files have at least one tag and how many have none. A tag you create here appears right away with a count of zero until you use it.
 
 ## Apply a tag to an item or file
 
@@ -89,7 +87,7 @@ A new tag is created for whichever kind the switcher is currently on, so flip to
 
 ### Quick add (inline)
 
-1. At the bottom of the tag list, click **New tag**.
+1. Once you have a tag, click **New tag** at the bottom of the list.
 2. Type the tag's name, optionally pick a colour, and press **Enter** or click the check to save.
 3. The row stays open so you can add another tag right away. Press **Escape** or click the cancel button to close it.
 
@@ -101,7 +99,7 @@ For more control — including a custom slug — use the dialog:
 
 ![Create tag dialog with Label, Slug, and Color fields plus a live preview](../../assets/screenshots/tag-create.png)
 
-1. Click **Create tag** in the top-right of the page.
+1. Click **Create tag**.
 2. Fill in:
    - **Label** — the display name, for example "Kitchen". Up to 64 characters.
    - **Slug** — the lowercase, dash-separated identifier (for example `kitchen` or `на-продажу`). It's filled in from the label automatically; edit it only if you want a different identifier. Letters and digits in any script, in lowercase, with single dashes between words. Up to 64 characters.
@@ -114,7 +112,7 @@ If a tag with the same slug already exists for that kind, Inventario tells you a
 
 ## Edit a tag
 
-1. Hover over a tag in the list and click the **Edit tag** (pencil) button.
+1. Click the pencil beside the tag.
 2. Change the **Label**, **Slug**, or **Color**.
 3. Click **Save changes**.
 
@@ -122,7 +120,7 @@ Renaming a tag updates it everywhere it's used — every item or file that carri
 
 ## Delete a tag
 
-1. Hover over a tag in the list and click the **Delete tag** (trash) button.
+1. Click the trash icon beside the tag.
 2. Confirm:
    - If the tag isn't used anywhere, you get a simple **Delete tag?** prompt. Click **Delete**.
    - If the tag is still attached to items or files, you get a **Tag is in use** warning that tells you how many items and files reference it. Choosing **Force delete** removes the tag from those items and files first, then deletes it.
@@ -141,7 +139,7 @@ When you have a lot of tags, the toolbar above the list helps you narrow down:
   - **Most used** — the tags on the most items or files first.
   - **Newest** — most recently created first.
 
-Each row shows the tag's colour dot, its name, and how many items and/or files use it (or *"Not used yet"*). On item tags, a couple of sample item names appear on the right as a quick preview.
+Each row shows the tag’s color, full label and count. Select the label or count to open all matching items or files. Item counts include inactive items. Neither count includes records in Trash. For more than 100 tags, use the page numbers below the list. If the search finds no matches, choose **Clear search**.
 
 ## Filter by tag
 

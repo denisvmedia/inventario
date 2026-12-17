@@ -67,6 +67,8 @@
     "edit": "Edit {{name}}",
     "empty": "No item types yet.",
     "emptyFiltered": "No item types match “{{query}}”.",
+    "firstGuide": "Create a type such as Cameras to categorize items and find them with the Type filter.",
+    "firstViewer": "Types group similar items, like cameras. A member who edits items can create one.",
     "lastType": "A group needs at least one item type.",
     "loadError": "Could not load the item types.",
     "results_one": "{{count}} result",

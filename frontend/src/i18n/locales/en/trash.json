@@ -31,8 +31,10 @@
     "purgeItemTitle": "Delete {{name}} now?"
   },
   "empty": {
-    "body": "Deleted items and files wait here until they are restored or deleted for good.",
-    "title": "The trash is empty"
+    "files": "No deleted files",
+    "filesHint": "A receipt deleted on its own appears here. Files deleted with an item stay with it on the Items tab.",
+    "items": "No deleted items",
+    "itemsHint": "A deleted item appears here with its files, such as a receipt or manual."
   },
   "subtitle_one": "Deleted items and files stay here for {{count}} day. After that they are deleted for good.",
   "subtitle_other": "Deleted items and files stay here for {{count}} days. After that they are deleted for good.",

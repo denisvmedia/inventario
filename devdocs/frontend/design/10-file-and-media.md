@@ -198,6 +198,23 @@ gets them made again. A turned photo without thumbnails stays unmarked until
 its thumbnails are made, so thumbnails an older server writes unturned
 during a rolling deploy are fixed on the next start.
 
+### Original file metadata
+
+**Original file metadata** in the shared file detail sheet opens a read-only
+dialog (#3275). A server extractor could avoid downloading an image again,
+but would require server-side parsers and handling sensitive fields in API
+responses. Reading on demand in the browser reuses the existing signed file
+access and keeps the extracted fields out of persistent storage.
+
+The JPEG and PNG reader uses a short-lived worker with a size cap (16 MiB)
+on both the reported size and streamed data. It reads stored dimensions
+and selected EXIF tags from the original. The PDF reader shares the inline
+viewer's loading promise and asks PDF.js for the document information
+dictionary, with XMP fallback. The dialog stops waiting after 15 seconds
+without closing or canceling the preview. It drops the result and GPS
+reveal state on close. Showing GPS is a local privacy control. Anyone with
+the original can still read the coordinates.
+
 ## Empty / loading / error
 
 | State | UI |
@@ -220,8 +237,8 @@ as commodities multi-select — see [08-interaction-states.md](08-interaction-st
 
 1. **Four categories, no more.** `photos | invoices | documents | other`.
 2. **Thumbnails from the backend.** No client-side resizing.
-3. **EXIF stripped server-side.** Don't replicate the rotation logic
-   on the client.
+3. **Keep the original intact.** Display the stored EXIF orientation and
+   let the browser orient the original image. The server orients thumbnails.
 4. **Drop zone is the only dashed border in the app.** The dashed
    `border-2` is a visual cue specifically for "drop targets here";
    don't reach for it elsewhere.

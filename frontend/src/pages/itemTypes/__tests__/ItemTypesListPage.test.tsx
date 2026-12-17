@@ -80,6 +80,21 @@ function seed(list = types) {
 }
 
 describe("<ItemTypesListPage />", () => {
+  it.each(["owner", "viewer"] as const)("guides a %s in an empty group", async (role) => {
+    server.use(...memberHandlers.asRole("g1", role))
+    seed([])
+    renderPage()
+    const empty = await screen.findByTestId("item-types-list-empty")
+    expect(screen.queryByTestId("item-types-search-input")).toBeNull()
+    if (role === "owner") {
+      expect(screen.getAllByTestId("item-types-create-button")).toHaveLength(1)
+      expect(empty).toContainElement(screen.getByTestId("item-types-create-button"))
+    } else {
+      expect(screen.queryByTestId("item-types-create-button")).toBeNull()
+      expect(empty.querySelector("a")).toHaveAttribute("href", `/g/${SLUG}/commodities`)
+    }
+  })
+
   it("lists the built-in types by their translated names, then custom types", async () => {
     seed()
     renderPage()

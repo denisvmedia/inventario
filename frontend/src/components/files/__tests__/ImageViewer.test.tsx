@@ -121,6 +121,29 @@ describe("<ImageViewer />", () => {
     for (let i = 0; i < 12; i++) {
       await user.click(screen.getByTestId("image-viewer-zoom-out"))
     }
-    expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent("50%")
+    expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent("10%")
+    await user.keyboard("+".repeat(32))
+    expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent("300%")
+    await user.keyboard("0")
+    expect(screen.getByTestId("image-viewer-zoom-level")).toHaveTextContent("100%")
+    expect(screen.getByTestId("image-viewer-fit")).toHaveAttribute("aria-pressed", "false")
+    await user.keyboard("f")
+    expect(screen.getByTestId("image-viewer-fit")).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("reports a broken preview while retaining explicit Download", () => {
+    render(
+      <ImageViewer
+        open
+        onOpenChange={vi.fn()}
+        url="/preview.png"
+        downloadUrl="/download.png"
+        alt="Photo"
+      />
+    )
+    fireEvent.error(screen.getByTestId("image-viewer-img"))
+    expect(screen.queryByTestId("image-viewer-open")).toBeNull()
+    expect(screen.getByRole("status")).toHaveTextContent(/preview not available/i)
+    expect(screen.getByTestId("image-viewer-download")).toHaveAttribute("href", "/download.png")
   })
 })

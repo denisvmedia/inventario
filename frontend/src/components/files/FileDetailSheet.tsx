@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 import { Download, ExternalLink, Pencil, Trash2 } from "lucide-react"
 
 import { FileLinksList, useDeleteFileDescription } from "@/components/files/FileLinksList"
 import { FilePreview } from "@/components/files/FilePreview"
-import { ImageViewer, type GalleryImage } from "@/components/files/ImageViewer"
+import { ImageViewer } from "@/components/files/ImageViewer"
+import { OriginalMetadata } from "@/components/files/OriginalMetadata"
 import { PdfFullViewer } from "@/components/files/PdfFullViewer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -27,13 +28,17 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { galleryImage, inlinePreviewUrl, type GalleryImage } from "@/features/files/gallery"
+import { useCommodityGallery } from "@/features/files/useCommodityGallery"
 import { ordinaryLinks } from "@/features/files/api"
 import { useDeleteFile, useFile } from "@/features/files/hooks"
 import { useTagLabel } from "@/features/tags/hooks"
+import type { PdfPromiseRef } from "@/features/files/embedded"
 import { isImageMime, isPdfMime } from "@/features/files/constants"
 import { useAppToast } from "@/hooks/useAppToast"
 import { useConfirm } from "@/hooks/useConfirm"
 import { appendExt } from "@/lib/filename"
+import { cn } from "@/lib/utils"
 import { formatDateTime } from "@/lib/intl"
 
 // Entry point for the file detail surface. EVERY file — image, PDF, and
@@ -57,6 +62,7 @@ export interface FileDetailSheetProps {
   // the current filter view; deep-linked detail (where there's no
   // surrounding list) leaves it undefined and the viewer falls back
   // to single-image mode.
+  commodityId?: string
   imageSiblings?: GalleryImage[]
   onSelectSibling?: (id: string) => void
 }
@@ -68,6 +74,7 @@ export function FileDetailSheet({
   onEdit,
   canEdit,
   imageSiblings,
+  commodityId,
   onSelectSibling,
 }: FileDetailSheetProps) {
   const { t } = useTranslation()
@@ -86,7 +93,10 @@ export function FileDetailSheet({
   const filesBase = currentGroup?.slug
     ? `/g/${encodeURIComponent(currentGroup.slug)}/files`
     : "/files"
-  const [imageViewerOpen, setImageViewerOpen] = useState(false)
+  const [selectedImage, setSelectedImage] = useState<string | null>(null)
+  const gallery = useCommodityGallery(commodityId ?? "", !!selectedImage)
+  const pdfRef: PdfPromiseRef = useRef(null)
+  const [pdfPage, setPdfPage] = useState(1)
   // PDF gets the same expand-to-fullscreen affordance as images (#1963):
   // the inline viewer's toolbar button flips this, and a fullscreen Dialog
   // (a stacked layer, so it doesn't dismiss this Sheet) hosts a second viewer.
@@ -97,7 +107,8 @@ export function FileDetailSheet({
   // on one file would otherwise carry over to the next. Reset on file change.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setImageViewerOpen(false)
+    setSelectedImage(null)
+    setPdfPage(1)
     setPdfViewerOpen(false)
     setDetachLinkId(undefined)
   }, [fileId])
@@ -108,12 +119,17 @@ export function FileDetailSheet({
       ? ordinaryLinks(file).find((link) => link.id === detachLinkId)
       : undefined
   const signedUrl = query.data?.signedUrl?.url
-  // Inline URL for "Open in new tab" — the BE serves it with
-  // Content-Disposition: inline for preview-safe types (image / PDF /
-  // text) and downloads the rest, so the browser views instead of
-  // downloading (#1962). Falls back to the attachment URL when the BE
-  // didn't mint an inline variant.
-  const inlineUrl = query.data?.signedUrl?.inline_url ?? signedUrl
+  const [failedPreview, setFailedPreview] = useState<string>()
+  const preview = inlinePreviewUrl(file?.mime_type, query.data?.signedUrl)
+  const inlineUrl = failedPreview === preview ? undefined : preview
+  const siblings = commodityId ? gallery.photos : imageSiblings
+  const current = query.data && isImageMime(file?.mime_type) ? galleryImage(query.data) : undefined
+  const images =
+    current && siblings?.some((image) => image.id === current.id)
+      ? siblings.map((image) => (image.id === current.id ? current : image))
+      : current
+        ? [current, ...(commodityId ? gallery.photos : [])]
+        : []
   const title = file?.title?.trim() || file?.path?.trim() || file?.id || ""
   // Backend may return path="" for files attached via the unified upload+linkage
   // flow (#1448), so gate on path being truthy — an empty path means we have no
@@ -153,7 +169,7 @@ export function FileDetailSheet({
             to full-bleed. */}
         <SheetContent
           side="right"
-          className="flex w-full max-w-xl flex-col gap-4 overflow-y-auto p-0 sm:max-w-2xl"
+          className="flex h-dvh w-full max-w-xl flex-col gap-3 overflow-hidden p-0 sm:max-w-2xl short:gap-1"
           data-testid="file-detail-sheet"
           onEscapeKeyDown={(event) => {
             // Focus can reach Cancel before the nested dialog takes over
@@ -164,12 +180,14 @@ export function FileDetailSheet({
             }
           }}
         >
-          <SheetHeader className="px-5 pt-5 pb-0">
-            <SheetTitle>{t("files:detail.metadataTitle")}</SheetTitle>
-            <SheetDescription className="line-clamp-2">{title || "—"}</SheetDescription>
+          <SheetHeader className="shrink-0 pr-12 pl-5 pt-4 pb-0 short:flex-row short:items-center short:pt-3">
+            <SheetTitle className="shrink-0">{t("files:detail.metadataTitle")}</SheetTitle>
+            <SheetDescription className="line-clamp-2 break-all short:line-clamp-1">
+              {title || "—"}
+            </SheetDescription>
           </SheetHeader>
 
-          <div className="flex flex-col gap-4 px-5">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 short:gap-1">
             {query.isLoading ? (
               <div className="flex flex-col gap-3">
                 <Skeleton className="aspect-[4/3] w-full" />
@@ -187,12 +205,34 @@ export function FileDetailSheet({
               <>
                 <FilePreview
                   mime={file.mime_type}
-                  url={signedUrl}
+                  key={file.id}
+                  url={isPdfMime(file.mime_type) ? signedUrl : inlineUrl}
+                  pdfRef={pdfRef}
+                  page={pdfPage}
+                  onPageChange={setPdfPage}
                   alt={title}
-                  onExpandImage={() => setImageViewerOpen(true)}
+                  onPreviewError={setFailedPreview}
+                  onExpandImage={() => setSelectedImage(file.id)}
                   onExpandPdf={() => setPdfViewerOpen(true)}
                 />
-                <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[120px_1fr]">
+                <dl
+                  data-testid="file-detail-metadata"
+                  className={cn(
+                    "grid min-h-0 grid-cols-1 content-start gap-x-4 gap-y-2 overflow-y-auto overscroll-contain text-sm sm:grid-cols-[120px_minmax(0,1fr)]",
+                    ((isPdfMime(file.mime_type) && signedUrl) || (current && inlineUrl)) &&
+                      "max-h-[30%]"
+                  )}
+                >
+                  <dt className="sr-only">{t("files:original.source")}</dt>
+                  <dd className="col-span-full">
+                    <OriginalMetadata
+                      key={signedUrl ?? file.id}
+                      mime={file.mime_type}
+                      size={file.size_bytes}
+                      url={signedUrl}
+                      pdfRef={pdfRef}
+                    />
+                  </dd>
                   <dt className="text-muted-foreground">{t("files:detail.filename")}</dt>
                   <dd className="break-all" data-testid="file-detail-filename">
                     {filename || "—"}
@@ -271,24 +311,26 @@ export function FileDetailSheet({
             ) : null}
           </div>
 
-          <SheetFooter className="mt-auto flex-row flex-wrap gap-2 px-5 pb-5 sm:justify-end">
+          <SheetFooter className="mt-auto shrink-0 flex-row flex-wrap gap-2 px-5 pt-0 pb-4 sm:justify-end short:pb-2 max-sm:justify-between max-sm:[&_svg]:mr-0">
             {signedUrl ? (
               <>
-                <Button asChild variant="outline" size="sm">
-                  <a
-                    href={inlineUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    data-testid="file-detail-open"
-                  >
-                    <ExternalLink className="mr-2 size-4" aria-hidden="true" />
-                    {t("files:detail.openInNewTab")}
-                  </a>
-                </Button>
+                {inlineUrl ? (
+                  <Button asChild variant="outline" size="sm">
+                    <a
+                      href={inlineUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="file-detail-open"
+                    >
+                      <ExternalLink className="mr-2 size-4" aria-hidden="true" />
+                      <span className="max-sm:sr-only">{t("files:detail.openInNewTab")}</span>
+                    </a>
+                  </Button>
+                ) : null}
                 <Button asChild variant="outline" size="sm">
                   <a href={signedUrl} download data-testid="file-detail-download">
                     <Download className="mr-2 size-4" aria-hidden="true" />
-                    {t("files:detail.download")}
+                    <span className="max-sm:sr-only">{t("files:detail.download")}</span>
                   </a>
                 </Button>
               </>
@@ -301,7 +343,7 @@ export function FileDetailSheet({
                 data-testid="file-detail-edit"
               >
                 <Pencil className="mr-2 size-4" aria-hidden="true" />
-                {t("files:detail.edit")}
+                <span className="max-sm:sr-only">{t("files:detail.edit")}</span>
               </Button>
             ) : null}
             {file && canEdit ? (
@@ -314,7 +356,7 @@ export function FileDetailSheet({
                 data-testid="file-detail-delete"
               >
                 <Trash2 className="mr-2 size-4" aria-hidden="true" />
-                {t("files:detail.delete")}
+                <span className="max-sm:sr-only">{t("files:detail.delete")}</span>
               </Button>
             ) : null}
           </SheetFooter>
@@ -323,17 +365,25 @@ export function FileDetailSheet({
 
       {/* Viewer lives OUTSIDE the Sheet and portals to document.body so it
           paints above the open panel (#1962) rather than behind it. */}
-      {file && signedUrl && isImageMime(file.mime_type)
-        ? renderViewer({
-            file,
-            signedUrl,
-            title,
-            imageViewerOpen,
-            setImageViewerOpen,
-            siblings: imageSiblings,
-            onSelectSibling,
-          })
-        : null}
+      {images.length > 0 ? (
+        <ImageViewer
+          open={selectedImage !== null}
+          siblings={images}
+          index={Math.max(
+            0,
+            images.findIndex((image) => image.id === selectedImage)
+          )}
+          onIndexChange={(index) => setSelectedImage(images[index].id)}
+          retry={gallery.retry}
+          onOpenChange={(next) => {
+            if (next) return
+            // Keep the gallery mounted while browsing. When dismissed the
+            // sheet follows the last file once, without an entry per step.
+            if (selectedImage && selectedImage !== fileId) onSelectSibling?.(selectedImage)
+            setSelectedImage(null)
+          }}
+        />
+      ) : null}
       {file && signedUrl && isPdfMime(file.mime_type) ? (
         // Fullscreen PDF reader — a stacked Dialog (peer of the Sheet) so
         // closing it returns to the panel instead of dismissing the Sheet.
@@ -341,62 +391,23 @@ export function FileDetailSheet({
         // just a bare fullscreen host.
         <Dialog open={pdfViewerOpen} onOpenChange={setPdfViewerOpen}>
           <DialogContent
-            className="flex h-screen max-h-none w-screen max-w-none flex-col gap-0 overflow-visible rounded-none border-0 p-0 [&>button]:hidden sm:max-w-none"
+            className="flex h-dvh max-h-none w-screen max-w-none flex-col gap-0 overflow-visible rounded-none border-0 p-0 [&>button]:hidden sm:max-w-none"
             data-testid="file-detail-pdf-fullscreen"
           >
             <DialogHeader className="sr-only">
               <DialogTitle>{title}</DialogTitle>
               <DialogDescription>{t("files:detail.metadataTitle")}</DialogDescription>
             </DialogHeader>
-            <PdfFullViewer url={signedUrl} title={title} onClose={() => setPdfViewerOpen(false)} />
+            <PdfFullViewer
+              page={pdfPage}
+              onPageChange={setPdfPage}
+              url={signedUrl}
+              title={title}
+              onClose={() => setPdfViewerOpen(false)}
+            />
           </DialogContent>
         </Dialog>
       ) : null}
     </>
-  )
-}
-
-interface RenderViewerArgs {
-  file: { id: string; mime_type?: string }
-  signedUrl: string
-  title: string
-  imageViewerOpen: boolean
-  setImageViewerOpen: (open: boolean) => void
-  siblings: GalleryImage[] | undefined
-  onSelectSibling: ((id: string) => void) | undefined
-}
-
-function renderViewer({
-  file,
-  signedUrl,
-  title,
-  imageViewerOpen,
-  setImageViewerOpen,
-  siblings,
-  onSelectSibling,
-}: RenderViewerArgs) {
-  // Gallery mode if the parent supplied siblings. Index is computed
-  // here so a parent reorder (e.g. after a sort change) is reflected
-  // without the parent having to track the active index.
-  if (siblings && siblings.length > 0) {
-    const idx = siblings.findIndex((s) => s.id === file.id)
-    return (
-      <ImageViewer
-        open={imageViewerOpen}
-        onOpenChange={setImageViewerOpen}
-        siblings={siblings}
-        index={idx === -1 ? 0 : idx}
-        onIndexChange={(next) => onSelectSibling?.(siblings[next].id)}
-      />
-    )
-  }
-  // Single-image fallback for deep-link detail (no surrounding list).
-  return (
-    <ImageViewer
-      open={imageViewerOpen}
-      onOpenChange={setImageViewerOpen}
-      url={signedUrl}
-      alt={title}
-    />
   )
 }

@@ -61,14 +61,19 @@ beforeEach(() => {
 })
 
 describe("<WarrantiesListPage />", () => {
-  it("defaults to the Expiring tab and shows an empty state when nothing is expiring", async () => {
+  it("guides an empty group to items without a grid of zero metrics", async () => {
     server.use(...groupHandlers.list(groupFixture), ...commodityHandlers.list(SLUG, []))
     renderPage()
     expect(await screen.findByTestId("warranties-empty")).toBeInTheDocument()
     // The top bar and the browser tab name the page.
     expect(document.title).toBe("Warranties · Inventario")
     expect(screen.queryByTestId("warranties-list")).toBeNull()
-    expect(screen.getByTestId("warranties-tab-expiring")).toHaveAttribute("aria-selected", "true")
+    expect(screen.queryByTestId("warranties-summary")).toBeNull()
+    expect(screen.queryByRole("tablist")).toBeNull()
+    expect(screen.getByRole("link", { name: "Open items" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities`
+    )
   })
 
   it("renders one row per commodity bucketed into the active tab + summary counts", async () => {
@@ -120,7 +125,10 @@ describe("<WarrantiesListPage />", () => {
   })
 
   it("preselects the tab matching ?tab=expired", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...commodityHandlers.list(SLUG, []))
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [commodityRes("c1", { name: "Vacuum" })])
+    )
     renderPage(`/g/${SLUG}/warranties?tab=expired`)
     await screen.findByTestId("warranties-empty")
     expect(screen.getByTestId("warranties-tab-expired")).toHaveAttribute("aria-selected", "true")

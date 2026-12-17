@@ -12,9 +12,10 @@ import {
   Trash2,
 } from "lucide-react"
 
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardHeader } from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -284,29 +285,34 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
 
   const isLoading = locations.isLoading || areas.isLoading
   const isError = locations.isError || areas.isError
-  const isEmpty = !isLoading && !isError && (locations.data ?? []).length === 0
+  const isEmpty =
+    !!slug &&
+    locations.isSuccess &&
+    !locations.isPlaceholderData &&
+    !isLoading &&
+    !isError &&
+    locations.data.length === 0
 
+  const createButton = canManageLocations ? (
+    <Button
+      type="button"
+      onClick={() => setDialog({ kind: "create-location" })}
+      data-testid="locations-add-button"
+      className="gap-2"
+    >
+      <Plus className="size-4" aria-hidden="true" />
+      {t("locations:list.addLocation")}
+    </Button>
+  ) : undefined
   return (
     <>
       <RouteTitle title={t("locations:list.documentTitle")} />
-      <Page width="wide" data-testid="page-locations">
+      <Page width="wide" className="max-sm:px-0" data-testid="page-locations">
         <PageHeader
           title={t("locations:list.heading")}
           subtitle={t("locations:list.subtitle")}
           subtitleClassName="leading-7"
-          actions={
-            canManageLocations ? (
-              <Button
-                type="button"
-                onClick={() => setDialog({ kind: "create-location" })}
-                data-testid="locations-add-button"
-                className="gap-2"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t("locations:list.addLocation")}
-              </Button>
-            ) : undefined
-          }
+          actions={isEmpty ? undefined : createButton}
         />
 
         {!isEmpty && !isError ? (
@@ -343,25 +349,24 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
             ))}
           </div>
         ) : isEmpty ? (
-          <Card data-testid="locations-empty">
-            <CardHeader>
-              <CardTitle>{t("locations:list.emptyTitle")}</CardTitle>
-              <CardDescription>{t("locations:list.emptyDescription")}</CardDescription>
-            </CardHeader>
-            {canManageLocations ? (
-              <CardContent>
-                <Button
-                  type="button"
-                  onClick={() => setDialog({ kind: "create-location" })}
-                  data-testid="locations-empty-cta"
-                  className="gap-2"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  {t("locations:list.addLocation")}
-                </Button>
-              </CardContent>
-            ) : null}
-          </Card>
+          <GuidedEmpty
+            testId="locations-empty"
+            icon={MapPin}
+            title={t("locations:list.emptyTitle")}
+            description={
+              canManageLocations
+                ? t("locations:list.emptyDescription")
+                : t("locations:list.firstViewer")
+            }
+          >
+            {createButton ?? (
+              <Button size="sm" asChild>
+                <Link to={`/g/${encodeURIComponent(slug ?? "")}/commodities`}>
+                  {t("common:tracking.openItems")}
+                </Link>
+              </Button>
+            )}
+          </GuidedEmpty>
         ) : (
           <ul className="space-y-3">
             {filteredLocations.map((loc) => {
@@ -392,7 +397,10 @@ export function LocationsListPage({ initialMode }: LocationsListPageProps = {}) 
             })}
             {filteredLocations.length === 0 ? (
               <li className="text-sm text-muted-foreground" data-testid="locations-search-empty">
-                {t("locations:list.searchEmpty")}
+                {t("locations:list.searchEmpty")}{" "}
+                <Button type="button" size="sm" variant="outline" onClick={() => setQuery("")}>
+                  {t("common:tracking.showAll")}
+                </Button>
               </li>
             ) : null}
           </ul>

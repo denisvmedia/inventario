@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { ChevronLeft, ChevronRight, Search, Tag, Trash2, Upload, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Files, Search, Tag, Trash2, Upload, X } from "lucide-react"
 
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { CategoryTiles } from "@/components/files/CategoryTiles"
 import { FileCollection } from "@/components/files/FileCollection"
+import { galleryImages } from "@/features/files/gallery"
 import { FileDetailSheet } from "@/components/files/FileDetailSheet"
 import { FileViewToggle } from "@/components/files/FileViewToggle"
-import type { GalleryImage } from "@/components/files/ImageViewer"
 import { UploadFilesDialog } from "@/components/files/UploadFilesDialog"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -137,21 +138,9 @@ export function FilesListPage() {
   const allSelectedOnPage = items.length > 0 && items.every((it) => selected.has(it.file.id))
   const hasFilters = !!search || tags.length > 0 || activeTile !== "all"
 
-  // Image siblings for the fullscreen viewer's gallery navigation. We
-  // include only files with a signed URL (no URL = no rendered image)
-  // and the matching MIME prefix; the order matches the list grid so
-  // ←/→ in the viewer feels like "next card".
-  const imageSiblings: GalleryImage[] = useMemo(
-    () =>
-      items
-        .filter((it) => it.signedUrl?.url && it.file.mime_type?.startsWith("image/"))
-        .map((it) => ({
-          id: it.file.id,
-          url: it.signedUrl!.url,
-          alt: it.file.title?.trim() || it.file.path?.trim() || it.file.id,
-        })),
-    [items]
-  )
+  const firstUse =
+    filesQuery.isSuccess && !filesQuery.isPlaceholderData && !hasFilters && total === 0
+  const imageSiblings = useMemo(() => galleryImages(items), [items])
 
   const activeTileMeta =
     FILE_CATEGORY_TILES.find((c) => c.key === activeTile) ?? FILE_CATEGORY_TILES[0]
@@ -348,14 +337,14 @@ export function FilesListPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-files">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-files">
       <RouteTitle title={t("files:title", { defaultValue: "Files" })} />
       <PageHeader
         title={t("files:title", { defaultValue: "Files" })}
-        subtitle={t("files:subtitle")}
+        subtitle={firstUse ? undefined : t("files:subtitle")}
         subtitleClassName="max-w-prose"
         actions={
-          canEdit ? (
+          canEdit && !firstUse ? (
             <Button
               size="sm"
               className="gap-1.5 shrink-0"
@@ -369,125 +358,133 @@ export function FilesListPage() {
         }
       />
 
-      <CategoryTiles
-        active={activeTile}
-        counts={countsQuery.data}
-        loading={countsQuery.isLoading}
-        onSelect={(key) => patchParams({ category: key === "all" ? null : key })}
-      />
+      {!firstUse ? (
+        <>
+          <CategoryTiles
+            active={activeTile}
+            counts={countsQuery.data}
+            loading={countsQuery.isLoading}
+            onSelect={(key) => patchParams({ category: key === "all" ? null : key })}
+          />
 
-      {/* Subtitle + view toggle + search + tag pills form ONE toolbar
+          {/* Subtitle + view toggle + search + tag pills form ONE toolbar
           block (design-mocks/src/views/FileBrowserView.tsx 618-675).
           Grouping them under a single `flex flex-col gap-2` keeps the
           rhythm tight — the prior layout treated each row as a sibling
           of the page wrapper's `space-y-6`, which left a 24px gulf
           between the subtitle and the search input. */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2" data-testid="files-category-subtitle">
-          <div
-            className={cn(
-              "flex size-5 shrink-0 items-center justify-center rounded-md",
-              activeTileMeta.activeBg
-            )}
-          >
-            <ActiveIcon className={cn("size-3", activeTileMeta.activeColor)} aria-hidden="true" />
-          </div>
-          <p className="flex-1 text-xs text-muted-foreground">{descriptionOf(activeTile)}</p>
-          <FileViewToggle value={viewMode} onChange={setViewMode} />
-        </div>
-        <form
-          className="relative"
-          onSubmit={(e) => {
-            e.preventDefault()
-            patchParams({ q: pendingSearch.trim() || null })
-          }}
-        >
-          <Search
-            className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={pendingSearch}
-            onChange={(e) => setPendingSearch(e.target.value)}
-            placeholder={t("files:searchPlaceholder")}
-            className="pl-8"
-            data-testid="files-search-input"
-          />
-          {/* Submit-on-Enter only; the bare input keeps the toolbar
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2" data-testid="files-category-subtitle">
+              <div
+                className={cn(
+                  "flex size-5 shrink-0 items-center justify-center rounded-md",
+                  activeTileMeta.activeBg
+                )}
+              >
+                <ActiveIcon
+                  className={cn("size-3", activeTileMeta.activeColor)}
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="flex-1 text-xs text-muted-foreground">{descriptionOf(activeTile)}</p>
+              <FileViewToggle value={viewMode} onChange={setViewMode} />
+            </div>
+            <form
+              className="relative"
+              onSubmit={(e) => {
+                e.preventDefault()
+                patchParams({ q: pendingSearch.trim() || null })
+              }}
+            >
+              <Search
+                className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                value={pendingSearch}
+                onChange={(e) => setPendingSearch(e.target.value)}
+                placeholder={t("files:attachExisting.searchPlaceholder")}
+                aria-label={t("files:searchPlaceholder")}
+                title={t("files:searchPlaceholder")}
+                className="pl-8"
+                data-testid="files-search-input"
+              />
+              {/* Submit-on-Enter only; the bare input keeps the toolbar
               compact like the mock. */}
-          <button type="submit" className="sr-only">
-            {t("common:nav.search")}
-          </button>
-        </form>
+              <button type="submit" className="sr-only">
+                {t("common:nav.search")}
+              </button>
+            </form>
 
-        {/* Curated tag-filter pills. Until #1400 lands a proper Tags
+            {/* Curated tag-filter pills. Until #1400 lands a proper Tags
             entity these are the canonical taxonomy surfaced in the
             toolbar; arbitrary user-supplied tags still appear on
             individual files but aren't reachable here. */}
-        <div className="flex flex-wrap items-center gap-1.5" data-testid="files-tag-pills">
-          {FILE_TAG_PILLS.map((pill) => {
-            const isActive = tags.includes(pill.id)
-            const label = tagPillLabelOf(pill.id)
-            return (
-              <button
-                key={pill.id}
-                type="button"
-                onClick={() => toggleTagPill(pill.id)}
-                aria-pressed={isActive}
-                data-testid={`files-tag-pill-${pill.id}`}
-                className={cn(
-                  "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isActive
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                )}
-              >
-                {label}
-                {isActive ? <X className="size-3" aria-hidden="true" /> : null}
-              </button>
-            )
-          })}
-          {otherSelectedTags.map((slug) => (
-            <button
-              key={slug}
-              type="button"
-              onClick={() => toggleTagPill(slug)}
-              aria-pressed
-              data-testid={`files-tag-pill-${slug}`}
-              className={cn(
-                "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                "border-primary bg-primary text-primary-foreground"
-              )}
-            >
-              {fileTags.resolve(slug).label}
-              <X className="size-3" aria-hidden="true" />
-            </button>
-          ))}
-          <TagFilterMenu
-            label={t("files:moreTags")}
-            testIdPrefix="files-tag-picker"
-            tags={fileTags.tags}
-            value={{ include: tags, exclude: [], mode: "all", untagged: false }}
-            onChange={(next) =>
-              patchParams({ tags: next.include.length ? next.include.join(",") : null })
-            }
-          />
-          {tags.length > 0 ? (
-            <button
-              type="button"
-              onClick={clearTagPills}
-              className="ml-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-              data-testid="files-tag-clear"
-            >
-              {t("files:tagsClearAll", { defaultValue: "Clear all" })}
-            </button>
-          ) : null}
-        </div>
-      </div>
-
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="files-tag-pills">
+              {FILE_TAG_PILLS.map((pill) => {
+                const isActive = tags.includes(pill.id)
+                const label = tagPillLabelOf(pill.id)
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => toggleTagPill(pill.id)}
+                    aria-pressed={isActive}
+                    data-testid={`files-tag-pill-${pill.id}`}
+                    className={cn(
+                      "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isActive
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                    )}
+                  >
+                    {label}
+                    {isActive ? <X className="size-3" aria-hidden="true" /> : null}
+                  </button>
+                )
+              })}
+              {otherSelectedTags.map((slug) => (
+                <button
+                  key={slug}
+                  type="button"
+                  onClick={() => toggleTagPill(slug)}
+                  aria-pressed
+                  data-testid={`files-tag-pill-${slug}`}
+                  className={cn(
+                    "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-all",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "border-primary bg-primary text-primary-foreground"
+                  )}
+                >
+                  {fileTags.resolve(slug).label}
+                  <X className="size-3" aria-hidden="true" />
+                </button>
+              ))}
+              <TagFilterMenu
+                label={t("files:moreTags")}
+                testIdPrefix="files-tag-picker"
+                tags={fileTags.tags}
+                value={{ include: tags, exclude: [], mode: "all", untagged: false }}
+                onChange={(next) =>
+                  patchParams({ tags: next.include.length ? next.include.join(",") : null })
+                }
+              />
+              {tags.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={clearTagPills}
+                  className="ml-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                  data-testid="files-tag-clear"
+                >
+                  {t("files:tagsClearAll", { defaultValue: "Clear all" })}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </>
+      ) : null}
       {canEdit && selected.size > 0 ? (
         <BulkActionBar
           label={t("files:bulk.selected", { count: selected.size })}
@@ -558,11 +555,19 @@ export function FilesListPage() {
           <AlertTitle>
             {t("common:errors.generic", { defaultValue: "Something went wrong" })}
           </AlertTitle>
-          <AlertDescription>{(filesQuery.error as Error).message}</AlertDescription>
+          <AlertDescription>
+            {(filesQuery.error as Error).message}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void filesQuery.refetch()}
+              disabled={filesQuery.isFetching}
+            >
+              {t("common:serverError.retry")}
+            </Button>
+          </AlertDescription>
         </Alert>
-      ) : null}
-
-      {filesQuery.isLoading ? (
+      ) : filesQuery.isPending || outOfRange || (filesQuery.isPlaceholderData && !items.length) ? (
         viewMode === "grid" ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -576,23 +581,38 @@ export function FilesListPage() {
             ))}
           </div>
         )
-      ) : items.length === 0 ? (
-        <div
-          className="flex flex-col items-center justify-center gap-3 rounded-md border border-dashed p-12 text-center"
-          data-testid="files-empty"
+      ) : firstUse ? (
+        <GuidedEmpty
+          icon={Files}
+          title={t("files:empty.title")}
+          description={canEdit ? t("files:empty.subtitle") : t("files:empty.viewer")}
+          testId="files-empty"
         >
-          <p className="text-base font-medium">
-            {hasFilters ? t("files:empty.filteredTitle") : t("files:empty.title")}
-          </p>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            {hasFilters ? t("files:empty.filteredSubtitle") : t("files:empty.subtitle")}
-          </p>
-          {!hasFilters && canEdit ? (
-            <Button onClick={() => setUploadOpen(true)}>
-              <Upload className="mr-2 size-4" aria-hidden="true" />
+          {canEdit ? (
+            <Button onClick={() => setUploadOpen(true)} data-testid="files-upload-cta">
+              <Upload aria-hidden="true" />
               {t("files:empty.uploadCta")}
             </Button>
           ) : null}
+        </GuidedEmpty>
+      ) : items.length === 0 ? (
+        <div
+          className="flex flex-col items-center justify-center gap-3 rounded-md border border-dashed p-8 text-center"
+          data-testid="files-empty"
+        >
+          <p className="text-base font-medium">{t("files:empty.filteredTitle")}</p>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            {t("files:empty.filteredSubtitle")}
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setPendingSearch("")
+              patchParams({ q: null, tags: null, category: null })
+            }}
+          >
+            {t("files:empty.clearFilters")}
+          </Button>
         </div>
       ) : (
         <FileCollection
@@ -609,7 +629,7 @@ export function FilesListPage() {
 
       {total > PAGE_SIZE ? (
         <nav
-          className="flex items-center justify-between"
+          className="flex flex-wrap items-center justify-between gap-2"
           aria-label="Pagination"
           data-testid="files-pagination"
         >

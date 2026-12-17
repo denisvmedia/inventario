@@ -1,6 +1,11 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./**/*.{ts,tsx}";
+@source not "./**/*.test.{ts,tsx}";
+@source not "./test";
 @import "tw-animate-css";
 
+@custom-variant short (@media (max-height: 500px));
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -26,6 +31,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -115,6 +122,8 @@
 
   --border: oklch(0.9 0.008 70);
   --input: oklch(0.9 0.008 70);
+  --field: var(--card);
+  --field-border: oklch(0.64 0.012 70);
   --ring: oklch(0.65 0.08 75);
 
   /*
@@ -217,6 +226,8 @@
 
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 12%);
+  --field: oklch(0.25 0.012 55);
+  --field-border: oklch(0.59 0.018 65);
   --ring: oklch(0.72 0.1 75);
 
   --status-active: oklch(0.65 0.17 145);

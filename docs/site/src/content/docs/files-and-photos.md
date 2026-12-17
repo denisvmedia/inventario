@@ -12,6 +12,11 @@ those.
 
 ![The Files page showing attached files in a grid of thumbnails](../../assets/screenshots/files-list.png)
 
+In **Files**, use **Upload your first file** to start a new library.
+If a search or category returns no results, choose **Clear filters** to
+see all your files. Viewers can browse and preview files. A group member
+with permission to add files can upload or attach them.
+
 ## Attach files to an item
 
 You can attach files — photos, receipts, manuals, warranty certificates,
@@ -32,8 +37,15 @@ upload dialog, or just drag files anywhere onto the item page to drop them in.
 
 ![An item's Files tab showing its attached files](../../assets/screenshots/item-files.png)
 
-**From a location or area**, open it and use its **Files** panel — same idea,
-with an **Attach files** button.
+Before the first attachment, the tab gives examples of useful files. Category
+filters appear once the item has files. If a category is empty, choose
+**Show all files** to see the other attachments. **Invoices** shows files
+with the invoice tag.
+
+**From a location or area**, open its **Files** panel. Choose **Add files**
+for the first attachment. Then choose **Upload from device** to upload a
+new file or **Choose from Files** to link a file your group already has.
+Once the panel has files, both choices appear directly in its header.
 
 ![The attach files panel for adding files to an item, location, or area](../../assets/screenshots/attach-files.png)
 
@@ -45,7 +57,19 @@ Upload it once, then attach it wherever it belongs:
 
 - On an item's **Files** tab, click **Attach an existing file** next to the
   upload zone.
-- On a location's or area's **Files** panel, click **Attach existing**.
+- On a location's or area's **Files** panel, click **Choose from Files**.
+  Open **Add files** first if the panel is empty.
+
+Check the destination at the top of the dialog. If your group has no files
+yet, choose **Upload from device** here to upload directly to that destination.
+
+Switch between **Grid view** for thumbnails and **List view** to compare
+filenames, sizes and links. Click **Preview** on an image or PDF to inspect
+it without attaching it. **Fullscreen** enlarges the preview. Escape leaves
+fullscreen, then closes the preview and returns focus to the same file.
+Other file types show their details without a preview.
+
+![Choosing a photo for the Living Room with separate Preview and Attach controls](../../assets/screenshots/area-picker.png)
 
 The dialog lists your group's files in pages of 20. Files without links to
 items, locations, or areas come first, newest first within each group. Use the
@@ -65,7 +89,8 @@ first, followed by names that start with your text, then names containing it.
 Next come descriptions, tags, categories, file types, and the names of linked
 items, locations, and areas. A single typo in a name of at least five
 characters can still bring it up at the end. Among equally strong matches,
-files without inventory links come first.
+files without inventory links come first. If nothing matches, click **Clear
+search** to see the full library again.
 
 Click **Attach** next to the file you want. Files already attached here show
 **Attached** instead. The dialog stays open so you can attach several files
@@ -194,27 +219,37 @@ The star only shows in grid view, and only on photos.
 
 ## View images and PDFs
 
-Open any file from the Files page or an item's **Files** tab to see its details
-panel, which includes an inline preview for images and PDFs. From there you can
-expand to a full-screen viewer.
+Open a file from **Files** or an item's **Files** tab. The panel fits the
+whole image or PDF page between the title and the actions. Scroll the details
+below it to check a long filename, description or list of attachments.
 
 ### Images
 
-Click an image preview (or the expand icon) to open the full-screen viewer:
+Select the image to expand it. You can also open an item's gallery directly
+from its cover in Quick view or on the item page. It opens on the cover,
+including one you picked yourself.
 
-- **Zoom** with the **+** / **−** buttons, the mouse wheel, or the `+` / `−`
-  keys.
-- **Pan** by clicking and dragging.
-- **Reset zoom** with the reset button or the `0` key.
-- **Fullscreen** fills your whole screen.
-- When you opened the image from a list of photos, **←** / **→** (or the
-  on-screen arrows) step through the other images in that view, with a position
-  counter (for example, "2 / 7").
-- Close with the **×** button or `Esc`.
+![An item gallery with the cover selected and three thumbnails along the bottom](../../assets/screenshots/item-gallery.png)
+
+- Select a thumbnail or use the left and right arrow keys to change photos.
+  Swipe the strip or use the arrows beside it to see more thumbnails. A
+  single photo has no strip.
+- **Fit** (`F`) shows the whole photo, even a very tall scan. Each new photo
+  starts in Fit. **100%** (`0`) shows it at its original size.
+- Zoom from 10% to 300% with **+** and **−**, the keyboard or the mouse
+  wheel. Drag an enlarged photo to inspect the edges.
+- **Open in new tab** shows the original in another tab. **Download** saves
+  a copy. You can also use your browser's image menu on the preview.
+- Close with **×** or `Esc`. If you opened the gallery from Quick view,
+  you're back in the same panel. Press `Esc` again to return to the list.
 
 ### PDFs
 
-PDFs preview inline too, and expand to a full reader with:
+Use the arrows above the page to turn pages. The preview adjusts to portrait
+and landscape pages. Choose **Fullscreen** to read more closely. The reader
+opens on your current page and the panel keeps your place when you return.
+
+The full reader includes
 
 - A **page thumbnail** rail you can toggle, plus previous/next page buttons and
   a page-number box to jump straight to a page.
@@ -223,9 +258,8 @@ PDFs preview inline too, and expand to a full reader with:
 - **Click-and-drag panning** when the page is bigger than the window.
 - **Download** and **Close** buttons in the toolbar.
 
-Files that aren't images or PDFs can't be previewed — the panel shows a "Preview
-not available. Download to view." message, and you can open or download the file
-from there.
+If a file has no preview, choose **Download** to view it with an app on your
+device. **Open in new tab** appears only when a browser view is available.
 
 ## File details: edit, download, delete
 
@@ -248,14 +282,15 @@ leaves the attachment in place. The file stays in **Files** and on every other
 object. When you remove the last link, the panel says **Not attached to anything**.
 
 Click **Reattach** in the open panel to restore the link. After you close the
-panel, you can still find the file in **Files** and use **Attach existing**
-on the original item, location or area. Detaching a cover photo clears that
+panel, use **Attach an existing file** on the original item or
+**Choose from Files** on the original location or area. Detaching a cover photo clears that
 choice. Reattaching leaves any newer choice in place. To use the photo again,
 [select its star in grid view](#set-a-cover-photo).
 
 The action row gives you:
 
-- **Open in new tab** — opens the file in your browser.
+- **Open in new tab** — available for JPEG, PNG, GIF, WebP, PDF and plain text
+  when Inventario can provide a preview link.
 - **Download** — saves a copy.
 - **Edit metadata** — opens the file's edit page, described below.
 - **Delete file** — moves the file to the [Trash](../trash/) after a
@@ -272,6 +307,30 @@ Deleting an item moves the files attached only to it to the trash with it, and
 restoring the item brings them back. A file that is also attached somewhere else
 stays there. Deleting a location or an area removes its attachments: a file
 attached only there is deleted with it.
+
+### Read the original file's metadata
+
+Open a file in **Files**, or preview it from an item, location or area.
+Choose **Original file metadata**. The browser reads the original on demand.
+These properties are read-only and can differ from the title and upload date
+in Inventario. Editing the file's details leaves the original unchanged.
+
+- **JPEG and PNG** show the stored width and height in pixels. When available,
+  you also see the EXIF orientation, capture time, camera make and model.
+  The preview can appear rotated relative to the stored dimensions. Choose
+  **Show coordinates** to reveal a recorded GPS position. Closing the dialog
+  hides it again. Anyone who can download the original can read its metadata.
+- **PDF** shows the page count, embedded title, author, creation date and
+  modification date. A date like `D:20200203040506` means February 3, 2020
+  at 04:05:06. Dates retain their recorded offset. **Time zone unknown**
+  means the timestamp has no recorded offset.
+
+**Not recorded** marks a missing field. Other formats, including GIF, WebP,
+text files, spreadsheets and Office documents, have no metadata viewer.
+You can inspect files up to 16 MiB. The browser stops waiting for metadata
+after 15 seconds. If the file is damaged, locked or unavailable, try reopening
+it or download the original to inspect it on your device. Inventario sends
+no files to a third-party metadata service.
 
 ### Edit a file's details
 

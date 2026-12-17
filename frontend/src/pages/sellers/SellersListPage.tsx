@@ -1,8 +1,9 @@
 import { Plus, Search, Store, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 
+import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { SellerFormDialog } from "@/components/sellers/SellerFormDialog"
 import { SellerRow } from "@/components/sellers/SellerRow"
@@ -116,116 +117,143 @@ export function SellersListPage() {
     }
   }
 
+  const first =
+    !!groupSlug &&
+    sellersQuery.isSuccess &&
+    !sellersQuery.isPlaceholderData &&
+    all.length === 0 &&
+    !urlQuery &&
+    !pendingSearch
+  const createButton = canEditContent ? (
+    <Button
+      type="button"
+      onClick={() => setDialog({ open: true, seller: null })}
+      data-testid="sellers-create-button"
+    >
+      <Plus className="mr-1.5 size-4" aria-hidden="true" />
+      {t("sellers:create")}
+    </Button>
+  ) : undefined
   return (
-    <Page width="wide" data-testid="page-sellers">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-sellers">
       <RouteTitle title={t("sellers:title")} />
       <PageHeader
         title={t("sellers:title")}
         subtitle={t("sellers:description")}
-        actions={
-          canEditContent ? (
-            <Button
-              type="button"
-              onClick={() => setDialog({ open: true, seller: null })}
-              data-testid="sellers-create-button"
-            >
-              <Plus className="mr-1.5 size-4" aria-hidden="true" />
-              {t("sellers:create")}
-            </Button>
-          ) : undefined
-        }
+        actions={first ? undefined : createButton}
       />
 
-      <div className="flex flex-col gap-4">
-        <div className="relative max-w-md">
-          <Label htmlFor="sellers-search-input" className="sr-only">
-            {t("sellers:search.label")}
-          </Label>
-          <Search
-            className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            id="sellers-search-input"
-            type="search"
-            value={pendingSearch}
-            onChange={(e) => setPendingSearch(e.target.value)}
-            placeholder={t("sellers:search.placeholder")}
-            className={cn("pl-8", pendingSearch ? "pr-8" : undefined)}
-            data-testid="sellers-search-input"
-          />
-          {pendingSearch ? (
-            <button
-              type="button"
-              onClick={() => setPendingSearch("")}
-              aria-label={t("sellers:search.clear")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-              data-testid="sellers-search-clear"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
-
-        {sellersQuery.isError ? (
-          <div
-            className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
-            role="alert"
-            data-testid="sellers-list-error"
-          >
-            {parseServerError(sellersQuery.error, t("sellers:list.loadError"))}
+      {first ? (
+        <GuidedEmpty
+          icon={Store}
+          title={t("sellers:list.empty")}
+          testId="sellers-list-empty"
+          description={
+            canEditContent ? t("sellers:list.firstGuide") : t("sellers:list.firstViewer")
+          }
+        >
+          {createButton ?? (
+            <Button asChild size="sm">
+              <Link to={`/g/${encodeURIComponent(groupSlug)}/commodities`}>
+                {t("common:tracking.openItems")}
+              </Link>
+            </Button>
+          )}
+        </GuidedEmpty>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="relative max-w-md">
+            <Label htmlFor="sellers-search-input" className="sr-only">
+              {t("sellers:search.label")}
+            </Label>
+            <Search
+              className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="sellers-search-input"
+              type="search"
+              value={pendingSearch}
+              onChange={(e) => setPendingSearch(e.target.value)}
+              placeholder={t("sellers:search.placeholder")}
+              className={cn("pl-8", pendingSearch ? "pr-8" : undefined)}
+              data-testid="sellers-search-input"
+            />
+            {pendingSearch ? (
+              <button
+                type="button"
+                onClick={() => setPendingSearch("")}
+                aria-label={t("sellers:search.clear")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                data-testid="sellers-search-clear"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            ) : null}
           </div>
-        ) : (
-          <div
-            className="overflow-hidden rounded-xl border border-border bg-card"
-            data-testid="sellers-list-container"
-          >
-            <div className="flex items-center justify-between border-b border-border px-4 py-3">
-              <p
-                className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
-                data-testid="sellers-list-count"
-              >
-                {urlQuery
-                  ? t("sellers:list.results", { count: visible.length })
-                  : t("sellers:list.total", { count: all.length })}
-              </p>
-            </div>
 
-            {isInitialLoading ? (
-              <div className="flex flex-col gap-2 p-4" data-testid="sellers-list-loading">
-                {Array.from({ length: 4 }).map((_, idx) => (
-                  <Skeleton key={idx} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : visible.length === 0 ? (
-              <div
-                className="flex flex-col items-center justify-center gap-3 py-16 text-center"
-                data-testid="sellers-list-empty"
-              >
-                <Store aria-hidden="true" className="size-8 text-muted-foreground/30" />
-                <p className="text-sm text-muted-foreground">
+          {sellersQuery.isError ? (
+            <div
+              className="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+              role="alert"
+              data-testid="sellers-list-error"
+            >
+              {parseServerError(sellersQuery.error, t("sellers:list.loadError"))}
+            </div>
+          ) : (
+            <div
+              className="overflow-hidden rounded-xl border border-border bg-card"
+              data-testid="sellers-list-container"
+            >
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <p
+                  className="text-xs font-semibold uppercase tracking-widest text-muted-foreground"
+                  data-testid="sellers-list-count"
+                >
                   {urlQuery
-                    ? t("sellers:list.emptyFiltered", { query: urlQuery })
-                    : t("sellers:list.empty")}
+                    ? t("sellers:list.results", { count: visible.length })
+                    : t("sellers:list.total", { count: all.length })}
                 </p>
               </div>
-            ) : (
-              <ul className="divide-y divide-border" data-testid="sellers-list">
-                {visible.map((seller) => (
-                  <li key={seller.id}>
-                    <SellerRow
-                      seller={seller}
-                      href={groupSlug ? commoditySellerHref(groupSlug, seller.id) : undefined}
-                      onEdit={canEditContent ? () => setDialog({ open: true, seller }) : undefined}
-                      onDelete={canEditContent ? () => void onDelete(seller) : undefined}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
+
+              {isInitialLoading ? (
+                <div className="flex flex-col gap-2 p-4" data-testid="sellers-list-loading">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <Skeleton key={idx} className="h-10 w-full" />
+                  ))}
+                </div>
+              ) : visible.length === 0 ? (
+                <div
+                  className="flex flex-col items-center justify-center gap-3 py-16 text-center"
+                  data-testid="sellers-list-empty"
+                >
+                  <Store aria-hidden="true" className="size-8 text-muted-foreground/30" />
+                  <p className="text-sm text-muted-foreground">
+                    {urlQuery
+                      ? t("sellers:list.emptyFiltered", { query: urlQuery })
+                      : t("sellers:list.empty")}
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-border" data-testid="sellers-list">
+                  {visible.map((seller) => (
+                    <li key={seller.id}>
+                      <SellerRow
+                        seller={seller}
+                        href={groupSlug ? commoditySellerHref(groupSlug, seller.id) : undefined}
+                        onEdit={
+                          canEditContent ? () => setDialog({ open: true, seller }) : undefined
+                        }
+                        onDelete={canEditContent ? () => void onDelete(seller) : undefined}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <SellerFormDialog
         open={canEditContent && dialog.open}

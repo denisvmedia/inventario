@@ -129,7 +129,7 @@ export function InboxPage() {
   }
 
   return (
-    <Page width="wide" data-testid="page-inbox">
+    <Page width="wide" className="max-sm:px-0" data-testid="page-inbox">
       <RouteTitle title={t("inbox:title")} />
       <PageHeader
         title={t("inbox:title")}
@@ -143,9 +143,14 @@ export function InboxPage() {
       />
 
       <Tabs value={reason} onValueChange={setReason} data-testid="inbox-tabs">
-        <TabsList variant="line" className="justify-start">
+        <TabsList variant="line" className="h-auto! w-full flex-wrap justify-start">
           {REASON_FILTERS.map((r) => (
-            <TabsTrigger key={r} value={r} data-testid={`inbox-tab-${r}`}>
+            <TabsTrigger
+              className="min-h-9 flex-none"
+              key={r}
+              value={r}
+              data-testid={`inbox-tab-${r}`}
+            >
               {tabLabel(t, r, countFor(counts, r))}
             </TabsTrigger>
           ))}
@@ -157,6 +162,7 @@ export function InboxPage() {
               reason={r}
               page={page}
               onPage={setPage}
+              onShowAll={() => setReason("all")}
               inbox={inbox}
               canWrite={canWrite}
             />
@@ -230,11 +236,12 @@ interface InboxListProps {
   reason: ReasonFilter
   page: number
   onPage: (page: number) => void
+  onShowAll: () => void
   inbox: ReturnType<typeof useInbox>
   canWrite: boolean
 }
 
-function InboxList({ slug, reason, page, onPage, inbox, canWrite }: InboxListProps) {
+function InboxList({ slug, reason, page, onPage, onShowAll, inbox, canWrite }: InboxListProps) {
   const { t } = useTranslation(["inbox"])
   const total = inbox.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / INBOX_PAGE_SIZE))
@@ -274,7 +281,22 @@ function InboxList({ slug, reason, page, onPage, inbox, canWrite }: InboxListPro
         <p className="text-sm font-medium">
           {reason === "all" ? t("inbox:empty.title") : t("inbox:empty.filteredTitle")}
         </p>
-        <p className="max-w-prose text-sm text-muted-foreground">{t("inbox:empty.description")}</p>
+        {reason === "all" ? (
+          <>
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {t("inbox:empty.description")}
+            </p>
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
+                {t("common:tracking.openItems")}
+              </Link>
+            </Button>
+          </>
+        ) : (
+          <Button type="button" size="sm" variant="outline" onClick={onShowAll}>
+            {t("common:tracking.showAll")}
+          </Button>
+        )}
       </div>
     )
   }
@@ -660,7 +682,12 @@ function MissingDetails({ slug }: { slug: string }) {
   const { t } = useTranslation(["inbox"])
   const checks = useInboxChecks()
   if (!slug) return null
-  const byKey = new Map((checks.data ?? []).map((c) => [c.key, c]))
+  const byKey = new Map(
+    (checks.data ?? [])
+      .filter((c) => c.count > 0 && unreadApiQueryParam(c.query) === undefined)
+      .map((c) => [c.key, c])
+  )
+  if (checks.isSuccess && !MISSING_CHECKS.some(({ key }) => byKey.has(key))) return null
   return (
     <Card className="gap-3 py-4" data-testid="inbox-missing">
       <CardHeader className="px-4">
@@ -687,7 +714,7 @@ function MissingDetails({ slug }: { slug: string }) {
               }
               // A check the server did not send, or whose query this
               // client would read differently, gets no link.
-              if (!check || unreadApiQueryParam(check.query) !== undefined) return null
+              if (!check) return null
               return (
                 <li key={key}>
                   <Link
@@ -698,7 +725,7 @@ function MissingDetails({ slug }: { slug: string }) {
                     <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
                     <span className="flex-1">{label(t)}</span>
                     <Badge
-                      variant={check.count > 0 ? "secondary" : "outline"}
+                      variant="secondary"
                       className="tabular-nums"
                       data-testid={`${testId}-count`}
                     >

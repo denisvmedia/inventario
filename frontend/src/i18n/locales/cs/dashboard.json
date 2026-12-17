@@ -1,5 +1,6 @@
 {
-  "documentTitle": "Přehled",
+  "byType": "Položky podle typu",
+  "empty": "Přehled se zobrazí po přidání první položky do skupiny.",
   "error": {
     "description": "Souhrn vašeho inventáře se nepodařilo načíst. Obnovte stránku a zkuste to znovu, nebo kontaktujte podporu, pokud problém přetrvává.",
     "title": "Přehled se nepodařilo načíst"
@@ -45,7 +46,7 @@
     "totalValueExcludes_other": "Nezahrnuje {{count}} položek bez hodnoty",
     "totalValueSub": "Součet aktuálních hodnot nebo nákupních cen"
   },
-  "tagline": "Vše, co vlastníte, na jednom místě.",
+  "tagline": "Počty zahrnují i neaktivní položky a koncepty. Hodnota v {{currency}} zahrnuje jen používané položky bez konceptů.",
   "warrantyHealth": {
     "description": "Rozložení stavu napříč všemi položkami.",
     "empty": "Zatím žádné položky. Rozložení záruk se zobrazí, jakmile začnete evidovat inventář.",

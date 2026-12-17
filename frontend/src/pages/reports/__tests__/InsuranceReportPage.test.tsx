@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -135,6 +135,46 @@ describe("<InsuranceReportPage /> — item mode", () => {
     } as unknown as ReturnType<typeof useCommodity>)
   })
 
+  it("waits for the print variants before asking the browser to print", async () => {
+    const user = userEvent.setup()
+    const print = vi.spyOn(window, "print").mockImplementation(() => {})
+    let resolve = () => {}
+    const promise = new Promise<void>((ready) => {
+      resolve = ready
+    })
+    mockUseFiles.mockReturnValue({
+      data: {
+        files: [
+          {
+            file: { id: "f", title: "Machine" },
+            signedUrl: { url: "/original", thumbnails: { medium: "/medium", large: "/large" } },
+          },
+        ],
+        total: 1,
+      },
+      isSuccess: true,
+    } as unknown as ReturnType<typeof useFiles>)
+    try {
+      renderPage("?mode=item&item=c1")
+      const image = screen.getByAltText("Machine") as HTMLImageElement
+      image.decode = vi.fn(() => promise)
+      const printButton = screen.getByTestId("insurance-report-print")
+      await user.click(printButton)
+      expect(image.closest("picture")?.querySelector("source[media=all]")).toHaveAttribute(
+        "srcset",
+        "/large"
+      )
+      expect(image.decode).toHaveBeenCalled()
+      expect(printButton).toBeDisabled()
+      expect(print).not.toHaveBeenCalled()
+      resolve()
+      await waitFor(() => expect(print).toHaveBeenCalledOnce())
+      expect(printButton).toBeEnabled()
+    } finally {
+      print.mockRestore()
+    }
+  })
+
   it("renders the selected item's report with its fields", () => {
     renderPage("?mode=item&item=c1")
     const report = screen.getByTestId("report-item")
@@ -247,9 +287,12 @@ describe("<InsuranceReportPage /> — item mode", () => {
       "Retired Projector"
     )
     expect(screen.getByTestId("insurance-report-print")).toBeEnabled()
-    expect(mockUseFiles).toHaveBeenCalledWith(expect.objectContaining({ linkedEntityId: "c9" }), {
-      enabled: true,
-    })
+    expect(mockUseFiles).toHaveBeenCalledWith(
+      expect.objectContaining({ linkedEntityId: "c9", category: "images", type: "image" }),
+      {
+        enabled: true,
+      }
+    )
   })
 
   it("shows a linked draft even when there are no regular items", () => {

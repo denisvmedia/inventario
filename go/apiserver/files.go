@@ -1113,10 +1113,9 @@ func (api *filesAPI) downloadThumbnail(w http.ResponseWriter, r *http.Request) {
 	mimeType := "image/jpeg"
 	filename := fmt.Sprintf("%s_%s.jpg", fileID, size)
 
-	// Thumbnails are always served as attachments — they're consumed via
-	// <img src>, where the browser renders them regardless of disposition,
-	// so there's no inline-viewing case to support here.
-	api.streamFileFromStorage(w, r, thumbnailPath, mimeType, filename, services.DispositionAttachment)
+	// These generated JPEGs also open via the browser's image context
+	// menu. Explicit downloads use the separate original-file URL.
+	api.streamFileFromStorage(w, r, thumbnailPath, mimeType, filename, services.DispositionInline)
 }
 
 // servePlaceholderThumbnail serves a placeholder image while triggering thumbnail generation
