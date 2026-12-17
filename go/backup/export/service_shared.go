@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"go.5x5.cz/inventario/backup/stall"
 	"go.5x5.cz/inventario/internal/backupsign"
 	"go.5x5.cz/inventario/internal/metrics"
+	"go.5x5.cz/inventario/internal/textutils"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 )
@@ -180,7 +180,7 @@ func (s *ExportService) ProcessExport(ctx context.Context, exportID string) erro
 	}
 
 	// Create file entity for the export using user context
-	fileEntity, err := s.createExportFileEntity(ctx, export.ID, export.Description, filePath, artifactSize)
+	fileEntity, err := s.createExportFileEntity(ctx, export, filePath, artifactSize)
 	if err != nil {
 		return errxtrace.Wrap("failed to create export file entity", errors.Join(err, s.markExportFailed(ctx, export, err)))
 	}
@@ -220,12 +220,14 @@ func (s *ExportService) ProcessExport(ctx context.Context, exportID string) erro
 // format-specific fields (Ext / MIMEType / LinkedEntityMeta / Tags) come from
 // the per-build exportFileMeta so the same row-construction logic serves both
 // the `.inb` and legacy XML builds.
-func (s *ExportService) createExportFileEntity(ctx context.Context, exportID, description, filePath string, sizeBytes int64) (*models.FileEntity, error) {
-	// Extract filename from path for title
-	filename := filepath.Base(filePath)
-	if ext := filepath.Ext(filename); ext != "" {
-		filename = strings.TrimSuffix(filename, ext)
-	}
+//
+// The file's name, which the browser saves the download under, names the
+// group, the scope and the creation time (exportDownloadName); the blob key
+// keeps its own form.
+func (s *ExportService) createExportFileEntity(ctx context.Context, export *models.Export, filePath string, sizeBytes int64) (*models.FileEntity, error) {
+	exportID := export.ID
+	description := export.Description
+	filename := exportDownloadName(contextGroupName(ctx), export)
 
 	// Extract tenant and user from context
 	tenantID, userID, err := ExtractTenantUserFromContext(ctx)
@@ -279,6 +281,36 @@ func (s *ExportService) createExportFileEntity(ctx context.Context, exportID, de
 	}
 
 	return created, nil
+}
+
+// downloadNameGroupRunes caps the group name in a download name, so a long
+// name does not push the scope and the date out of a file manager's column.
+const downloadNameGroupRunes = 60
+
+// exportDownloadName is the name, without its extension, that an export's
+// archive downloads under: "inventario-{group}-{scope}-backup-{YYYY-MM-DD-HHMM}"
+// in UTC, lowercased and cleaned for a file system by textutils.CleanFilename,
+// for example "inventario-family-full-group-backup-2026-12-17-0807". Several
+// groups' backups saved in one folder then sort and read apart. The group is
+// left out when the context carries no group name.
+func exportDownloadName(groupName string, e *models.Export) string {
+	created := time.Now()
+	if e.CreatedDate != nil {
+		created = e.CreatedDate.ToTime()
+	}
+	parts := []string{"inventario"}
+	if name := []rune(strings.TrimSpace(groupName)); len(name) > 0 {
+		if len(name) > downloadNameGroupRunes {
+			name = name[:downloadNameGroupRunes]
+		}
+		parts = append(parts, strings.TrimSpace(string(name)))
+	}
+	scope := "full group"
+	if e.Type != models.ExportTypeFullDatabase {
+		scope = exportTypeLabel(e.Type)
+	}
+	parts = append(parts, scope, "backup", created.UTC().Format("2006-01-02 1504"))
+	return textutils.CleanFilename(strings.Join(parts, " "))
 }
 
 // exportFileMetaFields carries the format-specific FileEntity stamping for an

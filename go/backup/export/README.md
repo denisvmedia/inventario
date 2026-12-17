@@ -31,7 +31,7 @@ An `.inb` artifact is an **outer tar** (`internal/inb`) holding:
 
 Ordering is load-bearing in two ways: a JSON document always precedes the file bytes it references (restore registers each reference, then matches the members against it), and `files/_index.json` is written **last** — restore resolves each entity link through the location/area ID mapping, which only fills as the location documents are applied, and through the drafts that `files/_drafts.json` recreated.
 
-The exporter stamps the resulting `FileEntity` with `Ext=".inb"`, `MIMEType="application/x-inventario-backup"`, and `LinkedEntityMeta="inb-2.0"` (`exportFileMeta` in `jsonexport.go`). That stamp is a `FileEntity` meta value, not the format version.
+The exporter stamps the resulting `FileEntity` with `Ext=".inb"`, `MIMEType="application/x-inventario-backup"`, and `LinkedEntityMeta="inb-2.0"` (`exportFileMeta` in `jsonexport.go`). That stamp is a `FileEntity` meta value, not the format version. The row's `path`, the name the archive downloads under, names the group, the scope and the creation time in UTC (`exportDownloadName` in `service_shared.go`, for example `inventario-family-full-group-backup-2026-12-17-0807`); the blob key keeps the `backup_<type>_<export-id>.inb` form. A blank description is replaced with `Backup · {group} · {scope} · {created} UTC` (`defaultExportDescription` in `userinput.go`).
 
 ### Format versioning
 
@@ -77,7 +77,7 @@ The pre-#534 XML format (root `<inventory>` with base64-embedded file data) is *
 ## Key Features
 
 ### 1. Multiple Export Types
-- **Full Database**: Complete export of all inventory data
+- **Full group backup** (`full_database`): every row of the export's group outside the Trash; other groups are never in it
 - **Selected Items**: Export specific locations, areas, or commodities
 - **Locations / Areas / Commodities**: Scoped exports
 - **Imported**: Placeholder type for externally imported backups (skipped by the worker)

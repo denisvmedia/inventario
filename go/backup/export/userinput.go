@@ -6,17 +6,19 @@ import (
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
 
+	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 )
 
 // exportTypeLabel returns a short human-readable label for the export type,
-// matching the labels used on the FE export-row chip. Falls back to the raw
-// enum string for unknown values.
+// matching the English labels of the FE export-row chip. Falls back to the raw
+// enum string for unknown values. A full_database export holds one group, not
+// the whole database, so it is labeled a full group backup.
 func exportTypeLabel(t models.ExportType) string {
 	switch t {
 	case models.ExportTypeFullDatabase:
-		return "Full database"
+		return "Full group backup"
 	case models.ExportTypeSelectedItems:
 		return "Selected items"
 	case models.ExportTypeLocations:
@@ -32,18 +34,33 @@ func exportTypeLabel(t models.ExportType) string {
 }
 
 // defaultExportDescription builds the synthesised description used when the
-// user submits a blank description. The wire format intentionally matches
-// the literal in the issue ("Backup · {Type label} · {Created at UTC}") so
-// the list row stays meaningful without forcing the user to type one. The
-// trailing " UTC" suffix is load-bearing — without it the timestamp reads
-// as local time, which is ambiguous for users in non-UTC timezones (and
-// inconsistent with the actual persisted value, which is always UTC).
-func defaultExportDescription(e *models.Export) string {
+// user submits a blank description: "Backup · {Group} · {Type label} ·
+// {Created at UTC}". The group name tells apart the backups of a user's
+// groups wherever the description is shown out of the group's context; it is
+// left out when the context carries no group name. The trailing " UTC"
+// suffix is load-bearing — without it the timestamp reads as local time,
+// which is ambiguous for users in non-UTC timezones (and inconsistent with
+// the actual persisted value, which is always UTC).
+func defaultExportDescription(groupName string, e *models.Export) string {
 	created := "—"
 	if e.CreatedDate != nil {
 		created = e.CreatedDate.ToTime().UTC().Format("2006-01-02 15:04") + " UTC"
 	}
-	return "Backup · " + exportTypeLabel(e.Type) + " · " + created
+	parts := []string{"Backup"}
+	if name := strings.TrimSpace(groupName); name != "" {
+		parts = append(parts, name)
+	}
+	parts = append(parts, exportTypeLabel(e.Type), created)
+	return strings.Join(parts, " · ")
+}
+
+// contextGroupName returns the name of the group on ctx, or "" when there is
+// none.
+func contextGroupName(ctx context.Context) string {
+	if group := appctx.GroupFromContext(ctx); group != nil {
+		return group.Name
+	}
+	return ""
 }
 
 // CreateExportFromUserInput creates a new export record from user input.
@@ -72,7 +89,7 @@ func CreateExportFromUserInput(ctx context.Context, registrySet *registry.Set, i
 	// stamps CreatedDate, so the date in the synthesised string matches the
 	// row's persisted timestamp.
 	if export.Description == "" {
-		export.Description = defaultExportDescription(&export)
+		export.Description = defaultExportDescription(contextGroupName(ctx), &export)
 	}
 
 	// Extract tenant and user from context
