@@ -85,7 +85,7 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 		// A Windows path arrives here as `file://D:\...`, which url.Parse
 		// rejects outright and gocloud never sees (#251).
 		UploadLocation: filekit.NormalizeFileURL(cfg.UploadLocation),
-		MaxUploadBytes: cfg.MaxUploadBytes,
+		MaxUploadBytes: cfg.UploadLimit(),
 		StartTime:      time.Now(),
 		// Reported by /system as the default loan lead time (#2805).
 		LoanReminderDueSoonDays: cfg.LoanReminderDueSoonDays,

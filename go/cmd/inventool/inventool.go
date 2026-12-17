@@ -13,6 +13,14 @@ import (
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute(args ...string) {
+	err := newRootCommand(args...).Execute()
+	if err != nil {
+		os.Exit(1) //revive:disable-line:deep-exit
+	}
+}
+
+// newRootCommand builds the command tree with args as its arguments.
+func newRootCommand(args ...string) *cobra.Command {
 	var rootCmd = &cobra.Command{
 		Use:   "inventool",
 		Short: "Inventario Developer Tool",
@@ -33,8 +41,5 @@ Use "inventool [command] --help" for detailed information about each command.`,
 	rootCmd.AddCommand(db.New())
 	// Defaults come from the environment; --help must not print secrets.
 	shared.RedactSecretDefaults(rootCmd)
-	err := rootCmd.Execute()
-	if err != nil {
-		os.Exit(1) //revive:disable-line:deep-exit
-	}
+	return rootCmd
 }

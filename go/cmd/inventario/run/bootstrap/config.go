@@ -25,9 +25,9 @@ type Config struct {
 	// and deliberately bypasses the 1 MiB request-body cap, so without this
 	// limit one user can fill the shared storage with an unbounded upload.
 	// Default 1 GiB (1<<30). A NEGATIVE value disables the cap (explicit
-	// opt-out). A 0 from the config file or the environment means the
-	// default, which SetDefaults puts back; SetDefaults runs before the flags
-	// are parsed, so --max-upload-bytes=0 stays 0, which disables the cap too.
+	// opt-out). A 0 means the default whichever source set it: SetDefaults
+	// puts the default back for the config file and the environment, and
+	// UploadLimit does it for --max-upload-bytes=0, which is parsed after.
 	MaxUploadBytes                   int64  `yaml:"max_upload_bytes" env:"MAX_UPLOAD_BYTES" env-default:"1073741824"`
 	MaxConcurrentExports             int    `yaml:"max_concurrent_exports" env:"MAX_CONCURRENT_EXPORTS" env-default:"0"`
 	MaxConcurrentImports             int    `yaml:"max_concurrent_imports" env:"MAX_CONCURRENT_IMPORTS" env-default:"0"`
@@ -415,13 +415,21 @@ func (c *Config) SetDefaults() {
 	if c.AIVisionProvider == "" {
 		c.AIVisionProvider = "none"
 	}
+	c.MaxUploadBytes = c.UploadLimit()
+}
+
+// defaultMaxUploadBytes is the default cap on a single uploaded file, 1 GiB.
+const defaultMaxUploadBytes = 1 << 30
+
+// UploadLimit returns the cap on a single uploaded file in bytes. 0 means the
+// default (#2101): leaving it at 0 would silently DISABLE the upload cap,
+// since the enforcement path treats <= 0 as "no cap". A negative value, the
+// explicit opt-out, is returned as it is and means no limit.
+func (c *Config) UploadLimit() int64 {
 	if c.MaxUploadBytes == 0 {
-		// #2101: 0 means the default (1 GiB); leaving it at 0 would
-		// silently DISABLE the upload cap, since the enforcement path treats
-		// <= 0 as "no cap". A negative value (explicit opt-out) is preserved
-		// as "no limit".
-		c.MaxUploadBytes = 1 << 30
+		return defaultMaxUploadBytes
 	}
+	return c.MaxUploadBytes
 }
 
 // TrustedProxyList returns the reverse proxies (CIDRs or IPs) whose

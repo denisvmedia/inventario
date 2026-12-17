@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/ilyakaznacheev/cleanenv"
 	"github.com/spf13/cobra"
 
+	backofficebootstrap "go.5x5.cz/inventario/cmd/inventario/backoffice/bootstrap"
 	"go.5x5.cz/inventario/cmd/inventario/initconfig"
 	"go.5x5.cz/inventario/cmd/inventario/run/bootstrap"
 	"go.5x5.cz/inventario/cmd/inventario/shared"
@@ -52,9 +54,7 @@ func TestRenderSampleConfig_EveryKeyApplies(t *testing.T) {
 func TestDeploymentGuideConfigExample_EveryKeyIsKnown(t *testing.T) {
 	c := qt.New(t)
 
-	guide, err := os.ReadFile("../../../../DEPLOYMENT.md")
-	c.Assert(err, qt.IsNil)
-	example := yamlBlockAfter(c, string(guide), "### Configuration File")
+	example := deploymentGuideConfigExamples(c)[0]
 
 	top, run := configKeys(c, example)
 	c.Assert(run, qt.Not(qt.HasLen), 0)
@@ -70,6 +70,44 @@ func TestDeploymentGuideConfigExample_EveryKeyIsKnown(t *testing.T) {
 	c.Check(unknownKeys(run, tagValues(decoded.Run)), qt.HasLen, 0)
 	assertValuesApply(c, top, tagValues(decoded.DatabaseConfig))
 	assertValuesApply(c, run, tagValues(decoded.Run))
+}
+
+// TestDeploymentGuideSectionExample_Applies loads the command section example
+// of DEPLOYMENT.md through the reader the command uses and checks that every
+// key in it reaches the configuration of `inventario backoffice bootstrap`.
+func TestDeploymentGuideSectionExample_Applies(t *testing.T) {
+	c := qt.New(t)
+	clearInventarioEnv(c)
+	example := deploymentGuideConfigExamples(c)[1]
+
+	var sections map[string]map[string]any
+	c.Assert(cleanenv.ParseYAML(strings.NewReader(example), &sections), qt.IsNil)
+	c.Assert(sections, qt.HasLen, 1)
+	keys, ok := sections["backoffice.bootstrap"]
+	c.Assert(ok, qt.IsTrue, qt.Commentf("the example has no backoffice.bootstrap section"))
+	c.Assert(keys, qt.Not(qt.HasLen), 0)
+
+	restore := shared.GetConfigFile()
+	c.Cleanup(func() { shared.SetConfigFile(restore) })
+	shared.SetConfigFile(writeConfig(c, example))
+	var cfg backofficebootstrap.Config
+	c.Assert(shared.ReadSection("backoffice.bootstrap", &cfg), qt.IsNil)
+
+	got := tagValues(cfg)
+	c.Check(unknownKeys(keys, got), qt.HasLen, 0)
+	assertValuesApply(c, keys, got)
+	assertValuesDifferFromDefaults(c, keys, tagValues(backofficebootstrap.Config{}))
+}
+
+// deploymentGuideConfigExamples returns the two config.yaml examples of the
+// configuration file section of DEPLOYMENT.md: the run settings, then a
+// command section.
+func deploymentGuideConfigExamples(c *qt.C) []string {
+	guide, err := os.ReadFile("../../../../DEPLOYMENT.md")
+	c.Assert(err, qt.IsNil)
+	examples := yamlBlocksAfter(c, string(guide), "### Configuration File")
+	c.Assert(examples, qt.HasLen, 2)
+	return examples
 }
 
 // nonDefaultValues returns a configuration in which every value the template
@@ -184,13 +222,27 @@ func assertValuesDifferFromDefaults(c *qt.C, keys map[string]any, base map[strin
 	}
 }
 
-// yamlBlockAfter returns the first fenced yaml block that follows heading.
-func yamlBlockAfter(c *qt.C, doc, heading string) string {
+// nextHeading finds the next level 2 or level 3 heading of a markdown
+// document; a single # starts a comment in the yaml blocks.
+var nextHeading = regexp.MustCompile(`\n#{2,3} `)
+
+// yamlBlocksAfter returns the fenced yaml blocks between heading and the next
+// heading.
+func yamlBlocksAfter(c *qt.C, doc, heading string) []string {
 	_, rest, found := strings.Cut(doc, heading)
 	c.Assert(found, qt.IsTrue, qt.Commentf("no %q heading", heading))
-	_, rest, found = strings.Cut(rest, "```yaml\n")
-	c.Assert(found, qt.IsTrue, qt.Commentf("no yaml block after %q", heading))
-	block, _, found := strings.Cut(rest, "```")
-	c.Assert(found, qt.IsTrue, qt.Commentf("the yaml block after %q is not closed", heading))
-	return block
+	if loc := nextHeading.FindStringIndex(rest); loc != nil {
+		rest = rest[:loc[0]]
+	}
+	var blocks []string
+	for {
+		var block string
+		_, rest, found = strings.Cut(rest, "```yaml\n")
+		if !found {
+			return blocks
+		}
+		block, rest, found = strings.Cut(rest, "```")
+		c.Assert(found, qt.IsTrue, qt.Commentf("a yaml block after %q is not closed", heading))
+		blocks = append(blocks, block)
+	}
 }

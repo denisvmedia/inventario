@@ -35,11 +35,25 @@
   aside, now refuses to start when `config.yaml` has a value that cannot be
   parsed, a key written twice, a command section written as nested keys or
   invalid YAML, or when an environment variable read by any command cannot be
-  parsed, for example `INVENTARIO_RUN_SMTP_PORT=abc` or
-  `INVENTARIO_RUN_SMTP_USE_TLS=""`. Before, such a file value was ignored, and
-  such a variable was logged while the settings read after it in the same
-  section lost their environment variables and defaults. The error names the
-  key or the variable to fix. The Helm chart now renders its integer settings
-  as plain integers, so a large value such as `app.globalRateLimit: 1000000`
-  reaches the server as `1000000` rather than `1e+06`
+  parsed, for example `INVENTARIO_RUN_SMTP_PORT=abc`. Before, such a file
+  value was ignored, and such a variable was logged while the settings read
+  after it in the same section lost their environment variables and defaults.
+  The error names the key or the variable to fix. A variable set to an empty
+  string is not such a value: for a number, true/false or duration setting
+  it now counts as unset, so the file value or the default applies, where
+  before it had the same effect as `abc`. The Helm chart now renders its
+  integer settings as plain integers, so a large value such as
+  `app.globalRateLimit: 1000000` reaches the server as `1000000` rather than
+  `1e+06`
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- `--max-upload-bytes=0` now means the default limit of 1 GiB, as a 0 in
+  `max_upload_bytes` or `INVENTARIO_RUN_MAX_UPLOAD_BYTES` already did. Before,
+  the flag at 0 turned the limit off; pass a negative value for that
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- `docker-compose.yaml` now passes `INVENTARIO_UPLOAD_LOCATION` from `.env`
+  to the server as `INVENTARIO_RUN_UPLOAD_LOCATION`. Before, it was passed
+  under a name the server does not read, so uploads stayed in `/app/uploads`
+  whatever `.env` said. If your `.env` sets `INVENTARIO_UPLOAD_LOCATION` to
+  anything else, copy the files from `.docker/inventario/uploads` there
+  before you upgrade, or remove the line from `.env`
   ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).

@@ -74,12 +74,14 @@ func applyDefaults(fields []configField) error {
 	return errors.Join(errs...)
 }
 
-// applyEnv sets every field whose environment variable is set, also to an
-// empty string, from that variable.
+// applyEnv sets every field whose environment variable is set from that
+// variable. An empty variable sets a text field to the empty string; for a
+// field of any other kind (a number, a bool, a duration) it counts as unset,
+// since deploy templates render a value nobody gave as an empty string.
 func applyEnv(fields []configField) error {
 	var errs []error
 	for _, f := range fields {
-		name, ok := firstSetEnv(f.envNames)
+		name, ok := envSource(f)
 		if !ok {
 			continue
 		}
@@ -96,9 +98,13 @@ func applyEnv(fields []configField) error {
 	return errors.Join(errs...)
 }
 
-func firstSetEnv(names []string) (string, bool) {
-	for _, name := range names {
-		if _, ok := os.LookupEnv(name); ok {
+// envSource returns the variable that sets the field f: the first of its
+// variables that is set, skipping the ones set to an empty string unless f is
+// a text field.
+func envSource(f configField) (string, bool) {
+	text := f.field.Type.Kind() == reflect.String
+	for _, name := range f.envNames {
+		if v, ok := os.LookupEnv(name); ok && (v != "" || text) {
 			return name, true
 		}
 	}

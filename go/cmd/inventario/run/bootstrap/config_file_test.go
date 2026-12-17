@@ -144,3 +144,34 @@ run:
 	c.Assert(cfg.SMTPPort, qt.Equals, 25)
 	c.Assert(cfg.EmailQueueWorkers, qt.Equals, 5)
 }
+
+// TestRegisterFlags_ZeroUploadLimitFlagMeansDefault pins that
+// --max-upload-bytes=0 means the default, as a 0 in the file or the
+// environment does, rather than turning the limit off.
+func TestRegisterFlags_ZeroUploadLimitFlagMeansDefault(t *testing.T) {
+	c := qt.New(t)
+	clearRunEnv(c)
+	useRunConfigFile(c, "run:\n  max_upload_bytes: 5242880\n")
+
+	cmd := &cobra.Command{Use: "run"}
+	var cfg bootstrap.Config
+	var dbCfg shared.DatabaseConfig
+	bootstrap.RegisterFlags(cmd, &cfg, &dbCfg)
+	c.Assert(cmd.ParseFlags([]string{"--max-upload-bytes=0"}), qt.IsNil)
+
+	c.Assert(cfg.UploadLimit(), qt.Equals, int64(1<<30))
+}
+
+func TestRegisterFlags_NegativeUploadLimitFlagDisablesTheLimit(t *testing.T) {
+	c := qt.New(t)
+	clearRunEnv(c)
+	useRunConfigFile(c, "run:\n  max_upload_bytes: 5242880\n")
+
+	cmd := &cobra.Command{Use: "run"}
+	var cfg bootstrap.Config
+	var dbCfg shared.DatabaseConfig
+	bootstrap.RegisterFlags(cmd, &cfg, &dbCfg)
+	c.Assert(cmd.ParseFlags([]string{"--max-upload-bytes=-1"}), qt.IsNil)
+
+	c.Assert(cfg.UploadLimit(), qt.Equals, int64(-1))
+}

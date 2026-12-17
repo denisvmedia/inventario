@@ -48,7 +48,7 @@ type Config struct {
 	// NOTE: there is intentionally NO `env:` tag here. cleanenv, which parses
 	// the environment variables for shared.ReadSection, has no case for
 	// pointer kinds, so a `*bool` with an env tag fails to parse whenever the
-	// variable is set, and that config error stops the command. Nothing
+	// variable holds a value, and that config error stops the command. Nothing
 	// relies on the Go-side env binding: the Helm Jobs read
 	// INVENTARIO_BACKOFFICE_BOOTSTRAP_MFA_ENFORCED in shell and forward it as
 	// the --mfa-enforced CLI flag (job-init-data.yaml / job-setup.yaml), and the

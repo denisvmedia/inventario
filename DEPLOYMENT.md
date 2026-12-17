@@ -255,10 +255,11 @@ sends the digest at midnight UTC. A key with no value (`smtp_port:`) keeps the
 default. A value that cannot be parsed, such as `smtp_port: "abc"`, or a key
 written twice stops every `inventario` command with an error that names the
 key; so does an environment variable that cannot be parsed, such as
-`INVENTARIO_RUN_SMTP_PORT=abc` or `INVENTARIO_RUN_SMTP_USE_TLS=""`. An
-environment variable set to an empty string is a value: for a text setting it
-replaces the value in the file with an empty one. Help and shell completion
-still work.
+`INVENTARIO_RUN_SMTP_PORT=abc`. An environment variable set to an empty string
+counts as unset for a number, a true/false or a duration setting, so the file
+value or the default applies; for a text setting it is a value and replaces
+the value in the file with an empty one. Help and shell completion still
+work.
 
 ```yaml
 # db_dsn is a top-level key (not nested under a "database:" key).

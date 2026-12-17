@@ -127,16 +127,32 @@ func TestReadSection_EmptyEnvVarOverridesFileString(t *testing.T) {
 // TestReadSection_UnparseableEnvVarIsAnError pins that a variable that is not
 // a value of its field's type, here an empty string for a bool, is reported
 // with its name, and that the other fields are still read.
+func TestReadSection_EmptyEnvVarIsUnsetForNonTextFields(t *testing.T) {
+	c := qt.New(t)
+	useConfigFile(c, "zeros:\n  enabled: false\n  port: 2525\n")
+	for _, name := range []string{"ENABLED", "PORT", "LIMIT", "HOUR", "TIMEOUT"} {
+		c.Setenv("INVENTARIO_ZEROS_"+name, "")
+	}
+
+	var got defaultsSection
+	c.Assert(shared.ReadSection("zeros", &got), qt.IsNil)
+
+	want := builtInDefaults
+	want.Enabled = false
+	want.Port = 2525
+	c.Assert(got, qt.DeepEquals, want)
+}
+
 func TestReadSection_UnparseableEnvVarIsAnError(t *testing.T) {
 	c := qt.New(t)
 	useConfigFile(c, "zeros:\n  enabled: false\n  name: smtp\n")
-	c.Setenv("INVENTARIO_ZEROS_ENABLED", "")
+	c.Setenv("INVENTARIO_ZEROS_ENABLED", "maybe")
 	c.Setenv("INVENTARIO_ZEROS_PORT", "2525")
 
 	var got defaultsSection
 	err := shared.ReadSection("zeros", &got)
 
-	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta(`environment variable INVENTARIO_ZEROS_ENABLED: strconv.ParseBool: parsing "": invalid syntax`))
+	c.Assert(err, qt.ErrorMatches, regexp.QuoteMeta(`environment variable INVENTARIO_ZEROS_ENABLED: strconv.ParseBool: parsing "maybe": invalid syntax`))
 	c.Assert(got.Enabled, qt.IsFalse)
 	c.Assert(got.Port, qt.Equals, 2525)
 	c.Assert(got.Name, qt.Equals, "smtp")
