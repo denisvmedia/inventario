@@ -12,6 +12,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 import { useTheme } from "@/components/theme-provider"
 import { TOAST_BOTTOM_INSET_PROPERTY } from "@/components/ui/dialog-phone"
+import { useToasterFocus } from "@/components/ui/toaster-focus"
 
 // Below `sm` a full-screen dialog sets this property to the height of its
 // footer and of the on-screen keyboard, so toasts sit above its buttons. It
@@ -23,6 +24,7 @@ const mobileOffset = { bottom: `calc(16px + ${dialogInset})` }
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
+  useToasterFocus()
 
   return (
     <Sonner
