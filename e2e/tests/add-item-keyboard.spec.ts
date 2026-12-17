@@ -89,9 +89,10 @@ async function pickType(page: Page) {
   await tabTo(page, type);
   await press(type, 'Enter');
   const option = page.getByRole('listbox').getByRole('option', { name: /^Other$/ });
-  for (let i = 0; i < 40 && !(await option.evaluate((el) => el === document.activeElement)); i++) {
-    await page.keyboard.press('ArrowDown');
-  }
+  // Typing the name goes straight to the option. Stepping down with the
+  // arrow keys sometimes stops at the last visible option in Chromium while
+  // the list grows on scroll.
+  await page.keyboard.type('Other');
   await press(option, 'Enter');
   await expect(type).toContainText('Other');
 }
