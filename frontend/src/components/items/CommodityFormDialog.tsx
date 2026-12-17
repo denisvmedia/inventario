@@ -2905,7 +2905,7 @@ function PurchaseStep(props: any) {
 
       {/* Mock AddItemDialog L1198-L1233: foreign-currency variant
           renders an amber-bordered card with the "Foreign currency
-          detected" banner, the Converted Purchase Price field, an OR
+          detected" banner, the converted original price field, an OR
           divider, and the Current Value field. Same-currency drops
           the converted-price field entirely (the original price is
           already in group currency) and renders a plain Current
