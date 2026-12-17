@@ -252,6 +252,8 @@ func RunCommoditySearchContract(t *testing.T, newEnv func(t *testing.T) Commodit
 
 	t.Run("statuses", func(t *testing.T) { runStatusesCase(t, newEnv) })
 
+	t.Run("types", func(t *testing.T) { runTypesCase(t, newEnv) })
+
 	t.Run("tag labels stay within their kind", func(t *testing.T) {
 		c := qt.New(t)
 		env := newEnv(t)
@@ -642,6 +644,44 @@ func runStatusesCase(t *testing.T, newEnv func(t *testing.T) CommoditySearchEnv)
 	counts, err := env.Commodities.CountEach(env.Ctx, opts)
 	c.Assert(err, qt.IsNil)
 	c.Check(counts, qt.DeepEquals, []int{1, 1, 1, 1, 1, 1, 1})
+}
+
+// runTypesCase checks that the Types filter keeps the items of the listed
+// types and leaves out the others, and that an empty list filters nothing.
+func runTypesCase(t *testing.T, newEnv func(t *testing.T) CommoditySearchEnv) {
+	c := qt.New(t)
+	env := newEnv(t)
+	for _, typ := range []models.CommodityType{
+		models.CommodityTypeElectronics,
+		models.CommodityTypeEquipment,
+		models.CommodityTypeFurniture,
+		models.CommodityTypeOther,
+	} {
+		_, err := env.Commodities.Create(env.Ctx, models.Commodity{
+			Name:                  string(typ),
+			ShortName:             string(typ),
+			Type:                  typ,
+			AreaID:                new(env.AreaID),
+			Count:                 1,
+			OriginalPriceCurrency: "USD",
+			Status:                models.CommodityStatusInUse,
+		})
+		c.Assert(err, qt.IsNil, qt.Commentf("seeding %s", typ))
+	}
+
+	got, total, err := env.Commodities.ListPaginated(env.Ctx, 0, 50, registry.CommodityListOptions{
+		Types: []models.CommodityType{models.CommodityTypeEquipment, models.CommodityTypeFurniture},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Check(names(got), qt.DeepEquals, []string{"equipment", "furniture"})
+	c.Check(total, qt.Equals, 2)
+
+	got, total, err = env.Commodities.ListPaginated(env.Ctx, 0, 50, registry.CommodityListOptions{
+		Types: []models.CommodityType{},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Check(names(got), qt.DeepEquals, []string{"electronics", "equipment", "furniture", "other"})
+	c.Check(total, qt.Equals, 4)
 }
 
 // runDraftsOnlyCase checks DraftsOnly: it keeps the live items marked as
