@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"text/tabwriter"
 
@@ -36,7 +35,9 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 		Long: `List users with filtering and pagination options.
 
 This command displays users in a table format by default, with options for
-filtering by tenant, active status, and searching by email or name.
+filtering by tenant, active status, and searching by email or name. The
+AWAITS EMAIL CONFIRMATION column marks an inactive account that becomes active
+when its owner confirms the email address.
 
 FILTERING:
   • Tenant: Filter by tenant ID or slug
@@ -183,18 +184,23 @@ func (c *Command) validateFilters(cfg *Config) error {
 
 // outputJSON outputs users in JSON format
 func (c *Command) outputJSON(users []*models.User, totalCount int, cfg *Config, tenantMap map[string]*models.Tenant) error {
-	// Enhance users with tenant information
-	type UserWithTenant struct {
-		*models.User
-		Tenant *models.Tenant `json:"tenant"`
-	}
-
-	var enhancedUsers []UserWithTenant
+	// Each user is its own JSON object plus "tenant" and
+	// "awaits_email_confirmation". models.User has its own MarshalJSON, so a
+	// struct that embeds it would marshal as the user alone and drop the
+	// added keys; the user's keys go through a map instead.
+	enhancedUsers := make([]map[string]any, 0, len(users))
 	for _, user := range users {
-		enhancedUsers = append(enhancedUsers, UserWithTenant{
-			User:   user,
-			Tenant: tenantMap[user.TenantID],
-		})
+		raw, err := json.Marshal(user)
+		if err != nil {
+			return fmt.Errorf("failed to encode user %s: %w", user.ID, err)
+		}
+		var entry map[string]any
+		if err := json.Unmarshal(raw, &entry); err != nil {
+			return fmt.Errorf("failed to encode user %s: %w", user.ID, err)
+		}
+		entry["tenant"] = tenantMap[user.TenantID]
+		entry["awaits_email_confirmation"] = user.AwaitsEmailConfirmation()
+		enhancedUsers = append(enhancedUsers, entry)
 	}
 
 	output := map[string]any{
@@ -204,7 +210,7 @@ func (c *Command) outputJSON(users []*models.User, totalCount int, cfg *Config, 
 		"offset":      cfg.Offset,
 	}
 
-	encoder := json.NewEncoder(os.Stdout)
+	encoder := json.NewEncoder(c.Cmd().OutOrStdout())
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(output)
 }
@@ -222,7 +228,7 @@ func (c *Command) outputTable(users []*models.User, totalCount int, cfg *Config,
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 
 	// Print header
-	fmt.Fprintln(w, "ID\tEMAIL\tNAME\tACTIVE\tTENANT\tCREATED")
+	fmt.Fprintln(w, "ID\tEMAIL\tNAME\tACTIVE\tAWAITS EMAIL CONFIRMATION\tTENANT\tCREATED")
 
 	// Print users
 	for _, user := range users {
@@ -232,11 +238,12 @@ func (c *Command) outputTable(users []*models.User, totalCount int, cfg *Config,
 			tenantName = fmt.Sprintf("%s (%s)", tenant.Name, tenant.Slug)
 		}
 
-		fmt.Fprintf(w, "%s\t%s\t%s\t%t\t%s\t%s\n",
+		fmt.Fprintf(w, "%s\t%s\t%s\t%t\t%t\t%s\t%s\n",
 			user.ID,
 			user.Email,
 			user.Name,
 			user.IsActive,
+			user.AwaitsEmailConfirmation(),
 			tenantName,
 			shared.FormatTime(user.CreatedAt, "2006-01-02 15:04"),
 		)

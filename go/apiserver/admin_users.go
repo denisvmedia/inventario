@@ -115,6 +115,10 @@ type AdminUserView struct {
 	IsActive      bool   `json:"is_active"`
 	IsSystemAdmin bool   `json:"is_system_admin"`
 	TenantID      string `json:"tenant_id"`
+	// AwaitsEmailConfirmation is true for an inactive account that becomes
+	// active when its owner confirms the email address. Block and unblock
+	// both end the wait, so their receipts carry false.
+	AwaitsEmailConfirmation bool `json:"awaits_email_confirmation"`
 }
 
 // AdminUserEnvelope is the JSON:API envelope returned by block /
@@ -164,7 +168,9 @@ func (api *adminUsersAPI) avatarURL(r *http.Request) func(*models.User) string {
 // defense-in-depth.
 //
 // @Summary List users for a tenant (admin)
-// @Description Returns users in the target tenant with computed group_membership_count. Tri-state ?is_active. Pagination via ?page&per_page; ?q matches email/name (ILIKE); ?sort=<field> with `-` prefix or ?order=asc|desc.
+// @Description Returns users in the target tenant with computed group_membership_count.
+// @Description `awaits_email_confirmation` marks an inactive account that its owner's email confirmation would activate.
+// @Description Tri-state ?is_active. Pagination via ?page&per_page; ?q matches email/name (ILIKE); ?sort=<field> with `-` prefix or ?order=asc|desc.
 // @Tags admin
 // @Produce json-api
 // @Param tenantID path string true "Tenant ID"
@@ -236,6 +242,7 @@ func (api *adminUsersAPI) listTenantUsers(w http.ResponseWriter, r *http.Request
 //
 // @Summary Get user (admin)
 // @Description Returns the user detail across tenants: identity, is_active, last_login_at, group memberships (group_id, group_slug, group_name, role, joined_at), and active_session_count from unrevoked refresh tokens. No password hash.
+// @Description `awaits_email_confirmation` marks an inactive account that its owner's email confirmation would activate.
 // @Tags admin
 // @Produce json-api
 // @Param userID path string true "User ID"
@@ -362,6 +369,7 @@ func (api *adminUsersAPI) getUser(w http.ResponseWriter, r *http.Request) {
 // required for the latter).
 // @Summary Block (deactivate) a user account
 // @Description Sets the user's `is_active` flag to false, revokes every refresh token, and bumps the JWT-blacklist staleness threshold so live access tokens are rejected on next use.
+// @Description An account that waits for its email confirmation stops waiting: confirming the address afterwards leaves it inactive.
 // @Description Returns 422 with `admin.block.self_blocked` when the caller targets their own account, and 422 with `admin.block.admin_requires_force` when targeting another system admin without `force=true`.
 // @Description Body-validation rejections surface as 422 with `admin.block.reason_required` (missing or blank `reason`) or `admin.block.reason_too_long` (reason exceeds 500 characters).
 // @Tags admin
@@ -500,6 +508,7 @@ func (api *adminUsersAPI) blockUser(w http.ResponseWriter, r *http.Request) {
 // from before the block stay rejected even after unblock (#1747 spec).
 // @Summary Unblock (reactivate) a user account
 // @Description Sets the user's `is_active` flag back to true. Does NOT re-issue tokens — the user must log in again.
+// @Description An account that waits for its email confirmation is activated without it.
 // @Description Does NOT clear the JWT-blacklist staleness threshold either, so any access tokens that were issued before the block stay rejected until the iat-staleness ring expires.
 // @Description Body-validation rejections surface as 422 with `admin.block.reason_required` (missing or blank `reason`) or `admin.block.reason_too_long` (reason exceeds 500 characters); the codes are shared with the block endpoint.
 // @Tags admin
@@ -827,6 +836,8 @@ func (api *adminUsersAPI) writeUserEnvelopeKnownAdmin(w http.ResponseWriter, r *
 				IsActive:      u.IsActive,
 				IsSystemAdmin: isAdmin,
 				TenantID:      u.TenantID,
+				// Not a column: derived as the verify endpoint reads it.
+				AwaitsEmailConfirmation: u.AwaitsEmailConfirmation(),
 			},
 		},
 	}

@@ -152,6 +152,11 @@ type AdminUserListItem struct {
 	// operator and session that requested the list. Absent when the user has
 	// none.
 	AvatarURL string `json:"avatar_url,omitempty"`
+	// AwaitsEmailConfirmation is true for an inactive account that becomes
+	// active when its owner confirms the email address
+	// (models.User.AwaitsEmailConfirmation). An administrator's block or
+	// activation ends the wait.
+	AwaitsEmailConfirmation bool `json:"awaits_email_confirmation"`
 }
 
 // AdminUsersResponse is the JSON:API envelope for GET
@@ -180,6 +185,9 @@ func NewAdminUsersResponse(items []*registry.AdminUserListItem, page, perPage, t
 			LastLoginAt:          u.LastLoginAt,
 			CreatedAt:            u.CreatedAt,
 			GroupMembershipCount: it.GroupMembershipCount,
+			// Not a column: derived from the flags as the verify endpoint
+			// reads them.
+			AwaitsEmailConfirmation: u.AwaitsEmailConfirmation(),
 		}
 		if avatarURL != nil {
 			item.AvatarURL = avatarURL(u)
@@ -232,6 +240,8 @@ type AdminUserDetail struct {
 	// AvatarURL is a signed URL of the user's profile photo, valid for the
 	// operator and session that requested it. Absent when the user has none.
 	AvatarURL string `json:"avatar_url,omitempty"`
+	// AwaitsEmailConfirmation: see AdminUserListItem.
+	AwaitsEmailConfirmation bool `json:"awaits_email_confirmation"`
 }
 
 // AdminUserResponse is the JSON:API envelope for GET /admin/users/{userID}.
@@ -282,6 +292,8 @@ func NewAdminUserResponse(in AdminUserResponseInput) *AdminUserResponse {
 			GroupMemberships:   memberships,
 			ActiveSessionCount: in.ActiveSessionCount,
 			AvatarURL:          in.AvatarURL,
+			// Not a column: see NewAdminUsersResponse.
+			AwaitsEmailConfirmation: u.AwaitsEmailConfirmation(),
 		},
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"text/tabwriter"
 
@@ -36,7 +35,8 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 		Long: `Get detailed information about a specific user by ID or email.
 
 This command displays comprehensive user information including tenant details,
-role, active status, and metadata. It supports lookup by either user ID
+role, active status, whether the account waits for its email confirmation, and
+metadata. It supports lookup by either user ID
 or email address for convenience.
 
 LOOKUP METHODS:
@@ -134,11 +134,12 @@ func (c *Command) getUser(cfg *Config, dbConfig *shared.DatabaseConfig, idOrEmai
 // outputJSON outputs user information in JSON format
 func (c *Command) outputJSON(user *models.User, tenant *models.Tenant) error {
 	output := map[string]any{
-		"user":   user,
-		"tenant": tenant,
+		"user":                      user,
+		"tenant":                    tenant,
+		"awaits_email_confirmation": user.AwaitsEmailConfirmation(),
 	}
 
-	encoder := json.NewEncoder(os.Stdout)
+	encoder := json.NewEncoder(c.Cmd().OutOrStdout())
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(output)
 }
@@ -156,6 +157,9 @@ func (c *Command) outputTable(user *models.User, tenant *models.Tenant) error {
 	fmt.Fprintf(w, "Email\t%s\n", user.Email)
 	fmt.Fprintf(w, "Name\t%s\n", user.Name)
 	fmt.Fprintf(w, "Active\t%t\n", user.IsActive)
+	// An inactive account that its owner's email confirmation would
+	// activate, as opposed to one an administrator has to activate.
+	fmt.Fprintf(w, "Awaits Email Confirmation\t%t\n", user.AwaitsEmailConfirmation())
 	fmt.Fprintf(w, "Tenant\t%s (%s)\n", tenant.Name, tenant.Slug)
 	fmt.Fprintf(w, "Tenant ID\t%s\n", user.TenantID)
 	fmt.Fprintf(w, "Created\t%s\n", shared.FormatTime(user.CreatedAt, "2006-01-02 15:04:05"))
