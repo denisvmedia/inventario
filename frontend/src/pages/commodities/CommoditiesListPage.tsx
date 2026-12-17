@@ -1190,7 +1190,10 @@ function SearchAndFilters(props: ToolbarProps) {
     : ""
   return (
     <>
-      <div className="relative min-w-[min(100%,15rem)] max-w-md flex-1">
+      <search
+        aria-label={t("commodities:list.searchLabel")}
+        className="relative min-w-[min(100%,15rem)] max-w-md flex-1"
+      >
         <Search
           className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
           aria-hidden="true"
@@ -1229,7 +1232,7 @@ function SearchAndFilters(props: ToolbarProps) {
             {t("commodities:list.searchFields")}
           </PopoverContent>
         </Popover>
-      </div>
+      </search>
 
       <Button
         type="button"
