@@ -50,6 +50,7 @@ export const commodityKeys = {
     [...commodityKeys.group(slug), "brands", query.trim()] as const,
   detail: (slug: string, id: string) => [...commodityKeys.group(slug), "detail", id] as const,
   values: (slug: string) => [...commodityKeys.group(slug), "values"] as const,
+  counts: (slug: string, day: number) => [...commodityKeys.group(slug), "counts", day] as const,
   events: (
     slug: string,
     id: string,
