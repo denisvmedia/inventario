@@ -423,7 +423,10 @@ func (api *adminUsersAPI) blockUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !target.IsActive {
+	// An inactive account that still waits for its email confirmation is
+	// not blocked yet: the write below clears the pending flag, so
+	// confirming the address afterwards leaves the account inactive.
+	if !target.IsActive && !target.PendingEmailVerification {
 		// Idempotent: the user is already blocked. Re-run the cascade
 		// anyway — the blacklist ring has a 30-min TTL, so a re-block
 		// after the ring expired (or after a freshly-issued token
@@ -460,13 +463,13 @@ func (api *adminUsersAPI) blockUser(w http.ResponseWriter, r *http.Request) {
 
 	// Forced flag is true only when the operator explicitly overrode
 	// the admin-on-admin guard AND the block actually fires (target
-	// was active above). Surface it on the audit row so post-hoc
+	// was not blocked above). Surface it on the audit row so post-hoc
 	// analysis can pivot on "operator blocked a live peer admin"
 	// without re-parsing the breadcrumb JSON.
 	forced := targetIsAdmin && req.Force
 
 	updated := *target
-	updated.IsActive = false
+	updated.SetActive(false)
 	saved, err := api.factorySet.UserRegistry.Update(r.Context(), updated)
 	if err != nil {
 		slog.Log(r.Context(), errorLogLevel(err), "admin block: failed to deactivate user", "user_id", target.ID, "error", err)
@@ -553,7 +556,7 @@ func (api *adminUsersAPI) unblockUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	updated := *target
-	updated.IsActive = true
+	updated.SetActive(true)
 	saved, err := api.factorySet.UserRegistry.Update(r.Context(), updated)
 	if err != nil {
 		slog.Log(r.Context(), errorLogLevel(err), "admin unblock: failed to reactivate user", "user_id", target.ID, "error", err)
