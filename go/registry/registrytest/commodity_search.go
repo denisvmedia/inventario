@@ -193,6 +193,8 @@ func RunCommoditySearchContract(t *testing.T, newEnv func(t *testing.T) Commodit
 			{field: registry.CommoditySortOriginalPrice, desc: true, want: []string{"Bravo", "Alpha", "Charlie"}},
 			{field: registry.CommoditySortPurchaseDate, want: []string{"Bravo", "Alpha", "Charlie"}},
 			{field: registry.CommoditySortPurchaseDate, desc: true, want: []string{"Alpha", "Bravo", "Charlie"}},
+			{field: registry.CommoditySortWarrantyExpiresAt, want: []string{"Bravo", "Alpha", "Charlie"}},
+			{field: registry.CommoditySortWarrantyExpiresAt, desc: true, want: []string{"Alpha", "Bravo", "Charlie"}},
 		} {
 			name := string(tc.field)
 			if tc.desc {
@@ -466,18 +468,25 @@ func seedSearchGroup(c *qt.C, env CommoditySearchEnv) *models.Commodity {
 	return hose
 }
 
-// seedSortGroup creates three items: Alpha and Bravo with known prices and
-// purchase dates (Bravo's current value a known zero), and Charlie with
-// neither.
+// seedSortGroup creates three items: Alpha and Bravo with known prices,
+// purchase dates and warranty end dates (Bravo's current value a known
+// zero), and Charlie with none of them.
 func seedSortGroup(c *qt.C, env CommoditySearchEnv) {
 	c.Helper()
 	for _, seed := range []struct {
 		name              string
 		original, current *decimal.Decimal
 		purchased         models.PDate
+		warranty          models.PDate
 	}{
-		{name: "Alpha", original: new(decimal.NewFromInt(5)), current: new(decimal.NewFromInt(5)), purchased: models.ToPDate("2024-01-01")},
-		{name: "Bravo", original: new(decimal.NewFromInt(20)), current: new(decimal.Zero), purchased: models.ToPDate("2023-01-01")},
+		{
+			name: "Alpha", original: new(decimal.NewFromInt(5)), current: new(decimal.NewFromInt(5)),
+			purchased: models.ToPDate("2024-01-01"), warranty: models.ToPDate("2030-01-01"),
+		},
+		{
+			name: "Bravo", original: new(decimal.NewFromInt(20)), current: new(decimal.Zero),
+			purchased: models.ToPDate("2023-01-01"), warranty: models.ToPDate("2029-01-01"),
+		},
 		{name: "Charlie"},
 	} {
 		_, err := env.Commodities.Create(env.Ctx, models.Commodity{
@@ -491,6 +500,7 @@ func seedSortGroup(c *qt.C, env CommoditySearchEnv) {
 			CurrentPrice:          seed.current,
 			Status:                models.CommodityStatusInUse,
 			PurchaseDate:          seed.purchased,
+			WarrantyExpiresAt:     seed.warranty,
 		})
 		c.Assert(err, qt.IsNil, qt.Commentf("seeding %s", seed.name))
 	}

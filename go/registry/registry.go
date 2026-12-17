@@ -152,6 +152,9 @@ const (
 	CommoditySortCurrentPrice   CommoditySortField = "current_price"
 	CommoditySortOriginalPrice  CommoditySortField = "original_price"
 	CommoditySortCount          CommoditySortField = "count"
+	// CommoditySortWarrantyExpiresAt orders by the warranty end date; items
+	// without one come last in both directions.
+	CommoditySortWarrantyExpiresAt CommoditySortField = "warranty_expires_at"
 )
 
 // IsValid reports whether s is one of the known sort fields. Callers
@@ -161,7 +164,8 @@ const (
 func (s CommoditySortField) IsValid() bool {
 	switch s {
 	case CommoditySortName, CommoditySortRegisteredDate, CommoditySortPurchaseDate,
-		CommoditySortCurrentPrice, CommoditySortOriginalPrice, CommoditySortCount:
+		CommoditySortCurrentPrice, CommoditySortOriginalPrice, CommoditySortCount,
+		CommoditySortWarrantyExpiresAt:
 		return true
 	}
 	return false
@@ -1367,6 +1371,15 @@ type LoanListOptions struct {
 	// Now is the server clock used to evaluate LoanStateOverdue. Pass
 	// time.Time{} for "use real now"; tests pass a frozen value.
 	Now time.Time
+	// DueBy, when set (YYYY-MM-DD), keeps only the loans whose due-back
+	// date is set and falls on or before it, overdue ones included. The
+	// comparison is lexicographic, which is correct for ISO dates.
+	DueBy string
+	// SortByDue orders the result by due-back date, earliest first, then
+	// by lent_at desc, instead of by lent_at desc. Loans without a due-back
+	// date come last. With DueBy, a limit then drops the latest due dates
+	// rather than the oldest loans.
+	SortByDue bool
 }
 
 // CommodityLoanRegistry is the group-scoped registry of commodity_loans.
@@ -1395,7 +1408,8 @@ type CommodityLoanRegistry interface {
 	GetOpenForCommodity(ctx context.Context, commodityID string) (*models.CommodityLoan, error)
 
 	// ListPaginated returns a paginated, group-wide list of loans
-	// filtered by state, ordered by lent_at desc. Pass a zero
+	// filtered by state (and by due-back date with opts.DueBy), ordered by
+	// lent_at desc, or by due-back date with opts.SortByDue. Pass a zero
 	// LoanListOptions for "all rows".
 	ListPaginated(ctx context.Context, offset, limit int, opts LoanListOptions) ([]*models.CommodityLoan, int, error)
 

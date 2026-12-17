@@ -150,8 +150,12 @@ type Export struct {
 	Type ExportType `json:"type" db:"type"`
 	//ptah:schema:field name="status" type="TEXT" not_null="true"
 	Status ExportStatus `json:"status" db:"status" userinput:"false"`
+	// Whether the archive holds the contents of the files in its scope. An
+	// export created through the API always does, so the server sets it to
+	// true and ignores a value sent in the request. For an imported backup it
+	// says whether the archive held any file contents.
 	//ptah:schema:field name="include_file_data" type="BOOLEAN" not_null="true" default="false"
-	IncludeFileData bool `json:"include_file_data" db:"include_file_data"`
+	IncludeFileData bool `json:"include_file_data" db:"include_file_data" userinput:"false" readonly:"true"`
 	//ptah:schema:field name="selected_items" type="JSONB"
 	SelectedItems ValuerSlice[ExportSelectedItem] `json:"selected_items" db:"selected_items"`
 	//ptah:schema:field name="file_id" type="TEXT" foreign="files(id)" foreign_key_name="fk_export_file" on_delete="SET NULL"
@@ -233,6 +237,9 @@ func NewExportFromUserInput(export *Export) Export {
 	result.CreatedDate = PNow()
 	result.Status = ExportStatusPending
 	result.Imported = false
+	// The exporter bundles every file in scope; there is no backup without
+	// file contents.
+	result.IncludeFileData = true
 
 	return result
 }

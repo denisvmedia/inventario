@@ -51,6 +51,27 @@ describe("<MFAChallenge />", () => {
     expect(screen.getByTestId("mfa-code-input").getAttribute("data-mode")).toBe("totp")
   })
 
+  // #3358: no control regenerates backup codes; a new set comes from turning
+  // two-factor authentication off and setting it up again.
+  it("tells how to get new backup codes in backup-code mode", async () => {
+    const user = userEvent.setup()
+    renderWithProviders({
+      children: (
+        <MFAChallenge
+          mfaToken="challenge-jwt"
+          email="alex@example.com"
+          onSuccess={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      ),
+    })
+
+    await user.click(await screen.findByTestId("mfa-toggle-mode"))
+    const hint = screen.getByText(/^Backup codes are single-use\./)
+    expect(hint).toHaveTextContent(/disable two-factor authentication .* and set it up again/)
+    expect(hint).not.toHaveTextContent(/regenerat/i)
+  })
+
   it("submit is disabled until the user types something", async () => {
     const user = userEvent.setup()
     renderWithProviders({

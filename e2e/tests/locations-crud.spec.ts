@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { test } from '../fixtures/app-fixture.js';
+import { createArea } from './includes/areas.js';
 import { createLocation, deleteLocation, editLocationViaDetail } from './includes/locations.js';
 import { TO_LOCATIONS, navigateTo } from './includes/navigate.js';
 
@@ -48,6 +49,56 @@ test.describe('Locations CRUD', () => {
 
     recorder.log(`Step ${step++}: deleting "${renamed.name}"`);
     await deleteLocation(page, recorder, renamed.name, locationId);
+  });
+
+  // #3356: a location whose areas hold no items gets the plain confirmation,
+  // not the keep-or-delete choice for "0 items". The confirmation names the
+  // areas the delete removes, and the delete carries the unlink strategy the
+  // server needs for a location with areas.
+  test('deletes a location whose areas hold no items after a plain confirmation (#3356)', async ({
+    page,
+    recorder,
+  }) => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const target = {
+      name: `E2E Empty Areas ${suffix}`,
+      address: `3 Empty Way, Test City`,
+    };
+
+    let step = 1;
+    recorder.log(`Step ${step++}: navigating to /locations`);
+    await navigateTo(page, recorder, TO_LOCATIONS);
+
+    recorder.log(`Step ${step++}: creating "${target.name}" with one empty area`);
+    const locationId = await createLocation(page, recorder, target);
+    // createArea leaves the page on the location's detail page.
+    await createArea(page, recorder, { name: `E2E Empty Area ${suffix}` }, target.name);
+
+    recorder.log(`Step ${step++}: deleting the location from its detail page`);
+    await page.locator('[data-testid="location-detail-delete"]').click();
+    const confirmDialog = page.locator('[data-testid="confirm-dialog"]');
+    await expect(confirmDialog).toBeVisible({ timeout: 10000 });
+    await expect(confirmDialog).toContainText('Its 1 area is deleted too.');
+    await expect(page.locator('[data-testid="delete-with-items-dialog"]')).toHaveCount(0);
+    await recorder.takeScreenshot('location-delete-empty-areas-01-confirm');
+
+    const [deleteResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname.endsWith(`/locations/${locationId}`) &&
+          response.request().method() === 'DELETE',
+        { timeout: 30000 },
+      ),
+      page.locator('[data-testid="confirm-accept"]').click(),
+    ]);
+    expect(deleteResponse.status()).toBe(204);
+    expect(new URL(deleteResponse.url()).searchParams.get('strategy')).toBe('unlink');
+
+    await page.waitForURL((url) => /\/locations(\?|$)/.test(url.pathname), { timeout: 30000 });
+    await expect(
+      page.locator(`[data-testid="location-card"][data-location-id="${locationId}"]`),
+    ).toHaveCount(0, { timeout: 30000 });
+    await recorder.takeScreenshot('location-delete-empty-areas-02-deleted');
   });
 
   // #1654 regression: the per-row "more actions" trigger

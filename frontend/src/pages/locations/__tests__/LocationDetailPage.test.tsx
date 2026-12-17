@@ -405,9 +405,82 @@ describe("<LocationDetailPage />", () => {
     await user.click(await screen.findByTestId("location-detail-area-delete"))
     const dialog = await screen.findByTestId("delete-with-items-dialog")
     expect(within(dialog).getByText('Delete area "Kitchen"?')).toBeInTheDocument()
-    // The copy reflects the accurate (incl. inactive) count of 1, not the
-    // empty page sample — proving the gate consulted useAreaItemCounter.
-    expect(within(dialog).getByText(/still holds 1 item\b/i)).toBeInTheDocument()
+    // The copy reflects the server's count (inactive items included) of 1,
+    // not the empty page sample, and says the item is inactive.
+    expect(within(dialog).getByText(/still holds 1 inactive item\b/i)).toBeInTheDocument()
+  })
+
+  // #3356: the choice dialog is for a location whose areas hold items. One
+  // whose areas are all empty gets the plain confirmation, which names the
+  // areas the delete removes, and the delete carries the unlink strategy
+  // the server needs for a location with areas.
+  it("confirms the delete of a location whose areas hold no items without the choice dialog", async () => {
+    const user = userEvent.setup()
+    const deletes: string[] = []
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...locationHandlers.detail(SLUG, "loc1", locationResource("loc1", { name: "Main House" })),
+      ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Main House" })]),
+      ...areaHandlers.list(SLUG, [
+        areaResource("a1", { name: "Kitchen", location_id: "loc1" }),
+        areaResource("a2", { name: "Workshop", location_id: "loc1" }),
+      ]),
+      ...commodityHandlers.list(SLUG, []),
+      ...fileHandlers.list(SLUG, []),
+      ...tagHandlers.list(SLUG, []),
+      http.delete(apiUrl(`/g/${SLUG}/locations/loc1`), ({ request }) => {
+        deletes.push(new URL(request.url).search)
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+    renderDetail(`/g/${SLUG}/locations/loc1`)
+    await screen.findAllByTestId("location-detail-area")
+    await user.click(screen.getByTestId("location-detail-delete"))
+    const confirmDialog = await screen.findByTestId("confirm-dialog")
+    expect(screen.queryByTestId("delete-with-items-dialog")).not.toBeInTheDocument()
+    expect(
+      within(confirmDialog).getByText("Its 2 areas are deleted too. This cannot be undone.")
+    ).toBeInTheDocument()
+    await user.click(within(confirmDialog).getByTestId("confirm-accept"))
+    await waitFor(() => expect(deletes).toEqual(["?strategy=unlink"]))
+  })
+
+  // #3356: the area tiles count active items only; the delete takes the
+  // inactive ones too. The dialog states the server's count and how many of
+  // the items are inactive.
+  it("states how many of the location's items are inactive when the tiles leave them out", async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...locationHandlers.detail(SLUG, "loc1", locationResource("loc1", { name: "Home" })),
+      ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Home" })]),
+      ...areaHandlers.list(SLUG, [areaResource("a1", { name: "Kitchen", location_id: "loc1" })]),
+      ...fileHandlers.list(SLUG, []),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const url = new URL(request.url)
+        const includeInactive = url.searchParams.get("include_inactive") === "true"
+        if (url.searchParams.get("location_id") === "loc1") {
+          return HttpResponse.json({ data: [], meta: { commodities: includeInactive ? 23 : 18 } })
+        }
+        // The page sample behind the tiles: active items only.
+        return HttpResponse.json({
+          data: [
+            commodityResource("c1", { name: "Espresso", area_id: "a1", status: "in_use" }),
+            commodityResource("c2", { name: "Toaster", area_id: "a1", status: "in_use" }),
+          ],
+        })
+      })
+    )
+    renderDetail(`/g/${SLUG}/locations/loc1`)
+    const tile = await screen.findByTestId("location-detail-area")
+    expect(within(tile).getByText("2 items")).toBeInTheDocument()
+    await user.click(screen.getByTestId("location-detail-delete"))
+    const dialog = await screen.findByTestId("delete-with-items-dialog")
+    expect(
+      within(dialog).getByText(
+        "This location still holds 23 items, 5 of them inactive. Choose what happens to them."
+      )
+    ).toBeInTheDocument()
   })
 
   it("shows the drop overlay while files are dragged over the location detail page (#1448)", async () => {

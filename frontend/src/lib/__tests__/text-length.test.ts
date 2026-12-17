@@ -38,7 +38,7 @@ const cases: LimitCase[] = [
   {
     name: "account name on sign-up",
     schema: registerSchema,
-    valid: { name: "Alex", email: "a@b.c", password: "secret", acceptTerms: true },
+    valid: { name: "Alex", email: "a@b.c", password: "Secret-pw1", acceptTerms: true },
     field: "name",
     limit: 100,
   },

@@ -10,6 +10,7 @@ import (
 
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/services/notifications"
 )
 
 var (
@@ -75,7 +76,8 @@ type PatchSettingRequest struct {
 
 // getSettings returns the current settings.
 // @Summary Get current settings
-// @Description get current settings
+// @Description Get the current user's settings. A notification toggle the user has not set
+// @Description carries the value the server applies, so a client needs no defaults of its own.
 // @Tags settings
 // @Accept  json
 // @Produce  json
@@ -104,7 +106,7 @@ func (api *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) { //
 	w.Header().Set("Content-Type", "application/json")
 
 	// Return the settings object
-	if err := json.NewEncoder(w).Encode(settings); err != nil {
+	if err := json.NewEncoder(w).Encode(notifications.WithDefaults(settings)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -112,7 +114,8 @@ func (api *settingsAPI) getSettings(w http.ResponseWriter, r *http.Request) { //
 
 // updateSettings updates the entire settings object.
 // @Summary Update settings
-// @Description update entire settings object
+// @Description update entire settings object. Like GET, the response carries the value the server
+// @Description applies for every notification toggle the user has not set.
 // @Tags settings
 // @Accept  json
 // @Produce  json
@@ -157,7 +160,7 @@ func (api *settingsAPI) updateSettings(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	// Return the updated settings
-	if err := json.NewEncoder(w).Encode(updatedSettings); err != nil {
+	if err := json.NewEncoder(w).Encode(notifications.WithDefaults(updatedSettings)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -165,7 +168,8 @@ func (api *settingsAPI) updateSettings(w http.ResponseWriter, r *http.Request) {
 
 // patchSetting updates a specific setting field.
 // @Summary Patch setting
-// @Description update a specific setting field.
+// @Description update a specific setting field. Like GET, the response carries the value the server
+// @Description applies for every notification toggle the user has not set.
 // @Tags settings
 // @Accept  json
 // @Produce  json
@@ -239,7 +243,7 @@ func (api *settingsAPI) patchSetting(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	// Return the updated settings
-	if err := json.NewEncoder(w).Encode(updatedSettings); err != nil {
+	if err := json.NewEncoder(w).Encode(notifications.WithDefaults(updatedSettings)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

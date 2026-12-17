@@ -62,7 +62,7 @@ type commoditiesAPI struct {
 // @Param no_purchase_date query bool false "Only items whose purchase date is unknown"
 // @Param cf query []string false "Custom field condition as <field id>:<op>[:<value>], op one of set, unset, eq, contains, gte, lte, in; repeat for several (AND). A field the group does not have matches no item" collectionFormat(multi)
 // @Param include_inactive query bool false "Include drafts and non-in_use commodities (default true; false hides them)"
-// @Param sort query string false "Sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.<field id> for a custom field (items without a value last); prefix with '-' for descending"
+// @Param sort query string false "Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.<field id> for a custom field (items without a value last); prefix with '-' for descending"
 // @Param warranty_status query []string false "Filter by computed warranty status (active, expiring, expired, none); repeat to OR" collectionFormat(multi)
 // @Param warranty_expires_before query string false "Restrict to commodities whose warranty expires strictly before YYYY-MM-DD"
 // @Param lent_out query bool false "Filter by current loan state: true = only currently lent (open loan), false = only currently not-lent"
