@@ -277,9 +277,9 @@ func registrationVariants(email string) []struct {
 // TestHandleRegister_AnswerDoesNotRevealExistingAccount pins the promise of
 // RegisterResponse: within one mode, every registration variant gets the
 // same status, a byte-identical body and the same headers, and pays the same
-// hashing work, so neither the answer nor its timing tells whether the email
-// has an account. It also pins that a valid invite decides the status before
-// the registration mode does.
+// hashing work, so neither the answer nor a skipped password hash tells
+// whether the email has an account. It also pins that a valid invite decides
+// the status before the registration mode does.
 func TestHandleRegister_AnswerDoesNotRevealExistingAccount(t *testing.T) {
 	const email = "someone@example.com"
 	modes := []struct {

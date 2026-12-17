@@ -247,7 +247,8 @@ func (u *User) CheckPassword(password string) bool {
 }
 
 // bcryptRuns counts the bcrypt computations SetPassword, CheckPassword and
-// EqualizePasswordTiming run at bcryptCost. Nothing in production reads it.
+// EqualizePasswordTiming run, each at the cost of the hash involved. Nothing
+// in production reads it.
 var bcryptRuns atomic.Int64
 
 // BcryptRunsForTesting returns how many bcrypt computations SetPassword,
