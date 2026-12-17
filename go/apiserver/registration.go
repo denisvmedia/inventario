@@ -505,20 +505,20 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 	}
 
 	// Confirming the address activates only an account that waits for
-	// nothing else. An account an administrator deactivated, or one waiting
-	// for approval, keeps its state; the token is still claimed below.
+	// nothing else, and only while the token's address is still the
+	// account's. An account an administrator deactivated, or one waiting for
+	// approval, keeps its state; the token is still claimed below.
 	//
-	// Activate the account before claiming the token. The flip is monotonic,
-	// so a concurrent verify applying it twice is harmless, and ordering it
-	// first means a crash between the two writes leaves the benign "active
-	// user, still-unverified token" (self-heals on retry) instead of the
-	// harmful inverse — a verified token guarding a user that can never be
-	// activated.
-	if !user.IsActive && user.PendingEmailVerification {
-		user.IsActive = true
-		user.PendingEmailVerification = false
-		if _, err := api.userRegistry.Update(r.Context(), *user); err != nil {
-			slog.ErrorContext(r.Context(), "Failed to activate user", "user_id", user.ID, "error", err)
+	// Activate the account before claiming the token. Activation is a
+	// conditional write that a concurrent verify cannot apply twice, and
+	// ordering it first means a crash between the two writes leaves the
+	// benign "active user, still-unverified token" (self-heals on retry)
+	// instead of the harmful inverse — a verified token guarding a user that
+	// can never be activated.
+	if user.AwaitsEmailConfirmation() {
+		user, err = api.activateOnConfirmation(r, user, ev.Email)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "Failed to activate user", "user_id", ev.UserID, "error", err)
 			http.Error(w, "Failed to verify email", http.StatusInternalServerError)
 			return
 		}
@@ -530,7 +530,7 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 	// the one-time first-verification side effects; the losers fall through to
 	// the idempotent "already verified" response without duplicating them
 	// (#1005). On a registry error we surface 500 so the client can retry — the
-	// account is already active, so the retry re-claims cleanly.
+	// activation above does not run twice, so the retry re-claims cleanly.
 	claimed, err := api.verificationRegistry.MarkVerified(r.Context(), token)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to mark verification as used", "verification_id", ev.ID, "error", err)
@@ -558,6 +558,23 @@ func (api *RegistrationAPI) handleVerifyEmail(w http.ResponseWriter, r *http.Req
 	})
 }
 
+// activateOnConfirmation activates the account when the stored row still
+// awaits only the confirmation of email, and returns the account as it is
+// afterwards: an administrator's change that committed first stands.
+func (api *RegistrationAPI) activateOnConfirmation(r *http.Request, user *models.User, email string) (*models.User, error) {
+	activated, err := api.userRegistry.ActivatePendingEmailVerification(r.Context(), user.ID, email)
+	if err != nil {
+		return nil, err
+	}
+	if !activated {
+		return api.userRegistry.Get(r.Context(), user.ID)
+	}
+	updated := *user
+	updated.IsActive = true
+	updated.PendingEmailVerification = false
+	return &updated, nil
+}
+
 // handleResendVerification issues a fresh verification token for an account
 // that waits only for its email confirmation.
 // @Summary Resend verification email
@@ -583,7 +600,7 @@ func (api *RegistrationAPI) handleResendVerification(w http.ResponseWriter, r *h
 		writeJSON(w, http.StatusOK, map[string]string{"message": successMsg})
 		return
 	}
-	if user.IsActive || !user.PendingEmailVerification {
+	if !user.AwaitsEmailConfirmation() {
 		// Only an account that waits for nothing but the confirmation gets a
 		// link: an active one has nothing to confirm, and confirming the
 		// address would not activate a deactivated or approval-pending one.

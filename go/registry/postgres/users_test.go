@@ -105,32 +105,3 @@ func TestUserRegistry_GetByEmail(t *testing.T) {
 		}
 	})
 }
-
-// TestUserRegistry_UpdateWritesPendingEmailVerification: activating an account
-// that waited for its email confirmation clears the flag in the stored row.
-func TestUserRegistry_UpdateWritesPendingEmailVerification(t *testing.T) {
-	c := qt.New(t)
-	set, cleanup := setupTestRegistrySet(t)
-	defer cleanup()
-	admin := getTestUser(c, set)
-	fs := testFactorySet(t)
-	ctx := context.Background()
-	seed := models.User{
-		TenantAwareEntityID:      models.TenantAwareEntityID{TenantID: admin.TenantID},
-		Email:                    "pending@example.com",
-		Name:                     "Pending",
-		PendingEmailVerification: true,
-	}
-	c.Assert(seed.SetPassword("Password1 of Pending"), qt.IsNil)
-	created, err := fs.UserRegistry.Create(ctx, seed)
-	c.Assert(err, qt.IsNil)
-
-	created.SetActive(true)
-	_, err = fs.UserRegistry.Update(ctx, *created)
-	c.Assert(err, qt.IsNil)
-
-	got, err := fs.UserRegistry.Get(ctx, created.ID)
-	c.Assert(err, qt.IsNil)
-	c.Assert(got.IsActive, qt.IsTrue)
-	c.Assert(got.PendingEmailVerification, qt.IsFalse)
-}

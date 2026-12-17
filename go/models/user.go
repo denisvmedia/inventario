@@ -103,7 +103,9 @@ type User struct {
 	// clears the flag. An account without the flag (deactivated by an
 	// administrator, or waiting for approval) stays inactive when its address
 	// is confirmed, and gets no new verification link. Every administrative
-	// change of IsActive clears the flag through SetActive.
+	// change of IsActive clears the flag through SetActive, and a move to
+	// another tenant clears it. Only Create sets it: UserRegistry.Update
+	// keeps a cleared flag cleared.
 	//ptah:schema:field name="pending_email_verification" type="BOOLEAN" not_null="true" default="false"
 	PendingEmailVerification bool `json:"-" db:"pending_email_verification" userinput:"false"`
 	//ptah:schema:field name="last_login_at" type="TIMESTAMP"
@@ -296,6 +298,13 @@ func ValidatePassword(password string) error {
 	}
 
 	return nil
+}
+
+// AwaitsEmailConfirmation reports whether confirming the email address is
+// the only step left before the account is active: the account is inactive,
+// waits for the confirmation, and has never signed in.
+func (u *User) AwaitsEmailConfirmation() bool {
+	return !u.IsActive && u.PendingEmailVerification && u.LastLoginAt == nil
 }
 
 // SetActive sets IsActive as an administrator decides it, and clears

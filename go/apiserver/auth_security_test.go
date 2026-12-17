@@ -87,6 +87,10 @@ func (m *mockUserRegistryForSecurityTests) CountSessionsByUser(ctx context.Conte
 	return 0, nil
 }
 
+func (m *mockUserRegistryForSecurityTests) ActivatePendingEmailVerification(context.Context, string, string) (bool, error) {
+	return false, nil
+}
+
 func TestAuthSecurity_LoginBruteForceProtection(t *testing.T) {
 	jwtSecret := []byte("test-secret-32-bytes-minimum-length")
 

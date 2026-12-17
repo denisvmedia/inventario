@@ -178,6 +178,7 @@ func TestEmailVerification_ApprovalPendingAccountStaysInactiveUntilApproved(t *t
 	c.Assert(rr.Body.Bytes(), checkers.JSONPathEquals("$.status"), string(apiserver.EmailVerificationStatusVerifiedInactive))
 	c.Assert(env.user(c, user.Email).IsActive, qt.IsFalse)
 	c.Assert(env.login(c, user.Email), qt.Equals, http.StatusForbidden)
+	env.assertNoWelcome(c)
 
 	env.adminAction(c, user, "unblock", unblockBody("approved"))
 	c.Assert(env.user(c, user.Email).IsActive, qt.IsTrue)
@@ -222,4 +223,37 @@ func TestEmailVerification_AccountBlockedBeforeConfirmationStaysInactive(t *test
 	c.Assert(rr.Body.Bytes(), checkers.JSONPathEquals("$.status"), string(apiserver.EmailVerificationStatusVerifiedInactive))
 	c.Assert(env.user(c, user.Email).IsActive, qt.IsFalse)
 	c.Assert(env.login(c, user.Email), qt.Equals, http.StatusForbidden)
+	env.assertNoWelcome(c)
+}
+
+// An administrator who activates an account that waits for its email
+// confirmation ends the wait: a later block is not undone by the link.
+func TestEmailVerification_UnblockEndsTheWaitForConfirmation(t *testing.T) {
+	c := qt.New(t)
+	env := newActivationEnv(c, models.RegistrationModeOpen)
+	user := env.register(c, "approved-early@example.com")
+
+	env.adminAction(c, user, "unblock", unblockBody("known person"))
+
+	got := env.user(c, user.Email)
+	c.Assert(got.IsActive, qt.IsTrue)
+	c.Assert(got.PendingEmailVerification, qt.IsFalse)
+}
+
+// A link sent to an address the account no longer has confirms nothing about
+// the current one, so it does not activate the account.
+func TestEmailVerification_LinkForAPreviousAddressDoesNotActivate(t *testing.T) {
+	c := qt.New(t)
+	env := newActivationEnv(c, models.RegistrationModeOpen)
+	user := env.register(c, "first-address@example.com")
+	registrationLinks := must.Must(env.params.FactorySet.EmailVerificationRegistry.GetByUserID(context.Background(), user.ID))
+	c.Assert(registrationLinks, qt.HasLen, 1)
+	user.Email = "second-address@example.com"
+	must.Must(env.params.FactorySet.UserRegistry.Update(context.Background(), *user))
+
+	rr := env.verify(c, registrationLinks[0].Token)
+	c.Assert(rr.Body.Bytes(), checkers.JSONPathEquals("$.status"), string(apiserver.EmailVerificationStatusVerifiedInactive))
+	got := env.user(c, user.Email)
+	c.Assert(got.IsActive, qt.IsFalse)
+	c.Assert(got.PendingEmailVerification, qt.IsTrue)
 }
