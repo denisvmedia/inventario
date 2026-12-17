@@ -24728,9 +24728,6 @@ const docTemplate = `{
                 "dry_run": {
                     "type": "boolean"
                 },
-                "include_file_data": {
-                    "type": "boolean"
-                },
                 "strategy": {
                     "type": "string"
                 }

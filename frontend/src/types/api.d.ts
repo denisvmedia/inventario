@@ -22059,7 +22059,6 @@ export type components = {
         };
         "models.RestoreOptions": {
             dry_run?: boolean;
-            include_file_data?: boolean;
             strategy?: string;
         };
         /** @enum {string} */

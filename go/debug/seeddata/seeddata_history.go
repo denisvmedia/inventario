@@ -82,7 +82,7 @@ func seedExportsAndRestores(ctx context.Context, set *registry.Set, user *models
 		ExportID:       createdExport.ID,
 		Description:    "Restored from pre-renovation snapshot (dry run)",
 		Status:         models.RestoreStatusCompleted,
-		Options:        models.RestoreOptions{Strategy: "merge_add", IncludeFileData: false, DryRun: true},
+		Options:        models.RestoreOptions{Strategy: "merge_add", DryRun: true},
 		CreatedDate:    restoreCreated,
 		StartedDate:    restoreStarted,
 		CompletedDate:  restoreCompleted,

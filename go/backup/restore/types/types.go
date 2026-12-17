@@ -11,9 +11,8 @@ import (
 
 // RestoreOptions contains options for the restore operation
 type RestoreOptions struct {
-	Strategy        RestoreStrategy `json:"strategy"`
-	IncludeFileData bool            `json:"include_file_data"`
-	DryRun          bool            `json:"dry_run"`
+	Strategy RestoreStrategy `json:"strategy"`
+	DryRun   bool            `json:"dry_run"`
 }
 
 // RestoreStrategy defines how to handle existing data during restore

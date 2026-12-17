@@ -15,6 +15,7 @@ import (
 	"go.5x5.cz/inventario/apiserver"
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/backup/restore"
+	"go.5x5.cz/inventario/internal/checkers"
 	"go.5x5.cz/inventario/jsonapi"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
@@ -81,9 +82,8 @@ func TestRestoreConcurrencyControl_NoRunningRestore(t *testing.T) {
 			Attributes: &models.RestoreOperation{
 				Description: "Test Restore",
 				Options: models.RestoreOptions{
-					Strategy:        "merge_update",
-					IncludeFileData: false,
-					DryRun:          false,
+					Strategy: "merge_update",
+					DryRun:   false,
 				},
 			},
 		},
@@ -143,9 +143,8 @@ func TestRestoreConcurrencyControl_RestoreAlreadyRunning(t *testing.T) {
 			Attributes: &models.RestoreOperation{
 				Description: "Test Restore",
 				Options: models.RestoreOptions{
-					Strategy:        "merge_update",
-					IncludeFileData: false,
-					DryRun:          false,
+					Strategy: "merge_update",
+					DryRun:   false,
 				},
 			},
 		},
@@ -217,9 +216,8 @@ func TestRestoreConcurrencyControl_PendingRestoreBlocks(t *testing.T) {
 		Description: "Pending Restore",
 		Status:      models.RestoreStatusPending,
 		Options: models.RestoreOptions{
-			Strategy:        "merge_update",
-			IncludeFileData: false,
-			DryRun:          false,
+			Strategy: "merge_update",
+			DryRun:   false,
 		},
 		CreatedDate: models.PNow(),
 	}
@@ -253,9 +251,8 @@ func TestRestoreConcurrencyControl_PendingRestoreBlocks(t *testing.T) {
 			Attributes: &models.RestoreOperation{
 				Description: "Second Restore",
 				Options: models.RestoreOptions{
-					Strategy:        "merge_update",
-					IncludeFileData: false,
-					DryRun:          false,
+					Strategy: "merge_update",
+					DryRun:   false,
 				},
 			},
 		},
@@ -343,9 +340,8 @@ func TestRestoreOperationCreatedWithPendingStatus(t *testing.T) {
 			Attributes: &models.RestoreOperation{
 				Description: "Test Restore",
 				Options: models.RestoreOptions{
-					Strategy:        "merge_update",
-					IncludeFileData: false,
-					DryRun:          false,
+					Strategy: "merge_update",
+					DryRun:   false,
 				},
 			},
 		},
@@ -380,4 +376,46 @@ func TestRestoreOperationCreatedWithPendingStatus(t *testing.T) {
 	restoreOp, err := restoreOpRegistry.Get(context.Background(), restoreID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(restoreOp.Status, qt.Equals, models.RestoreStatusPending)
+}
+
+// TestRestoreOperationCreate_IgnoresIncludeFileData covers clients that still
+// send include_file_data: a restore always brings back the file contents the
+// archive holds, so the request is accepted and the attribute is dropped.
+func TestRestoreOperationCreate_IgnoresIncludeFileData(t *testing.T) {
+	c := qt.New(t)
+
+	factorySet, testUser := newTestFactorySet()
+	ctx := appctx.WithUser(context.Background(), testUser)
+	exportRegistry := factorySet.ExportRegistryFactory.MustCreateUserRegistry(ctx)
+	createdExport := must.Must(exportRegistry.Create(context.Background(), models.Export{
+		Description: "Test Export",
+		Status:      models.ExportStatusCompleted,
+		FilePath:    "test-export.inb",
+		CreatedDate: models.PNow(),
+	}))
+
+	r := chi.NewRouter()
+	r.Use(apiserver.JWTMiddleware(testJWTSecret, factorySet.UserRegistry, nil))
+	r.Use(apiserver.RegistrySetMiddleware(factorySet))
+	params := apiserver.Params{
+		FactorySet:     factorySet,
+		UploadLocation: "memory://",
+		JWTSecret:      testJWTSecret,
+	}
+	r.Route("/api/v1/exports", apiserver.Exports(params, &mockRestoreWorker{hasRunningRestores: false}))
+
+	body := []byte(`{"data":{"type":"restores","attributes":{"description":"Older client",` +
+		`"options":{"strategy":"merge_update","include_file_data":false,"dry_run":true}}}}`)
+	req := must.Must(http.NewRequest("POST", "/api/v1/exports/"+createdExport.ID+"/restores", bytes.NewReader(body)))
+	req.Header.Set("Content-Type", "application/json")
+	addTestUserAuthHeader(req, testUser.ID)
+
+	rr := httptest.NewRecorder()
+	r.ServeHTTP(rr, req)
+
+	c.Assert(rr.Code, qt.Equals, http.StatusCreated, qt.Commentf("body: %s", rr.Body.String()))
+	c.Assert(rr.Body.Bytes(), checkers.JSONPathEquals("$.data.attributes.options"), map[string]any{
+		"strategy": "merge_update",
+		"dry_run":  true,
+	})
 }

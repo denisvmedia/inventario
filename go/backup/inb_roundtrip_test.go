@@ -739,6 +739,36 @@ func TestINBRestore_DryRunWithFilesDoesNotErrorOnMembers(t *testing.T) {
 	c.Assert(final.Status, qt.Equals, models.RestoreStatusCompleted)
 }
 
+// TestINBRestore_AlwaysRestoresFileContents covers the restore options: there
+// is no choice to leave file contents out, and a restore stored with an
+// include_file_data false attribute still writes every file the archive holds.
+func TestINBRestore_AlwaysRestoresFileContents(t *testing.T) {
+	c := qt.New(t)
+	signer := testSigner(c)
+	f := newInbFixture(c)
+
+	const size = 4096
+	fileUUID := f.attachCommodityFile(c, "images", size)
+	blobKey, _ := f.runExport(c, signer)
+
+	var opts models.RestoreOptions
+	c.Assert(opts.Scan([]byte(`{"strategy":"full_replace","include_file_data":false,"dry_run":false}`)), qt.IsNil)
+	c.Assert(opts, qt.Equals, models.RestoreOptions{Strategy: string(types.RestoreStrategyFullReplace)})
+
+	final, err := restoreInbWithOptions(c, f, signer, blobKey, opts)
+	c.Assert(err, qt.IsNil)
+	c.Assert(final.Status, qt.Equals, models.RestoreStatusCompleted)
+	c.Assert(final.FileCount, qt.Equals, 1)
+	// BinaryDataSize counts the bytes the restore wrote to storage.
+	c.Assert(final.BinaryDataSize, qt.Equals, int64(size))
+
+	restored := f.fileByUUID(c, fileUUID)
+	bucket := must.Must(blob.OpenBucket(f.ctx, inbUploadLocation))
+	defer bucket.Close()
+	got := must.Must(bucket.ReadAll(f.ctx, restored.OriginalPath))
+	c.Assert(got, qt.DeepEquals, bytes.Repeat([]byte("inventario-blob-chunk"), size/21+1)[:size])
+}
+
 // TestINBRestore_MissingFileMemberFails proves the positive case: an archive
 // that DECLARES a commodity file reference in its location document but never
 // carries the corresponding file member must fail the restore rather than
