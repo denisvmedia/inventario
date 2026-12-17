@@ -24,7 +24,10 @@
   that set a password refuse it with the same message. The sign-up, reset and
   password forms say so in the app's language before sending; a letter such
   as `č` or `ж` takes two bytes, so such a password reaches the limit sooner.
-  The 8-character minimum counts characters, not bytes
+  The 8-character minimum counts characters, not bytes, and the upper-case
+  letter, lower-case letter and digit a password needs can be of any script,
+  so `Пароль2024` and `Žluťoučký7` are accepted; before, only A to Z, a to z
+  and 0 to 9 counted. The strength meter counts such letters as letters too
   ([#3333](https://github.com/denisvmedia/inventario/issues/3333)).
 
 ### Operators

@@ -288,9 +288,11 @@ password_meets_policy() {
   local bytes
   bytes="$(LC_ALL=C; printf '%s' "${#1}")"
   [ "$bytes" -le 72 ] || return 1
-  case "$1" in *[A-Z]*) ;; *) return 1 ;; esac
-  case "$1" in *[a-z]*) ;; *) return 1 ;; esac
-  case "$1" in *[0-9]*) ;; *) return 1 ;; esac
+  # Character classes follow the locale, so in a UTF-8 locale a Czech or
+  # Russian letter counts as the server counts it.
+  case "$1" in *[[:upper:]]*) ;; *) return 1 ;; esac
+  case "$1" in *[[:lower:]]*) ;; *) return 1 ;; esac
+  case "$1" in *[[:digit:]]*) ;; *) return 1 ;; esac
   return 0
 }
 

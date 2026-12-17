@@ -248,6 +248,18 @@ func TestValidatePassword(t *testing.T) {
 				name:     "72 bytes with letters outside ASCII",
 				password: "Valid1Aa" + strings.Repeat("ж", 32),
 			},
+			{
+				name:     "Czech letters only",
+				password: "Žluťoučký7",
+			},
+			{
+				name:     "Russian letters only",
+				password: "Пароль2024",
+			},
+			{
+				name:     "digits of another script",
+				password: "Пароль٢٠٢٤",
+			},
 		}
 
 		for _, tc := range testCases {
@@ -284,6 +296,22 @@ func TestValidatePassword(t *testing.T) {
 			{
 				name:        "no digit",
 				password:    "ValidPassword",
+				expectedErr: "password must contain at least one digit",
+			},
+			{
+				name:        "Russian without an upper-case letter",
+				password:    "пароль2024",
+				expectedErr: "password must contain at least one uppercase letter",
+			},
+			{
+				name:        "Czech without a lower-case letter",
+				password:    "ŽLUŤOUČKÝ7",
+				expectedErr: "password must contain at least one lowercase letter",
+			},
+			{
+				// Neither the Cyrillic letters nor the hyphens are digits.
+				name:        "Russian without a digit",
+				password:    "Пароль-без-цифр",
 				expectedErr: "password must contain at least one digit",
 			},
 			{

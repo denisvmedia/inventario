@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"regexp"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jellydator/validation"
@@ -338,21 +338,22 @@ func ValidatePassword(password string) error {
 		return validation.NewError("validation_password_too_long", "password must be at most 72 bytes long")
 	}
 
-	// Check for at least one uppercase letter
-	if matched, _ := regexp.MatchString(`[A-Z]`, password); !matched {
+	// The letters and digits of any script count, so Ж, ž and ٣ qualify as
+	// well as A, z and 3.
+	var hasUpper, hasLower, hasDigit bool
+	for _, r := range password {
+		hasUpper = hasUpper || unicode.IsUpper(r)
+		hasLower = hasLower || unicode.IsLower(r)
+		hasDigit = hasDigit || unicode.IsDigit(r)
+	}
+	switch {
+	case !hasUpper:
 		return validation.NewError("validation_password_no_uppercase", "password must contain at least one uppercase letter")
-	}
-
-	// Check for at least one lowercase letter
-	if matched, _ := regexp.MatchString(`[a-z]`, password); !matched {
+	case !hasLower:
 		return validation.NewError("validation_password_no_lowercase", "password must contain at least one lowercase letter")
-	}
-
-	// Check for at least one digit
-	if matched, _ := regexp.MatchString(`[0-9]`, password); !matched {
+	case !hasDigit:
 		return validation.NewError("validation_password_no_digit", "password must contain at least one digit")
 	}
-
 	return nil
 }
 

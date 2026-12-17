@@ -48,6 +48,14 @@ describe("scorePassword (heuristic fallback)", () => {
     expect(scorePassword("LongerOne1!")).toBeGreaterThanOrEqual(3)
     expect(scorePassword("LongerOne123!")).toBe(4)
   })
+
+  it("counts Czech and Russian letters as letters, not symbols", () => {
+    expect(scorePassword("Пароль2024")).toBe(3)
+    expect(scorePassword("Пароль2024")).toBe(scorePassword("Parolx2024"))
+    expect(scorePassword("ČÁŘÍčáří12")).toBe(3)
+    expect(scorePassword("ČÁŘÍčáří12")).toBe(scorePassword("CARIcari12"))
+    expect(scorePassword("пароль2024")).toBe(scorePassword("parolx2024"))
+  })
 })
 
 describe("<PasswordStrengthMeter />", () => {

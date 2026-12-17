@@ -23,17 +23,19 @@ interface PasswordStrengthMeterProps {
 // when zxcvbn-ts hasn't loaded yet (or the dynamic import failed). It's
 // intentionally generous: we'd rather show a high score the user can lower
 // once zxcvbn arrives than show 0 while typing. Length is the dominant
-// signal, with extra points for character-class diversity.
+// signal, with extra points for character-class diversity. The classes take
+// letters and digits of any script, as the server's password rules do, so a
+// Czech or Russian letter counts as a letter, not as a symbol.
 export function scorePassword(password: string): 0 | 1 | 2 | 3 | 4 {
   if (!password) return 0
   let score = 0
   if (password.length >= 8) score++
   if (password.length >= 12) score++
   const classes =
-    Number(/[a-z]/.test(password)) +
-    Number(/[A-Z]/.test(password)) +
-    Number(/[0-9]/.test(password)) +
-    Number(/[^a-zA-Z0-9]/.test(password))
+    Number(/\p{Ll}/u.test(password)) +
+    Number(/\p{Lu}/u.test(password)) +
+    Number(/\p{Nd}/u.test(password)) +
+    Number(/[^\p{L}\p{N}]/u.test(password))
   if (classes >= 2) score++
   if (classes >= 3 && password.length >= 10) score++
   return Math.min(score, 4) as 0 | 1 | 2 | 3 | 4
