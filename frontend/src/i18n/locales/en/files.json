@@ -247,6 +247,7 @@
       "noFiles": "Select at least one file."
     },
     "partial": "{{succeeded}} succeeded, {{failed}} failed.",
+    "progressLabel": "Upload progress",
     "slotBusy": "Upload capacity is full. Try again in {{seconds}}s.",
     "slotCheckFailed": "Could not check upload capacity. Try again.",
     "startUpload_one": "Upload {{count}} file",

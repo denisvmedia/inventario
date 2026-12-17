@@ -633,6 +633,21 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   const isError = list.isError || (checkHidden && inclusive.isError)
   const isEmpty = !isLoading && !isError && rows.length === 0
   const hasFilters = hasCommodityFilters(fixedAreaId ? { ...query, areaId: "" } : query)
+  // What a screen reader hears when a search, a filter, the sort or the
+  // page changes the results, since the count on the page changes without a
+  // word. The region empties while a new query loads (the first load, or the
+  // previous results shown as placeholder data), so the count is said again
+  // even when it is the same. A refetch of the same query (window focus, a
+  // change saved elsewhere) keeps the text, so the region speaks again only
+  // when that refetch changes the count.
+  const resultsStatus =
+    !listEnabled || !list.isSuccess || list.isPlaceholderData || beyondLastPage
+      ? ""
+      : total > 0
+        ? t("commodities:list.subtitle", { count: total })
+        : hasFilters
+          ? t("commodities:list.emptyFilteredTitle")
+          : t("commodities:list.emptyTitle")
   // A link can carry a filter the server refuses (a hand-edited URL, a
   // value from a newer version). The 400 names the parameter; the page
   // says so instead of showing a generic load error.
@@ -842,6 +857,10 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
           )
         }
       />
+
+      <p role="status" className="sr-only" data-testid="commodities-results-status">
+        {resultsStatus}
+      </p>
 
       <CommodityBulkActions
         selection={selection}

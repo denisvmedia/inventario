@@ -89,9 +89,10 @@ async function pickType(page: Page) {
   await tabTo(page, type);
   await press(type, 'Enter');
   const option = page.getByRole('listbox').getByRole('option', { name: /^Other$/ });
-  for (let i = 0; i < 40 && !(await option.evaluate((el) => el === document.activeElement)); i++) {
-    await page.keyboard.press('ArrowDown');
-  }
+  // Typing the name goes straight to the option. Stepping down with the
+  // arrow keys sometimes stops at the last visible option in Chromium while
+  // the list grows on scroll.
+  await page.keyboard.type('Other');
   await press(option, 'Enter');
   await expect(type).toContainText('Other');
 }
@@ -315,7 +316,9 @@ test.describe('Add a simple item on a phone (#3297)', () => {
     expect(scrolled).toBeGreaterThan(300);
 
     // The phone's sidebar closes as the dialog opens, so its Add item is
-    // gone when the dialog closes and the page takes the focus instead.
+    // gone when the dialog closes. The focus goes back to the menu button
+    // that opened the sidebar, or to the page when a tap left the button
+    // without the focus (WebKit), and the list stays where it was.
     await page.locator('[data-sidebar="trigger"]').tap();
     await page.getByTestId('sidebar-add-item').tap();
     await expect(dialog(page)).toBeVisible();

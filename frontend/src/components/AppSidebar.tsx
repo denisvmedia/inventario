@@ -42,6 +42,7 @@ import { AppLogo } from "@/components/AppLogo"
 import { GroupSelector } from "@/components/GroupSelector"
 import { UserAvatar } from "@/components/UserAvatar"
 import { Button } from "@/components/ui/button"
+import { currentPage, focusPageHeadingWhenShown } from "@/components/ui/focus-recovery"
 import { cn } from "@/lib/utils"
 import { useNavLabel, useNavSectionLabel } from "@/lib/nav-labels"
 import { useAuth } from "@/features/auth/AuthContext"
@@ -403,7 +404,7 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
-  const { isMobile, setOpenMobile, state } = useSidebar()
+  const { isMobile, openMobile, setOpenMobile, state } = useSidebar()
   const { user, logout } = useAuth()
   const { currentGroup } = useCurrentGroup()
   const { canEditContent } = useGroupPermissions()
@@ -431,8 +432,22 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
   const profile = destinations.find((d) => d.id === "profile")
   const preferences = destinations.find((d) => d.id === "preferences")
 
+  // The page a control in the phone's menu was chosen on, until the menu
+  // has closed. A link that opened another page sends the focus to that
+  // page's heading, as a command palette result does, not back to the
+  // menu button on the page's top bar.
+  const chosenOn = useRef<string | null>(null)
   function closeMobileSidebar() {
-    if (isMobile) setOpenMobile(false)
+    if (!isMobile || !openMobile) return
+    chosenOn.current = currentPage()
+    setOpenMobile(false)
+  }
+  function onMobileCloseAutoFocus(event: Event) {
+    const from = chosenOn.current
+    chosenOn.current = null
+    if (from === null || currentPage() === from) return
+    event.preventDefault()
+    focusPageHeadingWhenShown()
   }
 
   // Add-item entry-point. Mirrors the design-mock AppSidebar: a primary
@@ -452,7 +467,7 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
   const displayName = user?.name?.trim() || user?.email?.split("@")[0] || ""
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" onMobileCloseAutoFocus={onMobileCloseAutoFocus}>
       {/* `data-tour="welcome"` is the target for the first OnboardingTour
           step (#1543). The welcome step uses placement="center" so the
           target lookup can miss without breaking layout, but anchoring
@@ -497,7 +512,10 @@ export function AppSidebar({ onRestartTour }: AppSidebarProps = {}) {
               title={migrationLock.locked ? t("errors:lockedDuringMigration") : undefined}
               onClick={() => {
                 if (migrationLock.locked) return
-                closeMobileSidebar()
+                // Not closeMobileSidebar: the dialog is not another page.
+                // It takes the focus itself, and gives it back to the menu
+                // button that opened the sidebar (dialog-focus.ts).
+                setOpenMobile(false)
                 // Pass `state.background` so the modal-overlay tree
                 // in router.tsx renders the create dialog on top of
                 // whatever page the user is on right now, instead of

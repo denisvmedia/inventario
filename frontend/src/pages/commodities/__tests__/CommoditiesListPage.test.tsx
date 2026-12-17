@@ -489,7 +489,65 @@ describe("<CommoditiesListPage />", () => {
     const checkbox = within(cards[0]).getByTestId("commodity-select")
     await user.click(checkbox)
     expect(await screen.findByTestId("commodities-bulk-bar")).toBeInTheDocument()
-    expect(screen.getByText(/1 item selected/i)).toBeInTheDocument()
+    expect(screen.getByTestId("commodities-bulk-count")).toHaveTextContent("1 item selected")
+    // A screen reader hears the count from a live region that stays on the
+    // page while the bar comes and goes.
+    const status = screen.getByTestId("commodities-selection-status")
+    expect(status).toHaveAttribute("role", "status")
+    expect(status).toHaveTextContent("1 item selected")
+    await user.click(checkbox)
+    expect(status).toBeEmptyDOMElement()
+  })
+
+  it("says in a live region how many items the list found", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.list(SLUG, [
+        commodityRes("c1", { name: "First" }),
+        commodityRes("c2", { name: "Second" }),
+      ])
+    )
+    renderList()
+    const status = await screen.findByTestId("commodities-results-status")
+    expect(status).toHaveAttribute("role", "status")
+    await waitFor(() => expect(status).toHaveTextContent("2 items"))
+  })
+
+  it("keeps what the live region said while the same list loads again", async () => {
+    // A window focus refetches the list; an empty list must not empty the
+    // region and say "No items yet" once more.
+    let hold: Promise<void> | null = null
+    let release = () => {}
+    let held = 0
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      msw.get(apiUrl(`/g/${SLUG}/commodities`), async () => {
+        if (hold) {
+          held++
+          await hold
+        }
+        return HttpResponse.json({ data: [] })
+      })
+    )
+    const { queryClient } = renderList()
+    const status = await screen.findByTestId("commodities-results-status")
+    await waitFor(() => expect(status).toHaveTextContent("No items yet"))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+
+    const said: string[] = []
+    const observer = new MutationObserver(() => said.push(status.textContent ?? ""))
+    observer.observe(status, { childList: true, characterData: true, subtree: true })
+    hold = new Promise<void>((resolve) => (release = resolve))
+    void queryClient.refetchQueries({ type: "active" })
+    await waitFor(() => expect(held).toBeGreaterThan(0))
+    expect(status).toHaveTextContent("No items yet")
+    release()
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    observer.disconnect()
+    expect(status).toHaveTextContent("No items yet")
+    expect(said).toEqual([])
   })
 
   it("links the selection to a label sheet (#2807)", async () => {

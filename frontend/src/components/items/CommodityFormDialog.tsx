@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useDialogReturnFocus } from "@/components/ui/dialog-focus"
+import { keyboardFocused } from "@/components/ui/focus-recovery"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -482,6 +483,12 @@ export function CommodityFormDialog({
   // "adjust state while rendering" pattern), where the notice says why.
   const initialStep: StepKey = mode === "create" && enableAiScan && !resumeId ? "ai" : "basics"
   const [step, setStep] = useState<StepKey>(initialStep)
+  // A step change that removes the control a keyboard user is on (Fill
+  // manually, Continue on the way to the last step) would leave the focus
+  // on the dialog itself, where Shift+Tab does nothing. The focus goes on
+  // to what takes its place: the name on Basics, or the save button.
+  const stepFocusRef = useRef<"name" | "save" | null>(null)
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
   // Once the AI step was shown with AI available, the user may be scanning
   // or reviewing a result; a later "off" must not take that away. Only an
   // AI step that never had AI available moves on to Basics.
@@ -690,8 +697,15 @@ export function CommodityFormDialog({
     setError,
     watch,
     getValues,
+    setFocus,
   } = form
   const customFieldsBinding = useCustomFieldsBinding(form, customFields)
+  useEffect(() => {
+    const target = stepFocusRef.current
+    stepFocusRef.current = null
+    if (target === "name") setFocus("name")
+    else if (target === "save") saveButtonRef.current?.focus()
+  }, [step, setFocus])
   // Draft mode: the "Save as draft" switch is on in a form that saves to
   // the server. Save draft is then offered on every step.
   const draftMode = serverMode && !!watch("draft")
@@ -974,7 +988,16 @@ export function CommodityFormDialog({
       return
     }
     const idx = formSteps.indexOf(step)
-    if (idx >= 0 && idx < formSteps.length - 1) setStep(formSteps[idx + 1])
+    if (idx >= 0 && idx < formSteps.length - 1) {
+      // Continue is not on the last step.
+      if (idx + 1 === formSteps.length - 1 && keyboardFocused()) stepFocusRef.current = "save"
+      setStep(formSteps[idx + 1])
+    }
+  }
+  // Fill manually leaves the scan for Basics.
+  function skipToBasics() {
+    if (keyboardFocused()) stepFocusRef.current = "name"
+    setStep("basics")
   }
   function prevStep() {
     if (step === "ai") return
@@ -2207,7 +2230,7 @@ export function CommodityFormDialog({
               </p>
             ) : null}
             {!resumeLoading && step === "ai" && aiUnavailable && !aiSeenAvailable && !aiInUse ? (
-              <AiUnavailableNotice onSkip={() => setStep("basics")} />
+              <AiUnavailableNotice onSkip={skipToBasics} />
             ) : null}
             {!resumeLoading && step === "ai" && (!aiUnavailable || aiSeenAvailable || aiInUse) ? (
               <AiScanStep
@@ -2215,7 +2238,7 @@ export function CommodityFormDialog({
                 defaultCurrency={defaultCurrency}
                 onAccept={handleAiAccept}
                 readEntered={enteredScanValues}
-                onSkip={() => setStep("basics")}
+                onSkip={skipToBasics}
                 anonymous={anonymous}
                 omitWarranty={!showWarranties}
                 onActivity={() => setAiInUse(true)}
@@ -2416,6 +2439,7 @@ export function CommodityFormDialog({
             ) : null}
             {draftMode ? (
               <Button
+                ref={saveButtonRef}
                 type="button"
                 onClick={() => void saveDraftAndClose()}
                 disabled={busy}
@@ -2433,6 +2457,7 @@ export function CommodityFormDialog({
             ) : null}
             {!draftMode ? (
               <Button
+                ref={saveButtonRef}
                 type="button"
                 onClick={submitForm}
                 disabled={resumeLoading || busy}
@@ -3295,7 +3320,8 @@ function FilesStep({
           no JS-driven `.click()` that some Android Chrome builds drop
           when the user-gesture context crosses event handlers. The
           input itself is hidden inside the same label so the gesture
-          stays unbroken from tap → picker. */}
+          stays unbroken from tap → picker. Tab focuses the input, which
+          is visually hidden, so the label shows its focus ring. */}
       <label
         htmlFor={inputId}
         aria-disabled={busy || undefined}
@@ -3310,7 +3336,7 @@ function FilesStep({
           add(Array.from(e.dataTransfer.files ?? []))
         }}
         className={cn(
-          "flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed py-6 transition-colors",
+          "flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed py-6 transition-colors has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50",
           busy
             ? "cursor-not-allowed border-border opacity-60"
             : dragging

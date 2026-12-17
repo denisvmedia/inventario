@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { useDialogReturnFocus } from "@/components/ui/dialog-focus"
 import {
   useBelowSm,
   useCloseOnHistoryBack,
@@ -119,12 +120,17 @@ function DialogContent({
   showCloseButton = true,
   variant = "default",
   style,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   variant?: DialogContentVariant
 }) {
   const { t } = useTranslation()
+  // Closing gives the focus back to what opened the dialog, also when that
+  // was a plain button or a menu item rather than a DialogTrigger.
+  const returnFocus = useDialogReturnFocus({ onOpenAutoFocus, onCloseAutoFocus })
   const fullscreenMobile = variant === "fullscreen-mobile"
   const open = React.useContext(DialogOpenContext) ?? true
   const belowSm = useBelowSm()
@@ -154,6 +160,7 @@ function DialogContent({
         )}
         style={contentStyle}
         {...props}
+        {...returnFocus}
       >
         <DialogLayoutContext.Provider value={layout}>{children}</DialogLayoutContext.Provider>
         {fullscreenMobile && (

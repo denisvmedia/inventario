@@ -2310,6 +2310,7 @@ describe("<CommodityDetailPage /> by role (#2886)", () => {
     renderDetail()
     expect(await screen.findByTestId("commodity-detail-terminal-status")).toHaveTextContent(/Sold/i)
     expect(screen.queryByTestId("commodity-detail-revert-status")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("commodity-detail-change-status")).not.toBeInTheDocument()
     expect(screen.queryByTestId("assign-location-banner")).not.toBeInTheDocument()
   })
 

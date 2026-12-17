@@ -5,6 +5,7 @@ import { config as configureZod } from "zod"
 import "./index.css"
 import { App } from "@/app/App"
 import { Providers } from "@/app/providers"
+import { installFocusRecovery } from "@/components/ui/focus-recovery"
 import { initI18n } from "@/i18n"
 
 // Zod 4 compiles validators with `Function()` for speed, probing for the
@@ -16,6 +17,10 @@ import { initI18n } from "@/i18n"
 // thrown exception. Set before the first render, which is before any schema
 // is used.
 configureZod({ jitless: true })
+
+// The focus an action drops on <body> goes back to a control a request
+// disabled, or to the page heading (focus-recovery.ts).
+installFocusRecovery()
 
 const rootElement = document.getElementById("root")
 if (!rootElement) {
