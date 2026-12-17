@@ -28,7 +28,8 @@ function focusHeldByOpenDialog(): boolean {
 }
 
 // Focus handlers for a Radix dialog's content that give the focus back when
-// it closes.
+// it closes. DialogContent and SheetContent use them for every dialog and
+// sheet; a caller's own handlers run first.
 //
 // Radix returns the focus to a `DialogTrigger`. A dialog opened from a plain
 // button or a route has none, and the focus falls to <body>: a keyboard user
@@ -74,9 +75,13 @@ export function useDialogReturnFocus({
 // pageHeading is the heading of the page in the main landmark, made
 // focusable by script only, as a `fallback` for a dialog that closes onto a
 // page with no control to return to: a screen reader names the page, and Tab
-// goes on from there.
+// goes on from there. Like the item page's name, the heading draws no focus
+// outline: it is a place to start from, not a control.
 export function pageHeading(): HTMLElement | null {
   const heading = document.querySelector<HTMLElement>("main h1")
-  if (heading && !heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1")
+  if (heading && !heading.hasAttribute("tabindex")) {
+    heading.setAttribute("tabindex", "-1")
+    heading.classList.add("outline-none")
+  }
   return heading
 }
