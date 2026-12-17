@@ -164,7 +164,7 @@
     },
     "densityHelp": "Kompaktní režim zhutní ovládací prvky záhlaví a seznamy. Uloženo na tomto zařízení.",
     "densityLabel": "Hustota",
-    "localeHelp": "Nastaví jazyk aplikace na všech zařízeních, kde se přihlásíte, i jazyk e-mailů, které vám posíláme.",
+    "localeHelp": "Uloží se k vašemu účtu a platí i pro e-maily, které vám posíláme. Aplikace se na něj přepne na každém zařízení, kde otevřete skupinu.",
     "localeLabel": "Jazyk",
     "localeOptions": {
       "cs": "Čeština",

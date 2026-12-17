@@ -17,7 +17,7 @@
       "daysLeft_other": "zbývá {{count}} dnů",
       "noDate": "Bez data"
     },
-    "subtitle": "Sledujte záruky výrobce i prodejce na jednom místě. Připomínkové e-maily přijdou před vypršením; kolik dní předem, nastavíte v části Předvolby → Oznámení.",
+    "subtitle": "Sledujte záruky výrobce i prodejce na jednom místě. Připomínkové e-maily odcházejí před vypršením; kolik dní předem, si každý příjemce nastaví v části Předvolby → Oznámení.",
     "tab": {
       "covered": "V záruce",
       "expired": "Vypršené",

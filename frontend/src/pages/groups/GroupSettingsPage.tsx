@@ -31,6 +31,7 @@ import { GroupAISection } from "@/components/groups/GroupAISection"
 import { SectionsCard } from "@/components/groups/SectionsCard"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   Dialog,
   DialogContent,
@@ -798,6 +799,16 @@ function ManagementSection({
     return (
       <div className="space-y-6" data-testid="group-section-management">
         <SectionTitle>{t("groups:settings.sections.management")}</SectionTitle>
+        <div
+          className="space-y-3 rounded-xl border border-border p-5"
+          aria-busy="true"
+          data-testid="group-management-loading"
+        >
+          <span className="sr-only">{t("common:loading")}</span>
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-64" />
+          <Skeleton className="h-8 w-32" />
+        </div>
       </div>
     )
   }

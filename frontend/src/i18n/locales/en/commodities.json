@@ -387,7 +387,7 @@
     "urlsHelp": "Product page, support, documentation links",
     "urlsPlaceholder": "https://…",
     "warrantyExpiresAt": "Warranty expires on",
-    "warrantyExpiresAtHelp": "Leave empty if there's no warranty to track. Reminder emails come before this date, on the days set in Preferences → Notifications.",
+    "warrantyExpiresAtHelp": "Leave empty if there's no warranty to track. Reminder emails go out before this date; each recipient chooses the days in Preferences → Notifications.",
     "warrantyNotes": "Warranty notes",
     "warrantyNotesPlaceholder": "Registration number, extended plan, contact…"
   },

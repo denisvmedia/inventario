@@ -366,7 +366,7 @@
     "urlsHelp": "Odkazy na stránku produktu, podporu, dokumentaci",
     "urlsPlaceholder": "https://…",
     "warrantyExpiresAt": "Záruka vyprší dne",
-    "warrantyExpiresAtHelp": "Nechte prázdné, pokud není co sledovat. Připomínky přijdou e-mailem před tímto datem; kolik dní předem, nastavíte v části Předvolby → Oznámení.",
+    "warrantyExpiresAtHelp": "Nechte prázdné, pokud není co sledovat. Připomínkové e-maily odcházejí před tímto datem; kolik dní předem, si každý příjemce nastaví v části Předvolby → Oznámení.",
     "warrantyNotes": "Poznámky k záruce",
     "warrantyNotesPlaceholder": "Registrační číslo, rozšířený plán, kontakt…"
   },

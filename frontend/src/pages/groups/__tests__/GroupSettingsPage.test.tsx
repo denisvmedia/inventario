@@ -230,6 +230,34 @@ describe("<GroupSettingsPage />", () => {
     expect(screen.queryByTestId("delete-group-owner-only")).not.toBeInTheDocument()
   })
 
+  // The role comes with the member list, so until it arrives the section
+  // shows that it is loading and offers neither the delete nor the line.
+  it("shows the Management section loading until the member list arrives", async () => {
+    let release: () => void = () => {}
+    const members = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      ...baseHandlers,
+      msw.get(api("/groups/g1/members"), async () => {
+        await members
+        return HttpResponse.json({ data: [] })
+      })
+    )
+    const user = userEvent.setup()
+    renderSettings()
+    await waitFor(() => expect(screen.getByTestId("group-settings-page")).toBeInTheDocument())
+    await user.click(screen.getByTestId("group-settings-nav-management"))
+    const loading = await screen.findByTestId("group-management-loading")
+    expect(loading).toHaveAttribute("aria-busy", "true")
+    expect(loading).toHaveTextContent("Loading")
+    expect(screen.queryByTestId("delete-group-open")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("delete-group-owner-only")).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByTestId("delete-group-owner-only")).toBeInTheDocument()
+    expect(screen.queryByTestId("group-management-loading")).not.toBeInTheDocument()
+  })
+
   it("hides admin-only sections when the viewer is not an admin", async () => {
     server.use(
       ...baseHandlers,

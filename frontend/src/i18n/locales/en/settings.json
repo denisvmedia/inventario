@@ -162,7 +162,7 @@
     },
     "densityHelp": "Compact tightens header controls and listings. Stored on this device.",
     "densityLabel": "Density",
-    "localeHelp": "Sets the app's language on every device you sign in on, and the language of the emails we send you.",
+    "localeHelp": "Saved to your account and used for the emails we send you. The app switches to it on every device where you open a group.",
     "localeLabel": "Language",
     "localeOptions": {
       "cs": "Čeština",
