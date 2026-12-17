@@ -5,7 +5,7 @@
   },
   "dialog": {
     "createTitle": "Add maintenance schedule",
-    "description": "Set the cadence and a starting due date. We'll email reminders 14, 7, and 1 day before each cycle.",
+    "description": "Set the cadence and a starting due date. Reminder emails go out before each due date; each recipient chooses the days in Preferences → Notifications.",
     "editTitle": "Edit maintenance schedule",
     "intervalLabel": "Every (days)",
     "nextDueLabel": "Next due (optional)",
@@ -49,7 +49,7 @@
     "example": "Set a reminder for recurring care, like replacing a filter every 90 days.",
     "heading": "Maintenance",
     "hidden": "This group has hidden Maintenance. An admin can turn it back on in group settings.",
-    "subheading": "Recurring care reminders. We'll email you 14, 7, and 1 day before each due date."
+    "subheading": "Recurring care reminders. Reminder emails go out before each due date; each recipient chooses the days in Preferences → Notifications."
   },
   "toast": {
     "createSuccess": "Schedule added.",

@@ -484,7 +484,7 @@ describe("<InventoryOverview />", () => {
       "More than 60 days left"
     )
     expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent(
-      "Ends within 60 days"
+      "Expiring soon"
     )
     expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("No end date")
   })

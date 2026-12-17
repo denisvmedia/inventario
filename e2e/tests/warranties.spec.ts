@@ -7,7 +7,7 @@
  *      one expiring last week (status=expired).
  *   2. Open the dedicated /g/:slug/warranties page → assert each row
  *      lands on the right tab (Covered lists the active and the
- *      expiring row, Ending soon only the expiring one).
+ *      expiring row, Expiring soon only the expiring one).
  *   3. Open one commodity's detail page, click the Warranty tab,
  *      and check the status pill matches the seeded date.
  *

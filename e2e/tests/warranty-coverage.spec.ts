@@ -106,7 +106,7 @@ test.describe('Warranty coverage (#3288)', () => {
         /More than 60 days left\s*1/,
       )
       await expect(health.getByTestId('dashboard-warranty-health-expiring')).toContainText(
-        /Ends within 60 days\s*3/,
+        /Expiring soon\s*3/,
       )
       await expect(health.getByTestId('dashboard-warranty-health-expired')).toContainText('1')
       await expect(health.getByTestId('dashboard-warranty-health-none')).toContainText(

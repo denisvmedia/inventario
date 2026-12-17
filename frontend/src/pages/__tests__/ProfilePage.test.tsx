@@ -554,7 +554,7 @@ describe("<ProfilePage />", () => {
       )
       expect(screen.getByTestId("profile-stat-expiring-warranties-value")).toHaveTextContent("1")
       expect(screen.getByTestId("profile-stat-expiring-warranties")).toHaveTextContent(
-        "Ending within 60 days"
+        "Expiring soon"
       )
     })
 
@@ -676,7 +676,8 @@ describe("<ProfilePage />", () => {
         await waitFor(() => {
           expect(screen.getByTestId("profile-stat-items-value")).toHaveTextContent("36")
         })
-        expect(screen.getByTestId("profile-stat-est-value-value").textContent).toMatch(/\$/)
+        // Whole amount, as Reports shows the same total.
+        expect(screen.getByTestId("profile-stat-est-value-value").textContent).toBe("$12,346")
       } finally {
         Object.defineProperty(window, "location", {
           configurable: true,

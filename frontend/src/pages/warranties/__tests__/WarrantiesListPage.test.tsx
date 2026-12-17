@@ -91,7 +91,7 @@ describe("<WarrantiesListPage />", () => {
     )
     renderPage()
     await waitFor(() => expect(screen.getByTestId("warranties-list")).toBeInTheDocument())
-    // Only the Ending soon list is on screen (default tab).
+    // Only the Expiring soon list is on screen (default tab).
     expect(screen.getByTestId("warranties-row-c-expiring")).toHaveTextContent("Kettle")
     expect(screen.queryByTestId("warranties-row-c-active")).toBeNull()
     expect(screen.queryByTestId("warranties-row-c-expired")).toBeNull()
@@ -123,7 +123,7 @@ describe("<WarrantiesListPage />", () => {
     )
     const user = userEvent.setup()
     renderPage()
-    // Ending soon is the default, so the row only shows after the user
+    // Expiring soon is the default, so the row only shows after the user
     // switches tabs.
     await screen.findByTestId("warranties-empty")
     expect(screen.getByTestId("warranties-empty")).toHaveTextContent(

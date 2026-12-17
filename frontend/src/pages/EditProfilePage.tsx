@@ -343,7 +343,7 @@ export function EditProfilePage() {
           noValidate
         >
           <div className="space-y-1.5">
-            <Label htmlFor="profile-name">{t("auth:fields.name")}</Label>
+            <Label htmlFor="profile-name">{t("settings:account.displayName")}</Label>
             <div className="relative">
               <User
                 aria-hidden="true"

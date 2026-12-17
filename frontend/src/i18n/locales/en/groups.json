@@ -136,6 +136,7 @@
       "title": "Delete {{name}}?",
       "wrongPassword": "That password is incorrect."
     },
+    "deleteOwnerOnly": "Only an owner can delete this group.",
     "dialog": {
       "back": "Back",
       "cancel": "Cancel",

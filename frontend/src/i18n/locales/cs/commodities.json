@@ -312,7 +312,7 @@
     "clearSeller": "Vymazat prodejce",
     "comments": "Poznámky",
     "commentsPlaceholder": "Tipy k údržbě, modely filtrů, cokoli užitečného…",
-    "convertedOriginalPrice": "Přepočtená nákupní cena ({{groupCurrency}})",
+    "convertedOriginalPrice": "Přepočtená původní cena ({{groupCurrency}})",
     "convertedOriginalPriceHint": "Kolik jste zaplatili, vyjádřeno v měně skupiny.",
     "count": "Množství",
     "currentPrice": "Aktuální hodnota",
@@ -366,7 +366,7 @@
     "urlsHelp": "Odkazy na stránku produktu, podporu, dokumentaci",
     "urlsPlaceholder": "https://…",
     "warrantyExpiresAt": "Záruka vyprší dne",
-    "warrantyExpiresAtHelp": "Nechte prázdné, pokud není co sledovat. Systém zasílá připomínky 60, 30 a 7 dní před tímto datem.",
+    "warrantyExpiresAtHelp": "Nechte prázdné, pokud není co sledovat. Připomínkové e-maily odcházejí před tímto datem; kolik dní předem, si každý příjemce nastaví v části Předvolby → Oznámení.",
     "warrantyNotes": "Poznámky k záruce",
     "warrantyNotesPlaceholder": "Registrační číslo, rozšířený plán, kontakt…"
   },
@@ -535,9 +535,6 @@
         "sellerComment": "Prodejce: {{name}}",
         "title": "Vyplnit pomocí AI",
         "unavailable": {
-          "detail": "Pro vaši organizaci není nastaven žádný poskytovatel AI, takže položky vyplníte ručně.",
-          "fillManually": "Vyplnit ručně",
-          "title": "Skenování pomocí AI není k dispozici",
           "manual": "Skenování pomocí AI tu není k dispozici, údaje proto vyplňte ručně."
         }
       },
@@ -551,7 +548,7 @@
         "categoryAuto": "Kategorie: <1>{{category}}</1> (automaticky zjištěno)",
         "categoryAutoTitle": "Kategorie se nastavuje automaticky podle typu souboru a lze ji později změnit na stránce s podrobnostmi souboru.",
         "dropzone": "Sem přetáhněte soubory nebo klikněte pro procházení",
-        "hint": "Každý soubor zařadíme do kategorie Fotografie, Dokumenty nebo Ostatní podle jeho typu.",
+        "hint": "Každý soubor zařadíme do kategorie Obrázky, Dokumenty nebo Ostatní podle jeho typu.",
         "intro": "Připojte cokoli, co se týká této položky — fotografie, účtenky, návody. Soubory jsou nepovinné a lze je přidat později.",
         "status": {
           "failed": "Nahrání selhalo",
@@ -693,7 +690,7 @@
       "warrantyRange": {
         "active": "Záruka déle než 60 dní",
         "expired": "Záruka vypršela",
-        "expiring": "Záruka končí do 60 dnů",
+        "expiring": "Záruka brzy vyprší",
         "none": "Záruka bez data konce"
       }
     },
@@ -1268,7 +1265,7 @@
   "warrantyRange": {
     "active": "Zbývá víc než 60 dní",
     "expired": "Vypršela",
-    "expiring": "Končí do 60 dnů",
+    "expiring": "Brzy vyprší",
     "none": "Bez data konce"
   }
 }

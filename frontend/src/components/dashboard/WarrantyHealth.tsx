@@ -22,8 +22,8 @@ interface WarrantyHealthProps {
 // label, a proportional bar (`bgSolid` from `WARRANTY_STATUS_CONFIG`),
 // and the absolute count right-aligned. Mirrors the design mock's
 // `<Card>` at the bottom of `DashboardView.tsx`. The rows are disjoint
-// ranges of the end date and say so in their labels ("More than 60 days
-// left", "Ends within 60 days"), so each item counts once and the
+// ranges of the end date ("More than 60 days left", then "Expiring soon",
+// the name the badge uses for the rest), so each item counts once and the
 // covered total elsewhere is the first two rows together.
 export function WarrantyHealth({ counts, isLoading = false }: WarrantyHealthProps) {
   const { t } = useTranslation()
