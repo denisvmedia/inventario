@@ -308,6 +308,20 @@ func (m *mockUserRegistryForAuth) CountSessionsByUser(ctx context.Context, userI
 	return 0, nil
 }
 
+func (m *mockUserRegistryForAuth) UpdateFields(_ context.Context, user models.User, fields ...registry.UserField) (*models.User, error) {
+	if err := registry.CheckUserFieldsUpdate(user, fields); err != nil {
+		return nil, err
+	}
+	stored, exists := m.users[user.ID]
+	if !exists {
+		return nil, registry.ErrNotFound
+	}
+	updated := *stored
+	registry.ApplyUserFields(&updated, user, fields)
+	m.users[user.ID] = &updated
+	return new(updated), nil
+}
+
 func (m *mockUserRegistryForAuth) ActivatePendingEmailVerification(_ context.Context, userID, email string) (bool, error) {
 	user, exists := m.users[userID]
 	if !exists || user.Email != email || !user.AwaitsEmailConfirmation() {

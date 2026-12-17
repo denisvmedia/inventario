@@ -765,14 +765,16 @@ func (api *OAuthAPI) completeOAuthLogin(
 		http.Error(w, "Failed to generate session", http.StatusInternalServerError)
 		return
 	}
-	api.auth.setRefreshTokenCookie(w, r, rawRefreshToken)
-
-	// Best-effort last_login bookkeeping.
-	now := time.Now()
-	user.LastLoginAt = &now
-	if _, err := api.userRegistry.Update(r.Context(), *user); err != nil {
-		slog.ErrorContext(r.Context(), "OAuth callback: failed to update last_login", "user_id", user.ID, "error", err)
+	if err := api.auth.recordSignIn(r.Context(), user, rti); err != nil {
+		path := signInPath{action: "oauth_login", method: method, tenantID: tenantID}
+		if api.auth.auditRefusedSignIn(r, user, path, err) {
+			http.Redirect(w, r, oauthErrorURL("account_disabled", redirectAfter), http.StatusFound)
+			return
+		}
+		http.Error(w, "Failed to create session", http.StatusInternalServerError)
+		return
 	}
+	api.auth.setRefreshTokenCookie(w, r, rawRefreshToken)
 
 	// CSRF token is minted into the cookie store; FE picks it up on the
 	// /auth/me round-trip immediately after the redirect lands. Burn it

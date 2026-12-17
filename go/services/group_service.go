@@ -1136,7 +1136,7 @@ func EnsureUserDefaultGroup(ctx context.Context, users registry.UserRegistry, me
 		user.DefaultGroupID = &groupID
 	}
 
-	if _, err := users.Update(ctx, *user); err != nil {
+	if _, err := users.UpdateFields(ctx, *user, registry.UserFieldDefaultGroupID); err != nil {
 		return errxtrace.Wrap("failed to persist default_group_id", err)
 	}
 	return nil

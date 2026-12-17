@@ -3430,6 +3430,21 @@ type UserRegistry interface {
 	// longer qualifies or does not exist.
 	ActivatePendingEmailVerification(ctx context.Context, userID, email string) (bool, error)
 
+	// UpdateFields writes the named fields of user to the row with user.ID,
+	// sets its updated_at to now and returns the row as stored after the
+	// write. Every other column keeps what the row holds, whatever user
+	// carries for it, so a caller that read the user earlier cannot undo a
+	// change made since: a sign-in cannot undo an administrator deactivating
+	// the account, and a block cannot undo a password the owner set. The
+	// self-service paths and the administrators' block, unblock and user
+	// update write through it.
+	//
+	// Returns ErrNotFound when the row does not exist and
+	// ErrUserTenantChanged when it is in another tenant than user.TenantID,
+	// because the user moved after the caller read them. Fields that fail
+	// CheckUserFieldsUpdate are refused with its error.
+	UpdateFields(ctx context.Context, user models.User, fields ...UserField) (*models.User, error)
+
 	// GetByEmail returns a user by email within a tenant
 	GetByEmail(ctx context.Context, tenantID, email string) (*models.User, error)
 

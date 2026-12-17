@@ -116,6 +116,32 @@ func (r *UserRegistry) Update(_ context.Context, user models.User) (*models.User
 	return new(user), nil
 }
 
+// UpdateFields copies the named fields onto the stored row under the
+// registry's lock, so the row's other fields keep what it holds, and returns
+// the row as stored.
+func (r *UserRegistry) UpdateFields(_ context.Context, user models.User, fields ...registry.UserField) (*models.User, error) {
+	if err := registry.CheckUserFieldsUpdate(user, fields); err != nil {
+		return nil, err
+	}
+
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	existing, ok := r.items.Get(user.ID)
+	if !ok {
+		return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "User", "entity_id", user.ID))
+	}
+	if existing.TenantID != user.TenantID {
+		return nil, errxtrace.Classify(registry.ErrUserTenantChanged, errx.Attrs(
+			"user_id", user.ID, "tenant_id", existing.TenantID, "requested_tenant_id", user.TenantID))
+	}
+	updated := *existing
+	registry.ApplyUserFields(&updated, user, fields)
+	stampUpdated(&updated, existing, time.Now())
+	r.items.Set(updated.ID, new(updated))
+	return new(updated), nil
+}
+
 func (r *UserRegistry) ActivatePendingEmailVerification(_ context.Context, userID, email string) (bool, error) {
 	if userID == "" {
 		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))

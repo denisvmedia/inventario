@@ -138,6 +138,9 @@ type oauthFixtureOpts struct {
 	// failIdentityCreate makes every identity write fail, to exercise the
 	// sign-up path's cleanup.
 	failIdentityCreate bool
+	// wrapUsers, when set, wraps the user registry the handlers read and
+	// write; the fixture's userRegistry stays the memory registry under it.
+	wrapUsers func(registry.UserRegistry) registry.UserRegistry
 }
 
 // failingIdentityStore is the identity registry with a Create that always
@@ -199,8 +202,13 @@ func newOAuthFixture(t *testing.T, opts oauthFixtureOpts) *oauthFixture {
 		identityStore = failingIdentityStore{identityReg}
 	}
 
+	var users registry.UserRegistry = userReg
+	if opts.wrapUsers != nil {
+		users = opts.wrapUsers(userReg)
+	}
+
 	authHandler := apiserver.Auth(apiserver.AuthParams{
-		UserRegistry:          userReg,
+		UserRegistry:          users,
 		RefreshTokenRegistry:  refreshReg,
 		LoginEventRegistry:    loginEventReg,
 		MFARegistry:           mfaReg,
