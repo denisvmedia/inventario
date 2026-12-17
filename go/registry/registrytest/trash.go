@@ -21,6 +21,7 @@ type TrashEnv struct {
 	Files        registry.FileRegistry
 	ServiceFiles registry.FileRegistry
 	Tags         registry.TagRegistry
+	Loans        registry.CommodityLoanRegistry
 	AreaID       string
 	OtherAreaID  string
 	// LocationID is the location of AreaID and OtherAreaID;

@@ -34,6 +34,26 @@ function commodityResource(id: string, attrs: Record<string, unknown>) {
   return { id, type: "commodities", attributes: attrs }
 }
 
+// listWithExpiring answers GET /commodities with `expiring` for the read of
+// the warranties in the expiring bucket and with `items` for every other
+// read. onExpiring sees the query string of that read.
+function listWithExpiring(
+  items: unknown[],
+  expiring: unknown[],
+  onExpiring?: (params: URLSearchParams) => void
+) {
+  return [
+    http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+      const params = new URL(request.url).searchParams
+      if (params.getAll("warranty_status").includes("expiring")) {
+        onExpiring?.(params)
+        return HttpResponse.json({ data: expiring })
+      }
+      return HttpResponse.json({ data: items })
+    }),
+  ]
+}
+
 // Clears the draft mark the way the inbox and the item page do.
 function MarkReviewed({ id }: { id: string }) {
   const setDraft = useSetItemDraft()
@@ -523,15 +543,25 @@ describe("<InventoryOverview />", () => {
     expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
   })
 
-  it("renders the Expiring Warranties panel with one row per expiring item", async () => {
+  // The whole list stops after ALL_COMMODITIES_MAX_PAGES pages, so in a
+  // large group it can miss the warranties that end next. The panel lists
+  // what the server returns for them, sorted by end date (#3362).
+  it("lists the warranties that end next from the server, not from the whole list", async () => {
     const todayPlus10 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const todayPlus40 = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    let expiringQuery: URLSearchParams | undefined
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
-        commodityResource("c-soon", { name: "Kettle", warranty_expires_at: todayPlus10 }),
-        commodityResource("c-later", { name: "Mixer", warranty_expires_at: todayPlus40 }),
-      ]),
+      ...listWithExpiring(
+        [commodityResource("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" })],
+        [
+          commodityResource("c-soon", { name: "Kettle", warranty_expires_at: todayPlus10 }),
+          commodityResource("c-later", { name: "Mixer", warranty_expires_at: todayPlus40 }),
+        ],
+        (params) => {
+          expiringQuery = params
+        }
+      ),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
@@ -539,17 +569,21 @@ describe("<InventoryOverview />", () => {
     // guarantees the loading skeleton has resolved into the real list.
     const rows = await screen.findAllByTestId("dashboard-expiring-warranty-row")
     expect(rows).toHaveLength(2)
-    // Sorted by expiry ascending — Kettle (10d) ahead of Mixer (40d).
     expect(rows[0]).toHaveTextContent("Kettle")
     expect(rows[1]).toHaveTextContent("Mixer")
+    // The five that end next among the items All Items lists by default.
+    expect(expiringQuery?.get("sort")).toBe("warranty_expires_at")
+    expect(expiringQuery?.get("per_page")).toBe("5")
+    expect(expiringQuery?.get("include_inactive")).toBe("false")
   })
 
   it("shows the Expiring Warranties empty state when nothing is expiring", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
-        commodityResource("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" }),
-      ]),
+      ...listWithExpiring(
+        [commodityResource("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" })],
+        []
+      ),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()

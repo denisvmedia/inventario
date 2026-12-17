@@ -11389,7 +11389,7 @@ paths:
         in: query
         name: include_inactive
         type: boolean
-      - description: Sort field — name|registered_date|purchase_date|current_price|original_price|count,
+      - description: Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at,
           or cf.<field id> for a custom field (items without a value last); prefix
           with '-' for descending
         in: query
@@ -16172,7 +16172,7 @@ paths:
         in: query
         name: trashed
         type: boolean
-      - description: 'Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count,
+      - description: 'Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at,
           or cf.<field id>; prefix with ''-'' for descending'
         in: query
         name: sort

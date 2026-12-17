@@ -902,6 +902,9 @@ func applyCommodityOrder(sb *sqlb.SelectBuilder, opts registry.CommodityListOpti
 		nullable = true
 	case registry.CommoditySortCount:
 		column = "count"
+	case registry.CommoditySortWarrantyExpiresAt:
+		column = "warranty_expires_at"
+		nullable = true
 	case registry.CommoditySortName:
 		column = "name"
 		caseInsensitive = true

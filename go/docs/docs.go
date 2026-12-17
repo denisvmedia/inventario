@@ -4137,7 +4137,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.\u003cfield id\u003e for a custom field (items without a value last); prefix with '-' for descending",
+                        "description": "Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.\u003cfield id\u003e for a custom field (items without a value last); prefix with '-' for descending",
                         "name": "sort",
                         "in": "query"
                     },
@@ -10714,7 +10714,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.\u003cfield id\u003e; prefix with '-' for descending",
+                        "description": "Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.\u003cfield id\u003e; prefix with '-' for descending",
                         "name": "sort",
                         "in": "query"
                     }
