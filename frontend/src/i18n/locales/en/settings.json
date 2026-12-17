@@ -445,7 +445,7 @@
     "stats": {
       "coveredWarranties": "Covered today",
       "estValue": "Est. value",
-      "expiringSoon": "Ending within 60 days",
+      "expiringSoon": "Expiring soon",
       "items": "Items"
     },
     "subtitle": "Your account, identity, and group preferences.",

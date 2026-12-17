@@ -114,7 +114,7 @@ export function queryConditions(
     })
   }
   for (const w of query.warrantyStatuses) {
-    // The filter's ranges are disjoint, so the chip names the range.
+    // The filter's ranges are disjoint; the chip names the one picked.
     conditions.push({
       key: `warranty-${w}`,
       label: t(`commodities:savedViews.conditions.warrantyRange.${w}`),

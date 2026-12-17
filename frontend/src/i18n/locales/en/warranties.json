@@ -27,7 +27,7 @@
     "tab": {
       "covered": "Covered",
       "expired": "Expired",
-      "expiring": "Ending soon",
+      "expiring": "Expiring soon",
       "none": "No end date"
     },
     "title": "Warranties"

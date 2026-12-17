@@ -1584,8 +1584,9 @@ function FilterControls(props: ToolbarProps & { inPanel?: boolean }) {
         <DropdownMenuContent align="start" className="w-56">
           <DropdownMenuLabel>{t("commodities:filter.warranty")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {/* The options are disjoint ranges of the end date, named as
-              such: picking the first two lists everything covered today. */}
+          {/* The options are disjoint ranges of the end date, "Expiring
+              soon" named as on the badge: picking the first two lists
+              everything covered today. */}
           {COMMODITY_WARRANTY_STATUSES.map((w) => (
             <DropdownMenuCheckboxItem
               key={w}

@@ -21,7 +21,7 @@
     "tab": {
       "covered": "V záruce",
       "expired": "Vypršené",
-      "expiring": "Brzy končí",
+      "expiring": "Brzy vyprší",
       "none": "Bez data konce"
     },
     "title": "Záruky",

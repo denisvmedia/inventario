@@ -73,7 +73,7 @@ function daysUntil(dateStr: string | undefined): number | null {
 
 // WarrantiesListPage is the dedicated `/g/:slug/warranties` surface
 // (#1367, polish #1529). Group-wide list of commodities by warranty
-// status with four tabs (Covered / Ending soon / Expired / No end date),
+// status with four tabs (Covered / Expiring soon / Expired / No end date),
 // three tinted summary cards above, and a row layout that
 // surfaces the next-action ("N days left" or "N days ago") in the
 // status colour. The status pill itself is the canonical

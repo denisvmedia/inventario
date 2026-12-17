@@ -877,7 +877,7 @@
       "warrantyRange": {
         "active": "Warranty over 60 days",
         "expired": "Warranty expired",
-        "expiring": "Warranty ends within 60 days",
+        "expiring": "Warranty expiring soon",
         "none": "No warranty end date"
       }
     },
@@ -1134,7 +1134,7 @@
   "warrantyRange": {
     "active": "More than 60 days left",
     "expired": "Expired",
-    "expiring": "Ends within 60 days",
+    "expiring": "Expiring soon",
     "none": "No end date"
   },
   "warrantyStatus": {
