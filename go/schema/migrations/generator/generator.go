@@ -96,10 +96,34 @@ func (m *Generator) GenerateMigrationFiles(ctx context.Context, migrationName, m
 	}
 
 	for _, pair := range files.Files {
+		if err := m.ensureTimeoutDirectives(ctx, migrationsDir, pair); err != nil {
+			return nil, err
+		}
 		m.logger.InfoContext(ctx, "Migration files generated", "up_file", pair.UpFile, "down_file", pair.DownFile, "version", pair.Version)
 	}
 
 	return files, nil
+}
+
+// ensureTimeoutDirectives makes both files of pair state the lock and
+// statement timeouts; see [EnsureTimeoutDirectives]. It runs before
+// scripts/generate-migration.sh rehashes ptah.sum, so the sum covers the
+// files as they end up.
+func (m *Generator) ensureTimeoutDirectives(ctx context.Context, migrationsDir string, pair generator.MigrationFilePair) error {
+	changed, err := AddTimeoutDirectives(migrationsDir, pair.UpFile, pair.DownFile)
+	if err != nil {
+		return err
+	}
+	for _, name := range changed {
+		m.logger.InfoContext(ctx, "Added the lock and statement timeout directives", "file", name)
+	}
+	if pair.NoTransaction {
+		m.logger.WarnContext(ctx,
+			"The migration runs outside a transaction, so it states no lock or statement timeout; "+
+				"Migrations Lint refuses it until gatecheck.TimeoutExceptions names its up file with the reason",
+			"up_file", pair.UpFile)
+	}
+	return nil
 }
 
 // CheckPendingChanges checks whether there are any pending schema changes without writing

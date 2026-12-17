@@ -16,7 +16,11 @@
 #   2. Builds inventool from source
 #   3. Runs bootstrap to create required roles and extensions
 #   4. Applies all existing migrations (so the generator can diff)
-#   5. Runs "inventool db migrations generate" to create the UP/DOWN files
+#   5. Runs "inventool db migrations generate" to create the UP/DOWN files.
+#      Each file with a statement states `-- +ptah lock_timeout=` and
+#      `-- +ptah statement_timeout=`; inventool adds them where Ptah leaves
+#      them out, except in a file that runs outside a transaction
+#      (go/schema/migrations/generator/timeouts.go)
 #   6. Refreshes ptah.sum so the new pair is covered by the integrity file
 #   7. Removes the container on exit (even on error)
 
