@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Ban, Check, ChevronDown, Tag as TagIcon } from "lucide-react"
 
@@ -81,6 +81,13 @@ export function TagFilterMenu({
 }: TagFilterMenuProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  // The callback to tell when the menu goes away while open (the items
+  // toolbar switching between its phone and wide layouts).
+  const closeOnUnmount = useRef<((open: boolean) => void) | undefined>(undefined)
+  useEffect(() => {
+    const pending = closeOnUnmount
+    return () => pending.current?.(false)
+  }, [])
   const active = value.include.length + value.exclude.length + (value.untagged ? 1 : 0) + unreadable
 
   // Selected tags first, then by label. A selected slug with no tag row
@@ -110,6 +117,7 @@ export function TagFilterMenu({
   function handleOpenChange(next: boolean) {
     setOpen(next)
     onOpenChange?.(next)
+    closeOnUnmount.current = next ? onOpenChange : undefined
   }
 
   return (

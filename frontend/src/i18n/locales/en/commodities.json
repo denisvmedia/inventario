@@ -391,10 +391,12 @@
     "warrantyNotesPlaceholder": "Registration number, extended plan, contact…"
   },
   "filter": {
+    "applied_one": "{{count}} filter applied",
+    "applied_other": "{{count}} filters applied",
     "area": "Area",
     "areaAll": "All areas",
     "clear": "Clear filters",
-    "controls": "Filters and sort",
+    "filters": "Filters",
     "inactiveHidden": "Hide inactive",
     "inactiveShown": "Showing inactive",
     "lentOut": "Lent out",
@@ -406,8 +408,13 @@
       "noPurchaseDate": "No purchase date",
       "noPurchasePrice": "No purchase price"
     },
+    "panelDescription": "Filters apply as you pick them.",
+    "remove": "Remove filter: {{filter}}",
     "seller": "Seller",
     "sellerUnknown": "Deleted seller",
+    "showItems": "Show items",
+    "showResults_one": "Show {{count}} item",
+    "showResults_other": "Show {{count}} items",
     "status": "Status",
     "tags": "Tags",
     "type": "Type",
@@ -781,6 +788,7 @@
     "inspect": "Show all values for {{name}}",
     "invalidQueryDescription": "The link asks for a filter the item list cannot apply ({{parameter}}). Clear the filters to see your items.",
     "invalidQueryTitle": "This filter is not supported",
+    "layout": "Layout",
     "pageSize": "Items per page",
     "quickView": "Quick view of {{name}}",
     "searchFields": "Search by name, short name, brand, model, serial or part number, tag, notes (including warranty and status notes), custom field text or options, or asset ID.",
@@ -790,6 +798,7 @@
     "selectAll": "Select all visible",
     "selectItem": "Select {{name}}",
     "showHidden": "Show hidden items",
+    "sortAndLayout": "Sort and layout",
     "subtitle_one": "{{count}} item",
     "subtitle_other": "{{count}} items",
     "unplaced_one": "{{count}} without a location",
@@ -1029,10 +1038,13 @@
     "text": "{{field}}: {{value}}"
   },
   "sort": {
+    "ascending": "Ascending",
     "count": "Quantity",
     "current_price": "Current value",
+    "descending": "Descending",
     "label": "Sort by",
     "name": "Name",
+    "order": "Order",
     "original_price": "Original price",
     "purchase_date": "Purchase date",
     "registered_date": "Date added"
