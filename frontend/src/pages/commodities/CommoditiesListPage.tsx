@@ -615,6 +615,17 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
   const isError = list.isError || (checkHidden && inclusive.isError)
   const isEmpty = !isLoading && !isError && rows.length === 0
   const hasFilters = hasCommodityFilters(fixedAreaId ? { ...query, areaId: "" } : query)
+  // What a screen reader hears when a search or a filter changes the
+  // results, since the count on the page changes without a word. Empty
+  // while the results load, so the same count is said again.
+  const resultsStatus =
+    !listEnabled || isLoading || isError || list.isPlaceholderData
+      ? ""
+      : !isEmpty
+        ? t("commodities:list.subtitle", { count: total })
+        : hasFilters
+          ? t("commodities:list.emptyFilteredTitle")
+          : t("commodities:list.emptyTitle")
   // A link can carry a filter the server refuses (a hand-edited URL, a
   // value from a newer version). The 400 names the parameter; the page
   // says so instead of showing a generic load error.
@@ -790,6 +801,10 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
         onSetViewMode={setViewMode}
         savedViews={fixedAreaId ? undefined : <SavedViewControl query={query} layout={viewMode} />}
       />
+
+      <p role="status" className="sr-only" data-testid="commodities-results-status">
+        {resultsStatus}
+      </p>
 
       <CommodityBulkActions
         selection={selection}

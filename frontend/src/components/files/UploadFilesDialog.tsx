@@ -738,13 +738,20 @@ interface ProgressStepProps {
 
 function ProgressStep({ items, totalDone, linked, onUseExisting, onKeepBoth }: ProgressStepProps) {
   const { t } = useTranslation()
+  const doneText = t("files:upload.uploadDone", {
+    count: totalDone,
+    total: items.length,
+    defaultValue: "{{count}} of {{total}} uploaded",
+  })
   return (
     <div className="flex flex-col gap-3">
       <div
         role="progressbar"
+        aria-label={t("files:upload.progressLabel")}
         aria-valuemin={0}
         aria-valuemax={items.length}
         aria-valuenow={totalDone}
+        aria-valuetext={doneText}
         data-testid="files-upload-progress"
         className="h-2 w-full overflow-hidden rounded-full bg-muted"
       >
@@ -755,12 +762,9 @@ function ProgressStep({ items, totalDone, linked, onUseExisting, onKeepBoth }: P
           }}
         />
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t("files:upload.uploadDone", {
-          count: totalDone,
-          total: items.length,
-          defaultValue: "{{count}} of {{total}} uploaded",
-        })}
+      {/* A polite status: a screen reader hears each file finish. */}
+      <p role="status" className="text-sm text-muted-foreground" data-testid="files-upload-status">
+        {doneText}
       </p>
       <ul className="max-h-64 divide-y overflow-y-auto rounded-md border max-sm:max-h-none">
         {items.map((it) => (

@@ -177,6 +177,7 @@
       "noFiles": "Vyberte alespoň jeden soubor."
     },
     "partial": "{{succeeded}} úspěšně, {{failed}} se nezdařilo.",
+    "progressLabel": "Průběh nahrávání",
     "slotBusy": "Kapacita pro nahrávání je plná. Zkuste to znovu za {{seconds}} s.",
     "slotCheckFailed": "Kapacitu pro nahrávání se nepodařilo ověřit. Zkuste to znovu.",
     "startUpload_one": "Nahrát {{count}} soubor",

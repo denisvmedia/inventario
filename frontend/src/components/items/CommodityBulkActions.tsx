@@ -448,6 +448,12 @@ export function CommodityBulkActions({
 
   return (
     <>
+      {/* The bar comes and goes with the selection, and a live region that
+          appears with its text is often not read out. This one stays, so a
+          screen reader hears each change of the count. */}
+      <p role="status" className="sr-only" data-testid="commodities-selection-status">
+        {count > 0 ? countLabel : ""}
+      </p>
       {count > 0 ? (
         <BulkActionBar
           label={
