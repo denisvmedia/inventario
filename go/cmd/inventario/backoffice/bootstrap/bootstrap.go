@@ -113,7 +113,8 @@ PASSWORD:
     and printed ONCE to stdout. Copy it before the terminal scrolls —
     it is NOT stored anywhere and cannot be recovered.
   • If --password is supplied, it must meet the same complexity rules
-    as models.ValidatePassword (8+ chars, upper, lower, digit).
+    as models.ValidatePassword (8+ chars and at most 72 bytes, upper,
+    lower, digit).
 
 ROLE:
 

@@ -173,7 +173,7 @@ Validation is attached per field via the `Validate*` methods listed above. Under
 
 - `IsValidEmail(string) bool`
 - `IsValidSlug(string) bool`
-- `IsValidPassword(string) bool` (8+ chars with upper, lower, and a digit)
+- `IsValidPassword(string) bool` (8 characters to 72 bytes with upper, lower, and a digit)
 
 A failed validation surfaces as an `AnswerError` (see `errors.go`), which the field's `Prompt` loop catches and re-prompts on. A missing required field surfaces as a `RequiredFieldError`.
 

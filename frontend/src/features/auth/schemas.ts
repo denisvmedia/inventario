@@ -13,10 +13,6 @@ import { utf8Bytes } from "@/lib/text-length"
 // holds these literal strings so tests don't need to plumb i18n into the
 // schemas themselves.
 
-// rememberMe is intentionally absent: the field existed in the design mock
-// but the auth-storage layer always uses localStorage, so a checkbox would
-// promise behavior we don't deliver. Re-add when the persistence story
-// supports a session-only mode (see #1414 / future TTL signal).
 // The server refuses a new password over 72 bytes, the most bcrypt can hash.
 // A letter outside ASCII takes two bytes or more, so the check counts bytes,
 // not characters. Sign-in and re-authentication fields only check a password
@@ -29,6 +25,10 @@ function fitsPasswordLimit(value: string): boolean {
 
 const PASSWORD_TOO_LONG = "auth:validation.passwordTooLong"
 
+// rememberMe is intentionally absent: the field existed in the design mock
+// but the auth-storage layer always uses localStorage, so a checkbox would
+// promise behavior we don't deliver. Re-add when the persistence story
+// supports a session-only mode (see #1414 / future TTL signal).
 export const loginSchema = z.object({
   email: z.string().min(1, "auth:validation.emailRequired"),
   password: z.string().min(1, "auth:validation.passwordRequired"),
