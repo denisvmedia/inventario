@@ -164,7 +164,7 @@
     },
     "densityHelp": "Kompaktní režim zhutní ovládací prvky záhlaví a seznamy. Uloženo na tomto zařízení.",
     "densityLabel": "Hustota",
-    "localeHelp": "Přepne všechny přeložené texty v aplikaci. Uloženo na tomto zařízení.",
+    "localeHelp": "Nastaví jazyk aplikace na všech zařízeních, kde se přihlásíte, i jazyk e-mailů, které vám posíláme.",
     "localeLabel": "Jazyk",
     "localeOptions": {
       "cs": "Čeština",
@@ -190,7 +190,7 @@
       "ru-RU": "Ruština (Rusko)",
       "sv-SE": "Švédština (Švédsko)"
     },
-    "preferredCurrencyHelp": "Osobní preference pro zobrazení měny. Uložené hodnoty u položek si ponechávají měnu své skupiny — toto ovlivňuje pouze formátování zobrazení, jakmile bude propojeno (návazná úprava).",
+    "preferredCurrencyHelp": "Uloží se k vašemu účtu. Částky se dál zobrazují v měně své skupiny.",
     "preferredCurrencyLabel": "Preferovaná měna",
     "themeLabel": "Motiv",
     "themeOptions": {
@@ -217,7 +217,7 @@
       "whatsNewDescription": "Podívejte se na nejnovější funkce a aktualizace."
     },
     "title": "Nápověda a podpora",
-    "version": "Inventario · React rewrite (epic #1397)"
+    "version": "Inventario {{version}}"
   },
   "loginHistory": {
     "empty": "Zatím nebyly zaznamenány žádné pokusy o přihlášení.",

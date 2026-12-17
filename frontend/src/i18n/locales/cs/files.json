@@ -271,7 +271,7 @@
   },
   "links": {
     "detachTitle": "Odpojit soubor „{{file}}“ od „{{name}}“?",
-    "detachDescription": "Soubor zůstane v sekci Soubory a u všech ostatních objektů. Znovu ho můžete připojit zde nebo pomocí volby Připojit existující u položky, lokace či oblasti.",
+    "detachDescription": "Soubor zůstane v sekci Soubory a u všech ostatních objektů. Znovu ho můžete připojit zde, nebo později pomocí volby Připojit existující soubor u položky či Vybrat ze souborů u lokace nebo oblasti.",
     "detach": "Odpojit",
     "coverWarning": "Tato fotka je titulní. Odpojením zrušíte výběr titulní fotky.",
     "restoreCover": "Po opětovném připojení otevřete kartu Soubory u položky, přepněte na mřížku a kliknutím na hvězdičku znovu nastavte fotku jako titulní.",

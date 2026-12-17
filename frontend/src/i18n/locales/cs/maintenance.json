@@ -5,7 +5,7 @@
   },
   "dialog": {
     "createTitle": "Přidat plán údržby",
-    "description": "Nastavte interval a počáteční datum splatnosti. Připomenutí zašleme e-mailem 14, 7 a 1 den před každým cyklem.",
+    "description": "Nastavte interval a počáteční datum splatnosti. Připomenutí zašleme e-mailem před každým termínem; kolik dní předem, nastavíte v části Předvolby → Oznámení.",
     "editTitle": "Upravit plán údržby",
     "intervalLabel": "Každých (dní)",
     "nextDueLabel": "Příští termín (nepovinné)",
@@ -55,7 +55,7 @@
     "example": "Nastavte si připomenutí pravidelné péče, například výměny filtru každých 90 dní.",
     "heading": "Údržba",
     "hidden": "V této skupině je údržba skrytá. Správce ji může zapnout v nastavení skupiny.",
-    "subheading": "Připomenutí opakované péče. Zašleme vám e-mail 14, 7 a 1 den před každým termínem."
+    "subheading": "Připomenutí opakované péče. Zašleme vám e-mail před každým termínem; kolik dní předem, nastavíte v části Předvolby → Oznámení."
   },
   "toast": {
     "createSuccess": "Plán přidán.",

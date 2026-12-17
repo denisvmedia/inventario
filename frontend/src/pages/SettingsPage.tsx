@@ -108,7 +108,7 @@ import { getServerErrorCode, parseServerError } from "@/lib/server-error"
 import { cn } from "@/lib/utils"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { FieldError } from "@/components/FieldError"
-import { shortAppVersion } from "@/lib/app-version"
+import { appVersion, shortAppVersion } from "@/lib/app-version"
 import { withId } from "@/lib/with-id"
 
 type SectionId = "account" | "appearance" | "notifications" | "privacy" | "help"
@@ -1475,7 +1475,9 @@ function HelpSection() {
           )
         })}
       </div>
-      <p className="text-center text-xs text-muted-foreground">{t("settings:help.version")}</p>
+      <p className="text-center text-xs text-muted-foreground" data-testid="settings-help-version">
+        {t("settings:help.version", { version: appVersion() })}
+      </p>
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
     </div>
   )

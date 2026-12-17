@@ -19,7 +19,7 @@
     "cta": "Invite",
     "dialog": {
       "cancel": "Cancel",
-      "description": "Send an invite link to add someone to this location group.",
+      "description": "Send an invite link to add someone to this group.",
       "emailLabel": "Email address",
       "emailPlaceholder": "colleague@example.com",
       "roleLabel": "Role",
@@ -35,7 +35,7 @@
     "revokeConfirm": {
       "cancel": "Cancel",
       "confirm": "Revoke",
-      "description": "The invite sent to {{email}} will be cancelled. They won't be able to use the invite link anymore.",
+      "description": "The invite sent to {{email}} will be canceled. They won't be able to use the invite link anymore.",
       "title": "Revoke invite?"
     },
     "sentAt": "Invited {{date}}"

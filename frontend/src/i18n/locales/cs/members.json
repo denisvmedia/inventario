@@ -19,7 +19,7 @@
     "cta": "Pozvat",
     "dialog": {
       "cancel": "Zrušit",
-      "description": "Odešlete odkaz s pozvánkou a přidejte někoho do této skupiny umístění.",
+      "description": "Odešlete odkaz s pozvánkou a přidejte někoho do této skupiny.",
       "emailLabel": "E-mailová adresa",
       "emailPlaceholder": "kolega@example.com",
       "roleLabel": "Role",

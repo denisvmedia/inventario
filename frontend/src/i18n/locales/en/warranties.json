@@ -16,7 +16,7 @@
       "daysLeft_other": "{{count}} days left",
       "noDate": "No date"
     },
-    "subtitle": "Track manufacturer and seller warranties at a glance. Reminder emails fire 60, 30, and 7 days before expiry.",
+    "subtitle": "Track manufacturer and seller warranties at a glance. Reminder emails come before expiry, on the days set in Preferences → Notifications.",
     "summary": {
       "covered": "Covered today",
       "coveredExpiring_one": "{{count}} ends within 60 days",
