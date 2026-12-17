@@ -68,7 +68,9 @@ files. For a draft, check the details and choose
 An **item** is anything you want to keep track of — an appliance, a laptop, a piece of furniture, a tool. You can fill in the details by hand, or let AI read a photo or receipt and pre-fill them for you.
 
 1. Click **Add item**. The button is in the sidebar and on **All Items**.
-2. The **Add item** dialog opens. You can start two ways:
+2. The **Add item** dialog opens on **Fill with AI** when AI scanning is
+   available, and on **Basics** otherwise. On **Fill with AI** you can start
+   two ways:
    - **Fill with AI** — drop in a photo or a receipt/invoice PDF and let AI pre-fill the form for you (see [Fill with AI](#fill-with-ai) below).
    - **Fill manually** — type the details yourself.
 3. Fill in **Basics**: name, type, quantity, and core details. For a simple
@@ -105,9 +107,9 @@ See [Items](../items/) for a full reference to every field.
 
 If AI vision is enabled on your server, you can let it read a photo or document and pre-fill the item form for you.
 
-1. In the **Add item** dialog, choose **Fill with AI**.
+1. Click **Add item**. The dialog opens on **Fill with AI**.
 2. Drop in your files, or click to browse. Supported formats: **JPG, PNG, WEBP, HEIC/HEIF, or PDF** — up to **5 files** at a time. A clear photo of the item plus its label (or a receipt/invoice PDF) works best.
-3. AI reads the files and shows you the details it extracted, with a confidence indicator for each.
+3. Click **Scan files**. AI reads the files and shows you the details it extracted, with a confidence indicator for each.
 4. On the **Review extracted details** step, untick anything that looks wrong, then choose **Use these values** to pre-fill the form.
 5. Finish and save the item as usual. The files you scanned are attached to the item automatically.
 
@@ -200,5 +202,5 @@ Once your first item is in, here's how to make the most of Inventario:
 :::tip[Something not working?]
 [Troubleshooting](../troubleshooting/) covers the things that go wrong first — mail that never arrives, a file that will not upload, a restore that did more than you meant.
 
-Press `?` anywhere in the app for keyboard shortcuts, or open **Settings → Help & support → Contact support / share feedback** to ask a question, report a bug, or suggest a feature. See [Settings & account](../settings-and-account/) for more.
+Press `?` anywhere in the app for keyboard shortcuts, or open **Preferences → Help & support → Contact support / share feedback** to ask a question, report a bug, or suggest a feature. See [Settings & account](../settings-and-account/) for more.
 :::

@@ -8,7 +8,7 @@ GitHub, and with one OpenID Connect provider of your own, such as Authelia,
 Keycloak or Authentik. Each one is off until you configure it. Once a provider
 is on, its button appears on the sign-in and sign-up pages, and people can link
 it to the account they already have in
-[Settings → Privacy & security](../settings-and-account/#connected-accounts).
+[Preferences → Privacy & security](../settings-and-account/#connected-accounts).
 
 This page is for the person who runs the server.
 
@@ -19,14 +19,20 @@ in this order:
 
 1. **The provider account was used here before.** They are signed in to the
    account it is linked to.
-2. **An account has the same email address.** If the provider says the address
-   is verified, the provider is linked to that account and they are signed in.
-   If it does not, nothing is linked: they are asked to sign in with their
-   password and link the provider from Settings.
-3. **No account matches.** A new account is created, if the server's
-   registration mode allows it: in `open` mode it is active at once, in
-   `approval` mode it waits for an administrator, and in `closed` mode the
-   sign-in is refused.
+2. **An account has the same email address.** If that account is not active,
+   for example because it still waits for its email confirmation or for an
+   administrator, the sign-in is refused. Otherwise, if the provider says the
+   address is verified, the provider is linked to that account and they are
+   signed in. If it does not, nothing is linked: they are asked to sign in with
+   their password and link the provider from Preferences.
+3. **No account matches.** If the provider says the address is verified, a
+   new account is created when the server's registration mode allows it: in
+   `open` mode it is active at once, in `approval` mode it waits for an
+   administrator, and in `closed` mode the sign-in is refused. An address the
+   provider has not verified creates no account. The new account takes its
+   name from the provider, with tabs and line breaks turned into spaces and cut
+   to 100 characters, or the part of the address before the `@` when the
+   provider sends no name.
    [Troubleshooting](../troubleshooting/#signing-in-with-google-github-or-single-sign-on-brings-me-back-to-the-sign-in-page)
    lists the messages people see.
 

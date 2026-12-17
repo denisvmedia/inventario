@@ -37,17 +37,20 @@ To change your details, click **Edit profile** (it's on both the Profile page
 and the **Account** section of Preferences). On the **Edit profile** page you
 can:
 
-1. Update your **Name**.
+1. Update your **Full name**: up to 100 characters, on one line.
 2. Choose your **Default group** — the group you land in after signing in.
    Switching groups with a group selector also makes that group your default,
    so you come back to the group you used last.
+   The **Account** section of Preferences has the same **Default group**
+   menu, which saves as soon as you pick a group.
 3. Click **Save changes**.
 
 ### Profile photo
 
 The **Photo** section at the top of the **Edit profile** page sets the picture
-shown next to your name. Click **Upload photo** (or the camera that appears when
-you point at the picture) and choose a file. You can also click the picture on
+shown next to your name. Click **Upload photo** (**Change photo** once you
+have one), or the camera that appears when you point at the picture, and
+choose a file. You can also click the picture on
 your Profile page to pick one.
 
 - The file must be a still **JPG, PNG or WebP** picture of at most **2 MB**.
@@ -187,8 +190,8 @@ change applies immediately.
 
 - **Theme** — choose **Light**, **Dark**, or **System** (follows your device's
   setting). Stored on this device.
-- **Density** — **Comfortable** or **Compact**; Compact tightens headers and
-  lists. Stored on this device.
+- **Density** — **Comfortable**, **Cozy** or **Compact**, from the most room
+  to the least. Stored on this device.
 - **Language** — switch the app's language between **English**, **Čeština**, and
   **Русский**. This also sets the language Inventario uses for emails it sends
   you. A new account starts with the language the app showed when you signed
@@ -226,9 +229,11 @@ for what they cover and the limits of each field.
 
 ### Weekly digest
 
-The weekly digest is one email on Monday morning summarising the week just gone.
-Unlike the other notifications it is **off by default** — switch it on per group
-in **Notifications** if you want it.
+The weekly digest is one email on Monday morning summarizing the week just gone.
+Unlike the other notifications it is **off by default**. To get it for one
+group, switch on **Weekly digest email** in that group's **Group settings →
+Notifications**. To get it for all your groups, switch on **Weekly digest** in
+the **Notifications** section of Preferences.
 
 Each digest covers Monday to Sunday and lists, for every group you switched it
 on for:
@@ -304,9 +309,10 @@ you'll need to contact support to regain access.
 ### Use a backup code
 
 If you can't reach your authenticator at sign-in, you can enter one of your
-backup codes instead of the six-digit code. Each backup code works once. If
-you're running low, the **Two-factor authentication** row warns you so you can
-set 2FA up again to get a fresh set.
+backup codes instead of the six-digit code. Each backup code works once. Once
+you have used one, the **Two-factor authentication** row says how many are
+left. To get a fresh set, turn two-factor authentication off and set it up
+again.
 
 ### Turn it off
 
@@ -326,9 +332,9 @@ operating system, when the session was last used and created, and a partial IP
 address. Your current device is marked **This device**.
 
 - To sign out a single device, click **Revoke** on its card and confirm.
-- To sign out everything except where you are now, use **Sign out all other
-  sessions** (shown when you have other sessions) and confirm. Your current
-  session stays active.
+- To sign out everything except where you are now, click **Sign out everywhere
+  else** on the **Sign out all other sessions** card (shown when you have other
+  sessions) and confirm. Your current session stays active.
 
 :::tip
 This is a good thing to check if you ever see unfamiliar sign-in activity.
@@ -343,7 +349,7 @@ bad password**, or **MFA required**), the sign-in method, the time, and the IP
 address and device where available.
 
 If there have been several failed attempts (more than three) in the last seven
-days, a banner at the top points it out. If you don't recognise the activity, change your password
+days, a banner at the top points it out. If you don't recognize the activity, change your password
 and revoke any sessions you don't trust.
 
 ## API tokens
@@ -358,8 +364,8 @@ and which endpoints it can use.
 ### Create a token
 
 1. Click **New token**.
-2. Give it a **Name** you will recognise later, for example the app that uses
-   it.
+2. Give it a **Name** you will recognize later, for example the app that uses
+   it. A name can be up to 100 characters.
 3. Choose its **Access**:
    - **Read only** can list and view data but not change it.
    - **Read and write** can also create, change and delete.
@@ -368,9 +374,14 @@ and which endpoints it can use.
 5. Under **Expires**, pick **30 days**, **90 days**, **1 year** or **No
    expiry**.
 6. Confirm it is you: enter your **Current password**, and the code from your
-   authenticator app (or a backup code) if two-factor authentication is on.
+   authenticator app (or a backup code) if two-factor authentication is on. An
+   account that signs in only with Google, GitHub or single sign-on has no
+   password to enter.
 7. Click **Create token**, then **Copy token** and store it where the script
    can read it. Click **Done**.
+
+You can have up to 50 tokens that are neither revoked nor expired. Revoke one
+you no longer use to make room for a new one.
 
 :::caution
 The token is shown only once, when you create it. Inventario keeps only a
@@ -386,7 +397,9 @@ either, and if you leave a group, the token loses it too; a token limited to
 that group is revoked. It works only on the
 data inside groups (items, locations, areas, files, tags, loans, services,
 maintenance, exports and the like), and it can read the list of your groups,
-each group's details, and its members and their photos.
+each group's details, its members and their photos, and which item types and
+fields of the [Collection set](../groups-and-sharing/#add-the-collection-set)
+the group has.
 
 A token cannot sign in, change your profile, password or two-factor settings,
 see or end sessions, create or revoke tokens, see or accept invitations,
@@ -453,12 +466,12 @@ The **Help & support** section gives you five quick links:
 - **Documentation** — opens the user guide in a new tab.
 - **Restart product tour** — walks you through the sidebar again, the same as
   **Restart product tour** in the user menu. The tour needs a group and a window
-  wide enough to show the sidebar; without them the row is greyed out and says
+  wide enough to show the sidebar; without them the row is grayed out and says
   what is missing.
 - **Keyboard shortcuts** — opens the full list of shortcuts (you can also press
-  `?` anywhere in the app).
-- **What's new** — opens the [What's new](#whats-new) page. The badge next to
-  it shows the version you run, such as `v0.4`.
+  `?` anywhere in the app outside a text field).
+- **What's new** — opens the [What's new](#whats-new) page. On a release
+  build, the badge next to it shows the version you run, such as `v0.4`.
 - **Contact support / share feedback** — opens a form to ask a question, report
   a bug, or suggest a feature. The same form is your channel for reaching the
   team directly.

@@ -135,7 +135,7 @@ The sign-in page then shows a message that says why:
   sign-in works for accounts that already exist. If you were invited, open the
   invite link and sign up with your email and a password; you can link the
   provider afterwards in
-  [Settings → Privacy & security](../settings-and-account/#connected-accounts).
+  [Preferences → Privacy & security](../settings-and-account/#connected-accounts).
 - **"Your account has been created. You can sign in once an administrator
   approves it."** This server approves new accounts by hand. Your account and
   the provider link already exist. Once an administrator activates the
@@ -144,6 +144,10 @@ The sign-in page then shows a message that says why:
   approval."** Ask the server's administrator.
 - **"Your sign-in provider hasn't verified this email address."** Verify the
   address in your account settings at the provider and try again.
+- **"Your sign-in provider returned a profile Inventario can't use."** Sign
+  up with your email and a password instead.
+- **"This account belongs to a different Inventario site."** Open the
+  address you signed up on and sign in there.
 - **"Sign-in with *name* failed."** Inventario could not reach the single
   sign-on provider. Operators: the log says why; see
   [Sign-in providers](../sign-in-providers/#your-own-openid-connect-provider).
@@ -157,19 +161,28 @@ address). Set the mode with `inventario tenants update <tenant>
 
 ## Adding and editing items
 
-### "Fill with AI" is not offered, or says it is not enabled
+### "Fill with AI" is not offered, or says AI scanning is not available
 
-AI scanning is off unless the operator configures a provider and an API key —
-it spends real money per scan, so it is opt-in. On a server you do not run,
-this is not something you can turn on.
+AI scanning works only when your group has an AI provider: the group's own,
+the organization's own, or the server's. Each scan costs money, so none is set
+up by default, and a group administrator can also turn scanning off for the
+group. Without a provider, the item form opens on its fields and says that AI
+scanning is not available.
+
+When the organization lets groups choose, a group administrator or owner can
+add the group's own provider (see
+[Choose the group's AI scanning](../groups-and-sharing/#choose-the-groups-ai-scanning)).
+Otherwise ask the server's administrator.
 
 Operators: set `aivision.provider` to `anthropic` or `openai` and supply the
-matching key. `mock` gives a deterministic canned result with no network call,
-which is useful for trying the flow out.
+matching key, or give an organization its own providers on its **AI** tab in
+the back office. `mock` gives a deterministic canned result with no network
+call, which is useful for trying the flow out.
 
 ### The AI scan says I have been rate-limited
 
-Scans are capped per user and per day to bound the cost. The limit resets;
+Scans are capped per user and per hour to bound the cost. The cap counts the
+scans of the last hour, so it frees up as they age;
 fill the form by hand in the meantime. Nothing is lost — the manual form has
 every field the scan would have filled.
 
@@ -188,12 +201,14 @@ match the application's cap.
 
 ### The restore did not do what I expected
 
-Restore has two modes and they differ in the part that matters:
+Restore has three strategies, and they differ in the part that matters:
 
-- **Merge** adds and updates, leaving everything else alone.
+- **Merge add** adds what is new and keeps the existing records as they are.
+- **Merge update** adds what is new and updates the existing records in place.
+  Both leave everything else alone.
 - **Full replace** wipes the destination scope first. Everything: items with
-  no area, files attached to a location or an area, standalone files. Then it
-  restores from the backup.
+  no area, files attached to a location or an area, standalone files, and the
+  Trash. Then it restores from the backup.
 
 Full replace is the right choice when you want the backup to become the truth,
 and the wrong one when you meant to add to what is there.

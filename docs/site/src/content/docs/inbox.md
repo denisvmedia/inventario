@@ -22,7 +22,7 @@ You can also reach the inbox from two other pages.
 
 The card, the line and the number are hidden while there is nothing for them
 to show. If the number cannot be loaded, the overview card says so, with
-**Retry** and a link to the inbox.
+**Try again** and **Open inbox**.
 
 ![The Inbox with three items to review and a separate check for items without tags](../../assets/screenshots/inbox.png)
 
@@ -132,7 +132,7 @@ An item that lacks a detail is not unfinished, so it is not in the inbox and
 not in its count. The **Missing details** section under the list shows how
 many items lack each detail and opens **All Items** with the matching filter.
 A row disappears when its last match is fixed. The whole section disappears
-when all these checks are clear. A failed check offers **Retry**.
+when all these checks are clear. A failed check offers **Try again**.
 
 - **Items without a location** turns on the **No location** filter.
 - **Items without a photo**, **Items without a purchase price**, and **Items

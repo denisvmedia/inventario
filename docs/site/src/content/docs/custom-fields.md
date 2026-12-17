@@ -24,7 +24,8 @@ that type. Removing the set keeps those links; change them under
 
 ## Open the Custom fields page
 
-Click **Custom fields** in the **Catalog** section of the sidebar, or search for
+Click **Custom fields** in the **Catalog** section of the sidebar (click
+**Catalog** to unfold it when it is folded), or search for
 "Custom fields" in the search window at the top of every page.
 
 When your group has no fields, choose **Create field** or **Back to items**.
@@ -77,8 +78,8 @@ The types and the values they take:
 
 A field can be offered on the items of some [item types](../item-types/): a
 license plate on vehicles, a frame number on bicycles. In the field's dialog,
-tick the types under **Item types**. For each type you tick you can give a
-**Default**, the value the item form fills in for it.
+tick the types under **Item types**. For each type you tick you can fill in
+**Default (optional)**, the value the item form fills in for it.
 
 When you pick one of those types in an item form, the form shows the field,
 filled in with the default when the item has no value for it yet:
@@ -99,8 +100,8 @@ field or an option, so they show the new name at once. Filters, saved views,
 list columns and item type defaults name a field by its identity, not its
 name, so they keep working too.
 
-On a select field you can rename options, add options, and remove them. Each
-option shows how many items have it. Removing an option clears it from those
+On a select field you can rename options, add options, and remove them. An
+option that items have shows how many, Trash included. Removing an option clears it from those
 items when you save; the dialog says how many items that is before you click
 **Save changes**.
 
@@ -154,7 +155,8 @@ is removed.
 ## See custom fields on the item page
 
 The item's **Details** tab lists the custom fields the item has a value for,
-in the group's order, after the item's other fields. A link to another item
+in the group's order, after the item's other fields and before **Date Added**
+and **Last Edited**. A link to another item
 opens that item's page; a linked item in the Trash is shown by name with an
 "in Trash" mark.
 

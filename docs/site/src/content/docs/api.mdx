@@ -26,7 +26,7 @@ slow way:
 
 - **It is the app's own API, not a stable integration contract.** It changes
   when the app changes. Endpoints are versioned under `/api/v1`, but within
-  that version fields are added and behaviour is refined between releases.
+  that version fields are added and behavior is refined between releases.
   Pin the Inventario version you developed against and read the
   [changelog](https://github.com/denisvmedia/inventario/blob/master/CHANGELOG.md)
   before upgrading.
@@ -40,11 +40,17 @@ slow way:
   [personal API token](../api-tokens/) instead.
 - **File downloads use short-lived signed URLs** rather than the bearer token,
   so a link you captured will stop working. Ask for a fresh one.
+- **Text must be valid UTF-8 without NUL characters.** A request with a NUL
+  anywhere, in a field or in the address, is refused with 400 and the code
+  `request.nul_character`. An address or query that decodes to bytes that are
+  not UTF-8 gets 400 with `request.invalid_utf8`.
 
 ## The interactive explorer
 
-A deployment can also expose Swagger UI at `/swagger` — it talks to that
-server, with your session, so you can execute calls rather than read about
-them. It is **off by default** and is meant for development: leaving it on in
-production advertises the whole API surface to anonymous callers. Operators
-turn it on with `app.enableApiDocs` in the Helm chart.
+A deployment can also serve Swagger UI at `/swagger`, which shows the API of
+that server. It sends no credentials, so a call you try from it is not signed
+in. The server serves it unless it runs with `--enable-api-docs=false`
+(`INVENTARIO_RUN_ENABLE_API_DOCS=false`, or `enable_api_docs: false` in the
+config file); the Helm chart turns it off unless `app.enableApiDocs` is
+`true`. It is meant for development: leaving it on in production advertises
+the whole API surface to anonymous callers.

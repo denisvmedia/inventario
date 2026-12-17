@@ -3,7 +3,7 @@ title: Groups and sharing
 description: Keep separate inventories in groups, set each one's currency, and invite people with the right role.
 ---
 
-Inventario organises everything you track into **groups**. A group is a complete, self-contained inventory — its own [locations and areas](../locations-and-areas/), [items](../items/), [files](../files-and-photos/), [tags](../tags/), [sellers](../sellers/), [item types](../item-types/), and [backups](../backup-and-restore/). You can belong to several groups at once (your home, a holiday flat, a small business), switch between them whenever you like, and invite other people into any group with a role that decides what they can do.
+Inventario organizes everything you track into **groups**. A group is a complete, self-contained inventory — its own [locations and areas](../locations-and-areas/), [items](../items/), [files](../files-and-photos/), [tags](../tags/), [sellers](../sellers/), [item types](../item-types/), and [backups](../backup-and-restore/). You can belong to several groups at once (your home, a holiday flat, a small business), switch between them whenever you like, and invite other people into any group with a role that decides what they can do.
 
 ![The Members page showing the member list, role permissions card, and member stats](../../assets/screenshots/members.png)
 
@@ -30,7 +30,7 @@ To create another group or pick an icon during setup, use the sidebar.
 2. Choose **Create new group**.
 3. On the **Create a new group** page, fill in:
    - **Group name** — for example "Main residence".
-   - **Icon** — optional; pick something to make the group easier to recognise in the sidebar.
+   - **Icon** — optional; pick something to make the group easier to recognize in the sidebar.
    - **Group currency** — the currency this inventory's prices are tracked in (see [The group currency](#the-group-currency)).
    - **What is the group for?** — **Household items** (the default) or **Collection**. A **Collection** group starts with the [Collection set](#add-the-collection-set) of item types and custom fields and with the **Warranties** section [hidden](#hide-sections-the-group-doesnt-use). You can change both later in the group settings.
 4. Click **Create group**. The new group opens straight away and becomes your active group. If it is your first group, the [product tour](../getting-started/) starts and shows you around the sidebar.
@@ -63,7 +63,7 @@ The app switches to that group immediately, and the group becomes your default g
 Next to the top bar selector, a badge shows your role in the active group (Viewer, User, Administrator or Owner), the same badge the **Members** page shows. [Members and roles](#members-and-roles) explains what each role can do.
 
 :::tip
-You can keep two browser tabs open on two different groups — they stay independent of each other. The same dropdown also has shortcuts to **Group settings** (for the current group) and **Create new group**.
+You can keep two browser tabs open on two different groups — they stay independent of each other. The group selector at the top of the sidebar also has shortcuts to **Group settings** (for the current group) and **Create new group**. The one in the top bar lists only your groups.
 :::
 
 ## Hide sections the group doesn't use
@@ -163,7 +163,8 @@ Members with the **User** or **Viewer** role don't see the card.
 
 You invite people from the **Members** page. You need to be an **Owner** or **Administrator** of the group to send invites.
 
-1. Open **Members** in the **Group** section of the sidebar.
+1. Open **Members** in the **Group** section of the sidebar (click **Group** to
+   unfold it when it is folded).
 2. Click **Invite**.
 3. In the **Invite to …** dialog, enter the person's **Email address**.
 4. Choose a **Role** — **Viewer**, **User**, or **Administrator** (you can't invite someone straight in as Owner; see [Members and roles](#members-and-roles)).
@@ -198,7 +199,8 @@ If you're a User or Viewer, you can see the member list but you won't see the in
 
 You need to be an **Owner** or **Administrator**.
 
-1. Open **Members** in the **Group** section of the sidebar.
+1. Open **Members** in the **Group** section of the sidebar (click **Group** to
+   unfold it when it is folded).
 2. Find the member and open their actions menu (the **⋯** button on their row).
 3. Under **Change role**, pick the new role.
 
@@ -237,7 +239,8 @@ You can't leave a group if you're its **last owner** — that would strand the g
 
 Owners and administrators can remove other people from a group.
 
-1. Open **Members** in the **Group** section of the sidebar.
+1. Open **Members** in the **Group** section of the sidebar (click **Group** to
+   unfold it when it is folded).
 2. Open the **⋯** menu on the member's row and choose **Remove**.
 3. Confirm in the dialog.
 
@@ -288,6 +291,6 @@ There's no way to recover a deleted group. If you might want the data later, cre
 
 ## Related guides
 
-- [Locations and areas](../locations-and-areas/) — organise where things live inside a group.
+- [Locations and areas](../locations-and-areas/) — organize where things live inside a group.
 - [Settings and account](../settings-and-account/) — your personal preferences and profile.
 - [Backup and restore](../backup-and-restore/) — export a group's data before big changes.

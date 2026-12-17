@@ -11,7 +11,8 @@ to the group overview and stays out of printouts and PDFs.
 
 ## Explore the group overview
 
-The item count includes drafts, inactive items and items without a location.
+The item count includes items marked as draft, inactive items and items
+without a location.
 Totals cover all pages in the group.
 
 - Open **Total items** to see the complete list with inactive items shown.
@@ -19,11 +20,11 @@ Totals cover all pages in the group.
 - **Estimated total value** covers reviewed items in use: it leaves out
   items to review (items marked as draft) and items no longer in use. Open
   the card to see those items. It uses each item's current value or, if
-  missing, its purchase price in the group currency, and says how many
-  items it adds up. A known zero still counts and shows as **$0**. When no
-  item has a known value the card shows **—** and says why: no items in
-  use yet, or no value known for the items in use. The card also says how
-  many items in use have neither amount.
+  missing, its purchase price in the group currency. Under the total, the
+  card says how many items it adds up or, when some items in use have
+  neither amount, how many it leaves out. A known zero still counts and
+  shows as **$0**. When no item has a known value the card shows **—** and
+  says why: no items in use yet, or no value known for the items in use.
 - When items to review or items no longer in use (sold, lost, donated and
   so on) exist, a note under the cards counts them, for example "Not in the
   estimated value: 1 item to review · 2 items not in use". **Review items**
@@ -34,8 +35,8 @@ Totals cover all pages in the group.
   how many of them end within 60 days. Like every warranty figure, it counts
   only reviewed items in use, the items All Items lists by default; see
   [Warranties](../warranties-loans-maintenance/). Select it, or the expired
-  count, to open the same items on the Warranties page. The upcoming list
-  shows the next five expirations within 60 days. **Warranty health** splits
+  count, to open the same items on the Warranties page. The **Expiring
+  warranties** list shows the next five warranties that end within 60 days. **Warranty health** splits
   the items into date ranges that do not overlap, so each item counts once.
   Groups that hide Warranties also hide these cards.
 - Open a recently added item, follow **Needs attention** to your
@@ -79,12 +80,12 @@ If the photo list fails to load, choose **Try again**. You can print a report fo
 
 A single-item report shows:
 
-- **A header** with the item's brand and name, and under it the model (or, for an item without a model, its short name if different from the name), labelled **Item Insurance Report**, plus the date it was generated.
+- **A header** with the item's brand and name, and under it the model (or, for an item without a model, its short name if different from the name), labeled **Item Insurance Report**, plus the date it was generated.
 - **Two value cards:**
   - **Purchase Price** — what you paid, in the currency you recorded the purchase in. The purchase date appears beneath it if you set one.
   - **Estimated Value** — the item's current value, in your group's currency. When you haven't entered one, the purchase price in your group's currency stands in for it.
 - **Item Details** — **Type**, **Serial Number**, **Purchase Date**, **Seller**, and **Location** (shown as "Location · Area"). If the group's sellers can't be loaded, the **Seller** stays empty with a short note on screen, and the rest of the report still shows; the note isn't printed.
-- **Warranty Status** — a coloured badge reading **Active**, **Expiring Soon**, **Expired**, or **No Warranty**, with the expiry date and any warranty notes you've added.
+- **Warranty Status** — a colored badge reading **Active**, **Expiring Soon**, **Expired**, or **No Warranty**, with the expiry date and any warranty notes you've added.
 - **Photographs** — the image files attached to the item (see [Files & photos](../files-and-photos/)).
 - **Notes** — the item's comments, if it has any.
 
@@ -108,7 +109,7 @@ Use this when you want one document covering everything in a place — a flat, a
 
 A location report shows:
 
-- **A header** labelled **Location Insurance Report**, with the location name (and icon), your group name, the generation date, and the **Total Items** count.
+- **A header** labeled **Location Insurance Report**, with the location name (and icon), your group name, the generation date, and the **Total Items** count.
 - **Three summary cards:**
   - **Total Items** — how many items are included.
   - **Total Purchase** — the combined purchase price of the items, in your group's currency. For an item bought in another currency it uses the converted purchase price.
