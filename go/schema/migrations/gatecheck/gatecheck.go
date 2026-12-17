@@ -3,11 +3,13 @@
 // itself:
 //
 //   - every up migration a pull request adds states a lock and a statement
-//     timeout ([TimeoutDirectives]);
+//     timeout no longer than the generator writes ([TimeoutDirectives]);
 //   - no migration turns a lint rule off with a `ptah:nolint` comment
 //     ([NoLintComments]);
 //   - the lint policy turns no rule off with `disabled-rules`, and every
-//     `exclude` entry of it names one migration file ([PolicyEntries]).
+//     `exclude` entry of it names one migration file ([PolicyEntries]);
+//   - no Ptah or Atlas project config changes the lint policy outside it
+//     ([ProjectConfigs]).
 //
 // Each check reads files the same way Ptah does: the timeouts through
 // Ptah's own directive parser, the policy through the YAML library Ptah
@@ -23,9 +25,11 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
 	yaml "go.yaml.in/yaml/v3"
+	"ptah.run/core/platform"
 	"ptah.run/migration/migrationfile"
 )
 
@@ -55,18 +59,25 @@ func (f Finding) String() string {
 
 // TimeoutDirectives reports each up migration among names that does not
 // state both `-- +ptah lock_timeout=` and `-- +ptah statement_timeout=` in
-// its directive header, unless allowed names it. A name that is not an up
-// migration is skipped; names are taken relative to dir.
+// its directive header, or states a value above the one the generator writes
+// (Ptah's generated timeouts for postgres, 3s and 30s), unless exceptions
+// names it. A name that is not an up migration is skipped; names are taken
+// relative to dir.
 //
 // Without lock_timeout a migration waits for a busy table without limit, and
-// every later query on the table queues behind it.
-func TimeoutDirectives(dir fs.FS, names []string, allowed map[string]string) ([]Finding, error) {
+// every later query on the table queues behind it; a longer lock_timeout
+// holds them that much longer.
+func TimeoutDirectives(dir fs.FS, names []string, exceptions map[string]string) ([]Finding, error) {
+	limits, err := generatedTimeouts()
+	if err != nil {
+		return nil, err
+	}
 	var findings []Finding
 	for _, name := range names {
 		if !strings.HasSuffix(name, ".up.sql") {
 			continue
 		}
-		if _, ok := allowed[name]; ok {
+		if _, ok := exceptions[name]; ok {
 			continue
 		}
 		content, err := fs.ReadFile(dir, name)
@@ -78,31 +89,63 @@ func TimeoutDirectives(dir fs.FS, names []string, allowed map[string]string) ([]
 			findings = append(findings, Finding{File: name, Message: "the directive header does not parse: " + err.Error()})
 			continue
 		}
-		var missing []string
-		if !stated.HasLockTimeout {
-			missing = append(missing, "`-- +ptah lock_timeout=`")
+		if message := timeoutProblem(stated, limits); message != "" {
+			findings = append(findings, Finding{
+				File: name,
+				Message: message + "; scripts/generate-migration.sh writes both at those values, and a migration " +
+					"that has to run otherwise needs an entry in gatecheck.TimeoutExceptions naming the file and the reason",
+			})
 		}
-		if !stated.HasStatementTimeout {
-			missing = append(missing, "`-- +ptah statement_timeout=`")
-		}
-		if len(missing) == 0 {
-			continue
-		}
-		findings = append(findings, Finding{
-			File: name,
-			Message: "the directive header states no " + strings.Join(missing, " and no ") +
-				"; scripts/generate-migration.sh writes both, and a migration that has to run without them " +
-				"needs an entry in gatecheck.AllowedWithoutTimeouts naming the file and the reason",
-		})
 	}
 	return findings, nil
 }
 
-// AllowedEntries reports each entry of allowed that does not name an up
+// generatedTimeouts reads the lock and statement timeouts Ptah's generator
+// writes for postgres, which are the most the gate accepts.
+func generatedTimeouts() (migrationfile.Timeouts, error) {
+	described, _ := platform.Lookup(migrationDialect)
+	lock, lockErr := time.ParseDuration(described.GeneratedTimeouts.Lock)
+	statement, statementErr := time.ParseDuration(described.GeneratedTimeouts.Statement)
+	if lockErr != nil || statementErr != nil {
+		return migrationfile.Timeouts{}, errxtrace.Wrap("ptah states no usable generated timeouts for postgres",
+			errors.Join(lockErr, statementErr))
+	}
+	return migrationfile.Timeouts{
+		LockTimeout:         lock,
+		StatementTimeout:    statement,
+		HasLockTimeout:      true,
+		HasStatementTimeout: true,
+	}, nil
+}
+
+// timeoutProblem says what is wrong with the timeouts a file states, or
+// returns an empty string when nothing is.
+func timeoutProblem(stated, limits migrationfile.Timeouts) string {
+	var missing []string
+	if !stated.HasLockTimeout {
+		missing = append(missing, "`-- +ptah lock_timeout=`")
+	}
+	if !stated.HasStatementTimeout {
+		missing = append(missing, "`-- +ptah statement_timeout=`")
+	}
+	if len(missing) > 0 {
+		return "the directive header states no " + strings.Join(missing, " and no ")
+	}
+	var above []string
+	if stated.LockTimeout > limits.LockTimeout {
+		above = append(above, fmt.Sprintf("lock_timeout=%s is above %s", stated.LockTimeout, limits.LockTimeout))
+	}
+	if stated.StatementTimeout > limits.StatementTimeout {
+		above = append(above, fmt.Sprintf("statement_timeout=%s is above %s", stated.StatementTimeout, limits.StatementTimeout))
+	}
+	return strings.Join(above, " and ")
+}
+
+// ExceptionEntries reports each entry of exceptions that does not name an up
 // migration in dir or gives no reason.
-func AllowedEntries(dir fs.FS, allowed map[string]string) ([]Finding, error) {
+func ExceptionEntries(dir fs.FS, exceptions map[string]string) ([]Finding, error) {
 	var findings []Finding
-	for _, name := range slices.Sorted(maps.Keys(allowed)) {
+	for _, name := range slices.Sorted(maps.Keys(exceptions)) {
 		exists, err := fileExists(dir, name)
 		if err != nil {
 			return nil, err
@@ -111,12 +154,12 @@ func AllowedEntries(dir fs.FS, allowed map[string]string) ([]Finding, error) {
 		case !strings.HasSuffix(name, ".up.sql") || !exists:
 			findings = append(findings, Finding{
 				File:    name,
-				Message: "gatecheck.AllowedWithoutTimeouts names a file that is not an up migration in the directory",
+				Message: "gatecheck.TimeoutExceptions names a file that is not an up migration in the directory",
 			})
-		case strings.TrimSpace(allowed[name]) == "":
+		case strings.TrimSpace(exceptions[name]) == "":
 			findings = append(findings, Finding{
 				File:    name,
-				Message: "gatecheck.AllowedWithoutTimeouts gives no reason for this file",
+				Message: "gatecheck.TimeoutExceptions gives no reason for this file",
 			})
 		}
 	}

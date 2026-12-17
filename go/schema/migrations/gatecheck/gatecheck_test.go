@@ -3,6 +3,7 @@ package gatecheck_test
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -105,15 +106,18 @@ func TestPolicyEntries_MissingPolicy(t *testing.T) {
 	c.Assert(err, qt.ErrorMatches, `failed to read the lint policy.*`)
 }
 
-func TestTimeoutDirectives_AcceptsStatedAndAllowed(t *testing.T) {
+func TestTimeoutDirectives_AcceptsStatedAndExcepted(t *testing.T) {
 	c := qt.New(t)
 
 	findings, err := gatecheck.TimeoutDirectives(os.DirFS("testdata/timeouts"), []string{
 		"1700000000_both.up.sql",
 		"1700000002_none.down.sql",
 		"1700000003_concurrent_index.up.sql",
+		"1700000006_long_timeouts.up.sql",
+		"1700000007_short_timeouts.up.sql",
 	}, map[string]string{
 		"1700000003_concurrent_index.up.sql": "builds an index concurrently, which the statement timeout would cancel",
+		"1700000006_long_timeouts.up.sql":    "rebuilds an index on a large table, which takes minutes",
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(findings, qt.HasLen, 0)
@@ -146,6 +150,19 @@ func TestTimeoutDirectives_RefusesMissingDirectives(t *testing.T) {
 	c.Assert(findings[4].Message, qt.Matches, "the directive header does not parse: .*lock_timeout.*")
 }
 
+func TestTimeoutDirectives_RefusesValuesAboveGenerated(t *testing.T) {
+	c := qt.New(t)
+
+	findings, err := gatecheck.TimeoutDirectives(os.DirFS("testdata/timeouts"), []string{
+		"1700000006_long_timeouts.up.sql",
+		"1700000007_short_timeouts.up.sql",
+	}, nil)
+	c.Assert(err, qt.IsNil)
+	c.Assert(files(findings), qt.DeepEquals, []string{"1700000006_long_timeouts.up.sql"})
+	c.Assert(findings[0].Message, qt.Matches,
+		"lock_timeout=24h0m0s is above 3s and statement_timeout=5m0s is above 30s; .*gatecheck\\.TimeoutExceptions.*")
+}
+
 func TestTimeoutDirectives_MissingFile(t *testing.T) {
 	c := qt.New(t)
 
@@ -153,28 +170,28 @@ func TestTimeoutDirectives_MissingFile(t *testing.T) {
 	c.Assert(err, qt.ErrorMatches, `failed to read the migration.*`)
 }
 
-func TestAllowedEntries_AcceptsUpMigrationWithReason(t *testing.T) {
+func TestExceptionEntries_AcceptsUpMigrationWithReason(t *testing.T) {
 	c := qt.New(t)
 
-	findings, err := gatecheck.AllowedEntries(os.DirFS("testdata/timeouts"), map[string]string{
+	findings, err := gatecheck.ExceptionEntries(os.DirFS("testdata/timeouts"), map[string]string{
 		"1700000003_concurrent_index.up.sql": "builds an index concurrently, which the statement timeout would cancel",
 	})
 	c.Assert(err, qt.IsNil)
 	c.Assert(findings, qt.HasLen, 0)
 }
 
-func TestAllowedEntries_AcceptsRealAllowlist(t *testing.T) {
+func TestExceptionEntries_AcceptsRealAllowlist(t *testing.T) {
 	c := qt.New(t)
 
-	findings, err := gatecheck.AllowedEntries(os.DirFS(realMigrations), gatecheck.AllowedWithoutTimeouts())
+	findings, err := gatecheck.ExceptionEntries(os.DirFS(realMigrations), gatecheck.TimeoutExceptions())
 	c.Assert(err, qt.IsNil)
 	c.Assert(findings, qt.HasLen, 0)
 }
 
-func TestAllowedEntries_RefusesUnknownFilesAndMissingReasons(t *testing.T) {
+func TestExceptionEntries_RefusesUnknownFilesAndMissingReasons(t *testing.T) {
 	c := qt.New(t)
 
-	findings, err := gatecheck.AllowedEntries(os.DirFS("testdata/timeouts"), map[string]string{
+	findings, err := gatecheck.ExceptionEntries(os.DirFS("testdata/timeouts"), map[string]string{
 		"1700000002_none.down.sql":           "a down file",
 		"1700000003_concurrent_index.up.sql": " ",
 		"1700000009_gone.up.sql":             "no such file",
@@ -187,7 +204,7 @@ func TestAllowedEntries_RefusesUnknownFilesAndMissingReasons(t *testing.T) {
 		"1700000003_concurrent_index.up.sql",
 		"1700000009_gone.up.sql",
 	})
-	c.Assert(findings[2].Message, qt.Equals, "gatecheck.AllowedWithoutTimeouts gives no reason for this file")
+	c.Assert(findings[2].Message, qt.Equals, "gatecheck.TimeoutExceptions gives no reason for this file")
 }
 
 func TestRun_AcceptsCleanDirectory(t *testing.T) {
@@ -196,6 +213,8 @@ func TestRun_AcceptsCleanDirectory(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := gatecheck.Run([]string{
 		"--dir", "testdata/clean",
+		"--lint-dir", t.TempDir(),
+		"--repo-root", t.TempDir(),
 		"testdata/clean/1700000000_create_widgets.up.sql",
 		"1700000001_drop_note.up.sql",
 		"1700000001_drop_note.down.sql",
@@ -210,6 +229,8 @@ func TestRun_ReportsFindingsForGitHubActions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := gatecheck.Run([]string{
 		"--dir", "testdata/timeouts",
+		"--lint-dir", t.TempDir(),
+		"--repo-root", t.TempDir(),
 		"--format", "github-actions",
 		"1700000000_both.up.sql",
 		"1700000002_none.up.sql",
@@ -230,7 +251,8 @@ func TestRun_RefusesEachBypass(t *testing.T) {
 			c := qt.New(t)
 
 			var stdout, stderr bytes.Buffer
-			c.Assert(gatecheck.Run([]string{"--dir", dir}, &stdout, &stderr), qt.Equals, 1)
+			code := gatecheck.Run([]string{"--dir", dir, "--lint-dir", t.TempDir(), "--repo-root", t.TempDir()}, &stdout, &stderr)
+			c.Assert(code, qt.Equals, 1)
 			c.Assert(stdout.String(), qt.Not(qt.Equals), "")
 		})
 	}
@@ -251,4 +273,82 @@ func TestRun_MissingFile(t *testing.T) {
 	code := gatecheck.Run([]string{"--dir", "testdata/timeouts", "1700000009_gone.up.sql"}, &stdout, &stderr)
 	c.Assert(code, qt.Equals, 2)
 	c.Assert(stderr.String(), qt.Matches, "gatecheck: failed to read the migration.*\n")
+}
+
+// writeFiles writes each name with its content into a new temporary directory
+// and returns the directory.
+func writeFiles(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		qt.Assert(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600), qt.IsNil)
+	}
+	return dir
+}
+
+func TestProjectConfigs_AcceptsRealRepository(t *testing.T) {
+	c := qt.New(t)
+
+	// The lint steps run in go/; the repository root keeps a ptah.yaml for
+	// migration-plan.yml.
+	findings, err := gatecheck.ProjectConfigs("../../..", "../../../..")
+	c.Assert(err, qt.IsNil)
+	c.Assert(findings, qt.HasLen, 0)
+}
+
+func TestProjectConfigs_AcceptsRootConfigWithoutLint(t *testing.T) {
+	c := qt.New(t)
+
+	root := writeFiles(t, map[string]string{
+		"ptah.yaml": "ignore_extensions:\n  - pg_trgm\nenv:\n  local:\n    url: postgres://localhost/x\n",
+	})
+	findings, err := gatecheck.ProjectConfigs(t.TempDir(), root)
+	c.Assert(err, qt.IsNil)
+	c.Assert(findings, qt.HasLen, 0)
+}
+
+func TestProjectConfigs_RefusesConfigInLintDir(t *testing.T) {
+	c := qt.New(t)
+
+	lintDir := writeFiles(t, map[string]string{
+		"ptah.yaml": "ignore_extensions:\n  - pg_trgm\n",
+		"ptah.yml":  "lint:\n  disabled-rules: [destructive]\n",
+		"atlas.hcl": "lint {\n}\n",
+	})
+	findings, err := gatecheck.ProjectConfigs(lintDir, t.TempDir())
+	c.Assert(err, qt.IsNil)
+	c.Assert(files(findings), qt.DeepEquals, []string{
+		filepath.Join(lintDir, "ptah.yaml"),
+		filepath.Join(lintDir, "ptah.yml"),
+		filepath.Join(lintDir, "atlas.hcl"),
+	})
+	c.Assert(findings[0].Message, qt.Matches, "Ptah reads this project config from the directory Migrations Lint runs in.*")
+}
+
+func TestProjectConfigs_RefusesLintSectionsAtRoot(t *testing.T) {
+	c := qt.New(t)
+
+	root := writeFiles(t, map[string]string{
+		"ptah.yaml": "ignore_extensions:\n  - pg_trgm\nenv:\n  ci:\n    lint:\n      disabled-rules: [destructive/drop-column]\n",
+		"atlas.hcl": "lint {\n}\n",
+	})
+	findings, err := gatecheck.ProjectConfigs(t.TempDir(), root)
+	c.Assert(err, qt.IsNil)
+	c.Assert(files(findings), qt.DeepEquals, []string{
+		filepath.Join(root, "ptah.yaml"),
+		filepath.Join(root, "atlas.hcl"),
+	})
+	c.Assert(findings[0].Message, qt.Matches, "the env\\.ci\\.lint section can turn lint rules off.*")
+}
+
+func TestRun_RefusesProjectConfig(t *testing.T) {
+	c := qt.New(t)
+
+	lintDir := writeFiles(t, map[string]string{"ptah.yaml": "lint:\n  disabled-rules: [destructive]\n"})
+	var stdout, stderr bytes.Buffer
+	code := gatecheck.Run([]string{"--dir", "testdata/clean", "--lint-dir", lintDir, "--repo-root", t.TempDir()}, &stdout, &stderr)
+	c.Assert(code, qt.Equals, 1)
+	c.Assert(stdout.String(), qt.Equals, filepath.Join(lintDir, "ptah.yaml")+
+		": Ptah reads this project config from the directory Migrations Lint runs in, "+
+		"where it can turn lint rules off outside .ptah-lint.yaml\n")
 }

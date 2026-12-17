@@ -120,7 +120,7 @@ func (m *Generator) ensureTimeoutDirectives(ctx context.Context, migrationsDir s
 	if pair.NoTransaction {
 		m.logger.WarnContext(ctx,
 			"The migration runs outside a transaction, so it states no lock or statement timeout; "+
-				"Migrations Lint refuses it until gatecheck.AllowedWithoutTimeouts names its up file with the reason",
+				"Migrations Lint refuses it until gatecheck.TimeoutExceptions names its up file with the reason",
 			"up_file", pair.UpFile)
 	}
 	return nil

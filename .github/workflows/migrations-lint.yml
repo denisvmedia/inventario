@@ -11,18 +11,20 @@ name: Migrations Lint
 # The policy refuses a dropped column, an in-place column type change
 # (including a longer VARCHAR or a new collation) and a column or table
 # rename, because the previous release's pods fail on each during a rolling
-# upgrade (#3153, #3158). A later step lints fixtures of those changes with the
-# same policy and working directory, so a Ptah upgrade, a lowered severity, a
-# disabled rule or a project config that stops refusing one of them fails
-# here. Do not add --dev-url to the lint steps: given a dev database, Ptah
+# upgrade (#3153, #3158), and keeps Ptah's refusal of a dropped or truncated
+# table. A later step lints fixtures of those changes with the same policy and
+# working directory, so a Ptah upgrade, a lowered severity, a disabled rule or
+# a project config that stops refusing one of them fails here. Do not add --dev-url to the lint steps: given a dev database, Ptah
 # reports every type change it can judge below error severity.
 #
 # go/schema/migrations/gatecheck covers what Ptah does not (#3146, #3158): an
 # up migration the PR adds must state `-- +ptah lock_timeout=` and
-# `-- +ptah statement_timeout=`, no migration may carry a `ptah:nolint`
-# comment, the policy may not use `disabled-rules`, and every `exclude` entry
-# of the policy must name one migration file. Its own tests run here too, on
-# fixtures of each bypass.
+# `-- +ptah statement_timeout=` at no more than the generated 3s and 30s, no
+# migration may carry a `ptah:nolint` comment, the policy may not use
+# `disabled-rules`, every `exclude` entry of the policy must name one
+# migration file, and no ptah.yaml or atlas.hcl that Ptah would read here may
+# change the lint policy. Its own tests run here too, on fixtures of each
+# bypass.
 #
 # Lint also verifies `ptah.sum` before it analyzes anything, so this job
 # doubles as the integrity gate: a migration added or edited by hand without
@@ -104,8 +106,10 @@ jobs:
             "${scope[@]}"
 
       # The up migrations the PR adds must state both timeouts; on a master
-      # push, the newest one. The suppression and exclude checks read the
-      # whole directory. Built rather than run with `go run`, which exits 1
+      # push, the newest one. The suppression and policy checks read the
+      # whole directory, and the project config check reads this working
+      # directory, where Ptah looks for ptah.yaml and atlas.hcl, and the
+      # repository root. Built rather than run with `go run`, which exits 1
       # whatever the program exited with.
       - name: Check timeouts, suppressions and policy exceptions
         if: ${{ !cancelled() }}
@@ -122,9 +126,14 @@ jobs:
             find schema/migrations/_sqldata -maxdepth 1 -name '*.up.sql' | sort | tail -n 1 >"$changed"
           fi
           go build -o "$RUNNER_TEMP/gatecheck" ./schema/migrations/gatecheck/cmd/gatecheck
-          # With no changed file xargs still runs the check once, for the
+          # The check runs once even with no changed file, for the
           # directory-wide checks.
-          xargs "$RUNNER_TEMP/gatecheck" --dir ./schema/migrations/_sqldata --format github-actions <"$changed"
+          set --
+          while IFS= read -r file; do
+            set -- "$@" "$file"
+          done <"$changed"
+          "$RUNNER_TEMP/gatecheck" --dir ./schema/migrations/_sqldata --lint-dir . --repo-root .. \
+            --format github-actions "$@"
 
       # Each check of the step above refuses its fixture of a bypass and
       # accepts a clean directory (schema/migrations/gatecheck/testdata).
@@ -137,13 +146,13 @@ jobs:
       # data-dependent/alter-column-type, a rule about values a change can
       # truncate, and a longer VARCHAR truncates none; it refuses a rename
       # through rollout/rename, which Ptah makes a warning, and a dropped
-      # column through destructive/drop-column. Each fixture
-      # directory creates a table and then makes the changes the policy
-      # exists for. Each up file that alters the table must be refused by the
-      # directory's rule at error severity and no other file may be, or the
-      # step fails. `go run` exits 1 whatever the program exited with, so the
+      # column, a dropped table and a truncated table through Ptah's
+      # destructive rules. The first up file of each fixture directory
+      # creates a table and every later one makes a change the policy exists
+      # for. Each later up file must be refused by the directory's rule at
+      # error severity and no other file may be, or the step fails. `go run` exits 1 whatever the program exited with, so the
       # report decides, not the exit status.
-      - name: Check that the policy refuses dropped columns, type changes and renames
+      - name: Check that the policy refuses drops, truncation, type changes and renames
         if: ${{ !cancelled() }}
         working-directory: go
         env:
@@ -153,6 +162,8 @@ jobs:
           failed=0
           for fixture in \
             drop_column:destructive/drop-column \
+            drop_table:destructive/drop-table \
+            truncate_table:destructive/truncate-table \
             column_type_change:data-dependent/alter-column-type \
             rename:rollout/rename; do
             name="${fixture%%:*}"
@@ -163,7 +174,7 @@ jobs:
               --dir "$dir" \
               --config ./schema/migrations/_sqldata/.ptah-lint.yaml \
               --format json >"$report" || true
-            want="$(grep -l 'ALTER TABLE' "$dir"/*.up.sql | xargs -n1 basename | sort)"
+            want="$(find "$dir" -maxdepth 1 -name '*.up.sql' | sort | sed 1d | xargs -n1 basename | sort)"
             got="$(jq -r --arg rule "$rule" '(.findings // [])[]
               | select(.rule == $rule and .severity == "error")
               | .file | split("/") | last' "$report" | sort)"
