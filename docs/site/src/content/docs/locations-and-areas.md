@@ -169,4 +169,4 @@ Un-located items show up under the **No location** filter on the Items list, so 
 - [Files & photos](../files-and-photos/) — locations and areas have their own Files panels, too.
 - [Reports & Analytics](../reports/) — generate an insurance report scoped to a single location.
 - [Tags](../tags/) — flexible labels that work across items, independent of where they're stored.
-- [Backup & restore](../backup-and-restore/) — export a full database or just selected locations, areas, or items.
+- [Backup & restore](../backup-and-restore/) — back up a whole group or just selected locations, areas, or items.

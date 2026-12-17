@@ -93,6 +93,9 @@ describe("<ExportsListPage />", () => {
     renderPage()
     expect(await screen.findByTestId("export-row-e1")).toBeVisible()
     expect(screen.getByTestId("export-row-e1")).toHaveTextContent("Weekly snapshot")
+    // The page names the group its backups belong to, and each row its scope.
+    expect(screen.getByText(/^Backups of “Household”\./)).toBeVisible()
+    expect(screen.getByTestId("export-row-e1")).toHaveTextContent("Full group backup")
     // Live indicator surfaces when any export is non-terminal.
     expect(screen.getByTestId("exports-live-indicator")).toBeVisible()
     expect(screen.getByTestId("status-completed")).toBeVisible()

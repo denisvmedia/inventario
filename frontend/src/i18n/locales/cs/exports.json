@@ -32,7 +32,6 @@
     "createdAt": "Vytvořeno",
     "errorMessage": "Chyba",
     "imported": "Tento export byl naimportován ze souboru zálohy.",
-    "includesFileData": "Včetně příloh",
     "noDescription": "Bez popisu.",
     "noRestores": "Z tohoto exportu zatím nebyla provedena žádná obnova.",
     "notFound": "Export nenalezen.",
@@ -43,7 +42,13 @@
     "scopeSelectedItems_many": "{{count}} vybrané položky",
     "scopeSelectedItems_other": "{{count}} vybraných položek",
     "title": "Export",
-    "totalSize": "Velikost souboru"
+    "totalSize": "Velikost souboru",
+    "group": "Skupina",
+    "fileContents": "Obsah souborů",
+    "fileContentsIncluded": "Zahrnut",
+    "fileContentsNone": "Žádné soubory",
+    "scopeNoteFull": "Obsahuje vše v této skupině mimo koš, včetně samostatných souborů a konceptů. Historie položek a uložené pohledy v záloze nikdy nejsou.",
+    "scopeNoteSelected": "Obsahuje vybraná umístění, oblasti a položky s jejich soubory. Samostatné soubory a koncepty zahrnuty nejsou."
   },
   "errors": {
     "createFailed": "Export se nepodařilo vytvořit: {{error}}",
@@ -76,7 +81,7 @@
     "countLabel_many": "{{count}} exportu",
     "countLabel_other": "{{count}} exportů",
     "deletedBadge": "Smazáno",
-    "description": "Vytvářejte stažitelné zálohy svého inventáře a využijte existující exporty k obnově dat do této skupiny.",
+    "description": "Zálohy skupiny „{{group}}“. Záloha obsahuje jen tuto skupinu; každá vaše skupina má vlastní zálohy.",
     "empty": "Žádné zálohy k zobrazení",
     "imported": "Naimportováno",
     "sectionHeader": "Exporty",
@@ -148,7 +153,7 @@
     "areas": "Oblasti",
     "commodities": "Položky",
     "files": "Soubory",
-    "full_database": "Celá databáze",
+    "full_database": "Záloha celé skupiny",
     "imported": "Naimportováno",
     "locations": "Umístění",
     "selected_items": "Vybrané položky"
@@ -167,16 +172,16 @@
     "back": "Zpět",
     "cancel": "Zrušit",
     "creating": "Vytváření exportu…",
-    "descriptionHint": "Nepovinné. Pokud ponecháte prázdné, pojmenujeme jej za vás: „Záloha · Celá databáze · 2026-05-13 10:42 UTC“.",
+    "descriptionHint": "Nepovinné. Pokud ponecháte prázdné, pojmenujeme jej za vás: „{{example}}“.",
     "descriptionLabelOptional": "Popis (nepovinné)",
-    "descriptionPlaceholder": "např. Záloha · Celá databáze · 2026-05-13 10:42 UTC",
-    "intro": "Vyberte, co zálohovat. Úloha exportu běží na pozadí a po dokončení vám umožní stáhnout výsledek.",
+    "descriptionPlaceholder": "např. {{example}}",
+    "intro": "Zálohujte skupinu „{{group}}“. Export běží na pozadí; po dokončení si soubor stáhnete.",
     "next": "Další",
     "scope": {
-      "fullDatabase": "Celá databáze",
-      "fullDatabaseHint": "Vše: umístění, oblasti, položky, soubory, štítky.",
+      "fullDatabase": "Záloha celé skupiny",
+      "fullDatabaseHint": "Vše v této skupině mimo koš, včetně všech souborů a konceptů.",
       "selectedItems": "Vybrané položky",
-      "selectedItemsHint": "Vyberte konkrétní umístění, oblasti nebo položky k zahrnutí."
+      "selectedItemsHint": "Jen vybraná umístění, oblasti a položky s jejich soubory."
     },
     "scopePicker": {
       "empty": "Žádná dostupná umístění — nejprve nějaké vytvořte.",
@@ -190,14 +195,30 @@
     "step3Title": "Úloha exportu",
     "submit": "Vytvořit export",
     "summary": {
-      "includeFileData": "Přílohy",
-      "includeFileDataNo": "Pouze metadata",
-      "includeFileDataYes": "Zahrnuto v archivu",
       "items": "Vybrané položky",
       "noDescription": "—",
-      "type": "Rozsah"
+      "type": "Rozsah",
+      "group": "Skupina",
+      "files": "Soubory",
+      "filesFull": "Všechny soubory včetně samostatných",
+      "filesSelected": "Soubory připojené k vybraným položkám, umístěním a oblastem",
+      "drafts": "Koncepty nových položek",
+      "draftsIncluded": "Zahrnuty",
+      "draftsExcluded": "Nezahrnuty",
+      "excluded": "Nikdy nezahrnuto",
+      "excludedValue": "Koš, historie položek, uložené pohledy, další skupiny"
     },
     "title": "Nový export",
-    "toggleIncludeFileData": "Zahrnout přiložené soubory (fotky, faktury, návody)"
+    "scopeLegend": "Co zálohovat ze skupiny „{{group}}“"
+  },
+  "contents": {
+    "title": "Co tato záloha obsahuje",
+    "full": "Všechna umístění, oblasti a položky s jejich výpůjčkami, servisními záznamy, plány údržby a připomínkami a k tomu prodejci, typy položek, vlastní pole a koncepty nových položek.",
+    "selected": "Vybraná umístění, oblasti a položky s jejich výpůjčkami, servisními záznamy, plány údržby a připomínkami a s prodejci, typy položek a vlastními poli, které používají.",
+    "filesFull": "Soubory: obsah všech souborů ve skupině, včetně samostatných souborů, které nejsou k ničemu připojené.",
+    "filesSelected": "Soubory: obsah souborů připojených k tomu, co vyberete. Samostatné soubory a koncepty zahrnuty nejsou.",
+    "excluded": "Není zahrnuto: nic z koše, historie položek, uložené pohledy ani vaše další skupiny.",
+    "link": "Co záloha obsahuje",
+    "newTab": "otevře se na nové kartě"
   }
 }

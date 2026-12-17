@@ -170,7 +170,7 @@ discarded or the item deleted. `removed` is also the state of a document whose
 batch was deleted from the inbox before its draft was made; sending it again
 does not bring it back.
 
-A **Full database** [backup](../backup-and-restore/) carries what Inventario
+A [full group backup](../backup-and-restore/#what-a-backup-includes) carries what Inventario
 remembers about the documents it received, so a document sent again after a
 restore makes no second draft either. See
 [Documents from other systems](../backup-and-restore/#documents-from-other-systems)

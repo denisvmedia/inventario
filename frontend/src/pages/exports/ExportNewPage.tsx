@@ -1,8 +1,9 @@
 import { ArrowLeft, ArrowRight } from "lucide-react"
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 
+import { ScopeDocsLink } from "@/components/exports/ScopeDocsLink"
 import { SelectedItemsPicker } from "@/components/exports/SelectedItemsPicker"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,11 @@ import { Page, PageHeader } from "@/components/ui/page"
 import { Skeleton } from "@/components/ui/skeleton"
 import { type ExportSelectedItem, type ExportType } from "@/features/export/api"
 import { useCreateExport } from "@/features/export/hooks"
+import {
+  defaultDescriptionExample,
+  includesDraftsAndStandaloneFiles,
+  type WizardExportType,
+} from "@/features/export/scope"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useAppToast } from "@/hooks/useAppToast"
 import { parseServerError } from "@/lib/server-error"
@@ -25,16 +31,14 @@ function parseStep(raw: string | null): WizardStep {
 }
 
 interface WizardState {
-  type: "full_database" | "selected_items"
+  type: WizardExportType
   description: string
-  include_file_data: boolean
   selected_items: ExportSelectedItem[]
 }
 
 const initialState: WizardState = {
   type: "full_database",
   description: "",
-  include_file_data: true,
   selected_items: [],
 }
 
@@ -51,6 +55,7 @@ export function ExportNewPage() {
   const { currentGroup } = useCurrentGroup()
   const groupReady = !!currentGroup
   const slug = currentGroup?.slug ?? ""
+  const groupName = currentGroup?.name ?? ""
 
   const [state, setState] = useState<WizardState>(initialState)
   const [scopeError, setScopeError] = useState<string | null>(null)
@@ -83,7 +88,10 @@ export function ExportNewPage() {
       {
         type: state.type as ExportType,
         description: state.description,
-        include_file_data: state.include_file_data,
+        // The .inb exporter bundles the contents of every file in scope
+        // whatever this flag says, so the wizard offers no choice and
+        // records what the archive holds.
+        include_file_data: true,
         selected_items: state.type === "selected_items" ? state.selected_items : undefined,
       },
       {
@@ -122,7 +130,7 @@ export function ExportNewPage() {
       <PageHeader
         size="detail"
         title={t("exports:wizard.title")}
-        subtitle={t("exports:wizard.intro")}
+        subtitle={t("exports:wizard.intro", { group: groupName })}
         subtitleClassName="max-w-prose text-sm"
         actions={
           <Button asChild variant="ghost" size="sm">
@@ -135,6 +143,7 @@ export function ExportNewPage() {
 
       {step === 1 && (
         <Step1
+          groupName={groupName}
           state={state}
           setState={setState}
           errorMessage={scopeError ?? undefined}
@@ -144,6 +153,7 @@ export function ExportNewPage() {
 
       {step === 2 && (
         <Step2
+          groupName={groupName}
           state={state}
           setState={setState}
           isPending={createMutation.isPending}
@@ -200,18 +210,21 @@ function WizardSteps({ step }: { step: WizardStep }) {
 }
 
 interface Step1Props {
+  groupName: string
   state: WizardState
   setState: (next: WizardState) => void
   errorMessage?: string
   onNext: () => void
 }
 
-function Step1({ state, setState, errorMessage, onNext }: Step1Props) {
+function Step1({ groupName, state, setState, errorMessage, onNext }: Step1Props) {
   const { t } = useTranslation(["exports"])
   return (
     <section className="flex flex-col gap-5" data-testid="wizard-step-1-content">
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-sm font-medium">{t("exports:wizard.step1Title")}</legend>
+        <legend className="mb-2 text-sm font-medium" data-testid="wizard-scope-legend">
+          {t("exports:wizard.scopeLegend", { group: groupName })}
+        </legend>
         <ScopeRadio
           value={state.type}
           onChange={(type) => setState({ ...state, type })}
@@ -239,16 +252,7 @@ function Step1({ state, setState, errorMessage, onNext }: Step1Props) {
         </div>
       )}
 
-      <label className="inline-flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="size-4"
-          checked={state.include_file_data}
-          onChange={(e) => setState({ ...state, include_file_data: e.target.checked })}
-          data-testid="wizard-include-file-data"
-        />
-        {t("exports:wizard.toggleIncludeFileData")}
-      </label>
+      <BackupContents type={state.type} />
 
       <div className="flex justify-end gap-2">
         <Button type="button" onClick={onNext} data-testid="wizard-next">
@@ -256,6 +260,33 @@ function Step1({ state, setState, errorMessage, onNext }: Step1Props) {
           <ArrowRight className="ml-1.5 size-4" aria-hidden="true" />
         </Button>
       </div>
+    </section>
+  )
+}
+
+// What a backup of the chosen scope holds and leaves out, checked against
+// the exporter, with a link to the full list in the user guide.
+function BackupContents({ type }: { type: WizardExportType }) {
+  const { t } = useTranslation(["exports"])
+  const wholeGroup = includesDraftsAndStandaloneFiles(type)
+  return (
+    <section
+      aria-labelledby="wizard-contents-title"
+      className="flex flex-col gap-2 rounded-md border bg-muted/20 p-4 text-sm"
+      data-testid="wizard-contents"
+      data-scope={type}
+    >
+      <h2 id="wizard-contents-title" className="font-medium">
+        {t("exports:contents.title")}
+      </h2>
+      <p>{wholeGroup ? t("exports:contents.full") : t("exports:contents.selected")}</p>
+      <p data-testid="wizard-contents-files">
+        {wholeGroup ? t("exports:contents.filesFull") : t("exports:contents.filesSelected")}
+      </p>
+      <p className="text-muted-foreground" data-testid="wizard-contents-excluded">
+        {t("exports:contents.excluded")}
+      </p>
+      <ScopeDocsLink testId="wizard-contents-link" />
     </section>
   )
 }
@@ -300,6 +331,7 @@ function ScopeRadio({ value, onChange, option, titleKey, hintKey }: ScopeRadioPr
 }
 
 interface Step2Props {
+  groupName: string
   state: WizardState
   setState: (next: WizardState) => void
   isPending: boolean
@@ -307,8 +339,10 @@ interface Step2Props {
   onSubmit: () => void
 }
 
-function Step2({ state, setState, isPending, onBack, onSubmit }: Step2Props) {
+function Step2({ groupName, state, setState, isPending, onBack, onSubmit }: Step2Props) {
   const { t } = useTranslation(["exports", "common"])
+  const example = defaultDescriptionExample(groupName, state.type)
+  const wholeGroup = includesDraftsAndStandaloneFiles(state.type)
   return (
     <section className="flex flex-col gap-5" data-testid="wizard-step-2-content">
       <div className="flex flex-col gap-2">
@@ -317,7 +351,7 @@ function Step2({ state, setState, isPending, onBack, onSubmit }: Step2Props) {
           id="export-description"
           value={state.description}
           onChange={(e) => setState({ ...state, description: capCodePoints(e.target.value, 500) })}
-          placeholder={t("exports:wizard.descriptionPlaceholder")}
+          placeholder={t("exports:wizard.descriptionPlaceholder", { example })}
           data-testid="wizard-description"
           aria-describedby="export-description-hint"
         />
@@ -326,7 +360,7 @@ function Step2({ state, setState, isPending, onBack, onSubmit }: Step2Props) {
           className="text-xs text-muted-foreground"
           data-testid="wizard-description-hint"
         >
-          {t("exports:wizard.descriptionHint")}
+          {t("exports:wizard.descriptionHint", { example })}
         </p>
       </div>
 
@@ -334,26 +368,27 @@ function Step2({ state, setState, isPending, onBack, onSubmit }: Step2Props) {
         className="grid gap-4 rounded-md border bg-muted/20 p-4 sm:grid-cols-2"
         data-testid="wizard-summary"
       >
-        <div className="flex flex-col gap-1">
-          <dt className="text-xs uppercase text-muted-foreground">
-            {t("exports:wizard.summary.type")}
-          </dt>
-          <dd className="text-sm font-medium">
-            {state.type === "selected_items"
-              ? t("exports:scope.selected_items")
-              : t("exports:scope.full_database")}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-xs uppercase text-muted-foreground">
-            {t("exports:wizard.summary.includeFileData")}
-          </dt>
-          <dd className="text-sm font-medium">
-            {state.include_file_data
-              ? t("exports:wizard.summary.includeFileDataYes")
-              : t("exports:wizard.summary.includeFileDataNo")}
-          </dd>
-        </div>
+        <SummaryRow label={t("exports:wizard.summary.group")} testId="wizard-summary-group">
+          {groupName}
+        </SummaryRow>
+        <SummaryRow label={t("exports:wizard.summary.type")} testId="wizard-summary-type">
+          {state.type === "selected_items"
+            ? t("exports:scope.selected_items")
+            : t("exports:scope.full_database")}
+        </SummaryRow>
+        <SummaryRow label={t("exports:wizard.summary.files")} testId="wizard-summary-files">
+          {wholeGroup
+            ? t("exports:wizard.summary.filesFull")
+            : t("exports:wizard.summary.filesSelected")}
+        </SummaryRow>
+        <SummaryRow label={t("exports:wizard.summary.drafts")} testId="wizard-summary-drafts">
+          {wholeGroup
+            ? t("exports:wizard.summary.draftsIncluded")
+            : t("exports:wizard.summary.draftsExcluded")}
+        </SummaryRow>
+        <SummaryRow label={t("exports:wizard.summary.excluded")} testId="wizard-summary-excluded">
+          {t("exports:wizard.summary.excludedValue")}
+        </SummaryRow>
         {state.type === "selected_items" && (
           <div className="sm:col-span-2 flex flex-col gap-1">
             <dt className="text-xs uppercase text-muted-foreground">
@@ -368,6 +403,8 @@ function Step2({ state, setState, isPending, onBack, onSubmit }: Step2Props) {
         )}
       </dl>
 
+      <ScopeDocsLink testId="wizard-summary-link" />
+
       <div className="flex justify-between gap-2">
         <Button type="button" variant="outline" onClick={onBack} data-testid="wizard-back">
           <ArrowLeft className="mr-1.5 size-4" aria-hidden="true" />
@@ -378,5 +415,22 @@ function Step2({ state, setState, isPending, onBack, onSubmit }: Step2Props) {
         </Button>
       </div>
     </section>
+  )
+}
+
+function SummaryRow({
+  label,
+  testId,
+  children,
+}: {
+  label: string
+  testId: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-1" data-testid={testId}>
+      <dt className="text-xs uppercase text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-medium">{children}</dd>
+    </div>
   )
 }

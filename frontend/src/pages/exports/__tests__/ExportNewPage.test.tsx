@@ -66,6 +66,70 @@ describe("<ExportNewPage />", () => {
     expect(screen.getByTestId("wizard-scope-selected_items")).toBeVisible()
   })
 
+  it("names the group and says what a full group backup holds", async () => {
+    renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    expect(screen.getByText(/^Back up “Household”\./)).toBeVisible()
+    expect(screen.getByTestId("wizard-scope-legend")).toHaveTextContent(
+      "What to back up from “Household”"
+    )
+    expect(screen.getByTestId("wizard-scope-full_database")).toHaveTextContent("Full group backup")
+    expect(screen.queryByText(/Full database/)).toBeNull()
+    expect(screen.queryByTestId("wizard-include-file-data")).toBeNull()
+    const contents = screen.getByTestId("wizard-contents")
+    expect(contents).toHaveTextContent("drafts of new items")
+    expect(screen.getByTestId("wizard-contents-files")).toHaveTextContent(
+      "including standalone files"
+    )
+    expect(screen.getByTestId("wizard-contents-excluded")).toHaveTextContent(
+      "Not included: anything in the Trash, item history, saved views and your other groups."
+    )
+    const link = screen.getByTestId("wizard-contents-link")
+    expect(link).toHaveAttribute(
+      "href",
+      "https://denisvmedia.github.io/inventario/edge/backup-and-restore/#what-a-backup-includes"
+    )
+    expect(link).toHaveAttribute("target", "_blank")
+  })
+
+  it("says that a selection leaves out standalone files and drafts", async () => {
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/locations`), () =>
+        HttpResponse.json({ data: [], meta: { locations: 0 } })
+      )
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    await user.click(screen.getByTestId("wizard-scope-selected_items"))
+    expect(screen.getByTestId("wizard-contents")).toHaveAttribute("data-scope", "selected_items")
+    expect(screen.getByTestId("wizard-contents-files")).toHaveTextContent(
+      "Standalone files and drafts are not included."
+    )
+  })
+
+  it("confirms the group, the scope and the exclusions before Create export", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    await user.click(screen.getByTestId("wizard-next"))
+    await screen.findByTestId("wizard-step-2-content")
+
+    expect(screen.getByTestId("wizard-summary-group")).toHaveTextContent("Household")
+    expect(screen.getByTestId("wizard-summary-type")).toHaveTextContent("Full group backup")
+    expect(screen.getByTestId("wizard-summary-files")).toHaveTextContent(
+      "All files, including standalone files"
+    )
+    expect(screen.getByTestId("wizard-summary-drafts")).toHaveTextContent("Included")
+    expect(screen.getByTestId("wizard-summary-excluded")).toHaveTextContent(
+      "Trash, item history, saved views, other groups"
+    )
+    expect(screen.getByTestId("wizard-description-hint")).toHaveTextContent(
+      /“Backup · Household · Full group backup · \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC”/
+    )
+    expect(screen.getByTestId("wizard-summary-link")).toBeVisible()
+  })
+
   it("walks through both steps, submits, and navigates to the detail page", async () => {
     let captured: unknown = null
     server.use(
@@ -108,7 +172,10 @@ describe("<ExportNewPage />", () => {
     // download/restore CTAs, restore history).
     await waitFor(() => expect(screen.getByTestId("stub-export-detail")).toBeVisible())
     expect(captured).toMatchObject({
-      data: { type: "exports", attributes: { type: "full_database" } },
+      data: {
+        type: "exports",
+        attributes: { type: "full_database", description: "", include_file_data: true },
+      },
     })
   })
 
@@ -124,6 +191,39 @@ describe("<ExportNewPage />", () => {
     await user.click(screen.getByTestId("wizard-scope-selected_items"))
     await user.click(screen.getByTestId("wizard-next"))
     expect(await screen.findByTestId("selected-items-picker-error")).toBeVisible()
+  })
+
+  it("keeps the description the user typed", async () => {
+    let captured: unknown = null
+    server.use(
+      http.post(apiUrl(`/g/${SLUG}/exports`), async ({ request }) => {
+        captured = await request.json()
+        return HttpResponse.json(
+          { data: { id: "e2", type: "exports", attributes: { type: "full_database" } } },
+          { status: 201 }
+        )
+      })
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    await user.click(screen.getByTestId("wizard-next"))
+    await user.type(await screen.findByTestId("wizard-description"), "Before the move")
+    await user.click(screen.getByTestId("wizard-submit"))
+    await waitFor(() => expect(screen.getByTestId("stub-export-detail")).toBeVisible())
+    expect(captured).toMatchObject({
+      data: { attributes: { description: "Before the move" } },
+    })
+  })
+
+  it("is axe-clean on step 2", async () => {
+    const user = userEvent.setup()
+    const { baseElement } = renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    await user.click(screen.getByTestId("wizard-next"))
+    await screen.findByTestId("wizard-step-2-content")
+    const results = await axe(baseElement)
+    expect(results).toHaveNoViolations()
   })
 
   it("is axe-clean on step 1", async () => {

@@ -7,6 +7,16 @@
     "restore": "Restore",
     "showDeleted": "Show deleted"
   },
+  "contents": {
+    "excluded": "Not included: anything in the Trash, item history, saved views and your other groups.",
+    "filesFull": "Files: the contents of every file in the group, including standalone files that are not attached to anything.",
+    "filesSelected": "Files: the contents of the files attached to what you pick. Standalone files and drafts are not included.",
+    "full": "All locations, areas and items with their loans, service records, maintenance schedules and reminders, plus sellers, item types, custom fields and drafts of new items.",
+    "link": "What a backup includes",
+    "newTab": "opens in a new tab",
+    "selected": "The locations, areas and items you pick, with their loans, service records, maintenance schedules and reminders, and the sellers, item types and custom fields they use.",
+    "title": "What this backup includes"
+  },
   "detail": {
     "binaryDataSize": "Attachments size",
     "completedAt": "Completed",
@@ -23,13 +33,18 @@
     "createdAt": "Created",
     "errorMessage": "Error",
     "failedAt": "Failed",
+    "fileContents": "File contents",
+    "fileContentsIncluded": "Included",
+    "fileContentsNone": "No files",
+    "group": "Group",
     "imported": "This export was imported from a backup file.",
-    "includesFileData": "Includes attachments",
     "noDescription": "No description.",
     "noRestores": "No restores have been run from this export yet.",
     "notFound": "Export not found.",
     "restoreHistory": "Restore history",
     "scope": "Scope",
+    "scopeNoteFull": "Holds everything in this group outside the Trash, including standalone files and drafts. Item history and saved views are never in a backup.",
+    "scopeNoteSelected": "Holds the picked locations, areas and items with their files. Standalone files and drafts are not included.",
     "scopeSelectedItems_one": "{{count}} selected item",
     "scopeSelectedItems_other": "{{count}} selected items",
     "title": "Export",
@@ -64,7 +79,7 @@
     "countLabel_one": "{{count}} export",
     "countLabel_other": "{{count}} exports",
     "deletedBadge": "Deleted",
-    "description": "Generate downloadable backups of your inventory and use existing exports to restore data into this group.",
+    "description": "Backups of “{{group}}”. A backup holds this group only; each of your groups has its own backups.",
     "empty": "No backups to display",
     "emptyGuide": "Choose “New export” to save a copy of this group before a move.",
     "emptyViewer": "Ask an owner or administrator for a backup of this group.",
@@ -136,7 +151,7 @@
     "areas": "Areas",
     "commodities": "Items",
     "files": "Files",
-    "full_database": "Full database",
+    "full_database": "Full group backup",
     "imported": "Imported",
     "locations": "Locations",
     "selected_items": "Selected items"
@@ -155,17 +170,18 @@
     "back": "Back",
     "cancel": "Cancel",
     "creating": "Creating export…",
-    "descriptionHint": "Optional. If left blank, we name it for you: \"Backup · Full database · 2026-05-13 10:42 UTC\".",
+    "descriptionHint": "Optional. If left blank, we name it for you: “{{example}}”.",
     "descriptionLabelOptional": "Description (optional)",
-    "descriptionPlaceholder": "e.g. Backup · Full database · 2026-05-13 10:42 UTC",
-    "intro": "Pick what to back up. The export job runs in the background and lets you download the result when it finishes.",
+    "descriptionPlaceholder": "e.g. {{example}}",
+    "intro": "Back up “{{group}}”. The export runs in the background; download the file when it finishes.",
     "next": "Next",
     "scope": {
-      "fullDatabase": "Full database",
-      "fullDatabaseHint": "Everything: locations, areas, items, files, tags.",
+      "fullDatabase": "Full group backup",
+      "fullDatabaseHint": "Everything in this group outside the Trash, with all files and drafts.",
       "selectedItems": "Selected items",
-      "selectedItemsHint": "Pick specific locations, areas or items to include."
+      "selectedItemsHint": "Only the locations, areas and items you pick, with their files."
     },
+    "scopeLegend": "What to back up from “{{group}}”",
     "scopePicker": {
       "empty": "No locations available — create one first.",
       "loadError": "Could not load locations. Refresh the page to retry.",
@@ -178,14 +194,19 @@
     "step3Title": "Export job",
     "submit": "Create export",
     "summary": {
-      "includeFileData": "Attachments",
-      "includeFileDataNo": "Metadata only",
-      "includeFileDataYes": "Included in archive",
+      "drafts": "Drafts of new items",
+      "draftsExcluded": "Not included",
+      "draftsIncluded": "Included",
+      "excluded": "Never included",
+      "excludedValue": "Trash, item history, saved views, other groups",
+      "files": "Files",
+      "filesFull": "All files, including standalone files",
+      "filesSelected": "Files attached to the picked items, locations and areas",
+      "group": "Group",
       "items": "Picked items",
       "noDescription": "—",
       "type": "Scope"
     },
-    "title": "New export",
-    "toggleIncludeFileData": "Include attached files (photos, invoices, manuals)"
+    "title": "New export"
   }
 }
