@@ -234,7 +234,10 @@ pass, so a change made to another field in the meantime stays. The rules are in
 > files"), and nothing changes. The target tenant must be active and must
 > have no user with the same email. `--dry-run` runs the same checks, the
 > photo storage included. A move signs
-> the user out everywhere (sessions and API tokens are deleted) and keeps
+> the user out everywhere (sessions and API tokens are deleted) and stamps
+> the user in the server's Redis token blacklist as `--password` does, so the
+> access tokens they hold are refused at once; without one, such a token
+> works until it expires. It keeps
 > their password, second factor, linked sign-in accounts, language and other
 > settings. The profile photo is copied into the new tenant's storage, so pass
 > `--upload-location` (or `INVENTARIO_USERS_UPDATE_UPLOAD_LOCATION`) with the

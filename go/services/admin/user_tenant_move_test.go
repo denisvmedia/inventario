@@ -259,6 +259,22 @@ func TestService_UpdateUser_MovesAnEmptyUser(t *testing.T) {
 	c.Assert(entries[0].Success, qt.IsTrue)
 }
 
+// A move stamps the user in the token blacklist, so the access tokens issued
+// in the old tenant stop working in the new one.
+func TestService_UpdateUser_MoveStampsTheUser(t *testing.T) {
+	c := qt.New(t)
+	env := newMoveEnv(c)
+	blacklist := services.NewInMemoryTokenBlacklister()
+	env.svc.SetTokenBlacklist(blacklist, time.Hour)
+
+	_, err := env.svc.UpdateUser(env.ctx, env.user.ID, admin.UserUpdateRequest{TenantID: new(env.to)})
+
+	c.Assert(err, qt.IsNil)
+	_, stamped, err := blacklist.UserBlacklistedSince(env.ctx, env.user.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stamped, qt.IsTrue)
+}
+
 // Other requested changes are applied together with the move.
 func TestService_UpdateUser_MovesAndRenames(t *testing.T) {
 	c := qt.New(t)

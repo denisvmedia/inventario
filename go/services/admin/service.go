@@ -417,7 +417,7 @@ type UserUpdateRequest struct {
 
 // EndsSessions reports whether UpdateUser ends every session of the user for
 // r: r deactivates the user or sets their password. A tenant move ends them
-// too, through the move itself.
+// too; whether r moves the user depends on the tenant the user is in.
 func (r UserUpdateRequest) EndsSessions() bool {
 	return (r.IsActive != nil && !*r.IsActive) || r.Password != nil
 }
@@ -545,9 +545,9 @@ func (s *Service) ListUsers(ctx context.Context, req UserListRequest) (*UserList
 // deletes the user's API tokens, keeps the password, MFA and settings, and
 // copies the profile photo into the new tenant's storage.
 //
-// Deactivating the user or setting their password ends every session of the
-// user (EndUserSessions). When that fails the change is stored and the error
-// says so.
+// Moving the user, deactivating them or setting their password ends every
+// session of the user (EndUserSessions). When that fails the change is
+// stored and the error says so.
 func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpdateRequest) (*models.User, error) {
 	// Get existing user
 	user, err := s.GetUser(ctx, idOrEmail)
@@ -563,7 +563,8 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 	}
 
 	fields := requestedUserFields(req)
-	if req.TenantID != nil && *req.TenantID != user.TenantID {
+	moving := req.TenantID != nil && *req.TenantID != user.TenantID
+	if moving {
 		moved, err := s.moveUserToTenant(ctx, user, *req.TenantID)
 		if err != nil {
 			return nil, err
@@ -572,26 +573,26 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 		updated.TenantID = moved.TenantID
 		user = moved
 	}
-	if len(fields) == 0 {
-		return user, nil
+	updatedUser := user
+	if len(fields) > 0 {
+		// Write only the fields req sets: the user may have changed their
+		// password or profile since the read above, and this update must
+		// not undo it.
+		if updatedUser, err = s.factorySet.UserRegistry.UpdateFields(ctx, updated, fields...); err != nil {
+			return nil, fmt.Errorf("failed to update user: %w", err)
+		}
 	}
 
-	// Write only the fields req sets: the user may have changed their
-	// password or profile since the read above, and this update must not
-	// undo it.
-	updatedUser, err := s.factorySet.UserRegistry.UpdateFields(ctx, updated, fields...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update user: %w", err)
-	}
-
-	// Deactivating the account or setting its password ends every session of
-	// it, as the back office's block does: refresh tokens, access tokens
-	// (when a blacklist is wired) and personal API tokens (#2808). Revoking
-	// makes it permanent, so reactivating the account later brings none of
-	// them back. The change is stored first: a sign-in or refresh that stores
-	// its token after this revocation reads the change back and refuses the
-	// session. A tenant move ends the sessions itself.
-	if req.EndsSessions() {
+	// Moving the account, deactivating it or setting its password ends every
+	// session of it, as the back office's block does: refresh tokens, access
+	// tokens (when a blacklist is wired) and personal API tokens (#2808).
+	// Revoking makes it permanent, so reactivating the account later brings
+	// none of them back. The change is stored first: a sign-in or refresh
+	// that stores its token after this revocation reads the change back and
+	// refuses the session. A move revokes the refresh and API tokens itself;
+	// the stamp keeps the access tokens it issued in the old tenant from
+	// working in the new one.
+	if moving || req.EndsSessions() {
 		if _, err := s.EndUserSessions(ctx, updatedUser.ID); err != nil {
 			return nil, errxtrace.Wrap("user updated, but ending their sessions failed", err)
 		}
