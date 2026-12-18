@@ -128,7 +128,15 @@ back-office plane (#1785):
 
 - **Rotation (H2).** Every successful refresh persists a fresh 30-day refresh-token row
   (BEFORE revoking the consumed one, so a transient DB error leaves the existing session
-  usable) and sets a new `refresh_token` cookie. The minted access token carries the
+  usable) and sets a new `refresh_token` cookie. It then revokes the consumed row with
+  `ConsumeByID` (`Consume` in the back office), one `UPDATE ... WHERE revoked_at IS NULL`
+  that reports whether this call revoked it, and hands out the new session only when it
+  did. Of two refreshes of one cookie sent at the same moment one rotates; the other
+  revokes the row it stored and answers `401` without touching the cookie. That refusal is
+  not reuse detection: the two refreshes are most often one browser, the response of the
+  first sets the cookie that replaces the consumed one, and the cascade would end every
+  session of the account. A later replay of the consumed cookie meets reuse detection,
+  since its row is revoked by then. The minted access token carries the
   **new** row id as its `rti` claim so `/users/me/sessions` keeps resolving the caller's
   current session. A stolen cookie is therefore valid only until the legitimate client's
   next refresh (≈ the access-token lifetime, 15 min).
@@ -166,7 +174,7 @@ back-office plane (#1785):
     is single-use on its own. Magic-link and OAuth sign-ins are not refused on a password
     change, which takes away neither the mailbox nor the provider account.
   - A refresh reads the account the same way, comparing the hash with the one it read when
-    it started, and reads the consumed refresh token again: when that row was revoked or
+    it started, and then revokes the consumed refresh token: when that row was revoked or
     deleted meanwhile, the rotated token is revoked and the refresh answers `401`. This also
     covers the events that change nothing but the tokens: an administrator or the user
     ending sessions, turning off two-factor authentication, reuse detection.
@@ -174,16 +182,19 @@ back-office plane (#1785):
     two-factor step and `POST /api/v1/backoffice/auth/refresh` read the operator account
     again after storing the token, and refuse the session when the account is inactive or
     its password hash changed; the refresh also refuses it when the consumed token was
-    revoked meanwhile. A refusal revokes the new token, answers as the path answers a
-    disabled account or a wrong credential, and writes the reason to the audit log.
+    revoked meanwhile, by an end of the sessions or by another refresh. A refusal revokes
+    the new token, answers as the path answers a disabled account or a wrong credential,
+    and writes the reason to the audit log.
   - A revocation of a user's refresh tokens (`RevokeByUserID`, `RevokeAllExceptID`, and
     `RevokeByBackofficeUserID` for an operator) and the store of a token for that user do
     not overlap: on PostgreSQL both take a transaction-scoped advisory lock on the user and
     the token table, shared to store and exclusive to revoke. The revocation either finds
-    the rotated token, or commits before the store ends, and the read of the consumed token
-    that follows the store sees it. Both transactions set `READ COMMITTED` before they take
-    the lock, whatever `default_transaction_isolation` says, so the revocation's `UPDATE`
-    sees the tokens stored while it waited.
+    the rotated token, or commits before the store ends, and the consumed token is revoked
+    already when the refresh revokes it after the store. Both transactions set
+    `READ COMMITTED` before they take the lock, whatever `default_transaction_isolation`
+    says, so the revocation's `UPDATE` sees the tokens stored while it waited. The
+    refresh's revocation of the consumed token sets `READ COMMITTED` too: when it waits on
+    the row lock of a revocation, it reads the row again once that one commits.
 - **Rate limit (H1).** `/refresh` has its own generous per-IP budget
   (`CheckRefreshAttempt`, 60 / 15 min) — deliberately NOT the tight login budget, since
   periodic multi-tab refresh is normal traffic and refresh tokens (256-bit) are

@@ -225,6 +225,27 @@ func (r *BackofficeRefreshTokenRegistry) GetByHash(ctx context.Context, tokenHas
 // else. Returns ErrBackofficeRefreshTokenNotFound when no row matches
 // the (id, backofficeUserID) pair, mirroring RefreshTokenRegistry.RevokeByID's
 // not-found semantics.
+// Consume revokes the token when it is not revoked yet and reports whether
+// this call revoked it (see registry.BackofficeRefreshTokenRegistry).
+func (r *BackofficeRefreshTokenRegistry) Consume(ctx context.Context, backofficeUserID, id string) (bool, error) {
+	if backofficeUserID == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))
+	}
+	if id == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	var consumed bool
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		var err error
+		consumed, err = consumeToken(ctx, tx, r.tableNames.BackofficeRefreshTokens(), "backoffice_user_id", backofficeUserID, id)
+		return err
+	})
+	if err != nil {
+		return false, err
+	}
+	return consumed, nil
+}
+
 func (r *BackofficeRefreshTokenRegistry) Revoke(ctx context.Context, backofficeUserID, id string) error {
 	if backofficeUserID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))

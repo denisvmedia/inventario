@@ -50,6 +50,7 @@ type mockRefreshTokenRegistryForAuth struct {
 	createCount   int
 	createErr     error
 	revokeByIDErr error
+	consumeErr    error
 }
 
 func (m *mockRefreshTokenRegistryForAuth) Create(_ context.Context, rt models.RefreshToken) (*models.RefreshToken, error) {
@@ -133,6 +134,23 @@ func (m *mockRefreshTokenRegistryForAuth) RevokeByID(_ context.Context, userID, 
 		}
 	}
 	return registry.ErrNotFound
+}
+
+func (m *mockRefreshTokenRegistryForAuth) ConsumeByID(_ context.Context, userID, id string) (bool, error) {
+	if m.consumeErr != nil {
+		return false, m.consumeErr
+	}
+	for _, rt := range m.tokensByHash {
+		if rt.ID == id && rt.UserID == userID {
+			if rt.RevokedAt != nil {
+				return false, nil
+			}
+			now := time.Now()
+			rt.RevokedAt = &now
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (m *mockRefreshTokenRegistryForAuth) RevokeAllExceptID(_ context.Context, _ string, _ string) error {
@@ -1279,12 +1297,11 @@ func TestAuthAPI_Refresh_PersistFailurePreservesSession(t *testing.T) {
 	c.Assert(refreshReg.revokeByUserIDCalled, qt.IsFalse)
 }
 
-// TestAuthAPI_Refresh_RevokeOldFailureStill200 pins that revoking the consumed
-// row is best-effort: a transient RevokeByID failure during rotation must NOT
-// sign the user out — the new token + cookie are already minted, so the
-// response stays 200 (a regression turning this into a 500 would log the user
-// out on a revoke flake).
-func TestAuthAPI_Refresh_RevokeOldFailureStill200(t *testing.T) {
+// TestAuthAPI_Refresh_ConsumeFailureKeepsTheSession pins that a failure to
+// revoke the consumed row, which a refresh does before it hands out the new
+// session, answers 500 and leaves the consumed row valid and the cookie in
+// place, so the client can refresh again; the rotated row is rolled back.
+func TestAuthAPI_Refresh_ConsumeFailureKeepsTheSession(t *testing.T) {
 	c := qt.New(t)
 	jwtSecret := []byte("test-secret-32-bytes-minimum-length")
 	const userID, tenantID = "user-revokefail", "tenant-revokefail"
@@ -1302,14 +1319,21 @@ func TestAuthAPI_Refresh_RevokeOldFailureStill200(t *testing.T) {
 				ExpiresAt: time.Now().Add(30 * 24 * time.Hour),
 			},
 		},
-		revokeByIDErr: errors.New("revoke consumed row flaked"),
+		consumeErr: errors.New("revoke consumed row flaked"),
 	}
 	userReg := &mockUserRegistryForAuth{users: map[string]*models.User{userID: newRefreshTestUser(userID, tenantID)}}
 
 	resp := postRefresh(apiserver.AuthParams{UserRegistry: userReg, RefreshTokenRegistry: refreshReg, JWTSecret: jwtSecret}, raw)
 
-	c.Assert(resp.Code, qt.Equals, http.StatusOK)
-	c.Assert(refreshCookieValue(resp), qt.Not(qt.Equals), "")
+	c.Assert(resp.Code, qt.Equals, http.StatusInternalServerError)
+	c.Assert(resp.Body.String(), qt.Contains, "Failed to rotate session")
+	c.Assert(resp.Result().Cookies(), qt.HasLen, 0)
+	c.Assert(refreshReg.tokensByHash[hash].RevokedAt, qt.IsNil)
+	for tokenHash, rt := range refreshReg.tokensByHash {
+		if tokenHash != hash {
+			c.Assert(rt.RevokedAt, qt.IsNotNil, qt.Commentf("the rotated row %s stays valid", rt.ID))
+		}
+	}
 }
 
 // TestAuthAPI_Refresh_ReuseDetectionRevokesAllSessions pins the #967 H4 theft

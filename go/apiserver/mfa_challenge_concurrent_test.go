@@ -22,27 +22,37 @@ import (
 // at the same moment, each with its own valid backup code. Both read the
 // challenge before either of them signs in; one of them signs in.
 
-// arrivalBarrier holds the calls of wait, once arm named a count, until that
-// many have arrived, so the requests that make them are all past the reads
-// before the call. A call that waits longer than five seconds goes on alone.
+// arrivalBarrier holds the calls of wait in groups: once arm named a group
+// size and a number of rounds, each call waits until its group is complete,
+// so the requests that make the calls are all past the reads before it. A
+// call that waits longer than five seconds goes on alone. Calls after the
+// last round do not wait.
 type arrivalBarrier struct {
 	mu      sync.Mutex
+	size    int
+	rounds  int
 	pending int
 	all     chan struct{}
 }
 
-func (b *arrivalBarrier) arm(n int) {
+func (b *arrivalBarrier) arm(size, rounds int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.pending = n
-	b.all = make(chan struct{})
+	b.size = size
+	b.rounds = rounds
+	b.pending = 0
 }
 
 func (b *arrivalBarrier) wait() {
 	b.mu.Lock()
 	if b.pending == 0 {
-		b.mu.Unlock()
-		return
+		if b.rounds == 0 {
+			b.mu.Unlock()
+			return
+		}
+		b.rounds--
+		b.pending = b.size
+		b.all = make(chan struct{})
 	}
 	b.pending--
 	all := b.all
@@ -115,7 +125,7 @@ func TestLoginMFA_TwoCodesAtOnceSignInOnce(t *testing.T) {
 	})
 	backupCodes := env.enrollMFA(c)
 	challenge := env.passwordStep(c)
-	barrier.arm(2)
+	barrier.arm(2, 1)
 
 	codes := serveAtOnce(env.router,
 		jsonPost(c, "/login/mfa", apiserver.LoginMFARequest{MFAToken: challenge, BackupCode: backupCodes[0]}),
@@ -139,7 +149,7 @@ func TestBackofficeLoginMFA_TwoCodesAtOnceSignInOnce(t *testing.T) {
 	})
 	backupCodes := env.enrollMFA(c)
 	challenge := env.passwordStep(c)
-	barrier.arm(2)
+	barrier.arm(2, 1)
 
 	codes := serveAtOnce(env.router,
 		jsonPost(c, "/login/mfa", apiserver.BackofficeLoginMFARequest{MFAToken: challenge, BackupCode: backupCodes[0]}),

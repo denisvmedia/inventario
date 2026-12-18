@@ -651,26 +651,28 @@ func (api *BackofficeAuthAPI) confirmOperator(ctx context.Context, userID, passw
 }
 
 // confirmOperatorRotation confirms the operator account (confirmOperator,
-// with the password hash the refresh read when it started) and the refresh
-// token the refresh rotates from, once the refresh has stored the token it
-// rotates to. A revocation of the operator's tokens that ran between the
-// checks before the store and the store revoked the consumed token, and the
-// revocation and the store do not overlap
+// with the password hash the refresh read when it started) and revokes the
+// refresh token the refresh rotates from, consumedID, once the refresh has
+// stored the token it rotates to. A revocation of the operator's tokens that
+// ran between the checks before the store and the store revoked the consumed
+// token, and the revocation and the store do not overlap
 // (BackofficeRefreshTokenRegistry.RevokeByBackofficeUserID): either the
 // revocation finds the rotated token, or it committed before the store ended
-// and the read of the consumed token here shows it.
-func (api *BackofficeAuthAPI) confirmOperatorRotation(ctx context.Context, user *models.BackofficeUser, consumedTokenHash string) error {
+// and the consumed token is revoked already when Consume runs here.
+//
+// Consume revokes the consumed token only when it is not revoked yet, so of
+// two refreshes of one cookie that run at the same moment one rotates, and
+// the other gets the plain refusal of errSessionEnded, as on the tenant
+// plane (AuthAPI.confirmRotation).
+func (api *BackofficeAuthAPI) confirmOperatorRotation(ctx context.Context, user *models.BackofficeUser, consumedID string) error {
 	if err := api.confirmOperator(ctx, user.ID, user.PasswordHash); err != nil {
 		return err
 	}
-	consumed, err := api.refreshTokenRegistry.GetByHash(ctx, consumedTokenHash)
-	if errors.Is(err, registry.ErrNotFound) {
-		return errSessionEnded
-	}
+	consumed, err := api.refreshTokenRegistry.Consume(ctx, user.ID, consumedID)
 	if err != nil {
 		return err
 	}
-	if consumed.RevokedAt != nil {
+	if !consumed {
 		return errSessionEnded
 	}
 	return nil
@@ -816,16 +818,18 @@ func (api *BackofficeAuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 
 	// Rotate: persist a new refresh-token row BEFORE revoking the old
 	// one so a transient registry error leaves the operator's existing
-	// session usable (vs. half-rotated and signed out). The new row's
-	// id becomes the `rti` claim of the minted access token so the
-	// linkage points at the new row from the moment of mint.
+	// session usable (vs. half-rotated and signed out), then revoke the
+	// old one and go on only when this refresh revoked it
+	// (confirmOperatorRotation). The new row's id becomes the `rti`
+	// claim of the minted access token so the linkage points at the new
+	// row from the moment of mint.
 	newRTI, newRawRefreshToken, err := api.persistRefreshToken(r.Context(), r, user)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to issue rotated backoffice refresh token", "admin_id", user.ID, "error", err)
 		http.Error(w, "Failed to rotate session", http.StatusInternalServerError)
 		return
 	}
-	if err := api.confirmOperatorRotation(r.Context(), user, tokenHash); err != nil {
+	if err := api.confirmOperatorRotation(r.Context(), user, refreshToken.ID); err != nil {
 		api.rollbackRefreshToken(r.Context(), user.ID, newRTI)
 		api.auditRefusedSession(r, user.ID, backofficeActionRefresh, err)
 		refuseRotation(w, r, err, clearBackofficeRefreshCookie)
@@ -838,18 +842,6 @@ func (api *BackofficeAuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 		api.rollbackRefreshToken(r.Context(), user.ID, newRTI)
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return
-	}
-
-	// Mark the consumed row as revoked. If revocation fails (transient
-	// DB error), the access token is already minted and the new cookie
-	// will overwrite the old one in the browser — but log loudly so
-	// operators see the partial rotation. The old token cannot be
-	// concurrently refreshed (we hold the only legitimate copy of
-	// `cookie.Value`); a replay would race the next refresh and lose,
-	// at which point IsValid() rejects it on the now-revoked row.
-	if err := api.refreshTokenRegistry.Revoke(r.Context(), user.ID, refreshToken.ID); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to revoke consumed backoffice refresh token (rotation partially completed)",
-			"old_token_id", refreshToken.ID, "new_token_id", newRTI, "admin_id", user.ID, "error", err)
 	}
 
 	// Stamp last_used_at on the NEW row so an operator inspecting the

@@ -550,14 +550,15 @@ func (api *AuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	// replay. Mirroring the back-office plane (#1785), we now:
 	//
 	//   1. persist a FRESH 30-day row BEFORE revoking the consumed one, so a
-	//      transient registry error leaves the operator's existing session
-	//      usable (vs. half-rotated and signed out);
-	//   2. mint the access token carrying the NEW row id as "rti" — see the
-	//      CRITICAL note below;
-	//   3. best-effort revoke the consumed row. Combined with reuse detection
-	//      above, the consumed cookie now hashes to a revoked row, so any
-	//      replay of it trips the theft cascade.
-	newRTI, newRawRefreshToken, ok := api.persistRotatedRefreshToken(w, r, user, tokenHash)
+	//      transient registry error leaves the existing session usable (vs.
+	//      half-rotated and signed out);
+	//   2. revoke the consumed row with ConsumeByID and go on only when this
+	//      call revoked it (confirmRotation), so of two refreshes of one
+	//      cookie one rotates. Combined with reuse detection above, a later
+	//      replay of the consumed cookie trips the theft cascade;
+	//   3. mint the access token carrying the NEW row id as "rti" — see the
+	//      CRITICAL note below.
+	newRTI, newRawRefreshToken, ok := api.persistRotatedRefreshToken(w, r, user, refreshToken.ID)
 	if !ok {
 		return
 	}
@@ -567,6 +568,9 @@ func (api *AuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	// by this claim first; stamping the old (about-to-be-revoked) row id
 	// would make is_current false for the live session and let
 	// revokeAllOtherSessions nuke the caller's own session.
+	// The mint only signs the claims, so it does not fail in practice. When
+	// it does, the consumed row is revoked already and the client's next
+	// refresh with the old cookie meets reuse detection.
 	accessTokenString, _, err := api.issueAccessToken(r.Context(), user, newRTI)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to generate access token on refresh", "user_id", user.ID, "error", err)
@@ -576,18 +580,9 @@ func (api *AuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return
 	}
-
-	// Revoke the consumed row (best-effort). The access token is already
-	// minted and the new cookie will overwrite the old one in the browser,
-	// so a transient revoke failure must NOT 500 — but log loudly so a
-	// partial rotation is visible. We do NOT bump last_used_at on the new
-	// row: the tenant registry has no BumpLastUsedAt and login() leaves it
-	// nil on a fresh row too, so a freshly-rotated session reads the same as
-	// a freshly-logged-in one.
-	if err := api.refreshTokenRegistry.RevokeByID(r.Context(), user.ID, refreshToken.ID); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to revoke consumed refresh token (rotation partially completed)",
-			"old_token_id", refreshToken.ID, "new_token_id", newRTI, "user_id", user.ID, "error", err)
-	}
+	// We do NOT bump last_used_at on the new row: the tenant registry has no
+	// BumpLastUsedAt and login() leaves it nil on a fresh row too, so a
+	// freshly-rotated session reads the same as a freshly-logged-in one.
 
 	// Re-generate the CSRF token so it stays in sync with the new access token.
 	csrfToken := api.generateCSRFTokenForUser(r.Context(), user.ID)
@@ -2024,7 +2019,7 @@ var (
 	// errSignInTenantInactive: the user's tenant is no longer active.
 	errSignInTenantInactive = errx.NewSentinel("the tenant was suspended during the sign-in")
 	// errSessionEnded: the refresh token a refresh rotates from was revoked
-	// or deleted.
+	// or deleted, by an end of the sessions or by another refresh of it.
 	errSessionEnded = errx.NewSentinel("the session was ended during the refresh")
 )
 
@@ -2087,17 +2082,17 @@ func (api *AuthAPI) checkSessionAccount(ctx context.Context, stored *models.User
 }
 
 // persistRotatedRefreshToken stores the refresh token a refresh rotates to
-// and confirms with confirmRotation that the session still stands. On a
-// failure it revokes the stored token again, writes the response and returns
-// ok=false.
-func (api *AuthAPI) persistRotatedRefreshToken(w http.ResponseWriter, r *http.Request, user *models.User, consumedTokenHash string) (rti, rawToken string, ok bool) {
+// and confirms with confirmRotation that the session still stands, which
+// revokes the consumed token consumedID. On a failure it revokes the stored
+// token again, writes the response and returns ok=false.
+func (api *AuthAPI) persistRotatedRefreshToken(w http.ResponseWriter, r *http.Request, user *models.User, consumedID string) (rti, rawToken string, ok bool) {
 	rti, rawToken, err := api.persistRefreshToken(r.Context(), r, user)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to issue rotated refresh token", "user_id", user.ID, "error", err)
 		http.Error(w, "Failed to rotate session", http.StatusInternalServerError)
 		return "", "", false
 	}
-	if err := api.confirmRotation(r.Context(), user, consumedTokenHash); err != nil {
+	if err := api.confirmRotation(r.Context(), user, consumedID); err != nil {
 		api.rollbackRefreshToken(r.Context(), user.ID, rti)
 		api.auditRefusedSignIn(r, user, signInPath{action: "refresh"}, err)
 		refuseRotation(w, r, err, clearRefreshCookie)
@@ -2106,21 +2101,30 @@ func (api *AuthAPI) persistRotatedRefreshToken(w http.ResponseWriter, r *http.Re
 	return rti, rawToken, true
 }
 
-// confirmRotation reads the account and the refresh token being rotated from
-// again once the refresh has stored the token it rotates to. The refresh
-// checks both when it starts; a change that ends the account's sessions in
-// between revokes the tokens it finds, and the rotated one may not exist yet.
+// confirmRotation reads the account again and revokes the refresh token
+// being rotated from, consumedID, once the refresh has stored the token it
+// rotates to. The refresh checks both when it starts; a change that ends the
+// account's sessions in between revokes the tokens it finds, and the rotated
+// one may not exist yet.
 //
 // The consumed token shows every such change, since each one revokes it with
 // the others: a password change or reset, turning off two-factor
 // authentication, a block, an administrator or the user ending sessions, a
 // suspension of the tenant. The revocation and the store do not overlap (see
 // RefreshTokenRegistry.RevokeByUserID): either the revocation finds the
-// rotated token, or it committed before the store ended and the read of the
-// consumed token here shows it. The account checks of checkSessionAccount,
-// with the password hash the refresh read when it started, see the changes
-// that write the account or its tenant even before their revocation runs.
-func (api *AuthAPI) confirmRotation(ctx context.Context, user *models.User, consumedTokenHash string) error {
+// rotated token, or it committed before the store ended and the consumed
+// token is revoked already when ConsumeByID runs here. The account checks of
+// checkSessionAccount, with the password hash the refresh read when it
+// started, see the changes that write the account or its tenant even before
+// their revocation runs.
+//
+// ConsumeByID revokes the consumed token only when it is not revoked yet, so
+// of two refreshes of one cookie that run at the same moment one rotates.
+// The other gets errSessionEnded, a plain refusal: the two are most often
+// one browser, and reuse detection would end every session of the account.
+// A cookie that is presented again after its rotation still meets reuse
+// detection, since the token is revoked by then.
+func (api *AuthAPI) confirmRotation(ctx context.Context, user *models.User, consumedID string) error {
 	current, err := api.userRegistry.Get(ctx, user.ID)
 	if err != nil {
 		return err
@@ -2134,14 +2138,11 @@ func (api *AuthAPI) confirmRotation(ctx context.Context, user *models.User, cons
 	if user.PasswordHash == "" && current.PasswordHash != "" {
 		return errSignInPasswordChanged
 	}
-	consumed, err := api.refreshTokenRegistry.GetByTokenHash(ctx, consumedTokenHash)
-	if errors.Is(err, registry.ErrNotFound) {
-		return errSessionEnded
-	}
+	consumed, err := api.refreshTokenRegistry.ConsumeByID(ctx, user.ID, consumedID)
 	if err != nil {
 		return err
 	}
-	if consumed.RevokedAt != nil {
+	if !consumed {
 		return errSessionEnded
 	}
 	return nil
@@ -2167,9 +2168,9 @@ func refuseRotation(w http.ResponseWriter, r *http.Request, err error, clearCook
 		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
 	case errors.Is(err, errSessionEnded):
 		// The cookie is left alone: a rotation of the same cookie that runs
-		// alongside this one revokes the token too, and its response sets
-		// the cookie that replaces it. A cookie whose session was ended
-		// meets the reuse check on its next refresh.
+		// alongside this one revoked the token, and its response sets the
+		// cookie that replaces it. A cookie whose session was ended meets
+		// the reuse check on its next refresh.
 		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
 	default:
 		http.Error(w, "Failed to rotate session", http.StatusInternalServerError)
