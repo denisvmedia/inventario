@@ -64,8 +64,9 @@ export function IconPicker({
           className={cn(
             "flex h-12 w-full items-center justify-between rounded-md border border-input bg-background px-3 text-sm shadow-xs",
             "transition-[color,box-shadow] outline-none",
-            "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            invalid && "border-destructive ring-destructive/20 dark:ring-destructive/40",
+            "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
+            invalid &&
+              "border-destructive focus-visible:border-destructive focus-visible:ring-destructive",
             "disabled:cursor-not-allowed disabled:opacity-50"
           )}
         >

@@ -45,7 +45,7 @@ export function ResumeFirstItemPill({ onResume }: ResumeFirstItemPillProps) {
         "fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full border border-border",
         "bg-card px-4 py-2.5 text-sm font-medium shadow-lg transition-colors",
         "hover:border-primary/40 hover:bg-muted/30",
-        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
       )}
     >
       <PencilLine className="size-4 text-primary" aria-hidden="true" />

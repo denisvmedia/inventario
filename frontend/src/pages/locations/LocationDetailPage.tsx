@@ -621,7 +621,7 @@ function AreaTile({
         <Link
           to={detailHref}
           aria-label={area.name ?? ""}
-          className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring/50"
+          className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           data-testid="location-detail-area-link"
         />
       ) : null}

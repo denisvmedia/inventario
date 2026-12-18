@@ -744,7 +744,7 @@ function OfferPanel({
           tabIndex={photos.length > 0 ? undefined : 0}
           data-testid="commodity-form-ai-dropzone"
           className={cn(
-            "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed py-6 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed py-6 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
             dragActive || photos.length > 0
               ? "border-primary/40 bg-primary/5"
               : "border-border hover:border-primary/40 hover:bg-muted/30"
@@ -970,7 +970,7 @@ function ChoosePanel({ items, onChoose, onSkip }: ChoosePanelProps) {
               type="button"
               onClick={() => onChoose(i)}
               data-testid={`commodity-form-ai-choose-item-${i}`}
-              className="flex flex-col items-start gap-0.5 rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex flex-col items-start gap-0.5 rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
             >
               <p className="text-sm font-medium">
                 {chooseItemTitle(item) ??
