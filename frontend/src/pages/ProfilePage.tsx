@@ -497,22 +497,22 @@ function GroupTile({ group, currentSlug }: GroupTileProps) {
   )
 }
 
-// roleLabelFor maps a GroupRole to its translated display string. Inlined
-// switch-with-literal-keys (rather than `t(\`...${role}\`)`) so the i18n
+// roleLabelFor maps a GroupRole to its display string, the same names the
+// Members page and RoleBadge show. Inlined switch-with-literal-keys (rather than `t(\`...${role}\`)`) so the i18n
 // extractor can see each key statically — dynamic keys silently disappear
 // from the extracted catalogue and ship as the raw key in production.
 function roleLabelFor(t: (key: string) => string, role: GroupRole | undefined): string {
   switch (role) {
     case "owner":
-      return t("settings:profile.groupsTab.roleOwner")
+      return t("members:roles.owner")
     case "admin":
-      return t("settings:profile.groupsTab.roleAdmin")
+      return t("members:roles.admin")
     case "user":
-      return t("settings:profile.groupsTab.roleUser")
+      return t("members:roles.user")
     case "viewer":
-      return t("settings:profile.groupsTab.roleViewer")
+      return t("members:roles.viewer")
     default:
-      return t("settings:profile.groupsTab.roleUser")
+      return t("members:roles.user")
   }
 }
 

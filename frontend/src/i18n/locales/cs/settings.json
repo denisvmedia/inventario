@@ -314,7 +314,7 @@
       "disable": {
         "backupLabel": "Záložní kód",
         "backupPlaceholder": "ABCDE-FGHIJ",
-        "description": "Odstranění dvoufaktorového ověření oslabí váš účet. Potvrďte heslem a aktuálním kódem.",
+        "description": "Odstranění dvoufaktorového ověření oslabí váš účet. Zároveň vás odhlásí na všech zařízeních a zneplatní vaše API tokeny. Potvrďte heslem a aktuálním kódem.",
         "error": "Dvoufaktorové ověření se nepodařilo zakázat. Zkontrolujte heslo a kód a zkuste to znovu.",
         "password": "Heslo",
         "submit": "Zakázat",
@@ -404,11 +404,7 @@
       "moreGroups_one": "+{{count}} další skupina",
       "moreGroups_few": "+{{count}} další skupiny",
       "moreGroups_many": "+{{count}} další skupiny",
-      "moreGroups_other": "+{{count}} dalších skupin",
-      "roleAdmin": "Správce",
-      "roleOwner": "Vlastník",
-      "roleUser": "Člen",
-      "roleViewer": "Pozorovatel"
+      "moreGroups_other": "+{{count}} dalších skupin"
     },
     "heading": "Můj profil",
     "memberSince": "Členem od {{date}}",

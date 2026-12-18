@@ -308,7 +308,7 @@
       "disable": {
         "backupLabel": "Backup code",
         "backupPlaceholder": "ABCDE-FGHIJ",
-        "description": "Removing two-factor authentication weakens your account. Confirm with your password and a current code.",
+        "description": "Removing two-factor authentication weakens your account. It also signs you out on every device and revokes your API tokens. Confirm with your password and a current code.",
         "error": "Couldn't disable two-factor authentication. Check your password and code, then try again.",
         "password": "Password",
         "submit": "Disable",
@@ -390,11 +390,7 @@
       "membersCount_one": "{{count}} member",
       "membersCount_other": "{{count}} members",
       "moreGroups_one": "+{{count}} more group",
-      "moreGroups_other": "+{{count}} more groups",
-      "roleAdmin": "Admin",
-      "roleOwner": "Owner",
-      "roleUser": "Member",
-      "roleViewer": "Viewer"
+      "moreGroups_other": "+{{count}} more groups"
     },
     "heading": "My Profile",
     "memberSince": "Member since {{date}}",
