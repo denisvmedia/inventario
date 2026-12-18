@@ -1,4 +1,4 @@
-<!-- sourceHash: 33859cfaa03fca56e6aa81e8b6a6392ec5c1bbae -->
+<!-- sourceHash: d17e8d85df600c531e20c956e68cd087350e89ad -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -82,7 +82,7 @@ cd inventario/example
 ./setup.sh --mode image --image-tag latest -y --seed
 ```
 
-První spuštění stáhne obrazy a trvá zhruba minutu. Na konci skript vypíše e-mail správce a vygenerované heslo. Otevřete <http://localhost:3333>, zvolte **Už mám účet** (v anglickém rozhraní **I already have an account**) a přihlaste se jimi.
+První spuštění stáhne obrazy a trvá zhruba minutu. Na konci skript vypíše e-mail správce a vygenerované heslo, které také uloží do `example/.env`. Otevřete <http://localhost:3333>, zvolte **Už mám účet** (v anglickém rozhraní **I already have an account**) a přihlaste se jimi.
 
 Zastavíte ho příkazem `docker compose down` v adresáři `example/`; s volbou `-v` smažete i data. `./setup.sh --help` vypíše další volby, například vlastní e-mail, jiný port nebo sestavení ze zdrojového kódu. Soubor `docker-compose.yaml` v kořeni repozitáře je vývojové prostředí, které popisuje [DOCKER.md (anglicky)](DOCKER.md).
 
