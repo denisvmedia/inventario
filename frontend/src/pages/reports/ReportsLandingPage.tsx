@@ -64,7 +64,7 @@ function ReportCard({ to, icon: Icon, title, description, testId }: ReportCardPr
         <Link
           to={to}
           aria-label={title}
-          className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring/50"
+          className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         />
       ) : null}
       <div className="pointer-events-none flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">

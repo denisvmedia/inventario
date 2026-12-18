@@ -75,14 +75,13 @@ Don't bind `Cmd+S` / `Cmd+Z` etc. — the user's browser owns those.
 
 ## Focus
 
-The 3px amber ring at 50% opacity is the contract. It's tuned for:
-
-- 3:1 contrast against `--background` (light) — passes AA UI.
-- 3:1 contrast against `--card` — passes AA UI.
-- 3:1 contrast against `--muted` — passes AA UI.
+The solid 3px amber ring is the contract. `--ring` reaches at least 3:1
+against `--background`, `--card`, `--popover`, `--muted` and `--sidebar`
+in both themes, which AA asks of a UI cue. A ring at 50% opacity does
+not (1.6:1 to 2.7:1).
 
 When you build a custom focusable element, never `outline: none`
-without applying `focus-visible:ring-[3px] focus-visible:ring-ring/50`
+without applying `focus-visible:ring-[3px] focus-visible:ring-ring`
 in its place.
 
 ## Color contrast
@@ -188,8 +187,8 @@ budget covers it well enough.
 3. **Every interactive element is keyboard-reachable.**
 4. **Every form field has a label.** Programmatic, via `<Label htmlFor>`
    or `aria-label`.
-5. **`focus-visible:ring-[3px] focus-visible:ring-ring/50`** is the
-   focus ring. Don't redefine.
+5. **`focus-visible:ring-[3px] focus-visible:ring-ring`** is the
+   focus ring. Don't redefine it or make it translucent.
 6. **Color is never alone.** Pair with icon + text.
 7. **Tap targets ≥ 44×44** on touch.
 8. **No timed actions** the user can't pause / dismiss.

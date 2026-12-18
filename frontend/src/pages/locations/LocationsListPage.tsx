@@ -527,7 +527,7 @@ function LocationCard({
         <Link
           to={detailHref}
           aria-label={location.name ?? ""}
-          className="absolute inset-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring/50"
+          className="absolute inset-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           data-testid="location-card-link"
         />
       ) : null}

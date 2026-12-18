@@ -182,7 +182,7 @@ export function SaveViewDialog({
                       value={name}
                       aria-label={t(`commodities:savedViews.icons.${name}`)}
                       className={cn(
-                        "flex size-8 items-center justify-center rounded-md border transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                        "flex size-8 items-center justify-center rounded-md border transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
                         "border-transparent text-muted-foreground hover:bg-muted",
                         "data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:hover:bg-primary"
                       )}
