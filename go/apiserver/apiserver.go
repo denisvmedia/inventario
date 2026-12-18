@@ -332,6 +332,12 @@ type Params struct {
 	// flag reads false so the FE hides the entry point.
 	MagicLinkLoginEnabled bool
 
+	// StatusPageURL is the operator's status page for this instance
+	// (#2150), validated in bootstrap as an absolute http(s) URL. The
+	// public /feature-flags payload carries it so the sign-in screens can
+	// link to it; empty leaves the field out and shows no link.
+	StatusPageURL string
+
 	// ImpersonationTTL is the lifetime of an admin impersonation session
 	// (#1750). Operators tune it via INVENTARIO_RUN_IMPERSONATION_TTL;
 	// zero falls back to the 30-min default and any value above 30 min
@@ -681,6 +687,17 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 	}
 
 	apiTokenSvc, apiTokenAuth := newAPITokenComponents(params, groupService, auditSvc, globalRateLimiter)
+	// Feature flags are deployment-scoped (operator kill-switches, #1604), so
+	// the FE reads them once at boot, including before login, to hide entry
+	// points for features whose backend is gated off (#1616). The payload also
+	// carries the operator's status page link (#2150), which the sign-in
+	// screens need most when the database is down. So the route sits here,
+	// outside /api/v1 and its PublicTenantMiddleware, which reads the tenants
+	// table: the answer is the same for every tenant. It stays behind the
+	// same global per-IP limit as the other public reads. The static path
+	// wins over the /api/v1 mount below.
+	r.With(GlobalRateLimitMiddleware(globalRateLimiter)).Route("/api/v1/feature-flags", FeatureFlagsHandler(params))
+
 	r.Route("/api/v1", func(r chi.Router) {
 		// First, so that a NUL character or bytes that are not UTF-8, which
 		// PostgreSQL cannot store, are a 400 before the tenant lookup or any
@@ -807,12 +824,8 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 				SettingsRegistryFactory: params.FactorySet.SettingsRegistryFactory,
 			}))
 			r.Route("/currencies", Currencies())
-			// Feature flags are deployment-scoped (operator kill-switches,
-			// #1604) so the FE reads them once at boot — including before
-			// login, to hide entry points for features whose backend is
-			// gated off (#1616). Hence: unauthenticated, behind the same
-			// global rate limit as the other public reads.
-			r.Route("/feature-flags", FeatureFlagsHandler(params))
+			// GET /feature-flags is mounted on the root router, before this
+			// group, so that it skips the tenant lookup; see there.
 			// Public, unauthenticated AI photo-scan (#1988) backing the
 			// landing-page "add your first item" CTA. Mounted ONLY when the
 			// operator has opted in (PublicScanEnabled) AND a scan service

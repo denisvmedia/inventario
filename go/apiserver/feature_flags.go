@@ -21,7 +21,9 @@ import (
 //
 // Field names are stable JSON keys; the FE branches on them. Add new
 // flags as additional fields rather than a generic map so swagger
-// stays usefully typed and code-search finds the call sites.
+// stays usefully typed and code-search finds the call sites. The
+// same goes for the few deployment settings the sign-in screens need
+// before anyone signs in, such as the status page link.
 type FeatureFlags struct {
 	// CurrencyMigration mirrors Params.FeatureCurrencyMigration. When
 	// false the /currency-migrations endpoints return a coded 404 and
@@ -49,6 +51,13 @@ type FeatureFlags struct {
 	// part of the group settings card and the plan in the admin tenant
 	// pages) and GET /g/{groupSlug}/plan reports the unlimited plan.
 	Plans bool `json:"plans"`
+
+	// StatusPageURL mirrors Params.StatusPageURL (#2150): an absolute
+	// http(s) address of the operator's status page. It is not a flag, but
+	// the sign-in screens need it before anyone signs in, which is what this
+	// public surface is for. When present, the sign-in screens show a
+	// "Service status" link to it; it is left out when the operator set none.
+	StatusPageURL string `json:"status_page_url,omitempty" example:"https://status.example.com"`
 }
 
 // FeatureFlagsHandler returns a constant-shaped feature-flag payload
@@ -58,7 +67,7 @@ type FeatureFlags struct {
 // indirection.
 //
 // @Summary Get deployment feature flags
-// @Description Returns the deployment-scoped feature-flag state. Public (no auth) — flags describe deployment posture, not per-user authorization. Used by the FE at boot to hide entry points for features whose backend is gated off (#1616).
+// @Description Deployment-scoped feature flags and the status page link. Public (no auth): deployment posture, not per-user authorization. The FE reads them at boot to hide gated-off entry points (#1616) and link the status page (#2150).
 // @Tags system
 // @Produce json
 // @Success 200 {object} FeatureFlags "OK"
@@ -69,12 +78,14 @@ func FeatureFlagsHandler(params Params) func(r chi.Router) {
 		MagicLinkLogin:    params.MagicLinkLoginEnabled,
 		PublicScan:        params.PublicScanEnabled,
 		Plans:             params.PlansEnabled,
+		StatusPageURL:     params.StatusPageURL,
 	}
 	return func(r chi.Router) {
 		r.Get("/", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			// Static payload; ignore encoder errors — there's nothing
-			// useful to log if a struct of bools fails to serialize.
+			// useful to log if a struct of bools and a string fails to
+			// serialize.
 			_ = json.NewEncoder(w).Encode(flags)
 		})
 	}

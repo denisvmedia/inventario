@@ -4750,7 +4750,7 @@ export type paths = {
         };
         /**
          * Get deployment feature flags
-         * @description Returns the deployment-scoped feature-flag state. Public (no auth) — flags describe deployment posture, not per-user authorization. Used by the FE at boot to hide entry points for features whose backend is gated off (#1616).
+         * @description Deployment-scoped feature flags and the status page link. Public (no auth): deployment posture, not per-user authorization. The FE reads them at boot to hide gated-off entry points (#1616) and link the status page (#2150).
          */
         get: {
             parameters: {
@@ -17220,6 +17220,15 @@ export type components = {
              *     route is not mounted (404).
              */
             public_scan?: boolean;
+            /**
+             * @description StatusPageURL mirrors Params.StatusPageURL (#2150): an absolute
+             *     http(s) address of the operator's status page. It is not a flag, but
+             *     the sign-in screens need it before anyone signs in, which is what this
+             *     public surface is for. When present, the sign-in screens show a
+             *     "Service status" link to it; it is left out when the operator set none.
+             * @example https://status.example.com
+             */
+            status_page_url?: string;
         };
         "apiserver.FeedbackRequest": {
             /**
