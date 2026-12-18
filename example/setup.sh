@@ -283,32 +283,24 @@ gen_secret() {
 
 # Returns 0 only if the password has 8 to 256 characters (the backend's
 # ValidatePassword policy). Used in an `if` so `set -e` is exempt. In a UTF-8
-# locale ${#} counts characters, as the server does; in the C locale it
-# counts bytes, which can only refuse a password the server would take.
+# locale ${#} counts characters, as the server does. In the C locale it counts
+# bytes, so a password with letters outside ASCII is only checked roughly
+# here, and the server's own check at first run has the final word.
 password_meets_policy() {
   [ "${#1}" -ge 8 ] && [ "${#1}" -le 256 ]
 }
 
 gen_password() {
   # Strong, shell/URL-safe alphanumeric password (no special chars that need
-  # quoting). A uniform [A-Za-z0-9] draw can lack a required character class
-  # (~1.5% of the time), which the backend rejects and which would abort
-  # init-data — so retry until it satisfies the upper/lower/digit policy.
-  local p="" tries=0
-  while :; do
-    tries=$((tries + 1))
-    p=""
-    if command -v openssl >/dev/null 2>&1; then
-      p="$(openssl rand -base64 24 2>/dev/null | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 24 || true)"
-    fi
-    if [ "${#p}" -lt 20 ]; then
-      p="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 24 || true)"
-    fi
-    [ "${#p}" -ge 20 ] || die "Failed to generate an admin password."
-    if password_meets_policy "$p" || [ "$tries" -ge 100 ]; then
-      break
-    fi
-  done
+  # quoting) of 20 to 24 characters, which the backend's 8-to-256 rule takes.
+  local p=""
+  if command -v openssl >/dev/null 2>&1; then
+    p="$(openssl rand -base64 24 2>/dev/null | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 24 || true)"
+  fi
+  if [ "${#p}" -lt 20 ]; then
+    p="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 24 || true)"
+  fi
+  [ "${#p}" -ge 20 ] || die "Failed to generate an admin password."
   printf '%s' "$p"
 }
 

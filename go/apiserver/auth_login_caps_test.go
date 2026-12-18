@@ -11,6 +11,7 @@ import (
 	qt "github.com/frankban/quicktest"
 
 	"go.5x5.cz/inventario/apiserver"
+	"go.5x5.cz/inventario/models"
 )
 
 // #2479 / #967 H8: the login body is length-capped. Neither cap is a security
@@ -85,11 +86,12 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 }
 
 // The caps are exported nowhere, so this pins the numbers against the reasons
-// given for them: RFC 5321's 254-byte address, and a generous password bound
-// that is well past bcrypt's own 72-byte limit.
+// given for them: RFC 5321's 254-byte address, and a password bound that fits
+// the longest password the server stores, PasswordMaxChars characters of up
+// to 4 bytes each.
 func TestLogin_CapsMatchTheirStatedReasons(t *testing.T) {
 	c := qt.New(t)
 	c.Assert(apiserver.LoginEmailMaxLenForTest, qt.Equals, 254)
-	c.Assert(apiserver.LoginPasswordMaxLenForTest > 72, qt.IsTrue,
-		qt.Commentf("the password cap must not be tighter than what bcrypt already ignores"))
+	c.Assert(apiserver.LoginPasswordMaxLenForTest >= 4*models.PasswordMaxChars, qt.IsTrue,
+		qt.Commentf("the password cap must let every stored password sign in"))
 }

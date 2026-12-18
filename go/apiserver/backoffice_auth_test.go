@@ -67,18 +67,18 @@ func newBackofficeAuthRouter(t *testing.T) (http.Handler, *memory.BackofficeUser
 }
 
 // seedBackofficeUser inserts a back-office user with the supplied
-// password (bcrypt-hashed). Returns the persisted row.
+// password, hashed as models.HashPassword stores it. Returns the persisted row.
 func seedBackofficeUser(t *testing.T, bo *memory.BackofficeUserRegistry, email, password string, opts ...func(*models.BackofficeUser)) *models.BackofficeUser {
 	t.Helper()
 	c := qt.New(t)
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	hash, err := models.HashPassword(password, bcrypt.MinCost)
 	c.Assert(err, qt.IsNil)
 
 	u := models.BackofficeUser{
 		Email:        email,
 		Name:         "Operator",
-		PasswordHash: string(hash),
+		PasswordHash: hash,
 		Role:         models.BackofficeRolePlatformAdmin,
 		IsActive:     true,
 		MFAEnforced:  false,

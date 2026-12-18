@@ -230,7 +230,7 @@ example/
 | `ADMIN_NAME` | `System Administrator` | Initial admin user display name (first run only). |
 | `BACKOFFICE_EMAIL` | `backoffice@example.com` | Back-office operator email (first run only). |
 | `BACKOFFICE_NAME` | `Platform Admin` | Back-office operator display name (first run only). |
-| `BACKOFFICE_PASSWORD` | generated / **required** | Back-office operator password (first run only). `setup.sh` generates one; the manual path must set it (fails closed if empty). Same complexity policy as `ADMIN_PASSWORD`. |
+| `BACKOFFICE_PASSWORD` | generated / **required** | Back-office operator password (first run only). `setup.sh` generates one; the manual path must set it (fails closed if empty). Same rule as `ADMIN_PASSWORD`: 8 to 256 characters. |
 | `BACKOFFICE_MFA_ENFORCED` | `false` | Demo default: password-only back-office login. Set `true` for production, then enroll TOTP via `inventario backoffice mfa setup`. |
 
 > Build-time only (source mode): `VERSION`, `COMMIT`, and `BUILD_DATE` are optional image-label build args (defaults `dev` / `unknown` / `unknown`, auto-detected if unset) — see the commented block in `.env.example`. They are ignored in image mode.

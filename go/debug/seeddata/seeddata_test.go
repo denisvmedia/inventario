@@ -787,6 +787,8 @@ func TestSeedBackofficeOperators(t *testing.T) {
 	c.Assert(admin.IsActive, qt.IsTrue)
 	c.Assert(admin.MFAEnforced, qt.IsFalse,
 		qt.Commentf("MFAEnforced=true fails login closed with 501 until TOTP is enrolled"))
+	c.Assert(admin.PasswordHash, qt.Matches, `hmac-sha256:.*`,
+		qt.Commentf("the seed stores the hash HashPassword makes"))
 	c.Assert(models.ComparePassword(admin.PasswordHash, "TestPassword123"), qt.IsNil)
 
 	support, err := factorySet.BackofficeUserRegistry.GetByEmail(ctx, "support@backoffice.test")

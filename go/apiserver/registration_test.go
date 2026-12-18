@@ -157,7 +157,7 @@ func TestHandleRegister_WeakPasswordReturns400(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":    "weak@example.com",
 		"name":     "Weak",
-		"password": "weak", // too short, no uppercase, no digit
+		"password": "weak", // under 8 characters
 	})
 	c.Assert(w.Code, qt.Equals, http.StatusBadRequest)
 	c.Assert(userReg.users, qt.HasLen, 0)

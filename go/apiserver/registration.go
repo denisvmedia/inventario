@@ -349,7 +349,7 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 // validateRegistrationInput checks the name by the rules of a stored user,
 // refuses a control character in the email and checks the password rules, so
 // a value the database cannot store, a name the account could not keep or a
-// password bcrypt cannot hash is a 400 that names the rule instead of a
+// password outside the length rule is a 400 that names the rule instead of a
 // failed insert.
 func validateRegistrationInput(req RegisterRequest) error {
 	err := validation.Errors{

@@ -39,9 +39,9 @@ import (
 // closed instead of silently bypassing MFA. Phase 4 will flip both
 // defaults back to true at the same commit that wires the enforcement.
 //
-// PasswordHash is bcrypt at DefaultCost — matching models.User so the
-// hash format is identical and the CLI bootstrap can reuse the standard
-// bcrypt code paths.
+// PasswordHash is the form HashPassword stores at DefaultCost, the same
+// as models.User's, so sign-in and the CLI bootstrap share HashPassword
+// and ComparePassword.
 
 //ptah:schema:table name="backoffice_users"
 type BackofficeUser struct {
@@ -51,7 +51,7 @@ type BackofficeUser struct {
 	Email string `json:"email" db:"email"`
 	//ptah:schema:field name="name" type="TEXT" not_null="true"
 	Name string `json:"name" db:"name"`
-	// PasswordHash is bcrypt(DefaultCost). Marshal-blocked via `json:"-"`
+	// PasswordHash is HashPassword's output at DefaultCost. Marshal-blocked via `json:"-"`
 	// so the hash can never accidentally leak to a JSON response — back-
 	// office identities are higher-value than regular users, so the
 	// guardrail matters even more.
