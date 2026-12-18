@@ -64,7 +64,11 @@ export function explicitHeadingIdsPlugin() {
       if (last?.type !== 'text') return;
       const match = SUFFIX.exec(last.value);
       if (!match) return;
-      const id = match[1];
+      // Smart punctuation has already run in the parser and turned `--` into
+      // an en dash and `---` into an em dash, so `{#help--support}` arrives
+      // as `help–support`. A generated id never contains either dash, so
+      // turning them back restores the id as written.
+      const id = match[1].replaceAll('\u2014', '---').replaceAll('\u2013', '--');
       if (seen.has(id)) {
         const file = ctx.fileURL ? fileURLToPath(ctx.fileURL) : 'a Markdown page';
         throw new Error(`Duplicate heading id {#${id}} in ${file}`);
