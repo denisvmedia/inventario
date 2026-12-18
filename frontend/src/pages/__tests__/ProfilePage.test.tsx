@@ -380,6 +380,10 @@ describe("<ProfilePage />", () => {
         tile.querySelector('[data-testid="profile-group-tile-role"]')?.getAttribute("data-role")
       )
       expect(roles).toEqual(["owner", "user", "admin"])
+      // The names the Members page and the role picker use.
+      expect(
+        tiles.map((tile) => within(tile).getByTestId("profile-group-tile-role").textContent)
+      ).toEqual(["Owner", "User", "Administrator"])
       // Each tile is a Link → /g/{slug} so cmd/ctrl-click still works.
       expect(tiles[0]).toHaveAttribute("href", "/g/household")
       expect(tiles[1]).toHaveAttribute("href", "/g/family")
