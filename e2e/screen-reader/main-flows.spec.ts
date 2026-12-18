@@ -180,10 +180,14 @@ test.describe('signed in', () => {
     dialog = page.getByRole('dialog', { name: /^(Add item|Fill with AI)/ });
     heard = await walk.act(dialog, 'Add item', { listen: 3_000 });
     walk.expectHeard(heard, /add item|fill with ai/i, 'the dialog name when it opens');
+    // With AI filling configured the dialog opens on it, and Fill manually
+    // leads to the form.
     const manual = dialog.getByTestId('commodity-form-ai-fill-manually');
-    await walk.tabTo(manual);
     const name = dialog.locator('#commodity-name');
-    await walk.act(name, 'Fill manually', { listen: 2_000 });
+    if (await manual.isVisible()) {
+      await walk.tabTo(manual);
+      await walk.act(name, 'Fill manually', { listen: 2_000 });
+    }
 
     const submit = dialog.getByTestId('commodity-form-submit');
     await walk.tabTo(submit);
@@ -291,8 +295,9 @@ test.describe('signed in', () => {
     );
     walk.expectHeard(heard, /2 items selected/i, 'how many items are selected');
 
+    // The bar of bulk actions comes before the list.
     const edit = page.getByTestId('commodities-bulk-edit');
-    await walk.tabTo(edit);
+    await walk.tabTo(edit, { backwards: true });
     const tags = page.getByRole('menuitem', { name: 'Tags…' });
     await walk.act(tags, 'Edit', { listen: 1_500 });
     await walk.type('Tags');

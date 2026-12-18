@@ -62,6 +62,17 @@ describe("<ExportRestorePage />", () => {
     expect(merge).toHaveAttribute("aria-checked", "true")
   })
 
+  it("marks the description required without invalidating it before it is typed (#3323)", async () => {
+    renderPage()
+    const description = await screen.findByTestId("restore-description")
+    expect(description).toBeRequired()
+    // No native constraint: Safari tells VoiceOver an empty `required`
+    // field holds invalid data as soon as the page opens.
+    expect(description).not.toHaveAttribute("required")
+    expect(description).toBeValid()
+    expect(screen.getByTestId("restore-submit")).toBeDisabled()
+  })
+
   it("shows risk pills next to each strategy", async () => {
     renderPage()
     const merge = await screen.findByTestId("restore-strategy-merge_add")

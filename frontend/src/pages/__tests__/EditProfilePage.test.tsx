@@ -250,6 +250,23 @@ describe("<EditProfilePage /> — profile photo (#1382)", () => {
   const photoImage = () =>
     within(screen.getByTestId("profile-photo-avatar")).queryByTestId("user-avatar-image")
 
+  it("offers one photo control to the keyboard and to screen readers (#3323)", async () => {
+    server.use(...baseUserHandlers)
+    const user = userEvent.setup()
+    renderEdit()
+    const upload = await screen.findByTestId("profile-photo-upload")
+    // The camera over the photo is a pointer shortcut for the same action.
+    const camera = screen.getByTestId("profile-photo-camera")
+    expect(camera).toHaveAttribute("tabindex", "-1")
+    expect(camera).toHaveAttribute("aria-hidden", "true")
+    expect(screen.getAllByRole("button", { name: "Upload photo" })).toEqual([upload])
+
+    const input = screen.getByTestId("profile-photo-input") as HTMLInputElement
+    const click = vi.spyOn(input, "click")
+    await user.click(camera)
+    expect(click).toHaveBeenCalledTimes(1)
+  })
+
   it("uploads a picked photo and shows the stored one", async () => {
     // The body is read as text: request.formData() cannot parse a file part
     // in the jsdom environment. The multipart body itself is complete (see

@@ -33,6 +33,8 @@ export const TRANSCRIPTS = fileURLToPath(new URL('./transcripts/', import.meta.u
 interface Step {
   keys: string;
   heard: string[];
+  /** Where the DOM focus went meanwhile, for a step that is not a Tab. */
+  focus?: string[];
   note?: string;
 }
 
@@ -84,7 +86,9 @@ async function holds(effect: Effect): Promise<boolean> {
 
 async function isFocused(target: Locator): Promise<boolean> {
   return target
-    .evaluate((el) => el === document.activeElement || el.contains(document.activeElement))
+    .evaluate((el) => el === document.activeElement || el.contains(document.activeElement), null, {
+      timeout: 1_000,
+    })
     .catch(() => false);
 }
 
@@ -93,6 +97,8 @@ export class Walk {
   readonly notes: string[] = [];
   /** The phrase VoiceOver had when the walk last looked. */
   private lastHeard = '';
+  /** The DOM focus when the walk last looked. */
+  private lastFocus = '';
 
   constructor(
     readonly page: Page,
@@ -123,18 +129,24 @@ export class Walk {
   /**
    * The phrases VoiceOver says from now on: each new one, until VoiceOver has
    * been quiet for `quiet` ms after the first, `until` matched, or `max` ms
-   * passed.
+   * passed. With `focus`, also where the DOM focus goes meanwhile.
    */
   private async collect({
     quiet = 900,
     max = 2_500,
     until,
-  }: { quiet?: number; max?: number; until?: RegExp } = {}): Promise<string[]> {
+    focus,
+  }: { quiet?: number; max?: number; until?: RegExp; focus?: string[] } = {}): Promise<string[]> {
     const heard: string[] = [];
     const start = Date.now();
     let changed = start;
     let matched = false;
     for (;;) {
+      if (focus) {
+        const at = await describeFocus(this.page).catch(() => '');
+        if (at && at !== this.lastFocus) focus.push(at);
+        if (at) this.lastFocus = at;
+      }
       const phrase = await lastPhraseNow();
       if (phrase && phrase !== this.lastHeard) {
         heard.push(phrase);
@@ -156,12 +168,14 @@ export class Walk {
    * until it falls quiet, or for `listen` ms when asked.
    */
   async step(keys: string, action: () => Promise<unknown>, opts: Listen = {}): Promise<string[]> {
-    const step: Step = { keys, heard: [] };
+    const step: Step = { keys, heard: [], focus: [] };
     this.steps.push(step);
+    this.lastFocus = await describeFocus(this.page).catch(() => '');
     await action();
-    const heard = await this.collect(
-      opts.listen ? { max: opts.listen, quiet: opts.listen, until: opts.until } : {},
-    );
+    const heard = await this.collect({
+      ...(opts.listen ? { max: opts.listen, quiet: opts.listen, until: opts.until } : {}),
+      focus: step.focus,
+    });
     step.heard.push(...heard);
     return step.heard;
   }
@@ -316,9 +330,10 @@ export class Walk {
       `VoiceOver on macOS (Darwin ${release()}), Playwright WebKit ${browserVersion}.`,
       `Result: ${this.info.status ?? 'unknown'}${error ? `: ${error}` : ''}.`,
       '',
-      'Each step is the keys pressed, then what VoiceOver said after them. VO is',
-      'Control+Option. The phrases are read about every 100 ms: one cut off sooner',
-      'can be missing, and the same phrase said twice in a row shows once.',
+      'Each step is the keys pressed, then what VoiceOver said after them, and',
+      'where the DOM focus moved meanwhile when it moved. VO is Control+Option.',
+      'The phrases are read about every 100 ms: one cut off sooner can be',
+      'missing, and the same phrase said twice in a row shows once.',
     ];
     if (this.notes.length) {
       lines.push('', '## Notes', '', ...this.notes.map((n) => `- ${n}`));
@@ -332,6 +347,7 @@ export class Walk {
         lines.push(`${n}. \`${step.keys}\`${step.note ? ` (${step.note})` : ''}`);
         if (!step.heard.length) lines.push('   - (nothing)');
         for (const phrase of step.heard) lines.push(`   - ${phrase.replace(/\n/g, ' ')}`);
+        if (step.focus?.length) lines.push(`   - *focus:* ${step.focus.join(' → ')}`);
       }
     }
     await mkdir(TRANSCRIPTS, { recursive: true });

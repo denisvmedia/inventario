@@ -106,14 +106,16 @@ function ProfilePhotoSection() {
               fallbackClassName="bg-muted text-xl font-bold text-primary"
               testId="profile-photo-avatar"
             />
+            {/* A pointer shortcut for the button next to it, which does the
+                same: out of the Tab order and hidden from screen readers, so
+                they do not meet the same control twice. */}
             <button
               type="button"
               onClick={picker.open}
               disabled={busy}
-              aria-label={
-                hasPhoto ? t("settings:profile.photo.change") : t("settings:profile.photo.upload")
-              }
-              className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed"
+              tabIndex={-1}
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 disabled:cursor-not-allowed"
               data-testid="profile-photo-camera"
             >
               <Camera className="size-4 text-white" aria-hidden="true" />
