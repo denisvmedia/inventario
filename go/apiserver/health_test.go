@@ -122,3 +122,38 @@ func TestReadyz_RedisFailureWhenConfigured(t *testing.T) {
 	c.Assert(body.Checks["redis"].Error, qt.Equals, "dependency unavailable")
 	c.Assert(body.Checks["redis"].Error, qt.Not(qt.Contains), "redis unavailable")
 }
+
+// Uptime monitors often probe with HEAD (#2150). HEAD must reach the health
+// handlers rather than the SPA catch-all, which answers 200 for any path.
+func TestHealthChecks_Head(t *testing.T) {
+	cases := []struct {
+		name     string
+		path     string
+		dbDown   bool
+		wantCode int
+	}{
+		{name: "healthz", path: "/healthz", wantCode: http.StatusOK},
+		{name: "readyz when ready", path: "/readyz", wantCode: http.StatusOK},
+		{name: "readyz when the database is down", path: "/readyz", dbDown: true, wantCode: http.StatusServiceUnavailable},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			params, _, _ := newParams()
+			if tc.dbDown {
+				params.FactorySet.PingFn = func(_ context.Context) error {
+					return errors.New("database unavailable")
+				}
+			}
+			handler := apiserver.APIServer(params, &mockRestoreWorker{})
+
+			req := httptest.NewRequest(http.MethodHead, tc.path, nil)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+
+			c.Assert(rr.Code, qt.Equals, tc.wantCode)
+			c.Assert(rr.Header().Get("Content-Type"), qt.Equals, "application/json")
+		})
+	}
+}

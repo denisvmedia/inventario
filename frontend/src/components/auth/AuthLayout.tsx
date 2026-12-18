@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Package } from "lucide-react"
 
+import { StatusPageLink } from "@/components/auth/StatusPageLink"
 import { isFeatureEnabled } from "@/lib/feature-flags"
 
 interface AuthLayoutProps {
@@ -15,7 +16,9 @@ interface AuthLayoutProps {
 //
 // Styling is taken straight from the inventario-design `AuthView` mock; the
 // stats-teaser strip in the bottom-left is hidden behind a feature flag
-// (#1390) until the values become real.
+// (#1390) until the values become real. Under the form column sits the
+// operator's "Service status" link when the deployment sets one (#2150), a
+// deviation logged in devdocs/frontend/design-deviations.md.
 export function AuthLayout({ children }: AuthLayoutProps) {
   const { t } = useTranslation()
   return (
@@ -66,7 +69,10 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           </div>
           <span className="text-base font-semibold">{t("common:brand")}</span>
         </div>
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="w-full max-w-sm">
+          {children}
+          <StatusPageLink />
+        </div>
       </main>
     </div>
   )

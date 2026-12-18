@@ -195,6 +195,9 @@ services:
       # :3333 inside the container; INVENTARIO_PORT changes the host port.
       INVENTARIO_RUN_ADDR: ":3333"
       INVENTARIO_RUN_PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3333}
+      # Status page of this instance (#2150). Optional; when set, the sign-in
+      # screens link to it as "Service status". Absolute http(s) URL only.
+      INVENTARIO_RUN_STATUS_PAGE_URL: ${STATUS_PAGE_URL:-}
 
       # File storage configuration. The default is the volume mounted below.
       INVENTARIO_RUN_UPLOAD_LOCATION: "${INVENTARIO_UPLOAD_LOCATION:-file:///app/uploads?create_dir=1}"

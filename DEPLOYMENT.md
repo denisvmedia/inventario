@@ -153,6 +153,12 @@ export INVENTARIO_RUN_UPLOAD_LOCATION="file:///var/lib/inventario/uploads?create
 # subdomain, with the scheme and the port of this URL.
 export INVENTARIO_RUN_PUBLIC_URL="https://inventario.example.com"
 
+# Status page of this instance (optional). When set, the sign-in screens show a
+# "Service status" link to it. It must be an absolute http or https URL, or the
+# server refuses to start. Same as `--status-page-url`. See "External uptime
+# monitoring" below.
+# export INVENTARIO_RUN_STATUS_PAGE_URL="https://status.example.com"
+
 # Tenant of last resort. The server resolves the tenant from the request Host;
 # a host it cannot resolve is refused. Naming a tenant here serves that tenant
 # instead, which is what a single-tenant install reachable under an arbitrary
@@ -409,12 +415,25 @@ sudo systemctl status inventario
 Once the application is running, verify it's working:
 
 ```bash
-# Check readiness endpoint (DB/Redis dependencies reachable)
+# Check liveness endpoint (the process serves HTTP; checks nothing else)
+curl http://localhost:3333/healthz
+
+# Check readiness endpoint (DB/Redis dependencies reachable; 503 when not)
 curl http://localhost:3333/readyz
 
 # Check web interface
 curl http://localhost:3333/
 ```
+
+### External uptime monitoring
+
+Point a monitor outside your network at `https://<your host>/readyz`, so that
+an outage of the server, its database, the proxy or the network raises an
+alert. Upptime, UptimeRobot, Healthchecks.io and similar services all work, and
+most of them can publish a status page. Set `INVENTARIO_RUN_STATUS_PAGE_URL` to
+that page and the sign-in screens link to it. The user guide covers what each
+endpoint reports and how to set this up:
+[Self-hosting, "Monitoring your instance"](https://denisvmedia.github.io/inventario/edge/self-hosting/#monitoring-your-instance).
 
 ### Database Connection
 

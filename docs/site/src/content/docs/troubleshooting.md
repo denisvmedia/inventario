@@ -159,6 +159,19 @@ mode it is active at once (the provider has already verified the email
 address). Set the mode with `inventario tenants update <tenant>
 --registration-mode=open|approval|closed`.
 
+### The app does not load, or sign-in fails although your details are right
+
+The server may be down rather than anything on your side. If the sign-in page
+shows **Service status** under the form, open it: it leads to the page where
+the server's operator reports whether the server is up. Not every server has
+one; without it, ask the server's administrator. When the sign-in page itself
+does not load, the server or the network in front of it is down, and only its
+administrator can fix that.
+
+Operators: [Self-hosting, "Monitoring your instance"](../self-hosting/#monitoring-your-instance)
+shows how to get an alert when the server is down and how to add the
+**Service status** link.
+
 ## Adding and editing items
 
 ### "Fill with AI" is not offered, or says AI scanning is not available
