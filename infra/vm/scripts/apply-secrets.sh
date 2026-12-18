@@ -172,7 +172,7 @@ fi
 # and anything else is dropped here.
 BACKUP_SIGNING_KEY=$(lookup "backup_signing.key")
 if [ -z "$BACKUP_SIGNING_KEY" ]; then
-    warn "backup_signing.key missing in secrets bundle; inv-vcl01-master/longevity sign backups with an EPHEMERAL per-restart key (a backup made before a redeploy no longer verifies and cannot be restored). Set backup_signing.key to make it stable."
+    warn "backup_signing.key missing in secrets bundle, so it is not applied. A Secret that already holds INVENTARIO_RUN_BACKUP_SIGNING_KEY keeps its earlier value; otherwise inv-vcl01-master/longevity sign backups with an EPHEMERAL per-restart key (a backup made before a redeploy no longer verifies and cannot be restored). Set backup_signing.key to make it stable."
 elif ! [[ "$BACKUP_SIGNING_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
     warn "backup_signing.key is not 64 hex chars, so it is not applied. A Secret that already holds INVENTARIO_RUN_BACKUP_SIGNING_KEY keeps its earlier value; otherwise the per-restart fallback applies. Use 'openssl rand -hex 32'."
     BACKUP_SIGNING_KEY=""
