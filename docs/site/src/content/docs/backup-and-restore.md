@@ -89,17 +89,19 @@ Storing your `.inb` files somewhere outside Inventario (a synced folder, an exte
 
 ## Import a backup file
 
-If you have an `.inb` file from before — perhaps from another Inventario instance, or a download you saved — you can bring it back in.
+If you have an `.inb` file from before, such as a download you saved, you can bring it back in.
+
+The server accepts only a backup that its own backup signing key verifies, so a backup from another Inventario server imports only when both servers use the same key. A server without a fixed key makes a new one each time it starts and then refuses the backups it made before. The server's operator sets the key; see [The backup signing key](../self-hosting/#the-backup-signing-key).
 
 1. Go to **Backup** and click **Import backup**.
 2. Click the dropzone to choose a backup file. Only `.inb` files are accepted; anything else is rejected with "Choose a backup (.inb) file." A [personal data export](#a-backup-is-not-a-personal-data-export) is refused with its own message, even when renamed to `.inb`.
 3. Optionally add a **Description** so you can find the import in the list later.
 4. Click **Upload and continue**.
 
-The file is staged on the server first and only inspected when you start the restore. After a successful upload, Inventario sends you straight to the restore form so you can finish the job. The imported export shows an **Imported** badge in the list and a note on its detail page. **Download** on it saves the backup under the name of the file you uploaded.
+After the upload, the server checks the file's signature and reads its summary. A file that fails the check is marked **Failed**, its detail page shows the reason, and nothing can be restored from it. A restore checks the signature again before it changes anything. After a successful upload, Inventario sends you straight to the restore form so you can finish the job. The imported export shows an **Imported** badge in the list and a note on its detail page. **Download** on it saves the backup under the name of the file you uploaded.
 
-:::caution[Backups stay with your group]
-A backup restores only into the current group. Inventario confines an uploaded backup to the group that owns it — you can't import or restore someone else's backup into your group, and yours can't be pulled into theirs.
+:::caution[Who can restore a backup]
+A restore writes only into your current group. An export and an uploaded backup belong to the group they were made or uploaded in: other groups don't see them and can't restore from them. The `.inb` file itself is not tied to a group or an account. Anyone who has the file can upload it into a group of their own on a server with the same backup signing key and restore it there, so keep the file as private as the inventory in it.
 :::
 
 ### A backup is not a personal data export

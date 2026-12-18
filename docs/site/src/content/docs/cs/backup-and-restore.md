@@ -1,7 +1,7 @@
 ---
 title: Zálohování a obnovení
 description: Exportujte inventář jako podepsanou zálohu .inb a pak ji bezpečně naimportujte a obnovte do své skupiny.
-sourceHash: "f8104126c5cad8f2b61cd3a1a9c82b42201998ab"
+sourceHash: "fc679670a8396fba6fe4318fb146231f832b684d"
 ---
 
 Inventario umí zabalit váš inventář do zálohy ke stažení, abyste měli vždy vlastní kopii, a tuto kopii později zase nahrát zpět, ať už kvůli nápravě chyby, nebo při přesunu dat do jiné instance Inventaria. Vše najdete pod položkou **Záloha** v postranním panelu, na stránce s nadpisem **Záloha a obnova**.
@@ -90,17 +90,19 @@ Když soubory `.inb` uložíte mimo Inventario (do synchronizované složky, na 
 
 ## Import souboru zálohy {#import-a-backup-file}
 
-Pokud máte starší soubor `.inb`, například z jiné instance Inventaria nebo ze staženého exportu, můžete ho nahrát zpět.
+Pokud máte starší soubor `.inb`, například stažený export, můžete ho nahrát zpět.
+
+Server přijme jen zálohu, kterou ověří jeho vlastní podpisový klíč záloh, takže záloha z jiného serveru Inventaria se naimportuje jen tehdy, když oba servery používají stejný klíč. Server bez pevně nastaveného klíče si při každém spuštění vytvoří nový a zálohy, které vytvořil dřív, pak odmítá. Klíč nastavuje provozovatel serveru; viz [Podpisový klíč záloh](../self-hosting/#the-backup-signing-key).
 
 1. Přejděte na **Záloha** a klikněte na **Importovat zálohu**.
 2. Kliknutím na plochu pro přetažení vyberte soubor zálohy. Přijímají se jen soubory `.inb`; cokoli jiného se odmítne s hlášením „Vyberte soubor zálohy (.inb).“ [Export osobních dat](#a-backup-is-not-a-personal-data-export) se odmítne s vlastním hlášením, i když ho přejmenujete na `.inb`.
 3. Případně přidejte **Popis**, abyste import později našli v seznamu.
 4. Klikněte na **Nahrát a pokračovat**.
 
-Soubor se nejdřív uloží na server a zkontroluje se, až když spustíte obnovení. Po úspěšném nahrání vás Inventario přesměruje rovnou na formulář obnovení, abyste mohli práci dokončit. Naimportovaný export má v seznamu odznak **Naimportováno** a na stránce podrobností poznámku. Tlačítko **Stáhnout** ho uloží pod názvem souboru, který jste nahráli.
+Po nahrání server ověří podpis souboru a přečte jeho souhrn. Soubor, který kontrolou neprojde, se označí jako **Selhalo**, jeho stránka podrobností uvede důvod a nic z něj obnovit nelze. Obnovení podpis před jakoukoli změnou ověří znovu. Po úspěšném nahrání vás Inventario přesměruje rovnou na formulář obnovení, abyste mohli práci dokončit. Naimportovaný export má v seznamu odznak **Naimportováno** a na stránce podrobností poznámku. Tlačítko **Stáhnout** ho uloží pod názvem souboru, který jste nahráli.
 
-:::caution[Zálohy zůstávají u vaší skupiny]
-Zálohu lze obnovit jen do aktuální skupiny. Inventario nahranou zálohu omezí na skupinu, které patří: cizí zálohu do své skupiny naimportovat ani obnovit nemůžete a tu vaši nelze dostat do cizí skupiny.
+:::caution[Kdo může zálohu obnovit]
+Obnovení zapisuje jen do vaší aktuální skupiny. Export i nahraná záloha patří skupině, ve které vznikly nebo do které byly nahrány: ostatní skupiny je nevidí a obnovit z nich nemohou. Samotný soubor `.inb` ale není vázaný na skupinu ani na účet. Kdokoli, kdo ho má, ho může nahrát do své skupiny na serveru se stejným podpisovým klíčem záloh a obnovit ho tam, takže soubor nedávejte nikomu, komu byste neukázali samotný inventář.
 :::
 
 ### Záloha není export osobních dat {#a-backup-is-not-a-personal-data-export}
