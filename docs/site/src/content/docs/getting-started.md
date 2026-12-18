@@ -114,7 +114,7 @@ If AI vision is enabled on your server, you can let it read a photo or document 
 5. Finish and save the item as usual. The files you scanned are attached to the item automatically.
 
 :::caution
-If AI vision isn't enabled on your server, you'll see a message saying so — just use **Fill manually** to continue. Scanning is also rate-limited to keep usage fair, so you may occasionally be asked to wait a moment before trying again.
+If AI scanning isn't available, **Add item** opens on **Basics** instead, with a note saying so, and you fill in the details by hand. Scanning is also rate-limited to keep usage fair, so you may occasionally be asked to wait a moment before trying again.
 :::
 
 ## Find your way around

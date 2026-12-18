@@ -25,8 +25,8 @@ results you opened recently.
 ## Your profile
 
 Open **Profile** from the sidebar to see your identity card — your name, email,
-a snapshot of your inventory (items, warranties covered today, those ending
-within 60 days, estimated value), and the groups you belong to. The numbers
+a snapshot of your inventory (items, warranties covered today, warranties
+expiring soon, estimated value), and the groups you belong to. The numbers
 mean the same as in [Reports & Analytics](../reports/): the estimated value
 says how many items it adds up, and a note under the snapshot names the
 items to review and the items no longer in use that it leaves out.
@@ -37,7 +37,7 @@ To change your details, click **Edit profile** (it's on both the Profile page
 and the **Account** section of Preferences). On the **Edit profile** page you
 can:
 
-1. Update your **Full name**: up to 100 characters, on one line.
+1. Update your **Display name**: up to 100 characters, on one line.
 2. Choose your **Default group** — the group you land in after signing in.
    Switching groups with a group selector also makes that group your default,
    so you come back to the group you used last.
@@ -190,18 +190,18 @@ change applies immediately.
 
 - **Theme** — choose **Light**, **Dark**, or **System** (follows your device's
   setting). Stored on this device.
-- **Density** — **Comfortable**, **Cozy** or **Compact**, from the most room
-  to the least. Stored on this device.
+- **Density** — **Comfortable**, **Cozy** or **Compact**. Stored on this
+  device. The app looks the same with each of them for now.
 - **Language** — switch the app's language between **English**, **Čeština**, and
-  **Русский**. This also sets the language Inventario uses for emails it sends
-  you. A new account starts with the language the app showed when you signed
-  up, so the verification and welcome emails are already in it.
+  **Русский**. The choice is saved to your account: the app switches to it on
+  every device where you open a group, and Inventario uses it for the emails
+  it sends you. A new account starts with the language the app showed when you
+  signed up, so the verification and welcome emails are already in it.
 - **Default view** — whether the Items list opens as **Photo cards**,
   **Compact cards**, or a **List**. A layout you pick from **All Items** or
   an area applies to both on that device until you change this setting there.
-- **Preferred currency** — a saved preference for how currency should be
-  displayed. It's stored on your account, but display conversion isn't wired up
-  yet, so amounts still show in their stored currency for now.
+- **Preferred currency** — a currency saved to your account. Amounts still show
+  in their group's currency.
 - **Region & formatting** — how numbers, dates, and currencies are formatted
   (separators, symbol placement). This is independent of the UI language, so you
   can keep the interface in English while formatting numbers the Czech way, for
@@ -311,10 +311,7 @@ you'll need to contact support to regain access.
 ### Use a backup code
 
 If you can't reach your authenticator at sign-in, you can enter one of your
-backup codes instead of the six-digit code. Each backup code works once. Once
-you have used one, the **Two-factor authentication** row says how many are
-left. To get a fresh set, turn two-factor authentication off and set it up
-again.
+backup codes instead of the six-digit code. Each backup code works once.
 
 ### Get new backup codes
 
@@ -322,8 +319,8 @@ Setup gives you ten backup codes. When three or fewer are left, the
 **Two-factor authentication** row says how many. To get a new set of ten,
 [turn 2FA off](#turn-it-off) and [set it up again](#set-it-up). Setting it up
 again gives you a new QR code, so the old entry in your authenticator app and
-your old backup codes stop working. Turning 2FA off also revokes your API
-tokens.
+your old backup codes stop working. Turning 2FA off also signs you out on every
+device and revokes your API tokens, so sign in again before you set it up.
 
 ### Turn it off
 
@@ -333,7 +330,8 @@ tokens.
    **Use a backup code instead** and enter a backup code.
 3. Click **Disable**.
 
-Turning 2FA off also revokes all your [API tokens](#api-tokens).
+Turning 2FA off also signs you out on every device, this one included, and
+revokes all your [API tokens](#api-tokens).
 
 ## Active sessions
 
@@ -434,8 +432,10 @@ Besides expiring, all your tokens are revoked when:
 
 - you change your password, or reset it through a password-reset email;
 - you turn off two-factor authentication;
-- an administrator blocks your account, deactivates it, or signs you out of
-  every session.
+- an administrator blocks your account, deactivates it, sets a new password for
+  it, or signs you out of every session;
+- the server's operator
+  [suspends your Inventario site](../troubleshooting/#i-was-signed-out-and-sign-in-says-my-inventario-site-is-suspended).
 
 A token you are creating at the moment one of these happens is not created.
 Unblocking an account does not bring its tokens back; create new ones. Tokens

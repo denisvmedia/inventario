@@ -283,7 +283,7 @@ The form is split across the five steps. Only a handful of fields are required
 | **Serial number** | Found on the device label or packaging. |
 
 If the original price is in a different currency from your group, an extra field
-appears for the **converted purchase price** in the group currency — see
+appears for the **converted original price** in the group currency — see
 [Prices and currencies](#prices-and-currencies).
 
 ### Warranty
@@ -399,7 +399,7 @@ When the original price is in a currency other than the group currency, the form
 shows a banner — *"The group uses [currency]…"* — and asks you to enter at least
 one of:
 
-- **Converted purchase price** — what you paid, expressed in the group currency.
+- **Converted original price** — what you paid, expressed in the group currency.
 - **Current value** — in the group currency.
 
 :::note
@@ -895,8 +895,8 @@ The **All Items** page lists every item in your group. Across the top you have:
   [custom fields](../custom-fields/#find-items-by-their-custom-fields). The
   menu appears once your group has a custom field.
 - **Warranty** — filter by the warranty end date: **More than 60 days left**,
-  **Ends within 60 days**, **Expired**, or **No end date**. The ranges do not
-  overlap. With inactive items hidden, the default, the first two list the
+  **Expiring soon** (within 60 days), **Expired**, or **No end date**. The ranges
+  do not overlap. With inactive items hidden, the default, the first two list the
   same items as **Covered today**.
 - **Lent out** — show only items currently lent out.
 - **No location** — show only items not placed in any area. Turning it on
@@ -1049,8 +1049,8 @@ Where a view shows is your own choice. Putting a view in your sidebar or in
 **Reports & Analytics**, or taking it off, changes only what you see: every member
 places the views they can see for themselves.
 
-Dates in a view stay relative: a view with the warranty filter **Ends within
-60 days** shows the warranties that end within 60 days of the day you open it,
+Dates in a view stay relative: a view with the warranty filter **Expiring
+soon** shows the warranties that end within 60 days of the day you open it,
 not of the day you saved it.
 
 While a view is open, the **Views** button shows its name. If you change a

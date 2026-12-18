@@ -422,9 +422,10 @@ A few things to know:
   asked to wait a moment before trying again.
 
 :::note
-If AI vision isn't enabled on your server, you'll see a message saying so — just
-use **Fill manually** to continue. Whether AI vision is available depends on how
-your server is configured (see [Self-hosting](../self-hosting/)).
+If AI scanning isn't available, the **Add item** dialog opens on **Basics**
+instead, with a note saying so. Whether it is available depends on your group,
+your organization and the server; see
+["Fill with AI" is not offered](../troubleshooting/#fill-with-ai-is-not-offered-or-says-ai-scanning-is-not-available).
 :::
 
 For more on creating items, see [Items](../items/); for organizing your files

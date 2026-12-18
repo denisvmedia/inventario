@@ -60,7 +60,7 @@ Pokud je na vašem serveru zapnuté rozpoznávání obrazu, AI přečte fotku ne
 5. Položku pak uložte jako obvykle. Načtené soubory se k ní připojí automaticky.
 
 :::caution
-Pokud rozpoznávání obrazu na serveru zapnuté není, uvidíte o tom zprávu — pokračujte volbou **Vyplnit ručně**. Načítání je také omezené četností, takže občas budete před dalším pokusem chvíli čekat.
+Pokud skenování pomocí AI není k dispozici, dialog se otevře rovnou na kroku **Základní údaje** s poznámkou, že údaje máte vyplnit ručně. Načítání je také omezené četností, takže občas budete před dalším pokusem chvíli čekat.
 :::
 
 ## Kam dál

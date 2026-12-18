@@ -112,7 +112,7 @@ A location report shows:
 - **A header** labeled **Location Insurance Report**, with the location name (and icon), your group name, the generation date, and the **Total Items** count.
 - **Three summary cards:**
   - **Total Items** — how many items are included.
-  - **Total Purchase** — the combined purchase price of the items, in your group's currency. For an item bought in another currency it uses the converted purchase price.
+  - **Total Purchase** — the combined purchase price of the items, in your group's currency. For an item bought in another currency it uses the converted original price.
   - **Est. Total Value** — the combined estimated value of the items, in your group's currency. An item's estimated value is its current value, or its purchase price when the current value is unknown, the same rule the group overview uses.
 
   Each total adds up only the items whose amount is known. When it leaves items out, a line under it says how many, for example "Excludes 2 items without a purchase price".
