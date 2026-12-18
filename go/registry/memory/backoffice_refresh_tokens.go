@@ -108,9 +108,6 @@ func (r *BackofficeRefreshTokenRegistry) BumpLastUsedAt(_ context.Context, backo
 	return nil
 }
 
-// Revoke marks a single row as revoked by id, gated on backofficeUserID
-// so a stolen id can't be used to revoke someone else's session.
-// Already-revoked rows are treated as idempotent successes.
 // Consume revokes the token when it is not revoked yet, under the registry
 // lock, and reports whether this call revoked it (see
 // registry.BackofficeRefreshTokenRegistry).
@@ -133,6 +130,9 @@ func (r *BackofficeRefreshTokenRegistry) Consume(_ context.Context, backofficeUs
 	return true, nil
 }
 
+// Revoke marks a single row as revoked by id, gated on backofficeUserID
+// so a stolen id can't be used to revoke someone else's session.
+// Already-revoked rows are treated as idempotent successes.
 func (r *BackofficeRefreshTokenRegistry) Revoke(_ context.Context, backofficeUserID, id string) error {
 	if backofficeUserID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))

@@ -279,15 +279,25 @@ func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantU
 	}
 
 	previousDomain := tenant.Domain
-	updatedTenant := tenant
-	if fields := applyTenantUpdate(tenant, req); len(fields) > 0 {
-		if updatedTenant, err = s.updateTenantFields(ctx, tenant, previousDomain, fields); err != nil {
+	fields := applyTenantUpdate(tenant, req)
+	if len(fields) > 0 {
+		if err := s.checkTenantFields(ctx, tenant, previousDomain); err != nil {
 			return nil, err
 		}
 	}
+
+	// The settings go first and the columns last, so a status change is
+	// written only once everything else is, and the sessions it ends are
+	// ended whenever it is stored.
+	updatedTenant := tenant
 	if len(req.Settings) > 0 {
 		if updatedTenant, err = s.writeTenantSettings(ctx, tenant.ID, req.Settings); err != nil {
 			return nil, err
+		}
+	}
+	if len(fields) > 0 {
+		if updatedTenant, err = s.factorySet.TenantRegistry.UpdateFields(ctx, *tenant, fields...); err != nil {
+			return nil, fmt.Errorf("failed to update tenant: %w", tenantDomainTaken(err, tenant.Domain))
 		}
 	}
 
@@ -297,24 +307,18 @@ func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantU
 	return updatedTenant, nil
 }
 
-// updateTenantFields validates tenant, to which applyTenantUpdate applied the
-// update, and writes fields. previousDomain is the domain it had before.
-func (s *Service) updateTenantFields(ctx context.Context, tenant *models.Tenant, previousDomain *string, fields []registry.TenantField) (*models.Tenant, error) {
+// checkTenantFields validates tenant, to which applyTenantUpdate applied the
+// update. previousDomain is the domain it had before.
+func (s *Service) checkTenantFields(ctx context.Context, tenant *models.Tenant, previousDomain *string) error {
 	if err := tenant.ValidateWithContext(ctx); err != nil {
-		return nil, fmt.Errorf("tenant validation failed: %w", err)
+		return fmt.Errorf("tenant validation failed: %w", err)
 	}
 	// Only a domain the update changes is checked. The unique index on
 	// tenants.domain keeps the stored one unique.
 	if !sameTenantDomain(previousDomain, tenant.Domain) {
-		if err := s.checkTenantDomainFree(ctx, tenant.ID, tenant.Domain); err != nil {
-			return nil, err
-		}
+		return s.checkTenantDomainFree(ctx, tenant.ID, tenant.Domain)
 	}
-	updatedTenant, err := s.factorySet.TenantRegistry.UpdateFields(ctx, *tenant, fields...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update tenant: %w", tenantDomainTaken(err, tenant.Domain))
-	}
-	return updatedTenant, nil
+	return nil
 }
 
 // applyTenantUpdate sets the fields of req other than the settings on tenant

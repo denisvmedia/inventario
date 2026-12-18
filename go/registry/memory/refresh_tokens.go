@@ -156,9 +156,6 @@ func (r *RefreshTokenRegistry) RevokeByID(_ context.Context, userID, id string) 
 	return nil
 }
 
-// RevokeAllExceptID revokes every refresh token for the user except
-// the row whose id matches keepID. Pass an empty keepID to revoke
-// every token.
 // ConsumeByID revokes the token when it is not revoked yet, under the
 // registry lock, and reports whether this call revoked it (see
 // registry.RefreshTokenRegistry).
@@ -181,6 +178,9 @@ func (r *RefreshTokenRegistry) ConsumeByID(_ context.Context, userID, id string)
 	return true, nil
 }
 
+// RevokeAllExceptID revokes every refresh token for the user except
+// the row whose id matches keepID. Pass an empty keepID to revoke
+// every token.
 func (r *RefreshTokenRegistry) RevokeAllExceptID(_ context.Context, userID, keepID string) error {
 	now := time.Now()
 	r.lock.Lock()

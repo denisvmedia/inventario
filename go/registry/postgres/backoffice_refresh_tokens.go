@@ -220,11 +220,6 @@ func (r *BackofficeRefreshTokenRegistry) GetByHash(ctx context.Context, tokenHas
 	return &token, nil
 }
 
-// Revoke marks a single row as revoked, gated on backofficeUserID so a
-// guessed id can't be used to revoke a session that belongs to someone
-// else. Returns ErrBackofficeRefreshTokenNotFound when no row matches
-// the (id, backofficeUserID) pair, mirroring RefreshTokenRegistry.RevokeByID's
-// not-found semantics.
 // Consume revokes the token when it is not revoked yet and reports whether
 // this call revoked it (see registry.BackofficeRefreshTokenRegistry).
 func (r *BackofficeRefreshTokenRegistry) Consume(ctx context.Context, backofficeUserID, id string) (bool, error) {
@@ -246,6 +241,11 @@ func (r *BackofficeRefreshTokenRegistry) Consume(ctx context.Context, backoffice
 	return consumed, nil
 }
 
+// Revoke marks a single row as revoked, gated on backofficeUserID so a
+// guessed id can't be used to revoke a session that belongs to someone
+// else. Returns ErrBackofficeRefreshTokenNotFound when no row matches
+// the (id, backofficeUserID) pair, mirroring RefreshTokenRegistry.RevokeByID's
+// not-found semantics.
 func (r *BackofficeRefreshTokenRegistry) Revoke(ctx context.Context, backofficeUserID, id string) error {
 	if backofficeUserID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))
