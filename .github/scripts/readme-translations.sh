@@ -26,7 +26,11 @@ root=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --root)
-      root="${2:?--root needs a directory}"
+      if [ $# -lt 2 ]; then
+        echo "readme-translations.sh: --root needs a directory" >&2
+        exit 2
+      fi
+      root="$2"
       shift 2
       ;;
     -h | --help)

@@ -170,11 +170,16 @@ function freePort() {
 async function waitFor(url, timeoutMs) {
   const deadline = Date.now() + timeoutMs
   for (;;) {
+    let res
     try {
-      const res = await fetch(url)
-      if (res.ok) return
+      res = await fetch(url)
     } catch {
       // not listening yet
+    }
+    if (res?.ok) return
+    if (res?.status === 404) {
+      // `make build-backend-nofe` writes the same bin/inventario without the UI.
+      throw new Error(`${url} answers 404: ${BIN} has no embedded frontend; rerun with --build`)
     }
     if (Date.now() > deadline) throw new Error(`${url} did not answer in ${timeoutMs} ms`)
     await new Promise((r) => setTimeout(r, 250))
@@ -211,21 +216,29 @@ async function startServer(dataDir) {
     }
   )
   closeSync(logFd)
-  const exited = new Promise((_, reject) =>
-    child.once("exit", (code) =>
-      reject(new Error(`the server exited with ${code}, see ${logPath}`))
+  const exited = new Promise((_, reject) => {
+    // A binary that cannot be started emits only "error", never "exit".
+    child.once("error", (err) => reject(new Error(`cannot start ${BIN}: ${err.message}`)))
+    child.once("exit", (code, signal) =>
+      reject(new Error(`the server exited (${signal ?? `code ${code}`}); its log is printed below`))
     )
-  )
-  const baseURL = `http://127.0.0.1:${port}`
-  await Promise.race([waitFor(`${baseURL}/login`, 60_000), exited])
-  // From here on an exit is the one stopServer asks for.
+  })
+  // From the moment it is up, an exit is the one stopServer asks for.
   exited.catch(() => {})
+  const baseURL = `http://127.0.0.1:${port}`
+  try {
+    await Promise.race([waitFor(`${baseURL}/login`, 60_000), exited])
+  } catch (err) {
+    await stopServer(child)
+    throw err
+  }
   log(`server up on ${baseURL}`)
   return { child, baseURL }
 }
 
 async function stopServer(child) {
-  if (child.exitCode !== null) return
+  // exitCode stays null for a child a signal ended; signalCode is set then.
+  if (child.exitCode !== null || child.signalCode !== null) return
   const exited = new Promise((r) => child.once("exit", r))
   child.kill("SIGTERM")
   const timer = setTimeout(() => child.kill("SIGKILL"), 10_000)
@@ -591,6 +604,17 @@ function checkBudget() {
 // Main
 // ---------------------------------------------------------------------------
 
+// The temporary directory goes away with the run, so a failure prints the end
+// of the server's log first.
+function printServerLog(path) {
+  const text = existsSync(path) ? readFileSync(path, "utf8").trimEnd() : ""
+  if (!text) return
+  const lines = text.split("\n")
+  console.error(`--- last ${Math.min(lines.length, 40)} lines of the server log ---`)
+  console.error(lines.slice(-40).join("\n"))
+  console.error("---")
+}
+
 async function main() {
   const args = new Set(process.argv.slice(2))
   if (args.has("--help") || args.has("-h")) {
@@ -601,6 +625,12 @@ async function main() {
   mkdirSync(OUT, { recursive: true })
 
   const dataDir = mkdtempSync(join(tmpdir(), "inventario-readme-"))
+  // Ctrl-C reaches the server through the process group; the directory stays
+  // unless it is removed here.
+  process.once("SIGINT", () => {
+    rmSync(dataDir, { recursive: true, force: true })
+    process.exit(130)
+  })
   let server
   let browser
   try {
@@ -610,6 +640,9 @@ async function main() {
     await capture(browser, server.baseURL, data, dataDir)
     writeLogo()
     await socialPreview(browser)
+  } catch (err) {
+    printServerLog(join(dataDir, "server.log"))
+    throw err
   } finally {
     await browser?.close()
     if (server) await stopServer(server.child)
