@@ -111,6 +111,13 @@ type Config struct {
 	AllowedOrigins                string `yaml:"allowed_origins" env:"ALLOWED_ORIGINS" env-default:""`
 	PublicURL                     string `yaml:"public_url" env:"PUBLIC_URL" env-default:""`
 
+	// StatusPageURL is the address of a status page the operator keeps for
+	// this instance (#2150). When set, the sign-in screens link to it as
+	// "Service status", so a user who cannot sign in can check whether the
+	// server is down. It must be an absolute http or https URL; anything else
+	// stops the server at startup. Empty shows no link.
+	StatusPageURL string `yaml:"status_page_url" env:"STATUS_PAGE_URL" env-default:""`
+
 	LogEmailURLs bool `yaml:"log_email_urls" env:"LOG_EMAIL_URLS" env-default:"false"`
 
 	// FeatureCurrencyMigration gates the entire currency-migration surface

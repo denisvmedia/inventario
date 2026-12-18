@@ -332,6 +332,12 @@ type Params struct {
 	// flag reads false so the FE hides the entry point.
 	MagicLinkLoginEnabled bool
 
+	// StatusPageURL is the operator's status page for this instance
+	// (#2150), validated in bootstrap as an absolute http(s) URL. The
+	// public /feature-flags payload carries it so the sign-in screens can
+	// link to it; empty leaves the field out and shows no link.
+	StatusPageURL string
+
 	// ImpersonationTTL is the lifetime of an admin impersonation session
 	// (#1750). Operators tune it via INVENTARIO_RUN_IMPERSONATION_TTL;
 	// zero falls back to the 30-min default and any value above 30 min

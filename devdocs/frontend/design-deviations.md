@@ -1249,6 +1249,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Auth & Profile
 
+#### 2026-12-18 — "Service status" link under the sign-in screens
+
+- **Issue/PR**: #2150
+- **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) ends the sign-in form with "Don't have an account? Create one" and the sign-up form with "Already have an account? Sign in". No auth screen links outside the app.
+- **Reality**: When the operator sets a status page (`--status-page-url`, served as `status_page_url` on the public `/feature-flags`), `frontend/src/components/auth/StatusPageLink.tsx`, rendered by `AuthLayout` under the content of every screen that uses it (sign-in, sign-up, forgot and reset password, email verification, a new verification link, magic link, invitation), shows a centered **Service status** link 24 px (`mt-6`) below the page content. It uses the style of the mock's **Forgot password?** link (`text-xs text-muted-foreground hover:text-foreground transition-colors`) with a trailing Lucide `ExternalLink` icon (`size-3`), opens in a new tab with `rel="noopener noreferrer"`, and its accessible name ends in "(opens in a new tab)". Without a status page, or while the flags load or after they fail, nothing renders and the screens match the mock. The back-office sign-in has its own layout and no link.
+- **Why**: not present in mock. #2150: a user who cannot sign in has no way to tell whether the server is down. A small secondary link under the form reads as help, like the mock's other secondary links, and does not compete with the form.
+- **Approved by**: user (explicit), 2026-12-18.
+- **Reversion plan**: Reconcile if the upstream mock adds a status or help link to the auth screens.
+
 #### 2026-12-17 — A new verification link from the verify page and from the sign-in error
 
 - **Issue/PR**: #3343 / PR #3349

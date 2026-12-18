@@ -104,3 +104,40 @@ func TestFeatureFlags_Plans(t *testing.T) {
 		})
 	}
 }
+
+// The status page link (#2150) reaches anonymous callers when the operator
+// set one, and the key is left out entirely when not, so the sign-in screens
+// show no link.
+func TestFeatureFlags_StatusPageURL(t *testing.T) {
+	cases := []struct {
+		name          string
+		statusPageURL string
+		wantPresent   bool
+	}{
+		{name: "unset leaves the key out", statusPageURL: "", wantPresent: false},
+		{name: "set is returned as is", statusPageURL: "https://status.example.com/inventario", wantPresent: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			params, _, _ := newParams()
+			params.StatusPageURL = tc.statusPageURL
+			handler := apiserver.APIServer(params, &mockRestoreWorker{})
+
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/feature-flags", nil)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+
+			c.Assert(rr.Code, qt.Equals, http.StatusOK)
+
+			var raw map[string]any
+			c.Assert(json.Unmarshal(rr.Body.Bytes(), &raw), qt.IsNil)
+			got, present := raw["status_page_url"]
+			c.Assert(present, qt.Equals, tc.wantPresent)
+			if tc.wantPresent {
+				c.Assert(got, qt.Equals, tc.statusPageURL)
+			}
+		})
+	}
+}

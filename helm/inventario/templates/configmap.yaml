@@ -26,6 +26,8 @@ data:
   INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER: {{ include "inventario.intEnv" (dict "key" "app.thumbnailMaxConcurrentPerUser" "value" .Values.app.thumbnailMaxConcurrentPerUser) }}
   INVENTARIO_RUN_THUMBNAIL_RATE_LIMIT_PER_MINUTE: {{ include "inventario.intEnv" (dict "key" "app.thumbnailRateLimitPerMinute" "value" .Values.app.thumbnailRateLimitPerMinute) }}
   INVENTARIO_RUN_PUBLIC_URL: {{ include "inventario.publicUrl" . | quote }}
+  # Status page linked from the sign-in screens (#2150). Empty shows no link.
+  INVENTARIO_RUN_STATUS_PAGE_URL: {{ .Values.app.statusPageUrl | default "" | quote }}
   INVENTARIO_RUN_ALLOWED_ORIGINS: {{ .Values.app.allowedOrigins | quote }}
   INVENTARIO_RUN_GLOBAL_RATE_LIMIT: {{ include "inventario.intEnv" (dict "key" "app.globalRateLimit" "value" .Values.app.globalRateLimit) }}
   INVENTARIO_RUN_GLOBAL_RATE_WINDOW: {{ .Values.app.globalRateWindow | quote }}

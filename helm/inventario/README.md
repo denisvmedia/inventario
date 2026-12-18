@@ -481,6 +481,7 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 | `ingress.enabled` | `false` | Enable public ingress routing. |
 | `ingress.hosts` / `ingress.tls` | example host / empty | Set your real hostname and TLS secret(s). |
 | `app.publicUrl` | `""` | Set the public base URL for email links and external access. A tenant with its own domain gets its email links on that domain, with the scheme of this URL and no port or path, and with a tenant base domain a tenant without one gets them on its subdomain; see [PRODUCTION.md, "Hostnames and tenants"](../../PRODUCTION.md#hostnames-and-tenants). |
+| `app.statusPageUrl` | `""` | Set to the address of a status page for this instance, such as an Upptime or UptimeRobot page that watches `/readyz`. The sign-in screens then show a **Service status** link to it. Must be an absolute `http` or `https` URL; the server refuses to start with anything else. See [Monitoring your instance](https://denisvmedia.github.io/inventario/self-hosting/#monitoring-your-instance). |
 | `app.trustedProxies` | `""` | Set behind an ingress or another reverse proxy, to the proxy's pod CIDR or addresses (`"10.42.0.0/16"` on k3s). Empty → every user shares the proxy's rate limits. See [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies). |
 | `app.globalRateTrustedProxies` | `""` | Older name of `app.trustedProxies`; both lists are merged. |
 | `app.uploadLocation` | `file:///app/uploads?create_dir=1` | Use shared object storage for HA or external blob storage. |

@@ -691,6 +691,12 @@ is yours to configure.
   # Prometheus UI -> Status -> Targets: every inventario target must be UP
   # Prometheus UI -> Alerts: the three Inventario alerts must be listed (inactive)
   ```
+- [ ] **Watch the public address from outside the cluster.** The in-cluster Prometheus
+  goes down with the cluster and cannot see the ingress, DNS or the certificate. Point
+  an external monitor (Upptime, UptimeRobot, Healthchecks.io or similar) at
+  `https://<DOMAIN>/readyz`, and set `app.statusPageUrl` to its status page so the
+  sign-in screens link to it. See
+  [Self-hosting, "Monitoring your instance"](https://denisvmedia.github.io/inventario/self-hosting/#monitoring-your-instance).
 - [ ] ⚠️ **Protect `/metrics` with the bearer token and keep it off the public internet.**
   It exposes installation-wide aggregate gauges (tenant/user/commodity counts, storage
   bytes). Configure the token per **§B10a** below, scrape it only from the in-cluster
