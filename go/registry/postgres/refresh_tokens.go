@@ -65,6 +65,9 @@ func (r *RefreshTokenRegistry) Create(ctx context.Context, token models.RefreshT
 
 	reg := r.newSQLRegistry()
 	if err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := r.lockUserTokens(ctx, tx, token.UserID, sessionStoreLock); err != nil {
+			return err
+		}
 		txReg := store.NewTxRegistry[models.RefreshToken](tx, r.tableNames.RefreshTokens())
 		return txReg.Insert(ctx, &token)
 	}); err != nil {
@@ -215,7 +218,31 @@ func (r *RefreshTokenRegistry) ListActiveByUserID(ctx context.Context, userID st
 	return tokens, nil
 }
 
-// RevokeByUserID marks all refresh tokens for a user as revoked.
+// The transaction-scoped advisory lock on a user's refresh tokens: shared to
+// store a token, exclusive to revoke them. A revocation is one UPDATE, which
+// does not see a row inserted after the statement started; without the lock
+// a token stored while it runs would survive it, and a read made after that
+// store would not yet see the revocation either. With the lock a store waits
+// for a running revocation to commit, and a revocation waits for the stores
+// that started before it. This relies on READ COMMITTED, PostgreSQL's
+// default: the UPDATE takes its snapshot after the lock is granted.
+const (
+	sessionStoreLock  = "pg_advisory_xact_lock_shared"
+	sessionRevokeLock = "pg_advisory_xact_lock"
+)
+
+// lockUserTokens takes lock, one of sessionStoreLock and
+// sessionRevokeLock, on the user's refresh tokens.
+func (r *RefreshTokenRegistry) lockUserTokens(ctx context.Context, tx *sqlx.Tx, userID, lock string) error {
+	query := fmt.Sprintf(`SELECT %s(hashtext($1), hashtext($2))`, lock)
+	if _, err := tx.ExecContext(ctx, query, r.tableNames.RefreshTokens(), userID); err != nil {
+		return errxtrace.Wrap("failed to lock the user's refresh tokens", err)
+	}
+	return nil
+}
+
+// RevokeByUserID marks all refresh tokens for a user as revoked. It does not
+// overlap a Create of a token for the user (lockUserTokens).
 func (r *RefreshTokenRegistry) RevokeByUserID(ctx context.Context, userID string) error {
 	if userID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
@@ -223,6 +250,9 @@ func (r *RefreshTokenRegistry) RevokeByUserID(ctx context.Context, userID string
 
 	reg := r.newSQLRegistry()
 	return reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := r.lockUserTokens(ctx, tx, userID, sessionRevokeLock); err != nil {
+			return err
+		}
 		now := time.Now()
 		query := fmt.Sprintf(
 			`UPDATE %s SET revoked_at = $1 WHERE user_id = $2 AND revoked_at IS NULL`,
@@ -298,7 +328,8 @@ func (r *RefreshTokenRegistry) RevokeByID(ctx context.Context, userID, id string
 
 // RevokeAllExceptID revokes every refresh token for the user except
 // the row whose id matches keepID. Pass an empty keepID to revoke
-// every token (equivalent to RevokeByUserID).
+// every token (equivalent to RevokeByUserID). Like RevokeByUserID it does
+// not overlap a Create of a token for the user.
 func (r *RefreshTokenRegistry) RevokeAllExceptID(ctx context.Context, userID, keepID string) error {
 	if userID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
@@ -306,6 +337,9 @@ func (r *RefreshTokenRegistry) RevokeAllExceptID(ctx context.Context, userID, ke
 
 	reg := r.newSQLRegistry()
 	return reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := r.lockUserTokens(ctx, tx, userID, sessionRevokeLock); err != nil {
+			return err
+		}
 		now := time.Now()
 		var (
 			query string

@@ -72,9 +72,6 @@ func adminPing(w http.ResponseWriter, r *http.Request) {
 // next use.
 type AdminParams struct {
 	FactorySet *registry.FactorySet
-	// APITokenService revokes a user's personal API tokens when the user is
-	// blocked or their sessions are revoked (#2808). Nil skips that step.
-	APITokenService *services.APITokenService
 	// BackofficeUserRegistry backs the RequireBackofficeAuth middleware
 	// that gates every cross-tenant admin route (issue #1785, Phase 3).
 	// Held separately from the tenant FactorySet entry so the
@@ -201,24 +198,24 @@ func Admin(params AdminParams) func(r chi.Router) {
 		panic("apiserver.Admin requires non-nil AdminParams.BackofficeUserRegistry")
 	}
 
-	tenantService := adminservice.NewServiceWithFactorySet(params.FactorySet)
+	adminSvc := adminservice.NewServiceWithFactorySet(params.FactorySet)
 	// Deleting a tenant removes its stored files first, as the CLI does.
-	tenantService.SetFileService(services.NewFileService(params.FactorySet, params.UploadLocation))
-	// The stamp outlasts an access token, the same TTL the user block uses.
-	tenantService.SetTokenBlacklist(params.Blacklist, 2*accessTokenExpiration)
+	adminSvc.SetFileService(services.NewFileService(params.FactorySet, params.UploadLocation))
+	// Ending a user's sessions (a block, a session revoke, a tenant
+	// suspension) stamps the blacklist; the stamp outlasts an access token.
+	adminSvc.SetTokenBlacklist(params.Blacklist, 2*accessTokenExpiration)
 	tenantsAPI := &adminTenantsAPI{
 		factorySet:       params.FactorySet,
 		auditService:     params.AuditService,
-		service:          tenantService,
+		service:          adminSvc,
 		baseDomain:       models.NormalizeTenantHost(params.TenantBaseDomain),
 		aiVision:         params.AIVisionSettingsService,
 		serverAIProvider: params.CommodityScanService.ServerProvider(),
 	}
 	usersAPI := &adminUsersAPI{
 		factorySet:   params.FactorySet,
-		blacklist:    params.Blacklist,
 		auditService: params.AuditService,
-		apiTokens:    params.APITokenService,
+		sessions:     adminSvc,
 		avatarSigner: params.AvatarSigner,
 	}
 	groupsAPI := &adminGroupsAPI{
