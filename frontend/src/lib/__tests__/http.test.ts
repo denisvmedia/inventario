@@ -743,6 +743,59 @@ describe("401 flow", () => {
     expect(getAccessToken()).toBe("fresh")
   })
 
+  // Without Web Locks (a server reached over plain HTTP) two tabs can rotate
+  // one cookie at once; the server refuses the later rotation while the
+  // session lives on under the peer's token.
+  it.each([
+    ["before the refusal", 0],
+    ["shortly after the refusal", 120],
+  ])("takes a peer's token stored %s instead of signing out", async (_when, delayMs) => {
+    setAccessToken("shared-expiring-token")
+    setCurrentGroupSlug("household")
+    const navigate = vi.fn()
+    setNavigateToLogin(navigate)
+    let refreshCalls = 0
+    let attempts = 0
+    server.use(
+      msw.get(api("/g/household/locations"), () => {
+        attempts++
+        if (attempts === 1) return HttpResponse.json(null, { status: 401 })
+        return HttpResponse.json({ ok: "peer" })
+      }),
+      msw.post(api("/auth/refresh"), () => {
+        refreshCalls++
+        if (delayMs === 0) setAccessToken("peer-rotated-token")
+        else setTimeout(() => setAccessToken("peer-rotated-token"), delayMs)
+        return HttpResponse.text("Refresh token expired or revoked", { status: 401 })
+      })
+    )
+
+    const res = await http.get<{ ok: string }>("/locations")
+
+    expect(res.ok).toBe("peer")
+    expect(refreshCalls).toBe(1)
+    expect(getAccessToken()).toBe("peer-rotated-token")
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("does not take a peer's token that belongs to another user", async () => {
+    const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ user_id: userId }))}.s`
+    setAccessToken(tokenFor("u1"))
+    setCurrentGroupSlug("household")
+    const navigate = vi.fn()
+    setNavigateToLogin(navigate)
+    server.use(
+      msw.get(api("/g/household/locations"), () => HttpResponse.json(null, { status: 401 })),
+      msw.post(api("/auth/refresh"), () => {
+        setAccessToken(tokenFor("u2"))
+        return HttpResponse.text("Refresh token expired or revoked", { status: 401 })
+      })
+    )
+
+    await expect(http.get("/locations")).rejects.toBeInstanceOf(HttpError)
+    expect(navigate).toHaveBeenCalledOnce()
+  })
+
   // Without the API — an older browser — the behavior is what it was: a
   // per-tab refresh, and the race stays possible.
   it("falls back to a plain refresh where Web Locks is unavailable", async () => {

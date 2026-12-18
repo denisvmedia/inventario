@@ -121,8 +121,11 @@ request it:
   plane's refresh runs under its own Web Lock (`navigator.locks`), because
   tabs share the stored access token and the refresh cookie: a tab that
   waited for the lock adopts the token a peer stored meanwhile, and stops
-  without a request when a peer signed out meanwhile. Without Web Locks the
-  refresh is single-flight per tab only.
+  without a request when a peer signed out meanwhile. Without Web Locks (the
+  browser offers them only on HTTPS or localhost) the refresh is
+  single-flight per tab only, and two tabs can rotate the cookie at once. The
+  server refuses the later rotation; that tab then waits up to half a second
+  for the token its peer stores for the same user and uses it.
 - **Surfaces non-2xx as `HttpError`** (`status`, `url`, `data`) so React Query
   and pages can react. See "Surfacing auth errors" below.
 

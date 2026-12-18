@@ -19,6 +19,7 @@ import {
   getImpersonationReturn,
   setAccessToken,
   setCsrfToken,
+  tokenIdentity,
 } from "./auth-storage"
 import {
   clearBackofficeAuth,
@@ -420,9 +421,37 @@ const AUTH_REFRESH_LOCKS: Record<AuthPlane, string> = {
 // API is missing the behavior is what it was before — per-tab single-flight,
 // and the race stays possible.
 async function withAuthRefreshLock<T>(plane: AuthPlane, fn: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks
+  const locks = webLocks()
   if (!locks) return fn()
   return locks.request(AUTH_REFRESH_LOCKS[plane], fn) as Promise<T>
+}
+
+// webLocks is undefined outside a secure context, so on a server reached
+// over plain HTTP tabs cannot serialize their refreshes.
+function webLocks(): LockManager | undefined {
+  return typeof navigator === "undefined" ? undefined : navigator.locks
+}
+
+// How often and how many times a tab without Web Locks looks for a peer's
+// token after its own refresh was refused. The peer's response is already
+// on its way, so a short wait is enough.
+const PEER_TOKEN_POLL_MS = 50
+const PEER_TOKEN_POLLS = 10
+
+// peerTokenSince resolves to the access token another tab stored for the
+// same user since tokenBefore was read, or null when none arrives in time
+// or the peer signed out.
+async function peerTokenSince(tokenBefore: string | null): Promise<string | null> {
+  for (let i = 0; ; i++) {
+    const current = getAccessToken()
+    if (current && current !== tokenBefore) {
+      const sameUser = !tokenBefore || tokenIdentity(current) === tokenIdentity(tokenBefore)
+      return sameUser ? current : null
+    }
+    if (tokenBefore && !current) return null
+    if (i >= PEER_TOKEN_POLLS) return null
+    await new Promise((resolve) => setTimeout(resolve, PEER_TOKEN_POLL_MS))
+  }
 }
 
 // What a refresh does after it waited for the lock, given the access token it
@@ -469,6 +498,14 @@ async function refreshAccessToken(): Promise<string> {
       cache: "no-store",
     })
     if (!response.ok) {
+      // Without Web Locks two tabs can rotate one cookie at the same time.
+      // The server keeps the rotation that stored its token first and
+      // refuses the other, though the session is still live, so this tab
+      // takes the token its peer stores rather than signing out.
+      if (response.status === 401 && !webLocks()) {
+        const peerToken = await peerTokenSince(tokenBeforeLock)
+        if (peerToken) return peerToken
+      }
       throw new HttpError(
         `Refresh failed with ${response.status}`,
         response.status,
