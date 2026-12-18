@@ -24,9 +24,6 @@ on:
     paths:
       - 'e2e/screen-reader/**'
       - '.github/workflows/screen-reader.yml'
-  push:
-    branches:
-      - 'a11y/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
