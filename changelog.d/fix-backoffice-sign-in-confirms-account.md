@@ -11,3 +11,6 @@
 - A two-factor challenge, on the sign-in page or the back-office sign-in, now
   completes one sign-in. Entering another valid code with the same challenge
   afterwards is refused; signing in again starts with the password.
+- On a PostgreSQL server or database whose default transaction isolation is
+  not `READ COMMITTED`, ending a user's sessions now also ends a session
+  renewal that was under way at that moment.

@@ -156,11 +156,14 @@ back-office plane (#1785):
     deleted meanwhile, the rotated token is revoked and the refresh answers `401`. This also
     covers the events that change nothing but the tokens: an administrator or the user
     ending sessions, turning off two-factor authentication, reuse detection.
-  - A revocation of a user's refresh tokens (`RevokeByUserID`, `RevokeAllExceptID`) and the
-    store of a token for that user do not overlap: on PostgreSQL both take a
-    transaction-scoped advisory lock on the user, shared to store and exclusive to revoke.
-    The revocation either finds the rotated token, or commits before the store ends, and
-    the read of the consumed token that follows the store sees it.
+  - A revocation of a user's refresh tokens (`RevokeByUserID`, `RevokeAllExceptID`, and
+    `RevokeByBackofficeUserID` for an operator) and the store of a token for that user do
+    not overlap: on PostgreSQL both take a transaction-scoped advisory lock on the user and
+    the token table, shared to store and exclusive to revoke. The revocation either finds
+    the rotated token, or commits before the store ends, and the read of the consumed token
+    that follows the store sees it. Both transactions set `READ COMMITTED` before they take
+    the lock, whatever `default_transaction_isolation` says, so the revocation's `UPDATE`
+    sees the tokens stored while it waited.
 - **Rate limit (H1).** `/refresh` has its own generous per-IP budget
   (`CheckRefreshAttempt`, 60 / 15 min) — deliberately NOT the tight login budget, since
   periodic multi-tab refresh is normal traffic and refresh tokens (256-bit) are

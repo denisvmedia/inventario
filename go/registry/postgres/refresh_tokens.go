@@ -224,8 +224,11 @@ func (r *RefreshTokenRegistry) ListActiveByUserID(ctx context.Context, userID st
 // a token stored while it runs would survive it, and a read made after that
 // store would not yet see the revocation either. With the lock a store waits
 // for a running revocation to commit, and a revocation waits for the stores
-// that started before it. This relies on READ COMMITTED, PostgreSQL's
-// default: the UPDATE takes its snapshot after the lock is granted.
+// that started before it. The UPDATE has to take its snapshot after the lock
+// is granted, which READ COMMITTED does and REPEATABLE READ does not (it
+// keeps the snapshot of the transaction's first query, the lock's own), so
+// lockUserTokens sets READ COMMITTED whatever default_transaction_isolation
+// says.
 const (
 	sessionStoreLock  = "pg_advisory_xact_lock_shared"
 	sessionRevokeLock = "pg_advisory_xact_lock"
@@ -234,7 +237,13 @@ const (
 // lockUserTokens takes lock, one of sessionStoreLock and sessionRevokeLock,
 // on the refresh tokens of userID in table. The key includes the table, so
 // the tenant plane's tokens and the back office's do not share a lock.
+//
+// It sets the transaction's isolation level first, so it has to be the
+// first query of tx; PostgreSQL refuses the call otherwise.
 func lockUserTokens(ctx context.Context, tx *sqlx.Tx, table store.TableName, userID, lock string) error {
+	if _, err := tx.ExecContext(ctx, `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`); err != nil {
+		return errxtrace.Wrap("failed to set the isolation level of the refresh-token lock", err)
+	}
 	query := fmt.Sprintf(`SELECT %s(hashtext($1), hashtext($2))`, lock)
 	if _, err := tx.ExecContext(ctx, query, table, userID); err != nil {
 		return errxtrace.Wrap("failed to lock the user's refresh tokens", err)
