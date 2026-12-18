@@ -56,7 +56,7 @@ export function GroupRoleCluster() {
               "group group-selector__trigger inline-flex h-7 min-w-0 max-w-[14rem] items-center gap-1.5 rounded-md border",
               "border-border bg-background px-2 text-xs font-medium leading-none",
               "transition-colors hover:bg-accent hover:text-accent-foreground",
-              "focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring",
               "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground"
             )}
           >
