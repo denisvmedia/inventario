@@ -75,11 +75,12 @@ network.
 - `/healthz` answers `200` with `{"status":"alive"}` while the process serves
   HTTP. It checks nothing else.
 - `/readyz` checks the database and the Redis connections the server uses for
-  revoked sessions, rate limits and CSRF tokens. It answers `200` with `"status":"ready"` when each of them
-  responds within 5 seconds, and `503` with `"status":"not_ready"` when one
-  does not. The `checks` object lists `database` and `redis` as `ok` (with the
-  latency), `error`, or `skipped` when the server uses no Redis. The cause of a
-  failure goes to the server log, not into the response.
+  revoked sessions, rate limits and CSRF tokens, one after the other within 5
+  seconds in total. It answers `200` with `"status":"ready"` when all of them
+  respond, and `503` with `"status":"not_ready"` when one does not. The
+  `checks` object lists `database` and `redis` as `ok` (with the latency),
+  `error`, or `skipped` when the server uses no Redis. The cause of a failure
+  goes to the server log, not into the response.
 
 Watch `/readyz`: it fails when the server is unreachable and also when it runs
 but cannot reach its database, which is the outage your users notice.
@@ -88,8 +89,8 @@ but cannot reach its database, which is the outage your users notice.
 
 Run the monitor outside the network the server runs in, so it also catches a
 failed proxy, an expired certificate or a lost connection. Any service that
-polls an HTTP address and alerts on a non-`200` answer works. Some common
-choices:
+polls an HTTP address and alerts on a non-`200` answer works; both checks
+answer `GET` and `HEAD`. Some common choices:
 
 - [Upptime](https://upptime.js.org/) checks the address from GitHub Actions in
   a repository of yours, opens an issue there when it is down, and publishes a
@@ -109,8 +110,10 @@ choices:
 ### Make sure the alert reaches you
 
 Send the alert to a channel you read every day, such as your email, a chat or
-your phone. Then test it once: point the monitor at a path that does not exist,
-or stop the server during a quiet hour, and check that the alert arrives.
+your phone. Then test it once: stop the server during a quiet hour, or point
+the monitor at a port nothing listens on, and check that the alert arrives. A
+path that does not exist is no test: the server answers it with the app's start
+page and `200`.
 
 ### Show your users the status page
 

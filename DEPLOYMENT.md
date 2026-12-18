@@ -433,7 +433,7 @@ alert. Upptime, UptimeRobot, Healthchecks.io and similar services all work, and
 most of them can publish a status page. Set `INVENTARIO_RUN_STATUS_PAGE_URL` to
 that page and the sign-in screens link to it. The user guide covers what each
 endpoint reports and how to set this up:
-[Self-hosting, "Monitoring your instance"](https://denisvmedia.github.io/inventario/self-hosting/#monitoring-your-instance).
+[Self-hosting, "Monitoring your instance"](https://denisvmedia.github.io/inventario/edge/self-hosting/#monitoring-your-instance).
 
 ### Database Connection
 

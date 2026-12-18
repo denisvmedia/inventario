@@ -696,7 +696,7 @@ is yours to configure.
   an external monitor (Upptime, UptimeRobot, Healthchecks.io or similar) at
   `https://<DOMAIN>/readyz`, and set `app.statusPageUrl` to its status page so the
   sign-in screens link to it. See
-  [Self-hosting, "Monitoring your instance"](https://denisvmedia.github.io/inventario/self-hosting/#monitoring-your-instance).
+  [Self-hosting, "Monitoring your instance"](https://denisvmedia.github.io/inventario/edge/self-hosting/#monitoring-your-instance).
 - [ ] ⚠️ **Protect `/metrics` with the bearer token and keep it off the public internet.**
   It exposes installation-wide aggregate gauges (tenant/user/commodity counts, storage
   bytes). Configure the token per **§B10a** below, scrape it only from the in-cluster

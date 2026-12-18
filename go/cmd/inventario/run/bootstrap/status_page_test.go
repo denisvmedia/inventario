@@ -59,11 +59,26 @@ func TestValidateStatusPageURL_Invalid(t *testing.T) {
 	}
 }
 
-// The error about credentials must not repeat them: it ends up in the
-// startup log.
+// No error repeats a password: the errors end up in the startup log. Each
+// input below fails a different check.
 func TestValidateStatusPageURL_CredentialsNotEchoed(t *testing.T) {
-	c := qt.New(t)
-	_, err := bootstrap.ValidateStatusPageURL("https://ops:hunter2@status.example.com")
-	c.Assert(err, qt.IsNotNil)
-	c.Assert(err.Error(), qt.Not(qt.Contains), "hunter2")
+	cases := []struct {
+		name string
+		raw  string
+	}{
+		{name: "credentials", raw: "https://ops:hunter2@status.example.com"},
+		{name: "credentials and another scheme", raw: "ftp://ops:hunter2@status.example.com"},
+		{name: "credentials without a host", raw: "https://ops:hunter2@:8443/x"},
+		{name: "credentials in a URL that does not parse", raw: "https://ops:hunter2@status example.com"},
+		{name: "credentials without a scheme", raw: "ops:hunter2@status.example.com"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			_, err := bootstrap.ValidateStatusPageURL(tc.raw)
+			c.Assert(err, qt.IsNotNil)
+			c.Assert(err.Error(), qt.Not(qt.Contains), "hunter2")
+		})
+	}
 }
