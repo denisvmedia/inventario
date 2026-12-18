@@ -119,13 +119,15 @@ spec:
               # SETUP_ADMIN_PASSWORD from it; runtime workloads slurp the
               # rest of envFrom unchanged (the demo.* stack provides DSNs
               # inline via the deployment's env: block). When the bundle
-              # provides jwt.secret / file_signing.key / oauth_state.key, the
-              # same Secret also carries the matching INVENTARIO_RUN_JWT_SECRET /
-              # INVENTARIO_RUN_FILE_SIGNING_KEY / INVENTARIO_RUN_OAUTH_STATE_KEY
-              # so the apiserver's signing material (durable sessions +
-              # back-office MFA, signed file URLs, in-flight OAuth state) is
-              # stable across restarts (#1943); absent any, the apiserver falls
-              # back to a random per-restart value for that key.
+              # provides jwt.secret / file_signing.key / oauth_state.key /
+              # backup_signing.key, the same Secret also carries the matching
+              # INVENTARIO_RUN_JWT_SECRET / INVENTARIO_RUN_FILE_SIGNING_KEY /
+              # INVENTARIO_RUN_OAUTH_STATE_KEY /
+              # INVENTARIO_RUN_BACKUP_SIGNING_KEY so the apiserver's signing
+              # material (durable sessions + back-office MFA, signed file URLs,
+              # in-flight OAuth state, restorable backups) is stable across
+              # restarts (#1943); absent any, the apiserver falls back to a
+              # random per-restart value for that key.
               secrets:
                 existingSecret: inventario-admin
               # AI-vision photo-scan (#1976): enable Claude on this persistent

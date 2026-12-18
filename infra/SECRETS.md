@@ -19,9 +19,9 @@ turns the JSON into the admin / repo-creds / OAuth Kubernetes Secrets
 `argocd/github-app-creds`, `argocd/preview-health-github-app`,
 `tailscale/operator-oauth`). The `inventario-admin`
 Secret carries the admin seed password and, when the optional `jwt.secret` /
-`file_signing.key` / `oauth_state.key` fields are set, the matching stable
-signing keys so sessions, back-office MFA, signed file URLs, and in-flight
-OAuth sign-ins survive restarts (see §4b). When the `velero.*`
+`file_signing.key` / `oauth_state.key` / `backup_signing.key` fields are set,
+the matching stable signing keys so sessions, back-office MFA, signed file
+URLs, in-flight OAuth sign-ins and backups survive restarts (see §4b). When the `velero.*`
 keys are filled, `vm-install.sh` additionally materializes
 `velero/cloud-credentials` (R2 API token) and `velero/velero-repo-credentials`
 (the kopia repo password) at install time — see "Velero / Cloudflare R2" below.
@@ -285,7 +285,7 @@ is never stored, and MFA is enrolled out-of-band via
 
 ### 4b. Generate the stable signing keys (recommended for master + longevity)
 
-Three runtime keys pin the apiserver's signing material on the persistent envs.
+Four runtime keys pin the apiserver's signing material on the persistent envs.
 `apply-secrets.sh` writes each into the same `inventario-admin` Secret, and the
 chart loads the whole Secret via `envFrom`:
 
@@ -294,10 +294,13 @@ chart loads the whole Secret via `envFrom`:
   file-download URLs.
 - **`oauth_state.key`** → `INVENTARIO_RUN_OAUTH_STATE_KEY` — signs the OAuth
   `state` parameter during social sign-in.
+- **`backup_signing.key`** → `INVENTARIO_RUN_BACKUP_SIGNING_KEY` — signs `.inb`
+  backups; import and restore accept only a backup it verifies.
 
 Why they matter: when a field is empty, each apiserver pod generates a fresh
 **random** value at startup (`getJWTSecret()` / `getFileSigningKey()` /
-`getOAuthStateKey()` in `go/cmd/inventario/run/bootstrap/crypto.go`). On a
+`getOAuthStateKey()` / `getBackupSigningKey()` in
+`go/cmd/inventario/run/bootstrap/crypto.go`). On a
 long-lived env:
 
 - An ephemeral **JWT secret** logs **everyone out on every redeploy**, and —
@@ -311,8 +314,13 @@ long-lived env:
 - An ephemeral **OAuth state key** fails state validation for any OAuth
   sign-in that began before a restart/redeploy or lands on a different replica
   after the provider redirect (only relevant when OAuth sign-in is enabled).
+- An ephemeral **backup signing key** makes every backup made before a
+  restart/redeploy fail verification, so it can no longer be imported or
+  restored. Unlike the three HMAC keys, it must be exactly 64 hex characters:
+  the apiserver refuses to start on a malformed seed, so `apply-secrets.sh`
+  does not apply any other value and warns.
 
-All three are optional (an absent value keeps the ephemeral fallback, and
+All four are optional (an absent value keeps the ephemeral fallback, and
 `apply-secrets.sh` warns rather than fails). Generate each once and keep it
 stable:
 
@@ -321,7 +329,31 @@ stable:
 openssl rand -hex 32   # -> jwt.secret
 openssl rand -hex 32   # -> file_signing.key
 openssl rand -hex 32   # -> oauth_state.key
+openssl rand -hex 32   # -> backup_signing.key
 ```
+
+A changed Secret does not restart the pods: the apiserver reads the key at its
+next start, so run `kubectl -n <ns> rollout restart
+deploy/<ns>-inventario` in both namespaces after `apply-secrets.sh`, or the
+running pod keeps signing with its random key until the next deploy.
+
+To keep the backups an env made since its last restart, set `backup_signing.key`
+to the key that pod generated instead: it prints it to stderr at startup,
+`kubectl -n inv-vcl01-longevity logs deploy/inv-vcl01-longevity-inventario -c
+inventario | grep INVENTARIO_RUN_BACKUP_SIGNING_KEY=`. The bundle holds one key
+for both envs, so pick the env whose backups matter. When the line is no longer
+in the log, or for a backup signed with an earlier key, run
+`inventario backup resign <file.inb>` with the new key in
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY` (or `--backup-signing-key`): it signs again
+any backup the new key does not verify, without checking the old signature, so
+use it on a file you trust.
+
+`apply-secrets.sh` only adds or replaces the key. Once the Secret holds
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY`, clearing `backup_signing.key` in the bundle
+or giving it a malformed value leaves the earlier key in the Secret; removing it
+takes `kubectl -n <ns> patch secret inventario-admin --type=json -p
+'[{"op":"remove","path":"/data/INVENTARIO_RUN_BACKUP_SIGNING_KEY"}]'`. The other
+three keys behave the same way.
 
 Rotating `jwt.secret` later is a deliberate act: it logs every session out and
 invalidates existing back-office MFA enrollments (re-run
@@ -437,8 +469,8 @@ cp infra/vm/secrets/secrets.example.yaml infra/vm/secrets/secrets.local.yaml
 chmod 600 infra/vm/secrets/secrets.local.yaml
 
 # 2. Fill in real values — admin.{email,password}, jwt.secret +
-#    file_signing.key + oauth_state.key (step 4b; recommended for
-#    master + longevity, optional),
+#    file_signing.key + oauth_state.key + backup_signing.key (step 4b;
+#    recommended for master + longevity, optional),
 #    tailscale.{auth_key, oauth_client_id, oauth_client_secret, tailnet_name},
 #    github.{app_id, app_installation_id, app_private_key, url}.
 #    Fill preview_health.{app_id, app_installation_id, app_private_key}

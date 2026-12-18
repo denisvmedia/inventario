@@ -77,16 +77,19 @@ remote_apply() {
 # install (idempotent thereafter — the password is the seed value, not a
 # runtime credential).
 #
-# When the bundle provides any of `jwt.secret`, `file_signing.key`, or
-# `oauth_state.key`, this same Secret additionally carries the matching
-# `INVENTARIO_RUN_JWT_SECRET` / `INVENTARIO_RUN_FILE_SIGNING_KEY` /
-# `INVENTARIO_RUN_OAUTH_STATE_KEY`, pinning the apiserver's signing material
+# When the bundle provides any of `jwt.secret`, `file_signing.key`,
+# `oauth_state.key` or `backup_signing.key`, this same Secret additionally
+# carries the matching `INVENTARIO_RUN_JWT_SECRET` /
+# `INVENTARIO_RUN_FILE_SIGNING_KEY` / `INVENTARIO_RUN_OAUTH_STATE_KEY` /
+# `INVENTARIO_RUN_BACKUP_SIGNING_KEY`, pinning the apiserver's signing material
 # across restarts (#1943). The chart loads the whole Secret via `envFrom`, so
 # the keys reach the apiserver as-is — no chart change needed. All are OPTIONAL;
 # an absent value leaves that key on the apiserver's random per-restart fallback
 # (JWT: every redeploy logs users out and back-office MFA enrollment becomes
 # undecryptable; file-signing: previously-issued signed file-download URLs stop
-# validating; oauth-state: an in-flight OAuth sign-in fails state validation).
+# validating; oauth-state: an in-flight OAuth sign-in fails state validation;
+# backup-signing: a backup made before the restart no longer verifies, so it
+# cannot be restored).
 #
 # Per-PR preview namespaces (`inv-vcl01-pr{N}`) are created dynamically by
 # ArgoCD and so are NOT covered here; their ApplicationSet template
@@ -158,6 +161,21 @@ if [ -z "$OAUTH_STATE_KEY" ]; then
 elif [ "${#OAUTH_STATE_KEY}" -lt 32 ]; then
     warn "oauth_state.key is shorter than 32 chars; the apiserver ignores it and generates a random per-restart key. Treating it as unset — use 'openssl rand -hex 32'."
     OAUTH_STATE_KEY=""
+fi
+# Optional backup signing key for the persistent envs. Every .inb backup is
+# signed with it, and import and restore accept only a backup this key
+# verifies. Absent it, each start signs with a new random key, so a backup made
+# before a redeploy can no longer be restored. Unlike the HMAC keys above, the
+# apiserver takes only an Ed25519 seed and refuses to start on any other value.
+# It also accepts the seed as 32 raw bytes, but those can hold line breaks that
+# this lookup strips and YAML rewrites, so the bundle takes the hex form only
+# and anything else is dropped here.
+BACKUP_SIGNING_KEY=$(lookup "backup_signing.key")
+if [ -z "$BACKUP_SIGNING_KEY" ]; then
+    warn "backup_signing.key missing in secrets bundle, so it is not applied. A Secret that already holds INVENTARIO_RUN_BACKUP_SIGNING_KEY keeps its earlier value; otherwise inv-vcl01-master/longevity sign backups with an EPHEMERAL per-restart key (a backup made before a redeploy no longer verifies and cannot be restored). Set backup_signing.key to make it stable."
+elif ! [[ "$BACKUP_SIGNING_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    warn "backup_signing.key is not 64 hex chars, so it is not applied. A Secret that already holds INVENTARIO_RUN_BACKUP_SIGNING_KEY keeps its earlier value; otherwise the per-restart fallback applies. Use 'openssl rand -hex 32'."
+    BACKUP_SIGNING_KEY=""
 fi
 # Optional AI-vision provider API keys for the persistent envs (#1976). When
 # present they are injected into the inventario-admin Secret below as
@@ -238,6 +256,12 @@ EOF
                 cat <<EOF
   INVENTARIO_RUN_OAUTH_STATE_KEY: |-
 $(printf '%s' "$OAUTH_STATE_KEY" | sed 's/^/    /')
+EOF
+            fi
+            if [ -n "$BACKUP_SIGNING_KEY" ]; then
+                cat <<EOF
+  INVENTARIO_RUN_BACKUP_SIGNING_KEY: |-
+$(printf '%s' "$BACKUP_SIGNING_KEY" | sed 's/^/    /')
 EOF
             fi
             if [ -n "$ANTHROPIC_API_KEY" ]; then
