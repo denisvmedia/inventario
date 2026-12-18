@@ -4,3 +4,7 @@
   ending their sessions now also ends a back-office sign-in or session renewal
   that was under way at that moment, and a back-office sign-in that waits for
   its two-factor code no longer completes once the password has changed.
+- An access token issued in the same second in which all of a user's or an
+  operator's sessions were ended, by a password change, a block or a similar
+  change, is now refused like an older one. A sign-in completed in that same
+  second has to be repeated.

@@ -146,24 +146,30 @@ func checkTokenBlacklist(ctx context.Context, claims jwt.MapClaims, blacklist se
 	return nil
 }
 
-// checkUserBlacklistIat verifies that the token's iat claim is after the user's
-// blacklist timestamp (set e.g. on a password change). Tokens issued at or
-// before the timestamp are rejected; tokens issued after are accepted.
-//
-// The iat NumericDate is converted to time.Time using math.Modf to split the
-// float64 into integer seconds and fractional nanoseconds, avoiding precision
-// loss from multiplying the full value by 1e9 at current epoch scale (~1.77e18 ns).
+// checkUserBlacklistIat verifies that the token was issued after the user's
+// blacklist timestamp (set e.g. on a password change): a token issued at or
+// before it (issuedByUserStamp) is rejected.
 func checkUserBlacklistIat(claims jwt.MapClaims, since time.Time) error {
-	iat, hasIat := claims["iat"].(float64)
-	if !hasIat {
-		return fmt.Errorf("user session has been revoked")
-	}
-	sec, frac := math.Modf(iat)
-	iatTime := time.Unix(int64(sec), int64(frac*1e9))
-	if iatTime.Before(since) {
+	if issuedByUserStamp(claims, since) {
 		return fmt.Errorf("user session has been revoked")
 	}
 	return nil
+}
+
+// issuedByUserStamp reports whether the token whose claims are given was
+// issued at or before since, the stamp of a user-level revocation. Both are
+// counted in whole seconds: the blacklist stores the second of the stamp and
+// a token carries the second it was issued in. A token issued in the second
+// of the stamp may predate it, so it counts as issued before; a sign-in in
+// the same second after the stamp is refused too and has to be repeated. A
+// token with no iat claim counts as issued before. The refresh handlers
+// compare the creation time of a refresh token the same way.
+func issuedByUserStamp(claims jwt.MapClaims, since time.Time) bool {
+	iat, hasIat := claims["iat"].(float64)
+	if !hasIat {
+		return true
+	}
+	return int64(math.Floor(iat)) <= since.Unix()
 }
 
 // extractUserIDFromClaims extracts user ID from JWT claims
