@@ -14,6 +14,8 @@ package tokenblacklist
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -42,6 +44,10 @@ const OperatorNotStampedNote = "Without a shared token blacklist (--token-blackl
 
 // pingTimeout bounds the check that the blacklist answers.
 const pingTimeout = 5 * time.Second
+
+// MaxClockSkew is how far the clock of the command's host may be from the
+// clock of the blacklist's Redis before Connect warns.
+const MaxClockSkew = time.Second
 
 // Config names the blacklist the server uses. It is read from the server's
 // own settings: the key run.token_blacklist_redis_url of the config file or
@@ -76,7 +82,13 @@ type Stamper interface {
 // then err wraps ErrUnreachable, and the command goes ahead without the
 // blacklist and ends with NotStamped(err). closeFn closes the connection and
 // is never nil.
-func Connect(ctx context.Context, cfg Config, svc Stamper) (connected bool, closeFn func() error, err error) {
+//
+// A stamp holds the time of this host's clock, and the server compares it
+// with the issue time of each access token, taken from its own clock. Connect
+// compares this host's clock with the clock of Redis, which is usually kept
+// in sync with the servers', and writes a warning to stderr when they differ
+// by more than MaxClockSkew. The blacklist is wired either way.
+func Connect(ctx context.Context, cfg Config, svc Stamper, stderr io.Writer) (connected bool, closeFn func() error, err error) {
 	noop := func() error { return nil }
 	rawURL := strings.TrimSpace(cfg.RedisURL)
 	if rawURL == "" {
@@ -92,8 +104,34 @@ func Connect(ctx context.Context, cfg Config, svc Stamper) (connected bool, clos
 	if err := client.Ping(pingCtx).Err(); err != nil {
 		return false, noop, errxtrace.Wrap("token blacklist", errors.Join(err, client.Close()), ErrUnreachable)
 	}
+	warnOnClockSkew(pingCtx, client, stderr)
 	svc.SetTokenBlacklist(services.NewRedisTokenBlacklister(client), apiserver.SessionBlacklistTTL)
 	return true, client.Close, nil
+}
+
+// warnOnClockSkew writes a warning to stderr when this host's clock and the
+// clock of Redis differ by more than MaxClockSkew. A Redis that does not
+// answer TIME gets no warning: the check is advisory.
+func warnOnClockSkew(ctx context.Context, client *redis.Client, stderr io.Writer) {
+	before := time.Now()
+	redisNow, err := client.Time(ctx).Result()
+	if err != nil {
+		return
+	}
+	after := time.Now()
+	local := before.Add(after.Sub(before) / 2)
+	skew := redisNow.Sub(local)
+	if skew.Abs() <= MaxClockSkew {
+		return
+	}
+	direction := "behind"
+	if skew < 0 {
+		direction = "ahead of"
+	}
+	fmt.Fprintf(stderr, "Warning: the clock of this host is %s %s the clock of the token blacklist's Redis. "+
+		"A stamp carries this host's time and the server compares it with the times in the access tokens it issued, "+
+		"so an access token issued that close to the stamp can be refused although it is newer, or accepted although it is older. Synchronize the clocks (NTP).\n",
+		skew.Abs().Round(100*time.Millisecond), direction)
 }
 
 // Unreachable is what a command prints when Connect returned err: the

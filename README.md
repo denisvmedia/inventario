@@ -225,7 +225,11 @@ pass, so a change made to another field in the meantime stays. The rules are in
 > the user). When the blacklist does not answer, the command still makes
 > the change and ends the sessions, then exits with an error saying the
 > access tokens were not stamped. A status change away from active made
-> with `tenants update` stamps the tenant's users the same way.
+> with `tenants update` stamps the tenant's users the same way. A stamp
+> carries the time of the host the command runs on, so that host's clock
+> has to agree with the servers'; the commands print a warning to stderr
+> when it differs from the clock of the blacklist's Redis by more than a
+> second.
 
 > **Moving a user to another tenant:** `--tenant` moves only a user who
 > belongs to no group and owns or authored nothing in their tenant, typically

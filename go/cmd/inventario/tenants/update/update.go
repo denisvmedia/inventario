@@ -145,7 +145,7 @@ func (c *Command) updateTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idO
 
 	var unstamped error
 	if updateReq.Status != nil && *updateReq.Status != models.TenantStatusActive {
-		_, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService)
+		_, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService, c.Cmd().ErrOrStderr())
 		if err != nil {
 			fmt.Fprintln(out, tokenblacklist.Unreachable(err))
 			unstamped = err

@@ -119,7 +119,7 @@ func (c *Command) run(cfg *Config, dbConfig *shared.DatabaseConfig) error {
 		}
 	}()
 
-	blacklisted, closeBlacklist, unstamped := tokenblacklist.Connect(context.Background(), c.blacklist, svc)
+	blacklisted, closeBlacklist, unstamped := tokenblacklist.Connect(context.Background(), c.blacklist, svc, c.Cmd().ErrOrStderr())
 	if unstamped != nil {
 		fmt.Fprintln(out, tokenblacklist.Unreachable(unstamped))
 	}

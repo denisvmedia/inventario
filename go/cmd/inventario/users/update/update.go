@@ -236,7 +236,7 @@ func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req
 	blacklisted := false
 	var unstamped error
 	if moving || req.EndsSessions() {
-		connected, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService)
+		connected, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService, c.Cmd().ErrOrStderr())
 		if err != nil {
 			fmt.Fprintln(out, tokenblacklist.Unreachable(err))
 			unstamped = err

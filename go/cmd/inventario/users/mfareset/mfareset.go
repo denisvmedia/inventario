@@ -146,7 +146,7 @@ func (c *Command) resetMFA(cfg *Config, dbConfig *shared.DatabaseConfig, idOrEma
 		return nil
 	}
 
-	blacklisted, closeBlacklist, unstamped := tokenblacklist.Connect(context.Background(), c.blacklist, adminService)
+	blacklisted, closeBlacklist, unstamped := tokenblacklist.Connect(context.Background(), c.blacklist, adminService, c.Cmd().ErrOrStderr())
 	if unstamped != nil {
 		fmt.Fprintln(out, tokenblacklist.Unreachable(unstamped))
 	}
