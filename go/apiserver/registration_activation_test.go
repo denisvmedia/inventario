@@ -23,15 +23,22 @@ import (
 
 const activationTestPassword = "Password123"
 
-// welcomeRecorder counts the welcome emails the server sends.
+// welcomeRecorder records the welcome and verification emails the server
+// sends.
 type welcomeRecorder struct {
 	// Embedded so the emails these tests do not watch need no method here.
 	services.StubEmailService
-	welcome chan string
+	welcome      chan string
+	verification chan string
 }
 
 func (m *welcomeRecorder) SendWelcomeEmail(_ context.Context, to, _ string) error {
 	m.welcome <- to
+	return nil
+}
+
+func (m *welcomeRecorder) SendVerificationEmail(_ context.Context, to, _, _ string) error {
+	m.verification <- to
 	return nil
 }
 
@@ -48,7 +55,7 @@ func newActivationEnv(c *qt.C, mode models.RegistrationMode) activationEnv {
 	// Registration and resend share a per-IP limit of a few requests an
 	// hour; every request here comes from the same test address.
 	params.AuthRateLimiter = services.NoOpAuthRateLimiter{}
-	emails := &welcomeRecorder{welcome: make(chan string, 4)}
+	emails := &welcomeRecorder{welcome: make(chan string, 4), verification: make(chan string, 4)}
 	params.EmailService = emails
 	tenant := must.Must(params.FactorySet.TenantRegistry.Get(ctx, tenantUser.TenantID))
 	tenant.RegistrationMode = mode
@@ -71,14 +78,24 @@ func (e activationEnv) post(c *qt.C, path string, body any) *httptest.ResponseRe
 	return doAdminJSONRequest(c.TB.(*testing.T), e.handler, http.MethodPost, path, "", body)
 }
 
-// register signs up through POST /register and returns the stored account.
+// register signs up through POST /register and returns the stored account,
+// once the verification email an account waiting for its confirmation gets
+// has gone out.
 func (e activationEnv) register(c *qt.C, email string) *models.User {
 	c.Helper()
 	rr := e.post(c, "/api/v1/register", map[string]string{
 		"email": email, "name": "New User", "password": activationTestPassword,
 	})
 	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
-	return e.user(c, email)
+	user := e.user(c, email)
+	if user.PendingEmailVerification {
+		select {
+		case <-e.emails.verification:
+		case <-time.After(5 * time.Second):
+			c.Fatal("no verification email after the registration")
+		}
+	}
+	return user
 }
 
 func (e activationEnv) user(c *qt.C, email string) *models.User {
@@ -88,12 +105,18 @@ func (e activationEnv) user(c *qt.C, email string) *models.User {
 
 // resend asks for a new verification link, checks that the answer is the
 // one an unknown address gets, and returns the account's tokens afterwards.
+// The link is stored after the answer and before its email, so the tokens
+// are read once the email went out, or after a short wait for none.
 func (e activationEnv) resend(c *qt.C, email string) []*models.EmailVerification {
 	c.Helper()
 	unknown := e.post(c, "/api/v1/resend-verification", map[string]string{"email": "nobody@example.com"})
 	rr := e.post(c, "/api/v1/resend-verification", map[string]string{"email": email})
 	c.Assert(rr.Code, qt.Equals, unknown.Code)
 	c.Assert(rr.Body.String(), qt.Equals, unknown.Body.String())
+	select {
+	case <-e.emails.verification:
+	case <-time.After(300 * time.Millisecond):
+	}
 	return must.Must(e.params.FactorySet.EmailVerificationRegistry.GetByUserID(context.Background(), e.user(c, email).ID))
 }
 

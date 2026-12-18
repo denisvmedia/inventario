@@ -14,3 +14,5 @@
 - On a PostgreSQL server or database whose default transaction isolation is
   not `READ COMMITTED`, ending a user's sessions now also ends a session
   renewal that was under way at that moment.
+- A request for a new verification link now gets its answer after the same
+  work for every address. The link is stored and sent after the answer.

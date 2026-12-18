@@ -916,10 +916,9 @@ func TestHandleResendVerification_HappyPathDeletesOldTokensAndIssuesFreshOne(t *
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(w.Body.String(), qt.Contains, "If the email exists")
 
-	// Wait for the async send to complete. sendVerification deletes the old
-	// rows and creates the fresh one synchronously *before* spawning the
-	// email goroutine, so once the goroutine has fired we know the registry
-	// state is settled.
+	// Wait for the email. The resend deletes the old rows and stores the
+	// fresh one after the answer and before it sends the email, so once the
+	// email has gone out the registry state is settled.
 	select {
 	case <-emailSvc.verificationCh:
 	case <-time.After(500 * time.Millisecond):
