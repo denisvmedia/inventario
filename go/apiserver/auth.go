@@ -485,9 +485,7 @@ func (api *AuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	// since-deactivated user. The 401 is byte-identical to the plain-expired
 	// branch below so the response is opaque to the attacker.
 	if refreshToken.RevokedAt != nil {
-		if err := api.refreshTokenRegistry.RevokeByUserID(r.Context(), refreshToken.UserID); err != nil {
-			slog.ErrorContext(r.Context(), "Failed to revoke all sessions on refresh-token reuse", "user_id", refreshToken.UserID, "error", err)
-		}
+		api.endSessionsOnReuse(r.Context(), refreshToken.UserID)
 		slog.WarnContext(r.Context(), "Refresh token reuse detected",
 			"user_id", refreshToken.UserID,
 			"token_id", refreshToken.ID,
@@ -2079,6 +2077,22 @@ func (api *AuthAPI) checkSessionAccount(ctx context.Context, stored *models.User
 		return errSignInTenantInactive
 	}
 	return nil
+}
+
+// endSessionsOnReuse ends every session of the user whose revoked refresh
+// token was presented: it revokes their refresh tokens and stamps them, so
+// the JWT middleware refuses the access tokens of those sessions too; the
+// middleware does not read the session of an access token.
+func (api *AuthAPI) endSessionsOnReuse(ctx context.Context, userID string) {
+	if err := api.refreshTokenRegistry.RevokeByUserID(ctx, userID); err != nil {
+		slog.ErrorContext(ctx, "Failed to revoke all sessions on refresh-token reuse", "user_id", userID, "error", err)
+	}
+	if api.blacklistService == nil {
+		return
+	}
+	if err := api.blacklistService.BlacklistUserTokens(ctx, userID, SessionBlacklistTTL); err != nil {
+		slog.ErrorContext(ctx, "Failed to blacklist access tokens on refresh-token reuse", "user_id", userID, "error", err)
+	}
 }
 
 // persistRotatedRefreshToken stores the refresh token a refresh rotates to

@@ -12,6 +12,13 @@ import (
 	"go.5x5.cz/inventario/internal/redisurl"
 )
 
+// BackofficeBlacklistKey is the user id under which BlacklistUserTokens and
+// UserBlacklistedSince keep the stamp of a back-office operator. The prefix
+// keeps it apart from the ids of tenant users.
+func BackofficeBlacklistKey(operatorID string) string {
+	return "backoffice:" + operatorID
+}
+
 // TokenBlacklister defines the interface for token blacklisting operations.
 // It supports per-token revocation (using the JWT JTI claim) and per-user revocation
 // (to force-logout all devices for a user simultaneously).

@@ -650,6 +650,22 @@ func (api *BackofficeAuthAPI) confirmOperator(ctx context.Context, userID, passw
 	return nil
 }
 
+// endSessionsOnReuse ends every session of the operator whose revoked
+// refresh token was presented: it revokes their refresh tokens and stamps
+// them, so RequireBackofficeAuth refuses the access tokens of those sessions
+// too; the middleware does not read the session of an access token.
+func (api *BackofficeAuthAPI) endSessionsOnReuse(ctx context.Context, adminID string) {
+	if err := api.refreshTokenRegistry.RevokeByBackofficeUserID(ctx, adminID); err != nil {
+		slog.ErrorContext(ctx, "Failed to revoke all backoffice sessions on refresh-token reuse", "admin_id", adminID, "error", err)
+	}
+	if api.blacklistService == nil {
+		return
+	}
+	if err := api.blacklistService.BlacklistUserTokens(ctx, backofficeBlacklistUserKey(adminID), SessionBlacklistTTL); err != nil {
+		slog.ErrorContext(ctx, "Failed to blacklist backoffice access tokens on refresh-token reuse", "admin_id", adminID, "error", err)
+	}
+}
+
 // confirmOperatorRotation confirms the operator account (confirmOperator,
 // with the password hash the refresh read when it started) and revokes the
 // refresh token the refresh rotates from, consumedID, once the refresh has
@@ -771,10 +787,7 @@ func (api *BackofficeAuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	// byte-identical to the plain-expired branch so the response tells an
 	// attacker nothing about which of the two fired.
 	if refreshToken.RevokedAt != nil {
-		if err := api.refreshTokenRegistry.RevokeByBackofficeUserID(r.Context(), refreshToken.BackofficeUserID); err != nil {
-			slog.ErrorContext(r.Context(), "Failed to revoke all backoffice sessions on refresh-token reuse",
-				"admin_id", refreshToken.BackofficeUserID, "error", err)
-		}
+		api.endSessionsOnReuse(r.Context(), refreshToken.BackofficeUserID)
 		slog.WarnContext(r.Context(), "Backoffice refresh token reuse detected",
 			"admin_id", refreshToken.BackofficeUserID,
 			"token_id", refreshToken.ID,
@@ -1237,10 +1250,9 @@ func hashBackofficeRefreshToken(token string) string {
 }
 
 // backofficeBlacklistUserKey produces the user-blacklist key for the
-// back-office plane. Prefixed so it can never collide with a tenant
-// user_id even if the two id spaces ever overlap.
+// back-office plane (services.BackofficeBlacklistKey).
 func backofficeBlacklistUserKey(adminID string) string {
-	return "backoffice:" + adminID
+	return services.BackofficeBlacklistKey(adminID)
 }
 
 // writeBackofficeRefreshCookie writes the refresh cookie under the

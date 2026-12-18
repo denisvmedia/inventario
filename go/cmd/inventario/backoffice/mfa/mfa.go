@@ -58,10 +58,12 @@ USAGE EXAMPLES:
   Enrol a back-office user:
     inventario backoffice mfa setup --email admin@example.com
 
-  Force a fresh enrollment (overwriting an existing one):
+  Force a fresh enrollment (overwriting an existing one and signing the
+  user out of the back office):
     inventario backoffice mfa setup --email admin@example.com --force
 
-  Wipe an enrollment (e.g. lost authenticator app):
+  Wipe an enrollment (e.g. lost authenticator app) and sign the user out
+  of the back office:
     inventario backoffice mfa disable --email admin@example.com --confirm
 
   Mint a fresh set of backup codes (TOTP secret untouched):

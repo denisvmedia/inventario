@@ -148,14 +148,18 @@ back-office plane (#1785):
 - **Reuse detection (H4).** `GetByTokenHash` returns revoked rows unfiltered, so a cookie
   that hashes to an already-revoked row means the legitimate session has rotated past it —
   i.e. a replay. The handler revokes **all** of that user's refresh tokens
-  (`RevokeByUserID`), emits a `slog.Warn("Refresh token reuse detected", …)` plus a durable
+  (`RevokeByUserID`), stamps the user in the token blacklist (`BlacklistUserTokens`, the
+  `backoffice:<id>` key for an operator) so the access tokens of those sessions are refused
+  too, emits a `slog.Warn("Refresh token reuse detected", …)` plus a durable
   audit row (`Action="refresh_token_reuse_detected"`), and returns a `401` byte-identical to
   the plain-expired response (opaque to the attacker). A genuinely *expired* (never-revoked)
   token is **not** treated as theft — no cascade.
   - Trade-off: a benign stale tab replaying after logout/rotation also trips the cascade
-    (one extra "reuse detected" log + an idempotent revoke-all). The FE single-flights
-    refresh per tab, so this only happens across tabs racing the same expiry; it is the
-    intended, safe H4 semantics, not a real incident.
+    (one extra "reuse detected" log + an idempotent revoke-all, and the stamp signs the
+    account out at once). The FE single-flights refresh per tab, so this only happens across
+    tabs racing the same expiry, when one tab's refresh reads the token after the other's
+    has revoked it; two refreshes that both read it first get the plain refusal described
+    under Rotation. It is the intended, safe H4 semantics, not a real incident.
 - **Changes during a sign-in or a rotation.** A password change or reset, a block or
   deactivation, and a tenant suspension store their change first and revoke the refresh
   tokens after. A sign-in or refresh that stores its token between the two would keep a

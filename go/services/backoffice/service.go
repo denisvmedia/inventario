@@ -20,14 +20,17 @@ import (
 	"go.5x5.cz/inventario/cmd/inventario/shared"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
+	"go.5x5.cz/inventario/services"
 )
 
 // Service wraps BackofficeUserRegistry with the business-rule logic
 // the bootstrap CLI needs (password hashing, idempotent "already
 // exists" detection, fresh-deployment refusal-unless-force).
 type Service struct {
-	factorySet *registry.FactorySet
-	cleanup    func() error
+	factorySet   *registry.FactorySet
+	cleanup      func() error
+	blacklist    services.TokenBlacklister
+	blacklistTTL time.Duration
 }
 
 // NewService constructs a Service backed by the postgres registry.

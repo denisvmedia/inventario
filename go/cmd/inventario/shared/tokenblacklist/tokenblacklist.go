@@ -26,7 +26,6 @@ import (
 	"go.5x5.cz/inventario/cmd/inventario/shared"
 	"go.5x5.cz/inventario/internal/redisurl"
 	"go.5x5.cz/inventario/services"
-	"go.5x5.cz/inventario/services/admin"
 )
 
 // ErrUnreachable is returned by Connect when the configured blacklist cannot
@@ -36,6 +35,10 @@ var ErrUnreachable = errx.NewSentinel("the token blacklist cannot be reached; ch
 // NotStampedNote is what a command prints after it ended a user's sessions
 // without a blacklist to stamp.
 const NotStampedNote = "Without a shared token blacklist (--token-blacklist-redis-url), an access token the user already holds works until it expires: at most 15 minutes, 30 for an administrator's impersonation session."
+
+// OperatorNotStampedNote is what a command prints after it ended a
+// back-office operator's sessions without a blacklist to stamp.
+const OperatorNotStampedNote = "Without a shared token blacklist (--token-blacklist-redis-url), a back-office access token the user already holds works until it expires: at most 15 minutes."
 
 // pingTimeout bounds the check that the blacklist answers.
 const pingTimeout = 5 * time.Second
@@ -60,13 +63,20 @@ func RegisterFlag(cmd *cobra.Command, cfg *Config) {
 		"Redis URL of the server's token blacklist (defaults to the server's own setting); with it, the access tokens of the users whose sessions end are refused at once")
 }
 
+// Stamper is a service that ends sessions and stamps them in the blacklist
+// wired into it: admin.Service for tenant users, backoffice.Service for
+// back-office operators.
+type Stamper interface {
+	SetTokenBlacklist(blacklist services.TokenBlacklister, ttl time.Duration)
+}
+
 // Connect wires the blacklist cfg names into svc, so the sessions svc ends
 // are stamped in it as the server stamps them. It reports false and changes
 // nothing when cfg names no blacklist, or when the blacklist does not answer;
 // then err wraps ErrUnreachable, and the command goes ahead without the
 // blacklist and ends with NotStamped(err). closeFn closes the connection and
 // is never nil.
-func Connect(ctx context.Context, cfg Config, svc *admin.Service) (connected bool, closeFn func() error, err error) {
+func Connect(ctx context.Context, cfg Config, svc Stamper) (connected bool, closeFn func() error, err error) {
 	noop := func() error { return nil }
 	rawURL := strings.TrimSpace(cfg.RedisURL)
 	if rawURL == "" {
