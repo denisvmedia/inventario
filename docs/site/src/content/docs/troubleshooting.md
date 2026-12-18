@@ -278,11 +278,13 @@ name or in a query value is written as `%40`.
 The server fell back to the in-memory database. That backend exists for trying
 things out and forgets everything when the process stops.
 
-It happens when the DSN environment variable is not set under the name the
-binary reads. Check the startup log — it says which backend it opened — and
-confirm the variable name against
-[`.env.example`](https://github.com/denisvmedia/inventario/blob/master/.env.example)
-rather than assuming.
+It happens when the database URL is not set under the name the binary reads:
+`--db-dsn` or `INVENTARIO_DB_DSN`, with no `RUN_` in the name, unlike most
+server settings. Without either the server uses `memory://`. The startup log
+shows the `db_dsn` the server opened. With Docker Compose you don't set it
+yourself:
+[`docker-compose.yaml`](https://github.com/denisvmedia/inventario/blob/master/docker-compose.yaml)
+builds `INVENTARIO_DB_DSN` from the `POSTGRES_*` values in `.env`.
 
 ### A migration failed and the deploy is stuck
 

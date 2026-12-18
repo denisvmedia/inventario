@@ -1,7 +1,7 @@
 ---
 title: Řešení problémů
 description: Příznaky a řešení problémů, které skutečně nastávají, ať na vlastním serveru, nebo na cizím.
-sourceHash: "284e5bbfeddd567ae8eba849d0b0e6365207bb33"
+sourceHash: "aa82b67e363e307a3b008ccc250408ae25875b23"
 ---
 
 Níže najdete problémy, na které lidé narazí jako první. Každý začíná tím, co vidíte,
@@ -162,6 +162,19 @@ neaktivuje, a v režimu `open` je aktivní okamžitě (poskytovatel už e-mailov
 adresu ověřil). Režim nastavíte příkazem `inventario tenants update <tenant>
 --registration-mode=open|approval|closed`.
 
+### Aplikace se nenačte nebo přihlášení selže, ačkoli zadáváte správné údaje {#the-app-does-not-load-or-sign-in-fails-although-your-details-are-right}
+
+Problém může být v tom, že server neběží, a ne na vaší straně. Pokud
+přihlašovací stránka pod formulářem ukazuje odkaz **Stav služby**, otevřete
+ho: vede na stránku, kde provozovatel serveru uvádí, zda server běží. Ne každý
+server ji má; pokud ji nemá, zeptejte se správce serveru. Když se nenačte ani
+samotná přihlašovací stránka, neběží server nebo síť před ním, a opravit to
+může jen jeho správce.
+
+Provozovatelé: [Vlastní hosting, „Sledování instance“](../self-hosting/#monitoring-your-instance)
+ukazuje, jak dostat upozornění, když server neběží, a jak přidat odkaz
+**Stav služby**.
+
 ## Přidávání a úprava položek {#adding-and-editing-items}
 
 ### „Vyplnit pomocí AI“ se nenabízí nebo hlásí, že skenování pomocí AI není k dispozici {#fill-with-ai-is-not-offered-or-says-ai-scanning-is-not-available}
@@ -272,11 +285,13 @@ v hodnotě parametru dotazu se zapisuje jako `%40`.
 Server přešel na databázi v paměti. Tento backend slouží k vyzkoušení a po
 zastavení procesu všechno zapomene.
 
-Stává se to, když proměnná prostředí s DSN není nastavená pod názvem, který
-program čte. Zkontrolujte protokol při spuštění (uvádí, který backend otevřel)
-a název proměnné ověřte v
-[`.env.example`](https://github.com/denisvmedia/inventario/blob/master/.env.example),
-místo abyste ho odhadovali.
+Stává se to, když adresa databáze není nastavená pod názvem, který program
+čte: `--db-dsn` nebo `INVENTARIO_DB_DSN`, bez `RUN_` v názvu, na rozdíl od
+většiny nastavení serveru. Bez nich server použije `memory://`. Protokol při
+spuštění ukazuje `db_dsn`, který server otevřel. S Docker Compose ji sami
+nenastavujete:
+[`docker-compose.yaml`](https://github.com/denisvmedia/inventario/blob/master/docker-compose.yaml)
+sestaví `INVENTARIO_DB_DSN` z hodnot `POSTGRES_*` v `.env`.
 
 ### Migrace selhala a nasazení se zaseklo {#a-migration-failed-and-the-deploy-is-stuck}
 

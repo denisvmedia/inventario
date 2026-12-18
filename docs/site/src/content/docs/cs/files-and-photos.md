@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "4e9c5e0c247bec2366197188bac246049ebc3735"
+sourceHash: "d735959fe7ce9798f9e2401b1fa3046cdf0c0c06"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -434,13 +434,16 @@ Několik věcí, které je dobré vědět:
   najednou získat koncept pro každý produkt na účtence, použijte
   [Přidat položky ze souborů](../items/#add-items-from-files).
 - Každý naskenovaný soubor dostane také štítek svého druhu (**Faktura**,
-  **Návod**, **Záruka** nebo **Fotka**) a čitelný název ze skenu. Soubor,
+  **Návod**, **Záruka** nebo **Fotka**) a čitelný název ze skenu, každý z nich
+  jen tehdy, když ho sken určí s dostatečnou jistotou. Soubor,
   který jste přejmenovali, si svůj název ponechá, a soubor, kterému jste dali
   některý z těchto čtyř štítků, žádný další nedostane; jakýkoli jiný štítek,
   který nastavíte, návrhu nebrání. Štítky a názvy ze skenu se v dialogu Přidat položku
   zobrazují v kroku **Soubory** s jiskřičkou a můžete je tam odebrat nebo změnit (viz
   [Vyplnění pomocí AI](../items/#fill-with-ai)). Soubor, který přidáte pomocí
-  **Přidat položky ze souborů**, je dostane, jakmile je naskenován.
+  **Přidat položky ze souborů**, je dostane, jakmile je naskenován, pokud jste
+  ho do té doby nepřejmenovali ani mu nedali některý z těch čtyř štítků: pak
+  nedostane ani jedno (viz [Kontrola dávky](../items/#review-a-batch)).
 - Když účtenka nebo faktura uvádí prodejce, položka uvede prodejce vaší
   skupiny s tímto názvem. Pokud vaše skupina takového prodejce nemá, krok
   **Nákup** nabídne jeho vytvoření; nic se nevytvoří, dokud nesouhlasíte (viz

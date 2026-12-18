@@ -1,7 +1,7 @@
 ---
 title: Sestavy a analýzy
 description: Prohlédněte si součty skupiny a data záruk, otevřete položky, ze kterých čísla vycházejí, a vytvořte pojistnou zprávu k tisku.
-sourceHash: "01d7e50d67acaec4bbd63fe4224af1e56dded39b"
+sourceHash: "54e85f2228539c74b20a254b92b43afc8cf400ea"
 ---
 
 V postranním panelu zvolte **Sestavy a analýzy**. Karta **Pojistná zpráva**
@@ -19,9 +19,10 @@ Součty zahrnují všechny položky skupiny, nejen jednu stránku seznamu.
 - Otevřete **Celkem položek** a uvidíte úplný seznam včetně neaktivních
   položek. Když v části **Položky podle typu** vyberete typ, uvidíte jen
   položky tohoto typu.
-- **Odhadovaná celková hodnota** zahrnuje zkontrolované používané položky:
-  vynechává položky ke kontrole (položky označené jako koncept) a položky,
-  které se už nepoužívají. Po otevření karty tyto položky uvidíte. Pro každou
+- **Odhadovaná celková hodnota** zahrnuje zkontrolované používané položky,
+  tedy ty, které stránka Všechny položky ve výchozím stavu zobrazuje; po
+  otevření karty je uvidíte. Vynechává položky ke kontrole (položky označené
+  jako koncept) a položky, které se už nepoužívají. Pro každou
   položku použije aktuální hodnotu, a pokud chybí, pořizovací cenu v měně
   skupiny. Pod součtem karta uvádí, kolik položek sčítá, nebo kolik jich
   vynechává, když některé používané položky nemají ani jednu z částek. Známá

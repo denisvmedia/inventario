@@ -1,7 +1,7 @@
 ---
 title: Koš
 description: Obnovte smazané položky a soubory, nebo je trvale smažte.
-sourceHash: "da9a5983fb24f54d09a80f295da74cc47f205d39"
+sourceHash: "ce9d2087c85c6be88f928b8add0ad1de2f53b887"
 ---
 
 Když smažete položku nebo soubor, Inventario je neodstraní hned, ale přesune
@@ -117,7 +117,9 @@ samostatně, zatímco byla položka v Koši, se s položkou nikdy nesmaže.
 
 :::caution
 Trvalé smazání nelze vrátit zpět. Pokud byste něco mohli později potřebovat,
-nechte to v Koši, nebo si nejdřív vytvořte [zálohu](../backup-and-restore/).
+nechte to v Koši. [Záloha](../backup-and-restore/) vynechává vše, co je
+v Koši, takže pokud si chcete položku uchovat, nejdřív ji obnovte a pak
+vytvořte zálohu. Historii položky žádná záloha neobsahuje.
 :::
 
 ## Koš a zálohy {#trash-and-backups}

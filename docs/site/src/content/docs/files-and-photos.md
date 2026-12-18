@@ -405,13 +405,16 @@ A few things to know:
   add the others separately afterwards. To get a draft for every product on a
   receipt at once, use [Add items from files](../items/#add-items-from-files).
 - Each scanned file also gets the tag of its kind (**Invoice**, **Manual**,
-  **Warranty** or **Photo**) and a readable title from the scan. A file you
+  **Warranty** or **Photo**) and a readable title from the scan, each when
+  the scan is sure enough of it. A file you
   renamed keeps its title, and a file you gave one of those four tags gets no
   other; any other tag you set does not stop the suggestion. In the Add item
   dialog they show on the
   **Files** step with a sparkle, and you can remove or change them there (see
   [Fill with AI](../items/#fill-with-ai)). A file you add with
-  **Add items from files** gets them once it is scanned.
+  **Add items from files** gets them once it is scanned, unless you renamed
+  it or gave it one of those four tags before then: it then gets neither (see
+  [Review a batch](../items/#review-a-batch)).
 - When a receipt or invoice names the seller, the item names your group's
   seller with that name. If your group has no such seller, the **Purchase**
   step offers to create it; nothing is created until you agree (see
