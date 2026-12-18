@@ -69,7 +69,10 @@ The JWT middleware:
 1. Extracts the token from `Authorization: Bearer` (or `?token=` query param for file access).
 2. Verifies the HMAC-SHA256 signature and expiration.
 3. If a blacklist service is wired, checks that the token's `jti` claim has not been
-   revoked and that the user has not been force-logged-out.
+   revoked and that the user has not been force-logged-out. The force-logout stamp and the
+   token's `iat` are whole seconds, so a token issued in the stamp's second counts as issued
+   before it and is refused; a sign-in completed later in that same second has to be
+   repeated.
 4. Loads the user record from the database and injects it into the request context.
 
 ---
@@ -148,14 +151,22 @@ back-office plane (#1785):
     when the account is inactive, its tenant is not active, or its password hash is not the
     one the sign-in checked. The hash check applies to a password sign-in and to the
     two-factor step that follows one; the challenge token carries an HMAC of the checked
-    hash, so a password change between the two steps ends the challenge as well. Magic-link
-    and OAuth sign-ins are not refused on a password change, which takes away neither the
-    mailbox nor the provider account.
+    hash, so a password change between the two steps ends the challenge as well. A
+    challenge completes one sign-in: the second step puts its `jti` on the token blacklist,
+    and a challenge whose `jti` is there is refused. Magic-link and OAuth sign-ins are not
+    refused on a password change, which takes away neither the mailbox nor the provider
+    account.
   - A refresh reads the account the same way, comparing the hash with the one it read when
     it started, and reads the consumed refresh token again: when that row was revoked or
     deleted meanwhile, the rotated token is revoked and the refresh answers `401`. This also
     covers the events that change nothing but the tokens: an administrator or the user
     ending sessions, turning off two-factor authentication, reuse detection.
+  - The back office applies the same checks to operators: the password sign-in, its
+    two-factor step and `POST /api/v1/backoffice/auth/refresh` read the operator account
+    again after storing the token, and refuse the session when the account is inactive or
+    its password hash changed; the refresh also refuses it when the consumed token was
+    revoked meanwhile. A refusal revokes the new token, answers as the path answers a
+    disabled account or a wrong credential, and writes the reason to the audit log.
   - A revocation of a user's refresh tokens (`RevokeByUserID`, `RevokeAllExceptID`, and
     `RevokeByBackofficeUserID` for an operator) and the store of a token for that user do
     not overlap: on PostgreSQL both take a transaction-scoped advisory lock on the user and
