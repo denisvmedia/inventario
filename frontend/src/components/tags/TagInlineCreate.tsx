@@ -145,7 +145,7 @@ export function TagInlineCreate({
             }
           }}
           placeholder={t("tags:inlineCreate.placeholder")}
-          className="h-7 text-sm"
+          className="h-9 md:h-7 md:text-sm"
           disabled={isPending}
           aria-invalid={!!error}
           aria-describedby={error ? errorId : undefined}
@@ -172,7 +172,7 @@ export function TagInlineCreate({
           type="button"
           size="icon"
           variant="ghost"
-          className="size-7"
+          className="size-9 md:size-7"
           onClick={() => void submit()}
           disabled={isPending || !label.trim()}
           aria-label={t("tags:inlineCreate.save")}
@@ -184,7 +184,7 @@ export function TagInlineCreate({
           type="button"
           size="icon"
           variant="ghost"
-          className="size-7"
+          className="size-9 md:size-7"
           onClick={close}
           disabled={isPending}
           aria-label={t("tags:inlineCreate.cancel")}

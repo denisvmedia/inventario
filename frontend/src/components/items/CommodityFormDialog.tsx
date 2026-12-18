@@ -3505,7 +3505,7 @@ function SavedFileRow({ row, busy, onRemove, onSave }: SavedFileRowProps) {
               void commitTitle()
             }
           }}
-          className="h-7 px-1.5 text-xs md:text-xs"
+          className="h-9 px-1.5 md:h-7 md:text-xs"
           data-testid={`draft-saved-file-title-${row.file.id}`}
         />
         <TagsInput
@@ -3665,7 +3665,7 @@ function PendingFileRow({
               // Enter in a file title would submit the whole form.
               if (e.key === "Enter") e.preventDefault()
             }}
-            className="h-7 min-w-0 flex-1 px-1.5 text-xs md:text-xs"
+            className="h-9 min-w-0 flex-1 px-1.5 md:h-7 md:text-xs"
             data-testid={`commodity-files-title-${entry.id}`}
           />
         </div>
