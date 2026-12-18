@@ -61,7 +61,7 @@ func (api *BackofficeAuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims, err := api.parseBackofficeMFAToken(req.MFAToken)
+	claims, err := api.parseBackofficeMFAToken(r.Context(), req.MFAToken)
 	if err != nil {
 		slog.WarnContext(r.Context(), "Backoffice login_mfa: invalid mfa_token", "error", err)
 		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
@@ -253,10 +253,11 @@ type backofficeMFATokenClaims struct {
 
 // parseBackofficeMFAToken decodes a token previously issued by
 // issueBackofficeMFAToken. Rejects tokens with the wrong aud, wrong
-// token_type, missing/expired exp, missing admin_id, or a non-HMAC
-// signing alg. Mirrors auth_mfa.go::parseMFAToken's defence-in-depth
-// checks so the back-office step-2 path holds the same invariants.
-func (api *BackofficeAuthAPI) parseBackofficeMFAToken(tokenString string) (backofficeMFATokenClaims, error) {
+// token_type, missing/expired exp, missing admin_id, a non-HMAC
+// signing alg, or a jti already used to sign in (challengeUsed).
+// Mirrors auth_mfa.go::parseMFAToken's defence-in-depth checks so the
+// back-office step-2 path holds the same invariants.
+func (api *BackofficeAuthAPI) parseBackofficeMFAToken(ctx context.Context, tokenString string) (backofficeMFATokenClaims, error) {
 	var out backofficeMFATokenClaims
 	parsed, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -296,6 +297,9 @@ func (api *BackofficeAuthAPI) parseBackofficeMFAToken(tokenString string) (backo
 		return out, errors.New("missing admin_id claim")
 	}
 	out.JTI, _ = claims["jti"].(string)
+	if challengeUsed(ctx, api.blacklistService, out.JTI) {
+		return out, errors.New("challenge already used")
+	}
 	out.ExpiresAt = time.Unix(int64(expFloat), 0)
 	out.PasswordFingerprint, _ = claims[mfaPasswordFingerprintClaim].(string)
 	return out, nil

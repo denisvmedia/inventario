@@ -575,7 +575,7 @@ func (api *AuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims, err := api.parseMFAToken(req.MFAToken)
+	claims, err := api.parseMFAToken(r.Context(), req.MFAToken)
 	if err != nil {
 		slog.WarnContext(r.Context(), "MFA login: invalid mfa_token", "error", err)
 		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
@@ -904,11 +904,12 @@ type mfaTokenClaims struct {
 
 // parseMFAToken decodes a token previously issued by issueMFAToken
 // and returns the claims it carries. Rejects tokens of the wrong
-// type, expired, missing the exp claim, or with mismatched signing
-// keys. Mirrors validateJWTToken in jwt_middleware.go which requires
-// the exp claim to be present even if the JWT library would otherwise
-// accept a tokenless one.
-func (api *AuthAPI) parseMFAToken(tokenString string) (mfaTokenClaims, error) {
+// type, expired, missing the exp claim, with mismatched signing
+// keys, or already used to sign in (challengeUsed). Mirrors
+// validateJWTToken in jwt_middleware.go which requires the exp claim
+// to be present even if the JWT library would otherwise accept a
+// tokenless one.
+func (api *AuthAPI) parseMFAToken(ctx context.Context, tokenString string) (mfaTokenClaims, error) {
 	var out mfaTokenClaims
 	parsed, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -946,6 +947,9 @@ func (api *AuthAPI) parseMFAToken(tokenString string) (mfaTokenClaims, error) {
 		return out, errors.New("missing identity claims")
 	}
 	out.JTI, _ = claims["jti"].(string)
+	if challengeUsed(ctx, api.blacklistService, out.JTI) {
+		return out, errors.New("challenge already used")
+	}
 	out.ExpiresAt = time.Unix(int64(expFloat), 0)
 	if method, _ := claims["login_method"].(string); method != "" {
 		out.Method = models.LoginMethod(method)
@@ -956,3 +960,19 @@ func (api *AuthAPI) parseMFAToken(tokenString string) (mfaTokenClaims, error) {
 	return out, nil
 }
 
+// challengeUsed reports whether the jti of a two-factor challenge is on the
+// token blacklist, where a second step that signs in puts it, so a challenge
+// signs in once. A failed lookup lets the challenge through, as
+// checkTokenBlacklist does for an access token: the code the second step
+// consumes is single-use on its own.
+func challengeUsed(ctx context.Context, blacklist services.TokenBlacklister, jti string) bool {
+	if blacklist == nil || jti == "" {
+		return false
+	}
+	used, err := blacklist.IsBlacklisted(ctx, jti)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to check the two-factor challenge against the token blacklist", "error", err)
+		return false
+	}
+	return used
+}

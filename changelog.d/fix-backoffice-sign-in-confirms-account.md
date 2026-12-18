@@ -8,3 +8,6 @@
   operator's sessions were ended, by a password change, a block or a similar
   change, is now refused like an older one. A sign-in completed in that same
   second has to be repeated.
+- A two-factor challenge, on the sign-in page or the back-office sign-in, now
+  completes one sign-in. Entering another valid code with the same challenge
+  afterwards is refused; signing in again starts with the password.
