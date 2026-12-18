@@ -1,7 +1,7 @@
 ---
 title: Собственный сервер
 description: Запустите собственный экземпляр Inventario с помощью Docker Compose и найдите руководства для администраторов сервера.
-sourceHash: "8eeaaa324f18eaee60aab259af818384004c6c61"
+sourceHash: "6116266d37f1db2f30d8e0b41b24caac51d03be9"
 ---
 
 У Inventario открытый исходный код, поэтому его можно запустить на своём компьютере или сервере и держать весь инвентарь под собственным контролем. Эта страница поможет начать и укажет на подробные руководства для администраторов сервера.
@@ -91,21 +91,19 @@ Inventario отправляет письма для подтверждения �
 храните его вместе с другими секретами. Копия, сделанная на другом сервере,
 импортируется, только если оба сервера используют один и тот же ключ.
 
-Docker Compose не передаёт эту настройку из `.env`. Запишите её в файл
-`docker-compose.override.yaml` рядом с `docker-compose.yaml` (Compose читает
-его вместе с основным файлом) и снова выполните `docker-compose up -d`:
+При использовании Docker Compose запишите ключ в файл `.env` рядом с
+`docker-compose.yaml` и снова выполните `docker-compose up -d`:
 
-```yaml
-services:
-  inventario:
-    environment:
-      # 64 шестнадцатеричных символа, например из `openssl rand -hex 32`
-      INVENTARIO_RUN_BACKUP_SIGNING_KEY: "<ваш ключ>"
+```bash
+# 64 шестнадцатеричных символа, например из `openssl rand -hex 32`
+BACKUP_SIGNING_KEY=<ваш ключ>
 ```
 
-Без Compose задайте переменную `INVENTARIO_RUN_BACKUP_SIGNING_KEY`, флаг
-`--backup-signing-key` у команды `inventario run` или `backup_signing_key` в
-разделе `run` файла конфигурации.
+В Helm-чарте задайте `secrets.backupSigningKey` или ключ
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY` в Secret, на который указывает
+`secrets.existingSecret`. В остальных случаях задайте переменную
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY`, флаг `--backup-signing-key` у команды
+`inventario run` или `backup_signing_key` в разделе `run` файла конфигурации.
 
 Сервер без постоянного ключа при каждом запуске выводит созданный ключ в виде
 `INVENTARIO_RUN_BACKUP_SIGNING_KEY=...` (`docker-compose logs inventario`).

@@ -54,6 +54,14 @@ jobs:
           docker compose config -q
           test "$(docker compose config | grep -c 'build:')" = "0"
           docker compose config --images | grep -q 'inventario:edge'
+          # The backup signing key: generated once, kept by --force (a new one
+          # would leave older backups unimportable), and passed to the app.
+          key=$(grep '^BACKUP_SIGNING_KEY=' .env | cut -d= -f2-)
+          [[ "$key" =~ ^[0-9a-f]{64}$ ]]
+          ./setup.sh --mode image -y --no-start --force
+          test "$(grep '^BACKUP_SIGNING_KEY=' .env | cut -d= -f2-)" = "$key"
+          docker compose config --format json \
+            | jq -e --arg key "$key" '.services.inventario.environment.INVENTARIO_RUN_BACKUP_SIGNING_KEY == $key' >/dev/null
 
       - name: Bring up the example stack with seeding (image mode)
         run: |
@@ -105,6 +113,13 @@ jobs:
 
           echo "--- override left clean (no seed env in steady state) ---"
           test "$(grep -c 'ENABLE_SEED_ENDPOINT' docker-compose.override.yaml)" = "0"
+
+          echo "--- the app signs backups with the key from .env, not one of its own ---"
+          logs=$(docker compose logs --no-log-prefix inventario)
+          grep -q 'Using backup signing key from configuration' <<<"$logs"
+          if grep -q 'INVENTARIO_RUN_BACKUP_SIGNING_KEY=' <<<"$logs"; then
+            echo "the app generated its own backup signing key"; exit 1
+          fi
 
           echo "=== all example smoke checks passed ==="
 

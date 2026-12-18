@@ -121,9 +121,10 @@ ${C_BOLD}Options:${C_RESET}
   --backoffice-email <e>    Back-office (platform operator) email. Default: backoffice@example.com.
   --backoffice-password <p> Back-office password. If omitted, a strong random one
                             is generated and printed once at the end.
-  --ephemeral-secrets       Do NOT persist JWT/file-signing secrets; leave them
-                            empty so the app auto-generates throwaway keys per
-                            restart (fine for local testing, not production).
+  --ephemeral-secrets       Do NOT persist the JWT, file-signing and backup
+                            signing keys; leave them empty so the app
+                            auto-generates throwaway keys per restart (fine for
+                            local testing, not production).
   --start                   Bring the stack up after preparing.
   --no-start                Do not start the stack (just prepare files).
                             Default: prompt; with -y defaults to --no-start.
@@ -133,7 +134,8 @@ ${C_BOLD}Options:${C_RESET}
   --no-seed                 Do not seed. Default: prompt when starting; no with -y.
   -y, --yes                 Non-interactive; accept all defaults.
   --force                   Overwrite existing .env/override, backing up the old
-                            file to <file>.bak.<n> first.
+                            file to <file>.bak.<n> first. BACKUP_SIGNING_KEY is
+                            carried over from the old .env.
   -h, --help                Show this help and exit.
 
 ${C_BOLD}Examples:${C_RESET}
@@ -350,6 +352,49 @@ read_env_value() {
 }
 
 # ---------------------------------------------------------------------------
+# Backup signing key. A backup imports only on a server with the key it was
+# signed with, so the key outlives any one .env. In order: keep the one .env
+# holds; take one set by hand in docker-compose.override.yaml, which
+# write_override is about to replace; take the key the app printed at its last
+# start (it prints one when none is set), so the backups made since then keep
+# importing; otherwise generate one. Sets BACKUP_KEY and BACKUP_KEY_SOURCE.
+# ---------------------------------------------------------------------------
+BACKUP_KEY=""
+BACKUP_KEY_SOURCE=""
+
+pick_backup_key() {
+  BACKUP_KEY="$(unesc_env "$(read_env_value BACKUP_SIGNING_KEY)")"
+  if [ -n "$BACKUP_KEY" ]; then
+    BACKUP_KEY_SOURCE="kept from the existing .env"
+    return 0
+  fi
+  if [ -f "$OVERRIDE_FILE" ]; then
+    BACKUP_KEY="$(sed -n -E "s/^[[:space:]]*INVENTARIO_RUN_BACKUP_SIGNING_KEY:[[:space:]]*[\"']?([0-9a-fA-F]{64})[\"']?[[:space:]]*\$/\1/p" \
+      "$OVERRIDE_FILE" | tail -n1 || true)"
+    if [ -n "$BACKUP_KEY" ]; then
+      BACKUP_KEY_SOURCE="taken from docker-compose.override.yaml"
+      return 0
+    fi
+    if grep -q 'INVENTARIO_RUN_BACKUP_SIGNING_KEY' "$OVERRIDE_FILE"; then
+      warn "docker-compose.override.yaml sets INVENTARIO_RUN_BACKUP_SIGNING_KEY in a form this script does not read,"
+      warn "and the rewritten override drops it. Put that key in BACKUP_SIGNING_KEY in .env before the next start,"
+      warn "or the backups signed with it stop importing (the old override is kept as a .bak file)."
+    fi
+  fi
+  if [ -f "$ENV_FILE" ]; then
+    BACKUP_KEY="$("${COMPOSE[@]}" logs --no-color --no-log-prefix inventario 2>/dev/null \
+      | sed -n 's/^INVENTARIO_RUN_BACKUP_SIGNING_KEY=\([0-9a-fA-F]\{64\}\)[[:space:]]*$/\1/p' \
+      | tail -n1 || true)"
+    if [ -n "$BACKUP_KEY" ]; then
+      BACKUP_KEY_SOURCE="the key the app printed at its last start, so the backups made since then keep importing"
+      return 0
+    fi
+  fi
+  BACKUP_KEY="$(gen_secret)"
+  BACKUP_KEY_SOURCE="generated, 64-hex"
+}
+
+# ---------------------------------------------------------------------------
 # Back up an existing file to <file>.bak.<n> (lowest free n).
 # ---------------------------------------------------------------------------
 backup_file() {
@@ -392,6 +437,20 @@ write_env() {
       warn "Existing .env lacked BACKOFFICE_PASSWORD — appended back-office settings (generated password)."
       warn "The operator is auto-created only on first init; on an already-initialized stack, see README 'Upgrading an existing deployment'."
     fi
+    # Self-heal: a .env from before this version has no BACKUP_SIGNING_KEY, so
+    # the app makes a new backup key at every start and the backups made before
+    # a restart stop importing. An empty BACKUP_SIGNING_KEY= line was written
+    # by --ephemeral-secrets and stays as it is.
+    if [ "$EPHEMERAL_SECRETS" -eq 0 ] && ! grep -qE '^BACKUP_SIGNING_KEY=' "$ENV_FILE"; then
+      pick_backup_key
+      {
+        printf '\n# Backup signing key — added by a setup.sh upgrade. Keep it: a backup\n'
+        printf '# imports only on a server with the key it was signed with.\n'
+        printf 'BACKUP_SIGNING_KEY=%s\n' "$(esc_env "$BACKUP_KEY")"
+      } >> "$ENV_FILE"
+      warn "Existing .env lacked BACKUP_SIGNING_KEY — appended one (${BACKUP_KEY_SOURCE})."
+      warn "The app uses it from its next start (${COMPOSE[*]} up -d)."
+    fi
     info "Secrets, ports and credentials already in .env are preserved."
     return 0
   fi
@@ -404,15 +463,21 @@ write_env() {
     backup_file "$ENV_FILE"
   fi
 
-  local jwt_secret file_signing_key
+  local jwt_secret file_signing_key backup_signing_key
   if [ "$EPHEMERAL_SECRETS" -eq 1 ]; then
     jwt_secret=""
     file_signing_key=""
-    warn "Ephemeral secrets: JWT_SECRET and FILE_SIGNING_KEY left empty (auto-generated per restart)."
+    backup_signing_key=""
+    warn "Ephemeral secrets: JWT_SECRET, FILE_SIGNING_KEY and BACKUP_SIGNING_KEY left empty (auto-generated per restart)."
   else
     jwt_secret="$(gen_secret)"
     file_signing_key="$(gen_secret)"
     success "Generated JWT_SECRET and FILE_SIGNING_KEY (64-hex each)."
+    # Unlike the two keys above, a new backup key would leave every earlier
+    # backup unimportable, so --force carries the old one over.
+    pick_backup_key
+    backup_signing_key="$BACKUP_KEY"
+    success "BACKUP_SIGNING_KEY: ${BACKUP_KEY_SOURCE}."
   fi
 
   # User-supplied values may contain '$'; escape them so Compose does not
@@ -426,6 +491,7 @@ write_env() {
   env_bo_email="$(esc_env "$BACKOFFICE_EMAIL")"
   env_bo_name="$(esc_env "$BACKOFFICE_NAME")"
   env_bo_password="$(esc_env "$BACKOFFICE_PASSWORD")"
+  backup_signing_key="$(esc_env "$backup_signing_key")"
 
   # Default DB credentials match .env.example (fine for a single-host example).
   # Subshell with a tight umask so the secrets file is 0600 from the first byte
@@ -434,7 +500,7 @@ write_env() {
   cat > "$ENV_FILE" <<EOF
 # Inventario deployment environment — generated by setup.sh on $(date -u '+%Y-%m-%dT%H:%M:%SZ')
 # This file is gitignored and written mode 0600. It holds CLEARTEXT secrets
-# (JWT/file-signing keys, DB and admin passwords) — keep it private.
+# (JWT/file-signing/backup signing keys, DB and admin passwords) — keep it private.
 #
 # Run mode and image tag are wired through docker-compose.override.yaml.
 
@@ -447,6 +513,11 @@ INVENTARIO_HOST_PORT=${PORT}
 JWT_SECRET=${jwt_secret}
 FILE_SIGNING_KEY=${file_signing_key}
 FILE_URL_EXPIRATION=15m
+
+# Backup signing key. The app signs each backup with it and imports only a
+# backup that it verifies, so keep it, and a copy of it, as long as you keep
+# backups. Empty: a new key at every start, and older backups stop importing.
+BACKUP_SIGNING_KEY=${backup_signing_key}
 
 # Worker limits
 MAX_CONCURRENT_EXPORTS=3
@@ -739,6 +810,10 @@ print_access_info() {
   fi
   info ".env:        $ENV_FILE"
   info "override:    $OVERRIDE_FILE"
+  if [ -n "$(read_env_value BACKUP_SIGNING_KEY)" ]; then
+    info "Backup key:  BACKUP_SIGNING_KEY in .env. Store a copy with your backups:"
+    info "             a backup imports only on a server with this key."
+  fi
 
   if [ "$started" -eq 1 ]; then
     printf '\n%s\n' "${C_GREEN}${C_BOLD}Inventario is starting.${C_RESET}" >&2

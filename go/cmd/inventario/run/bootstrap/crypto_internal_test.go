@@ -1,7 +1,9 @@
 package bootstrap
 
 import (
+	"bytes"
 	"encoding/hex"
+	"log/slog"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
@@ -24,6 +26,44 @@ func TestResolveBackupSeed_EmptyGeneratesRandomSeed(t *testing.T) {
 	seed, err := resolveBackupSeed("")
 	c.Assert(err, qt.IsNil)
 	c.Assert(seed, qt.HasLen, backupsign.SeedSize)
+}
+
+// captureLogs points the default logger at a buffer until the test ends. The
+// tests that call it must not run in parallel: the default logger is process
+// state.
+func captureLogs(c *qt.C) *bytes.Buffer {
+	c.Helper()
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	c.Cleanup(func() { slog.SetDefault(previous) })
+	return &buf
+}
+
+// The deployment docs tell operators to look for this warning: without a
+// configured key every start makes a new one, and the backups made before the
+// restart no longer import.
+func TestResolveBackupSeed_EmptyWarnsToPersistTheKey(t *testing.T) {
+	c := qt.New(t)
+	logs := captureLogs(c)
+
+	_, err := resolveBackupSeed("")
+	c.Assert(err, qt.IsNil)
+
+	c.Assert(logs.String(), qt.Contains, "level=WARN")
+	c.Assert(logs.String(), qt.Contains, "No backup signing key configured")
+	c.Assert(logs.String(), qt.Contains, "persist it via INVENTARIO_RUN_BACKUP_SIGNING_KEY")
+}
+
+func TestResolveBackupSeed_ConfiguredKeyDoesNotWarn(t *testing.T) {
+	c := qt.New(t)
+	logs := captureLogs(c)
+
+	_, err := resolveBackupSeed(validHexSeed())
+	c.Assert(err, qt.IsNil)
+
+	c.Assert(logs.String(), qt.Not(qt.Contains), "level=WARN")
+	c.Assert(logs.String(), qt.Contains, "Using backup signing key from configuration")
 }
 
 func TestResolveBackupSeed_ValidHexDecodes(t *testing.T) {

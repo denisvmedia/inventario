@@ -27,6 +27,7 @@ Minimum required production inputs:
 - `secrets.dbDsn` **or** `secrets.existingSecret`
 - `secrets.jwtSecret` **or** `secrets.existingSecret`
 - `secrets.fileSigningKey` **or** `secrets.existingSecret`
+- `secrets.backupSigningKey` **or** `INVENTARIO_RUN_BACKUP_SIGNING_KEY` in `secrets.existingSecret`, before anyone relies on backups (see [Backup signing key](#backup-signing-key))
 - `setupJob.initData.adminPassword` on first install **or** `SETUP_ADMIN_PASSWORD` in `secrets.existingSecret`
 - `setupJob.bootstrap.superuserSecret` (or `setupJob.bootstrap.superuserDsn`) if the setup hook must create/update DB roles for you
 
@@ -49,6 +50,7 @@ helm upgrade --install inventario ./helm/inventario \
   --set-string secrets.dbDsn='postgres://inventario:password@postgres.example:5432/inventario?sslmode=require' \
   --set-string secrets.jwtSecret='replace-with-at-least-32-characters' \
   --set-string secrets.fileSigningKey='replace-with-at-least-32-characters' \
+  --set-string secrets.backupSigningKey='<64 hex characters from openssl rand -hex 32>' \
   --set-string setupJob.initData.adminPassword='replace-me' \
   --set-string app.publicUrl='https://inventario.example.com'
 ```
@@ -59,6 +61,18 @@ Production notes:
 - If your database users are managed outside the chart, set `setupJob.bootstrap.enabled=false`.
 - On upgrade the setup Job runs as a `pre-upgrade` Helm hook, so it finishes before the rollout starts. On a fresh install, and always with `demo.postgresql.enabled=true`, it is an ordinary release object instead, applied alongside the Deployment and covered by `--wait-for-jobs` (see [What runs when](#what-runs-when)).
 - With `ingress.enabled=true`, set `app.trustedProxies` (see [Behind an ingress: trusted proxies](#behind-an-ingress-trusted-proxies)).
+
+### Backup signing key
+
+The app signs each backup it makes with its backup signing key, and it imports or restores only a backup that this key verifies. Set `secrets.backupSigningKey` to 64 hex characters (`openssl rand -hex 32`) once, keep it, and store a copy next to your backups: a backup imports only on a server with the same key. The chart refuses a value the app would refuse. Pass the value with `--set-string`, from a values file you keep out of git, or as `INVENTARIO_RUN_BACKUP_SIGNING_KEY` in `secrets.existingSecret`; never with `$(openssl rand -hex 32)` on the `helm upgrade` command line, which makes a new key at every upgrade.
+
+When the value is empty, the chart's Secret has no such key, so a key that reaches the pods through `extraEnvFrom` or `secrets.existingSecret` stays in effect. When both the value and `extraEnvFrom` carry a key, the one from `extraEnvFrom` wins: it comes after the chart's Secret in the pods' `envFrom`. With no key at all, every pod makes its own at each start and prints it to its log as `INVENTARIO_RUN_BACKUP_SIGNING_KEY=...`: a backup made before a restart no longer imports, and with more than one pod running the archive workers, neither does a backup another pod made. To keep the backups made since the last start, set the key that the pod which made them printed (the combined Deployment, or the `archive` worker in split mode):
+
+```bash
+kubectl -n inventario logs deploy/inventario-inventario -c inventario | grep INVENTARIO_RUN_BACKUP_SIGNING_KEY=
+```
+
+A changed Secret does not restart the pods: after the `helm upgrade` that sets the key, restart the app's Deployments (`kubectl -n inventario rollout restart deploy/inventario-inventario` for a combined install). A backup signed with another key imports after `inventario backup resign <file>` signs it again under the current key; use it only on a file you trust.
 
 ### Behind an ingress: trusted proxies
 
@@ -212,6 +226,7 @@ Per-group values deep-merge over `run.workers.common`. Typical overrides are `re
 Split mode notes:
 
 - **Shared uploads**: when `app.uploadLocation` stays on `file://` and `persistence.enabled=true`, every role pod mounts the same uploads PVC. This requires an `accessMode` that allows multi-pod use (for example `ReadWriteMany`). For single-node clusters, ReadWriteOnce works only if every pod is scheduled on the same node. Object storage (`s3://`, `azblob://`, `gs://`) avoids the multi-pod PVC constraint entirely.
+- **Backup signing key**: set `secrets.backupSigningKey` (see [Backup signing key](#backup-signing-key)). Without it each archive replica signs and verifies backups with a key of its own.
 - **Archive scaling**: each `run.workers.archive` replica enforces its own `app.maxConcurrentRestores` (and export/import) limits, so cluster-wide concurrency equals `replicaCount × maxConcurrent` per family. Database-level job locking prevents duplicate work, but keep `replicaCount=1` unless your DB can sustain the multiplied load.
 - **CLI identifiers**: group keys match the `--workers-only` flag value exactly. Legacy per-family names (`exports`, `imports`, `restores`, `thumbnails`, `token-cleanup`) remain accepted on the CLI for one release with a deprecation warning; the Helm values surface only the group keys.
 - **Autoscaling**: set `<group>.autoscaling.enabled=true` to render a `HorizontalPodAutoscaler` targeting the matching Deployment. CPU utilization is the default metric; extend via `<group>.autoscaling.metrics` and `<group>.autoscaling.behavior`.
@@ -245,6 +260,7 @@ Expected secret keys when using `secrets.existingSecret`:
 - `MIGRATOR_DB_DSN` (optional; falls back to `INVENTARIO_DB_DSN`)
 - `INVENTARIO_RUN_JWT_SECRET` (required)
 - `INVENTARIO_RUN_FILE_SIGNING_KEY` (required)
+- `INVENTARIO_RUN_BACKUP_SIGNING_KEY` (recommended; 64 hex characters. Without it a backup made before a restart no longer imports, see [Backup signing key](#backup-signing-key))
 - `SETUP_ADMIN_PASSWORD` (required when `setupJob.enabled=true`)
 - `SETUP_ADMIN_EMAIL` (optional; overrides `setupJob.initData.adminEmail`, so a real address need not be in the values)
 - `SETUP_SUPERUSER_DSN` (optional). The app pods load this whole Secret with `envFrom`, so a superuser DSN here reaches every app pod. Keep it in a Secret of its own and name that one in `setupJob.bootstrap.superuserSecret`, which only the setup Job reads.
@@ -264,6 +280,7 @@ kubectl create secret generic inventario-runtime \
   --from-literal=INVENTARIO_DB_DSN='postgres://inventario:password@postgres.example:5432/inventario?sslmode=require' \
   --from-literal=INVENTARIO_RUN_JWT_SECRET='replace-with-at-least-32-characters' \
   --from-literal=INVENTARIO_RUN_FILE_SIGNING_KEY='replace-with-at-least-32-characters' \
+  --from-literal=INVENTARIO_RUN_BACKUP_SIGNING_KEY='<64 hex characters from openssl rand -hex 32>' \
   --from-literal=SETUP_ADMIN_PASSWORD='replace-me'
 
 helm upgrade --install inventario ./helm/inventario \
@@ -507,6 +524,7 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 | `secrets.migratorDbDsn` | `""` | Set when schema migrations need a different DB user than the app runtime. |
 | `secrets.jwtSecret` | `""` | Required unless supplied through `secrets.existingSecret`. |
 | `secrets.fileSigningKey` | `""` | Required unless supplied through `secrets.existingSecret`. |
+| `secrets.backupSigningKey` | `""` | Key that signs backups, 64 hex characters. Written to the Secret only when set; empty → every pod makes its own key at each start. See [Backup signing key](#backup-signing-key). |
 | `metrics.serviceMonitor.enabled` | `false` | Scrape the API via a Prometheus Operator `ServiceMonitor`. CRD-guarded, so enabling it without the operator is a no-op. |
 | `metrics.podMonitor.enabled` | `false` | Scrape each worker pod via a `PodMonitor`. Needed in split mode — the worker Service is headless, so a ServiceMonitor cannot reach its endpoints and the business/email gauges are never collected. Renders nothing in combined mode. |
 | `metrics.prometheusRule.enabled` | `false` | Ship the recording rules and the three alerts (`InventarioTargetDown`, `InventarioHighErrorRate`, `InventarioHighLatencyP95`) as a `PrometheusRule`. Thresholds under `metrics.prometheusRule.*`. |

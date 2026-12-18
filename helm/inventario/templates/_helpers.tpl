@@ -280,6 +280,21 @@ true
 {{- end -}}
 {{- end -}}
 
+{{/*
+The backup signing key from secrets.backupSigningKey, or empty when unset. The
+app takes only 64 hex characters or exactly 32 bytes and refuses to start on
+anything else, so the render fails here instead of every pod at startup.
+*/}}
+{{- define "inventario.backupSigningKey" -}}
+{{- $key := toString (default "" .Values.secrets.backupSigningKey) -}}
+{{- if $key -}}
+{{- if not (or (regexMatch "^[0-9a-fA-F]{64}$" $key) (eq (len $key) 32)) -}}
+{{- fail (printf "secrets.backupSigningKey must be 64 hex characters (openssl rand -hex 32) or exactly 32 bytes, got %d bytes. Pass it with --set-string." (len $key)) -}}
+{{- end -}}
+{{- $key -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "inventario.demoPostgresName" -}}
 {{- printf "%s-demo-postgres" (include "inventario.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

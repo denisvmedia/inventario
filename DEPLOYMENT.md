@@ -205,8 +205,10 @@ export INVENTARIO_RUN_PUBLIC_URL="https://inventario.example.com"
 export INVENTARIO_RUN_JWT_SECRET="$(openssl rand -hex 32)"
 export INVENTARIO_RUN_FILE_SIGNING_KEY="$(openssl rand -hex 32)"
 
-# Optional: backup signing key for signed .inb backups (#534).
-# Auto-generated if empty; set it stably to keep .inb archives verifiable.
+# Backup signing key: the app signs each backup with it and imports only a
+# backup that it verifies. Left empty, it makes a new key at every start, so a
+# backup made before a restart no longer imports. Exactly 64 hex characters;
+# set it once and keep it, with a copy stored next to your backups.
 export INVENTARIO_RUN_BACKUP_SIGNING_KEY="$(openssl rand -hex 32)"
 
 # CORS (the bundled SPA is same-origin; leave empty to deny cross-origin)
@@ -289,6 +291,7 @@ run:
   public_url: "https://inventario.example.com"
   jwt_secret: "your-secure-32-byte-secret-here"
   file_signing_key: "your-secure-32-byte-file-signing-key-here"
+  backup_signing_key: "your-64-hex-character-backup-signing-key"
   allowed_origins: ""
   token_blacklist_redis_url: "redis://localhost:6379/0"
   csrf_redis_url: "redis://localhost:6379/0"
@@ -331,18 +334,28 @@ backoffice.bootstrap:
    rotating the JWT secret invalidates all sessions and MFA enrollments, and a
    changing file signing key breaks every outstanding signed download URL.
 
-2. **Database Passwords**: Use strong, unique passwords for database users
+2. **Backup Signing Key**: The app signs each backup with
+   `INVENTARIO_RUN_BACKUP_SIGNING_KEY` and imports or restores only a backup
+   that this key verifies. Set it to 64 hex characters (`openssl rand -hex 32`)
+   before anyone relies on backups, keep it, and store a copy next to your
+   backups: a backup imports only on a server with the same key. Left empty,
+   the app makes a new key at every start and prints it to stderr as
+   `INVENTARIO_RUN_BACKUP_SIGNING_KEY=...`; to keep the backups made since the
+   last start, set the key printed then. A malformed value stops the app at
+   startup rather than replacing the key.
 
-3. **File Permissions**: Ensure upload directory has appropriate permissions:
+3. **Database Passwords**: Use strong, unique passwords for database users
+
+4. **File Permissions**: Ensure upload directory has appropriate permissions:
    ```bash
    sudo mkdir -p /var/lib/inventario/uploads
    sudo chown inventario:inventario /var/lib/inventario/uploads
    sudo chmod 755 /var/lib/inventario/uploads
    ```
 
-4. **Network Security**: Configure firewall rules to restrict database access
+5. **Network Security**: Configure firewall rules to restrict database access
 
-5. **SSL/TLS**: Use SSL connections to PostgreSQL in production:
+6. **SSL/TLS**: Use SSL connections to PostgreSQL in production:
    ```
    postgres://user:pass@host:5432/db?sslmode=require
    ```
@@ -387,6 +400,7 @@ Environment=INVENTARIO_RUN_ADDR=:3333
 Environment=INVENTARIO_RUN_UPLOAD_LOCATION=file:///var/lib/inventario/uploads?create_dir=1
 Environment=INVENTARIO_RUN_JWT_SECRET=your-secure-32-byte-secret-here
 Environment=INVENTARIO_RUN_FILE_SIGNING_KEY=your-secure-32-byte-file-signing-key-here
+Environment=INVENTARIO_RUN_BACKUP_SIGNING_KEY=your-64-hex-character-backup-signing-key
 
 # Security settings
 NoNewPrivileges=true

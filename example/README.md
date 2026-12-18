@@ -62,14 +62,16 @@ In **image** mode the override sets `image:` and removes the `build:` section fr
 | `--tenant-slug <slug>` | `default` | Initial tenant slug. |
 | `--backoffice-email <email>` | `backoffice@example.com` | Back-office (platform operator) email. |
 | `--backoffice-password <pw>` | generated | Back-office password. If omitted, a strong random one is generated and printed once. |
-| `--ephemeral-secrets` | off | Do **not** persist `JWT_SECRET` / `FILE_SIGNING_KEY`. They are left empty, so the app auto-generates throwaway keys per restart (fine for local testing, not for production). |
+| `--ephemeral-secrets` | off | Do **not** persist `JWT_SECRET` / `FILE_SIGNING_KEY` / `BACKUP_SIGNING_KEY`. They are left empty, so the app auto-generates throwaway keys per restart (fine for local testing, not for production). |
 | `--start` / `--no-start` | interactive prompt; `--no-start` with `-y` | Bring the stack up after preparing the files. |
 | `--seed` / `--no-seed` | interactive prompt when starting; no with `-y` | After start, seed demo data so the app isn't empty. Enables the seed endpoint only for the seeding step, then disables it. `--seed` implies `--start`. |
 | `-y`, `--yes` | off | Non-interactive; accept all defaults (mode `image`, no start). |
-| `--force` | off | Overwrite an existing `.env`/override. The old file is backed up to `<file>.bak.<n>` first. |
+| `--force` | off | Overwrite an existing `.env`/override. The old file is backed up to `<file>.bak.<n>` first. `BACKUP_SIGNING_KEY` is carried over from the old `.env`. |
 | `-h`, `--help` | — | Show usage. |
 
-By default the script generates 64-hex secrets (`openssl rand -hex 32`, with a `/dev/urandom` fallback) for `JWT_SECRET` and `FILE_SIGNING_KEY` and writes them to `.env`. With `--ephemeral-secrets` those keys are left empty.
+By default the script generates 64-hex secrets (`openssl rand -hex 32`, with a `/dev/urandom` fallback) for `JWT_SECRET`, `FILE_SIGNING_KEY` and `BACKUP_SIGNING_KEY` and writes them to `.env`. With `--ephemeral-secrets` those keys are left empty.
+
+The app signs each backup with `BACKUP_SIGNING_KEY` and imports only a backup that this key verifies, so the script never replaces a backup key that `.env` holds, `--force` included. When it reuses a `.env` that has no `BACKUP_SIGNING_KEY` line, it adds one: a key set as `INVENTARIO_RUN_BACKUP_SIGNING_KEY` in `docker-compose.override.yaml`, which the script rewrites; else the key the app printed at its last start, when `docker compose logs inventario` still shows it, so the backups made since then keep importing; else a new key. Keep a copy of the key with your backups; a backup imports only on a server with the same key.
 
 ## Manual setup (advanced)
 
@@ -82,11 +84,12 @@ If you want full control instead of the script, configure the two files by hand.
    chmod 600 .env          # it will hold cleartext secrets
    ```
 
-2. **Generate both secrets** and put them in `.env`. The placeholder values in `.env.example` are rejected at startup (the app refuses to boot on a public example secret), so you must replace them. Leaving a secret unset/commented makes the app auto-generate an ephemeral key per restart — fine for local testing, not for production.
+2. **Generate the secrets** and put them in `.env`. The placeholder values in `.env.example` are rejected at startup (the app refuses to boot on a public example secret), so you must replace them. Leaving a secret unset/commented makes the app auto-generate an ephemeral key per restart — fine for local testing, not for production. For `BACKUP_SIGNING_KEY` that means a backup made before a restart no longer imports.
 
    ```bash
    openssl rand -hex 32   # -> JWT_SECRET
    openssl rand -hex 32   # -> FILE_SIGNING_KEY
+   openssl rand -hex 32   # -> BACKUP_SIGNING_KEY (uncomment it in .env)
    ```
 
    Also set a strong **`ADMIN_PASSWORD`** in `.env` (8 to 256 characters). `.env.example` ships it empty and the base compose **fails closed** — `docker compose config`/`up` errors until you set it. Change the default `POSTGRES_PASSWORD` / `POSTGRES_MIGRATOR_PASSWORD` too before production.
@@ -212,6 +215,7 @@ example/
 | `JWT_SECRET` | (required) | JWT signing secret; generate with `openssl rand -hex 32`. The example placeholder is rejected at startup; leaving it unset auto-generates an ephemeral key per restart. |
 | `FILE_SIGNING_KEY` | (required) | Signing key for signed file URLs; generate with `openssl rand -hex 32`. Same placeholder-rejection / ephemeral behavior as `JWT_SECRET`. Wired into the app only via the override. |
 | `FILE_URL_EXPIRATION` | `15m` | Lifetime of signed file URLs. |
+| `BACKUP_SIGNING_KEY` | generated / unset | Key the app signs backups with; it imports only a backup this key verifies. Exactly 64 hex characters (`openssl rand -hex 32`). `setup.sh` generates it; `.env.example` ships it commented out. Unset, the app makes a new key at every start and a backup made before a restart no longer imports. |
 | `MAX_CONCURRENT_EXPORTS` | `3` | Maximum concurrent export jobs. |
 | `MAX_CONCURRENT_IMPORTS` | `1` | Maximum concurrent import jobs. |
 | `THUMBNAIL_MAX_CONCURRENT_PER_USER` | `5` | Max concurrent thumbnail generations per user. |
@@ -242,6 +246,7 @@ example/
 1. **Change default passwords** (database users and the admin account) before production.
 2. **Use a strong `JWT_SECRET`** (`openssl rand -hex 32`). The example placeholder is rejected at boot; an unset value auto-generates an ephemeral throwaway key per restart.
 3. **Set a strong `FILE_SIGNING_KEY`** (`openssl rand -hex 32`) and wire it via the override (`INVENTARIO_RUN_FILE_SIGNING_KEY`) — the base compose does not. Without it, signed file URLs are unavailable/insecure. `FILE_URL_EXPIRATION` (default `15m`) controls their lifetime.
+   Set `BACKUP_SIGNING_KEY` (`openssl rand -hex 32`) and keep a copy with your backups: a backup imports only on a server with the key it was signed with.
 4. **PostgreSQL and Redis are internal only** (no host port exposure).
 5. **File uploads are persistent** but stored on the local filesystem (consider MinIO migration for scale).
 6. **Use an HTTPS reverse proxy** for production (nginx, Traefik, etc.).
