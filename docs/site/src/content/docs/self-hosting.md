@@ -13,6 +13,26 @@ Self-hosting means running and maintaining the app yourself. You'll be comfortab
 
 The fastest way to try Inventario on your own machine is Docker Compose. You'll need [Docker](https://docs.docker.com/get-docker/) with Docker Compose, plus Git to clone the repository.
 
+:::caution[Other machines can reach the trial]
+The Compose file publishes the app (port 3333), PostgreSQL (5432), Redis (6379)
+and the Mailpit inbox (8025) on every network interface, with known default
+passwords for the admin and the database. Redis has no password, and anyone who
+opens Mailpit reads every email the app sends, password-reset links included.
+On a machine that other people can reach, put these lines in a `.env` file
+next to `docker-compose.yaml` before the first start, so that only this machine
+can connect:
+
+```bash
+INVENTARIO_PORT=127.0.0.1:3333
+POSTGRES_PORT=127.0.0.1:5432
+REDIS_PORT=127.0.0.1:6379
+MAILPIT_UI_PORT=127.0.0.1:8025
+```
+
+A firewall such as ufw does not help here: Docker routes the ports it
+publishes around it.
+:::
+
 1. Clone the repository:
 
    ```bash
@@ -33,7 +53,7 @@ The fastest way to try Inventario on your own machine is Docker Compose. You'll 
 The full walkthrough — configuration variables, where your data lives, upgrades, and troubleshooting — is in the repository's [QUICKSTART.md](https://github.com/denisvmedia/inventario/blob/master/QUICKSTART.md).
 
 :::caution[Change the defaults before going live]
-The out-of-the-box setup is for local trials only. Before exposing Inventario to a network, set your own `JWT_SECRET` and `FILE_SIGNING_KEY`, change the admin password, and put HTTPS in front of it. The quick start covers each step.
+The out-of-the-box setup is for local trials only. Before exposing Inventario to a network, set your own `JWT_SECRET` and `FILE_SIGNING_KEY`, change the admin password, and put HTTPS in front of it. The quick start covers each step. Set a fixed [backup signing key](#the-backup-signing-key) too.
 :::
 
 ## Going to production
@@ -58,6 +78,38 @@ including how to read the headers of a test message.
 :::tip[Back up your data]
 Whichever route you choose, set up regular backups of your database and uploaded files early. Inventario also has its own portable export format — see [Backup & restore](../backup-and-restore/) for the in-app side of this.
 :::
+
+## The backup signing key
+
+The server signs each [backup](../backup-and-restore/) it makes with its backup
+signing key, and it imports only a backup that this key verifies. When no key
+is set, the server makes a new one each time it starts and then refuses the
+backups it made before. Set a fixed key before anyone relies on backups, and
+store it with your other secrets. A backup made on another server imports only
+when both servers use the same key.
+
+Docker Compose does not pass this setting on from `.env`. Put it in a
+`docker-compose.override.yaml` next to `docker-compose.yaml`, which Compose
+reads together with it, and run `docker-compose up -d` again:
+
+```yaml
+services:
+  inventario:
+    environment:
+      # 64 hex characters, for example from `openssl rand -hex 32`
+      INVENTARIO_RUN_BACKUP_SIGNING_KEY: "<your key>"
+```
+
+Without Compose, set the `INVENTARIO_RUN_BACKUP_SIGNING_KEY` variable,
+`--backup-signing-key` on `inventario run`, or `backup_signing_key` in the
+`run` section of the config file.
+
+A server without a fixed key prints the key it makes at each start as
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY=...` in its output
+(`docker-compose logs inventario`). To keep the backups made since the last
+start, set the key printed then. To import a backup signed with another key,
+re-sign it under the current key with `inventario backup resign <file>`, which
+needs only the current key; re-sign only a file you trust.
 
 ## Monitoring your instance
 

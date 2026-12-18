@@ -17,12 +17,12 @@ Totals cover all pages in the group.
 
 - Open **Total items** to see the complete list with inactive items shown.
   Select a type under **Items by type** to see just those items.
-- **Estimated total value** covers reviewed items in use: it leaves out
-  items to review (items marked as draft) and items no longer in use. Open
-  the card to see those items. It uses each item's current value or, if
-  missing, its purchase price in the group currency. Under the total, the
-  card says how many items it adds up or, when some items in use have
-  neither amount, how many it leaves out. A known zero still counts and
+- **Estimated total value** covers reviewed items in use, the items All
+  Items lists by default; open the card to see them. It leaves out items to
+  review (items marked as draft) and items no longer in use. It uses each
+  item's current value or, if missing, its purchase price in the group
+  currency. Under the total, the card says how many items it adds up or,
+  when some items in use have neither amount, how many it leaves out. A known zero still counts and
   shows as **$0**. When no item has a known value the card shows **—** and
   says why: no items in use yet, or no value known for the items in use.
 - When items to review or items no longer in use (sold, lost, donated and
