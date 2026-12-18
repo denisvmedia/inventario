@@ -22,7 +22,9 @@ the test or weakening the threshold globally.
 - **Never `outline: none` without a replacement.** shadcn primitives use
   `focus-visible:ring-[3px] focus-visible:ring-ring/50` — keep it. The
   ring color (`--ring`) is amber in light mode and a brighter amber in
-  dark; both meet 3:1 contrast against their adjacent surfaces.
+  dark. A solid `ring-ring` meets 3:1 against the card; the `/50` ring of
+  the primitives does not (about 1.7:1 light and 2.7:1 dark on a card,
+  #3383), so do not copy it where the ring is the only focus cue.
 - **`focus-visible:`, not `focus:`.** Visible focus rings appear only for
   keyboard users; mouse-clickers don't see the ring around a button they
   just pressed. shadcn does this correctly out of the box; mirror it
