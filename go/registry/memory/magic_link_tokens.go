@@ -70,6 +70,24 @@ func (r *MagicLinkTokenRegistry) GetByToken(ctx context.Context, token string) (
 	return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "MagicLinkToken"))
 }
 
+// GetByUserID returns all magic-link token records belonging to the given user.
+func (r *MagicLinkTokenRegistry) GetByUserID(ctx context.Context, userID string) ([]*models.MagicLinkToken, error) {
+	if userID == "" {
+		return nil, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
+	}
+	all, err := r.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var result []*models.MagicLinkToken
+	for _, mlt := range all {
+		if mlt.UserID == userID {
+			result = append(result, mlt)
+		}
+	}
+	return result, nil
+}
+
 // DeleteByUserID removes all magic-link token records for the given user.
 func (r *MagicLinkTokenRegistry) DeleteByUserID(ctx context.Context, userID string) error {
 	if userID == "" {

@@ -673,7 +673,7 @@ func (api *RegistrationAPI) sendVerification(ctx context.Context, user *models.U
 		slog.ErrorContext(ctx, "Failed to store verification record", "user_id", user.ID, "error", err)
 		return
 	}
-	if !api.keepNewestLink(ctx, user.ID, created.ID) {
+	if !keepNewestLink(ctx, verificationLinks(api.verificationRegistry), user.ID, created.ID) {
 		return
 	}
 
@@ -702,40 +702,6 @@ func (api *RegistrationAPI) sendVerification(ctx context.Context, user *models.U
 			slog.ErrorContext(ctx, "Failed to send verification email", "user_id", user.ID, "error", err)
 		}
 	}()
-}
-
-// keepNewestLink deletes the verification links of the user except the one
-// that expires last, ties broken by ID, and reports whether that one is
-// createdID. It runs after the new link is stored, so when two requests for
-// a link overlap, the one that runs last sees both links, and one link stays
-// valid whatever the order. A link that lost is not sent. When the links
-// cannot be read, the new one is kept and sent, and older ones stay valid.
-func (api *RegistrationAPI) keepNewestLink(ctx context.Context, userID, createdID string) bool {
-	links, err := api.verificationRegistry.GetByUserID(ctx, userID)
-	if err != nil {
-		slog.WarnContext(ctx, "Failed to read the verification tokens to replace", "user_id", userID, "error", err)
-		return true
-	}
-	var newest *models.EmailVerification
-	for _, link := range links {
-		if newest == nil || link.ExpiresAt.After(newest.ExpiresAt) ||
-			(link.ExpiresAt.Equal(newest.ExpiresAt) && link.ID > newest.ID) {
-			newest = link
-		}
-	}
-	if newest == nil {
-		// Another request deleted the new link already.
-		return false
-	}
-	for _, link := range links {
-		if link.ID == newest.ID {
-			continue
-		}
-		if err := api.verificationRegistry.Delete(ctx, link.ID); err != nil && !errors.Is(err, registry.ErrNotFound) {
-			slog.WarnContext(ctx, "Failed to delete old verification token", "verification_id", link.ID, "user_id", userID, "error", err)
-		}
-	}
-	return newest.ID == createdID
 }
 
 func (api *RegistrationAPI) sendWelcome(r *http.Request, user *models.User) {

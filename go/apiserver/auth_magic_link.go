@@ -102,8 +102,15 @@ func (api *AuthAPI) requestMagicLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	api.sendMagicLink(r, user)
 	api.logAuth(r.Context(), "magic_link_request", &user.ID, &user.TenantID, true, r, nil)
+	// The link is stored and sent after the answer, so this answer comes
+	// after the same work as the ones above: the lookup and the audit entry.
+	linkCtx := context.WithoutCancel(r.Context())
+	go func() {
+		ctx, cancel := context.WithTimeout(linkCtx, detachedAuthEmailTimeout)
+		defer cancel()
+		api.sendMagicLink(ctx, user)
+	}()
 	writeJSON(w, http.StatusOK, map[string]string{"message": successMsg})
 }
 
@@ -246,58 +253,51 @@ func (api *AuthAPI) verifyMagicLink(w http.ResponseWriter, r *http.Request) {
 }
 
 // sendMagicLink generates a token, stores it, and sends the sign-in email.
-// Mirrors PasswordResetAPI.sendPasswordReset.
-func (api *AuthAPI) sendMagicLink(r *http.Request, user *models.User) {
+// Only one sign-in link stays valid (keepNewestLink); the email goes out when
+// the new link is that one. ctx carries the request's tenant. Mirrors
+// PasswordResetAPI.sendPasswordReset.
+func (api *AuthAPI) sendMagicLink(ctx context.Context, user *models.User) {
 	if api.emailService == nil {
 		return
-	}
-	// Supersede any existing pending links before issuing a new one.
-	if err := api.magicLinkRegistry.DeleteByUserID(r.Context(), user.ID); err != nil {
-		slog.WarnContext(r.Context(), "Failed to delete old magic-link tokens", "user_id", user.ID, "error", err)
 	}
 
 	token, err := models.GenerateMagicLinkToken()
 	if err != nil {
-		slog.ErrorContext(r.Context(), "Failed to generate magic-link token", "user_id", user.ID, "error", err)
+		slog.ErrorContext(ctx, "Failed to generate magic-link token", "user_id", user.ID, "error", err)
 		return
 	}
 	mlt := models.MagicLinkToken{
 		UserID:    user.ID,
-		TenantID:  TenantIDFromContext(r.Context()),
+		TenantID:  TenantIDFromContext(ctx),
 		Email:     user.Email,
 		Token:     token,
 		ExpiresAt: time.Now().Add(magicLinkLoginExpiration),
 	}
-	if _, err := api.magicLinkRegistry.Create(r.Context(), mlt); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to store magic-link record", "user_id", user.ID, "error", err)
+	created, err := api.magicLinkRegistry.Create(ctx, mlt)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to store magic-link record", "user_id", user.ID, "error", err)
+		return
+	}
+	if !keepNewestLink(ctx, magicLinks(api.magicLinkRegistry), user.ID, created.ID) {
 		return
 	}
 
 	signInQuery := url.Values{"token": {token}}
 	signInURL := "/magic-link?" + signInQuery.Encode()
-	if base := api.links.Base(r.Context(), user.TenantID); base == "" {
-		slog.WarnContext(r.Context(), "Public base URL is not configured; using relative magic-link URL", "user_id", user.ID)
+	if base := api.links.Base(ctx, user.TenantID); base == "" {
+		slog.WarnContext(ctx, "Public base URL is not configured; using relative magic-link URL", "user_id", user.ID)
 	} else {
 		signInURL, err = buildPublicURL(base, "/magic-link", signInQuery)
 		if err != nil {
-			slog.ErrorContext(r.Context(), "Failed to build magic-link URL", "user_id", user.ID, "error", err)
+			slog.ErrorContext(ctx, "Failed to build magic-link URL", "user_id", user.ID, "error", err)
 			return
 		}
 	}
 
-	// Never pass plain r.Context() directly to this async email send.
-	// The request may already be cancelled while the sign-in email still must
-	// be sent, so use context.WithoutCancel(r.Context()) to preserve
-	// request-scoped values without inheriting cancellation.
-	emailCtx := context.WithoutCancel(r.Context())
-	go func() {
-		ctx, cancel := context.WithTimeout(emailCtx, detachedAuthEmailTimeout)
-		defer cancel()
-		ctx = withRecipientLanguage(ctx, api.emailPrefs, user)
-		if err := api.emailService.SendMagicLinkEmail(ctx, user.Email, user.Name, signInURL); err != nil {
-			slog.ErrorContext(ctx, "Failed to send magic-link email", "user_id", user.ID, "error", err)
-		}
-	}()
+	ctx = withRecipientLanguage(ctx, api.emailPrefs, user)
+	if err := api.emailService.SendMagicLinkEmail(ctx, user.Email, user.Name, signInURL); err != nil {
+		slog.ErrorContext(ctx, "Failed to send magic-link email", "user_id", user.ID, "error", err)
+	}
 }
 
 // issueMagicLinkSession mints the access + refresh + CSRF tokens, updates

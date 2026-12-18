@@ -2951,6 +2951,9 @@ type MagicLinkTokenRegistry interface {
 	// GetByToken returns a magic-link token record by its token value.
 	GetByToken(ctx context.Context, token string) (*models.MagicLinkToken, error)
 
+	// GetByUserID returns all magic-link token records belonging to the given user.
+	GetByUserID(ctx context.Context, userID string) ([]*models.MagicLinkToken, error)
+
 	// DeleteByUserID removes all magic-link token records for the given user.
 	DeleteByUserID(ctx context.Context, userID string) error
 

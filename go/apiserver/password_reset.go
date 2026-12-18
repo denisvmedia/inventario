@@ -146,8 +146,15 @@ func (api *PasswordResetAPI) handleForgotPassword(w http.ResponseWriter, r *http
 		return
 	}
 
-	api.sendPasswordReset(r, user)
 	api.logAuth(r, "forgot_password", &user.ID, true, "")
+	// The link is stored and sent after the answer, so this answer comes
+	// after the same work as the ones above: the lookup and the audit entry.
+	linkCtx := context.WithoutCancel(r.Context())
+	go func() {
+		ctx, cancel := context.WithTimeout(linkCtx, detachedAuthEmailTimeout)
+		defer cancel()
+		api.sendPasswordReset(ctx, user)
+	}()
 	writeJSON(w, http.StatusOK, map[string]string{"message": successMsg})
 }
 
@@ -255,56 +262,50 @@ func (api *PasswordResetAPI) handleResetPassword(w http.ResponseWriter, r *http.
 }
 
 // sendPasswordReset generates a token, stores it, and sends the reset email.
-func (api *PasswordResetAPI) sendPasswordReset(r *http.Request, user *models.User) {
+// Only one reset link stays valid (keepNewestLink); the email goes out when
+// the new link is that one. ctx carries the request's tenant.
+func (api *PasswordResetAPI) sendPasswordReset(ctx context.Context, user *models.User) {
 	if api.emailService == nil {
 		return
-	}
-	// Invalidate all existing pending reset tokens before issuing a new one.
-	if err := api.passwordResetRegistry.DeleteByUserID(r.Context(), user.ID); err != nil {
-		slog.WarnContext(r.Context(), "Failed to delete old password-reset tokens", "user_id", user.ID, "error", err)
 	}
 
 	token, err := models.GeneratePasswordResetToken()
 	if err != nil {
-		slog.ErrorContext(r.Context(), "Failed to generate password-reset token", "user_id", user.ID, "error", err)
+		slog.ErrorContext(ctx, "Failed to generate password-reset token", "user_id", user.ID, "error", err)
 		return
 	}
 	pr := models.PasswordReset{
 		UserID:    user.ID,
-		TenantID:  TenantIDFromContext(r.Context()),
+		TenantID:  TenantIDFromContext(ctx),
 		Email:     user.Email,
 		Token:     token,
 		ExpiresAt: time.Now().Add(passwordResetExpiration),
 	}
-	if _, err := api.passwordResetRegistry.Create(r.Context(), pr); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to store password-reset record", "user_id", user.ID, "error", err)
+	created, err := api.passwordResetRegistry.Create(ctx, pr)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to store password-reset record", "user_id", user.ID, "error", err)
+		return
+	}
+	if !keepNewestLink(ctx, passwordResetLinks(api.passwordResetRegistry), user.ID, created.ID) {
 		return
 	}
 
 	resetQuery := url.Values{"token": {token}}
 	resetURL := "/reset-password?" + resetQuery.Encode()
-	if base := api.links.Base(r.Context(), user.TenantID); base == "" {
-		slog.WarnContext(r.Context(), "Public base URL is not configured; using relative password reset URL", "user_id", user.ID)
+	if base := api.links.Base(ctx, user.TenantID); base == "" {
+		slog.WarnContext(ctx, "Public base URL is not configured; using relative password reset URL", "user_id", user.ID)
 	} else {
 		resetURL, err = buildPublicURL(base, "/reset-password", resetQuery)
 		if err != nil {
-			slog.ErrorContext(r.Context(), "Failed to build password reset URL", "user_id", user.ID, "error", err)
+			slog.ErrorContext(ctx, "Failed to build password reset URL", "user_id", user.ID, "error", err)
 			return
 		}
 	}
 
-	// Never pass plain r.Context() directly to this async email send.
-	// The request may already be cancelled while the password-reset email still must be sent,
-	// so use context.WithoutCancel(r.Context()) to preserve request-scoped values without inheriting cancellation.
-	emailCtx := context.WithoutCancel(r.Context())
-	go func() {
-		ctx, cancel := context.WithTimeout(emailCtx, detachedAuthEmailTimeout)
-		defer cancel()
-		ctx = withRecipientLanguage(ctx, api.emailPrefs, user)
-		if err := api.emailService.SendPasswordResetEmail(ctx, user.Email, user.Name, resetURL); err != nil {
-			slog.ErrorContext(ctx, "Failed to send password-reset email", "user_id", user.ID, "error", err)
-		}
-	}()
+	ctx = withRecipientLanguage(ctx, api.emailPrefs, user)
+	if err := api.emailService.SendPasswordResetEmail(ctx, user.Email, user.Name, resetURL); err != nil {
+		slog.ErrorContext(ctx, "Failed to send password-reset email", "user_id", user.ID, "error", err)
+	}
 }
 
 func (api *PasswordResetAPI) sendPasswordChangedNotification(r *http.Request, user *models.User) {

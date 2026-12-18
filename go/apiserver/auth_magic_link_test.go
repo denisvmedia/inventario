@@ -264,7 +264,8 @@ func TestMagicLinkRequest_InactiveUser(t *testing.T) {
 
 // TestMagicLinkRequest_ActiveUser pins the happy path: a token is persisted for
 // the user and exactly one SendMagicLinkEmail is dispatched (asserted after the
-// detached goroutine settles via synctest.Wait).
+// detached goroutine that stores and sends the link settles via
+// synctest.Wait).
 func TestMagicLinkRequest_ActiveUser(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := qt.New(t)
@@ -272,6 +273,7 @@ func TestMagicLinkRequest_ActiveUser(t *testing.T) {
 		f := newMagicLinkFixture(user)
 		resp := magicLinkRequest(t, f.router, "/auth/magic-link/request", map[string]string{"email": user.Email})
 		c.Assert(resp.Code, qt.Equals, http.StatusOK)
+		synctest.Wait()
 
 		// A token row is persisted for the user.
 		all, err := f.magicLinkReg.List(t.Context())
@@ -279,8 +281,7 @@ func TestMagicLinkRequest_ActiveUser(t *testing.T) {
 		c.Assert(all, qt.HasLen, 1)
 		c.Assert(all[0].UserID, qt.Equals, user.ID)
 
-		// The detached email goroutine sent exactly one magic-link email.
-		synctest.Wait()
+		// The detached goroutine sent exactly one magic-link email.
 		c.Assert(f.emailSvc.callCount(), qt.Equals, 1)
 		c.Assert(f.emailSvc.lastTo, qt.Equals, user.Email)
 	})
