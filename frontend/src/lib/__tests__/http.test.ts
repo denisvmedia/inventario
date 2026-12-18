@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest"
 import { http, HttpError, __resetHttpForTests, withSignOut } from "@/lib/http"
 import {
   clearAuth,
@@ -813,6 +813,51 @@ describe("401 flow", () => {
       expect(csrfSent).toEqual(["expired-csrf", "current-csrf"])
     }
   )
+
+  it("retries with the CSRF token it has when /auth/me does not answer in time", async () => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal)
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20))
+    onTestFinished(() => timeout.mockRestore())
+    setAccessToken("shared-expiring-token")
+    setCsrfToken("own-csrf")
+    setCurrentGroupSlug("household")
+    const csrfSent: (string | null)[] = []
+    server.use(
+      msw.post(api("/g/household/locations"), ({ request }) => {
+        csrfSent.push(request.headers.get("X-CSRF-Token"))
+        if (csrfSent.length === 1) return HttpResponse.json(null, { status: 401 })
+        return HttpResponse.json({ ok: true })
+      }),
+      msw.get(api("/auth/me"), () => new Promise<never>(() => {}))
+    )
+    withStubbedWebLocks(() => setAccessToken("peer-rotated-token"))
+
+    await http.post("/locations", { name: "Garage" })
+
+    expect(csrfSent).toEqual(["own-csrf", "own-csrf"])
+    expect(timeout).toHaveBeenCalledOnce()
+  })
+
+  it("keeps the CSRF token of a user who signs in while /auth/me is read", async () => {
+    const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ user_id: userId }))}.${userId}`
+    setAccessToken(tokenFor("u1"))
+    setCsrfToken("u1-csrf")
+    setCurrentGroupSlug("household")
+    server.use(
+      msw.get(api("/g/household/locations"), () => HttpResponse.json(null, { status: 401 })),
+      msw.get(api("/auth/me"), () => {
+        setAccessToken(tokenFor("u2"))
+        setCsrfToken("u2-csrf")
+        return HttpResponse.json({}, { headers: { "X-CSRF-Token": "late-u1-csrf" } })
+      })
+    )
+    withStubbedWebLocks(() => setAccessToken(`${tokenFor("u1")}-rotated`))
+
+    await expect(http.get("/locations")).rejects.toMatchObject({ status: 401 })
+
+    expect(getCsrfToken()).toBe("u2-csrf")
+    expect(getAccessToken()).toBe(tokenFor("u2"))
+  })
 
   it("retries in the group the request was sent to after a group switch", async () => {
     setAccessToken("expired")

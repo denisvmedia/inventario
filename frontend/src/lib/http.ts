@@ -432,21 +432,29 @@ function webLocks(): LockManager | undefined {
   return typeof navigator === "undefined" ? undefined : navigator.locks
 }
 
+// How long restoreCsrfToken waits for /auth/me. A refresh in flight holds up
+// a sign-out, so a server that does not answer must not hold it for long.
+const CSRF_READ_TIMEOUT_MS = 2000
+
 // restoreCsrfToken reads the user's current CSRF token from /auth/me. Each
 // tab keeps its own CSRF token (sessionStorage) and a refresh brings a new
 // one, so a tab that takes a peer's access token instead of refreshing can
-// hold one that has expired. A failed read keeps the token it has.
+// hold one that has expired. A failed or late read keeps the token it has,
+// and so does a sign-in that stored its own token during the read.
 async function restoreCsrfToken(accessToken: string): Promise<void> {
+  const csrfBefore = getCsrfToken()
   try {
     const response = await fetch(`${BASE_URL}/auth/me`, {
       credentials: "include",
       headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
       cache: "no-store",
+      signal: AbortSignal.timeout(CSRF_READ_TIMEOUT_MS),
     })
     const csrf = response.ok ? response.headers.get("X-CSRF-Token") : null
-    if (csrf) setCsrfToken(csrf)
+    const sameUser = tokenIdentity(getAccessToken()) === tokenIdentity(accessToken)
+    if (csrf && sameUser && getCsrfToken() === csrfBefore) setCsrfToken(csrf)
   } catch {
-    // Offline or aborted: the retried request reports the failure.
+    // Offline, or no answer in time: the retried request reports the failure.
   }
 }
 
