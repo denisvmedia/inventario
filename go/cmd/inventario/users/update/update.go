@@ -13,6 +13,7 @@ import (
 	"go.5x5.cz/inventario/cmd/internal/command"
 	"go.5x5.cz/inventario/cmd/internal/input"
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/cmd/inventario/shared/tokenblacklist"
 	"go.5x5.cz/inventario/internal/defaults"
 	"go.5x5.cz/inventario/internal/filekit"
 	"go.5x5.cz/inventario/models"
@@ -25,7 +26,8 @@ import (
 type Command struct {
 	command.Base
 
-	config Config
+	config    Config
+	blacklist tokenblacklist.Config
 }
 
 // New creates a new user update command
@@ -34,6 +36,7 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 
 	// Load default configuration from struct tags
 	shared.TryReadSection("users.update", &c.config)
+	tokenblacklist.ReadConfig(&c.blacklist)
 
 	c.Base = command.NewBase(&cobra.Command{
 		Use:   "update <user-id-or-email>",
@@ -64,10 +67,13 @@ and the photo is in the upload location.
 
 Deactivating a user (--active=false) or setting their password (--password)
 revokes their refresh tokens and personal API tokens. A deactivated user's
-access tokens are refused at once. After --password, an access token the user
-already holds keeps working until it expires, at most 15 minutes (30 for an
-administrator's impersonation session of the user): the command does not stamp
-the server's access-token blacklist.
+access tokens are refused at once. After --password, the access tokens the
+user holds are refused at once too when the server keeps its token blacklist
+in Redis (--token-blacklist-redis-url, which defaults to the server's own
+setting). Without one, the server's blacklist is in its own memory, which the
+command cannot reach, and an access token the user already holds keeps working
+until it expires, at most 15 minutes (30 for an administrator's impersonation
+session of the user).
 
 To grant or revoke platform-wide system-admin privileges use
 'inventario admin grant-system-admin' / 'revoke-system-admin' instead — that
@@ -115,6 +121,7 @@ func (c *Command) registerFlags() {
 	c.Cmd().Flags().BoolVar(&c.config.Password, "password", c.config.Password, "Change the password (prompted securely)")
 	c.Cmd().Flags().StringVar(&c.config.UploadLocation, "upload-location", c.config.UploadLocation,
 		"Object-store location of uploaded files; a tenant move copies the profile photo there (defaults to the configured upload location)")
+	tokenblacklist.RegisterFlag(c.Cmd(), &c.blacklist)
 }
 
 // updateUser handles the user update process
@@ -223,6 +230,21 @@ func wireAvatarStorage(cfg *Config, adminService *admin.Service) {
 //revive:disable-next-line:flag-parameter // moving is derived from req and the stored user by the caller, which already has both.
 func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req admin.UserUpdateRequest, moving bool) error {
 	out := c.Cmd().OutOrStdout()
+	blacklisted := false
+	var unstamped error
+	if req.EndsSessions() {
+		connected, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService)
+		if err != nil {
+			fmt.Fprintln(out, tokenblacklist.Unreachable(err))
+			unstamped = err
+		}
+		defer func() {
+			if closeErr := closeBlacklist(); closeErr != nil {
+				fmt.Fprintf(out, "Warning: failed to close the token blacklist connection: %v\n", closeErr)
+			}
+		}()
+		blacklisted = connected
+	}
 	updatedUser, err := adminService.UpdateUser(context.Background(), idOrEmail, req)
 	if blocked, ok := errors.AsType[*registry.UserTenantMoveBlockedError](err); ok {
 		printTenantMoveBlocked(out, blocked.Owned)
@@ -236,13 +258,19 @@ func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req
 		fmt.Fprintln(out, "The user was moved and signed out everywhere; they sign in again in the new tenant.")
 	case req.IsActive != nil && !*req.IsActive:
 		fmt.Fprintln(out, "The user was signed out everywhere.")
+	case req.Password != nil && blacklisted:
+		fmt.Fprintln(out, "The user's sessions and API tokens were revoked, and the access tokens they hold are refused from now on.")
 	case req.Password != nil:
-		fmt.Fprintln(out, "The user's sessions and API tokens were revoked. An access token they already hold works until it expires, at most 15 minutes (30 for an administrator's impersonation session).")
+		fmt.Fprintln(out, "The user's sessions and API tokens were revoked.")
+		fmt.Fprintln(out, tokenblacklist.NotStampedNote)
 	}
 
 	fmt.Fprintln(out, "✅ User updated successfully!")
 	c.printUserInfo(updatedUser)
 
+	if unstamped != nil {
+		return tokenblacklist.NotStamped(unstamped)
+	}
 	return nil
 }
 

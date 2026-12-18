@@ -940,10 +940,19 @@ Suspend and reactivate:
   ended stay ended, and the revoked API tokens stay revoked: users sign in
   again and create new tokens.
 - A status change made with `inventario tenants update` revokes the
-  refresh and API tokens too, but the CLI cannot reach the running
-  server's access-token blacklist. An access token issued before such a
-  change is refused while the tenant is not active, and works again if the
-  tenant is reactivated within the token's 15-minute lifetime.
+  refresh and API tokens too. When the server keeps its access-token
+  blacklist in Redis, the command stamps the tenant's users there as the
+  back office does: it reads the server's `--token-blacklist-redis-url`
+  setting (`INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL` or
+  `run.token_blacklist_redis_url`), or the command's own flag of that name.
+  When that blacklist does not answer, the command still changes the
+  status and ends the sessions, then exits with an error saying the access
+  tokens were not stamped. A `--status` equal to the current one is written
+  again, so suspending a suspended tenant ends the sessions again.
+  Without a Redis blacklist the command cannot reach the server's, which
+  is in the API process: an access token issued before such a change is
+  refused while the tenant is not active, and works again if the tenant is
+  reactivated within the token's 15-minute lifetime.
 - The blacklist that refuses access tokens issued before a suspension is
   held in the API process unless `--token-blacklist-redis-url` is set. With
   several replicas, or after the replica that ran the suspension restarts,

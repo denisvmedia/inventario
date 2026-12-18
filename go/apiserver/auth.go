@@ -32,6 +32,12 @@ import (
 const (
 	// accessTokenExpiration defines how long access JWT tokens remain valid.
 	accessTokenExpiration = 15 * time.Minute
+	// SessionBlacklistTTL is how long a stamp that ends a user's sessions
+	// (TokenBlacklister.BlacklistUserTokens) lasts. It outlasts every access
+	// token issued before the stamp: a session's token lives
+	// accessTokenExpiration and an impersonation token at most
+	// maxImpersonationTTL.
+	SessionBlacklistTTL = max(2*accessTokenExpiration, maxImpersonationTTL)
 	// accessTokenType is the "token_type" claim stamped into every access
 	// JWT (regular, restored-admin, and impersonation). validateJWTToken
 	// only admits tokens carrying this type, so special-purpose JWTs signed
@@ -1439,7 +1445,7 @@ func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request)
 		api.blacklistAccessToken(r.Context(), authHeader)
 	}
 	if api.blacklistService != nil {
-		if err := api.blacklistService.BlacklistUserTokens(r.Context(), user.ID, 2*accessTokenExpiration); err != nil {
+		if err := api.blacklistService.BlacklistUserTokens(r.Context(), user.ID, SessionBlacklistTTL); err != nil {
 			slog.ErrorContext(r.Context(), "Failed to blacklist user tokens after password change", "user_id", user.ID, "error", err)
 		}
 	}
@@ -1539,7 +1545,7 @@ func (api *AuthAPI) handleDeleteCurrentUser(w http.ResponseWriter, r *http.Reque
 		api.blacklistAccessToken(r.Context(), authHeader)
 	}
 	if api.blacklistService != nil {
-		if err := api.blacklistService.BlacklistUserTokens(r.Context(), user.ID, 2*accessTokenExpiration); err != nil {
+		if err := api.blacklistService.BlacklistUserTokens(r.Context(), user.ID, SessionBlacklistTTL); err != nil {
 			slog.ErrorContext(r.Context(), "Failed to blacklist user tokens after account deletion", "user_id", user.ID, "error", err)
 		}
 	}

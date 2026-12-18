@@ -442,7 +442,7 @@ func (api *AuthAPI) handleMFADisable(w http.ResponseWriter, r *http.Request) {
 		api.blacklistAccessToken(r.Context(), authHeader)
 	}
 	if api.blacklistService != nil {
-		if blErr := api.blacklistService.BlacklistUserTokens(r.Context(), user.ID, 2*accessTokenExpiration); blErr != nil {
+		if blErr := api.blacklistService.BlacklistUserTokens(r.Context(), user.ID, SessionBlacklistTTL); blErr != nil {
 			slog.ErrorContext(r.Context(), "MFA disable: failed to blacklist user tokens", "user_id", user.ID, "error", blErr)
 		}
 	}

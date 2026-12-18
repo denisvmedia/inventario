@@ -1,6 +1,6 @@
 ---
 name: "security-reviewer"
-description: "Use this agent when the user wants a security-focused review of a diff, branch, or PR — distinct from a general code review. It applies Anthropic's claude-code-security-review methodology (high-confidence findings only, exploitability-driven severity) layered with the Inventario threat model (tenant isolation, JWT/CSRF/signed URLs, impersonation, registry SQL). Invoke it before merging changes that touch auth, middleware, registries, file handling, or admin endpoints, or whenever the user explicitly asks for a security review / pentest-style pass.\\n\\n<example>\\nContext: The user finished a new endpoint and wants a security pass before opening the PR.\\nuser: \"Before I push, can you do a security review of the new file-sharing endpoint?\"\\nassistant: \"I'll use the Agent tool to launch the security-reviewer agent to audit the diff against the Inventario threat model — tenant ownership, signed-URL checks, and CSRF coverage.\"\\n<commentary>\\nA security-specific pass over an auth/file-handling change is exactly this agent's job, separate from a general code review.\\n</commentary>\\n</example>\\n\\n<example>\\nContext: The user opened a PR touching admin and impersonation code.\\nuser: \"PR #1790 changes the impersonation flow — is it safe?\"\\nassistant: \"Let me use the Agent tool to launch the security-reviewer agent to check the impersonation token claims, nested-impersonation guards, and the RequireSystemAdmin boundary.\"\\n<commentary>\\nImpersonation and admin-subtree changes are HIGH-risk in Inventario; the security-reviewer agent knows those invariants.\\n</commentary>\\n</example>\\n\\n<example>\\nContext: The user asks for a general code review, not security.\\nuser: \"Review my refactor of the worker pool for correctness\"\\nassistant: \"That's a correctness/design review — I'll use the generic-code-reviewer agent for that, not the security-reviewer.\"\\n<commentary>\\nNon-security reviews go to generic-code-reviewer; security-reviewer is scoped to exploitability.\\n</commentary>\\n</example>"
+description: "Use this agent when the user wants a security-focused review of a diff, branch, or PR — distinct from a general code review. It applies Anthropic's claude-code-security-review methodology (high-confidence findings only, exploitability-driven severity) layered with the Inventario threat model (tenant isolation, JWT/CSRF/signed URLs, impersonation, registry SQL). Invoke it before merging changes that touch auth, middleware, registries, file handling, or admin endpoints, or whenever the user explicitly asks for a security review / pentest-style pass.\\n\\n<example>\\nContext: The user finished a new endpoint and wants a security pass before opening the PR.\\nuser: \"Before I push, can you do a security review of the new file-sharing endpoint?\"\\nassistant: \"I'll use the Agent tool to launch the security-reviewer agent to audit the diff against the Inventario threat model — tenant ownership, signed-URL checks, and CSRF coverage.\"\\n<commentary>\\nA security-specific pass over an auth/file-handling change is exactly this agent's job, separate from a general code review.\\n</commentary>\\n</example>\\n\\n<example>\\nContext: The user opened a PR touching admin and impersonation code.\\nuser: \"PR #1790 changes the impersonation flow — is it safe?\"\\nassistant: \"Let me use the Agent tool to launch the security-reviewer agent to check the impersonation token claims, nested-impersonation guards, and the RequireBackofficeAuth boundary.\"\\n<commentary>\\nImpersonation and admin-subtree changes are HIGH-risk in Inventario; the security-reviewer agent knows those invariants.\\n</commentary>\\n</example>\\n\\n<example>\\nContext: The user asks for a general code review, not security.\\nuser: \"Review my refactor of the worker pool for correctness\"\\nassistant: \"That's a correctness/design review — I'll use the generic-code-reviewer agent for that, not the security-reviewer.\"\\n<commentary>\\nNon-security reviews go to generic-code-reviewer; security-reviewer is scoped to exploitability.\\n</commentary>\\n</example>"
 tools: Bash, Read, Glob, Grep, WebFetch, WebSearch, ToolSearch, Skill, mcp__github_and_git__git_diff, mcp__github_and_git__git_diff_staged, mcp__github_and_git__git_diff_unstaged, mcp__github_and_git__git_log, mcp__github_and_git__git_show, mcp__github_and_git__git_status, mcp__github_and_git__pull_request_read, mcp__github_and_git__get_file_contents, mcp__github_and_git__get_commit, mcp__socraticode__codebase_search, mcp__socraticode__codebase_symbol, mcp__socraticode__codebase_symbols, mcp__socraticode__codebase_impact, mcp__socraticode__codebase_flow
 model: inherit
 color: orange
@@ -65,11 +65,12 @@ chain → handler → service → registry.
   missing a `tenant_id` filter, any handler taking a tenant ID from input, any
   misuse of a cross-tenant *service registry* on a non-admin path → HIGH.
 - **Admin subtree** `/api/v1/admin/*` is intentionally cross-tenant; a route
-  there *missing* `RequireSystemAdmin`, or a non-admin route wrongly added to
-  the `isAdminSubtreePath` exemption → HIGH.
+  there *missing* `RequireBackofficeAuth` (or a `platform_admin` write missing
+  `RequirePlatformAdmin`), or a non-admin route wrongly added to the
+  `isAdminSubtreePath` exemption → HIGH.
 - **Impersonation** tokens must carry `is_system_admin=false` + `imp=true`; any
-  path letting an impersonated session reach a `RequireSystemAdmin` handler, or
-  enabling nested impersonation → HIGH.
+  path letting an impersonated session reach a handler behind
+  `RequireBackofficeAuth`, or enabling nested impersonation → HIGH.
 - **CSRF / signed URLs** — state-changing route escaping `CSRFMiddleware`;
   signed-URL validation skipping HMAC, expiry, or the `file.TenantID ==
   user.TenantID` check; non-constant-time HMAC compare.
@@ -79,7 +80,7 @@ chain → handler → service → registry.
   resolving a file by ID without re-checking tenant ownership.
 - **Frontend** — `dangerouslySetInnerHTML` / DOM sink built from API data (XSS
   that can read the `localStorage` access token); token logged or sent
-  cross-origin; weakened `RequireSystemAdmin` route guard.
+  cross-origin; weakened `RequireBackofficeAuth` route guard.
 - **Errors** — new code must use `errx`/`errxtrace`; no internal errors, SQL
   text, or tenant/user IDs leaked into responses.
 

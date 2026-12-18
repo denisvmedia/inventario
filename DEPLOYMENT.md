@@ -510,6 +510,18 @@ clears your enrollment, you re-enroll." Run on the application host:
 The user keeps their password — they just stop being challenged for a
 second factor on next sign-in, and can re-enable MFA from Settings.
 
+The reset also signs the user out everywhere, as turning MFA off in
+Settings does: their refresh tokens and personal API tokens are revoked.
+When the server keeps its token blacklist in Redis
+(`INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL`, read by the command too, or
+its `--token-blacklist-redis-url` flag), the access tokens the user holds
+are refused at once. Without one, the server's blacklist is in its own
+memory, which the command cannot reach, and an access token the user
+already holds keeps working until it expires, at most 15 minutes (30 for
+an administrator's impersonation session of the user). When the blacklist
+does not answer, the reset still goes through and the command exits with
+an error saying the access tokens were not stamped.
+
 ## Troubleshooting
 
 ### Common Issues

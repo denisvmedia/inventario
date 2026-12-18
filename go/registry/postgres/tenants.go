@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -25,6 +26,14 @@ var _ registry.TenantRegistry = (*TenantRegistry)(nil)
 // registry.ErrDomainAlreadyExists. The callers check the domain before they
 // write, so this is what a write that raced past that check gets.
 const tenantDomainIndex = "tenants_domain_unique_idx"
+
+// tenantSlugIndex and tenantSlugConstraint both keep tenants.slug unique. A
+// write that takes a slug another tenant has fails on one of them, reported
+// as registry.ErrSlugAlreadyExists.
+const (
+	tenantSlugIndex      = "tenants_slug_idx"
+	tenantSlugConstraint = "tenants_slug_key"
+)
 
 type TenantRegistry struct {
 	dbx        *sqlx.DB
@@ -220,6 +229,74 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	}
 
 	return &tenant, nil
+}
+
+// UpdateFields writes the named columns in one UPDATE that matches the row by
+// id, and reads the row back from the same statement, so a column the write
+// does not name keeps what the row holds when the statement runs.
+func (r *TenantRegistry) UpdateFields(ctx context.Context, tenant models.Tenant, fields ...registry.TenantField) (*models.Tenant, error) {
+	if err := registry.CheckTenantFieldsUpdate(tenant, fields); err != nil {
+		return nil, err
+	}
+
+	args := []any{tenant.ID}
+	sets := make([]string, 0, len(fields)+1)
+	written := make(map[registry.TenantField]bool, len(fields))
+	for _, field := range fields {
+		if written[field] {
+			continue
+		}
+		written[field] = true
+		args = append(args, tenantFieldValue(tenant, field))
+		sets = append(sets, fmt.Sprintf("%s = $%d", field, len(args)))
+	}
+	args = append(args, models.DBTime(time.Now()))
+	sets = append(sets, fmt.Sprintf("updated_at = $%d", len(args)))
+
+	var stored models.Tenant
+	reg := r.newSQLRegistry()
+	err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`UPDATE %s SET %s WHERE id = $1 RETURNING %s`,
+			r.tableNames.Tenants(), strings.Join(sets, ", "), store.Columns[models.Tenant]())
+		err := tx.GetContext(ctx, &stored, query, args...)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "Tenant", "entity_id", tenant.ID))
+		}
+		if err != nil {
+			return errxtrace.Wrap("failed to update the tenant", err)
+		}
+		return nil
+	})
+	switch {
+	case err == nil:
+		return &stored, nil
+	case isUniqueViolationOn(err, tenantDomainIndex):
+		return nil, errxtrace.Classify(registry.ErrDomainAlreadyExists, errx.Attrs("domain", tenantDomain(tenant)))
+	case isUniqueViolationOn(err, tenantSlugIndex), isUniqueViolationOn(err, tenantSlugConstraint):
+		return nil, errxtrace.Classify(registry.ErrSlugAlreadyExists, errx.Attrs("slug", tenant.Slug))
+	default:
+		return nil, err
+	}
+}
+
+// tenantFieldValue is the value UpdateFields writes for field.
+func tenantFieldValue(tenant models.Tenant, field registry.TenantField) any {
+	switch field {
+	case registry.TenantFieldName:
+		return tenant.Name
+	case registry.TenantFieldSlug:
+		return tenant.Slug
+	case registry.TenantFieldDomain:
+		return tenant.Domain
+	case registry.TenantFieldStatus:
+		return string(tenant.Status)
+	case registry.TenantFieldSettings:
+		return tenant.Settings
+	case registry.TenantFieldRegistrationMode:
+		return string(tenant.RegistrationMode)
+	}
+	// CheckTenantFieldsUpdate refused every other field before the query.
+	return nil
 }
 
 // tenantDomain is the tenant's domain for an error attribute, empty when it

@@ -9,6 +9,7 @@ import (
 
 	"go.5x5.cz/inventario/cmd/internal/command"
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/cmd/inventario/shared/tokenblacklist"
 	"go.5x5.cz/inventario/services/admin"
 )
 
@@ -19,7 +20,8 @@ import (
 type Command struct {
 	command.Base
 
-	config Config
+	config    Config
+	blacklist tokenblacklist.Config
 }
 
 // New creates the user mfa-reset command.
@@ -27,6 +29,7 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 	c := &Command{}
 
 	shared.TryReadSection("users.mfa_reset", &c.config)
+	tokenblacklist.ReadConfig(&c.blacklist)
 
 	c.Base = command.NewBase(&cobra.Command{
 		Use:   "mfa-reset <id-or-email>",
@@ -41,6 +44,16 @@ event to the user's login history.
 The user keeps their password — they just stop being prompted for a
 second factor at sign-in, and can re-enable MFA from
 Settings → Privacy & Security whenever they want.
+
+The reset also signs the user out everywhere, as turning two-factor
+authentication off in the app does: their refresh tokens and personal API
+tokens are revoked. When the server keeps its token blacklist in Redis
+(--token-blacklist-redis-url, which defaults to the server's own setting),
+the access tokens the user holds are refused at once too. Without one, the
+server's blacklist is in its own memory, which the command cannot reach, and
+an access token the user already holds keeps working until it expires, at
+most 15 minutes (30 for an administrator's impersonation session of the
+user).
 
 SAFETY FEATURES:
   • User details display before reset
@@ -74,6 +87,7 @@ Examples:
 func (c *Command) registerFlags() {
 	shared.RegisterDryRunFlag(c.Cmd(), &c.config.DryRun)
 	c.Cmd().Flags().BoolVar(&c.config.Force, "force", c.config.Force, "Skip confirmation prompts")
+	tokenblacklist.RegisterFlag(c.Cmd(), &c.blacklist)
 }
 
 func (c *Command) resetMFA(cfg *Config, dbConfig *shared.DatabaseConfig, idOrEmail string) error {
@@ -123,6 +137,7 @@ func (c *Command) resetMFA(cfg *Config, dbConfig *shared.DatabaseConfig, idOrEma
 	fmt.Fprintln(out, "  • The user's TOTP secret will be deleted")
 	fmt.Fprintln(out, "  • All backup codes will be invalidated")
 	fmt.Fprintln(out, "  • The user can re-enroll via Settings → Privacy & Security")
+	fmt.Fprintln(out, "  • The user will be signed out everywhere: sessions and API tokens are revoked")
 	fmt.Fprintln(out, "  • An 'mfa_admin_reset' row will appear in their login history")
 	fmt.Fprintln(out)
 
@@ -130,6 +145,16 @@ func (c *Command) resetMFA(cfg *Config, dbConfig *shared.DatabaseConfig, idOrEma
 		fmt.Fprintln(out, "💡 This is a dry run. To perform the actual reset, run the command without --dry-run")
 		return nil
 	}
+
+	blacklisted, closeBlacklist, unstamped := tokenblacklist.Connect(context.Background(), c.blacklist, adminService)
+	if unstamped != nil {
+		fmt.Fprintln(out, tokenblacklist.Unreachable(unstamped))
+	}
+	defer func() {
+		if closeErr := closeBlacklist(); closeErr != nil {
+			fmt.Fprintf(out, "Warning: failed to close the token blacklist connection: %v\n", closeErr)
+		}
+	}()
 
 	if !cfg.Force {
 		if !c.confirmReset(user.Email, user.Name) {
@@ -140,7 +165,7 @@ func (c *Command) resetMFA(cfg *Config, dbConfig *shared.DatabaseConfig, idOrEma
 
 	_, hadEnrollment, err := adminService.ResetUserMFA(context.Background(), idOrEmail)
 	if err != nil {
-		return fmt.Errorf("failed to reset MFA: %w", err)
+		return fmt.Errorf("MFA reset: %w", err)
 	}
 
 	if hadEnrollment {
@@ -148,7 +173,16 @@ func (c *Command) resetMFA(cfg *Config, dbConfig *shared.DatabaseConfig, idOrEma
 	} else {
 		fmt.Fprintln(out, "ℹ️  No MFA enrollment was present — nothing to remove.")
 	}
+	if blacklisted {
+		fmt.Fprintln(out, "The user was signed out everywhere: their sessions and API tokens were revoked, and the access tokens they hold are refused from now on.")
+	} else {
+		fmt.Fprintln(out, "The user's sessions and API tokens were revoked.")
+		fmt.Fprintln(out, tokenblacklist.NotStampedNote)
+	}
 	fmt.Fprintf(out, "User: %s (%s)\n", user.Name, user.Email)
+	if unstamped != nil {
+		return tokenblacklist.NotStamped(unstamped)
+	}
 	return nil
 }
 

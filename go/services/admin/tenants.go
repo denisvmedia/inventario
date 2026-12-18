@@ -64,10 +64,11 @@ func ConfirmTenantDeletion(tenant *models.Tenant, typed string) error {
 // SetTokenBlacklist wires the access-token blacklist that EndUserSessions
 // stamps, so access tokens issued before the stamp are refused at once. ttl
 // is how long the stamp lasts and must outlast an access token. Without a
-// blacklist, as in the CLI, the access tokens of a deactivated user and of a
-// suspended tenant's users are still refused, because the authentication
-// middleware checks both on every request; an access token of a user whose
-// password was set keeps working until it expires.
+// blacklist (the CLI when the server keeps its blacklist in its own memory),
+// the access tokens of a deactivated user and of a suspended tenant's users
+// are still refused, because the authentication middleware checks both on
+// every request; an access token of a user whose password was set or whose
+// second factor was reset keeps working until it expires.
 func (s *Service) SetTokenBlacklist(blacklist services.TokenBlacklister, ttl time.Duration) {
 	s.blacklist = blacklist
 	s.blacklistTTL = ttl
@@ -75,8 +76,8 @@ func (s *Service) SetTokenBlacklist(blacklist services.TokenBlacklister, ttl tim
 
 // SuspendTenant sets the tenant's status to suspended and ends the sessions
 // of every user in it (see EndTenantSessions). A suspended tenant's users
-// cannot sign in. Suspending a tenant that is already suspended ends the
-// sessions again and changes nothing else.
+// cannot sign in. Suspending a tenant that is already suspended writes the
+// status and ends the sessions again.
 //
 // When the error wraps ErrTenantSessionsNotEnded the status was saved and the
 // returned tenant is the saved row.
@@ -95,12 +96,13 @@ func (s *Service) setTenantStatus(ctx context.Context, idOrSlug string, status m
 	if err != nil {
 		return nil, err
 	}
-	if tenant.Status != status {
-		tenant.Status = status
-		tenant, err = s.factorySet.TenantRegistry.Update(ctx, *tenant)
-		if err != nil {
-			return nil, errxtrace.Wrap("failed to update the tenant status", err)
-		}
+	// The status is written even when the read above shows it already, so a
+	// status change made since the read does not outlast this one. Only the
+	// status is written, so an edit of the tenant made since the read stays.
+	tenant.Status = status
+	tenant, err = s.factorySet.TenantRegistry.UpdateFields(ctx, *tenant, registry.TenantFieldStatus)
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to update the tenant status", err)
 	}
 	if status == models.TenantStatusActive {
 		return tenant, nil

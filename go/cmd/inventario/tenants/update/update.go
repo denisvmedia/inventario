@@ -13,6 +13,7 @@ import (
 
 	"go.5x5.cz/inventario/cmd/internal/command"
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/cmd/inventario/shared/tokenblacklist"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/services/admin"
 )
@@ -21,7 +22,8 @@ import (
 type Command struct {
 	command.Base
 
-	config Config
+	config    Config
+	blacklist tokenblacklist.Config
 }
 
 // New creates a new tenant update command
@@ -30,6 +32,7 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 
 	// Load default configuration from struct tags
 	shared.TryReadSection("tenants.update", &c.config)
+	tokenblacklist.ReadConfig(&c.blacklist)
 
 	c.Base = command.NewBase(&cobra.Command{
 		Use:   "update <tenant-id-or-slug>",
@@ -37,7 +40,18 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 		Long: `Update an existing tenant in the system.
 
 This command allows you to update tenant information such as name, slug, domain, 
-status, and settings.
+status, and settings. Only the fields you pass are written, so a change made
+to any other field in the meantime, in the back office or by another command,
+stays.
+
+A status other than active ends the sessions of every user in the tenant, as
+a suspension in the back office does: their refresh tokens and personal API
+tokens are revoked, and their requests are refused while the tenant is not
+active. When the server keeps its token blacklist in Redis
+(--token-blacklist-redis-url, which defaults to the server's own setting), the
+access tokens they hold are stamped there too, so they stay refused if the
+tenant is made active again before they expire. Without one, the server's
+blacklist is in its own memory, which the command cannot reach.
 
 Examples:
   # Interactive mode
@@ -69,6 +83,7 @@ func (c *Command) registerFlags() {
 	c.Cmd().Flags().StringVar(&c.config.Settings, "settings", c.config.Settings, "New tenant settings as JSON")
 	c.Cmd().Flags().StringVar(&c.config.RegistrationMode, "registration-mode", c.config.RegistrationMode, "Registration mode (open, approval, closed)")
 	c.Cmd().Flags().BoolVar(&c.config.Interactive, "interactive", c.config.Interactive, "Prompt for each field")
+	tokenblacklist.RegisterFlag(c.Cmd(), &c.blacklist)
 }
 
 // updateTenant handles the tenant update process
@@ -122,13 +137,27 @@ func (c *Command) updateTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idO
 		return nil
 	}
 
+	var unstamped error
+	if updateReq.Status != nil && *updateReq.Status != models.TenantStatusActive {
+		_, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService)
+		if err != nil {
+			fmt.Fprintln(out, tokenblacklist.Unreachable(err))
+			unstamped = err
+		}
+		defer func() {
+			if closeErr := closeBlacklist(); closeErr != nil {
+				fmt.Fprintf(out, "Warning: failed to close the token blacklist connection: %v\n", closeErr)
+			}
+		}()
+	}
+
 	// Update the tenant via service
 	finalTenant, err := adminService.UpdateTenant(context.Background(), idOrSlug, *updateReq)
 	if errors.Is(err, admin.ErrTenantSessionsNotEnded) {
 		// The update is saved; only ending some sessions failed. The tenant's
 		// users are refused anyway while it is not active.
 		fmt.Fprintln(out, "Tenant updated, but ending the sessions of some of its users failed.")
-		fmt.Fprintln(out, "Their requests are refused while the tenant is not active. Suspend the tenant in the back office to end the remaining sessions.")
+		fmt.Fprintln(out, "Their requests are refused while the tenant is not active. Run the command again, or suspend the tenant in the back office, to end the remaining sessions.")
 		c.printTenantInfo(finalTenant)
 		return fmt.Errorf("tenant updated, but ending its sessions failed: %w", err)
 	}
@@ -139,6 +168,9 @@ func (c *Command) updateTenant(cfg *Config, dbConfig *shared.DatabaseConfig, idO
 	fmt.Fprintln(out, "✅ Tenant updated successfully!")
 	c.printTenantInfo(finalTenant)
 
+	if unstamped != nil {
+		return tokenblacklist.NotStamped(unstamped)
+	}
 	return nil
 }
 
@@ -274,7 +306,10 @@ func (c *Command) updateDomain(cfg *Config, original *models.Tenant, req *admin.
 
 // updateStatus handles status field updates
 func (c *Command) updateStatus(cfg *Config, original *models.Tenant, req *admin.TenantUpdateRequest) (bool, error) {
-	if cfg.Status != "" && models.TenantStatus(cfg.Status) != original.Status {
+	// A status is sent even when it equals the one read, as the back
+	// office's Suspend does: it is written again, and a status other than
+	// active ends the sessions again.
+	if cfg.Status != "" {
 		status := models.TenantStatus(cfg.Status)
 		req.Status = &status
 		return true, nil

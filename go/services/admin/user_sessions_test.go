@@ -12,9 +12,9 @@ import (
 )
 
 // `inventario users update --active=false` and `--password` end every
-// session of the user, as the back office's block does. The command wires no
-// access-token blacklist, so neither does the test. The other users of the
-// tenant stay signed in.
+// session of the user, as the back office's block does. Without a shared
+// access-token blacklist the command wires none, and neither does the test.
+// The other users of the tenant stay signed in.
 func TestService_UpdateUser_DeactivatingOrSettingThePasswordEndsTheSessions(t *testing.T) {
 	models.SetBcryptCostForTesting(t, bcrypt.MinCost)
 	testCases := []struct {
@@ -35,6 +35,7 @@ func TestService_UpdateUser_DeactivatingOrSettingThePasswordEndsTheSessions(t *t
 			_, err := env.svc.UpdateUser(ctx, user.ID, tc.req)
 
 			c.Assert(err, qt.IsNil)
+			c.Assert(tc.req.EndsSessions(), qt.IsTrue)
 			refresh, err := env.fs.RefreshTokenRegistry.GetByTokenHash(ctx, "refresh-"+user.ID)
 			c.Assert(err, qt.IsNil)
 			c.Assert(refresh.IsValid(), qt.IsFalse)
@@ -65,6 +66,31 @@ func TestService_UpdateUser_OtherChangesKeepTheSessions(t *testing.T) {
 
 			c.Assert(err, qt.IsNil)
 			c.Assert(env.signedIn(c, env.members[0]), qt.IsTrue)
+			c.Assert(tc.req.EndsSessions(), qt.IsFalse)
 		})
 	}
+}
+
+// `inventario users mfa-reset` ends every session of the user, as turning
+// two-factor authentication off in the app does: refresh tokens and API
+// tokens are revoked and, with a blacklist wired, access tokens are refused.
+// The other users stay signed in.
+func TestService_ResetUserMFA_EndsTheSessions(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	env := newSessionEnv(c)
+	user := env.members[0]
+	_, err := env.fs.UserMFASecretRegistry.Create(ctx, models.UserMFASecret{
+		TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: user.TenantID, UserID: user.ID},
+		SecretEncrypted:         "cipher",
+	})
+	c.Assert(err, qt.IsNil)
+
+	_, hadEnrollment, err := env.svc.ResetUserMFA(ctx, user.Email)
+
+	c.Assert(err, qt.IsNil)
+	c.Assert(hadEnrollment, qt.IsTrue)
+	c.Assert(env.signedIn(c, user), qt.IsFalse)
+	c.Assert(env.signedIn(c, env.members[1]), qt.IsTrue)
+	c.Assert(env.signedIn(c, env.outsider), qt.IsTrue)
 }
