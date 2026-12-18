@@ -438,7 +438,7 @@ function RevealStep({
             id={inputId}
             readOnly
             value={secret}
-            className="font-mono text-xs"
+            className="font-mono md:text-xs"
             onFocus={(e) => e.currentTarget.select()}
             data-testid="api-token-secret"
           />

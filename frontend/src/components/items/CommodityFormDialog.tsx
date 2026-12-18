@@ -2619,7 +2619,7 @@ function BasicsStep(props: any) {
         </FieldLabel>
         <Input
           id="commodity-short-name"
-          className="font-mono text-sm"
+          className="font-mono md:text-sm"
           aria-required
           placeholder={t("commodities:fields.shortNamePlaceholder")}
           {...register("short_name", {
@@ -3031,7 +3031,7 @@ function PurchaseStep(props: any) {
         <Label htmlFor="commodity-serial">{t("commodities:fields.serialNumber")}</Label>
         <Input
           id="commodity-serial"
-          className="font-mono text-sm"
+          className="font-mono md:text-sm"
           placeholder={t("commodities:fields.serialNumberPlaceholder")}
           {...register("serial_number")}
         />
@@ -4027,7 +4027,7 @@ function UrlList({
                   type="url"
                   placeholder={placeholder}
                   className={cn(
-                    "flex-1 text-sm",
+                    "flex-1 md:text-sm",
                     rowError && "border-destructive focus-visible:ring-destructive/20"
                   )}
                   aria-invalid={!!rowError}

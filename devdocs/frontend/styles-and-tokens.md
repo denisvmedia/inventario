@@ -122,7 +122,10 @@ because its placement code assumes that width). The `text-[10px]` and
 `text-[11px]` labels stay in px on purpose: they are the smallest text in
 the app, and Compact would take them under 10px. The `Input` and `Textarea`
 primitives keep 16px text below `md` whatever the density, because iOS
-Safari zooms into a focused field with smaller text.
+Safari zooms into a focused field with smaller text; a field that needs
+smaller text sets it from `md` up (`md:text-sm`), because a plain `text-sm`
+replaces that floor. A touch target that must stay 44px uses
+`size-[max(2.75rem,44px)]`, not `size-11`, which Compact takes to 38.5px.
 
 The provider also mirrors the value into `<html data-density="…">`, so CSS
 can tune a surface further for one density:
