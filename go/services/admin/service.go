@@ -261,6 +261,11 @@ func (s *Service) ListTenants(ctx context.Context, req TenantListRequest) (*Tena
 // tenant already has with ErrTenantDomainTaken. A request that sets nothing
 // writes nothing and returns the stored tenant.
 //
+// Settings are written the same way, key by key: a key req.Settings sets to
+// nil is removed, and a key it does not name keeps its value. A key the
+// application manages itself is refused with ErrTenantSettingsKeyManaged
+// before anything is written (CheckTenantSettingsKeys).
+//
 // A status other than active ends the sessions of every user in the tenant,
 // as SuspendTenant does. When the error wraps ErrTenantSessionsNotEnded the
 // update was saved and the returned tenant is the saved row.
@@ -269,12 +274,32 @@ func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantU
 	if err != nil {
 		return nil, err
 	}
-	previousDomain := tenant.Domain
-
-	fields := applyTenantUpdate(tenant, req)
-	if len(fields) == 0 {
-		return tenant, nil
+	if err := CheckTenantSettingsKeys(req.Settings); err != nil {
+		return nil, err
 	}
+
+	previousDomain := tenant.Domain
+	updatedTenant := tenant
+	if fields := applyTenantUpdate(tenant, req); len(fields) > 0 {
+		if updatedTenant, err = s.updateTenantFields(ctx, tenant, previousDomain, fields); err != nil {
+			return nil, err
+		}
+	}
+	if len(req.Settings) > 0 {
+		if updatedTenant, err = s.writeTenantSettings(ctx, tenant.ID, req.Settings); err != nil {
+			return nil, err
+		}
+	}
+
+	if req.Status != nil && *req.Status != models.TenantStatusActive {
+		return updatedTenant, s.EndTenantSessions(ctx, updatedTenant.ID)
+	}
+	return updatedTenant, nil
+}
+
+// updateTenantFields validates tenant, to which applyTenantUpdate applied the
+// update, and writes fields. previousDomain is the domain it had before.
+func (s *Service) updateTenantFields(ctx context.Context, tenant *models.Tenant, previousDomain *string, fields []registry.TenantField) (*models.Tenant, error) {
 	if err := tenant.ValidateWithContext(ctx); err != nil {
 		return nil, fmt.Errorf("tenant validation failed: %w", err)
 	}
@@ -285,20 +310,15 @@ func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantU
 			return nil, err
 		}
 	}
-
 	updatedTenant, err := s.factorySet.TenantRegistry.UpdateFields(ctx, *tenant, fields...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update tenant: %w", tenantDomainTaken(err, tenant.Domain))
 	}
-
-	if req.Status != nil && *req.Status != models.TenantStatusActive {
-		return updatedTenant, s.EndTenantSessions(ctx, updatedTenant.ID)
-	}
 	return updatedTenant, nil
 }
 
-// applyTenantUpdate sets the fields of req on tenant and returns the columns
-// they are stored in.
+// applyTenantUpdate sets the fields of req other than the settings on tenant
+// and returns the columns they are stored in.
 func applyTenantUpdate(tenant *models.Tenant, req TenantUpdateRequest) []registry.TenantField {
 	var fields []registry.TenantField
 	if req.Name != nil {
@@ -316,10 +336,6 @@ func applyTenantUpdate(tenant *models.Tenant, req TenantUpdateRequest) []registr
 	if req.Status != nil {
 		tenant.Status = *req.Status
 		fields = append(fields, registry.TenantFieldStatus)
-	}
-	if req.Settings != nil {
-		tenant.Settings = req.Settings
-		fields = append(fields, registry.TenantFieldSettings)
 	}
 	if req.RegistrationMode != nil {
 		tenant.RegistrationMode = *req.RegistrationMode

@@ -44,6 +44,12 @@ status, and settings. Only the fields you pass are written, so a change made
 to any other field in the meantime, in the back office or by another command,
 stays.
 
+--settings takes a JSON object and writes the keys it names, one by one: a
+key set to null is removed, and a key it does not name keeps its value, so
+'{}' writes nothing. The ai_vision key holds the AI scan settings, which are
+edited in the back office with their own guard against overwriting a
+concurrent change; the command refuses settings that name it.
+
 A status other than active ends the sessions of every user in the tenant, as
 a suspension in the back office does: their refresh tokens and personal API
 tokens are revoked, and their requests are refused while the tenant is not
@@ -80,7 +86,7 @@ func (c *Command) registerFlags() {
 	c.Cmd().Flags().StringVar(&c.config.Slug, "slug", c.config.Slug, "New tenant slug")
 	c.Cmd().Flags().StringVar(&c.config.Domain, "domain", c.config.Domain, "New tenant domain; an empty value (--domain=) removes the domain")
 	c.Cmd().Flags().StringVar(&c.config.Status, "status", c.config.Status, "New tenant status (active, suspended, inactive)")
-	c.Cmd().Flags().StringVar(&c.config.Settings, "settings", c.config.Settings, "New tenant settings as JSON")
+	c.Cmd().Flags().StringVar(&c.config.Settings, "settings", c.config.Settings, "Tenant settings keys to write, as a JSON object (null removes a key)")
 	c.Cmd().Flags().StringVar(&c.config.RegistrationMode, "registration-mode", c.config.RegistrationMode, "Registration mode (open, approval, closed)")
 	c.Cmd().Flags().BoolVar(&c.config.Interactive, "interactive", c.config.Interactive, "Prompt for each field")
 	tokenblacklist.RegisterFlag(c.Cmd(), &c.blacklist)
@@ -323,6 +329,9 @@ func (c *Command) updateSettings(cfg *Config, req *admin.TenantUpdateRequest) (b
 		var settings map[string]any
 		if err := json.Unmarshal([]byte(cfg.Settings), &settings); err != nil {
 			return false, fmt.Errorf("invalid settings JSON: %w", err)
+		}
+		if err := admin.CheckTenantSettingsKeys(settings); err != nil {
+			return false, fmt.Errorf("invalid settings: %w (edit the AI scan settings in the back office)", err)
 		}
 		req.Settings = settings
 		return true, nil
