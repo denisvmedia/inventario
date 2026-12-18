@@ -12,8 +12,9 @@
  * when a control cannot be reached or does not show its focus.
  *
  * What a screen reader announces is checked through the accessibility tree:
- * dialogs are named and described, toasts land in Sonner's polite live
- * region, a field with an error is marked invalid and points at the error
+ * dialogs are named and described, toasts land in the app's polite live
+ * region once the focus has settled (Sonner's own list is not live, so a
+ * toast is said once), a field with an error is marked invalid and points at the error
  * or the error is an alert, and the item list says how many items a search
  * found and how many are selected. A page opened from the sidebar or one of
  * its menus puts the focus on its heading, which a screen reader reads out
@@ -39,9 +40,19 @@ import { describeFocus, expectFocusVisible, retype, tabKey, tabTo } from '../uti
 
 const PHOTO = fileURLToPath(new URL('../fixtures/files/image.jpg', import.meta.url));
 
-/** Sonner's live region: a toast is announced when its text lands here. */
-function toasts(page: Page): Locator {
-  return page.locator('section[aria-live="polite"]');
+/** Sonner's list of toasts, which a toast shows in. */
+function toastList(page: Page): Locator {
+  return page.locator('section[aria-label^="Notifications"]');
+}
+
+/**
+ * A toast is announced once: its text lands in the app's polite live region
+ * after the focus has settled, and Sonner's list is not a live region of
+ * its own.
+ */
+async function expectToastAnnounced(page: Page, text: string | RegExp) {
+  await expect(page.locator('[role="log"][aria-live="polite"]')).toContainText(text);
+  await expect(toastList(page)).toHaveAttribute('aria-live', 'off');
 }
 
 /** Presses `key` on the focused control, which must be `target`. */
@@ -105,7 +116,7 @@ async function expectFieldError(field: Locator, message: string | RegExp) {
 
 /** Tab on the last control before the toasts reaches a toast, and the next Tab leaves it. */
 async function expectToastsDoNotTrap(page: Page, toast: string) {
-  const item = toasts(page).locator('[data-sonner-toast]').filter({ hasText: toast });
+  const item = toastList(page).locator('[data-sonner-toast]').filter({ hasText: toast });
   await expect(item).toBeVisible();
   // Where the focus was before the Tab that reached the toast; the start,
   // when that was the first Tab.
@@ -226,7 +237,7 @@ test.describe('keyboard-only walk', () => {
       slug: decodeURIComponent(page.url().split('/g/')[1].split('/')[0]),
     };
     try {
-      await expect(toasts(page)).toContainText('Group created.');
+      await expectToastAnnounced(page, 'Group created.');
       // The form is gone with the button that had the focus: the new
       // group's page takes it.
       await expectHeadingFocused(page, 'All Items');
@@ -276,7 +287,7 @@ test.describe('keyboard-only walk', () => {
     await tabTo(page, savePlace);
     await press(savePlace, 'Enter');
     await expect(dialog).toBeHidden();
-    await expect(toasts(page)).toContainText(/Location (created|added)/);
+    await expectToastAnnounced(page, /Location (created|added)/);
     // The first place moves Add location from the empty state to the
     // header, a new button: the page heading takes the focus.
     await expectHeadingFocused(page, 'Locations');
@@ -293,7 +304,7 @@ test.describe('keyboard-only walk', () => {
     await page.keyboard.type('Keyboard area');
     await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
-    await expect(toasts(page)).toContainText(/Area (created|added)/);
+    await expectToastAnnounced(page, /Area (created|added)/);
     await expect(addArea, `focus is on ${await describeFocus(page)}`).toBeFocused();
 
     // An item with a photo.
@@ -430,7 +441,7 @@ test.describe('keyboard-only walk', () => {
     await tabTo(page, apply);
     await press(apply, 'Enter');
     await expect(dialog).toBeHidden();
-    await expect(toasts(page)).toContainText(/2 items/);
+    await expectToastAnnounced(page, /2 items/);
     // The change clears the selection, and the bar with the Edit button
     // that opened the dialog goes with it: the page heading takes the
     // focus.
@@ -546,7 +557,7 @@ test.describe('keyboard-only walk', () => {
       await tabTo(page, save);
       await press(save, 'Enter');
       await expect(page.getByTestId('profile-save-success')).toBeVisible();
-      await expect(toasts(page)).toContainText('Profile saved.');
+      await expectToastAnnounced(page, 'Profile saved.');
       // Save locked itself while the request ran and has the focus again.
       await expect(save, `focus is on ${await describeFocus(page)}`).toBeFocused();
       await expectToastsDoNotTrap(page, 'Profile saved.');
@@ -580,7 +591,7 @@ test.describe('keyboard-only walk', () => {
     await tabTo(page, save);
     await press(save, 'Enter');
     await expect(edit).toBeFocused();
-    await expect(toasts(page)).toContainText('Item saved.');
+    await expectToastAnnounced(page, 'Item saved.');
     await expectToastsDoNotTrap(page, 'Item saved.');
   });
 });
@@ -667,8 +678,10 @@ test.describe('keyboard-only walk: the app shell', () => {
     const save = page.getByTestId('profile-save');
     await tabTo(page, save);
     await press(save, 'Enter');
-    await expect(toasts(page)).toContainText('Profile saved.');
-    const item = toasts(page).locator('[data-sonner-toast]').filter({ hasText: 'Profile saved.' });
+    await expectToastAnnounced(page, 'Profile saved.');
+    const item = toastList(page)
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Profile saved.' });
     await tabToToast(page, item);
     // Sonner's default duration is 4 seconds.
     await page.waitForTimeout(6_000);

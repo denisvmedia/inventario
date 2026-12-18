@@ -620,13 +620,13 @@ test.describe('Remove Member — last admin protection (#1257)', () => {
       // button carries the `confirm-accept` testid the project uses.
       await page.click('[data-testid="confirm-accept"]');
 
-      // Sonner renders into a portal as a role=status region; locate the
-      // toast by its localized copy. Matching "delete the group instead"
-      // pins the typed branch (members:errors.lastMember) vs. the generic
-      // parseServerError fallback ("Couldn't load…").
-      await expect(page.getByText(/delete the group instead/i)).toBeVisible({
-        timeout: 5000,
-      });
+      // Locate the toast by its localized copy, among the toasts: the live
+      // region that announces it holds the same text. Matching "delete the
+      // group instead" pins the typed branch (members:errors.lastMember) vs.
+      // the generic parseServerError fallback ("Couldn't load…").
+      await expect(
+        page.locator('[data-sonner-toast]').filter({ hasText: /delete the group instead/i }),
+      ).toBeVisible({ timeout: 5000 });
     } finally {
       // Even though we mocked the DELETE response, the cleanup below
       // hits the real BE — that's what actually removes the test group.
