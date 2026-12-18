@@ -106,8 +106,8 @@ jobs:
 
       - name: Report translation status
         # Lists the cs/ru pages that are missing or older than their English
-        # page in the job summary. Informational: English is the bar, so a
-        # missing or stale translation never fails the build.
+        # page in the job summary. The check that fails a pull request on
+        # them runs after the build, so a build error shows up first.
         continue-on-error: true
         run: node docs/site/scripts/translation-status.mjs --markdown >> "$GITHUB_STEP_SUMMARY"
 
@@ -180,6 +180,13 @@ jobs:
             git worktree remove --force "$workdir" || true
             echo "::endgroup::"
           done
+
+      - name: Require current translations
+        # A pull request that adds or changes an English page updates its cs
+        # and ru pages in the same change (CONTRIBUTING.md, "Translating a
+        # page"). Pull requests only: a push to master always deploys.
+        if: github.event_name == 'pull_request'
+        run: node docs/site/scripts/translation-status.mjs --strict
 
       - name: Generate root version index + redirect
         if: github.event_name == 'push'
