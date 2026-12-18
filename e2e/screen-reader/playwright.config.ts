@@ -23,7 +23,12 @@ export default withGuidepup({
   timeout: 10 * 60 * 1000,
   expect: { timeout: 10_000 },
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  // The walk reads VoiceOver's last phrase by polling it. On a busy GitHub
+  // runner a poll can come too late and find the hint VoiceOver says after
+  // an announcement instead of the announcement, and Guidepup can fail to
+  // find the web content when it starts. A regression fails every attempt;
+  // a test that passes on a retry is reported as flaky.
+  retries: process.env.CI ? 2 : 0,
   reportSlowTests: null,
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }]]
