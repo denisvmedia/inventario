@@ -296,7 +296,7 @@ function TenantHeaderCard({ tenant, canManage }: { tenant: AdminTenant; canManag
               <Button
                 size="sm"
                 variant="outline"
-                className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:text-destructive"
                 onClick={() => setDialog("suspend")}
                 data-testid="admin-tenant-suspend"
               >

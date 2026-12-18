@@ -350,7 +350,7 @@ export function FileDetailSheet({
               <Button
                 variant="outline"
                 size="sm"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:text-destructive"
                 onClick={onDelete}
                 disabled={deleteMutation.isPending}
                 data-testid="file-detail-delete"

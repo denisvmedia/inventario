@@ -369,7 +369,7 @@ function UserDetailContent({ user }: { user: AdminUserDetail }) {
             <Button
               size="sm"
               variant="outline"
-              className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:text-destructive"
               onClick={() => openDialog("block")}
               data-testid="admin-user-block"
             >

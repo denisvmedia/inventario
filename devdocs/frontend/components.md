@@ -206,6 +206,18 @@ passes on it: the Attach existing picker marks a selected file with a ring
 and `bg-accent/40`, `dark:bg-accent/15` in dark mode, where muted text on
 the 40% tint is 2.82:1.
 
+The focus rings and the checkbox of a selected row follow the row as well.
+`--ring` on the accent is 1.01:1 in dark mode, so a ring on the row takes
+`accent-foreground` in the selected state. The file list's desktop button
+is as tall as its row, so the row draws the button's ring inset on its own
+background (`ring-inset has-[>button:not([role=checkbox]):focus-visible]:ring-2`);
+a ring around the button would fall on the dark card next to the row, where
+accent-foreground is 1.11:1. The checkbox of a selected row gets its ring in
+`accent-foreground` with an accent gap, and in dark mode a checked box in
+`accent-foreground` with a `primary` check, since the primitive's dark
+`bg-primary` is 1.75:1 on the accent (`SELECTED_CHECKBOX` in
+`FileListRow.tsx`).
+
 `frontend/src/__tests__/token-contrast.test.ts` scans every item and every
 `data-[...]:bg-accent` row for content with a color of its own that does
 not follow, every element that sets `bg-accent` in some state for the
@@ -233,7 +245,7 @@ A red outline trigger takes this className:
 <Button
   variant="outline"
   size="sm"
-  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+  className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:text-destructive"
   onClick={() => setDeleteOpen(true)}
   aria-label={t("commodities:detail.delete")}
 >
@@ -258,16 +270,20 @@ A red ghost trigger adds `dark:hover:bg-destructive/10` and
 
 `hover:text-destructive` is needed: both variants set
 `hover:text-accent-foreground`, which turns the text dark on the red hover.
-In dark mode the ghost variant hovers on `dark:hover:bg-accent/50` with
-`dark:hover:text-foreground` (the dark accent-foreground on that tint is
-2.82:1, #3347). Both classes outrank the `hover:` ones in dark mode, so
-without `dark:hover:bg-destructive/10` the red icon sits on the amber tint
-at about 2.3:1 (#3148), and without `dark:hover:text-destructive` it loses
-its red on hover. The outline variant's `dark:hover:bg-input/50` keeps the red
-above 4.5:1 and needs no override. `frontend/src/__tests__/token-contrast.test.ts`
-fails on a red ghost button without the dark tint or the dark text. The
-className is written at the call site, as the mock does, and is not a
-`Button` variant.
+In dark mode the ghost variant hovers on `dark:hover:bg-accent/50` and the
+outline variant on `dark:hover:bg-input/50`, both with
+`dark:hover:text-foreground` (the dark accent-foreground is 2.82:1 on the
+ghost tint, #3347, and 1.17:1 to 1.53:1 on the outline tint, #3352). These
+classes outrank the `hover:` ones in dark mode, so without
+`dark:hover:text-destructive` a red trigger loses its red on hover, and
+without `dark:hover:bg-destructive/10` a red ghost icon sits on the amber
+tint at about 2.3:1 (#3148). The outline variant's `dark:hover:bg-input/50`
+keeps the red above 4.5:1 and needs no dark tint; in light mode its
+`hover:bg-accent` puts red at 3.65:1, so `hover:bg-destructive/10` is needed.
+`frontend/src/__tests__/token-contrast.test.ts` fails on a red ghost button
+without the dark tint or the dark text, and on a red outline button without
+the red tint or the dark text. The className is written at the call site,
+as the mock does, and is not a `Button` variant.
 
 ## Adding a new component — step by step
 

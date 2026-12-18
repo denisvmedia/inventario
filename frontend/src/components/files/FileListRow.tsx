@@ -85,6 +85,7 @@ export function FileListRow({
             ? "grid-cols-[auto_auto_1fr_auto_auto_auto]"
             : "grid-cols-[auto_1fr_auto_auto_auto]",
           "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground",
+          ROW_FOCUS_RING,
           !selected && "hover:bg-muted/40"
         )}
         data-selected={selected}
@@ -98,15 +99,13 @@ export function FileListRow({
             onCheckedChange={() => onToggleSelect?.(file.id)}
             aria-label={t("files:list.selectFile", { title, defaultValue: `Select ${title}` })}
             data-testid={`file-row-checkbox-${file.id}`}
+            className={cn(selected && SELECTED_CHECKBOX)}
           />
         ) : null}
         <button
           type="button"
           onClick={() => onOpen(file.id)}
-          className={cn(
-            "col-span-5 grid cursor-pointer grid-cols-subgrid items-center gap-4 py-3 text-left",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          )}
+          className="col-span-5 grid cursor-pointer grid-cols-subgrid items-center gap-4 py-3 text-left focus-visible:outline-none"
         >
           <LeadingIcon
             className={cn(
@@ -176,7 +175,7 @@ export function FileListRow({
             checked={selected}
             onCheckedChange={() => onToggleSelect?.(file.id)}
             aria-label={t("files:list.selectFile", { title, defaultValue: `Select ${title}` })}
-            className="mt-0.5"
+            className={cn("mt-0.5", selected && SELECTED_CHECKBOX)}
           />
         ) : null}
         <button
@@ -184,7 +183,7 @@ export function FileListRow({
           onClick={() => onOpen(file.id)}
           className={cn(
             "flex flex-1 cursor-pointer items-start gap-3 text-left",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            "ring-ring focus-visible:outline-none focus-visible:ring-2 in-data-[selected=true]:ring-accent-foreground"
           )}
         >
           <div
@@ -244,6 +243,26 @@ export function FileListRow({
 function follows(bg: string): string {
   return bg.includes("/") ? "in-data-[selected=true]:text-current" : ""
 }
+
+// The focus ring of a selected row takes the row's accent-foreground too:
+// the ring color on the accent is 1.01:1 in dark mode and 2.04:1 in light
+// mode, accent-foreground 8.02:1 and 10.87:1 (#3352). The desktop button is
+// as tall as its row, so its own ring would fall on the rows above and
+// below, and no color reaches 3:1 on both the dark accent and the dark
+// card. The row draws the ring inset instead, on its own background, while
+// its button (not the checkbox, which has a ring of its own) has the focus.
+// The mobile button sits inside the row's padding and keeps its own ring.
+const ROW_FOCUS_RING =
+  "ring-ring ring-inset has-[>button:not([role=checkbox]):focus-visible]:ring-2 data-[selected=true]:ring-accent-foreground"
+
+// The checkbox of a selected row: its ring/50 on the accent is 1.00:1 in
+// dark mode and 1.40:1 in light mode, and its dark mode primary fill 1.75:1
+// (#3352). The ring takes accent-foreground, with an accent gap that keeps
+// it apart from the dark fill, and in dark mode the checked box takes
+// accent-foreground (8.02:1) with a primary check (14.03:1). Light mode
+// keeps the primary fill (9.73:1).
+const SELECTED_CHECKBOX =
+  "focus-visible:border-accent-foreground focus-visible:ring-accent-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-accent dark:data-[state=checked]:border-accent-foreground dark:data-[state=checked]:bg-accent-foreground dark:data-[state=checked]:text-primary"
 
 function renderCategoryIcon(
   category: FileEntity["category"],

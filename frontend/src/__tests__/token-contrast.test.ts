@@ -208,43 +208,48 @@ describe.each(MODES)("%s mode", (mode) => {
     )
   })
 
-  // #3148: a red ghost icon button on hover sits on the `/10` red tint in
-  // both modes (it sets `dark:hover:bg-destructive/10` over the ghost
-  // variant's amber tint); a red outline button sits on `input/50` in dark
-  // mode, the outline variant's own hover tint.
-  it("a red icon button reaches 3:1 on its hover tint", () => {
+  // #3148: a red ghost button on hover sits on the `/10` red tint in both
+  // modes (it sets `dark:hover:bg-destructive/10` over the ghost variant's
+  // amber tint). #3352: a red outline button sits on the same tint in light
+  // mode and on `input/50` in dark mode, the outline variant's own hover
+  // tint, which outranks the red one; it keeps its red label there with
+  // `dark:hover:text-destructive`. Both can carry a label, so they take the
+  // 4.5:1 of text.
+  it("a red ghost or outline button reaches 4.5:1 on its hover tint", () => {
     const SURFACES = ["background", "card", "popover"] as const
+    const outline = inMode(buttonVariants({ variant: "outline" }).split(/\s+/), mode, "hover:bg-")
     const tints: Layer[] = [
       ["destructive", 0.1],
-      ...(mode === "dark" ? [["input", 0.5] as const] : []),
+      ...(mode === "dark" && outline ? [bgLayer(`bg-${outline}`)] : []),
     ]
     expectAll(
       mode,
-      SURFACES.flatMap((s) =>
-        tints.map((t) => ({ text: "destructive", on: [[s, 1], t] as const }))
-      ),
-      MIN_ICON
+      SURFACES.flatMap((s) => tints.map((t) => ({ text: "destructive", on: [[s, 1], t] as const })))
     )
   })
 
-  // #3347: the ghost variant's own text on its hover tint, the full accent in
-  // light mode and the accent at 50% in dark mode, where the dark
-  // accent-foreground is 2.82:1 and the variant sets foreground instead. The
-  // classes come from buttonVariants, so a resync of the primitive that
-  // drops the dark text color fails here.
-  it("a ghost button reaches 4.5:1 on its hover tint", () => {
-    const classes = buttonVariants({ variant: "ghost" }).split(/\s+/)
-    const bg = inMode(classes, mode, "hover:bg-")
-    const text = inMode(classes, mode, "hover:text-")
-    if (!bg || !text) throw new Error("the ghost variant sets no hover color")
-    expectAll(
-      mode,
-      (["background", "card", "popover", "muted", "sidebar"] as const).map((s) => ({
-        text,
-        on: [[s, 1], bgLayer(`bg-${bg}`)] as const,
-      }))
-    )
-  })
+  // #3347, #3352: the variant's own text on its hover tint. Both variants
+  // hover on the full accent in light mode. In dark mode the ghost variant
+  // hovers on the accent at 50%, where the dark accent-foreground is 2.82:1,
+  // and the outline variant on input at 50%, where it is 1.17:1 to 1.53:1;
+  // both set foreground instead. The classes come from buttonVariants, so a
+  // resync of the primitive that drops the dark text color fails here.
+  it.each(["ghost", "outline"] as const)(
+    "the %s variant reaches 4.5:1 on its hover tint",
+    (variant) => {
+      const classes = buttonVariants({ variant }).split(/\s+/)
+      const bg = inMode(classes, mode, "hover:bg-")
+      const text = inMode(classes, mode, "hover:text-")
+      if (!bg || !text) throw new Error(`the ${variant} variant sets no hover color`)
+      expectAll(
+        mode,
+        (["background", "card", "popover", "muted", "sidebar"] as const).map((s) => ({
+          text,
+          on: [[s, 1], bgLayer(`bg-${bg}`)] as const,
+        }))
+      )
+    }
+  )
 
   // #3108: the category chip on the file list, the selected category tile
   // and the category badge of a file card. The badge sits on the card's
@@ -323,6 +328,67 @@ describe.each(MODES)("%s mode", (mode) => {
         on: [["background", 1], bgLayer(`bg-${tint}`)] as const,
       }))
     )
+  })
+
+  // #3352: the focus ring of a file row. On a selected row, the accent over
+  // the card, the ring color is 1.01:1 in dark mode and 2.04:1 in light
+  // mode, and the checkbox's ring/50 1.00:1 and 1.40:1, so both take the
+  // row's accent-foreground; the row draws its button's ring inset, on its
+  // own background. An unselected row keeps the ring color on the card and
+  // on its muted hover tint. The classes come from FileListRow.tsx.
+  it("a focus ring on a file row reaches 3:1", () => {
+    const row = classesOf("components/files/FileListRow.tsx", "ring-inset")
+    const box = classesOf("components/files/FileListRow.tsx", "ring-offset-accent")
+    const selected = inMode(row, mode, "data-[selected=true]:ring-")
+    const resting = row.find((c) => /^ring-(?!inset$)/.test(c))?.slice("ring-".length)
+    const checkbox = box
+      .find((c) => /^focus-visible:ring-(?!offset-|inset$|\[|\d)/.test(c))
+      ?.slice("focus-visible:ring-".length)
+    if (!selected || !resting || !checkbox) throw new Error("FileListRow.tsx sets no ring color")
+    const accent: Layer[] = [
+      ["card", 1],
+      ["accent", 1],
+    ]
+    expectAll(
+      mode,
+      [
+        { text: selected, on: accent },
+        { text: checkbox, on: accent },
+        { text: resting, on: [["card", 1]] },
+        {
+          text: resting,
+          on: [
+            ["card", 1],
+            ["muted", 0.4],
+          ],
+        },
+      ],
+      MIN_ICON
+    )
+  })
+
+  // #3352: a checked checkbox on a selected file row. The checkbox's dark
+  // mode primary fill is 1.75:1 on the accent, so the row gives it
+  // accent-foreground in dark mode, with a primary check. The fill and the
+  // check are the row's classes from FileListRow.tsx over the primitive's
+  // own; light mode keeps the primitive's.
+  it("a checked checkbox on a selected file row reaches 3:1", () => {
+    const classes = [
+      ...classesOf("components/files/FileListRow.tsx", "ring-offset-accent"),
+      ...classesOf("components/ui/checkbox.tsx", "data-[state=checked]:bg-primary"),
+    ]
+    const fill = inMode(classes, mode, "data-[state=checked]:bg-")
+    const check = inMode(classes, mode, "data-[state=checked]:text-")
+    if (!fill || !check) throw new Error("a checked checkbox sets no fill or check color")
+    const row = surface(mode, [
+      ["card", 1],
+      ["accent", 1],
+    ])
+    expect(
+      contrast(surface(mode, [[fill, 1]]), row),
+      `${fill} on the accent`
+    ).toBeGreaterThanOrEqual(MIN_ICON)
+    expectAll(mode, [{ text: check, on: [[fill, 1]] }], MIN_ICON)
   })
 
   // #3347: the exclude mark of the tag filter, a white icon on red. White on
@@ -912,22 +978,33 @@ describe("text on the accent", () => {
 // `hover:text-destructive` in dark mode. A ghost button that turns red on
 // hover puts the red on the amber tint (2.2:1 to 2.5:1) unless it sets
 // `dark:hover:bg-destructive/10`, and loses the red unless it sets
-// `dark:hover:text-destructive`. The scan reads the string literals in each
-// ghost Button's className.
-describe("red ghost buttons", () => {
+// `dark:hover:text-destructive`. #3352: the outline variant hovers on
+// `hover:bg-accent`, where red is 3.65:1 in light mode, and sets
+// `dark:hover:text-foreground` too, so a red outline button sets
+// `hover:bg-destructive/10` and `dark:hover:text-destructive`; its dark
+// hover tint keeps the red at 4.5:1. The scan reads the string literals in
+// each ghost or outline Button's className.
+describe("red ghost and outline buttons", () => {
   const redOnHover = (c: string) => c.split(":").includes("hover") && isRedClass(c)
-  const DARK_RED = ["dark:hover:bg-destructive/10", "dark:hover:text-destructive"]
+  const RED_HOVER: Record<string, string[]> = {
+    ghost: ["dark:hover:bg-destructive/10", "dark:hover:text-destructive"],
+    outline: ["hover:bg-destructive/10", "dark:hover:text-destructive"],
+  }
 
-  function bareGhosts(file: string, code: string): string[] {
+  function bareRedButtons(file: string, code: string): string[] {
     const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     const found: string[] = []
     const visit = (node: ts.Node) => {
       const tag = jsxTag(node)
-      if (tag && tag.tagName.getText(source) === "Button" && hasVariant(tag, source, "ghost")) {
+      const variant =
+        tag &&
+        tag.tagName.getText(source) === "Button" &&
+        Object.keys(RED_HOVER).find((v) => hasVariant(tag, source, v))
+      if (tag && variant) {
         const className = attribute(tag, source, "className")
         const classes = className ? classesIn(className) : []
-        if (classes.some(redOnHover) && !DARK_RED.every((c) => classes.includes(c))) {
-          found.push(`${file}:${lineOf(source, tag)}: <Button>`)
+        if (classes.some(redOnHover) && !RED_HOVER[variant].every((c) => classes.includes(c))) {
+          found.push(`${file}:${lineOf(source, tag)}: <Button variant="${variant}">`)
         }
       }
       ts.forEachChild(node, visit)
@@ -956,17 +1033,30 @@ describe("red ghost buttons", () => {
     ],
     [
       '<Button variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" />',
+      true,
+    ],
+    [
+      '<Button variant="outline" className="text-destructive hover:text-destructive dark:hover:text-destructive" />',
+      true,
+    ],
+    [
+      '<Button variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:text-destructive" />',
+      false,
+    ],
+    [
+      '<Button variant="outline" className="text-destructive border-destructive/40 hover:bg-destructive/10" />',
       false,
     ],
     ['<Button variant="ghost" className="text-destructive" />', false],
+    ['<Button className="hover:text-destructive" />', false],
   ])("%s is flagged: %s", (jsx, bare) => {
-    expect(bareGhosts("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(bare)
+    expect(bareRedButtons("fixture.tsx", `const x = ${jsx}`).length > 0).toBe(bare)
   })
 
-  it("a ghost button that turns red on hover sets the dark red tint and text", () => {
+  it("a ghost or outline button that turns red on hover sets the red tint and the dark red text", () => {
     const offenders = SOURCES.filter((f) => f.endsWith(".tsx")).flatMap((f) => {
       const code = readFileSync(join(SRC, f), "utf8")
-      return code.includes("text-destructive") ? bareGhosts(f, code) : []
+      return code.includes("text-destructive") ? bareRedButtons(f, code) : []
     })
     expect(offenders).toEqual([])
   })
