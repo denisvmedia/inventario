@@ -384,14 +384,16 @@ run_capture() {
   return "$status"
 }
 
+# The base file requires ADMIN_PASSWORD and BACKOFFICE_PASSWORD, which do not
+# matter for the backup key. A shell value wins over .env, so supplying them
+# lets Compose read a missing .env, or an old one that lacks them and that
+# --force is about to replace. With ENV_FILE_ONLY=1 a BACKUP_SIGNING_KEY
+# exported in the shell is left out, to see what .env itself holds.
 compose_config() {
-  if [ -f "$ENV_FILE" ]; then
+  local -a unset_key=()
+  [ "${ENV_FILE_ONLY:-0}" -eq 1 ] && unset_key=(-u BACKUP_SIGNING_KEY)
+  env ${unset_key[@]+"${unset_key[@]}"} ADMIN_PASSWORD=unused BACKOFFICE_PASSWORD=unused \
     "${COMPOSE[@]}" "$@" config
-  else
-    # No .env yet. The base file requires these two values, which do not
-    # matter here; supplying them lets Compose read the override.
-    ADMIN_PASSWORD=unused BACKOFFICE_PASSWORD=unused "${COMPOSE[@]}" "$@" config
-  fi
 }
 
 # Sets COMPOSE_KEY to the INVENTARIO_RUN_BACKUP_SIGNING_KEY of the inventario
@@ -441,7 +443,7 @@ read_configured_backup_key() {
   CONFIGURED_KEY=""
   ENV_KEY=""
   [ -f "$ENV_FILE" ] || [ -f "$OVERRIDE_FILE" ] || return 0
-  compose_backup_key -f "$COMPOSE_FILE"
+  ENV_FILE_ONLY=1 compose_backup_key -f "$COMPOSE_FILE"
   ENV_KEY="$COMPOSE_KEY"
   compose_backup_key
   CONFIGURED_KEY="$COMPOSE_KEY"
@@ -510,7 +512,7 @@ choose_backup_key() {
     if [ "$CONFIGURED_KEY" = "$ENV_KEY" ]; then
       BACKUP_KEY_SOURCE="kept the key the app uses now"
     else
-      BACKUP_KEY_SOURCE="kept the key docker-compose.override.yaml gave the app; setup.sh rewrites that file"
+      BACKUP_KEY_SOURCE="kept the key the app gets from docker-compose.override.yaml or the shell, neither of which keeps it"
     fi
     return 0
   fi

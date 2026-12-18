@@ -18,8 +18,7 @@
 - An empty `INVENTARIO_RUN_BACKUP_SIGNING_KEY` counts as unset, as an empty
   number or duration variable does, so `backup_signing_key` from the config
   file applies. The Compose files pass the variable empty when `.env` has no
-  key; before, that replaced a key kept in the config file, and the server
-  made a new one at every start
+  key, and a key kept in the config file still applies
   ([#3395](https://github.com/denisvmedia/inventario/issues/3395)).
 
 ### Operators
