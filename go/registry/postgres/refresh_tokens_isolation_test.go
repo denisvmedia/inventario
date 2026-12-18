@@ -152,3 +152,77 @@ func repeatableReadDB(c *qt.C, dsn string) *sqlx.DB {
 	c.Cleanup(pool.Close)
 	return sqlx.NewDb(stdlib.OpenDBFromPool(pool), "pgx")
 }
+
+// A consume that waits on the row lock of a revocation of the same token
+// reports that it did not revoke it, whatever default_transaction_isolation
+// says. Under REPEATABLE READ the UPDATE would fail with a serialization
+// error instead, once the revocation commits.
+func TestRefreshTokenConsume_WaitsForARevocationUnderRepeatableRead(t *testing.T) {
+	testCases := []struct {
+		name  string
+		setup func(t *testing.T, set *registry.Set, fs *registry.FactorySet) (table, id string, consume func(ctx context.Context) (bool, error))
+	}{
+		{
+			name: "ConsumeByID",
+			setup: func(t *testing.T, set *registry.Set, fs *registry.FactorySet) (string, string, func(ctx context.Context) (bool, error)) {
+				c := qt.New(t)
+				user := getTestUser(c, set)
+				r := fs.CreateServiceRegistrySet().RefreshTokenRegistry
+				_, hash, err := models.GenerateRefreshToken()
+				c.Assert(err, qt.IsNil)
+				token, err := r.Create(context.Background(), models.RefreshToken{
+					TenantUserAwareEntityID: models.TenantUserAwareEntityID{TenantID: user.TenantID, UserID: user.ID},
+					TokenHash:               hash,
+					ExpiresAt:               time.Now().Add(time.Hour),
+				})
+				c.Assert(err, qt.IsNil)
+				return "refresh_tokens", token.ID, func(ctx context.Context) (bool, error) { return r.ConsumeByID(ctx, user.ID, token.ID) }
+			},
+		},
+		{
+			name: "Consume",
+			setup: func(t *testing.T, set *registry.Set, fs *registry.FactorySet) (string, string, func(ctx context.Context) (bool, error)) {
+				c := qt.New(t)
+				adminID := createBackofficeUserForRefreshTest(t, set, "consume-isolation@example.com")
+				r := fs.BackofficeRefreshTokenRegistry
+				_, hash, err := models.GenerateRefreshToken()
+				c.Assert(err, qt.IsNil)
+				token, err := r.Create(context.Background(), newTestBackofficeRefreshToken(adminID, hash))
+				c.Assert(err, qt.IsNil)
+				return "backoffice_refresh_tokens", token.ID, func(ctx context.Context) (bool, error) { return r.Consume(ctx, adminID, token.ID) }
+			},
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			set, _ := setupTestRegistrySet(t)
+			dbx := repeatableReadDB(c, skipIfNoPostgreSQL(t))
+			table, id, consume := tc.setup(t, set, postgres.NewFactorySet(dbx))
+
+			tx, err := dbx.BeginTxx(context.Background(), nil)
+			c.Assert(err, qt.IsNil)
+			c.Cleanup(func() { _ = tx.Rollback() })
+			_, err = tx.ExecContext(context.Background(), `UPDATE `+table+` SET revoked_at = now() WHERE id = $1`, id)
+			c.Assert(err, qt.IsNil)
+
+			type result struct {
+				consumed bool
+				err      error
+			}
+			results := make(chan result, 1)
+			waited := make(chan error, 1)
+			go func() {
+				consumed, err := consume(context.Background())
+				results <- result{consumed, err}
+				waited <- err
+			}()
+			waitForLockWaiters(c, dbx, 1, waited)
+			c.Assert(tx.Commit(), qt.IsNil)
+
+			got := <-results
+			c.Assert(got.err, qt.IsNil)
+			c.Assert(got.consumed, qt.IsFalse)
+		})
+	}
+}

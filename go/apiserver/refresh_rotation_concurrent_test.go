@@ -57,6 +57,10 @@ func TestRefresh_TwoRefreshesOfOneCookieRotateOnce(t *testing.T) {
 		p.RefreshTokenRegistry = &barrierRefreshTokenRegistry{RefreshTokenRegistry: p.RefreshTokenRegistry, barrier: barrier}
 	})
 	cookie := env.signIn(c)
+	// Two rounds: a handler that reads the token again after storing the new
+	// one, to check that it was not revoked meanwhile, has both requests line
+	// up at that read too, so the test catches such a check every time
+	// rather than sometimes.
 	barrier.arm(2, 2)
 
 	codes := serveAtOnce(env.router, refreshRequest(cookie), refreshRequest(cookie))
@@ -77,7 +81,7 @@ func TestBackofficeRefresh_TwoRefreshesOfOneCookieRotateOnce(t *testing.T) {
 		}
 	})
 	cookie := env.signIn(c)
-	barrier.arm(2, 2)
+	barrier.arm(2, 2) // two rounds, as above
 
 	codes := serveAtOnce(env.router, refreshRequest(cookie), refreshRequest(cookie))
 

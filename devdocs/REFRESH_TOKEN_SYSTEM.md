@@ -173,7 +173,8 @@ back-office plane (#1785):
     if it is not there yet (`BlacklistTokenIfAbsent`, `SET NX` in Redis), and signs in only
     when its own call added it. A later second step with that challenge is refused when it
     reads the challenge, and of two second steps sent at the same moment, each with its own
-    valid code, one signs in and the other is refused. When the blacklist cannot be reached
+    valid code, one signs in and the other is refused; a backup code the refused step
+    verified stays used. When the blacklist cannot be reached
     the step signs in, as the access-token check lets a token through; the code it consumed
     is single-use on its own. Magic-link and OAuth sign-ins are not refused on a password
     change, which takes away neither the mailbox nor the provider account.

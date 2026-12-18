@@ -266,8 +266,10 @@ users no email while it is not active, so no reminder or digest names their
 items or links to a page that answers 403 (`notification_tenants_test.go`).
 
 **Residual risk.** A status change made with `inventario tenants update`
-cannot stamp the running server's blacklist. Its access tokens are refused
-while the tenant is not active, but work again if the tenant is
+stamps the server's blacklist only when it is in Redis (the server's
+`run.token_blacklist_redis_url` setting or the command's
+`--token-blacklist-redis-url` flag). Without one, the users' access tokens
+are refused while the tenant is not active, but work again if the tenant is
 reactivated within their 15-minute lifetime.
 
 The same holds for a suspension made in the back office when the blacklist

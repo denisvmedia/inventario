@@ -173,6 +173,7 @@ func TestCommand_LiveUpdate_Mutates(t *testing.T) {
 // moves a user who belongs to no group and owns nothing.
 func TestCommand_LiveUpdate_MovesTenant(t *testing.T) {
 	c := qt.New(t)
+	t.Setenv("INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL", "")
 
 	fs, userID := seededRegistry(c)
 	otherTenantID := seedSecondTenant(c, fs, "other-tenant")

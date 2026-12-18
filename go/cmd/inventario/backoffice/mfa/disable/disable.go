@@ -136,7 +136,7 @@ func (c *Command) run(cfg *Config, dbConfig *shared.DatabaseConfig) error {
 
 	fmt.Fprintf(out, "✅ MFA enrollment wiped for back-office user %s (%s)\n", user.Name, user.Email)
 	if err != nil {
-		return errxtrace.Wrap("failed to disable MFA", err)
+		return errxtrace.Wrap("MFA was disabled, but the user's back-office sessions were not ended; run the command again to end them", err)
 	}
 	if blacklisted {
 		fmt.Fprintln(out, internal.SessionsEndedStamped)

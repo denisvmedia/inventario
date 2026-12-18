@@ -43,8 +43,7 @@ var ErrMFAAlreadyEnabled = errx.NewSentinel("back-office user already has MFA en
 
 // ErrSessionsNotEnded is returned with the result by SetupMFA and DisableMFA
 // when the enrollment was changed but ending the operator's sessions failed.
-// Running the command again ends them.
-var ErrSessionsNotEnded = errx.NewSentinel("the MFA enrollment was changed, but ending the operator's back-office sessions failed; run the command again to end them")
+var ErrSessionsNotEnded = errx.NewSentinel("the MFA enrollment was changed, but ending the operator's back-office sessions failed")
 
 // MFASetupRequest carries the inputs to Service.SetupMFA.
 type MFASetupRequest struct {

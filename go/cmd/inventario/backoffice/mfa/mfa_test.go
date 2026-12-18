@@ -12,6 +12,7 @@ import (
 
 	"go.5x5.cz/inventario/cmd/inventario/backoffice/mfa"
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/cmd/inventario/shared/tokenblacklist"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/memory"
@@ -136,4 +137,42 @@ func TestDisable_WithoutABlacklistRevokesTheSessions(t *testing.T) {
 	c.Assert(err, qt.IsNil, qt.Commentf(out))
 	c.Assert(sessionRevoked(c, fs, tokenHash), qt.IsTrue)
 	c.Assert(out, qt.Contains, "works until it expires")
+}
+
+// unreachableRedisURL names a Redis that refuses connections.
+func unreachableRedisURL(t *testing.T) string {
+	mr := miniredis.RunT(t)
+	addr := mr.Addr()
+	mr.Close()
+	return "redis://" + addr
+}
+
+// With a blacklist that does not answer, the command still makes its change
+// and revokes the sessions, warns, and fails saying the access tokens were
+// not stamped.
+func TestDisable_UnreachableBlacklistStillRevokesTheSessions(t *testing.T) {
+	c := qt.New(t)
+	fs := setupMemoryAsPostgres(c)
+	id, tokenHash := seedEnrolledOperator(c, fs)
+
+	out, err := run(c, "disable", "--email", operatorEmail, "--confirm", "--token-blacklist-redis-url="+unreachableRedisURL(t))
+
+	c.Assert(err, qt.ErrorIs, tokenblacklist.ErrUnreachable)
+	c.Assert(sessionRevoked(c, fs, tokenHash), qt.IsTrue)
+	c.Assert(out, qt.Contains, "Warning: ")
+	_, err = fs.BackofficeUserMFASecretRegistry.Get(context.Background(), id)
+	c.Assert(err, qt.ErrorIs, registry.ErrNotFound)
+}
+
+func TestSetup_ForcedWithAnUnreachableBlacklistStillRevokesTheSessions(t *testing.T) {
+	c := qt.New(t)
+	fs := setupMemoryAsPostgres(c)
+	_, tokenHash := seedEnrolledOperator(c, fs)
+
+	out, err := run(c, "setup", "--email", operatorEmail, "--force", "--jwt-secret", jwtSecret, "--token-blacklist-redis-url="+unreachableRedisURL(t))
+
+	c.Assert(err, qt.ErrorIs, tokenblacklist.ErrUnreachable)
+	c.Assert(sessionRevoked(c, fs, tokenHash), qt.IsTrue)
+	c.Assert(out, qt.Contains, "Warning: ")
+	c.Assert(out, qt.Contains, "BACKUP CODES")
 }

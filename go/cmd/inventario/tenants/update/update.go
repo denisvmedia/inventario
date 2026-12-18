@@ -48,7 +48,9 @@ stays.
 key set to null is removed, and a key it does not name keeps its value, so
 '{}' writes nothing. The ai_vision key holds the AI scan settings, which are
 edited in the back office with their own guard against overwriting a
-concurrent change; the command refuses settings that name it.
+concurrent change; the command refuses settings that name it. The keys are
+written before the other fields, so an update that fails part way, for
+example on a slug another tenant took meanwhile, can leave keys written.
 
 A status other than active ends the sessions of every user in the tenant, as
 a suspension in the back office does: their refresh tokens and personal API

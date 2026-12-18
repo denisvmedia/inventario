@@ -138,9 +138,6 @@ func (c *Command) run(cfg *Config, dbConfig *shared.DatabaseConfig) error {
 	if cfg.Force {
 		var closeBlacklist func() error
 		blacklisted, closeBlacklist, unstamped = tokenblacklist.Connect(context.Background(), c.blacklist, svc, c.Cmd().ErrOrStderr())
-		if unstamped != nil {
-			fmt.Fprintln(out, tokenblacklist.Unreachable(unstamped))
-		}
 		defer func() {
 			if closeErr := closeBlacklist(); closeErr != nil {
 				fmt.Fprintf(out, "Warning: failed to close the token blacklist connection: %v\n", closeErr)
@@ -177,14 +174,20 @@ func (c *Command) run(cfg *Config, dbConfig *shared.DatabaseConfig) error {
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "Hand the above to the back-office user via a secure channel.")
 	fmt.Fprintln(out, "They will be prompted for a TOTP code on every back-office sign-in.")
-	if err != nil {
-		// The enrollment above is stored; only ending the sessions failed.
-		return errxtrace.Wrap("failed to set up MFA", err)
-	}
 	if !result.Replaced {
-		return nil
+		return err
 	}
 	fmt.Fprintln(out, "")
+	if unstamped != nil {
+		fmt.Fprintln(out, tokenblacklist.Unreachable(unstamped))
+	}
+	if err != nil {
+		// The enrollment above is stored; only ending the sessions failed.
+		// Running setup --force again would replace the enrollment.
+		return errxtrace.Wrap("MFA was set up, but the user's back-office sessions were not ended. "+
+			"The enrollment above is valid; running setup --force again ends the sessions and replaces it, "+
+			"so hand out only the last enrollment printed", err)
+	}
 	if blacklisted {
 		fmt.Fprintln(out, internal.SessionsEndedStamped)
 	} else {

@@ -264,7 +264,9 @@ func (s *Service) ListTenants(ctx context.Context, req TenantListRequest) (*Tena
 // Settings are written the same way, key by key: a key req.Settings sets to
 // nil is removed, and a key it does not name keeps its value. A key the
 // application manages itself is refused with ErrTenantSettingsKeyManaged
-// before anything is written (CheckTenantSettingsKeys).
+// before anything is written (CheckTenantSettingsKeys). The settings are
+// written before the other fields, one key per statement, so an update that
+// fails part way can leave settings keys written.
 //
 // A status other than active ends the sessions of every user in the tenant,
 // as SuspendTenant does. When the error wraps ErrTenantSessionsNotEnded the

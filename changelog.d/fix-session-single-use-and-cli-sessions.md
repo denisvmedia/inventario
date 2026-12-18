@@ -27,6 +27,13 @@
   hold are refused at once. Without a Redis blacklist, such a token keeps
   working until it expires, at most 15 minutes. When ending the sessions
   fails, the command reports it after the change was made.
+- `inventario users update --tenant` now stamps the moved user in the
+  server's token blacklist as `--password` does, so the access tokens they
+  hold are refused at once when the server keeps the blacklist in Redis.
+- A command that stamps the server's token blacklist prints a warning when
+  the clock of its host differs from the clock of the blacklist's Redis by
+  more than a second: a stamp carries the time of the host the command runs
+  on, and the server compares it with the issue time of the access tokens.
 - `inventario tenants update --settings` now writes only the keys its JSON
   names, and `null` removes a key; a key the JSON does not name keeps its
   value, where before the whole settings object was replaced. JSON that names
