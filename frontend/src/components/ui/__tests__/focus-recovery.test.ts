@@ -204,6 +204,27 @@ describe("installFocusRecovery", () => {
     expect(document.activeElement).toBe(document.body)
   })
 
+  it("gives the focus back after a press on the control itself (#3323)", async () => {
+    // VoiceOver's VO+Space in Safari presses the focused button with a
+    // simulated click; the save it starts disables the button.
+    const field = byId("next")
+    field.focus()
+    field.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+    await disable(field)
+    expect(document.activeElement).toBe(document.body)
+    field.removeAttribute("disabled")
+    await waitFor(() => expect(document.activeElement).toBe(field))
+  })
+
+  it("gives the heading the focus a pressed control dropped when it goes (#3323)", async () => {
+    const field = byId("next")
+    field.focus()
+    field.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+    await disable(field)
+    field.remove()
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector("h1")))
+  })
+
   it("does not give the focus back after a press while it is off the control", async () => {
     // The browser took the focus off the disabled control already, so no
     // focusout follows the press.

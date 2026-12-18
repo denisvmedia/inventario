@@ -248,10 +248,14 @@ export function installFocusRecovery(doc: Document = document): () => void {
   // Focus the person took off a control with a press on the page's
   // background is not given back. A focus lost any other way is: the
   // browser also takes it off a control disabled while a request runs,
-  // and the control can be enabled again before anything looks at it.
+  // and the control can be enabled again before anything looks at it. A
+  // press on the focused control itself, as VoiceOver's VO+Space in
+  // Safari makes it, does not take the focus off it.
   let pressedAt = -Infinity
+  let pressedOn: Node | null = null
   const onPointerDown = (event: PointerEvent) => {
     pressedAt = performance.now()
+    pressedOn = event.target instanceof Node ? event.target : null
     if (!focusIsLost(doc)) return
     // The focus is already off the control (the browser took it off a
     // disabled one), so no focusout says the press moved the person on.
@@ -263,6 +267,7 @@ export function installFocusRecovery(doc: Document = document): () => void {
   }
   const onFocusOut = (event: FocusEvent) => {
     if (event.relatedTarget || event.target !== last) return
+    if (pressedOn && last.contains(pressedOn)) return
     if (performance.now() - pressedAt < PRESS_MS) last = null
   }
   const observer = new MutationObserver(() => {

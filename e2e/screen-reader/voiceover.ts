@@ -35,6 +35,8 @@ interface Step {
   heard: string[];
   /** Where the DOM focus went meanwhile, for a step that is not a Tab. */
   focus?: string[];
+  /** The pointer, click and focus-out events VO+Space dispatched. */
+  events?: string[];
   note?: string;
 }
 
@@ -51,6 +53,38 @@ interface Listen {
   listen?: number;
   /** Stop listening once a phrase matches. */
   until?: RegExp;
+  /** Keep listening for at least this long, to see where the focus settles. */
+  min?: number;
+}
+
+declare global {
+  interface Window {
+    __walkEvents?: string[];
+  }
+}
+
+/**
+ * Logs the events an action dispatches in the page: what VO+Space turns
+ * into (a click, with or without a pointer press) and where the focus goes
+ * when a control loses it.
+ */
+function logEvents() {
+  const log: string[] = (window.__walkEvents = []);
+  const name = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return target ? String(target) : 'nothing';
+    const id = target.getAttribute('data-testid') ?? target.id;
+    return `${target.tagName.toLowerCase()}${id ? `[${id}]` : ''}`;
+  };
+  for (const type of ['pointerdown', 'mousedown', 'click', 'focusout']) {
+    document.addEventListener(
+      type,
+      (event) => {
+        const to = event instanceof FocusEvent ? ` to ${name(event.relatedTarget)}` : '';
+        log.push(`${type}${event.isTrusted ? '' : ' (untrusted)'} on ${name(event.target)}${to}`);
+      },
+      true,
+    );
+  }
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -134,9 +168,16 @@ export class Walk {
   private async collect({
     quiet = 900,
     max = 2_500,
+    min = 0,
     until,
     focus,
-  }: { quiet?: number; max?: number; until?: RegExp; focus?: string[] } = {}): Promise<string[]> {
+  }: {
+    quiet?: number;
+    max?: number;
+    min?: number;
+    until?: RegExp;
+    focus?: string[];
+  } = {}): Promise<string[]> {
     const heard: string[] = [];
     const start = Date.now();
     let changed = start;
@@ -155,7 +196,11 @@ export class Walk {
         if (until?.test(phrase)) matched = true;
       }
       const now = Date.now();
-      if (now - start >= max) break;
+      if (now - start >= Math.max(max, min)) break;
+      if (now - start < min) {
+        await delay(80);
+        continue;
+      }
       if (matched && now - changed >= 500) break;
       if (!until && heard.length && now - changed >= quiet) break;
       await delay(80);
@@ -171,12 +216,18 @@ export class Walk {
     const step: Step = { keys, heard: [], focus: [] };
     this.steps.push(step);
     this.lastFocus = await describeFocus(this.page).catch(() => '');
+    const events = keys === 'VO+Space';
+    if (events) await this.page.evaluate(() => window.__walkEvents?.splice(0)).catch(() => {});
     await action();
     const heard = await this.collect({
       ...(opts.listen ? { max: opts.listen, quiet: opts.listen, until: opts.until } : {}),
+      min: opts.min,
       focus: step.focus,
     });
     step.heard.push(...heard);
+    if (events) {
+      step.events = await this.page.evaluate(() => window.__walkEvents?.splice(0) ?? []).catch(() => []);
+    }
     return step.heard;
   }
 
@@ -280,17 +331,23 @@ export class Walk {
   /**
    * VO+Space on the item in the VoiceOver cursor, which follows the focus.
    * When nothing happens within a few seconds the transcript says so, and the
-   * key a VoiceOver user tries next (Enter, or `fallback`) does it.
+   * key a VoiceOver user tries next (Enter, or `fallback`) does it, on `on`
+   * when VO+Space took the focus off it. The walk keeps listening for at
+   * least 2.5 s, to see where the focus settles.
    */
   async act(
     effect: Effect,
     what: string,
-    opts: Listen & { fallback?: string } = {},
+    opts: Listen & { fallback?: string; on?: Locator } = {},
   ): Promise<string[]> {
-    const { fallback = 'Enter', ...listen } = opts;
-    const heard = await this.step('VO+Space', () => this.vo.act({ capture: false }), listen);
+    const { fallback = 'Enter', on, ...listen } = opts;
+    const heard = await this.step('VO+Space', () => this.vo.act({ capture: false }), {
+      min: 2_500,
+      ...listen,
+    });
     if (await this.waitFor(effect, 3_000)) return heard;
     this.note(`VO+Space did nothing on ${what}; ${fallback} does it.`);
+    if (on && !(await isFocused(on))) await this.tabTo(on);
     const after = await this.press(fallback, listen);
     expect(await this.waitFor(effect, 5_000), `${fallback} on ${what} takes effect`).toBe(true);
     return [...heard, ...after];
@@ -313,6 +370,15 @@ export class Walk {
    */
   expectHeard(heard: string[], pattern: RegExp, what: string) {
     expect.soft(heard.join(' | '), `VoiceOver announces ${what}`).toMatch(pattern);
+  }
+
+  /**
+   * Like expectHeard, for an announcement VoiceOver is known to drop (the
+   * report of #3323 lists them): a miss is written into the transcript, and
+   * the test goes on.
+   */
+  listenFor(heard: string[], pattern: RegExp, what: string) {
+    if (!pattern.test(heard.join(' | '))) this.note(`Not heard: ${what}.`);
   }
 
   /** Writes the transcript and attaches it to the test. */
@@ -348,6 +414,7 @@ export class Walk {
         if (!step.heard.length) lines.push('   - (nothing)');
         for (const phrase of step.heard) lines.push(`   - ${phrase.replace(/\n/g, ' ')}`);
         if (step.focus?.length) lines.push(`   - *focus:* ${step.focus.join(' → ')}`);
+        if (step.events?.length) lines.push(`   - *events:* ${step.events.join(', ')}`);
       }
     }
     await mkdir(TRANSCRIPTS, { recursive: true });
@@ -362,6 +429,7 @@ export const test = voiceOverTest.extend<{ signedIn: boolean; walk: Walk }>({
   signedIn: [true, { option: true }],
 
   page: async ({ page, signedIn }, use) => {
+    await page.addInitScript(logEvents);
     if (signedIn) {
       await page.goto('/');
       await ensureAuthenticated(page);
