@@ -778,6 +778,89 @@ describe("401 flow", () => {
     expect(navigate).not.toHaveBeenCalled()
   })
 
+  // CSRF tokens are per tab and come with a refresh, so a tab that takes a
+  // peer's access token reads a current one before it retries a write.
+  it.each([
+    ["without Web Locks", false],
+    ["after waiting for the lock", true],
+  ])(
+    "retries a write with a current CSRF token when it takes a peer's token %s",
+    async (_w, locks) => {
+      setAccessToken("shared-expiring-token")
+      setCsrfToken("expired-csrf")
+      setCurrentGroupSlug("household")
+      const csrfSent: (string | null)[] = []
+      server.use(
+        msw.post(api("/g/household/locations"), ({ request }) => {
+          csrfSent.push(request.headers.get("X-CSRF-Token"))
+          if (csrfSent.length === 1) return HttpResponse.json(null, { status: 401 })
+          return HttpResponse.json({ ok: true })
+        }),
+        msw.post(api("/auth/refresh"), () => {
+          setAccessToken("peer-rotated-token")
+          return HttpResponse.text("Refresh token expired or revoked", { status: 401 })
+        }),
+        msw.get(api("/auth/me"), ({ request }) =>
+          request.headers.get("Authorization") === "Bearer peer-rotated-token"
+            ? HttpResponse.json({}, { headers: { "X-CSRF-Token": "current-csrf" } })
+            : HttpResponse.json(null, { status: 401 })
+        )
+      )
+      if (locks) withStubbedWebLocks(() => setAccessToken("peer-rotated-token"))
+
+      await http.post("/locations", { name: "Garage" })
+
+      expect(csrfSent).toEqual(["expired-csrf", "current-csrf"])
+    }
+  )
+
+  it("retries in the group the request was sent to after a group switch", async () => {
+    setAccessToken("expired")
+    setCurrentGroupSlug("household")
+    const targets: string[] = []
+    const record = (slug: string) =>
+      msw.post(api(`/g/${slug}/locations`), () => {
+        targets.push(slug)
+        if (targets.length === 1) return HttpResponse.json(null, { status: 401 })
+        return HttpResponse.json({ ok: true })
+      })
+    server.use(
+      record("household"),
+      record("office"),
+      msw.post(api("/auth/refresh"), () => {
+        setCurrentGroupSlug("office")
+        return HttpResponse.json({ access_token: "fresh" })
+      })
+    )
+
+    await http.post("/locations", { name: "Garage" })
+
+    expect(targets).toEqual(["household", "household"])
+  })
+
+  it("does not retry a request as another user who signed in meanwhile", async () => {
+    const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ user_id: userId }))}.s`
+    setAccessToken(tokenFor("u1"))
+    setCurrentGroupSlug("household")
+    const navigate = vi.fn()
+    setNavigateToLogin(navigate)
+    let attempts = 0
+    server.use(
+      msw.post(api("/g/household/locations"), () => {
+        attempts++
+        return HttpResponse.json(null, { status: 401 })
+      }),
+      msw.post(api("/auth/refresh"), () => HttpResponse.json({ access_token: tokenFor("u2") }))
+    )
+
+    await expect(http.post("/locations", { name: "Garage" })).rejects.toMatchObject({ status: 401 })
+
+    expect(attempts).toBe(1)
+    // The other user's session stays.
+    expect(getAccessToken()).toBe(tokenFor("u2"))
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
   it("does not take a peer's token that belongs to another user", async () => {
     const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ user_id: userId }))}.s`
     setAccessToken(tokenFor("u1"))
