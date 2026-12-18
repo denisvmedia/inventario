@@ -85,6 +85,9 @@ const FOCUS_TINTS = readdirSync(UI)
 // A check mark or an icon is a graphic, which needs 3:1.
 const MIN_ICON = 3
 
+// The surfaces a focus ring can sit on (#3383).
+const FOCUS_SURFACES = ["background", "card", "popover", "muted", "sidebar"] as const
+
 // A highlighted menu, select or command item: the accent over the popover.
 const HIGHLIGHT: readonly Layer[] = [
   ["popover", 1],
@@ -391,6 +394,72 @@ describe.each(MODES)("%s mode", (mode) => {
     expectAll(mode, [{ text: check, on: [[fill, 1]] }], MIN_ICON)
   })
 
+  // #3383: a focus ring or outline sits on the page, a card, a popover,
+  // muted (a tab list, a hover tint) or the sidebar, and needs 3:1 there
+  // (WCAG 1.4.11). The scan in "focus rings and outlines" below measures
+  // every focus color the app draws; this case pins the tokens themselves,
+  // so a resync of the mock's light --ring (2.78:1 on muted, just under 3:1
+  // on the sidebar) fails here.
+  it.each(["ring", "sidebar-ring", "destructive"])(
+    "--%s reaches 3:1 as a focus ring on every surface",
+    (name) => {
+      expectAll(
+        mode,
+        FOCUS_SURFACES.map((s) => ({ text: name, on: [[s, 1]] as const })),
+        MIN_ICON
+      )
+    }
+  )
+
+  // #3383: the boundary of an unchecked checkbox, a radio button and an off
+  // switch is what shows the control at all. The mock's `border-input` is
+  // 1.35:1 on a card in light mode, and the off switch has no border and an
+  // `input` track, 1.35:1 light and 1.30:1 dark. The edge is the border
+  // drawn over the control's own fill, or the fill where the border is
+  // transparent; the classes come from the primitives.
+  const CONTROLS = [
+    ["checkbox", "components/ui/checkbox.tsx", "data-[state=checked]:bg-primary", ""],
+    ["radio button", "components/ui/radio-group.tsx", "aspect-square", ""],
+    ["switch", "components/ui/switch.tsx", "data-[state=unchecked]:bg-", "data-[state=unchecked]:"],
+  ] as const
+  it.each(CONTROLS)("an unchecked %s reaches 3:1 on the page", (_, file, marker, state) => {
+    const classes = classesOf(file, marker)
+    const fill = (state && inMode(classes, mode, `${state}bg-`)) || inMode(classes, mode, "bg-")
+    const border =
+      (state && inMode(classes, mode, `${state}border-`)) || inMode(classes, mode, "border-")
+    for (const s of ["background", "card", "popover"] as const) {
+      const page = surface(mode, [[s, 1]])
+      const inside = surface(mode, [[s, 1], ...(fill ? [bgLayer(`bg-${fill}`)] : [])])
+      const line = border && border !== "transparent" ? token(mode, border) : undefined
+      const edge = line ? over(srgb(line), line.alpha, inside) : inside
+      expect(
+        contrast(edge, page),
+        `${border ?? "no border"} over ${fill ?? "no fill"} on ${s}`
+      ).toBeGreaterThanOrEqual(MIN_ICON)
+    }
+  })
+
+  // #3383: the checked and invalid states keep their colors over the field
+  // border. A checked box and an on switch fill with primary, the check sits
+  // on that fill, and an invalid box takes the destructive border.
+  it("a checked checkbox, an on switch and an invalid checkbox reach 3:1 on the page", () => {
+    const box = classesOf("components/ui/checkbox.tsx", "data-[state=checked]:bg-primary")
+    const toggle = classesOf("components/ui/switch.tsx", "data-[state=unchecked]:bg-")
+    const fill = inMode(box, mode, "data-[state=checked]:bg-")
+    const check = inMode(box, mode, "data-[state=checked]:text-")
+    const track = inMode(toggle, mode, "data-[state=checked]:bg-")
+    const invalid = inMode(box, mode, "aria-invalid:border-")
+    if (!fill || !check || !track || !invalid) {
+      throw new Error("a checked or invalid state sets no color")
+    }
+    expectAll(
+      mode,
+      [fill, track, invalid].flatMap((text) => PAGE.map((on) => ({ text, on }))),
+      MIN_ICON
+    )
+    expectAll(mode, [{ text: check, on: [[fill, 1]] }], MIN_ICON)
+  })
+
   // #3347: the exclude mark of the tag filter, a white icon on red. White on
   // the dark mode red is 2.89:1, so the mark takes the color-mix its classes
   // name in dark mode, which is opaque and holds on a highlighted option as
@@ -468,6 +537,8 @@ const TUNED: Record<Mode, string[]> = {
     "chart-2-foreground",
     "chart-3-foreground",
     "chart-4-foreground",
+    "ring",
+    "sidebar-ring",
   ],
   dark: [
     "status-active",
@@ -1059,5 +1130,153 @@ describe("red ghost and outline buttons", () => {
       return code.includes("text-destructive") ? bareRedButtons(f, code) : []
     })
     expect(offenders).toEqual([])
+  })
+})
+
+// #3383: a focus indicator needs 3:1 against the surface it sits on (WCAG
+// 1.4.11). The primitives drew a translucent ring, `ring-ring/50`, at 1.60:1
+// to 1.71:1 in light mode and 2.62:1 to 2.74:1 in dark mode, and an invalid
+// or destructive ring at `destructive/20` and `/40`, 1.43:1 to 2.00:1. The
+// scan reads every string literal in the app and collects the ring and
+// outline colors that show focus: a class with a focus or aria-invalid
+// variant, or a ring or outline color in a string that also sets a focus
+// width (`ring-sidebar-ring focus-visible:ring-2`). It fails on a translucent
+// one and measures each solid one on the page, a card, a popover, muted and
+// the sidebar, in the modes it applies to. A ring on a selected row sits on
+// the accent and is measured with the file row above. A color held in
+// another string than its focus width is not seen.
+describe("focus rings and outlines", () => {
+  type FocusColor = { at: string; cls: string; name: string; alpha: number; modes: Mode[] }
+
+  // Splits `has-[>button:focus-visible]:ring-2` at the colons outside brackets.
+  function splitVariants(c: string): string[] {
+    const parts: string[] = []
+    let depth = 0
+    let part = ""
+    for (const ch of c) {
+      if (ch === "[") depth++
+      if (ch === "]") depth--
+      if (ch === ":" && depth === 0) {
+        parts.push(part)
+        part = ""
+      } else {
+        part += ch
+      }
+    }
+    return [...parts, part]
+  }
+
+  const COLOR = /^(?:ring|outline)-([a-z][\w-]*?)(?:\/(.+))?$/
+  const NOT_COLOR =
+    /^(?:ring-(?:inset|offset-.*)|outline-(?:none|hidden|solid|dashed|dotted|double|offset-.*))$/
+  const WIDTH = /^(?:ring|outline)(?:-\d+|-\[[^\]]+\])?$/
+  const showsFocus = (variant: string) => variant.includes("focus") || variant === "aria-invalid"
+
+  function alphaOf(raw: string | undefined): number {
+    if (raw === undefined) return 1
+    const m = /^(\d+)$|^\[([\d.]+)%?\]$/.exec(raw)
+    return m ? (m[1] ? Number(m[1]) / 100 : Number(m[2])) : 0
+  }
+
+  function focusColors(file: string, code: string): FocusColor[] {
+    const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+    const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, kind)
+    const found: FocusColor[] = []
+    const visit = (node: ts.Node) => {
+      if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+        const classes = node.text
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((cls) => {
+            const parts = splitVariants(cls)
+            const utility = (parts.pop() ?? "").replace(/^!|!$/g, "")
+            return { cls, variants: parts, utility }
+          })
+        const sized = classes.some((k) => k.variants.some(showsFocus) && WIDTH.test(k.utility))
+        const onAccent = classes.some((k) => k.utility === "ring-offset-accent")
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
+        for (const k of classes) {
+          const m = COLOR.exec(k.utility)
+          if (!m || NOT_COLOR.test(k.utility)) continue
+          if (!sized && !k.variants.some(showsFocus)) continue
+          if (onAccent || k.variants.some((v) => v.includes("selected"))) continue
+          found.push({
+            at: `${file}:${line}`,
+            cls: k.cls,
+            name: m[1],
+            alpha: alphaOf(m[2]),
+            modes: k.variants.includes("dark") ? ["dark"] : MODES,
+          })
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    return found
+  }
+
+  it.each([
+    ['"focus-visible:ring-[3px] focus-visible:ring-ring/50"', ["focus-visible:ring-ring/50"]],
+    ['"focus-visible:ring-[3px] focus-visible:ring-ring"', ["focus-visible:ring-ring"]],
+    ['"ring-sidebar-ring focus-visible:ring-2"', ["ring-sidebar-ring"]],
+    [
+      '"aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40"',
+      ["dark:aria-invalid:ring-destructive/40"],
+    ],
+    ['"focus-visible:outline-2 focus-visible:outline-ring/50"', ["focus-visible:outline-ring/50"]],
+    [
+      '"has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring"',
+      ["has-[input:focus-visible]:ring-ring"],
+    ],
+    [
+      '"ring-ring ring-inset has-[>button:focus-visible]:ring-2 data-[selected=true]:ring-accent-foreground"',
+      ["ring-ring"],
+    ],
+    [
+      '"focus-visible:ring-accent-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-accent"',
+      [],
+    ],
+    ['"ring-2 ring-primary ring-offset-2 ring-offset-background"', []],
+    ['"focus-visible:outline-none focus-visible:ring-offset-2 outline-hidden"', []],
+  ])("%s shows focus with %j", (literal, expected) => {
+    expect(focusColors("fixture.ts", `const x = ${literal}`).map((f) => f.cls)).toEqual(expected)
+  })
+
+  const ALL = SOURCES.flatMap((f) => {
+    const code = readFileSync(join(SRC, f), "utf8")
+    return /\b(?:ring|outline)-/.test(code) ? focusColors(f, code) : []
+  })
+
+  it("the scan sees the primitives' rings", () => {
+    expect(ALL.some((f) => f.at.startsWith("components/ui/button.tsx:"))).toBe(true)
+    expect(ALL.some((f) => f.at.startsWith("components/ui/sidebar.tsx:"))).toBe(true)
+  })
+
+  it("no focus ring or outline is translucent", () => {
+    expect(ALL.filter((f) => f.alpha < 1).map((f) => `${f.at}: ${f.cls}`)).toEqual([])
+  })
+
+  // The image viewer is black in both themes, so the white outline of its
+  // thumbnail strip (21:1 there) never sits on a theme surface.
+  const OFF_THEME = new Set(["components/files/ImageStrip.tsx focus-visible:outline-white"])
+
+  it("every focus ring or outline reaches 3:1 on each surface it can sit on", () => {
+    const first = new Map<string, FocusColor>()
+    for (const f of ALL) {
+      if (OFF_THEME.has(`${f.at.replace(/:\d+$/, "")} ${f.cls}`)) continue
+      const key = `${f.name}/${f.alpha}/${f.modes.join()}`
+      if (!first.has(key)) first.set(key, f)
+    }
+    const failures = [...first.values()].flatMap((f) =>
+      f.modes.flatMap((mode) =>
+        FOCUS_SURFACES.flatMap((s) => {
+          const ratio = measure(mode, { text: f.name, alpha: f.alpha, on: [[s, 1]] })
+          return ratio < MIN_ICON
+            ? [`${f.at}: ${f.cls} on ${s} in ${mode} mode is ${ratio.toFixed(2)}:1`]
+            : []
+        })
+      )
+    )
+    expect(failures).toEqual([])
   })
 })

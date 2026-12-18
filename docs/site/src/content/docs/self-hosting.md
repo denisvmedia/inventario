@@ -59,6 +59,84 @@ including how to read the headers of a test message.
 Whichever route you choose, set up regular backups of your database and uploaded files early. Inventario also has its own portable export format — see [Backup & restore](../backup-and-restore/) for the in-app side of this.
 :::
 
+## Monitoring your instance
+
+Your users find out first when the server is down, and they cannot tell an
+outage from a problem on their side. An external monitor tells you instead, and
+a status page tells them.
+
+### What the health checks report
+
+The server answers two health checks on the same address and port as the app,
+for example `https://inventario.example.com/readyz`. It also serves them on the
+probe port, `3334` by default (`--probe-addr`), which can stay off the public
+network.
+
+- `/healthz` answers `200` with `{"status":"alive"}` while the process serves
+  HTTP. It checks nothing else.
+- `/readyz` checks the database and the Redis connections the server uses for
+  revoked sessions, rate limits and CSRF tokens, one after the other within 5
+  seconds in total. It answers `200` with `"status":"ready"` when all of them
+  respond, and `503` with `"status":"not_ready"` when one does not. The
+  `checks` object lists `database` and `redis` as `ok` (with the latency),
+  `error`, or `skipped` when the server uses no Redis. The cause of a failure
+  goes to the server log, not into the response.
+
+Watch `/readyz`: it fails when the server is unreachable and also when it runs
+but cannot reach its database, which is the outage your users notice.
+
+### Watch it from outside
+
+Run the monitor outside the network the server runs in, so it also catches a
+failed proxy, an expired certificate or a lost connection. Any service that
+polls an HTTP address and alerts on a non-`200` answer works; both checks
+answer `GET` and `HEAD`. Some common choices:
+
+- [Upptime](https://upptime.js.org/) checks the address from GitHub Actions in
+  a repository of yours, opens an issue there when it is down, and publishes a
+  status page on GitHub Pages.
+- [UptimeRobot](https://uptimerobot.com/) and similar hosted services poll the
+  address every few minutes, send the alert by email or chat, and can publish a
+  status page.
+- [Healthchecks.io](https://healthchecks.io/) alerts when a regular ping stops
+  arriving. Pair it with a cron job on another machine that pings it only while
+  `curl -fsS https://inventario.example.com/readyz` succeeds.
+- On Kubernetes, the Helm chart already points the liveness probe at `/healthz`
+  and the readiness probe at `/readyz`. They restart a pod or take it out of
+  service, but they alert nobody and cannot see the ingress or the network
+  outside the cluster. Alerts from inside the cluster are covered in
+  [PRODUCTION.md, "Monitoring & alerting"](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md#b10-monitoring--alerting--required-go-live-gate).
+
+### Make sure the alert reaches you
+
+Send the alert to a channel you read every day, such as your email, a chat or
+your phone. Then test it once: stop the server during a quiet hour, or point
+the monitor at a port nothing listens on, and check that the alert arrives. A
+path that does not exist is no test: the server answers it with the app's start
+page and `200`.
+
+### Show your users the status page
+
+Set the address of the status page and the sign-in screens show a
+**Service status** link under the form, which opens the page in a new tab.
+Host the status page somewhere other than the Inventario server, or it goes
+down together with it.
+
+- Docker Compose: `STATUS_PAGE_URL=https://status.example.com` in `.env`.
+- The binary or the image: `--status-page-url` on `inventario run`, or the
+  `INVENTARIO_RUN_STATUS_PAGE_URL` variable, or `status_page_url` in the `run`
+  section of the config file.
+- Helm: `app.statusPageUrl`.
+
+The address must be an absolute `http` or `https` URL without a user name or
+password; the server refuses to start with anything else. Leave it empty and no
+link is shown.
+
+The link is served by Inventario itself, so it helps when the sign-in page
+loads but signing in fails. When the server is down entirely the sign-in page
+does not load either, so give your users the status page address directly as
+well, for example in the message you send with an invitation.
+
 ## Subscription plans
 
 Subscription plans are on hold, so a server hides them unless the operator turns them on: users see no plan badge, no Upgrade link and no plans page, the group settings card shows only what the group holds, and the admin tenant page has no Plan tile. Turning them on only shows those screens again. With Docker Compose, set `ENABLE_PLANS=true` in `.env`; Compose passes it to the server as `INVENTARIO_RUN_ENABLE_PLANS`, which is the variable to set when you run the binary or the image yourself. The binary also takes `--enable-plans` on `inventario run`, and the Helm chart has `features.plans`. No plan limit is applied either way, and the group storage quota and its reminder emails do not depend on it.

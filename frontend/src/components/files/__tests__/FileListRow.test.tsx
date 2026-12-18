@@ -120,10 +120,7 @@ describe("<FileListRow />", () => {
         "dark:data-[state=checked]:text-primary"
       )
       // The row's classes replace the primitive's, not just follow them.
-      expect(box).not.toHaveClass(
-        "focus-visible:ring-ring/50",
-        "dark:data-[state=checked]:bg-primary"
-      )
+      expect(box).not.toHaveClass("focus-visible:ring-ring", "dark:data-[state=checked]:bg-primary")
     }
   })
 
@@ -136,7 +133,7 @@ describe("<FileListRow />", () => {
       />
     )
     for (const box of container.querySelectorAll('[data-slot="checkbox"]')) {
-      expect(box).toHaveClass("focus-visible:ring-ring/50", "dark:data-[state=checked]:bg-primary")
+      expect(box).toHaveClass("focus-visible:ring-ring", "dark:data-[state=checked]:bg-primary")
       expect(classesOf(box).filter((c) => c.includes("accent"))).toEqual([])
     }
   })

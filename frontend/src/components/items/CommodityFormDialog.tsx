@@ -2078,7 +2078,7 @@ export function CommodityFormDialog({
                           }}
                           className={cn(
                             "h-1.5 w-full rounded-full transition-colors",
-                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             navigable ? "cursor-pointer hover:opacity-80" : "cursor-default",
                             fill
                           )}
@@ -3333,7 +3333,7 @@ function FilesStep({
           add(Array.from(e.dataTransfer.files ?? []))
         }}
         className={cn(
-          "flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed py-6 transition-colors has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50",
+          "flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed py-6 transition-colors has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring",
           busy
             ? "cursor-not-allowed border-border opacity-60"
             : dragging
@@ -4036,7 +4036,7 @@ function UrlList({
                   placeholder={placeholder}
                   className={cn(
                     "flex-1 md:text-sm",
-                    rowError && "border-destructive focus-visible:ring-destructive/20"
+                    rowError && "border-destructive focus-visible:ring-destructive"
                   )}
                   aria-invalid={!!rowError}
                   onChange={(e) => update(idx, e.target.value)}

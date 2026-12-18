@@ -44,14 +44,14 @@ Hover is feedback that the surface is interactive — never a transform.
 
 ## Focus-visible
 
-The keyboard arrived. shadcn primitives bake in:
+The keyboard arrived. The primitives bake in:
 
 ```css
-focus-visible:ring-[3px] focus-visible:ring-ring/50
+focus-visible:ring-[3px] focus-visible:ring-ring
 ```
 
-— a 3px amber ring at 50% opacity, against the adjacent surface. This
-is the only depth cue we use.
+— a solid 3px amber ring, at least 3:1 against the adjacent surface.
+This is the only depth cue we use.
 
 Hard rules:
 
@@ -59,8 +59,8 @@ Hard rules:
   ring after pressing a button.
 - **Never `outline: none`** without `focus-visible:ring-*`. A removed
   outline + no ring is a critical a11y bug.
-- **Don't tone the ring down** to `ring-[1px]` or `ring/20`. The 3px
-  amber is the contract.
+- **Don't tone the ring down** to `ring-[1px]` or `ring-ring/50`. The
+  solid 3px amber is the contract.
 
 ## Active
 

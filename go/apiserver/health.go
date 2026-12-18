@@ -113,5 +113,10 @@ func Health(factorySet *registry.FactorySet, redisPinger RedisPinger) func(r chi
 	return func(r chi.Router) {
 		r.Get("/healthz", api.healthz)
 		r.Get("/readyz", api.readyz)
+		// Uptime monitors often send HEAD by default. Without these routes
+		// a HEAD request falls through to the SPA catch-all and gets 200 even
+		// when the server is not ready (#2150). net/http drops the body.
+		r.Head("/healthz", api.healthz)
+		r.Head("/readyz", api.readyz)
 	}
 }

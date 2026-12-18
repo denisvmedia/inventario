@@ -88,7 +88,7 @@ the name on the draft's **Purchase** step with the **Create seller** button.
 
 When you draft an item from the public landing page, before you have an
 account and a group, there are no sellers yet: the scan adds a "Seller: …" line
-to the item's **Comments** instead.
+to the item's **Notes** instead.
 
 ## See everything bought from a seller
 

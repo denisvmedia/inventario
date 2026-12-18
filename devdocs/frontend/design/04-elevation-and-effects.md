@@ -85,14 +85,15 @@ where a thicker border earns its weight — see [10-file-and-media.md](10-file-a
 
 ## Focus
 
-The focus ring **is** an effect. shadcn primitives bake in:
+The focus ring **is** an effect. The primitives bake in:
 
 ```css
-focus-visible:ring-[3px] focus-visible:ring-ring/50
+focus-visible:ring-[3px] focus-visible:ring-ring
 ```
 
-— a 3px amber ring at 50% opacity. Don't override. See
-[14-accessibility.md](14-accessibility.md) for the keyboard-only contract.
+— a solid 3px amber ring. Don't override it, and don't make it
+translucent. See [14-accessibility.md](14-accessibility.md) for the
+keyboard-only contract.
 
 ## Hover state
 

@@ -87,7 +87,7 @@ function ItemCover({ commodity, className, compact = false, size = 96 }: Commodi
         }
         className={cn(
           "relative block shrink-0 cursor-zoom-in overflow-hidden bg-muted",
-          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+          "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none",
           compact ? "rounded-lg" : "aspect-[4/3] rounded-xl border",
           className
         )}

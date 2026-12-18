@@ -213,7 +213,7 @@ function LandingCard({ title, description, icon: Icon, onClick, testId }: Landin
       className={cn(
         "group flex flex-col gap-3 rounded-xl border border-border bg-card p-5 text-left",
         "transition-colors hover:border-primary/40 hover:bg-muted/30",
-        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
       )}
     >
       <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10">

@@ -197,6 +197,12 @@ func buildServerParams(cfg *Config, factorySet *registry.FactorySet, dsn string)
 		return serverSetup{}, err
 	}
 
+	params.StatusPageURL, err = ValidateStatusPageURL(cfg.StatusPageURL)
+	if err != nil {
+		slog.Error("Invalid status page URL", "error", err)
+		return serverSetup{}, err
+	}
+
 	params.FeatureCurrencyMigration = cfg.FeatureCurrencyMigration
 	params.MagicLinkLoginEnabled = resolveMagicLinkLoginEnabled(cfg)
 	// Public, unauthenticated /seed gate (#2039). Off by default; mounting

@@ -19,12 +19,19 @@ the test or weakening the threshold globally.
 
 ## Focus
 
-- **Never `outline: none` without a replacement.** shadcn primitives use
-  `focus-visible:ring-[3px] focus-visible:ring-ring/50` — keep it. The
-  ring color (`--ring`) is amber in light mode and a brighter amber in
-  dark. A solid `ring-ring` meets 3:1 against the card; the `/50` ring of
-  the primitives does not (about 1.7:1 light and 2.7:1 dark on a card,
-  #3383), so do not copy it where the ring is the only focus cue.
+- **Never `outline: none` without a replacement.** The primitives use
+  `focus-visible:ring-[3px] focus-visible:ring-ring` — keep it. The ring
+  color (`--ring`) is amber in both themes and reaches 3:1 on every surface
+  a control sits on, the page, a card, a popover, muted and the sidebar:
+  3.40:1 to 3.99:1 in light mode and 6.29:1 to 7.78:1 in dark mode.
+- **A focus ring is a solid color.** Use `ring-ring` or `outline-ring`,
+  `ring-sidebar-ring` in the sidebar, and `aria-invalid:ring-destructive`
+  for an invalid control (4.98:1 or more). Never a translucent one: the
+  mock's `ring-ring/50` is 1.60:1 to 1.71:1 in light mode and 2.62:1 to
+  2.74:1 in dark mode, and `ring-destructive/20` 1.43:1 to 1.46:1 (#3383).
+  A destructive button keeps the amber ring, since a red one merges with
+  its red fill in light mode. On the accent, a selected row's rings take
+  `ring-accent-foreground` (see "Color and contrast" below).
 - **`focus-visible:`, not `focus:`.** Visible focus rings appear only for
   keyboard users; mouse-clickers don't see the ring around a button they
   just pressed. shadcn does this correctly out of the box; mirror it
@@ -140,6 +147,12 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
 - `ring-accent-foreground` on `bg-accent` — the focus rings of a selected
   file row and its checkbox; `ring-ring` on the card and on `bg-muted/40` —
   the focus ring of an unselected row.
+- `ring-ring`, `outline-ring`, `ring-sidebar-ring` and `ring-destructive`
+  on the page, a card, a popover, muted and the sidebar — every other
+  focus ring and outline, in both modes.
+- `border-field-border` on the page, a card and a popover — the edge of a
+  field and of an unchecked checkbox, a radio button and an off switch:
+  3.23:1 to 3.37:1 in light mode, 4.10:1 to 4.74:1 in dark mode.
 - `bg-accent-foreground` on `bg-accent` in dark mode, with a `text-primary`
   check — a checked checkbox on a selected file row; light mode keeps the
   primitive's `bg-primary`.
@@ -163,10 +176,14 @@ variant, on muted or colored content (text, an icon, a check mark) in an
 item or a `data-[...]:bg-accent` row that keeps its color when the item is
 highlighted, on an element that sets `bg-accent` without
 `text-accent-foreground` in the same state, on a red ghost button without
-the dark hover tint and text, and on a red outline button without the red
-tint and the dark text. The ghost and outline hover pairs are read from
-`buttonVariants`, the picker tint, the exclude mark and the file row's
-focus rings and checkbox from their source files. The axe sweep in
+the dark hover tint and text, on a red outline button without the red
+tint and the dark text, and on a translucent focus ring or outline. They
+measure every focus ring and outline color in the source on the five
+surfaces, and the edge of an unchecked checkbox, radio button and off
+switch on the page, a card and a popover. The ghost and outline hover
+pairs are read from `buttonVariants`, the picker tint, the exclude mark,
+the file row's focus rings and checkbox and the controls' edges from their
+source files. The axe sweep in
 `e2e/tests/a11y-routes.spec.ts` runs
 `color-contrast` on every route in both themes, and on a focused
 destructive menu item.

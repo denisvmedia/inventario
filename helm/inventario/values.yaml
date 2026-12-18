@@ -506,6 +506,15 @@ app:
   # Env: INVENTARIO_RUN_PUBLIC_URL
   publicUrl: ""
 
+  # Status page of this instance, for example an Upptime or UptimeRobot page
+  # that watches /readyz. When set, the sign-in, sign-up and password reset
+  # screens show a "Service status" link to it, so users can tell an outage
+  # from a problem on their side. Must be an absolute http or https URL; the
+  # server refuses to start with anything else. Empty shows no link.
+  # Example: https://status.example.com
+  # Env: INVENTARIO_RUN_STATUS_PAGE_URL
+  statusPageUrl: ""
+
   # Allowed CORS origins, comma-separated.
   # Leave empty to deny all cross-origin requests (recommended for production).
   # Env: INVENTARIO_RUN_ALLOWED_ORIGINS
