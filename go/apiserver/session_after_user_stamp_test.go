@@ -80,3 +80,23 @@ func TestBackofficeLogin_SessionStartedInTheSecondOfTheUserStampIsAccepted(t *te
 	refreshed := env.refresh(cookie)
 	c.Assert(refreshed.Code, qt.Equals, http.StatusOK, qt.Commentf(refreshed.Body.String()))
 }
+
+func TestImpersonate_StartedInTheSecondOfTheTargetStampIsAccepted(t *testing.T) {
+	c := qt.New(t)
+	params, baseUser, _ := newParams()
+	blacklist := services.NewInMemoryTokenBlacklister()
+	params.TokenBlacklister = blacklist
+	_, operatorToken := WithBackofficeAdmin(t, params)
+	target := createTestUserDirect(c, params, baseUser.TenantID, "target@example.com", true, false)
+	handler := apiserver.APIServer(params, &mockRestoreWorker{})
+	stampAtStartOfSecond(c, blacklist, target.ID)
+
+	rr := doImpersonateStart(c, handler, operatorToken, target.ID, nil)
+	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
+
+	me := httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
+	me.Header.Set("Authorization", "Bearer "+accessTokenOf(c, rr))
+	meRR := httptest.NewRecorder()
+	handler.ServeHTTP(meRR, me)
+	c.Assert(meRR.Code, qt.Equals, http.StatusOK, qt.Commentf(meRR.Body.String()))
+}

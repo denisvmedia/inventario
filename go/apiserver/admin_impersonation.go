@@ -250,6 +250,13 @@ func (api *adminImpersonationAPI) startImpersonation(w http.ResponseWriter, r *h
 // slot, and writes the session response. Extracted from
 // startImpersonation to keep that handler under the funlen budget.
 func (api *adminImpersonationAPI) issueAndRespond(w http.ResponseWriter, r *http.Request, operator *models.BackofficeUser, target *models.User, reason string) {
+	// The token is checked against the target's revocation stamp, so it is
+	// minted after the stamp's second.
+	if err := waitPastUserStamp(r.Context(), api.blacklist, target.ID); err != nil {
+		api.auditStart(r, operator.ID, "", target.ID, target.TenantID, false, err.Error())
+		_ = renderInternalServerError(w, r, err)
+		return
+	}
 	startedAt := time.Now()
 	ttl := clampImpersonationTTL(api.ttl)
 	expiresAt := startedAt.Add(ttl)
@@ -593,6 +600,11 @@ func (api *adminImpersonationAPI) restoreBackofficeSession(w http.ResponseWriter
 	// so back-office session-listing surfaces can flag the operator's
 	// own session. An empty rti is fine — signBackofficeAccessTokenForEnd
 	// omits the claim.
+	//
+	// Unlike a sign-in, the restore does not wait past the operator's
+	// revocation stamp (waitPastUserStamp): the session it restores is not a
+	// new one, so a token minted in the stamp's second is refused along with
+	// the sessions the stamp ended.
 	rti := api.resolveBackofficeRefreshTokenID(r.Context(), slot.OperatorRefreshTokenRaw)
 
 	tokenString, err := api.signBackofficeAccessTokenForEnd(operator, rti)

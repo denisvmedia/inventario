@@ -144,7 +144,9 @@ func (s *Service) EndTenantSessions(ctx context.Context, tenantID string) error 
 //
 // The stamp has second precision, like the iat claim it is compared with, so
 // an access token issued in the same second as the stamp counts as issued
-// before it and is refused.
+// before it and is refused. It goes after the refresh-token revocation, and
+// a caller writes its change (the block, the suspension) before calling
+// this: see TokenBlacklister.BlacklistUserTokens.
 func (s *Service) EndUserSessions(ctx context.Context, userID string) (apiTokensRevoked int, err error) {
 	var errs []error
 	if s.factorySet.RefreshTokenRegistry != nil {

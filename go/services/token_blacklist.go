@@ -24,6 +24,13 @@ type TokenBlacklister interface {
 
 	// BlacklistUserTokens blacklists all tokens for a user for the given duration.
 	// This can be used to force-logout across all devices when a password changes.
+	//
+	// A caller writes the change that ends the sessions (a new password, a
+	// block) and revokes the user's refresh tokens first, and stamps last. A
+	// sign-in that would start in the second of the stamp waits for the next
+	// one and is then accepted, so only the account check it makes after
+	// storing its refresh token, and the revocation, refuse a sign-in that was
+	// under way during the change.
 	BlacklistUserTokens(ctx context.Context, userID string, duration time.Duration) error
 
 	// IsUserBlacklisted reports whether all tokens for the given user have been revoked.

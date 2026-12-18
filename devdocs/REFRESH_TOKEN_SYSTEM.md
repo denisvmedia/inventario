@@ -73,7 +73,11 @@ The JWT middleware:
    token's `iat` are whole seconds, so a token issued in the stamp's second counts as issued
    before it and is refused. A sign-in or refresh that would start a session in that second
    first waits for the next one (at most a second, `waitPastUserStamp`), before it stores
-   the refresh token and mints the access token, so the new session is accepted.
+   the refresh token and mints the access token, so the new session is accepted when the
+   servers' clocks agree. Starting an impersonation waits the same way for the target's
+   stamp. Every writer of the stamp writes its change and revokes the refresh tokens
+   first, so a sign-in under way during the change is refused by the checks it makes after
+   its store.
 4. Loads the user record from the database and injects it into the request context.
 
 ---
@@ -319,8 +323,9 @@ The blacklist supports two granularities:
 
 Three implementations are provided:
 
-- **Redis** (recommended for production / multi-instance) — uses `SET key 1 EX <ttl>`;
-  entries auto-expire, no manual cleanup needed. Configure via `--token-blacklist-redis-url`
+- **Redis** (recommended for production / multi-instance) — uses `SET key <value> EX <ttl>`,
+  where a user entry holds the Unix second of the stamp; entries auto-expire, no manual
+  cleanup needed. Configure via `--token-blacklist-redis-url`
   (or `INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL` env var).
 - **In-memory** (single-instance, default) — uses a guarded map with a background
   cleanup goroutine. State is lost on process restart. A warning is logged at startup

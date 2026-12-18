@@ -185,6 +185,12 @@ const maxUserStampWait = time.Second
 // stores the refresh token and mints the access token. It returns at once
 // when blacklist is nil, there is no stamp, or the lookup fails, and returns
 // ctx's error when ctx ends during the wait.
+//
+// A session that waits is accepted, so a sign-in under way while the
+// sessions are ended is refused only by the checks it makes after storing
+// its refresh token. That holds because every writer of the stamp writes its
+// change and revokes the refresh tokens before it stamps
+// (services.TokenBlacklister.BlacklistUserTokens).
 func waitPastUserStamp(ctx context.Context, blacklist services.TokenBlacklister, key string) error {
 	if blacklist == nil {
 		return nil

@@ -7,7 +7,8 @@
   meanwhile.
 - An access token issued in the same second in which all of a user's
   sessions were ended, by a password change, a block or a similar change, is
-  now refused like an older one. A sign-in in that second waits for the next
+  now refused like an older one. A sign-in in that second, or an
+  administrator's impersonation of the user started in it, waits for the next
   one, at most a second, so the new session is not refused.
 - A two-factor challenge, on the sign-in page or the back-office sign-in, now
   completes one sign-in. Entering another valid code with the same challenge
