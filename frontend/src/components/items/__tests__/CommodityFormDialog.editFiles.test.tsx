@@ -311,6 +311,24 @@ describe("<CommodityFormDialog /> files added while editing (#2916)", () => {
 // After browser Back the member can switch group before the file the form
 // was sending arrives. What the save does with it then goes to the group the
 // form opened in (#2920).
+describe("<CommodityFormDialog /> files step", () => {
+  it("names the file input by reference, which Safari needs (#3323)", async () => {
+    const fake = draftHandlers.backend(SLUG)
+    server.use(...groupHandlers.list(groups), ...fake.handlers)
+    const user = userEvent.setup()
+    renderEdit(fake)
+    await stageOnFiles(user, [])
+    const input = screen
+      .getByTestId("commodity-files-dropzone")
+      .querySelector("input[type=file]") as HTMLInputElement
+    expect(input).toHaveAttribute("aria-labelledby")
+    expect(input).toHaveAccessibleName("Drop files here or click to browse")
+    expect(input).toHaveAccessibleDescription(
+      "We sort each file into Images, Documents, or Other based on its type."
+    )
+  })
+})
+
 describe("<CommodityFormDialog /> files added while editing, after a group switch", () => {
   // otherGroup answers the writes sent to the other group with 404 and
   // records them.

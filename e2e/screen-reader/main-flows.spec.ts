@@ -220,7 +220,8 @@ test.describe('signed in', () => {
     await expect(filesStep).toBeVisible();
 
     const input = filesStep.locator('input[type=file]');
-    await walk.tabTo(input, { backwards: true });
+    heard = await walk.tabTo(input, { backwards: true });
+    walk.expectHeard(heard, /drop files here/i, 'the name of the file input');
     let chosen = false;
     const chooser = page.waitForEvent('filechooser', { timeout: 15_000 }).then((c) => {
       chosen = true;
