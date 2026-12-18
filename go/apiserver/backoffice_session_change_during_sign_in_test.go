@@ -65,6 +65,7 @@ type backofficeSessionEnv struct {
 	mfa        *memory.BackofficeUserMFASecretRegistry
 	mfaService *services.MFAService
 	gate       *backofficeChangeBeforeStore
+	blacklist  services.TokenBlacklister
 	user       *models.BackofficeUser
 }
 
@@ -79,6 +80,7 @@ func newBackofficeSessionEnv(c *qt.C, mfaEnforced bool) backofficeSessionEnv {
 		tokens:     memory.NewBackofficeRefreshTokenRegistry(),
 		mfa:        memory.NewBackofficeUserMFASecretRegistry(),
 		mfaService: must.Must(services.NewMFAService(backofficeTestSecret)),
+		blacklist:  services.NewInMemoryTokenBlacklister(),
 	}
 	env.gate = &backofficeChangeBeforeStore{BackofficeRefreshTokenRegistry: env.tokens}
 	hash := must.Must(bcrypt.GenerateFromPassword([]byte(backofficeSessionPassword), bcrypt.MinCost))
@@ -96,7 +98,7 @@ func newBackofficeSessionEnv(c *qt.C, mfaEnforced bool) backofficeSessionEnv {
 		BackofficeRefreshTokenRegistry:  env.gate,
 		BackofficeUserMFASecretRegistry: env.mfa,
 		MFAService:                      env.mfaService,
-		BlacklistService:                services.NewInMemoryTokenBlacklister(),
+		BlacklistService:                env.blacklist,
 		RateLimiter:                     services.NewNoOpAuthRateLimiter(),
 		AuditService:                    services.NewAuditService(memory.NewAuditLogRegistry()),
 		JWTSecret:                       backofficeTestSecret,

@@ -1765,7 +1765,14 @@ func (api *AuthAPI) issueAccessToken(ctx context.Context, user *models.User, rti
 // Returns the persisted row id (for use as the access token's "rti" claim,
 // see issueAccessToken) and the raw token string (to be written as a cookie
 // by setRefreshTokenCookie). Both are empty when no registry is configured.
+//
+// It first waits out the second of the user's revocation stamp
+// (waitPastUserStamp), so neither token of the new session counts as issued
+// before the stamp.
 func (api *AuthAPI) persistRefreshToken(ctx context.Context, r *http.Request, user *models.User) (id, rawToken string, err error) {
+	if err := waitPastUserStamp(ctx, api.blacklistService, user.ID); err != nil {
+		return "", "", err
+	}
 	if api.refreshTokenRegistry == nil {
 		return "", "", nil
 	}

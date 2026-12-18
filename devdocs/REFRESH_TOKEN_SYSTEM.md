@@ -71,8 +71,9 @@ The JWT middleware:
 3. If a blacklist service is wired, checks that the token's `jti` claim has not been
    revoked and that the user has not been force-logged-out. The force-logout stamp and the
    token's `iat` are whole seconds, so a token issued in the stamp's second counts as issued
-   before it and is refused; a sign-in completed later in that same second has to be
-   repeated.
+   before it and is refused. A sign-in or refresh that would start a session in that second
+   first waits for the next one (at most a second, `waitPastUserStamp`), before it stores
+   the refresh token and mints the access token, so the new session is accepted.
 4. Loads the user record from the database and injects it into the request context.
 
 ---

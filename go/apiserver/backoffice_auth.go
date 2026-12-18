@@ -947,8 +947,12 @@ func (api *BackofficeAuthAPI) issueAccessToken(user *models.BackofficeUser, rti 
 
 // persistRefreshToken stores a fresh refresh-token row, returning the
 // row id (used as the `rti` claim) and the raw token string (cookie
-// value). Mirrors AuthAPI.persistRefreshToken.
+// value). Mirrors AuthAPI.persistRefreshToken, including the wait past
+// the operator's revocation stamp.
 func (api *BackofficeAuthAPI) persistRefreshToken(ctx context.Context, r *http.Request, user *models.BackofficeUser) (id, rawToken string, err error) {
+	if err := waitPastUserStamp(ctx, api.blacklistService, backofficeBlacklistUserKey(user.ID)); err != nil {
+		return "", "", err
+	}
 	if api.refreshTokenRegistry == nil {
 		return "", "", nil
 	}
