@@ -104,7 +104,7 @@ export function RowActions({
           size="sm"
           onClick={onPurge}
           disabled={busy}
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:text-destructive"
           aria-label={t("trash:actions.purgeNamed", { name })}
           data-testid={`${testId}-purge`}
         >

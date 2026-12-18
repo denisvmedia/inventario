@@ -125,14 +125,22 @@ The OKLCH tokens are tuned for WCAG AA contrast (4.5:1 for body text,
 - `text-destructive` on `bg-popover` under `bg-destructive/10` — a focused
   destructive menu item, in both modes; a stronger dark tint fails.
 - `text-destructive` on `bg-destructive/10` over the page, the card or a
-  popover — a red ghost icon button on hover.
+  popover — a red ghost or outline button on hover, and on `bg-input/50` in
+  dark mode, the outline variant's own hover tint.
 - `text-accent-foreground` on `bg-accent` — the label, the check mark, and
   the secondary text and icons of a highlighted menu, select or command
   item, and all content of a selected file row, also on the `/10` tints of
   its category chip and leading tile.
 - `text-accent-foreground` on `bg-accent` in light mode and `text-foreground`
   on `bg-accent/50` in dark mode — a ghost button on hover, over the page, a
-  card, a popover, muted and the sidebar.
+  card, a popover, muted and the sidebar; and on `bg-input/50` in dark mode,
+  an outline button on hover.
+- `ring-accent-foreground` on `bg-accent` — the focus rings of a selected
+  file row and its checkbox; `ring-ring` on the card and on `bg-muted/40` —
+  the focus ring of an unselected row.
+- `bg-accent-foreground` on `bg-accent` in dark mode, with a `text-primary`
+  check — a checked checkbox on a selected file row; light mode keeps the
+  primitive's `bg-primary`.
 - `text-muted-foreground`, `text-foreground` and `text-primary` on
   `bg-accent/40` in light mode and `bg-accent/15` in dark mode — a selected
   file in the Attach existing picker.
@@ -152,10 +160,11 @@ class without `-foreground`, on a red menu item without the destructive
 variant, on muted or colored content (text, an icon, a check mark) in an
 item or a `data-[...]:bg-accent` row that keeps its color when the item is
 highlighted, on an element that sets `bg-accent` without
-`text-accent-foreground` in the same state, and on a red ghost button
-without the dark hover tint and text. The ghost hover pair is read from
-`buttonVariants`, the picker tint and the exclude mark from their source
-files. The axe sweep in
+`text-accent-foreground` in the same state, on a red ghost button without
+the dark hover tint and text, and on a red outline button without the red
+tint and the dark text. The ghost and outline hover pairs are read from
+`buttonVariants`, the picker tint, the exclude mark and the file row's
+focus rings and checkbox from their source files. The axe sweep in
 `e2e/tests/a11y-routes.spec.ts` runs
 `color-contrast` on every route in both themes, and on a focused
 destructive menu item.
@@ -195,13 +204,23 @@ Hard rules:
   that keeps its content's colors takes a tint on which muted text passes
   in both modes and marks the selection another way, such as a ring. In
   dark mode that is 15% of the accent on the page (4.88:1) and 10% on a
-  card (4.86:1).
+  card (4.86:1). The row's focus rings and a checked checkbox follow too:
+  `--ring` on the accent is 1.01:1 in dark mode and 2.04:1 in light mode,
+  and the checkbox's dark `bg-primary` fill 1.75:1, so they take
+  `accent-foreground`. A control as tall as its row leaves its ring to the
+  row, which draws it inset, since a ring that falls on the dark card next
+  to the row cannot reach 3:1 there and on the accent at once.
 - **A red ghost button sets its dark hover tint and text.** The ghost
   variant's `dark:hover:bg-accent/50` and `dark:hover:text-foreground`
   outrank `hover:bg-destructive/10` and `hover:text-destructive`; red on that
   amber tint is about 2.3:1, and without a dark text class the icon loses
   its red. Add `dark:hover:bg-destructive/10 dark:hover:text-destructive`
   (see [components.md](components.md#delete-triggers)).
+- **A red outline button sets its red tint and dark text.** The outline
+  variant hovers on `bg-accent`, where red is 3.65:1, and sets
+  `dark:hover:text-foreground`, which outranks `hover:text-destructive` in
+  dark mode. Add `hover:bg-destructive/10 dark:hover:text-destructive`; the
+  variant's own dark tint keeps the red above 4.5:1.
 - **White on red takes the dark red fill.** White on the dark mode
   `--destructive` is 2.89:1. The destructive button and badge use
   `dark:bg-destructive/60`; a mark inside a menu item, where a highlighted

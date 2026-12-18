@@ -304,7 +304,7 @@ export function AreaDetailPage({ initialMode }: AreaDetailPageProps = {}) {
                     variant="outline"
                     onClick={handleDelete}
                     data-testid="area-detail-delete"
-                    className="gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className="gap-2 text-destructive hover:bg-destructive/10 hover:text-destructive dark:hover:text-destructive"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
                     {t("common:actions.delete")}

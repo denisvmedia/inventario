@@ -79,6 +79,68 @@ describe("<FileListRow />", () => {
     }
   })
 
+  // #3352: the focus rings and the checked checkbox of a selected row take
+  // the row's accent-foreground, where the ring color is 1.01:1 in dark mode
+  // and the checkbox's dark primary fill 1.75:1. The desktop row draws its
+  // button's ring inset, so the button draws none. token-contrast.test.ts
+  // measures the pairs.
+  it("a selected row draws its focus rings and checkbox in the row's text color", () => {
+    const { container } = render(
+      <FileListRow
+        file={file({ category: "images", mime_type: "image/jpeg" })}
+        selected
+        onToggleSelect={vi.fn()}
+        onOpen={vi.fn()}
+      />
+    )
+    const [desktop, mobile] = container.querySelectorAll('[data-selected="true"]')
+    expect(desktop).toHaveClass(
+      "ring-ring",
+      "ring-inset",
+      "has-[>button:not([role=checkbox]):focus-visible]:ring-2",
+      "data-[selected=true]:ring-accent-foreground"
+    )
+    const desktopButton = desktop.querySelector(':scope > button:not([role="checkbox"])')
+    expect(classesOf(desktopButton!).filter((c) => c.includes("ring"))).toEqual([])
+    expect(mobile.querySelector(':scope > button:not([role="checkbox"])')).toHaveClass(
+      "ring-ring",
+      "focus-visible:ring-2",
+      "in-data-[selected=true]:ring-accent-foreground"
+    )
+    const boxes = container.querySelectorAll('[data-slot="checkbox"]')
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) {
+      expect(box).toHaveAttribute("data-state", "checked")
+      expect(box).toHaveClass(
+        "focus-visible:ring-accent-foreground",
+        "focus-visible:ring-offset-2",
+        "focus-visible:ring-offset-accent",
+        "dark:data-[state=checked]:bg-accent-foreground",
+        "dark:data-[state=checked]:border-accent-foreground",
+        "dark:data-[state=checked]:text-primary"
+      )
+      // The row's classes replace the primitive's, not just follow them.
+      expect(box).not.toHaveClass(
+        "focus-visible:ring-ring/50",
+        "dark:data-[state=checked]:bg-primary"
+      )
+    }
+  })
+
+  it("an unselected row keeps the checkbox of the primitive", () => {
+    const { container } = render(
+      <FileListRow
+        file={file({ category: "images", mime_type: "image/jpeg" })}
+        onToggleSelect={vi.fn()}
+        onOpen={vi.fn()}
+      />
+    )
+    for (const box of container.querySelectorAll('[data-slot="checkbox"]')) {
+      expect(box).toHaveClass("focus-visible:ring-ring/50", "dark:data-[state=checked]:bg-primary")
+      expect(classesOf(box).filter((c) => c.includes("accent"))).toEqual([])
+    }
+  })
+
   it("an unselected row stays off the accent and hovers on muted", () => {
     const { container } = render(
       <FileListRow file={file({ category: "images", mime_type: "image/jpeg" })} onOpen={vi.fn()} />
