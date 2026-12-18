@@ -148,7 +148,7 @@ export function ProfilePage() {
                   name={user?.name}
                   email={user?.email}
                   src={avatarPicker.previewUrl ?? user?.avatar_url}
-                  className="size-[72px] rounded-2xl border-4 border-background bg-card shadow-md"
+                  className="size-18 rounded-2xl border-4 border-background bg-card shadow-md"
                   fallbackClassName="bg-card text-xl font-bold text-primary"
                   testId="profile-avatar"
                 />
@@ -382,7 +382,7 @@ function GroupsTabBody({ groups, overflow, currentSlug, isLoading, isError }: Gr
         aria-busy="true"
       >
         {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-[62px] rounded-xl" />
+          <Skeleton key={i} className="h-15.5 rounded-xl" />
         ))}
       </div>
     )

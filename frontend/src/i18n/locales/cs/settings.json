@@ -162,7 +162,7 @@
       "grid": "Karty s fotografiemi",
       "list": "Seznam"
     },
-    "densityHelp": "Kompaktní režim zhutní ovládací prvky záhlaví a seznamy. Uloženo na tomto zařízení.",
+    "densityHelp": "Režimy „Kompaktní“ a „Útulné“ zmenší text i mezery. Uloženo na tomto zařízení.",
     "densityLabel": "Hustota",
     "localeHelp": "Uloží se k vašemu účtu a platí i pro e-maily, které vám posíláme. Aplikace se na něj přepne na každém zařízení, kde otevřete skupinu.",
     "localeLabel": "Jazyk",

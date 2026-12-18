@@ -98,30 +98,37 @@ Rules:
 
 ## Density
 
-Density is "how tight should rows / cards / lists be?" — three steps:
+Density scales the whole interface. There are three steps:
 
 ```ts
 type Density = "comfortable" | "cozy" | "compact"
 ```
 
-Set on `<html data-density="cozy">` by `DensityProvider`
-(`src/hooks/useDensity.tsx`). Persisted to `localStorage` and mirrored
-across tabs via the `storage` event. The Settings page (#1414) writes
-through `PATCH /settings` and mirrors back to `localStorage` on boot.
+`DensityProvider` (`src/hooks/useDensity.tsx`) sets the root font size on
+`<html>`: 100% for Comfortable (the default), 93.75% for Cozy and 87.5% for
+Compact, which is 16px, 15px and 14px at the browser's default text size.
+Everything sized in rem follows: Tailwind's text sizes, spacing, control
+heights, icon sizes and the sidebar width. Media-query breakpoints do not
+move, because a `rem` in a media query is the browser's default size, not
+the root's; container-query variants (`@md:`) do. The value is stored per device in `localStorage`, followed
+across tabs through the `storage` event, and set in a layout effect so the
+first paint already has it. Print resets the root to 100% (`index.css`).
 
-When you build a row-heavy surface (lists, tables, settings rows), wire
-density via the `data-density` attribute selector:
+So that density reaches a new surface, size it in rem: theme spacing and
+text utilities (`p-3`, `size-18`, `-ml-6.5`, `text-sm`) or an arbitrary
+`rem` value. Keep `px` for hairlines, focus rings, and sizes that JavaScript
+measures or positions in pixels (the onboarding tour card is 320px wide
+because its placement code assumes that width). The `text-[10px]` and
+`text-[11px]` labels stay in px on purpose: they are the smallest text in
+the app, and Compact would take them under 10px. The `Input` and `Textarea`
+primitives keep 16px text below `md` whatever the density, because iOS
+Safari zooms into a focused field with smaller text.
+
+The provider also mirrors the value into `<html data-density="…">`, so CSS
+can tune a surface further for one density:
 
 ```css
-[data-density="cozy"] .row    { padding-block: 0.75rem; }
 [data-density="compact"] .row { padding-block: 0.5rem; }
-```
-
-Or — preferred — use Tailwind's `data-[density=*]:` arbitrary variant
-when the rule is one-off:
-
-```tsx
-<div className="py-3.5 data-[density=compact]:py-2.5 data-[density=cozy]:py-3">…</div>
 ```
 
 ## Domain tokens
