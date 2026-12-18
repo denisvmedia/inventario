@@ -309,11 +309,12 @@ severity floor is `serious` + `critical`. See [testing.md](testing.md).
 
 Screen reader: `e2e/screen-reader/` walks the main flows with VoiceOver
 on a macOS runner (the `Screen reader` workflow) and keeps what VoiceOver
-said, step by step, in the `voiceover-transcripts` artifact. It runs on
-pull requests that touch its specs, and on demand. Run it by hand after
-changing how a dialog, a form error, a toast or a result count is
-announced, and read the transcript of the flow, since a soft assertion
-only covers the words the spec names.
+said, step by step, in the `voiceover-transcripts` artifact. It runs every
+night on master, on pull requests that touch its specs, and on demand; a
+pull request that changes the app does not wait for it. Run it by hand on
+your branch after changing how a dialog, a form error, a toast or a result
+count is announced, and read the transcript of the flow, since a soft
+assertion only covers the words the spec names.
 
 Mark a field required with `aria-required="true"` and validate it in the
 form, not with the native `required` attribute. Safari reports an empty
