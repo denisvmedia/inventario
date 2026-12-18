@@ -188,6 +188,7 @@ markdownlint-cli2 --fix          # auto-fix what's auto-fixable
 | `release.yml`                     | Already gated on a narrow PR path filter (PR dry-run); tag push unaffected   |
 | `dependabot-automerge.yml`        | Only fires on PRs by `dependabot[bot]` / `renovate[bot]`                     |
 | `copilot-setup-steps.yml`         | `workflow_dispatch` only                                                     |
+| `screen-reader.yml`               | Nightly on master, `workflow_dispatch`, and PRs that change its specs; not a PR gate |
 
 ## Adding a new conditional check
 

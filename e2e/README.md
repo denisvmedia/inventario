@@ -223,9 +223,9 @@ browser is Playwright's WebKit; Playwright cannot drive Safari itself. The
 specs assert the announcements a regression would silence: a dialog's name
 when it opens, a field error, a toast and the item count of the list.
 
-It runs in the `Screen reader` workflow on a GitHub-hosted macOS runner, on
-demand (`workflow_dispatch`) and on a pull request that changes
-`screen-reader/` or the workflow. The transcripts are the run's
+It runs in the `Screen reader` workflow on a GitHub-hosted macOS runner:
+every night on master, on demand (`workflow_dispatch`) and on a pull request
+that changes `screen-reader/` or the workflow. The transcripts are the run's
 `voiceover-transcripts` artifact.
 
 Do not run it on your own Mac. Guidepup changes the VoiceOver settings and
