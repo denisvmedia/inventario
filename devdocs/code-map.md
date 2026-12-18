@@ -63,6 +63,10 @@ changing anything here; `design-mocks/` is the read-only visual contract.
   `docs/site/src/content/docs/index.mdx`; screenshots:
   `docs/site/src/assets/screenshots/`.
 - Build check: `cd docs/site && DOCS_VERSION=edge npm run build`.
+- Translations: `docs/site/src/content/docs/{cs,ru}/`; status with
+  `node docs/site/scripts/translation-status.mjs`; `{#id}` headings in
+  `docs/site/src/markdown/explicit-heading-ids.mjs`; the stale-translation
+  note in `docs/site/src/components/MarkdownContent.astro`.
 
 ## Regenerating derived files
 

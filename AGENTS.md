@@ -172,7 +172,7 @@ When you make such a change:
 3. **Refresh screenshots** when a documented surface changed visually. Use the [`screenshot-review`](.claude/skills/screenshot-review/SKILL.md) skill / `e2e/screenshots.mjs`, then replace the matching file under `docs/site/src/assets/screenshots/`.
 4. **Validate**: `cd docs/site && DOCS_VERSION=edge npm run build` succeeds (no broken links/images), and `markdownlint-cli2` run with no args (the CI invocation) reports zero errors.
 
-If a user-facing change genuinely has **no** documentation impact, say so explicitly in the PR rather than silently skipping the check. If a new feature is large enough to warrant its own page, add one and wire it into both the sidebar (`astro.config.mjs`) and the splash grid (`index.mdx`). Translations (`cs`/`ru`) are additive and fall back to English, so English is the bar that must always stay current.
+If a user-facing change genuinely has **no** documentation impact, say so explicitly in the PR rather than silently skipping the check. If a new feature is large enough to warrant its own page, add one and wire it into both the sidebar (`astro.config.mjs`) and the splash grid (`index.mdx`). English is the bar that must always stay current. Translations (`cs`/`ru`) are additive: a page without one falls back to English, and an English change does not require updating them. A translated page whose English source changed since its `sourceHash` shows a note that links to the English page until someone updates the translation (the translator workflow is under "Translating a page" in [CONTRIBUTING.md](CONTRIBUTING.md#translating-a-page)).
 
 ## Changelog entries
 
