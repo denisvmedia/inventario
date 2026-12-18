@@ -17,9 +17,9 @@ name: Screen reader
 #
 # Not part of the pull request gate: a change to the app does not wait for
 # it. It runs every night on master, so a change that silences an
-# announcement shows up within a day; on demand; and on a pull request that
-# changes the specs or this file. GitHub tells whoever last changed the cron
-# line when a scheduled run fails.
+# announcement shows up within a day. It also runs on demand and on a pull
+# request that changes the specs or this file. GitHub tells whoever last
+# changed the cron line when a scheduled run fails.
 
 on:
   schedule:
@@ -32,7 +32,10 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A new push cancels the pull request's older run. On master the nightly
+  # and a run started by hand wait for each other instead: a canceled run
+  # reports nothing.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
