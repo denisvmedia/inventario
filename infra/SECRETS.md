@@ -316,9 +316,9 @@ long-lived env:
   after the provider redirect (only relevant when OAuth sign-in is enabled).
 - An ephemeral **backup signing key** makes every backup made before a
   restart/redeploy fail verification, so it can no longer be imported or
-  restored. Unlike the three HMAC keys, it must be exactly 64 hex characters
-  (or 32 bytes): the apiserver refuses to start on any other value, and
-  `apply-secrets.sh` does not apply a malformed one and warns.
+  restored. Unlike the three HMAC keys, it must be exactly 64 hex characters:
+  the apiserver refuses to start on a malformed seed, so `apply-secrets.sh`
+  does not apply any other value and warns.
 
 All four are optional (an absent value keeps the ephemeral fallback, and
 `apply-secrets.sh` warns rather than fails). Generate each once and keep it
