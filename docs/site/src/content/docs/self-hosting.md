@@ -127,7 +127,9 @@ larger leaked list, give the server a file of them:
 
 The file adds to the built-in list, and the same variants apply to its entries:
 an entry `acme` also refuses `Acme2024!`, and `acme` typed with the keyboard
-set to Russian. `inventario run` reads the file when it starts and logs how many
+set to Russian. An entry of fewer than four characters never matches: a
+password has at least 8, and the rule looks past digits or symbols only when
+four remain. `inventario run` reads the file when it starts and logs how many
 passwords it holds; each takes 8 bytes of memory, so 10 million take about
 80 MB. A file it cannot read stops it. The commands that set passwords take the
 same setting: `inventario users create`, `users update`, `backoffice bootstrap`

@@ -109,11 +109,11 @@ PASSWORD:
     and printed ONCE to stdout. Copy it before the terminal scrolls —
     it is NOT stored anywhere and cannot be recovered.
   • If --password is supplied, it must meet the password rule of every
-    account: 8 to 256 characters; not a common password, or one with
-    digits or symbols added; not "inventario", the email, the name, or a
-    part of them; and not a simple pattern such as aaaaaaaa, abcdefgh or
-    qwertyui. --password-blocklist-file names a file of more passwords to
-    refuse. An operator that already exists is not checked again.
+    account: 8 to 256 characters; not a common password, also with digits
+    or symbols around four or more characters; not "inventario", the
+    email, the name, or a part of them; and not a simple pattern such as
+    aaaaaaaa, abcdefgh or qwertyui. --password-blocklist-file names a file
+    of more passwords to refuse. An operator that already exists is not checked again.
 
 ROLE:
 

@@ -1,7 +1,7 @@
 ---
 title: Vlastní hosting
 description: Provozujte vlastní instanci Inventaria pomocí Docker Compose a najděte odkazy na příručky pro provozovatele.
-sourceHash: "5725acc089c2145f3c0414ffb63dd6b7a8b302b8"
+sourceHash: "aed5a059df83098c415d353c25da57e3d6e4ecf9"
 ---
 
 Inventario je open source, takže ho můžete provozovat na vlastním počítači nebo serveru a mít svůj inventář zcela pod kontrolou. Tato stránka vám pomůže začít a odkáže vás na podrobnější příručky pro provozovatele.
@@ -132,7 +132,9 @@ uniklý seznam, dejte serveru jejich soubor:
 
 Soubor doplňuje zabudovaný seznam a na jeho položky se vztahují stejné
 varianty: položka `acme` odmítne i `Acme2024!` a `acme` napsané s klávesnicí
-přepnutou na ruštinu. `inventario run` soubor načte při spuštění a do logu
+přepnutou na ruštinu. Položka kratší než čtyři znaky se neuplatní nikdy:
+heslo má aspoň 8 znaků a číslice nebo symboly pravidlo pomine, jen když
+zbudou aspoň čtyři. `inventario run` soubor načte při spuštění a do logu
 zapíše, kolik hesel obsahuje; každé zabere 8 bajtů paměti, takže 10 milionů
 zabere asi 80 MB. Soubor, který nejde přečíst, server zastaví. Stejné nastavení
 berou i příkazy, které nastavují hesla: `inventario users create`,

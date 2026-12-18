@@ -6,7 +6,9 @@
 //
 // The password is compared as a whole and by its core, the password without
 // the digits, symbols and spaces at its start and end, so Password123 and
-// Summer2024! count as password and summer. Each of the two is also compared
+// Summer2024! count as password and summer. The core is compared only when it
+// has at least four characters: every single letter and many pairs are on the
+// list, and 84#x92!7 must not count as x. Each of the two is also compared
 // as typed on the other keyboard layout (US QWERTY and Russian ЙЦУКЕН, so
 // gfhjkm counts as пароль), with y and z swapped as on a Czech keyboard, and
 // without diacritics (heslíčko counts as heslicko).
@@ -46,8 +48,12 @@ const serviceName = "inventario"
 // word of a name needs before a password equal to it is refused.
 const minContextPartLetters = 3
 
-// minPatternRunes is the shortest core the pattern rule looks at, and the
-// shortest sequence or row of keys it refuses.
+// minCoreRunes is the shortest core Check compares, against the list, the
+// context words and the patterns.
+const minCoreRunes = 4
+
+// minPatternRunes is the shortest sequence or row of keys the pattern rule
+// refuses.
 const minPatternRunes = 4
 
 // Normalize returns s the way the rule compares it: in Unicode NFC, then in
@@ -70,7 +76,8 @@ func Check(password, email, name string) Reason {
 	}
 	candidates := []string{p}
 	c := core(p)
-	if c != "" && c != p {
+	hasCore := c != p && utf8.RuneCountInString(c) >= minCoreRunes
+	if hasCore {
 		candidates = append(candidates, c)
 	}
 	var variants []string
@@ -87,7 +94,7 @@ func Check(password, email, name string) Reason {
 			return Personal
 		}
 	}
-	if isPattern(p) || (c != "" && c != p && utf8.RuneCountInString(c) >= minPatternRunes && isPattern(c)) {
+	if isPattern(p) || (hasCore && isPattern(c)) {
 		return Pattern
 	}
 	return Accepted

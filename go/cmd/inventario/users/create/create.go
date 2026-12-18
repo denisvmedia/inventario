@@ -54,9 +54,9 @@ INTERACTIVE MODE:
 
 PASSWORD REQUIREMENTS:
   • 8 to 256 characters, of any kind
-  • Not a common password, or a common password with digits or symbols
-    added at the start or the end, also when typed on another keyboard
-    layout (US, Russian, Czech) or without accents
+  • Not a common password, also when typed on another keyboard layout
+    (US, Russian, Czech) or without accents, and also with digits or
+    symbols at the start or the end when four or more characters remain
   • Not "inventario", the email, the name, or a part of them
   • Not one character or group of characters repeated, a sequence such
     as abcdefgh or 12345678, or a row of keys such as qwertyui

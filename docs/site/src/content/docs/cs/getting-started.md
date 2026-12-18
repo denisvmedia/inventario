@@ -1,7 +1,7 @@
 ---
 title: Začínáme
 description: Rychlá prohlídka Inventaria a postup, jak přidat první položku ručně nebo pomocí AI.
-sourceHash: "d9a72f78068a052ebe0e17a2eff70544acff5a44"
+sourceHash: "7cf882bd7646c52c110003de9647498aea80a95d"
 ---
 
 Vítejte! Inventario vám pomůže mít přehled o všem, co vlastníte: co to je, kde to je, kolik to stálo a které záruky ještě platí. Tato stránka vás provede od prázdného účtu k první uložené položce a pak vás odkáže na podrobnější návody.
@@ -42,6 +42,10 @@ z těchto pravidel porušuje:
 - **Jednoduchý vzor**: jeden znak nebo skupina znaků stále dokola
   (`aaaaaaaa`, `abcabcabc`), posloupnost (`abcdefgh`, `87654321`) nebo řada
   kláves (`qwertyui`, `asdfghjk`).
+
+Číslice nebo symboly na začátku či na konci pravidla pominou, jen když
+zbudou aspoň čtyři znaky: `Password123` a `Novakova1990` budou odmítnuta,
+`cat2024!!` ne.
 
 Další obrazovka vám v jazyce, ve kterém jste se zaregistrovali, sdělí, na co
 váš účet čeká:

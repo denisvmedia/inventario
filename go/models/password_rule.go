@@ -39,10 +39,11 @@ type PasswordContext struct {
 // ValidatePassword validates a new password without setting it. It checks
 // the length first, then refuses a password that is common, personal or a
 // simple pattern (package passwordblocklist): one on the list of common
-// passwords, or one of them with digits or symbols added; the service name,
-// the email address or the name, or a part of them; one character or group of
-// characters repeated, a sequence such as abcdefgh, or a row of keys such as
-// qwertyui. Only a password that is being set goes through it: a password
+// passwords, or one of them of at least four characters with digits or
+// symbols added at its start or end; the service name, the email address or
+// the name, or a part of them; one character or group of characters
+// repeated, a sequence such as abcdefgh, or a row of keys such as qwertyui.
+// Only a password that is being set goes through it: a password
 // already stored keeps working whatever the rule says about it now.
 func ValidatePassword(password string, pc PasswordContext) error {
 	if err := ValidatePasswordLength(password); err != nil {

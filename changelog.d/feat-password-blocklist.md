@@ -1,11 +1,13 @@
 ### Changed
 
 - A new password is refused when it is easy to guess: one of about 144,000
-  common passwords, also with digits or symbols added at the start or the
-  end, typed with the keyboard set to another layout (US, Russian or Czech)
-  or written without accents; the word "inventario", the account's email or
-  name, or a part of them; or one character or group of characters repeated,
-  a sequence such as `abcdefgh`, or a row of keys such as `qwertyui`. This
+  common passwords, typed with the keyboard set to another layout (US,
+  Russian or Czech) or written without accents; the word "inventario", the
+  account's email or name, or a part of them; or one character or group of
+  characters repeated, a sequence such as `abcdefgh`, or a row of keys such
+  as `qwertyui`. Digits or symbols added at the start or the end do not help
+  when at least four characters remain: `Password123` is refused,
+  `cat2024!!` is not. This
   holds at sign-up, password reset, password change and set password, in the
   `inventario users create`, `users update`, `backoffice bootstrap` and
   `db migrate data` commands, and for the initial admin password. Existing
@@ -19,6 +21,11 @@
   length rule, which was a plain-text 400. The sign-up, password reset,
   change password and set password forms show the reason under the password
   field.
+- The documented default admin password is `Change-Me-Admin-1` instead of
+  `Admin123`, which the new rule refuses: in `docker-compose.yaml`,
+  `.env.example`, the `inventario db migrate data` default, the kind dev
+  stack, QUICKSTART and the README. A new install signs in with it; an
+  install that already has an admin keeps that admin's password.
 
 ### Added
 
@@ -31,13 +38,10 @@
 
 ### Operators
 
-- The default admin password of `docker-compose.yaml`, `.env.example`,
-  `inventario db migrate data` and the kind dev stack is now
-  `Change-Me-Admin-1`, because the new rule refuses `Admin123`. An admin that
-  already exists keeps its password: `db migrate data` applies the whole rule
-  only when it creates the admin, so a deploy that runs it again with a
-  refused admin password still succeeds. On a new install, an
-  `ADMIN_PASSWORD`, `INVENTARIO_MIGRATE_DATA_ADMIN_PASSWORD` or
-  `setupJob.initData.adminPassword` that the rule refuses stops the setup
-  step with the reason in its log, and so does
-  `backoffice bootstrap --password` for a new operator.
+- An admin that already exists keeps its password: `db migrate data` applies
+  the whole password rule only when it creates the admin, so a deploy that
+  runs it again with a refused admin password still succeeds. On a new
+  install, an `ADMIN_PASSWORD`, `INVENTARIO_MIGRATE_DATA_ADMIN_PASSWORD` or
+  `setupJob.initData.adminPassword` that the rule refuses stops the setup step
+  with the reason in its log, and so does `backoffice bootstrap --password`
+  for a new operator.

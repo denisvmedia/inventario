@@ -41,6 +41,10 @@ of these rules it breaks:
   (`aaaaaaaa`, `abcabcabc`), a sequence (`abcdefgh`, `87654321`), or a row of
   keys (`qwertyui`, `asdfghjk`).
 
+The rules look past digits or symbols at the start or the end only when at
+least four characters remain: `Password123` and `Novakova1990` are refused,
+`cat2024!!` is not.
+
 The next screen says what your account is waiting for, in the language you
 signed up in:
 

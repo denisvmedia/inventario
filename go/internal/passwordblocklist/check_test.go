@@ -116,11 +116,31 @@ func TestCheck_PersonalComesBeforePattern(t *testing.T) {
 	c.Assert(passwordblocklist.Check("kxnkxnkxn", "kxnkxnkxn@example.com", ""), qt.Equals, passwordblocklist.Personal)
 }
 
-func TestCheck_ShortCoreIsNotAPattern(t *testing.T) {
-	c := qt.New(t)
-	// The core "wxy" is a sequence of three runes; the pattern rule looks
-	// at a core of four runes or more.
-	c.Assert(passwordblocklist.Check("31415926wxy", "", ""), qt.Equals, passwordblocklist.Accepted)
+func TestCheck_ComparesACoreOfFourCharactersOrMore(t *testing.T) {
+	cases := map[string]struct {
+		password string
+		want     passwordblocklist.Reason
+	}{
+		// Each of these cores is on the list, is a context word or is a
+		// pattern, but has fewer than four characters.
+		"one listed letter":        {"84#x92!7", passwordblocklist.Accepted},
+		"two listed letters":       {"12ab34!!", passwordblocklist.Accepted},
+		"three listed letters":     {"2024cat!!", passwordblocklist.Accepted},
+		"a three-letter name word": {"1990Eva!!", passwordblocklist.Accepted},
+		"a three-letter sequence":  {"31415926wxy", passwordblocklist.Accepted},
+		// The whole password is compared at any length of its core.
+		"a listed whole password": {"12345abc", passwordblocklist.Common},
+		"four listed letters":     {"2024love!!", passwordblocklist.Common},
+		"a four-letter name word": {"1990Olda!!", passwordblocklist.Personal},
+		"a four-letter sequence":  {"31415926klmn", passwordblocklist.Pattern},
+		"a four-key row":          {"!!dfgh!!", passwordblocklist.Pattern},
+	}
+	for desc, tc := range cases {
+		t.Run(desc, func(t *testing.T) {
+			c := qt.New(t)
+			c.Assert(passwordblocklist.Check(tc.password, "olda@example.com", "Olda Eva"), qt.Equals, tc.want)
+		})
+	}
 }
 
 func TestNormalize(t *testing.T) {
