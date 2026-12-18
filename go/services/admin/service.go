@@ -253,45 +253,28 @@ func (s *Service) ListTenants(ctx context.Context, req TenantListRequest) (*Tena
 	}, nil
 }
 
-// UpdateTenant updates a tenant. Only the fields req sets change; an empty
-// Domain clears the domain. A slug another tenant already has is refused
-// with registry.ErrSlugAlreadyExists, and a new domain another tenant
-// already has with ErrTenantDomainTaken.
+// UpdateTenant updates a tenant. Only the fields req sets are written; every
+// other column keeps what the row holds when the write runs, so a status
+// change made since the read below stays, and so does an edit of another
+// field. An empty Domain clears the domain. A slug another tenant already has
+// is refused with registry.ErrSlugAlreadyExists, and a new domain another
+// tenant already has with ErrTenantDomainTaken. A request that sets nothing
+// writes nothing and returns the stored tenant.
 //
-// A change of status away from active ends the sessions of every user in the
-// tenant, as SuspendTenant does. When the error wraps
-// ErrTenantSessionsNotEnded the update was saved and the returned tenant is
-// the saved row.
+// A status other than active ends the sessions of every user in the tenant,
+// as SuspendTenant does. When the error wraps ErrTenantSessionsNotEnded the
+// update was saved and the returned tenant is the saved row.
 func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantUpdateRequest) (*models.Tenant, error) {
-	// Get existing tenant
 	tenant, err := s.GetTenant(ctx, idOrSlug)
 	if err != nil {
 		return nil, err
 	}
-	previousStatus := tenant.Status
 	previousDomain := tenant.Domain
 
-	// Apply updates
-	if req.Name != nil {
-		tenant.Name = *req.Name
+	fields := applyTenantUpdate(tenant, req)
+	if len(fields) == 0 {
+		return tenant, nil
 	}
-	if req.Slug != nil {
-		tenant.Slug = *req.Slug
-	}
-	if req.Domain != nil {
-		tenant.Domain = normalizeTenantDomain(req.Domain)
-	}
-	if req.Status != nil {
-		tenant.Status = *req.Status
-	}
-	if req.Settings != nil {
-		tenant.Settings = req.Settings
-	}
-	if req.RegistrationMode != nil {
-		tenant.RegistrationMode = *req.RegistrationMode
-	}
-
-	// Validate updated tenant
 	if err := tenant.ValidateWithContext(ctx); err != nil {
 		return nil, fmt.Errorf("tenant validation failed: %w", err)
 	}
@@ -303,16 +286,46 @@ func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantU
 		}
 	}
 
-	// Update tenant
-	updatedTenant, err := s.factorySet.TenantRegistry.Update(ctx, *tenant)
+	updatedTenant, err := s.factorySet.TenantRegistry.UpdateFields(ctx, *tenant, fields...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update tenant: %w", tenantDomainTaken(err, tenant.Domain))
 	}
 
-	if previousStatus == models.TenantStatusActive && updatedTenant.Status != models.TenantStatusActive {
+	if req.Status != nil && *req.Status != models.TenantStatusActive {
 		return updatedTenant, s.EndTenantSessions(ctx, updatedTenant.ID)
 	}
 	return updatedTenant, nil
+}
+
+// applyTenantUpdate sets the fields of req on tenant and returns the columns
+// they are stored in.
+func applyTenantUpdate(tenant *models.Tenant, req TenantUpdateRequest) []registry.TenantField {
+	var fields []registry.TenantField
+	if req.Name != nil {
+		tenant.Name = *req.Name
+		fields = append(fields, registry.TenantFieldName)
+	}
+	if req.Slug != nil {
+		tenant.Slug = *req.Slug
+		fields = append(fields, registry.TenantFieldSlug)
+	}
+	if req.Domain != nil {
+		tenant.Domain = normalizeTenantDomain(req.Domain)
+		fields = append(fields, registry.TenantFieldDomain)
+	}
+	if req.Status != nil {
+		tenant.Status = *req.Status
+		fields = append(fields, registry.TenantFieldStatus)
+	}
+	if req.Settings != nil {
+		tenant.Settings = req.Settings
+		fields = append(fields, registry.TenantFieldSettings)
+	}
+	if req.RegistrationMode != nil {
+		tenant.RegistrationMode = *req.RegistrationMode
+		fields = append(fields, registry.TenantFieldRegistrationMode)
+	}
+	return fields
 }
 
 // DeleteTenant hard-deletes a tenant and every row that depends on it,
@@ -400,6 +413,13 @@ type UserUpdateRequest struct {
 	IsActive *bool
 	TenantID *string
 	Password *string
+}
+
+// EndsSessions reports whether UpdateUser ends every session of the user for
+// r: r deactivates the user or sets their password. A tenant move ends them
+// too, through the move itself.
+func (r UserUpdateRequest) EndsSessions() bool {
+	return (r.IsActive != nil && !*r.IsActive) || r.Password != nil
 }
 
 // UserListRequest represents a user list request
@@ -571,8 +591,7 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 	// them back. The change is stored first: a sign-in or refresh that stores
 	// its token after this revocation reads the change back and refuses the
 	// session. A tenant move ends the sessions itself.
-	deactivated := req.IsActive != nil && !*req.IsActive
-	if deactivated || req.Password != nil {
+	if req.EndsSessions() {
 		if _, err := s.EndUserSessions(ctx, updatedUser.ID); err != nil {
 			return nil, errxtrace.Wrap("user updated, but ending their sessions failed", err)
 		}
@@ -825,11 +844,16 @@ func (s *Service) soleOwnerError(ctx context.Context, user *models.User, groupID
 	)
 }
 
-// ResetUserMFA removes the user's `user_mfa_secrets` row (if any) and
-// emits a `login_events` row with outcome=mfa_admin_reset so the user
-// later sees "an administrator removed your second factor" in their
-// login history. Idempotent — calling on a user without MFA enrolled
-// returns nil with a flag indicating no row was touched.
+// ResetUserMFA removes the user's `user_mfa_secrets` row (if any), ends
+// every session of the user (EndUserSessions) and emits a `login_events` row
+// with outcome=mfa_admin_reset so the user later sees "an administrator
+// removed your second factor" in their login history. Idempotent — calling
+// on a user without MFA enrolled ends the sessions and returns nil with a
+// flag indicating no row was touched.
+//
+// The second factor goes first and the sessions after it, as UpdateUser does
+// with a new password: a session started before the reset ends, and one
+// started after it needed only the password.
 //
 // The recovery story per #1380 v1 is "contact support"; this is the
 // support-side action. The user can re-enroll afterwards through the
@@ -858,6 +882,11 @@ func (s *Service) ResetUserMFA(ctx context.Context, idOrEmail string) (resetUser
 		return user, hadEnrollment, fmt.Errorf("failed to delete MFA enrollment: %w", err)
 	}
 
+	var errs []error
+	if _, err := s.EndUserSessions(ctx, user.ID); err != nil {
+		errs = append(errs, errxtrace.Wrap("the second factor was removed, but ending the user's sessions failed; run the reset again to end them", err))
+	}
+
 	// Append-only login_events row so the user sees the admin reset
 	// next time they look at their login history. UserAgent + IPAddress
 	// are left blank because the actor is an operator on the CLI, not
@@ -872,14 +901,11 @@ func (s *Service) ResetUserMFA(ctx context.Context, idOrEmail string) (resetUser
 			Method:              models.LoginMethodPassword,
 		}
 		if _, evErr := s.factorySet.LoginEventRegistry.Create(ctx, event); evErr != nil {
-			// Best-effort — the row delete already succeeded; we
-			// don't want to fail the whole operation because the
-			// audit write blipped.
-			return user, hadEnrollment, fmt.Errorf("mfa reset succeeded but login_events write failed: %w", evErr)
+			errs = append(errs, errxtrace.Wrap("mfa reset succeeded but login_events write failed", evErr))
 		}
 	}
 
-	return user, hadEnrollment, nil
+	return user, hadEnrollment, errors.Join(errs...)
 }
 
 // GrantSystemAdmin records a row in `system_admin_grants` (#1784) for

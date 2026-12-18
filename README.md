@@ -156,7 +156,8 @@ Complete CRUD (Create, Read, Update, Delete) operations for users and tenants:
 A back-office `platform_admin` can do the same in the browser: create, edit,
 suspend, reactivate and delete tenants. Suspending a tenant signs its users
 out and keeps them out until it is reactivated; a status change made with
-`tenants update` does the same. The rules are in
+`tenants update` does the same. `tenants update` writes only the fields you
+pass, so a change made to another field in the meantime stays. The rules are in
 [the admin runbook](devdocs/admin-runbook.md#11-managing-tenants-1037).
 
 #### User Management
@@ -188,6 +189,9 @@ out and keeps them out until it is reactivated; a status change made with
 ./inventario users update admin@acme.com --password          # prompts securely
 ./inventario users update new@acme.com --tenant=acme --upload-location=s3://bucket   # move to another tenant
 
+# Remove a user's second factor (lost authenticator); signs them out everywhere
+./inventario users mfa-reset admin@acme.com
+
 # Delete user with confirmation (refused, changing nothing, while they own
 # items, files, places or exports, created a group nobody else is in, or are
 # the only owner of a group that has other members)
@@ -205,12 +209,23 @@ out and keeps them out until it is reactivated; a status change made with
 > [System Administrators](#system-administrators) below) — that privilege is
 > not a user-row field.
 
-> **Deactivating a user or setting their password:** `--active=false` and
-> `--password` revoke the user's sessions and personal API tokens. A
-> deactivated user's access tokens are refused at once. After `--password`,
-> an access token the user already holds keeps working until it expires, at
-> most 15 minutes (30 for an administrator's impersonation session of the
-> user): the command does not stamp the server's access-token blacklist.
+> **Deactivating a user, setting their password or resetting their second
+> factor:** `users update --active=false`, `users update --password` and
+> `users mfa-reset` revoke the user's sessions and personal API tokens. A
+> deactivated user's access tokens are refused at once. After `--password`
+> or `mfa-reset`, the access tokens the user holds are refused at once too
+> when the server keeps its token blacklist in Redis: the commands stamp
+> the user in the blacklist the server's `--token-blacklist-redis-url`
+> setting names (`INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL` or
+> `run.token_blacklist_redis_url`), or in the one their own
+> `--token-blacklist-redis-url` flag names. Without a Redis blacklist the
+> server keeps it in its own memory, which the commands cannot reach, and
+> an access token the user already holds keeps working until it expires,
+> at most 15 minutes (30 for an administrator's impersonation session of
+> the user). When the blacklist does not answer, the command still makes
+> the change and ends the sessions, then exits with an error saying the
+> access tokens were not stamped. A status change away from active made
+> with `tenants update` stamps the tenant's users the same way.
 
 > **Moving a user to another tenant:** `--tenant` moves only a user who
 > belongs to no group and owns or authored nothing in their tenant, typically

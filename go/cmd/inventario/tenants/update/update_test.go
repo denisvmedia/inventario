@@ -5,13 +5,17 @@ import (
 	"context"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
 	qt "github.com/frankban/quicktest"
+	"github.com/redis/go-redis/v9"
 
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/cmd/inventario/shared/tokenblacklist"
 	"go.5x5.cz/inventario/cmd/inventario/tenants/update"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/memory"
+	"go.5x5.cz/inventario/services"
 )
 
 func setupMemoryAsPostgres(c *qt.C) {
@@ -64,6 +68,7 @@ func TestCommand_Flags(t *testing.T) {
 		"registration-mode",
 		"dry-run",
 		"interactive",
+		"token-blacklist-redis-url",
 	}
 
 	for _, flagName := range expectedFlags {
@@ -201,4 +206,78 @@ func TestCommand_DryRun_ChangesNothing(t *testing.T) {
 	stored, err := fs.TenantRegistry.Get(context.Background(), tenantID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(stored.Domain, qt.DeepEquals, new("inventory.acme.test"))
+}
+
+func seedTenantUser(c *qt.C, fs *registry.FactorySet, tenantID string) *models.User {
+	c.Helper()
+	user, err := fs.UserRegistry.Create(context.Background(), models.User{
+		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantID},
+		Email:               "ada@acme.test",
+		Name:                "Ada",
+		IsActive:            true,
+	})
+	c.Assert(err, qt.IsNil)
+	return user
+}
+
+// stamped reports whether the blacklist in mr refuses the user's access
+// tokens issued so far.
+func stamped(c *qt.C, mr *miniredis.Miniredis, userID string) bool {
+	c.Helper()
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer func() { _ = client.Close() }()
+	_, ok, err := services.NewRedisTokenBlacklister(client).UserBlacklistedSince(context.Background(), userID)
+	c.Assert(err, qt.IsNil)
+	return ok
+}
+
+// With the server's blacklist in Redis, named by the server's own setting, a
+// status away from active stamps every user of the tenant in it, as a
+// suspension in the back office does.
+func TestCommand_LiveUpdate_StatusAwayFromActiveStampsTheServersBlacklist(t *testing.T) {
+	c := qt.New(t)
+	mr := miniredis.RunT(t)
+	t.Setenv("INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL", "redis://"+mr.Addr())
+	fs, tenantID := seededTenant(c)
+	user := seedTenantUser(c, fs, tenantID)
+
+	err := runUpdate(c, "acme", "--status=suspended")
+	c.Assert(err, qt.IsNil)
+
+	c.Assert(stamped(c, mr, user.ID), qt.IsTrue)
+}
+
+// A blacklist that does not answer does not stop a suspension; the command
+// fails afterwards to say the access tokens were not stamped.
+func TestCommand_LiveUpdate_UnreachableBlacklistStillSuspends(t *testing.T) {
+	c := qt.New(t)
+	mr := miniredis.RunT(t)
+	addr := mr.Addr()
+	mr.Close()
+	fs, tenantID := seededTenant(c)
+
+	err := runUpdate(c, "acme", "--status=suspended", "--token-blacklist-redis-url=redis://"+addr)
+	c.Assert(err, qt.ErrorIs, tokenblacklist.ErrUnreachable)
+
+	stored, err := fs.TenantRegistry.Get(context.Background(), tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Status, qt.Equals, models.TenantStatusSuspended)
+}
+
+// Suspending a tenant that is already suspended ends its users' sessions
+// again, as the back office's Suspend does.
+func TestCommand_LiveUpdate_RepeatedSuspensionEndsTheSessionsAgain(t *testing.T) {
+	c := qt.New(t)
+	mr := miniredis.RunT(t)
+	t.Setenv("INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL", "redis://"+mr.Addr())
+	fs, tenantID := seededTenant(c)
+	suspended := models.Tenant{EntityID: models.EntityID{ID: tenantID}, Status: models.TenantStatusSuspended}
+	_, err := fs.TenantRegistry.UpdateFields(context.Background(), suspended, registry.TenantFieldStatus)
+	c.Assert(err, qt.IsNil)
+	user := seedTenantUser(c, fs, tenantID)
+
+	err = runUpdate(c, "acme", "--status=suspended")
+	c.Assert(err, qt.IsNil)
+
+	c.Assert(stamped(c, mr, user.ID), qt.IsTrue)
 }

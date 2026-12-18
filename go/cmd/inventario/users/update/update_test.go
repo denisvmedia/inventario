@@ -6,14 +6,18 @@ import (
 	"os"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
 	qt "github.com/frankban/quicktest"
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/cmd/inventario/shared/tokenblacklist"
 	"go.5x5.cz/inventario/cmd/inventario/users/update"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/memory"
+	"go.5x5.cz/inventario/services"
 )
 
 const testDSN = "postgres://test:test@localhost/test"
@@ -124,6 +128,7 @@ func TestCommand_Flags(t *testing.T) {
 		"tenant",
 		"password",
 		"upload-location",
+		"token-blacklist-redis-url",
 	}
 	for _, flagName := range expectedFlags {
 		flag := cobraCmd.Flags().Lookup(flagName)
@@ -372,4 +377,66 @@ func TestCommand_MemoryDatabaseRejected(t *testing.T) {
 	// explicit memory:// guard is reached, so the operator gets a clear
 	// PostgreSQL-only error either way.
 	c.Assert(err.Error(), qt.Contains, "only support PostgreSQL")
+}
+
+// stamped reports whether the blacklist in mr refuses the user's access
+// tokens issued so far.
+func stamped(c *qt.C, mr *miniredis.Miniredis, userID string) bool {
+	c.Helper()
+	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer func() { _ = client.Close() }()
+	_, ok, err := services.NewRedisTokenBlacklister(client).UserBlacklistedSince(context.Background(), userID)
+	c.Assert(err, qt.IsNil)
+	return ok
+}
+
+// With the server's blacklist in Redis, named by the server's own setting,
+// deactivating a user stamps them in it as the back office's block does.
+func TestCommand_LiveUpdate_DeactivatingStampsTheServersBlacklist(t *testing.T) {
+	c := qt.New(t)
+	mr := miniredis.RunT(t)
+	t.Setenv("INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL", "redis://"+mr.Addr())
+	_, userID := seededRegistry(c)
+
+	cmd := update.New(&shared.DatabaseConfig{DBDSN: testDSN})
+	cmd.Cmd().SetOut(&bytes.Buffer{})
+	cmd.Cmd().SetArgs([]string{"user@example.com", "--active=false"})
+	c.Assert(cmd.Cmd().Execute(), qt.IsNil)
+
+	c.Assert(stamped(c, mr, userID), qt.IsTrue)
+}
+
+// A change that ends no session does not need the blacklist, so one that does
+// not answer does not stop it.
+func TestCommand_LiveUpdate_RenameDoesNotNeedTheBlacklist(t *testing.T) {
+	c := qt.New(t)
+	mr := miniredis.RunT(t)
+	addr := mr.Addr()
+	mr.Close()
+	fs, userID := seededRegistry(c)
+
+	cmd := update.New(&shared.DatabaseConfig{DBDSN: testDSN})
+	cmd.Cmd().SetOut(&bytes.Buffer{})
+	cmd.Cmd().SetArgs([]string{"user@example.com", "--name=New Name", "--token-blacklist-redis-url=redis://" + addr})
+	c.Assert(cmd.Cmd().Execute(), qt.IsNil)
+
+	c.Assert(readUser(c, fs, userID).Name, qt.Equals, "New Name")
+}
+
+// A blacklist that does not answer does not stop a deactivation; the command
+// fails afterwards to say the access tokens were not stamped.
+func TestCommand_LiveUpdate_UnreachableBlacklistStillDeactivates(t *testing.T) {
+	c := qt.New(t)
+	mr := miniredis.RunT(t)
+	addr := mr.Addr()
+	mr.Close()
+	fs, userID := seededRegistry(c)
+
+	cmd := update.New(&shared.DatabaseConfig{DBDSN: testDSN})
+	cmd.Cmd().SetOut(&bytes.Buffer{})
+	cmd.Cmd().SetArgs([]string{"user@example.com", "--active=false", "--token-blacklist-redis-url=redis://" + addr})
+	err := cmd.Cmd().Execute()
+
+	c.Assert(err, qt.ErrorIs, tokenblacklist.ErrUnreachable)
+	c.Assert(readUser(c, fs, userID).IsActive, qt.IsFalse)
 }

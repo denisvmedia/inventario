@@ -2626,6 +2626,20 @@ type RestoreStepRegistry interface {
 type TenantRegistry interface {
 	Registry[models.Tenant]
 
+	// UpdateFields writes the named fields of tenant to the row with
+	// tenant.ID, sets its updated_at to now and returns the row as stored
+	// after the write. Every other column keeps what the row holds, whatever
+	// tenant carries for it, so a caller that read the tenant earlier cannot
+	// undo a change made since: an edit cannot undo a suspension, and a
+	// status change cannot undo an edit. The administrators' tenant edit and
+	// status changes write through it.
+	//
+	// Returns ErrNotFound when the row does not exist, ErrSlugAlreadyExists
+	// when another tenant has the slug it writes and ErrDomainAlreadyExists
+	// when another tenant has the domain it writes. Fields that fail
+	// CheckTenantFieldsUpdate are refused with its error.
+	UpdateFields(ctx context.Context, tenant models.Tenant, fields ...TenantField) (*models.Tenant, error)
+
 	// SetSettingsKey writes one key of the tenant's settings, in one
 	// statement, leaving every other column and settings key as it is. A nil
 	// value removes the key. With expectedRevision, the write happens only

@@ -75,12 +75,13 @@ The system implements enterprise-grade multi-tenancy with:
 - `./inventario tenants create` - Create tenants for initial setup
 - `./inventario tenants list` - List all tenants with filtering
 - `./inventario tenants get <id-or-slug>` - Get detailed tenant information
-- `./inventario tenants update <id-or-slug>` - Update tenant properties; a status change away from active ends the sessions of the tenant's users
+- `./inventario tenants update <id-or-slug>` - Update tenant properties; only the flags you pass are written. A status change away from active ends the sessions of the tenant's users and stamps them in the server's Redis token blacklist when one is configured
 - `./inventario tenants delete <id-or-slug>` - Delete tenants with confirmation (the operator types the slug); the back office's `DELETE /api/v1/admin/tenants/{id}` follows the same rules through `go/services/admin`
 - `./inventario users create` - Create users for initial setup
 - `./inventario users list` - List all users with filtering
 - `./inventario users get <id-or-email>` - Get detailed user information
-- `./inventario users update <id-or-email>` - Update user-row fields (email, name, active status, tenant, password); only the flags you pass are changed. `--active=false` and `--password` revoke the user's sessions and API tokens. `--tenant` moves only a user who belongs to no group and owns or authored nothing; it signs them out everywhere and copies the profile photo (`--upload-location`)
+- `./inventario users update <id-or-email>` - Update user-row fields (email, name, active status, tenant, password); only the flags you pass are changed. `--active=false` and `--password` revoke the user's sessions and API tokens and, when the server keeps its token blacklist in Redis (`--token-blacklist-redis-url`, defaulting to the server's `run` setting), stamp the user there so their access tokens are refused at once; without one, an access token the user holds after `--password` works until it expires (15 minutes, 30 for an impersonation session). `--tenant` moves only a user who belongs to no group and owns or authored nothing; it signs them out everywhere and copies the profile photo (`--upload-location`)
+- `./inventario users mfa-reset <id-or-email>` - Remove a user's second factor; it ends their sessions and API tokens and stamps the token blacklist as `users update --password` does
 - `./inventario users delete <id-or-email>` - Delete users with confirmation; deletes the profile photo too (`--upload-location`). Refused before anything changes for a user who still owns items, files, places or exports, who created a group nobody else is in, or who is the only owner of a group that has other members (the error names the group; make another member an owner first)
 - For PostgreSQL: Set POSTGRES_TEST_DSN environment variable for testing
 

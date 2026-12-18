@@ -19,9 +19,15 @@ API under `/api/v1`. Every tenant's data is isolated by **two independent
 layers**: (a) Postgres RLS via a per-transaction GUC (`set_tenant_context`), and
 (b) registry factories that bind `tenantID` at construction so all queries carry
 `WHERE tenant_id = $n`. The React frontend (`frontend/`) is a SPA. A separate
-`/api/v1/admin/*` subtree is **deliberately cross-tenant** and gated only by the
-`RequireSystemAdmin` middleware. Treat any change that weakens either isolation
-layer, or that widens the admin subtree, as HIGH severity.
+`/api/v1/admin/*` subtree is **deliberately cross-tenant** and gated by the
+back-office auth plane (`go/apiserver/admin_routes.go`): `RequireBackofficeAuth`
+admits only a back-office JWT (`aud=backoffice`) and refuses tenant tokens;
+`RequirePlatformAdmin`, after it, admits only the `platform_admin` role to the
+tenant writes, to starting an impersonation and to discarding failed jobs. Two routes sit outside that
+group on purpose: `GET /admin/impersonation/current` behind
+`RequireBackofficeAuthOrImpersonating`, and `POST /admin/impersonation/end`,
+which validates its impersonation token itself. Treat any change that weakens
+either isolation layer, or that widens the admin subtree, as HIGH severity.
 
 ---
 
@@ -38,9 +44,10 @@ Flag as **HIGH** if a change can let a request read or mutate another tenant's d
 - Use of a **service registry** (cross-tenant) where a **user registry**
   (tenant-scoped) is correct. Service registries bypass RLS by design; using one
   on a non-admin path is a tenant escape.
-- A new route mounted under `/api/v1/admin/` **without** `RequireSystemAdmin`,
-  or a non-admin route that is wrongly added to the `isAdminSubtreePath`
-  exemption in `security_middleware.go`.
+- A new route mounted under `/api/v1/admin/` **without** `RequireBackofficeAuth`
+  (or a write that needs the `platform_admin` role without
+  `RequirePlatformAdmin`), or a non-admin route that is wrongly added to the
+  `isAdminSubtreePath` exemption in `security_middleware.go`.
 - RLS GUC set with `SET` instead of `SET LOCAL`, or outside a transaction —
   this leaks tenant context across pooled (pgbouncer) connections.
 
@@ -51,8 +58,10 @@ Flag as **HIGH** if a change can let a request read or mutate another tenant's d
 - A handler reachable without `RequireAuth` that exposes tenant or user data.
 - **Impersonation** (`go/apiserver/admin_impersonation.go`): an impersonation
   access token must carry `is_system_admin=false` and `imp=true`. Flag any path
-  that lets an impersonated session reach a `RequireSystemAdmin` handler, or that
-  permits nested impersonation (impersonating while impersonating).
+  that lets an impersonated session reach a handler behind
+  `RequireBackofficeAuth` (only `GET /admin/impersonation/current` admits it, by
+  design), or that permits nested impersonation (impersonating while
+  impersonating).
 - Authorization decided on a value from the token *body* that the client could
   influence, rather than on server-side state.
 - Privilege checks done in the frontend only, with no backend enforcement.
@@ -93,7 +102,8 @@ for static table/column identifiers.
   exfiltrate the access token held in `localStorage` (`inventario_token`).
 - The access token or CSRF token logged, put in a URL, or sent to a third-party
   origin.
-- `RequireSystemAdmin` guard removed or weakened on an `/admin/*` route.
+- `RequireBackofficeAuth` guard (`frontend/src/components/routing/`) removed or
+  weakened on an `/admin/*` route.
 - API base URL or auth header sent cross-origin to an unintended host.
 
 ## 7. Error handling & information disclosure
@@ -142,7 +152,7 @@ the change under review *newly introduces or widens* the behavior.
 - **`/api/v1/admin/*` is cross-tenant.** Admin handlers intentionally use
   service (non-RLS) registries and skip the user-supplied-tenant-ID query check.
   A missing `WHERE tenant_id = …` inside an admin handler is **not** a finding.
-  A *missing `RequireSystemAdmin`* on such a route **is** a finding.
+  A *missing `RequireBackofficeAuth`* on such a route **is** a finding.
 - **Access token in `localStorage`.** The frontend stores `inventario_token` in
   `localStorage` by project decision. Not a finding on its own — but do report
   any XSS sink that could read it.

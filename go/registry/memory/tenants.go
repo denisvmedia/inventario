@@ -7,7 +7,7 @@ import (
 	"maps"
 	"sort"
 	"strings"
-	"sync"
+	"time"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -30,8 +30,6 @@ type TenantRegistry struct {
 	// be empty for a tenant.
 	userRegistry  registry.UserRegistry
 	groupRegistry registry.LocationGroupRegistry
-	// settingsMu makes SetSettingsKey's read-modify-write one step.
-	settingsMu sync.Mutex
 }
 
 func NewTenantRegistry() *TenantRegistry {
@@ -91,31 +89,93 @@ func (r *TenantRegistry) Update(ctx context.Context, tenant models.Tenant) (*mod
 	return r.baseTenantRegistry.Update(ctx, tenant)
 }
 
-// SetSettingsKey writes one key of the tenant's settings, or removes it.
-func (r *TenantRegistry) SetSettingsKey(ctx context.Context, tenantID, key string, value json.RawMessage, expectedRevision *int) error {
-	r.settingsMu.Lock()
-	defer r.settingsMu.Unlock()
-	tenant, err := r.baseTenantRegistry.Get(ctx, tenantID)
-	if err != nil {
-		return err
+// UpdateFields copies the named fields onto the stored row under the
+// registry's lock, so the row's other fields keep what it holds, and returns
+// the row as stored.
+func (r *TenantRegistry) UpdateFields(_ context.Context, tenant models.Tenant, fields ...registry.TenantField) (*models.Tenant, error) {
+	if err := registry.CheckTenantFieldsUpdate(tenant, fields); err != nil {
+		return nil, err
 	}
-	if expectedRevision != nil && settingsRevision(tenant.Settings[key]) != *expectedRevision {
-		return registry.ErrSettingsConflict
+
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	existing, ok := r.items.Get(tenant.ID)
+	if !ok {
+		return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "Tenant", "entity_id", tenant.ID))
 	}
-	settings := models.TenantSettings{}
-	maps.Copy(settings, tenant.Settings)
-	if value == nil {
-		delete(settings, key)
-	} else {
-		var decoded any
+	updated := *existing
+	registry.ApplyTenantFields(&updated, tenant, fields)
+	if err := r.checkUniqueLocked(updated, existing); err != nil {
+		return nil, err
+	}
+	stampUpdated(&updated, existing, time.Now())
+	r.items.Set(updated.ID, copyOut(&updated))
+	return copyOut(&updated), nil
+}
+
+// checkUniqueLocked refuses a slug or a domain that updated takes and another
+// tenant already has, as the unique indexes do in postgres. Only a value the
+// write changes is checked. The caller holds the write lock.
+func (r *TenantRegistry) checkUniqueLocked(updated models.Tenant, existing *models.Tenant) error {
+	newSlug := updated.Slug != existing.Slug
+	newDomain := updated.Domain != nil && !sameDomainPtr(updated.Domain, existing.Domain)
+	if !newSlug && !newDomain {
+		return nil
+	}
+	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
+		other := pair.Value
+		if other.ID == updated.ID {
+			continue
+		}
+		if newSlug && other.Slug == updated.Slug {
+			return errxtrace.Classify(registry.ErrSlugAlreadyExists, errx.Attrs("slug", updated.Slug))
+		}
+		if newDomain && other.Domain != nil && *other.Domain == *updated.Domain {
+			return errxtrace.Classify(registry.ErrDomainAlreadyExists, errx.Attrs("domain", *updated.Domain))
+		}
+	}
+	return nil
+}
+
+func sameDomainPtr(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// SetSettingsKey writes one key of the tenant's settings, or removes it, under
+// the registry's lock, so the row's other fields and keys keep what it holds.
+func (r *TenantRegistry) SetSettingsKey(_ context.Context, tenantID, key string, value json.RawMessage, expectedRevision *int) error {
+	var decoded any
+	if value != nil {
 		if err := json.Unmarshal(value, &decoded); err != nil {
 			return err
 		}
-		settings[key] = decoded
 	}
-	tenant.Settings = settings
-	_, err = r.baseTenantRegistry.Update(ctx, *tenant)
-	return err
+
+	r.lock.Lock()
+	defer r.lock.Unlock()
+
+	existing, ok := r.items.Get(tenantID)
+	if !ok {
+		return registry.ErrNotFound
+	}
+	if expectedRevision != nil && settingsRevision(existing.Settings[key]) != *expectedRevision {
+		return registry.ErrSettingsConflict
+	}
+	updated := *existing
+	updated.Settings = models.TenantSettings{}
+	maps.Copy(updated.Settings, existing.Settings)
+	if value == nil {
+		delete(updated.Settings, key)
+	} else {
+		updated.Settings[key] = decoded
+	}
+	stampUpdated(&updated, existing, time.Now())
+	r.items.Set(updated.ID, copyOut(&updated))
+	return nil
 }
 
 // checkSlugFree refuses a slug another tenant already has, as the unique

@@ -305,7 +305,10 @@ from an authenticator app such as Google Authenticator, 1Password, or Authy. The
 :::caution
 Your backup codes are shown only once. Store them somewhere safe before you
 finish setup — if you lose your authenticator and have no backup codes left,
-you'll need to contact support to regain access.
+you'll need to contact support to regain access. When support removes your
+two-factor authentication, you're signed out on every device and your
+[API tokens](#api-tokens) are revoked; sign in with your password and set it
+up again.
 :::
 
 ### Use a backup code
@@ -433,7 +436,7 @@ Besides expiring, all your tokens are revoked when:
 - you change your password, or reset it through a password-reset email;
 - you turn off two-factor authentication;
 - an administrator blocks your account, deactivates it, sets a new password for
-  it, or signs you out of every session;
+  it, removes your two-factor authentication, or signs you out of every session;
 - the server's operator
   [suspends your Inventario site](../troubleshooting/#i-was-signed-out-and-sign-in-says-my-inventario-site-is-suspended).
 

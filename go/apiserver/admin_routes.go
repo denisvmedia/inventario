@@ -203,7 +203,7 @@ func Admin(params AdminParams) func(r chi.Router) {
 	adminSvc.SetFileService(services.NewFileService(params.FactorySet, params.UploadLocation))
 	// Ending a user's sessions (a block, a session revoke, a tenant
 	// suspension) stamps the blacklist; the stamp outlasts an access token.
-	adminSvc.SetTokenBlacklist(params.Blacklist, 2*accessTokenExpiration)
+	adminSvc.SetTokenBlacklist(params.Blacklist, SessionBlacklistTTL)
 	tenantsAPI := &adminTenantsAPI{
 		factorySet:       params.FactorySet,
 		auditService:     params.AuditService,

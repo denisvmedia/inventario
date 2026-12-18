@@ -335,7 +335,7 @@ func (api *PasswordResetAPI) invalidateUserSessions(ctx context.Context, userID 
 
 	// Blacklist all active access tokens for the user to ensure immediate session invalidation.
 	if api.blacklistService != nil {
-		if err := api.blacklistService.BlacklistUserTokens(ctx, userID, 2*accessTokenExpiration); err != nil {
+		if err := api.blacklistService.BlacklistUserTokens(ctx, userID, SessionBlacklistTTL); err != nil {
 			slog.WarnContext(ctx, "Failed to blacklist user tokens for session invalidation", "user_id", userID, "error", err)
 		}
 	}
