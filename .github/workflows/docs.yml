@@ -104,6 +104,13 @@ jobs:
         # Runs on every event (incl. PRs) so a regression is caught before deploy.
         run: node docs/site/scripts/gen-versions.mjs --selftest
 
+      - name: Report translation status
+        # Lists the cs/ru pages that are missing or older than their English
+        # page in the job summary. Informational: English is the bar, so a
+        # missing or stale translation never fails the build.
+        continue-on-error: true
+        run: node docs/site/scripts/translation-status.mjs --markdown >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build edge from the current tree -> _site/edge
         # On PRs (the build gate) and master pushes the checked-out tree IS
         # edge. Tag pushes are handled by the next step — `edge` must always
