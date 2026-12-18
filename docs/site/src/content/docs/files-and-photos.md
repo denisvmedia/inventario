@@ -26,7 +26,7 @@ anything — and there are a few places to do it.
 files onto the dropzone or click it to browse. Each file gets a title, which
 starts as the file name without its extension, and optional tags. **Add item**
 uploads the files before it creates the item and shows how each upload goes;
-if one fails, the item is not created until **Retry** uploads it. See
+if one fails, the item is not created until **Try again** uploads it. See
 [Files](../items/#files) on the Items page.
 
 ![The Add item dialog with a Files step for attaching photos and documents](../../assets/screenshots/add-item-files-step.png)
@@ -87,8 +87,8 @@ upload lost its original name, Inventario can't recover it from storage.
 Each search starts on the first page. Exact filename or title matches come
 first, followed by names that start with your text, then names containing it.
 Next come descriptions, tags, categories, file types, and the names of linked
-items, locations, and areas. A single typo in a name of at least five
-characters can still bring it up at the end. Among equally strong matches,
+items, locations, and areas. When you type at least five characters, a name
+that differs from your text by one letter can still come up at the end. Among equally strong matches,
 files without inventory links come first. If nothing matches, click **Clear
 search** to see the full library again.
 
@@ -110,7 +110,8 @@ The upload dialog itself runs in three quick steps:
 2. **Adjust** — for each file you can edit the **Title**, pick a **Category**
    (**Images**, **Documents**, or **Other**), and add **Tags**. Inventario
    pre-fills the title from the filename and guesses the category from the file
-   type, so you can usually skip straight ahead.
+   type, so you can usually skip straight ahead. Then click the upload button,
+   which names the number of files, for example **Upload 3 files**.
 3. **Progress** — a progress bar tracks each file. When everything finishes,
    click **Close**.
 
@@ -191,7 +192,7 @@ On an item's **Files** tab the filters look a little different: a row of chips
 between just that item's attachments, with a count on each.
 
 :::note
-For more on labelling files so the tag pills above can find them, see
+For more on labeling files so the tag pills above can find them, see
 [Tags](../tags/).
 :::
 
@@ -322,8 +323,8 @@ in Inventario. Editing the file's details leaves the original unchanged.
   hides it again. Anyone who can download the original can read its metadata.
 - **PDF** shows the page count, embedded title, author, creation date and
   modification date. A date like `D:20200203040506` means February 3, 2020
-  at 04:05:06. Dates retain their recorded offset. **Time zone unknown**
-  means the timestamp has no recorded offset.
+  at 04:05:06. Dates retain their recorded offset. **(time zone unknown)**
+  after a date means the timestamp has no recorded offset.
 
 **Not recorded** marks a missing field. Other formats, including GIF, WebP,
 text files, spreadsheets and Office documents, have no metadata viewer.
@@ -381,7 +382,7 @@ If AI vision is enabled on your server, Inventario can read a photo or document
 and pre-fill a new item for you. This is the **Fill with AI** option in the Add
 item dialog.
 
-1. Click **Add item**, then choose **Fill with AI**.
+1. Click **Add item**. The dialog opens on **Fill with AI**.
 2. Drop in your files, or browse to pick them. Supported formats are **JPG,
    PNG, WEBP, HEIC/HEIF, or PDF** — up to **5 files** at a time. A clear photo
    of the item plus its label (the plate with model and serial numbers) works
@@ -421,11 +422,12 @@ A few things to know:
   asked to wait a moment before trying again.
 
 :::note
-If AI vision isn't enabled on your server, you'll see a message saying so — just
-use **Fill manually** to continue. Whether AI vision is available depends on how
-your server is configured (see [Self-hosting](../self-hosting/)).
+If AI scanning isn't available, the **Add item** dialog opens on **Basics**
+instead, with a note saying so. Whether it is available depends on your group,
+your organization and the server; see
+["Fill with AI" is not offered](../troubleshooting/#fill-with-ai-is-not-offered-or-says-ai-scanning-is-not-available).
 :::
 
-For more on creating items, see [Items](../items/); for organising your files
+For more on creating items, see [Items](../items/); for organizing your files
 with labels, see [Tags](../tags/). To keep your files safe, see
 [Backup and restore](../backup-and-restore/).

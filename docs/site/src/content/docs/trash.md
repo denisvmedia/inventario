@@ -9,7 +9,8 @@ or a change of mind costs nothing. After that it is deleted for good. The
 person who runs your Inventario server can change the number of days; the
 Trash page always shows the current value.
 
-Open **Trash** from the last row of the **Group** section in the sidebar.
+Open **Trash** from the last row of the **Group** section in the sidebar
+(click **Group** to unfold it when it is folded).
 
 ## What goes to the trash
 

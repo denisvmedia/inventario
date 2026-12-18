@@ -1,13 +1,13 @@
 ---
 title: Tags
-description: Label, organise, and filter items and files with flexible tags.
+description: Label, organize, and filter items and files with flexible tags.
 ---
 
 **Tags** are flexible labels you stick on things to group them however you like — "fragile", "electronics", "to sell", "insured". They don't depend on where something is stored, so you can use them to cut across your inventory in ways that locations and areas can't.
 
 Inventario keeps **item tags** and **file tags** as two completely separate sets. A tag you put on items doesn't show up when you tag files, and vice versa — they're managed side by side on the same page but never mixed.
 
-![Tags page showing the item-tags list with a colour dot, name, and usage count on each row](../../assets/screenshots/tags-list.png)
+![Tags page showing the item-tags list with a color dot, name, and usage count on each row](../../assets/screenshots/tags-list.png)
 
 ## Item tags vs file tags
 
@@ -27,7 +27,8 @@ There is no combined "All" view — you're always looking at exactly one kind at
 
 ## Open the Tags page
 
-1. Click **Tags** in the **Catalog** section of the sidebar.
+1. Click **Tags** in the **Catalog** section of the sidebar (click **Catalog**
+   to unfold it when it is folded).
 2. The page opens on **Item tags** by default. Use the switcher near the top to change to **File tags** whenever you need to.
 
 If your group has no tags of that kind, choose **Create tag** to get started. Viewers can open items or files to browse them.
@@ -40,9 +41,12 @@ You don't have to create tags up front on the Tags page — most of the time you
 
 **On an item:**
 
-1. While adding or editing an item, go to the **Extras** step.
-2. In the tags field, type a label and press **Enter** (or comma) to add it as a chip. As you type, Inventario suggests matching item tags you've used before.
-3. Save the item.
+1. While adding an item, go to the **Extras** step. In the tags field, type a label and press **Enter** (or comma) to add it as a chip. As you type, Inventario suggests matching item tags you've used before.
+2. Save the item.
+
+When you edit an item, **Tags** under **Notes & Tags** lists your group's item tags. Click a tag to add it and click it again to remove it. To add a new tag, type it in the **New tag…** box and press **Enter** or click **Add**, then save the item.
+
+To change only an item's tags, click the pencil next to **Tags** on its **Details** tab. The same tag list opens right there; click **Save** to keep the change or **Cancel** to drop it. See [Quick edits](../items/#quick-edits).
 
 **On several items at once:** select them on **All Items** and choose
 **Edit → Tags…** in the bulk-action bar. You pick tags to add and tags to
@@ -79,7 +83,7 @@ Two names that produce the same slug are the same tag. Typing "front office" on 
 
 ## Create a tag
 
-You can also create a tag directly on the Tags page — handy when you want to set its colour, or get it ready before you start tagging.
+You can also create a tag directly on the Tags page — handy when you want to set its color, or get it ready before you start tagging.
 
 :::caution
 A new tag is created for whichever kind the switcher is currently on, so flip to **Item tags** or **File tags** first.
@@ -88,7 +92,7 @@ A new tag is created for whichever kind the switcher is currently on, so flip to
 ### Quick add (inline)
 
 1. Once you have a tag, click **New tag** at the bottom of the list.
-2. Type the tag's name, optionally pick a colour, and press **Enter** or click the check to save.
+2. Type the tag's name, optionally pick a color, and press **Enter** or click the check to save.
 3. The row stays open so you can add another tag right away. Press **Escape** or click the cancel button to close it.
 
 With the quick adder, the identifier (the **slug**) is generated from the name for you.
@@ -103,7 +107,7 @@ For more control — including a custom slug — use the dialog:
 2. Fill in:
    - **Label** — the display name, for example "Kitchen". Up to 64 characters.
    - **Slug** — the lowercase, dash-separated identifier (for example `kitchen` or `на-продажу`). It's filled in from the label automatically; edit it only if you want a different identifier. Letters and digits in any script, in lowercase, with single dashes between words. Up to 64 characters.
-   - **Color** — pick one of the available colours (Amber, Blue, Green, Muted, Orange, Red). A live **Preview** shows how the tag will look.
+   - **Color** — pick one of the available colors (Amber, Blue, Green, Muted, Orange, Red). A live **Preview** shows how the tag will look.
 3. Click **Create tag**.
 
 :::note
@@ -116,7 +120,7 @@ If a tag with the same slug already exists for that kind, Inventario tells you a
 2. Change the **Label**, **Slug**, or **Color**.
 3. Click **Save changes**.
 
-Renaming a tag updates it everywhere it's used — every item or file that carries it picks up the new name and colour automatically.
+Renaming a tag updates it everywhere it's used — every item or file that carries it picks up the new name and color automatically.
 
 ## Delete a tag
 
@@ -139,7 +143,7 @@ When you have a lot of tags, the toolbar above the list helps you narrow down:
   - **Most used** — the tags on the most items or files first.
   - **Newest** — most recently created first.
 
-Each row shows the tag’s color, full label and count. Select the label or count to open all matching items or files. Item counts include inactive items. Neither count includes records in Trash. For more than 100 tags, use the page numbers below the list. If the search finds no matches, choose **Clear search**.
+Each row shows the tag’s color, full label and count. Select the label or count to open all matching items or files. Item counts include inactive items and items to review. Neither count includes records in Trash. For more than 100 tags, use the page numbers below the list. If the search finds no matches, choose **Clear search**.
 
 ## Filter by tag
 
@@ -149,15 +153,15 @@ Click a tag's name on this page to open the list it filters: an item tag opens [
 
 ### Files
 
-On the [Files](../files-and-photos/) page there's a row of tag-filter pills in the toolbar (such as **invoice**, **warranty**, **manual**, **photo**, **certificate**, and **backup**). Click a pill to show only files carrying that tag; click more than one to combine them. For any other file tag, click **More tags**, find the tag by name, and click it; it then shows as a pill of its own. **Clear all** removes the tag filters. Only file tags are offered here.
+On the [Files](../files-and-photos/) page there's a row of tag-filter pills in the toolbar (such as **Invoice**, **Warranty**, **Manual**, **Photo**, **Certificate**, and **Backup**). Click a pill to show only files carrying that tag; click more than one to combine them. For any other file tag, click **More tags**, find the tag by name, and click it; it then shows as a pill of its own. **Clear all** removes the tag filters. Only file tags are offered here.
 
 ### Items
 
-On the [Items](../items/) list, each item shows its tags as coloured pills. Click a pill to add that tag to the list's current filters; the search and the other filters stay. On an item's page, clicking a tag opens the list of every item with that tag. The **Tags** button in the toolbar filters by one or more tags, excludes tags, or shows items without tags, with a count next to each tag; see [Filtering by tag](../items/#filtering-by-tag). Only item tags are offered there.
+On the [Items](../items/) list, each item shows its tags as colored pills. Click a pill to add that tag to the list's current filters; the search and the other filters stay. On an item's page, clicking a tag opens the list of every item with that tag. The **Tags** button in the toolbar filters by one or more tags, excludes tags, or shows items without tags, with a count next to each tag; see [Filtering by tag](../items/#filtering-by-tag). Only item tags are offered there.
 
 ## Related
 
 - [Items](../items/) — add tags on the **Extras** step.
 - [Files & photos](../files-and-photos/) — tag files and filter by tag pills.
-- [Locations & areas](../locations-and-areas/) — organise by where things live.
+- [Locations & areas](../locations-and-areas/) — organize by where things live.
 - [Getting started](../getting-started/) — the big-picture overview.

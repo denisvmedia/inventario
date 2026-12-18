@@ -1,6 +1,6 @@
 ---
 title: Items
-description: Add, edit, and organise the things you own — fields, adding from files, drafts, status, prices, the detail page, and bulk actions.
+description: Add, edit, and organize the things you own — fields, adding from files, drafts, status, prices, the detail page, and bulk actions.
 ---
 
 An **item** is anything you want to keep track of — an appliance, a laptop, a
@@ -20,7 +20,7 @@ to include every location and unplaced items again, keeping your search.
 
 On a phone, the search box, **Filters**, **Views** and a sort and layout
 menu sit above the list, so the first items show without scrolling. See
-[On a phone](#on-a-phone). The same controls work inside an area.
+[On a phone](#on-a-phone). The same controls, except **Views**, work inside an area.
 
 ## Add an item
 
@@ -52,18 +52,19 @@ item from **All Items** and assign a location later.
 The dialog has five numbered steps, shown as a segmented progress bar at the
 top: **Basics → Purchase → Warranty → Extras → Files**. Use **Continue** and
 **Back** to move between them, or click a segment you've already visited to jump
-straight to it.
+straight to it. A group that hides Warranties has no **Warranty** step, unless the item already
+holds a warranty, for example a resumed draft that had one.
 
 **Add item** is on every step and saves what all the steps hold, including the
 files you added on **Files**. It checks every step first: a required field
 that is empty, or a value that needs fixing on a step you already filled in,
 such as a purchase date in the future or a custom field value, opens that
 step with the field marked instead of being skipped. Pressing Enter in a
-field moves on to the next step, it does not save.
+field moves on to the next step; on **Files**, the last step, it saves.
 
 When you close the dialog with **Cancel**, Escape or the close button, the
 focus goes back to the **Add item** button you opened it with: the one in the
-sidebar, on the dashboard or on the page. When you opened the dialog from its
+sidebar, on **Reports & Analytics** on a phone, or on the page. When you opened the dialog from its
 web address, the focus goes to the **Add item** button on **All Items**.
 
 The same dialog edits an existing item when you click **All fields** on the
@@ -128,8 +129,8 @@ want to.
 
 A few things to know:
 
-- If AI finds more than one product, it pre-fills the most prominent one and
-  lets you add the others separately afterwards.
+- If AI finds more than one product, it asks you to **Choose which item to
+  add** and pre-fills that one. Add the others separately afterwards.
 - If AI vision isn't enabled, you'll see a message saying so — click **Fill
   manually** to continue.
 - Scanning is rate-limited, so you may occasionally be asked to wait a moment.
@@ -215,8 +216,8 @@ Other actions on the review page:
 
 Batches are listed in an **Added from files** card at the top of the **All
 Items** page, with a summary such as "2 drafts created, 1 file unreadable".
-**Review** opens a batch that waits for you, and the trash button removes a
-finished one.
+**Review** opens a batch that waits for you, and **Open** opens any other. The
+trash button removes a batch that is not being scanned.
 
 The [Inbox](../inbox/#finish-a-batch-of-files) lists every batch that is not
 finished: files still waiting or being scanned, products waiting for your
@@ -282,14 +283,14 @@ The form is split across the five steps. Only a handful of fields are required
 | **Serial number** | Found on the device label or packaging. |
 
 If the original price is in a different currency from your group, an extra field
-appears for the **converted purchase price** in the group currency — see
+appears for the **converted original price** in the group currency — see
 [Prices and currencies](#prices-and-currencies).
 
 ### Warranty
 
 | Field | Notes |
 | --- | --- |
-| **Warranty expires on** | Leave empty if there's no warranty. The system emails reminders 60, 30, and 7 days before this date. |
+| **Warranty expires on** | Leave empty if there's no warranty. Inventario emails you 60, 30, and 7 days before this date, unless you chose other days under **Preferences → Notifications**. |
 | **Warranty notes** | Registration number, extended plan, contact, etc. |
 
 A live status pill previews how the warranty will show on the list —
@@ -309,7 +310,7 @@ see [Warranties, loans & maintenance](../warranties-loans-maintenance/).
 ### Files
 
 Attach anything related to the item — photos, receipts, manuals. Drop files on
-the dropzone or click to browse. Inventario sorts each file into **Photos**,
+the dropzone or click to browse. Inventario sorts each file into **Images**,
 **Documents**, or **Other** based on its type; you can change a file's category
 later from its detail page. Files are always optional and can be added at any
 time. More in [Files & photos](../files-and-photos/).
@@ -341,15 +342,15 @@ anyway. Look for it in the items list before you add it again.
 
 - If a file fails to upload, no item is created. The dialog names the file,
   marks it **Upload failed**, and keeps everything you entered. The files that
-  made it move to the **Saved with this draft** list. **Retry** goes on from
-  there: it uploads only the files still missing, then creates the item. You
+  made it move to the **Saved with this draft** list. **Try again** goes on
+  from there: it uploads only the files still missing, then creates the item. You
   do not pick the files again.
 - A file is uploaded a second time when its first upload reached the server
   but the answer did not, for example over a dropped connection. The first
   copy then stays on the [Files](../files-and-photos/) page without an item;
   you can delete it there.
 - If the files are uploaded but the item cannot be created, the dialog says
-  so and **Retry** creates it with the files already uploaded.
+  so and **Try again** creates it with the files already uploaded.
 - For a new item, the files wait in a draft until the item is created, so a
   failed **Add item** leaves that draft in the [Inbox](../inbox/). If you
   close the dialog with **Discard**, that draft is deleted and the files the
@@ -368,8 +369,8 @@ shows each file's state, as for **Add item**.
 
 - If a file fails, your changes are not saved yet. The dialog names the file,
   marks it **Upload failed**, and keeps what you entered. The files that made
-  it are on the item already and leave the list. **Retry** goes on with the
-  files still missing, then saves your changes.
+  it are on the item already and leave the list. **Try again** goes on with
+  the files still missing, then saves your changes.
 - A file that was uploaded but could not be attached to the item goes to the
   [Trash](../trash/) when you close the dialog without retrying, or remove the
   file from the list.
@@ -398,7 +399,7 @@ When the original price is in a currency other than the group currency, the form
 shows a banner — *"The group uses [currency]…"* — and asks you to enter at least
 one of:
 
-- **Converted purchase price** — what you paid, expressed in the group currency.
+- **Converted original price** — what you paid, expressed in the group currency.
 - **Current value** — in the group currency.
 
 :::note
@@ -431,7 +432,7 @@ in **Reports & Analytics** and the **Est. value** of an area read, for example,
 "Excludes 2 items without a value". When none of the items has a known value,
 the total shows **—** rather than a zero. Items marked as draft and items that
 are no longer in use never count towards the estimated total value; Reports &
-Analytics and your profile say how many there are. The insurance report does the same for its
+Analytics, your profile and an area's page say how many there are. The insurance report does the same for its
 totals; see [Reports](../reports/).
 
 ## Save as draft
@@ -521,8 +522,8 @@ It is kept for you and for the group you opened the dialog in: someone else who
 signs in on this browser starts with an empty form, and signing out removes it.
 
 - If a draft cannot be saved, for example while you are offline, the dialog
-  says so and keeps your input on this device. Click **Retry** when you are
-  back online. A file that was already uploaded is not uploaded again.
+  says so and keeps your input on this device. Click **Try again** when you
+  are back online. A file that was already uploaded is not uploaded again.
 - **Add item** uploads the files to a draft the same way before it creates
   the item, and keeps what you entered on this device until the item exists,
   so a failed upload loses nothing.
@@ -586,6 +587,10 @@ its type icon instead.
 - **Supplies** — consumables associated with the item.
 - **Maintenance** — maintenance schedule and history.
 
+The **Warranty**, **Lend**, **Service** and **Maintenance** tabs are left out
+when your group hides that section, unless the item has a warranty, a loan, a
+service or a maintenance schedule.
+
 ![The Files tab of an item with a linked photo, upload and attach actions, and a grid or list toggle](../../assets/screenshots/item-files.png)
 
 The header also has:
@@ -598,6 +603,8 @@ The header also has:
   and [Print an item](#print-an-item)).
 - **Print label** (the QR code button) — a label for this item (see
   [Asset IDs and QR labels](#asset-ids-and-qr-labels)).
+- **Move to another group** (the two-arrows button) — see
+  [Move an item to another group](#move-an-item-to-another-group).
 - **Delete** — moves the item, with the files attached only to it, to the
   [Trash](../trash/), where you can restore it for 30 days. A file that is also
   attached to another item, location, or area stays there.
@@ -614,11 +621,9 @@ counts as a change, and so do a
 [bulk change](#select-and-change-items-in-bulk) and
 [**Mark as reviewed**](../inbox/#review-an-item); renaming or deleting a tag
 the item carries does not.
-An item added before Inventario set these dates gets its Date Added from the
-**Added this item** row of its History when the server starts. An item without
-that row, such as one an earlier release restored from a backup, keeps an empty
-Date Added, and the Last Edited of such an older item stays empty until the
-item next changes.
+An item without a Date Added gets one from the **Added this item** row of its
+History when the server starts. An item without that row keeps an empty Date
+Added. An empty Last Edited stays empty until the item next changes.
 A [restored](../backup-and-restore/) item keeps the dates its backup carries,
 and a date the backup lacks becomes the day of the restore. The exception is a
 restore that merges into an item you already have: when the backup has no Date
@@ -890,8 +895,8 @@ The **All Items** page lists every item in your group. Across the top you have:
   [custom fields](../custom-fields/#find-items-by-their-custom-fields). The
   menu appears once your group has a custom field.
 - **Warranty** — filter by the warranty end date: **More than 60 days left**,
-  **Ends within 60 days**, **Expired**, or **No end date**. The ranges do not
-  overlap. With inactive items hidden, the default, the first two list the
+  **Expiring soon** (within 60 days), **Expired**, or **No end date**. The ranges
+  do not overlap. With inactive items hidden, the default, the first two list the
   same items as **Covered today**.
 - **Lent out** — show only items currently lent out.
 - **No location** — show only items not placed in any area. Turning it on
@@ -905,7 +910,8 @@ The **All Items** page lists every item in your group. Across the top you have:
   **Original price**, **Quantity**, or one of your group's custom fields.
   Items with an unknown date, price or custom field value come last in either
   direction.
-- **Clear filters** — reset everything back to the default view.
+- **Clear filters** — remove every filter and the search, and hide inactive
+  items again. The sort and the layout stay.
 - **Hide inactive / Showing inactive** — switch between the default list
   and a list that also includes items marked as drafts and items in an end status.
 
@@ -928,12 +934,13 @@ In any layout, select a card or row for **Quick view**, or choose **Details**
 to go straight to the item page. Both links can also open in a new tab.
 Use the checkbox to select items for bulk actions. Browser Back returns
 you to the same search and page. These controls also work inside an
-[area](../locations-and-areas/).
+[area](../locations-and-areas/), without **Location**, **Area**, **No location**
+and **Views**.
 
 When there are more than 24 items, **Items per page** under the list shows
 **24**, **48**, or **96** items per page. Inventario remembers the layout and
-the page size on this device. The Default view in [Settings](../settings-and-account/)
-picks the layout until you choose one here, and changing it in Settings drops
+the page size on this device. The Default view in [Preferences](../settings-and-account/)
+picks the layout until you choose one here, and changing it in Preferences drops
 that choice on the device you change it on. A page size other than 24 is part of
 the page URL, so a bookmarked or shared page shows the same items on any device.
 
@@ -950,14 +957,14 @@ On a narrow screen the toolbar keeps the search box and one row of buttons:
   the close button, or Escape. The back gesture and the browser's **Back**
   button close it too and keep you on the list with the filters you picked.
   While filters apply, the **Filters** button shows how many.
-- The applied filters appear as chips under the search box, for example
+- The applied filters appear as chips under that row, for example
   **In Use** or **Lent out**. Tap a chip to remove that filter, or **Clear
   filters** to remove them all, together with the search.
 - **Views**, on All Items, shows its bookmark icon until a saved view is
   open, then the view's name.
 - The arrows button opens the sort and layout menu: **Sort by**, **Order**
   (**Ascending** or **Descending**), the three layouts, and in the List layout
-  the **Columns** to show when your group has custom fields.
+  the **Custom field columns** to show when your group has custom fields.
 
 :::tip[Bookmark a filtered view]
 Your filters and sort are kept in the page URL, so you can bookmark or share a
@@ -973,7 +980,9 @@ the search window at the top of every page (see
 [Find anything](../getting-started/#find-anything)) all search items the same
 way:
 
-- **Every word must match**, each in any field. `drill garage` finds an item
+- **Every word must match**, each in the name, short name, brand, model,
+  serial numbers, part numbers, tags, notes, warranty notes, status note or a
+  custom field. `drill garage` finds an item
   named "Drill" that has the tag "Garage", but not an item that only has one of
   the two words.
 - Put a phrase in **double quotes** to match it as a whole: `"power drill"`.
@@ -994,12 +1003,12 @@ default. If all matches are hidden, **Show hidden items** reveals them
 without clearing your search. The [search page](../getting-started/#find-anything)
 includes them from the start, and its link to all matching items does too.
 
-Searching for a specific field, such as `serial:ABC123`, and searching the text
-inside attached PDFs are not available yet.
+You cannot search a specific field, such as `serial:ABC123`, or the text
+inside attached PDFs.
 
 ### Filtering by tag
 
-Click **Tags** in the toolbar to open the tag list. Each tag shows its colour
+Click **Tags** in the toolbar to open the tag list. Each tag shows its color
 and how many items it would list together with your other filters and search.
 Type in the box at the top to find a tag by name.
 
@@ -1040,9 +1049,9 @@ Where a view shows is your own choice. Putting a view in your sidebar or in
 **Reports & Analytics**, or taking it off, changes only what you see: every member
 places the views they can see for themselves.
 
-Dates in a view stay relative: a view of **Expiring Soon** warranties shows the
-warranties that expire soon on the day you open it, not the ones that did when
-you saved it.
+Dates in a view stay relative: a view with the warranty filter **Expiring
+soon** shows the warranties that end within 60 days of the day you open it,
+not of the day you saved it.
 
 While a view is open, the **Views** button shows its name. If you change a
 filter, the sort or the layout, a dot on the button says the list no longer
@@ -1112,8 +1121,9 @@ the list with the filters the link has.
 
 On the **All Items** page you can act on several items at once:
 
-1. Tick the checkbox on each item you want, or use **Select all visible** to
-   select everything on the page.
+1. Tick the checkbox on each item you want. To select everything on the page,
+   use **Select all visible**: the checkbox in the bar once an item is
+   selected, or in the header of the **List** layout.
 2. A bulk-action bar appears showing how many items are selected.
 3. Choose an action:
    - **Move…** — pick a **destination area** and confirm with **Move items**.

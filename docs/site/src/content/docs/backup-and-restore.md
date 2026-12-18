@@ -11,7 +11,7 @@ This page covers creating an export, downloading it, importing a backup file, an
 
 ## Where to find it
 
-Open **Backup** in the **Group** section of the sidebar. Owners and administrators can create, import, restore and delete backups. If your list is empty and you need a backup, ask an owner or administrator to create one.
+Open **Backup** in the **Group** section of the sidebar (click **Group** to unfold it when it is folded). Owners and administrators can create, import, restore and delete backups. If your list is empty and you need a backup, ask an owner or administrator to create one.
 
 The page lists every export that belongs to your current group, newest first, with a status badge on each one. While an export is still being built you'll see a small **Live** indicator next to the page title — the list refreshes itself, so you don't need to reload.
 
@@ -26,11 +26,11 @@ Exports belong to a [group](../groups-and-sharing/). What you back up and restor
 
 ## The .inb backup format
 
-Backups download as `.inb` files — Inventario's own signed backup format. The file bundles your inventory data (and, if you choose, the attached file data itself) into a single archive that the server signs when it's created.
+Backups download as `.inb` files — Inventario's own signed backup format. The file bundles your inventory data and the contents of its files into a single archive that the server signs when it's created.
 
 Because the file is signed, Inventario can verify it hasn't been tampered with or corrupted before it restores anything. You don't need to do anything special to benefit from this — it happens automatically when you import and restore.
 
-A backup keeps an unknown price or purchase date unknown and a zero price zero, and a restore brings them back the same way (see [Unknown is not zero](../items/#unknown-is-not-zero)). A backup made by Inventario 0.2 or earlier has no unknown prices: there, a missing original price restores as **0**, and a missing current value or converted price restores as unknown. The other way round does not work: a backup made by this version restores only into this version or a later one, and Inventario 0.2 refuses it.
+A backup keeps an unknown price or purchase date unknown and a zero price zero, and a restore brings them back the same way (see [Unknown is not zero](../items/#unknown-is-not-zero)). A backup made by Inventario 0.2 or earlier has no unknown prices: there, a missing original price restores as **0**, and a missing current value or converted price restores as unknown. The other way round does not work: a backup made by Inventario 0.3 or later restores only into 0.3 or later, and Inventario 0.2 refuses it.
 
 :::caution
 `.inb` is the format Inventario reads back, so keep the file as-is. It isn't a spreadsheet or a zip you're meant to open and edit by hand.
@@ -127,7 +127,7 @@ A restore always brings back the files the backup holds along with the records: 
 | Strategy | Risk | What it does |
 | --- | --- | --- |
 | **Merge add** | Safe | Inserts new rows; existing rows are kept untouched. |
-| **Merge update** | Moderate | Inserts new rows and updates existing ones in place. |
+| **Merge update** | Moderate risk | Inserts new rows and updates existing ones in place. |
 | **Full replace** | Destructive | Wipes existing data in the destination scope before importing. |
 
 Restored items keep their [asset IDs](../items/#asset-ids-and-qr-labels), so

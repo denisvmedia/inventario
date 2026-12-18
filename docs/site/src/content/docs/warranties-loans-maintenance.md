@@ -5,9 +5,11 @@ description: Track warranty expiry, lend items out, schedule recurring maintenan
 
 Beyond *what* you own and *where* it lives, Inventario helps you stay on top of the things that have a clock attached: warranties that lapse, items you've lent to someone, recurring care like filter or oil changes, and any other date you want to remember about an item. Each of these has its own page in the **Follow-up** section of the sidebar so you can see everything at a glance, and Inventario can email you reminders before a date sneaks up on you.
 
-![The Warranties overview page, with summary cards for covered, expired and undated warranties and tabs for Covered, Ending soon, Expired and No end date](../../assets/screenshots/warranties.png)
+![The Warranties overview page, with summary cards for covered, expired and undated warranties and tabs for Covered, Expiring soon, Expired and No end date](../../assets/screenshots/warranties.png)
 
 This guide covers all of them. They share a pattern: a group-wide overview page in the sidebar for *seeing* what's coming up, and a place on each item for *editing* the details. The [Upcoming](#the-upcoming-page) page puts every dated entry from all of them in one list.
+
+The item tabs named below (**Warranty**, **Lend**, **Service**, **Maintenance**) and the **Reminders** card are on the item's full page. Quick view has no tabs: choose **View full details** there.
 
 :::note[A section is missing?]
 A group administrator can hide **Warranties**, **Maintenance and repairs**, **Loans**, and **Upcoming** for the whole group. A hidden section leaves the sidebar, **Reports & Analytics**, and the item pages, and its reminder emails stop; items keep the data they already hold. See [Hide sections the group doesn't use](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
@@ -21,11 +23,13 @@ A warranty is tracked as a single expiry date on an item, plus optional notes. I
 
 Warranty details live on the item itself — the **Warranty** tab on an item is a read-only summary, so you set the date by editing the item.
 
-1. Open the item and edit it (or use the **Edit** action).
-2. Go to the **Warranty** step of the form.
-3. Fill in **Warranty expires on** — the date the manufacturer or seller cover ends. Leave it empty if there's no warranty to track.
+1. Open the item and choose **Edit**.
+2. Go to the **Warranty** section of the form.
+3. Fill in **Expiry date** — the date the manufacturer or seller cover ends. Leave it empty if there's no warranty to track.
 4. Optionally add **Warranty notes** — a registration number, an extended-plan reference, a contact, and so on.
-5. Save. The item's **Warranty** tab now shows the status, the expiry date, and how many days are left (or how long ago it expired).
+5. Click **Save changes**. The item's **Warranty** tab now shows the status, the expiry date, and how many days are left (or how long ago it expired).
+
+The step-by-step dialog that **All fields** opens has the same two fields on its **Warranty** step, where the date is called **Warranty expires on**.
 
 :::tip
 To keep the receipt or warranty certificate handy, use the **Upload Receipt** button on the item's Warranty tab — it opens the same upload dialog as the **Files** tab. See [Files & photos](../files-and-photos/).
@@ -37,13 +41,13 @@ Items with a quantity greater than 1 are treated as a bundle and don't support p
 
 ### The Warranties page
 
-The warning beside **Warranties** in the sidebar counts the **Ending soon**
+The warning beside **Warranties** in the sidebar counts the **Expiring soon**
 tab. It disappears when that tab is empty.
 
 A warranty covers its item through the end date, including that day. Days
 are counted in UTC: on the end date the warranty counts as covered until
 midnight UTC, whatever your time zone. A warranty that ends within 60 days
-still covers the item, so it counts as covered and as ending soon.
+still covers the item, so it counts as covered and as expiring soon.
 
 Warranty figures count only the items **All Items** lists by default: items
 in use that are not waiting for review. A sold, lost or stolen item, or an
@@ -59,16 +63,16 @@ Below them, tabs let you focus on one list at a time:
 | Tab | What's in it |
 | --- | --- |
 | **Covered** | Every warranty that covers its item today, the next to end on top. |
-| **Ending soon** | The covered warranties that end within the next 60 days. This tab opens first. |
+| **Expiring soon** | The covered warranties that end within the next 60 days. This tab opens first. |
 | **Expired** | Warranties whose end date has passed, most-recently-expired on top. |
 | **No end date** | Items that don't have a warranty end date set. |
 
 The **Warranty** filter on **All Items** offers the same date ranges without
-overlap: **More than 60 days left**, **Ends within 60 days**, **Expired** and
+overlap: **More than 60 days left**, **Expiring soon**, **Expired** and
 **No end date**. With the list's default of hiding inactive items, select
 the first two to list the same items as **Covered today**.
 
-Each row shows the item name, its area, the expiry date, and a coloured "**N days left**" or "**N days ago**" line so you can see urgency at a glance. Click any row to jump straight to that item's **Warranty** tab.
+Each row shows the item name, its area, the expiry date, and a colored "**N days left**" or "**N days ago**" line so you can see urgency at a glance. Click any row to jump straight to that item's **Warranty** tab.
 
 ## Lent out (loans)
 
@@ -121,8 +125,8 @@ takes you to the current group to choose an item.
 Open **Lent out** in the sidebar for a group-wide table of every loan. Filter with the tabs along the top:
 
 - **All** — every loan (the default).
-- **Open** — currently lent and not yet overdue.
-- **Overdue** — past the due-back date.
+- **Open** — every loan not yet returned, overdue ones included.
+- **Overdue** — open loans past the due-back date.
 - **Returned** — closed loans.
 
 Each row shows the item, borrower (with contact if you added one), lent date, due date, and a status badge — **Open**, **Overdue by N days**, or **Returned** on a given date. Click an item name to open it and manage the loan from its **Lend** tab.
@@ -234,7 +238,7 @@ The list shows only items that are **In Use**. An item marked with an end status
 
 ![The Upcoming page listing item reminders, warranty expiries, loans and maintenance by date, with tabs for each kind and a period selector](../../assets/screenshots/upcoming.png)
 
-Use the tabs (**All**, **Reminders**, **Warranties**, **Loans**, **Maintenance**) to narrow the list, and the period selector to look **30 days**, **90 days**, or **12 months** ahead. Overdue loans and maintenance always show, whatever the period. Each row shows the item, what the date is, the date, and how many days are left or how long it is overdue; click it to open the item on the matching tab.
+Use the tabs (**All**, **Reminders**, **Warranties**, **Loans**, **Maintenance**) to narrow the list, and the period selector to look **Next 30 days** (the default), **Next 90 days**, or **Next 12 months** ahead. Overdue loans and maintenance always show, whatever the period. Each row shows the item, what the date is, the date, and how many days are left or how long it is overdue; click it to open the item on the matching tab.
 
 ## Reminder emails
 
@@ -245,6 +249,8 @@ Inventario sends reminder emails so you don't have to keep checking these pages:
 - **Maintenance** — 14, 7, and 1 day before each due date, unless you choose other days, and once more when a task is overdue.
 - **Item reminders** — on the days before the date that you chose for that reminder. They go to the person who created the reminder, as long as they are still a member of the group.
 
+Warranty and maintenance reminders go to the group's owners and administrators, each on the days they chose. When the group has neither, they go to the person who added the item.
+
 No reminder emails go out for a section the group [hides](../groups-and-sharing/#hide-sections-the-group-doesnt-use). Item reminders keep coming whatever the group hides.
 
 Reminder emails go out only for items that are **In Use**. An item marked **Sold**, **Lost**, **Disposed**, **Written Off**, **Donated**, or **Stolen** gets no warranty, loan, maintenance, or item reminders. When you revert it to **In Use**, the reminders that are still due are sent, the same as for an item restored from the [Trash](../trash/).
@@ -253,14 +259,14 @@ Each email for a date is sent once. If Inventario was not running when a lead ti
 
 ### Choose your lead times
 
-Under **Settings → Notifications**, the **Warranty expiry**, **Maintenance reminders**, and **Loan reminders** rows each have a **Days before** field. These choices are yours alone: other members of the group keep their own.
+Under **Preferences → Notifications**, the **Warranty expiry**, **Maintenance reminders**, and **Loan reminders** rows each have a **Days before** field. These choices are yours alone: other members of the group keep their own.
 
 - For warranties and maintenance, enter up to five whole numbers from 1 to 365, separated by commas, for example `90, 30, 7`.
 - For loans, enter one whole number from 1 to 60. It applies to the items you lend out.
 
 The field saves when you leave it or press Enter. Leave it empty, or select **Use default**, to go back to the default days. The field is unavailable while that reminder is turned off.
 
-You control which of these you receive under **Settings → Notifications**, where **Warranty expiry**, **Maintenance reminders**, **Loan reminders**, and **Item reminders** each have their own toggle, alongside the email and push channel settings. See [Settings & account](../settings-and-account/) for the full list.
+You control which of these you receive under **Preferences → Notifications**, where **Warranty expiry**, **Maintenance reminders**, **Loan reminders**, and **Item reminders** each have their own toggle, alongside the email and push channel settings. See [Settings & account](../settings-and-account/) for the full list.
 
 :::caution
 Reminders are sent to the email address on your account, so make sure it's current. Paused maintenance schedules and returned loans don't generate reminders.

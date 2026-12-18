@@ -41,10 +41,11 @@ before upgrading. The [API reference](../api/) lists every endpoint. These are
 the parts a token is meant for, and the ones least likely to move:
 
 - `GET /api/v1/groups`, to find the slug of each group the token can reach,
-  and `GET /api/v1/groups/{groupID}`, `…/members` and
-  `…/members/{userID}/avatar` for one group's details, members and their
-  photos. Nothing else under `/api/v1/groups` accepts a token, reads
-  included.
+  and `GET /api/v1/groups/{groupID}`, `…/members`,
+  `…/members/{userID}/avatar` and `…/collection-set` for one group's details,
+  members, their photos and its
+  [Collection set](../groups-and-sharing/#add-the-collection-set). Nothing
+  else under `/api/v1/groups` accepts a token, reads included.
 - The group data under `/api/v1/g/{groupSlug}/`: `locations`, `areas`,
   `commodities` (items), `files`, `tags`, `loans`, `services`, `maintenance`,
   `search` and `exports`, plus `uploads` for adding files.

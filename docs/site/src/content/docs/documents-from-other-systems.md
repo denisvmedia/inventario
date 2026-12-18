@@ -180,7 +180,7 @@ there for what each restore strategy does with it.
 
 | Status | Code | Meaning |
 | --- | --- | --- |
-| 401 | `api_token.invalid` | The token is unknown, revoked or expired. |
+| 401 | `api_token.invalid` | The token is unknown, malformed, revoked or expired, or its owner's account is inactive. |
 | 403 | `intake.api_token_required` | The request came from a browser session. The endpoint takes an API token only. |
 | 403 | `api_token.read_only` | The token may only read. |
 | 403 | `api_token.group_not_allowed` | The token is limited to another group. |

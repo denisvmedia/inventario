@@ -25,13 +25,14 @@ ordinary types you can rename, give another icon, or delete.
 
 ## Open the Item types page
 
-Click **Item types** in the **Catalog** section of the sidebar, or search for
+Click **Item types** in the **Catalog** section of the sidebar (click
+**Catalog** to unfold it when it is folded), or search for
 "Item types" in the search window at the top of every page.
 
 The built-in types come first, then your own types by name. Each row shows the
 type's icon and name, a **Built-in** badge on the six built-in types, and the
-number of items that have the type. The count includes drafts and items that
-are no longer in use (sold, lost, and so on). Items in the [Trash](../trash/)
+number of items that have the type. The count includes items marked as draft
+and items that are no longer in use (sold, lost, and so on). Items in the [Trash](../trash/)
 are counted on their own, as "N in Trash".
 
 Type in the search box to keep the types whose name contains the text. Upper
@@ -68,7 +69,7 @@ enter is shown as typed, in every language.
 
 ## Delete or merge types
 
-Point at a row and click the bin.
+Point at a row and click the trash icon.
 
 - When no item and no [draft](../items/#save-as-draft) has the type, confirm
   and the type is removed.
