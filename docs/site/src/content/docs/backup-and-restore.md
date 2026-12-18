@@ -98,7 +98,7 @@ The server accepts only a backup that its own backup signing key verifies, so a 
 3. Optionally add a **Description** so you can find the import in the list later.
 4. Click **Upload and continue**.
 
-After a successful upload, Inventario sends you straight to the restore form, and the server checks the file in the background: it verifies the signature and reads the file's summary. While the check runs, the form shows **Checking the backup file** and keeps **Preview restore** (or **Restore now**) disabled. You can already pick a strategy and type a description; the button becomes available by itself when the check passes.
+After a successful upload, Inventario sends you straight to the restore form, and the server checks the file in the background: it verifies the signature and reads the file's summary. While the check runs, the form shows **Checking the backup file** and keeps **Preview restore** (or **Restore now**) disabled. You can already pick a strategy and type the description, which the form requires; the button becomes available by itself once the check passes and the description is not blank.
 
 A file that fails the check is marked **Failed**, and nothing can be restored from it. The restore form then shows **The file did not pass the check** with the reason in place of the options, and offers **Import backup** to upload another file and a link back to **Backup & Restore**. The export's detail page shows the same reason. A restore checks the signature again before it changes anything.
 

@@ -1,7 +1,7 @@
 ---
 title: Zálohování a obnovení
 description: Exportujte inventář jako podepsanou zálohu .inb a pak ji bezpečně naimportujte a obnovte do své skupiny.
-sourceHash: "aa826dc269071d45e98bc19c6380e6846d85db94"
+sourceHash: "1c6324b7c9f9190d07022d92b663232844825c16"
 ---
 
 Inventario umí zabalit váš inventář do zálohy ke stažení, abyste měli vždy vlastní kopii, a tuto kopii později zase nahrát zpět, ať už kvůli nápravě chyby, nebo při přesunu dat do jiné instance Inventaria. Vše najdete pod položkou **Záloha** v postranním panelu, na stránce s nadpisem **Záloha a obnova**.
@@ -99,7 +99,7 @@ Server přijme jen zálohu, kterou ověří jeho vlastní podpisový klíč zál
 3. Případně přidejte **Popis**, abyste import později našli v seznamu.
 4. Klikněte na **Nahrát a pokračovat**.
 
-Po úspěšném nahrání vás Inventario přesměruje rovnou na formulář obnovení a server mezitím soubor na pozadí zkontroluje: ověří podpis a přečte souhrn souboru. Během kontroly formulář ukazuje **Kontrola souboru zálohy** a tlačítko **Náhled obnovy** (nebo **Obnovit nyní**) zůstává neaktivní. Strategii a popis můžete vyplnit už teď; tlačítko se zpřístupní samo, jakmile kontrola projde.
+Po úspěšném nahrání vás Inventario přesměruje rovnou na formulář obnovení a server mezitím soubor na pozadí zkontroluje: ověří podpis a přečte souhrn souboru. Během kontroly formulář ukazuje **Kontrola souboru zálohy** a tlačítko **Náhled obnovy** (nebo **Obnovit nyní**) zůstává neaktivní. Strategii a popis, který formulář vyžaduje, můžete vyplnit už teď; tlačítko se zpřístupní samo, jakmile kontrola projde a popis není prázdný.
 
 Soubor, který kontrolou neprojde, se označí jako **Selhalo** a nic z něj obnovit nelze. Formulář obnovení pak místo možností ukáže **Soubor neprošel kontrolou** s důvodem a nabídne **Importovat zálohu** pro nahrání jiného souboru a odkaz zpět na **Záloha a obnova**. Stejný důvod uvádí i stránka podrobností exportu. Obnovení podpis před jakoukoli změnou ověří znovu.
 

@@ -114,7 +114,7 @@
     "failed": {
       "exportHint": "Nic z něj obnovit nelze. Vytvořte nový export a obnovte data z něj.",
       "exportTitle": "Export nebyl dokončen",
-      "importHint": "Nic z něj obnovit nelze. Ověřte, že jde o zálohu Inventaria z tohoto serveru nebo ze serveru se stejným podpisovým klíčem záloh, a naimportujte ji znovu.",
+      "importHint": "Nic z něj obnovit nelze. Zálohu lze naimportovat jen na server, který používá podpisový klíč, se kterým vznikla. Server bez nastaveného podpisového klíče záloh si při každém startu vytvoří nový, takže neprojdou ani jeho vlastní starší zálohy. Zkontrolujte klíč a naimportujte zálohu znovu.",
       "importTitle": "Soubor neprošel kontrolou"
     },
     "intro": "Obnovte obsah tohoto exportu do aktuální skupiny. Zvolte strategii a nejprve spusťte zkušební běh, abyste si změny prohlédli.",

@@ -112,7 +112,7 @@
     "failed": {
       "exportHint": "Nothing can be restored from it. Create a new export and restore from that one.",
       "exportTitle": "The export did not finish",
-      "importHint": "Nothing can be restored from it. Make sure it is an Inventario backup from this server, or from one with the same backup signing key, and import it again.",
+      "importHint": "Nothing can be restored from it. A backup imports only on a server that uses the signing key it was made with, and a server without a configured backup signing key makes a new one at each start, so even its own older backups fail. Check the key and import it again.",
       "importTitle": "The file did not pass the check"
     },
     "intro": "Restore the contents of this export into the current group. Pick a strategy and run a dry-run first to preview the changes.",
