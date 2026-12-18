@@ -15,7 +15,34 @@
 // In an .mdx page a `{` starts an expression, so write the suffix there as
 // `\{#id}`. Markdown accepts the same escaped form.
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/**
+ * Pages under `dir` (an Astro output directory) where two headings share an
+ * id, as "page: id" strings.
+ * @param {string} dir
+ */
+export function duplicateHeadingIds(dir) {
+  /** @type {string[]} */
+  const found = [];
+  const walk = (/** @type {string} */ current) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.html')) {
+        const seen = new Set();
+        for (const [, id] of readFileSync(path, 'utf8').matchAll(/<h[1-6]\b[^>]*?\sid="([^"]+)"/g)) {
+          if (seen.has(id)) found.push(`${relative(dir, path)}: ${id}`);
+          seen.add(id);
+        }
+      }
+    }
+  };
+  walk(dir);
+  return found;
+}
 
 const SUFFIX = /[ \t]*\{#([^\s{}]+)\}[ \t]*$/;
 
@@ -70,6 +97,17 @@ export function explicitHeadingIds() {
           );
         }
         processor.options.mdastPlugins.push(explicitHeadingIdsPlugin);
+      },
+      // The plugin sees only the headings with a suffix. Astro gives the
+      // others ids from their text without reserving the explicit ones, so
+      // `## First {#target}` followed by `## Target` would give both headings
+      // the id "target" and send both "On this page" links to the first.
+      // Check the built pages for that.
+      'astro:build:done': ({ dir }) => {
+        const duplicates = duplicateHeadingIds(fileURLToPath(dir));
+        if (duplicates.length > 0) {
+          throw new Error(`Two headings share an id; change the {#id} suffix:\n  ${duplicates.join('\n  ')}`);
+        }
       },
     },
   };
