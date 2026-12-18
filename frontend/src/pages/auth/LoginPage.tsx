@@ -421,7 +421,6 @@ export function LoginPage() {
             <PasswordInput
               id="login-password"
               autoComplete="current-password"
-              placeholder={t("auth:fields.passwordPlaceholder")}
               disabled={isBusy}
               aria-invalid={!!form.formState.errors.password}
               data-testid="password"

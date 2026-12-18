@@ -43,6 +43,13 @@ beforeEach(() => {
 })
 
 describe("<BackofficeLoginPage />", () => {
+  it("gives the password field a label and no placeholder (#3399)", () => {
+    renderLogin()
+    const password = screen.getByLabelText("Password", { selector: "input" })
+    expect(password).toBe(screen.getByTestId("backoffice-password"))
+    expect(password).not.toHaveAttribute("placeholder")
+  })
+
   it("submits credentials, stores the back-office token, and navigates to /admin/tenants", async () => {
     server.use(
       msw.post(api("/backoffice/auth/login"), async ({ request }) => {

@@ -2,8 +2,7 @@
   "fields": {
     "email": "E-mail operátora",
     "emailPlaceholder": "operator@company.com",
-    "password": "Heslo",
-    "passwordPlaceholder": "••••••••"
+    "password": "Heslo"
   },
   "layout": {
     "brand": "Platforma Inventario",
