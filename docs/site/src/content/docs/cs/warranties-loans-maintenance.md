@@ -4,21 +4,21 @@ description: Sledujte konec záruk, zapůjčujte položky, plánujte pravidelnou
 sourceHash: "6ac36221e8ca2ac89f2ebd1afd0d117a38051cdb"
 ---
 
-Kromě toho, *co* vlastníte a *kde* to je, vám Inventario pomáhá hlídat věci, ke kterým se váže nějaký termín: záruky, které vyprší, položky, které jste někomu zapůjčili, pravidelnou péči, jako je výměna filtru nebo oleje, a jakékoli další datum, které si chcete u položky pamatovat. Každá z těchto oblastí má vlastní stránku v sekci **Sledování** v postranním panelu, takže vše máte na první pohled, a Inventario vám může před blížícím se termínem poslat připomínku e-mailem.
+Kromě toho, *co* vlastníte a *kde* to je, vám Inventario pomáhá hlídat věci, ke kterým se váže nějaký termín: záruky, které vyprší, položky, které jste někomu zapůjčili, pravidelnou péči, jako je výměna filtru nebo oleje, a jakékoli další datum, které si chcete u položky pamatovat. Každá z nich má vlastní stránku v sekci **Sledování** postranního panelu, takže máte vše na první pohled, a Inventario vám může před blížícím se termínem poslat připomínku e-mailem.
 
-![Přehled Záruky se souhrnnými kartami pro platné, vypršené a nedatované záruky a kartami V záruce, Brzy vyprší, Vypršené a Bez data konce](../../../assets/screenshots/warranties.png)
+![Stránka Záruky se souhrnnými kartami pro platné, vypršené a nedatované záruky a kartami V záruce, Brzy vyprší, Vypršené a Bez data konce](../../../assets/screenshots/warranties.png)
 
-Tento návod pokrývá všechny z nich. Mají společný princip: v postranním panelu je přehledová stránka pro celou skupinu, kde *vidíte*, co se blíží, a u každé položky je místo, kde údaje *upravujete*. Stránka [Nadcházející](#the-upcoming-page) spojuje všechny datované záznamy do jednoho seznamu.
+Tento návod popisuje všechny. Mají společný princip: v postranním panelu je přehledová stránka pro celou skupinu, kde *vidíte*, co se blíží, a u každé položky je místo, kde údaje *upravujete*. Stránka [Nadcházející](#the-upcoming-page) spojuje všechny datované záznamy do jednoho seznamu.
 
 Karty položky uvedené níže (**Záruka**, **Zápůjčka**, **Servis**, **Údržba**) a karta **Připomínky** jsou na úplné stránce položky. Rychlý náhled karty nemá: zvolte v něm **Zobrazit všechny podrobnosti**.
 
 :::note[Chybí nějaká sekce?]
-Správce skupiny může pro celou skupinu skrýt sekce **Záruky**, **Údržba a opravy**, **Výpůjčky** a **Nadcházející**. Skrytá sekce zmizí z postranního panelu, ze **Sestav a analýz** i ze stránek položek a přestanou chodit její e-mailové připomínky; položky si data, která už mají, ponechají. Viz [Skrytí sekcí, které skupina nepoužívá](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
+Správce skupiny může pro celou skupinu skrýt sekce **Záruky**, **Údržba a opravy**, **Výpůjčky** a **Nadcházející**. Skrytá sekce zmizí z postranního panelu, ze stránky **Sestavy a analýzy** i ze stránek položek a přestanou se posílat její e-maily s připomínkami; položky si data, která už mají, ponechají. Viz [Skrytí sekcí, které skupina nepoužívá](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
 :::
 
 ## Záruky {#warranties}
 
-Záruka se u položky eviduje jako jediné datum konce a nepovinné poznámky. Podle tohoto data Inventario řadí položky do skupin podle stavu a posílá připomínky, než záruka skončí.
+Záruka se u položky eviduje jako jediné datum konce a nepovinné poznámky. Podle tohoto data Inventario třídí položky podle stavu záruky a posílá připomínky, než záruka skončí.
 
 ### Přidání nebo změna data záruky {#add-or-change-a-warranty-date}
 
@@ -26,8 +26,8 @@ Záruka se u položky eviduje jako jediné datum konce a nepovinné poznámky. P
 
 1. Otevřete položku a zvolte **Upravit**.
 2. Přejděte do části formuláře **Záruka**.
-3. Vyplňte **Konec záruky**, tedy datum, kdy končí záruka výrobce nebo prodejce. Pokud žádnou záruku sledovat nechcete, nechte pole prázdné.
-4. Případně přidejte **Poznámky k záruce**: registrační číslo, číslo rozšířené záruky, kontakt a podobně.
+3. Vyplňte pole **Konec záruky**, tedy datum, kdy končí záruka výrobce nebo prodejce. Pokud žádnou záruku sledovat nechcete, nechte pole prázdné.
+4. Případně vyplňte pole **Poznámky k záruce**: registrační číslo, číslo rozšířené záruky, kontakt a podobně.
 5. Klikněte na **Uložit změny**. Karta **Záruka** položky teď ukazuje stav, datum konce a počet zbývajících dní (nebo jak dávno záruka vypršela).
 
 Dialog po krocích, který otevírá **Všechna pole**, má stejná dvě pole v kroku **Záruka**; datum se tam jmenuje **Záruka vyprší dne**.
@@ -42,13 +42,13 @@ Položky s množstvím větším než 1 se považují za sadu a záruku pro jedn
 
 ### Stránka Záruky {#the-warranties-page}
 
-Upozornění vedle **Záruky** v postranním panelu počítá kartu **Brzy vyprší**.
-Když je tato karta prázdná, upozornění zmizí.
+Varovný odznak vedle **Záruky** v postranním panelu ukazuje počet záruk na
+kartě **Brzy vyprší**. Když je tato karta prázdná, odznak zmizí.
 
 Záruka kryje položku až do data konce včetně. Dny se počítají v UTC: v den
 konce platí záruka až do půlnoci UTC, bez ohledu na vaše časové pásmo. Záruka,
-která skončí do 60 dnů, položku stále kryje, takže se počítá jako platná i
-jako brzy vyprší.
+která skončí do 60 dnů, položku stále kryje, takže se počítá mezi platné záruky
+i mezi ty, které brzy vyprší.
 
 Údaje o zárukách počítají jen položky, které stránka **Všechny položky**
 zobrazuje ve výchozím stavu: používané položky, které nečekají na kontrolu.
@@ -96,7 +96,7 @@ Stejně jako záruky a údržbu nelze ani zapůjčení sledovat u sady (položky
    - **Zapůjčeno dne** – ve výchozím stavu dnešní datum; změňte ho, pokud jste věc zapůjčili dřív.
    - **Vrátit do** – nepovinné. Pro zápůjčku bez termínu nechte prázdné.
    - **Poznámka** – nepovinné, cokoli, co stojí za zapamatování.
-4. Klikněte na **Zapůjčit**. Na kartě Zápůjčka se teď zobrazí karta aktuální zápůjčky.
+4. Klikněte na **Zapůjčit**. Na kartě **Zápůjčka** se teď zobrazuje přehled aktuální zápůjčky.
 
 :::note
 Položka může být vždy jen na jednom místě: pokud je právě v opravě (viz [V servisu](#in-service-repairs)), musíte ji nejdřív označit jako přijatou zpět, a teprve pak ji můžete zapůjčit.
@@ -148,7 +148,7 @@ Když předáte položku do dílny nebo servisu, zaznamenejte to u položky. Pol
    - **Datum odeslání** – ve výchozím stavu dnešní datum.
    - **Očekáváno zpět** – nepovinné.
    - **Náklady (nepovinné)** – částka s měnou ve výběru vedle ní. Výběr začíná na měně skupiny; pokud je účet v jiné měně, vyberte jinou. Náklady se uloží, jen když zadáte částku. Pro opravu zdarma, například v záruce, zadejte `0`: karta pak ukáže náklady 0.
-4. Klikněte na **Odeslat do servisu**. Karta Servis teď ukazuje kartu s poskytovatelem, daty a náklady.
+4. Klikněte na **Odeslat do servisu**. Na kartě **Servis** se teď zobrazuje přehled s poskytovatelem, daty a náklady.
 
 Zapůjčenou položku nelze odeslat do servisu: nejdřív označte zápůjčku jako vrácenou.
 
@@ -164,9 +164,9 @@ Dokončené servisy se přesunou do seznamu **Předchozí servisy** pod kartou.
 ### Stránka V servisu {#the-in-service-page}
 
 Počty v postranním panelu a karty fungují [stejně jako u zápůjček](#the-lent-out-page).
-Při více než 50 záznamech použijte ovládání stránek pod tabulkou.
+Při více než 50 záznamech použijte stránkování pod tabulkou.
 
-Pro tabulku všech servisních záznamů ve skupině otevřete v postranním panelu **V servisu**. Uvádí položku, poskytovatele, důvod, data, náklady a stav: **U poskytovatele**, **Po termínu o N dní**, jakmile uplyne očekávané datum vrácení, nebo **Zpět** s datem vrácení. Karty nahoře zobrazují záznamy **Vše**, **Otevřené**, **Po termínu** nebo **Dokončeno**.
+Pro tabulku všech servisních záznamů ve skupině otevřete v postranním panelu **V servisu**. Tabulka uvádí položku, poskytovatele, důvod, data, náklady a stav: **U poskytovatele**, **Po termínu o N dní**, jakmile uplyne očekávané datum vrácení, nebo **Zpět** s datem vrácení. Karty nahoře zobrazují záznamy **Vše**, **Otevřené**, **Po termínu** nebo **Dokončeno**.
 
 ## Plány údržby {#maintenance-schedules}
 
@@ -184,7 +184,7 @@ Pokud vaše skupina nemá žádné plány, zvolte na stránce **Údržba** tlač
    - **Název** – o jaký úkon jde, například „Vyměnit vodní filtr“.
    - **Každých (dní)** – jak často se úkon opakuje.
    - **Příští termín (nepovinné)** – první termín. Když ho necháte prázdný, první termín se nastaví o jeden interval od dneška.
-   - **Poznámky** – nepovinné podrobnosti, například „Použít filtr NSF-53, balí se po 2 kusech“.
+   - **Poznámky** – nepovinné podrobnosti, například „Použít filtr NSF-53, prodává se po 2 kusech“.
 4. Klikněte na **Vytvořit**. Plán se zobrazí u položky i na stránce **Údržba** skupiny.
 
 :::note
@@ -195,7 +195,7 @@ Stejně jako záruky a zápůjčky nelze ani údržbu nastavit u sady (množstv�
 
 Každá karta plánu na kartě **Údržba** nabízí:
 
-- **Provedl jsem to** – zaznamená dnešek jako datum posledního provedení a posune příští termín o interval. Použijte ho pokaždé, když úkon dokončíte.
+- **Provedl jsem to** – zaznamená dnešek jako datum posledního provedení a posune příští termín o interval. Použijte tuto volbu pokaždé, když úkon dokončíte.
 - **Upravit** – změní název, interval, termín nebo poznámky.
 - **Smazat** – odstraní plán.
 - **Přepínač** pro pozastavení plánu. Pozastavený plán neposílá připomínky a má odznak **Pozastaveno**; až budete chtít připomínky znovu, přepněte ho zpět.
@@ -225,13 +225,13 @@ Každá připomínka na kartě ukazuje svůj název, pravidlo opakování, před
 
 Opakovaná připomínka se po uplynutí data sama posune na další datum. Měsíční připomínka nastavená na 31. den připadne v kratších měsících na poslední den (30. dubna, 28. nebo 29. února) a v měsíci, který 31. den má, se na něj vrátí; roční připomínka nastavená na 29. února připadne v ostatních letech na 28. února. Jednorázová připomínka, jejíž datum uplynulo, zůstane na kartě s odznakem **Uplynulo**, dokud ji nesmažete.
 
-Smazáním položky se položka přesune do [koše](../trash/) i se svými připomínkami: dokud tam je, neposílají nic, a po obnovení položky se vrátí. Trvalým smazáním položky se smažou i ony. Smazáním účtu se smažou připomínky, které jste vytvořili, včetně těch u položek ve sdílené skupině. Zápůjčky, servisní záznamy a plány údržby, které jste zaznamenali u položky ve sdílené skupině, u položky zůstanou a přejdou na vlastníka skupiny.
+Smazaná položka se přesune do [Koše](../trash/) i se svými připomínkami: dokud tam je, neposílají nic, a po obnovení položky se vrátí. Trvalým smazáním položky se smažou i ony. Smazáním účtu se smažou připomínky, které jste vytvořili, včetně těch u položek ve sdílené skupině. Zápůjčky, servisní záznamy a plány údržby, které jste zaznamenali u položky ve sdílené skupině, u položky zůstanou a přejdou na vlastníka skupiny.
 
 ## Stránka Nadcházející {#the-upcoming-page}
 
 V postranním panelu otevřete **Nadcházející** a uvidíte jeden seznam všeho, co má ve skupině blížící se datum, od nejstaršího:
 
-- připomínky k položkám, k jejich příštímu datu;
+- připomínky položek, k jejich příštímu datu;
 - konce záruk;
 - vrácení zápůjček včetně těch po termínu;
 - termíny údržby včetně plánů po termínu.
@@ -240,22 +240,22 @@ Seznam ukazuje jen položky ve stavu **Používá se**. Položka označená konc
 
 ![Stránka Nadcházející se seznamem připomínek k položkám, konců záruk, zápůjček a údržby podle data, s kartami pro jednotlivé druhy a výběrem období](../../../assets/screenshots/upcoming.png)
 
-Karty (**Vše**, **Připomínky**, **Záruky**, **Zápůjčky**, **Údržba**) seznam zúží a výběrem období se podíváte **Příštích 30 dní** (výchozí), **Příštích 90 dní** nebo **Příštích 12 měsíců** dopředu. Zápůjčky a údržba po termínu se zobrazují vždy, bez ohledu na období. Každý řádek ukazuje položku, čeho se datum týká, samotné datum a kolik dní zbývá nebo jak dlouho je po termínu; kliknutím otevřete položku na odpovídající kartě.
+Kartami (**Vše**, **Připomínky**, **Záruky**, **Zápůjčky**, **Údržba**) seznam zúžíte a výběrem období zvolíte, jak daleko dopředu se díváte: **Příštích 30 dní** (výchozí), **Příštích 90 dní** nebo **Příštích 12 měsíců**. Zápůjčky a údržba po termínu se zobrazují vždy, bez ohledu na období. Každý řádek ukazuje položku, čeho se datum týká, samotné datum a kolik dní zbývá nebo jak dlouho je po termínu; kliknutím otevřete položku na odpovídající kartě.
 
 ## E-maily s připomínkami {#reminder-emails}
 
-Inventario posílá e-mailové připomínky, abyste tyto stránky nemuseli neustále kontrolovat:
+Inventario posílá e-maily s připomínkami, abyste tyto stránky nemuseli neustále kontrolovat:
 
 - **Záruky** – 60, 30 a 7 dní před datem konce, pokud nezvolíte jiné dny.
 - **Zápůjčky** – určitý počet dní před tím, než se má zapůjčená položka vrátit (7, pokud vy nebo váš správce nezvolíte jiný počet), a ještě jednou, když je vrácení po termínu.
 - **Údržba** – 14, 7 a 1 den před každým termínem, pokud nezvolíte jiné dny, a ještě jednou, když je úkon po termínu.
-- **Připomínky k položkám** – v dny před datem, které jste u dané připomínky zvolili. Chodí tomu, kdo připomínku vytvořil, pokud je stále členem skupiny.
+- **Připomínky položek** – ve dny před datem, které jste u dané připomínky zvolili. Chodí tomu, kdo připomínku vytvořil, pokud je stále členem skupiny.
 
-Připomínky záruk a údržby chodí vlastníkům a správcům skupiny, každému ve dny, které si zvolil. Pokud skupina nemá ani jedny, chodí tomu, kdo položku přidal.
+Připomínky záruk a údržby chodí vlastníkům a správcům skupiny, každému ve dny, které si zvolil. Pokud skupina žádné nemá, chodí tomu, kdo položku přidal.
 
-Pro sekci, kterou skupina [skryje](../groups-and-sharing/#hide-sections-the-group-doesnt-use), se žádné e-mailové připomínky neposílají. Připomínky k položkám chodí dál bez ohledu na to, co skupina skryje.
+Pro sekci, kterou skupina [skrývá](../groups-and-sharing/#hide-sections-the-group-doesnt-use), se žádné e-maily s připomínkami neposílají. Připomínky položek chodí dál bez ohledu na to, co skupina skrývá.
 
-E-mailové připomínky se posílají jen pro položky ve stavu **Používá se**. Položka označená jako **Prodáno**, **Ztraceno**, **Vyřazeno**, **Odepsáno**, **Darováno** nebo **Ukradeno** nedostává připomínky záruk, zápůjček, údržby ani připomínky k položkám. Když ji vrátíte do stavu **Používá se**, odešlou se připomínky, které jsou stále aktuální, stejně jako u položky obnovené z [koše](../trash/).
+E-maily s připomínkami se posílají jen pro položky ve stavu **Používá se**. Položka označená jako **Prodáno**, **Ztraceno**, **Vyřazeno**, **Odepsáno**, **Darováno** nebo **Ukradeno** nedostává připomínky záruk, zápůjček, údržby ani připomínky položek. Když ji vrátíte do stavu **Používá se**, odešlou se připomínky, které jsou stále aktuální, stejně jako u položky obnovené z [Koše](../trash/).
 
 Každý e-mail k určitému datu se posílá jen jednou. Pokud Inventario neběželo, když nastal některý předstih, pošle jediný e-mail pro nejbližší dosažený předstih, ne jeden za každý zmeškaný den. Delší předstih se po kratším už neposílá, takže pokud k předstihům záruk přidáte 90, položka, jejíž záruka končí příští týden, nebo položka, která už dostala e-mail 60 dní předem, žádný nový e-mail nedostane; položka, které zbývá 75 dní, dostane e-mail pro 90 dní hned.
 
@@ -283,7 +283,7 @@ Připomínky k vlastním polím typu datum zatím k dispozici nejsou. Pro jakék
 [Záloha](../backup-and-restore/) skupiny obsahuje u každé položky zápůjčky,
 servisní záznamy, plány údržby, vazby na spotřební materiál a připomínky a
 obnovení je vrátí spolu s položkou. Kdo se stane jejich autorem a které
-e-mailové připomínky může obnovení poslat znovu, popisuje část
+e-maily s připomínkami může obnovení poslat znovu, popisuje část
 [Zápůjčky, údržba a připomínky](../backup-and-restore/#loans-maintenance-and-reminders).
 
 ## Související návody {#related-guides}

@@ -1,10 +1,10 @@
 ---
 title: Řešení problémů
-description: Příznaky a řešení věcí, které se skutečně pokazí, na vašem vlastním serveru i na cizím.
+description: Příznaky a řešení problémů, které skutečně nastávají, ať na vlastním serveru, nebo na cizím.
 sourceHash: "284e5bbfeddd567ae8eba849d0b0e6365207bb33"
 ---
 
-Níže jsou problémy, na které lidé narazí nejdřív. Každý začíná tím, co vidíte,
+Níže najdete problémy, na které lidé narazí jako první. Každý začíná tím, co vidíte,
 ne tím, co je špatně, protože když sem přicházíte, znáte jen příznak.
 
 Pokud server provozujete sami, vyplatí se nejdřív přečíst protokol: chyby
@@ -30,7 +30,7 @@ Příčiny seřazené podle toho, jak často se vyskytují:
 1. **Server vůbec neposílá poštu.** Výchozí poskytovatel e-mailu je atrapa,
    která přijme každou zprávu a žádnou nedoručí. Existuje proto, aby vývojová
    instance nepotřebovala poštovní server, a je to nejčastější důvod, proč
-   pošta na čerstvé instalaci „nepřichází“. Zeptejte se toho, kdo server
+   pošta na nové instalaci „nepřichází“. Zeptejte se toho, kdo server
    provozuje, zda je nastavený skutečný poskytovatel.
 2. **Zpráva skončila ve spamu.** Než usoudíte, že vůbec nebyla odeslána,
    zkontrolujte složku se spamem. A kontrolujte ji i u další zprávy, nejde
@@ -46,7 +46,7 @@ příčiny ve stejném pořadí.
 Nový ověřovací odkaz získáte tak, že se přihlásíte e-mailem a heslem.
 Přihlašovací stránka uvede, že účet není aktivní, a nabídne **Poslat nový
 ověřovací odkaz**; stránka, kterou otevře, má vaši adresu už vyplněnou
-a tlačítko **Odeslat odkaz** nový odkaz pošle. Stránka odpovídá stejně pro
+a tlačítkem **Odeslat odkaz** nový odkaz pošlete. Stránka odpovídá stejně pro
 každou adresu, takže neprozradí, zda nějaký účet čeká na potvrzení.
 Registrace a žádosti o nový odkaz sdílejí limit tří požadavků za hodinu
 z jedné IP adresy (u IPv6 z jedné sítě); poté vás stránka požádá, abyste to
@@ -87,8 +87,8 @@ a **Zablokovat uživatele** ponechá účet neaktivní, i když odkaz později o
 
 Server je obvykle za proxy, která nepředává `X-Forwarded-Proto: https`.
 Soubory cookie relace jsou označené jako `Secure`, prohlížeč je přes spojení,
-které vypadá jako prosté HTTP, odmítne uložit a další požadavek přijde
-nepřihlášený. Provozovatelé: zapněte tuto hlavičku na ingress controlleru nebo
+které vypadá jako prosté HTTP, odmítne uložit a další požadavek pak přijde
+bez přihlášení. Provozovatelé: zapněte tuto hlavičku na ingress controlleru nebo
 reverzní proxy.
 
 ### Přihlášení mě po jednom či dvou pokusech odmítne s hláškou o omezení četnosti {#sign-in-refuses-me-with-a-rate-limit-message-after-one-or-two-tries}
@@ -96,8 +96,8 @@ reverzní proxy.
 Přihlášení povoluje 5 pokusů za 15 minut z jedné adresy a počítají se
 i úspěšná přihlášení. U IPv6 platí limit pro celou síť, do které vaše adresa
 patří (jejích prvních 64 bitů, obvykle jedna domácnost nebo kancelář), takže
-jej sdílí několik zařízení v ní. Když server neví, která proxy před ním stojí,
-vidí každý požadavek jako příchozí z proxy, takže všichni uživatelé sdílejí
+ho sdílí více zařízení v ní. Když server neví, která proxy před ním stojí,
+považuje každý požadavek za požadavek z proxy, takže všichni uživatelé sdílejí
 těch 5 pokusů a několik lidí, kteří se přihlásí krátce po sobě, je vyčerpá za
 všechny. **Aktivní relace** pak ukazují u každého zařízení stejnou IP adresu.
 Počkejte 15 minut a přihlaste se znovu.
@@ -120,7 +120,7 @@ na správce serveru; jakmile tenanta znovu aktivuje, přihlaste se znovu
 a vytvořte nové API tokeny, protože pozastavení ty staré zrušilo. Připomínky,
 které jsou stále aktuální, se odešlou po opětovné aktivaci.
 
-Provozovatel tenanta pozastaví také tehdy, když jej maže: tenant zůstane
+Provozovatel tenanta pozastaví také tehdy, když ho maže: tenant zůstane
 pozastavený, dokud mazání neskončí, a pak účty v něm zmizí.
 
 Provozovatelé: tenanty pozastavujete, znovu aktivujete a mažete v back office
@@ -167,10 +167,10 @@ adresu ověřil). Režim nastavíte příkazem `inventario tenants update <tenan
 ### „Vyplnit pomocí AI“ se nenabízí nebo hlásí, že skenování pomocí AI není k dispozici {#fill-with-ai-is-not-offered-or-says-ai-scanning-is-not-available}
 
 Skenování pomocí AI funguje, jen když má vaše skupina poskytovatele AI: vlastního
-poskytovatele skupiny, organizace nebo serveru. Každé skenování stojí peníze,
+poskytovatele skupiny, organizace nebo serveru. Každý sken stojí peníze,
 takže ve výchozím stavu žádný nastavený není, a správce skupiny může skenování
-pro skupinu také vypnout. Bez poskytovatele se formulář položky otevře na svých
-polích a uvede, že skenování pomocí AI není k dispozici.
+pro skupinu také vypnout. Bez poskytovatele se formulář položky otevře rovnou
+na polích k ručnímu vyplnění a uvede, že skenování pomocí AI není k dispozici.
 
 Když organizace skupinám volbu dovoluje, může správce nebo vlastník skupiny
 přidat vlastního poskytovatele skupiny (viz
@@ -184,9 +184,10 @@ výsledek bez síťového volání, což se hodí k vyzkoušení celého postupu
 
 ### Skenování pomocí AI hlásí překročení limitu četnosti {#the-ai-scan-says-i-have-been-rate-limited}
 
-Počet skenování je omezen na uživatele a hodinu, aby byly náklady pod
-kontrolou. Limit počítá skenování za poslední hodinu, takže se postupně
-uvolňuje, jak stárnou; mezitím vyplňte formulář ručně. Nic se neztratí: ruční
+Počet skenů na uživatele a hodinu je omezený, aby byly náklady pod
+kontrolou. Limit počítá skeny za poslední hodinu, takže se postupně
+uvolňuje, jak starší skeny z této hodiny vypadávají; mezitím vyplňte
+formulář ručně. Nic se neztratí: ruční
 formulář má všechna pole, která by sken vyplnil.
 
 ### Nahrání souboru selže {#a-file-upload-fails}
@@ -219,7 +220,7 @@ Obnovení má tři strategie a liší se právě v tom podstatném:
 Úplné nahrazení je správná volba, když chcete, aby záloha platila jako jediný
 skutečný stav, a nesprávná, když jste chtěli k existujícím datům něco přidat.
 
-**Zkušební běh je ve výchozím stavu zapnutý; poprvé jej nechte zapnutý.**
+**Zkušební běh je ve výchozím stavu zapnutý; poprvé ho nechte zapnutý.**
 Vytvoří stejnou podrobnou zprávu po krocích jako skutečný běh, nic nezmění
 a je jediným způsobem, jak zjistit, co „úplné nahrazení“ pro vaše data znamená,
 dřív než se to skutečně stane. Přečtěte si zprávu a pak zkušební běh vypněte.
@@ -230,7 +231,7 @@ Celý postup popisuje stránka [Zálohování a obnovení](../backup-and-restore
 
 Archiv nese metadata souborů a jejich obsah odděleně. Pokud obsah v původním
 úložišti v době vytvoření zálohy chyběl, obnovení vytvoří záznam, který
-neodkazuje na nic. Protokol obnovení takové případy označí; vyplatí se jej
+neodkazuje na nic. Protokol obnovení takové případy označí; vyplatí se ho
 přečíst pozorně, ne jen přelétnout.
 
 ## Provoz vlastního serveru {#running-your-own-server}
@@ -255,8 +256,8 @@ uživatel, a to vypadá jako kontejner, který nenaběhne.
 
 ### Server odmítá URL databáze: „has an @ after the host“ {#the-server-refuses-the-database-url-has-an--after-the-host}
 
-Znak, který má v URL zvláštní význam, v hesle k databázi URL předčasně
-ukončí. V `postgres://app:12/secret@db/inventario` ukončí znak `/` část
+Pokud heslo k databázi obsahuje znak, který má v URL zvláštní význam, URL
+na něm předčasně skončí. V `postgres://app:12/secret@db/inventario` ukončí znak `/` část
 s hostitelem a zbytek hesla se stane názvem databáze. Server i každý příkaz
 `inventario db` takovou URL odmítnou dřív, než se připojí.
 
@@ -268,39 +269,39 @@ v hodnotě parametru dotazu se zapisuje jako `%40`.
 
 ### Vše funguje, ale po každém restartu jsou data pryč {#everything-works-then-every-restart-loses-the-data}
 
-Server se vrátil k databázi v paměti. Tento backend slouží k vyzkoušení a po
+Server přešel na databázi v paměti. Tento backend slouží k vyzkoušení a po
 zastavení procesu všechno zapomene.
 
 Stává se to, když proměnná prostředí s DSN není nastavená pod názvem, který
 program čte. Zkontrolujte protokol při spuštění (uvádí, který backend otevřel)
 a název proměnné ověřte v
 [`.env.example`](https://github.com/denisvmedia/inventario/blob/master/.env.example),
-místo abyste jej předpokládali.
+místo abyste ho odhadovali.
 
 ### Migrace selhala a nasazení se zaseklo {#a-migration-failed-and-the-deploy-is-stuck}
 
-Nejdřív si přečtěte protokol migrace: chyba obvykle jmenuje příkaz. Čtyři
+Nejdřív si přečtěte protokol migrace: chyba obvykle uvádí příkaz SQL. Čtyři
 konkrétní případy:
 
-- **Chybějící rozšíření PostgreSQL.** `pg_trgm` podporuje vyhledávací indexy
-  a vytváří jej `inventario db bootstrap`, ne řetězec migrací. Pokud bootstrap
-  vynecháte nebo jej spustíte pod rolí bez potřebných práv, řetězec na tom
-  selže. Migrátor to kontroluje předem a rozšíření jmenuje.
+- **Chybějící rozšíření PostgreSQL.** Na `pg_trgm` stojí vyhledávací indexy
+  a vytváří ho `inventario db bootstrap`, ne řetězec migrací. Pokud bootstrap
+  vynecháte nebo ho spustíte pod rolí bez potřebných práv, řetězec na tom
+  selže. Migrátor to kontroluje předem a uvede název rozšíření.
 - **Migrace zaznamenaná jako nedokončená (dirty).** Předchozí pokus v migraci
   selhal a migrátor ji sám znovu nespustí: vrátila by se stejná chyba, nebo
   může být schéma mezi dvěma stavy. Tady musí člověk odstranit příčinu
   a sladit schéma se souborem migrace; opakování stav nevyřeší.
-  `inventario db migrate up` skončí se stavovým kódem 3 a nasazení se zastaví,
-  místo aby to zkoušelo znovu. Migrace, která selže na konfliktu s jinou
+  `inventario db migrate up` skončí se stavovým kódem 3 a nasazení se místo
+  dalších pokusů zastaví. Migrace, která selže na konfliktu s jinou
   relací (deadlock, chyba serializace nebo zámek, na který čekala příliš
   dlouho), jako nedokončená nezůstane: její transakce se vrátí zpět, migrátor
   na pokus zapomene a další pokus nasazení migraci spustí znovu.
 - **Historie migrací, která neodpovídá vydání.** Databáze eviduje migrace,
   které vydání nedokáže vysvětlit: novější vydání ji migrovalo, ale některá
   migrace tohoto vydání chybí, soubor použité migrace se změnil, nebo se
-  databáze a vydání neshodnou na pořadí. Chyba jmenuje migraci,
-  `inventario db migrate up` skončí se stavovým kódem 4 a nasazení se zastaví,
-  místo aby to zkoušelo znovu, protože opakování dostane stejnou odpověď.
+  databáze a vydání neshodnou na pořadí. Chyba uvádí migraci,
+  `inventario db migrate up` skončí se stavovým kódem 4 a nasazení se místo
+  dalších pokusů zastaví, protože další pokus by skončil stejně.
   Nasaďte vydání, jehož migrace databáze eviduje, nebo obnovte zálohu
   vytvořenou před upgradem.
 - **Připojení souborů jsou stále ve starých sloupcích.** Verze v0.2.x
@@ -311,8 +312,8 @@ konkrétní případy:
   přeskočil nebo ji opustil dřív, než přesun skončil. Provozujte v0.3.0, dokud
   přesun neskončí, a pak upgradujte znovu;
   [PRODUCTION.md](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md)
-  (část „Upgrading from v0.3.x“) obsahuje dotaz, který vám řekne, kdy tomu
-  tak je.
+  (část „Upgrading from v0.3.x“) obsahuje dotaz, podle kterého poznáte, že je
+  přesun hotový.
 
 [README chartu](https://github.com/denisvmedia/inventario/blob/master/helm/inventario/README.md#database-migrations)
 popisuje, co se kdy spouští, jak si před nasazením zobrazit čekající migrace
@@ -327,6 +328,6 @@ nevyprší. Nastavte Redis, nebo provozujte jedinou repliku.
 ## Pořád si nevíte rady {#still-stuck}
 
 [SUPPORT.md](https://github.com/denisvmedia/inventario/blob/master/SUPPORT.md)
-uvádí, kde se ptát a co přiložit, aby odpověď byla užitečná. Stručně: jakým
-způsobem jste instalovali, jakou verzi a protokol serveru z doby kolem chyby,
-bez tajných údajů.
+uvádí, kde se ptát a co přiložit, aby odpověď byla užitečná. Stručně: jak jste
+Inventario nainstalovali, jakou verzi používáte a protokol serveru z doby
+kolem chyby, bez tajných údajů.

@@ -4,9 +4,9 @@ description: Veďte si vlastní seznam typů položek skupiny s názvy a ikonami
 sourceHash: "5bd282444492bfb60d3af11d1873f78d47b9730d"
 ---
 
-Každá položka má **typ**, například „Elektronika“ nebo „Nábytek“. Podle typu
-dostane položka ikonu, když nemá fotku, a podle něj filtruje položky filtr
-**Typ** na stránce **Všechny položky**.
+Každá položka má **typ**, například „Elektronika“ nebo „Nábytek“. Když
+položka nemá fotku, zobrazuje se u ní ikona jejího typu. Podle typu lze také
+filtrovat položky filtrem **Typ** na stránce **Všechny položky**.
 
 Typy položek patří skupině, stejně jako [štítky](../tags/) a
 [prodejci](../sellers/). Všichni členové skupiny vidí stejné typy a členové,
@@ -16,8 +16,8 @@ kteří smějí upravovat položky, mohou typy přidávat, přejmenovávat a maz
 
 Nová skupina začíná se šesti **výchozími** typy: **Spotřebič**,
 **Elektronika**, **Vybavení**, **Nábytek**, **Oblečení** a **Ostatní**.
-Každý člen vidí jejich názvy ve svém jazyce. Typ, který přidáte vy, si
-ponechá název, který jste mu dali, ve všech jazycích.
+Každý člen vidí jejich názvy ve svém jazyce. Typ, který přidáte sami, má ve
+všech jazycích název, který jste mu dali.
 
 Správce skupiny může přidat [sadu Sbírka](../groups-and-sharing/#add-the-collection-set)
 s typy pro sbírky: **Art**, **Books**, **Coins**, **Stamps**, **Records**,
@@ -30,11 +30,11 @@ V postranním panelu klikněte v sekci **Katalog** na **Typy položek** (když j
 sekce sbalená, rozbalte ji kliknutím na **Katalog**), nebo vyhledejte
 „Typy položek“ v okně hledání v horní části každé stránky.
 
-Nejdřív jsou uvedeny výchozí typy, potom vaše vlastní typy podle názvu. Každý
+Nahoře jsou výchozí typy, pod nimi vaše vlastní typy seřazené podle názvu. Každý
 řádek ukazuje ikonu a název typu, u šesti výchozích typů odznak **Výchozí** a
 počet položek, které daný typ mají. Do počtu se započítávají i položky
 označené jako koncept a položky, které se už nepoužívají (prodané, ztracené
-a podobně). Položky v [koši](../trash/) se počítají zvlášť, jako „N v koši“.
+a podobně). Položky v [Koši](../trash/) se počítají zvlášť jako „N v koši“.
 
 Když do pole hledání napíšete text, zůstanou jen typy, jejichž název ho
 obsahuje. Na velikosti písmen nezáleží.
@@ -44,11 +44,12 @@ obsahuje. Na velikosti písmen nezáleží.
 ## Přidání typu {#add-a-type}
 
 1. Klikněte na **Nový typ**.
-2. Zadejte **Název**, nejvýše 50 znaků. Každý název lze ve skupině použít jen
-   jednou: „vozidlo“ a „Vozidlo“ se považují za stejný název. Výchozí typ,
-   který má stále výchozí název, drží svůj anglický název, takže název
-   „Electronics“ je obsazený, dokud výchozí typ Elektronika nepřejmenujete.
-3. Vyberte **Ikonu**.
+2. Do pole **Název** zadejte název, nejvýše 50 znaků. Každý název lze ve
+   skupině použít jen jednou: „vozidlo“ a „Vozidlo“ se považují za stejný
+   název. Výchozí typ, který nebyl přejmenován, zabírá svůj anglický název,
+   takže název „Electronics“ je obsazený, dokud výchozí typ Elektronika
+   nepřejmenujete.
+3. V poli **Ikona** vyberte ikonu.
 4. Klikněte na **Vytvořit typ**.
 
 Skupina může mít nejvýše 100 typů položek. Když jich má tolik, smažte nebo
@@ -57,12 +58,12 @@ slučte některé typy, než přidáte další.
 Typ můžete přidat i při vyplňování položky: otevřete výběr **Typ** a na konci
 seznamu zvolte **Nový typ**. Nad formulářem se otevře stejný dialog a typ,
 který vytvoříte, se rovnou vybere. Pokud je název už obsazený, dialog vás na
-to upozorní a nabídne **Použít {name}**, kterým místo toho vyberete existující
-typ.
+to upozorní a nabídne tlačítko **Použít {name}**, které místo toho vybere
+existující typ.
 
 ## Přejmenování typu nebo změna ikony {#rename-a-type-or-change-its-icon}
 
-Najeďte myší na řádek a klikněte na tužku. Po přejmenování si položky svůj typ
+Najeďte myší na řádek a klikněte na ikonu tužky. Po přejmenování si položky svůj typ
 ponechají, takže hned ukazují nový název.
 
 Výchozí typ má pole pro název prázdné, dokud ho nepřejmenujete. Když ho
@@ -75,7 +76,7 @@ Najeďte myší na řádek a klikněte na ikonu koše.
 
 - Když typ nemá žádná položka ani žádný [koncept](../items/#save-as-draft),
   potvrďte a typ se odstraní.
-- Když ho položky mají, dialog uvede, kolik jich je (včetně koše), a zeptá se,
+- Když ho položky mají, dialog uvede, kolik jich je (včetně položek v Koši), a zeptá se,
   do kterého typu se mají přesunout. Vyberte ho a klikněte na **Přesunout
   položky a smazat**: všechny tyto položky dostanou vybraný typ a potom se
   typ smaže. Koncepty s tímto typem se započítají také a přesunou se spolu
@@ -99,7 +100,7 @@ Pokud jiný člen smaže typ, který máte vybraný ve formuláři položky, vý
 Klikněte na název typu na stránce Typy položek nebo na stránce položky pod
 jejím názvem. Otevře se stránka **Všechny položky** s nastaveným filtrem typu
 a se zobrazenými neaktivními položkami, takže seznam obsahuje stejné položky,
-jaké zahrnuje počet. Na stránce **Všechny položky** nabízí nabídka **Typ**
+jaké zahrnuje počet. Na stránce **Všechny položky** obsahuje nabídka **Typ**
 na panelu nástrojů typy vaší skupiny (viz
 [Položky](../items/#the-all-items-page-search-filter-sort)).
 
@@ -116,7 +117,7 @@ Když funkce [Vyplnit pomocí AI](../files-and-photos/#scan-an-item-from-a-photo
 čte fotku nebo dokument, vybírá typ položky z typů vaší skupiny, včetně těch,
 které jste přidali.
 
-Když si položku rozepíšete na veřejné úvodní stránce, ještě než máte účet a
+Když rozpracujete položku na veřejné úvodní stránce dřív, než máte účet a
 skupinu, nabízí výběr **Typ** šest výchozích typů.
 
 ## Typy položek v sestavách a zálohách {#item-types-in-reports-and-backups}
@@ -124,6 +125,7 @@ skupinu, nabízí výběr **Typ** šest výchozích typů.
 [Pojistná zpráva](../reports/) ukazuje typ každé položky pod názvem, který mu
 dala vaše skupina.
 
-Záloha obsahuje typy položek skupiny a obnova dá každé položce odpovídající
-typ ze skupiny, do které se obnovuje, a typy, které skupina nemá, vytvoří (viz
+Záloha obsahuje typy položek skupiny. Při obnovení dostane každá položka
+odpovídající typ skupiny, do které se obnovuje, a typy, které skupina nemá, se
+vytvoří (viz
 [Zálohování a obnovení](../backup-and-restore/#item-types)).

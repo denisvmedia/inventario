@@ -1,6 +1,6 @@
 ---
 title: Dokumenty z jiných systémů
-description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každé stane koncept ve schránce.
+description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
 sourceHash: "71898e367dbae2c7c1b8ea9327b1916e7c66ff1e"
 ---
 
@@ -13,7 +13,7 @@ dokončíte jako kterýkoli jiný.
 
 Druhý systém volá jeden endpoint s [osobním API tokenem](../api-tokens/).
 Inventario druhý systém nikdy nevolá zpět: neotevírá adresu dokumentu a druhý
-systém vůbec nemusí být dosažitelný.
+systém pro něj vůbec nemusí být dosažitelný.
 
 ## Co koncept obsahuje {#what-the-draft-holds}
 
@@ -30,12 +30,12 @@ Pole, které odesláno není, zůstane v konceptu neznámé. Na dokumentu se
 nespouští žádné skenování pomocí AI: koncept obsahuje jen to, co druhý systém
 poslal, a zbytek doplníte při dokončování položky.
 
-Řádek konceptu ve schránce uvádí, odkud koncept pochází, například
+Řádek konceptu ve Schránce uvádí, odkud koncept pochází, například
 **Z Paperless-ngx**, a pokud byla odeslána adresa dokumentu, odkazuje na
 dokument v tomto systému. Položka, kterou z konceptu vytvoříte, si odkaz
 ponechá jako **Zdroj** na kartě **Podrobnosti**.
 
-![Karta Koncepty ve schránce s konceptem označeným Z Paperless-ngx](../../../assets/screenshots/inbox-drafts.png)
+![Karta Koncepty ve Schránce s konceptem označeným Z Paperless-ngx](../../../assets/screenshots/inbox-drafts.png)
 
 ![Položka vytvořená z doručeného konceptu, se zdrojem Paperless-ngx na kartě Podrobnosti](../../../assets/screenshots/item-source.png)
 
@@ -90,16 +90,16 @@ v poli **Price**, přidejte `amount` s hodnotou
 hodnotu zapíše s měnou na začátku, například `EUR12.30`, a Inventario ji
 přečte jako částku a její měnu. Šablony pracovních postupů umí číst vlastní
 pole od Paperless-ngx 3.4.0. Ve starší verzi `amount` vynechte a cenu zadejte
-v konceptu: tam hodnotu nelze vyplnit a Paperless-ngx pošle požadavek bez
-`amount` a bez parametrů uvedených za ním.
+až v konceptu: starší verze tuto hodnotu nedoplní a Paperless-ngx pak pošle
+požadavek bez `amount` i bez parametrů uvedených za ním.
 
 Paperless-ngx čeká na odpověď pět sekund a nesleduje přesměrování, proto
 použijte adresu, na které Inventario odpovídá. Pokud je odpovědí chybový
 stav, včetně odmítnutí, zkusí to znovu až třikrát, ale ne tehdy, když
-požadavek vypršel nebo se nepodařilo připojit: v takovém případě chybu jen
+vypršel časový limit požadavku nebo se nepodařilo připojit: v takovém případě chybu jen
 zapíše do logu. Velký dokument na pomalém připojení může trvat déle než pět
 sekund. Když Paperless-ngx zapíše do logu vypršení časového limitu,
-zkontrolujte schránku, a pokud koncept chybí, pošlete dokument znovu. Opětovné
+zkontrolujte Schránku, a pokud koncept chybí, pošlete dokument znovu. Opětovné
 odeslání dokumentu se stejnými poli druhý koncept nevytvoří, viz
 [Opětovné odeslání dokumentu](#sending-a-document-again).
 
@@ -119,7 +119,7 @@ jako jejich číslice.
 | `source_system` | ano | Identifikátor systému: písmena, číslice, tečky, pomlčky a podtržítka, začíná písmenem nebo číslicí, nejvýše 255 bajtů, například `paperless-ngx`. Na velikosti písmen nezáleží. |
 | `document_id` | ano | Identifikátor dokumentu v tomto systému, nejvýše 255 bajtů. |
 | `source_instance` | ne | Rozliší dvě instalace jednoho systému, například `home` a `office`, nejvýše 255 bajtů. Pokud máte jen jednu, vynechte ho. |
-| `source_name` | ne | Jak se systém zobrazí, například `Paperless-ngx`, nejvýše 100 znaků. Bez něj schránka ukazuje `source_system`. |
+| `source_name` | ne | Jak se systém zobrazí, například `Paperless-ngx`, nejvýše 100 znaků. Bez něj Schránka ukazuje `source_system`. |
 | `source_url` | ne | Adresa dokumentu v tomto systému: absolutní adresa `http` nebo `https` bez uživatelského jména a hesla, nejvýše 2048 znaků. Uloží se a zobrazuje se, Inventario ji nikdy neotevírá. |
 | `seller` | ne | Nejvýše 100 znaků. |
 | `purchase_date` | ne | `YYYY-MM-DD` nebo datum a čas ve formátu RFC 3339, ze kterého se zachová datum. |
@@ -163,29 +163,29 @@ dokumentu vznikne nejvýše jeden koncept:
   nový koncept, pošlete ho s jiným `source_instance`.
 
 `state` v odpovědi říká, co se s dokumentem stalo: `pending`, dokud doručení
-nevytvořilo koncept, `draft`, dokud jeho koncept čeká ve schránce, `item`,
+nevytvořilo koncept, `draft`, dokud jeho koncept čeká ve Schránce, `item`,
 jakmile se z konceptu stala položka, a `removed`, když byl koncept zahozen
 nebo položka smazána. Stav `removed` má i dokument, jehož dávka byla ze
-schránky smazána dřív, než vznikl jeho koncept; opětovné odeslání ho nevrátí.
+Schránky smazána dřív, než vznikl jeho koncept; opětovné odeslání ho nevrátí.
 
 [Úplná záloha skupiny](../backup-and-restore/#what-a-backup-includes)
 obsahuje to, co si Inventario pamatuje o přijatých dokumentech, takže ani
 dokument odeslaný znovu po obnovení druhý koncept nevytvoří. Co s tím dělá
 každá strategie obnovení, popisuje oddíl
 [Dokumenty z jiných systémů](../backup-and-restore/#documents-from-other-systems)
-na stránce o zálohách.
+na stránce Zálohování a obnovení.
 
 ## Chyby {#errors}
 
 | Stav | Kód | Význam |
 | --- | --- | --- |
-| 401 | `api_token.invalid` | Token je neznámý, poškozený, odvolaný nebo prošlý, nebo je účet jeho vlastníka neaktivní. |
+| 401 | `api_token.invalid` | Token je neznámý, poškozený, zrušený nebo prošlý, nebo je účet jeho vlastníka neaktivní. |
 | 403 | `intake.api_token_required` | Požadavek přišel z relace prohlížeče. Endpoint přijímá jen API token. |
 | 403 | `api_token.read_only` | Token smí jen číst. |
 | 403 | `api_token.group_not_allowed` | Token je omezen na jinou skupinu. |
 | 403 | | Účet tokenu má ve skupině roli **Pozorovatel**. |
 | 409 | `intake.document_changed` | Dokument byl už dříve přijat s jinými poli nebo jiným souborem. |
-| 409 | `intake.document_conflict` | Dokument nese dávka ve schránce nebo koncept, ale skupina nemá záznam o doručení, které je vytvořilo. Odmítnuté doručení nic neuloží, ani soubor, který neslo. Smažte tuto dávku a zahoďte tento koncept a pak dokument pošlete znovu, nebo ho pošlete s jiným `source_instance`. |
+| 409 | `intake.document_conflict` | Dokument je v dávce ve Schránce nebo v konceptu, ale skupina nemá záznam o doručení, které je vytvořilo. Odmítnuté doručení nic neuloží, ani soubor, který neslo. Smažte tuto dávku a zahoďte tento koncept a pak dokument pošlete znovu, nebo ho pošlete s jiným `source_instance`. |
 | 413 | | Dokument nebo pole jsou větší, než je povoleno. |
 | 415 | | Tělo není formulář, vícedílný formulář ani JSON. |
 | 422 | | Pole chybí, je neznámé, odeslané dvakrát nebo ve špatném formátu; odpověď ho uvádí. |

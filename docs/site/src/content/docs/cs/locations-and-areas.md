@@ -1,6 +1,6 @@
 ---
 title: Umístění a oblasti
-description: Popište, kde vaše položky fyzicky jsou, zařazujte je a vyřazujte a bezpečně mažte místa, která je obsahují.
+description: Popište, kde vaše položky fyzicky jsou, zařazujte je do oblastí nebo zařazení rušte a bezpečně mažte místa, ve kterých jsou.
 sourceHash: "86c70f22f89ee119ed9d7e2e11447906feeef6b7"
 ---
 
@@ -16,12 +16,12 @@ Tato stránka popisuje, jak umístění a oblasti vytvářet a upravovat, jak do
 - **Oblast** patří právě k jednomu umístění a právě v ní jsou položky uložené: položka se zařazuje do oblasti, nikdy přímo do umístění.
 - Umístění položky se odvozuje od její oblasti: vyberete oblast a Inventario ví, ve kterém umístění se nachází.
 
-Když v postranním panelu otevřete **Umístění**, uvidíte všechna umístění v aktuální skupině. Každé umístění je karta s ikonou, názvem, jednořádkovým popisem (nebo adresou) a údaji o tom, kolik **oblastí** a **položek** obsahuje. Kliknutím na kartu umístění otevřete; jeho oblasti jsou zobrazené jako dlaždice a pod nimi je panel Soubory. Kliknutím na dlaždici oblasti otevřete oblast, která ukazuje položky v ní se stejným hledáním, filtry, řazením a třemi rozloženími jako na stránce **Všechny položky**.
+Když v postranním panelu otevřete **Umístění**, uvidíte všechna umístění v aktuální skupině. Každé umístění je karta s ikonou, názvem, jednořádkovým popisem (nebo adresou) a údaji o tom, kolik **oblastí** a **položek** obsahuje. Kliknutím na kartu umístění otevřete; jeho oblasti jsou zobrazené jako dlaždice a pod nimi je panel Soubory. Kliknutím na dlaždici otevřete oblast; ta ukazuje své položky se stejným hledáním, filtry, řazením a třemi rozloženími jako stránka **Všechny položky**.
 
 Chcete-li vidět všechny položky umístění najednou, napříč jeho oblastmi, vyberte umístění ve filtru **Umístění** na stránce **Všechny položky** nebo použijte **Zobrazit položky** vedle umístění ve [vyhledávání](../getting-started/#find-anything). Viz [Stránka Všechny položky](../items/#the-all-items-page-search-filter-sort).
 
 :::note
-Počty položek na kartách a dlaždicích nezahrnují neaktivní položky (koncepty a položky v koncovém stavu). Ve velkých skupinách se počítají ze vzorku, takže velmi plné umístění může místo přesného čísla ukazovat například **12+** nebo pomlčku (**—**). Přesný součet uvidíte, když otevřete samotnou oblast.
+Počty položek na kartách a dlaždicích nezahrnují neaktivní položky (koncepty a položky v koncovém stavu). Ve velkých skupinách se počítají ze vzorku, takže velmi plné umístění může místo přesného čísla ukazovat například **12+** nebo pomlčku (**—**). Přesný počet uvidíte, když otevřete samotnou oblast.
 :::
 
 Umístění a oblasti mohou přidávat, upravovat a mazat jen vlastníci a správci. Členové s rolí **Uživatel** nebo **Pozorovatel** vidí stejné stránky bez těchto tlačítek; **Uživatel** může k umístění nebo oblasti i tak připojovat soubory (viz [Členové a role](../groups-and-sharing/#members-and-roles)).
@@ -31,9 +31,9 @@ Umístění a oblasti mohou přidávat, upravovat a mazat jen vlastníci a sprá
 1. V postranním panelu přejděte na **Umístění**.
 2. Klikněte na **Přidat umístění**.
 3. V dialogu **Přidat umístění** vyplňte:
-   - **Ikona** (nepovinné) – vyberte emoji, aby se umístění dalo snadno najít.
+   - **Ikona** (nepovinné) – vyberte emoji, aby se umístění dalo snadno poznat.
    - **Název** (povinné) – například „Hlavní dům“, „Garáž“ nebo „Chata“.
-   - **Popis** (nepovinné) – krátká poznámka, která se zobrazí jako ztlumený podtitulek pod názvem.
+   - **Popis** (nepovinné) – krátká poznámka, která se zobrazí jako šedý podtitul pod názvem.
    - **Adresa** (nepovinné) – ulice a číslo, místnost nebo libovolná textová poznámka.
 4. Uložte kliknutím na **Přidat umístění**.
 
@@ -64,12 +64,12 @@ této oblasti. Mezi zobrazeními **Karty s fotografiemi**, **Kompaktní karty** 
 [Všechny položky](../items/#the-all-items-page-search-filter-sort).
 Oblast zůstane pevně nastavená, i když vymažete filtry, kliknete na štítek nebo
 vyberete všechny odpovídající položky pro hromadnou úpravu. Počty položek a
-**Dnes v záruce** se řídí filtry; do záruk se počítají i ty, které skončí do
-60 dnů. Odhadovaná hodnota se týká celé oblasti a čte se stejně jako souhrn
-skupiny v části [Sestavy a analýzy](../reports/#explore-the-group-overview):
+**Dnes v záruce** se řídí filtry; do „Dnes v záruce“ se počítají i záruky,
+které skončí do 60 dnů. Odhadovaná hodnota se týká celé oblasti a čte se stejně
+jako součet skupiny na stránce [Sestavy a analýzy](../reports/#explore-the-group-overview):
 **—**, dokud žádná položka v oblasti nemá známou hodnotu, řádek, který uvádí,
 které položky sčítá, a poznámka, která jmenuje položky oblasti ke kontrole a
-nepoužívané položky. Odkazy v poznámce otevřou schránku s položkami ke kontrole
+nepoužívané položky. Odkazy v poznámce otevřou Schránku s položkami ke kontrole
 a položky oblasti, které se už nepoužívají.
 
 Výběrem karty nebo řádku otevřete **Rychlý náhled**, volbou **Detail** stránku
@@ -129,14 +129,14 @@ Když vytváříte položku ze stránky **Všechny položky**, můžete ji ulož
 3. Uložte položku. Teď se zobrazuje na stránce dané oblasti a započítává se do údajů umístění.
 
 :::tip
-Když vyberete jiné **Umístění**, výběr **Oblasti** se vymaže, abyste mohli zvolit novou. Oblast nemůže patřit do více umístění.
+Když vyberete jiné **Umístění**, výběr v poli **Oblast** se vymaže, abyste mohli zvolit novou oblast. Oblast nemůže patřit do více umístění.
 :::
 
 ## Stav „Bez umístění“ a zrušení zařazení {#the-no-location-state-and-un-assigning}
 
 Položka, která není zařazená do žádné oblasti, se zobrazuje jako **Bez umístění**. Je to zcela platný stav: položky umístění mít nemusí a můžete je bez umístění nechat, jak dlouho chcete.
 
-- **Nalezení položek bez umístění:** v seznamu položek můžete filtrovat podle **Bez umístění** a najít vše, co ještě potřebuje své místo.
+- **Nalezení položek bez umístění:** v seznamu položek můžete použít filtr **Bez umístění** a najít vše, co ještě potřebuje své místo.
 - **Výzva k zařazení:** hned po vytvoření položky (a kdykoli nemá oblast, ale vaše skupina má alespoň jedno umístění) ukazuje stránka podrobností položky panel **Umístit tuto položku do umístění?**. Kliknutím na **Umístit do umístění** vyberete umístění a oblast přímo na kartě **Podrobnosti**, případně panel zavřete tlačítkem **×**. Panel se znovu objeví, až položku příště otevřete a ta stále nebude mít oblast.
 - **Zrušení zařazení položky:** otevřete položku, klikněte na **Upravit** a pomocí **Vymazat umístění** odeberte její oblast. Položka zůstane v inventáři, ale vrátí se do stavu **Bez umístění**.
 
@@ -144,9 +144,9 @@ Také smazání umístění nebo oblasti (viz níže) může hromadně zanechat 
 
 ## Smazání umístění nebo oblasti {#delete-a-location-or-area}
 
-Průběh mazání závisí na tom, zda umístění nebo oblast obsahuje položky. Neaktivní položky se počítají, položky v [koši](../trash/) ne.
+Průběh mazání závisí na tom, zda umístění nebo oblast obsahuje položky. Neaktivní položky se počítají, položky v [Koši](../trash/) ne.
 
-- **Bez položek** – zobrazí se jednoduché potvrzení. Kliknutím na **Smazat** je odstraníte. Smazáním umístění se smažou i jeho oblasti a potvrzení uvede, kolik jich je.
+- **Bez položek** – zobrazí se jednoduché potvrzení. Mazání dokončíte kliknutím na **Smazat**. Smazáním umístění se smažou i jeho oblasti a potvrzení uvede, kolik jich je.
 - **S položkami** – Inventario zobrazí zvláštní dialog, ve kterém musíte zvolit, co se s nimi stane. Chrání vás tak před nechtěným smazáním zaplněného umístění. Dialog počítá i neaktivní položky a uvádí, kolik z položek je neaktivních, takže jeho číslo může být vyšší než počty na kartách a dlaždicích.
 
 Jak mazání zahájit:
@@ -159,14 +159,14 @@ Jak mazání zahájit:
 Pokud umístění nebo oblast stále obsahuje položky, dialog **Smazat** nabídne dvě možnosti. Ve výchozím stavu je vybraná ta bezpečná:
 
 - **Ponechat položky, smazat jen oblast** / **Ponechat položky, smazat jen umístění** (výchozí) – položky zůstanou v inventáři, ale budou **bez umístění**. Odstraní se jen umístění nebo oblast. U umístění se odstraní i jeho oblasti, ale položky v nich zůstanou zachované, jen přijdou o přiřazení k oblasti.
-- **Smazat vše** – přesune položky uvnitř i s připojenými soubory do [koše](../trash/) a smaže umístění nebo oblast. Soubor, který je připojený i k něčemu, co si ponecháváte, tam zůstane.
+- **Smazat vše** – přesune položky uvnitř i s připojenými soubory do [Koše](../trash/) a smaže umístění nebo oblast. Soubor, který je připojený i k něčemu, co si ponecháváte, tam zůstane.
 
 Zvolte možnost a klikněte na **Smazat**. Pokud si to rozmyslíte, klikněte na **Zrušit**, stiskněte Escape nebo klikněte mimo dialog.
 
 ![Dialog pro smazání neprázdného umístění s volbou „Ponechat položky“ a „Smazat vše“](../../../assets/screenshots/location-delete-choice.png)
 
 :::caution
-Samotné umístění nebo oblast a soubory připojené přímo k nim se smažou natrvalo. Položky lze z [koše](../trash/) obnovit po dobu 30 dnů, ale vrátí se bez umístění, protože jejich oblast už neexistuje. Pokud si nejste jistí, ponechte výchozí volbu a položky později zařaďte znovu.
+Samotné umístění nebo oblast a soubory připojené přímo k nim se smažou trvale. Položky lze z [Koše](../trash/) obnovit po dobu 30 dnů, ale vrátí se bez umístění, protože jejich oblast už neexistuje. Pokud si nejste jistí, ponechte výchozí volbu a položky později zařaďte znovu.
 :::
 
 :::tip

@@ -4,17 +4,17 @@ description: Exportujte inventář jako podepsanou zálohu .inb a pak ji bezpeč
 sourceHash: "f8104126c5cad8f2b61cd3a1a9c82b42201998ab"
 ---
 
-Inventario umí zabalit váš inventář do zálohy ke stažení, takže máte vždy vlastní kopii, a tuto kopii později zase vrátit, ať už po chybě, nebo při přesunu dat do jiné instance Inventaria. Vše najdete pod položkou **Záloha** v postranním panelu, na stránce s nadpisem **Záloha a obnova**.
+Inventario umí zabalit váš inventář do zálohy ke stažení, abyste měli vždy vlastní kopii, a tuto kopii později zase nahrát zpět, ať už kvůli nápravě chyby, nebo při přesunu dat do jiné instance Inventaria. Vše najdete pod položkou **Záloha** v postranním panelu, na stránce s nadpisem **Záloha a obnova**.
 
-Tato stránka popisuje vytvoření exportu, jeho stažení, import souboru zálohy a obnovu jeho obsahu do vaší skupiny.
+Tato stránka popisuje vytvoření exportu, jeho stažení, import souboru zálohy a obnovení jeho obsahu do vaší skupiny.
 
 ![Stránka Záloha a obnova se seznamem exportů a jejich stavy a s tlačítky Nový export a Importovat zálohu](../../../assets/screenshots/backup.png)
 
-## Kde ji najdete {#where-to-find-it}
+## Kde stránku najdete {#where-to-find-it}
 
 V sekci **Skupina** v postranním panelu otevřete **Záloha** (když je sekce sbalená, rozbalte ji kliknutím na **Skupina**). Zálohy mohou vytvářet, importovat, obnovovat a mazat vlastníci a správci. Pokud je váš seznam prázdný a zálohu potřebujete, požádejte o ni vlastníka nebo správce.
 
-Stránka uvádí všechny exporty, které patří vaší aktuální skupině, od nejnovějšího, a u každého je odznak stavu. Dokud se některý export ještě vytváří, uvidíte vedle nadpisu stránky malý ukazatel **Živě**. Seznam se obnovuje sám, takže stránku nemusíte načítat znovu.
+Stránka uvádí všechny exporty aktuální skupiny od nejnovějšího a u každého zobrazuje odznak stavu. Dokud se některý export ještě vytváří, uvidíte vedle nadpisu stránky malý ukazatel **Živě**. Seznam se obnovuje sám, takže stránku nemusíte načítat znovu.
 
 Text pod nadpisem uvádí skupinu, které zálohy patří. Vpravo nahoře jsou dvě tlačítka:
 
@@ -29,9 +29,9 @@ Exporty patří ke [skupině](../groups-and-sharing/). Zálohujete a obnovujete 
 
 Zálohy se stahují jako soubory `.inb`, vlastní podepsaný formát záloh Inventaria. Soubor spojuje data inventáře a obsah jeho souborů do jediného archivu, který server při vytvoření podepíše.
 
-Protože je soubor podepsaný, Inventario může před obnovou čehokoli ověřit, že s ním nikdo nemanipuloval a že není poškozený. Nemusíte pro to dělat nic zvláštního; při importu a obnově se to děje automaticky.
+Protože je soubor podepsaný, Inventario může dřív, než cokoli obnoví, ověřit, že s ním nikdo nemanipuloval a že není poškozený. Nemusíte pro to dělat nic zvláštního; při importu a obnovení se to děje automaticky.
 
-Záloha zachová neznámou cenu nebo datum nákupu jako neznámé a nulovou cenu jako nulovou a obnova je vrátí stejně (viz [Neznámá částka není nula](../items/#unknown-is-not-zero)). Záloha vytvořená v Inventariu 0.2 nebo starším neznámé ceny nemá: chybějící původní cena se z ní obnoví jako **0** a chybějící aktuální hodnota nebo přepočtená cena jako neznámá. Opačně to nefunguje: zálohu vytvořenou v Inventariu 0.3 nebo novějším lze obnovit jen do verze 0.3 nebo novější a Inventario 0.2 ji odmítne.
+Záloha zachová neznámou cenu nebo datum nákupu jako neznámé a nulovou cenu jako nulovou a obnovení je vrátí stejně (viz [Neznámá částka není nula](../items/#unknown-is-not-zero)). Záloha vytvořená v Inventariu 0.2 nebo starším neznámé ceny nemá: chybějící původní cena se z ní obnoví jako **0** a chybějící aktuální hodnota nebo přepočtená cena jako neznámá. Opačně to nefunguje: zálohu vytvořenou v Inventariu 0.3 nebo novějším lze obnovit jen do verze 0.3 nebo novější a Inventario 0.2 ji odmítne.
 
 :::caution
 `.inb` je formát, který Inventario načítá zpět, proto soubor nechte tak, jak je. Není to tabulka ani zip, který byste měli otevírat a ručně upravovat.
@@ -43,7 +43,7 @@ Záloha obsahuje jednu skupinu: tu, ve které jste při jejím vytvoření. Vaš
 
 1. Přejděte na **Záloha** a klikněte na **Nový export**.
 2. V kroku **Co exportovat** zvolte rozsah:
-   - **Záloha celé skupiny** – vše ve skupině mimo [koš](../trash/), se všemi soubory a [koncepty nových položek](../items/#drafts-of-a-new-item).
+   - **Záloha celé skupiny** – vše ve skupině kromě toho, co je v [Koši](../trash/), se všemi soubory a [koncepty nových položek](../items/#drafts-of-a-new-item).
    - **Vybrané položky** – vyberte umístění, která chcete zálohovat; najdete je pomocí pole hledání. Každé vybrané umístění se zálohuje se všemi svými oblastmi a položkami. Musíte vybrat alespoň jedno umístění. Samostatné soubory a koncepty zahrnuty nejsou, protože nemají nadřazený záznam, se kterým by se zálohovaly.
 
    Pod volbou průvodce uvádí, co záloha s daným rozsahem obsahuje a co neobsahuje žádná záloha, a odkazuje na část [Co záloha obsahuje](#what-a-backup-includes).
@@ -60,7 +60,7 @@ Pokud se server zastaví během exportu, například kvůli restartu při aktual
 
 | | Záloha celé skupiny | Vybrané položky |
 | --- | --- | --- |
-| Umístění, oblasti a položky | Všechny mimo koš | Vybraná umístění se všemi svými oblastmi a položkami mimo koš |
+| Umístění, oblasti a položky | Všechny kromě těch v Koši | Vybraná umístění se všemi svými oblastmi a položkami kromě těch v Koši |
 | Zápůjčky, servisní záznamy, plány údržby, vazby na spotřební materiál a připomínky | Všech položek | Položek v záloze |
 | Prodejci, typy položek a vlastní pole | Všechny | Ty, které používají položky v záloze |
 | Soubory připojené k položce | Všechny, s obsahem | Položek v záloze, s obsahem |
@@ -71,7 +71,7 @@ Pokud se server zastaví během exportu, například kvůli restartu při aktual
 
 Žádná záloha neobsahuje:
 
-- nic z [koše](../trash/);
+- nic z [Koše](../trash/);
 - historii položky;
 - [uložené pohledy](../items/#saved-views) skupiny;
 - dávky [souborů přidaných ke skenování pomocí AI](../items/#add-items-from-files), protože jsou to fronty práce: koncepty z nich vytvořené jsou v záloze celé skupiny a nahraný soubor, který nic jiného nepoužívá, se exportuje jako samostatný soubor;
@@ -93,11 +93,11 @@ Když soubory `.inb` uložíte mimo Inventario (do synchronizované složky, na 
 Pokud máte starší soubor `.inb`, například z jiné instance Inventaria nebo ze staženého exportu, můžete ho nahrát zpět.
 
 1. Přejděte na **Záloha** a klikněte na **Importovat zálohu**.
-2. Kliknutím na oblast pro přetažení vyberte soubor zálohy. Přijímají se jen soubory `.inb`; cokoli jiného se odmítne s hlášením „Vyberte soubor zálohy (.inb).“ [Export osobních dat](#a-backup-is-not-a-personal-data-export) se odmítne s vlastním hlášením, i když ho přejmenujete na `.inb`.
+2. Kliknutím na plochu pro přetažení vyberte soubor zálohy. Přijímají se jen soubory `.inb`; cokoli jiného se odmítne s hlášením „Vyberte soubor zálohy (.inb).“ [Export osobních dat](#a-backup-is-not-a-personal-data-export) se odmítne s vlastním hlášením, i když ho přejmenujete na `.inb`.
 3. Případně přidejte **Popis**, abyste import později našli v seznamu.
 4. Klikněte na **Nahrát a pokračovat**.
 
-Soubor se nejdřív uloží na server a zkontroluje se, až když spustíte obnovu. Po úspěšném nahrání vás Inventario přesměruje rovnou na formulář obnovy, abyste mohli práci dokončit. Naimportovaný export má v seznamu odznak **Naimportováno** a na stránce podrobností poznámku. Tlačítko **Stáhnout** ho uloží pod názvem souboru, který jste nahráli.
+Soubor se nejdřív uloží na server a zkontroluje se, až když spustíte obnovení. Po úspěšném nahrání vás Inventario přesměruje rovnou na formulář obnovení, abyste mohli práci dokončit. Naimportovaný export má v seznamu odznak **Naimportováno** a na stránce podrobností poznámku. Tlačítko **Stáhnout** ho uloží pod názvem souboru, který jste nahráli.
 
 :::caution[Zálohy zůstávají u vaší skupiny]
 Zálohu lze obnovit jen do aktuální skupiny. Inventario nahranou zálohu omezí na skupinu, které patří: cizí zálohu do své skupiny naimportovat ani obnovit nemůžete a tu vaši nelze dostat do cizí skupiny.
@@ -105,23 +105,23 @@ Zálohu lze obnovit jen do aktuální skupiny. Inventario nahranou zálohu omez�
 
 ### Záloha není export osobních dat {#a-backup-is-not-a-personal-data-export}
 
-Volba **Stáhnout moje data** na stránce [Nastavení a účet](../settings-and-account/#download-my-data) dává každému kopii jeho vlastních dat: jeho profil a ve všech skupinách, do kterých patří, položky, soubory a záznamy, které vytvořil. Záloha skupiny je to opačné: obsahuje celou skupinu bez ohledu na to, kdo kterou část vytvořil, a jen tuto jednu skupinu.
+Volba **Stáhnout moje data** na stránce [Nastavení a účet](../settings-and-account/#download-my-data) dává každému kopii jeho vlastních dat: jeho profil a ve všech skupinách, do kterých patří, položky, soubory a záznamy, které vytvořil. Záloha skupiny funguje opačně: obsahuje celou skupinu bez ohledu na to, kdo kterou část vytvořil, a jen tuto jednu skupinu.
 
 | | Záloha skupiny | Export osobních dat |
 | --- | --- | --- |
 | Obsahuje | Vše v jedné skupině | Data jednoho člověka ze všech jeho skupin |
-| Vytváří se | Na stránce **Záloha** ve skupině | V **Předvolby → Účet**, každý sám pro sebe |
+| Vytváří se | Na stránce **Záloha** ve skupině | V části **Předvolby → Účet**, každý sám pro sebe |
 | Soubor | Podepsaný `.inb` | `.tar.gz` se soubory JSON |
 | Uchovává se | Dokud ji nesmažete | 7 dní |
-| Obnova | Do skupiny | Nikdy |
+| Obnovení | Do skupiny | Nikdy |
 
 Zálohu použijte, když chcete skupinu uchovat nebo přesunout. Export osobních dat použijte, když chcete vidět nebo si odnést to, co jste do Inventaria vložili.
 
-## Obnova zálohy {#restore-a-backup}
+## Obnovení zálohy {#restore-a-backup}
 
-Obnova přenese obsah exportu do vaší **aktuální skupiny**. Otevřete export a klikněte na **Obnovit** (postup importu vás sem přivede automaticky) a pak zvolte možnosti.
+Obnovení přenese obsah exportu do vaší **aktuální skupiny**. Otevřete export a klikněte na **Obnovit** (postup importu vás sem přivede automaticky) a pak zvolte možnosti.
 
-Obnova vždy vrátí spolu se záznamy i soubory, které záloha obsahuje: fotky, faktury a návody položek, soubory připojené k umístění nebo oblasti a samostatné soubory. Možnost je vynechat neexistuje.
+Obnovení vždy vrátí spolu se záznamy i soubory, které záloha obsahuje: fotky, faktury a návody položek, soubory připojené k umístění nebo oblasti a samostatné soubory. Možnost je vynechat neexistuje.
 
 ### Volba strategie {#pick-a-strategy}
 
@@ -137,59 +137,59 @@ vaší skupině už obsazené, například jinou položkou při slučování, do
 obnovená položka nové číslo, vyšší než nejvyšší číslo ve skupině.
 
 Obě slučovací strategie přeskočí položku nebo soubor ze zálohy, který je ve
-vašem [koši](../trash/): zůstane v koši a obnovíte ho na stránce Koš. Soubor ze
-zálohy, který už vaše skupina nemá a který je připojený jen k položkám v koši,
-se přesune do koše spolu s nimi, takže obnovením položky se vrátí i on.
+vašem [Koši](../trash/): zůstane v Koši a obnovíte ho na stránce Koš. Soubor ze
+zálohy, který už vaše skupina nemá a který je připojený jen k položkám v Koši,
+se přesune do Koše spolu s nimi, takže obnovením položky se vrátí i on.
 
-**Úplné nahrazení** před importem odstraní vaše aktuální data včetně všeho v [koši](../trash/), proto vás Inventario před spuštěním jasně varuje. Použijte ho, jen když opravdu chcete, aby se záloha stala jediným zdrojem pravdy. Opravdu to znamená *všechno*: položky bez přiřazené oblasti, soubory připojené k umístění nebo oblasti i samostatné soubory se smažou a potom obnoví ze zálohy. Totéž platí pro [koncepty nových položek](../items/#drafts-of-a-new-item): koncepty skupiny se nahradí těmi ze zálohy. Dávky souborů [přidaných ze souborů](../items/#add-items-from-files) se odstraní a neobnoví, protože je zálohy neobsahují. Záznam o dokumentech, které poslaly jiné systémy, se nahradí záznamem ze zálohy, viz [Dokumenty z jiných systémů](#documents-from-other-systems). Odstraněním položky se odstraní i její zápůjčky, servisní záznamy, plány údržby, vazby na spotřební materiál a připomínky a záloha vrátí své vlastní, viz [Zápůjčky, údržba a připomínky](#loans-maintenance-and-reminders).
+**Úplné nahrazení** před importem odstraní vaše aktuální data včetně všeho v [Koši](../trash/), proto vás Inventario před spuštěním jasně varuje. Použijte ho, jen když opravdu chcete, aby platil jen stav ze zálohy. Opravdu to znamená *všechno*: položky bez přiřazené oblasti, soubory připojené k umístění nebo oblasti i samostatné soubory se smažou a potom obnoví ze zálohy. Totéž platí pro [koncepty nových položek](../items/#drafts-of-a-new-item): koncepty skupiny se nahradí těmi ze zálohy. Dávky souborů [přidaných ze souborů](../items/#add-items-from-files) se odstraní a neobnoví, protože je zálohy neobsahují. Záznam o dokumentech, které poslaly jiné systémy, se nahradí záznamem ze zálohy, viz [Dokumenty z jiných systémů](#documents-from-other-systems). Odstraněním položky se odstraní i její zápůjčky, servisní záznamy, plány údržby, vazby na spotřební materiál a připomínky a záloha vrátí své vlastní, viz [Zápůjčky, údržba a připomínky](#loans-maintenance-and-reminders).
 
 ### Koncepty {#drafts}
 
-Obnova vrátí [koncepty nových položek](../items/#drafts-of-a-new-item) ze
+Obnovení vrátí [koncepty nových položek](../items/#drafts-of-a-new-item) ze
 zálohy i se soubory, které byly uložené s nimi, a propojí je s obnovenou
 oblastí a prodejcem. Typ položky konceptu se přiřadí k typům vaší skupiny
 [stejně jako typ položky](#item-types). Obě slučovací strategie ponechají
 koncept, který už vaše skupina má (například stejný koncept znovu uložený po
-vytvoření zálohy), a uvedou to v záznamu obnovy; soubor, který používal jen
+vytvoření zálohy), a uvedou to v protokolu obnovení; soubor, který používal jen
 takový koncept, se vrátí jako samostatný soubor. Stejně se vrátí i soubory
-konceptu, který obnovit nelze; záznam obnovy ho počítá jako chybu. Záloha
+konceptu, který obnovit nelze; protokol obnovení ho počítá jako chybu. Záloha
 vytvořená předtím, než se koncepty začaly zálohovat, žádné neobsahuje, takže
 sloučení vaše koncepty ponechá, jak jsou.
 
 ### Dokumenty z jiných systémů {#documents-from-other-systems}
 
 Inventario si pamatuje každý dokument, který [poslal jiný systém](../documents-from-other-systems/),
-aby jeho opětovné odeslání nevytvořilo druhý koncept. Obnova tento záznam
+aby jeho opětovné odeslání nevytvořilo druhý koncept. Obnovení tento záznam
 vrátí, propojený s obnoveným konceptem nebo položkou, takže dokument odeslaný
-znovu po obnově stále nic nevytvoří. Dokument, jehož koncept nebo položku
+znovu po obnovení stále nic nevytvoří. Dokument, jehož koncept nebo položku
 záloha nevrátí, zůstává známý a jeho opětovné odeslání také nic nevytvoří.
 
 Obě slučovací strategie ponechají záznam, který vaše skupina o dokumentu už
-má, a uvedou to v záznamu obnovy. **Úplné nahrazení** nahradí záznam skupiny
-záznamem ze zálohy, takže po obnově zálohy, která žádný záznam nemá (například
+má, a uvedou to v protokolu obnovení. **Úplné nahrazení** nahradí záznam skupiny
+záznamem ze zálohy, takže po obnovení zálohy, která žádný záznam nemá (například
 zálohy vytvořené dřív, než ho Inventario začalo vést), vytvoří znovu odeslaný
 dokument nový koncept. Zkušební běh žádný záznam nezapisuje.
 
 ### Zápůjčky, údržba a připomínky {#loans-maintenance-and-reminders}
 
-Obnova vrátí u každé položky zápůjčky, servisní záznamy, plány údržby, vazby
+Obnovení vrátí u každé položky zápůjčky, servisní záznamy, plány údržby, vazby
 na spotřební materiál a připomínky spolu s položkou, a to jen u položky, kterou
 vytvoří. Obě slučovací strategie ponechají položku, kterou vaše skupina už má,
-se záznamy, které má teď, a to i **Sloučit a aktualizovat**; záznam obnovy
+se záznamy, které má teď, a to i **Sloučit a aktualizovat**; protokol obnovení
 počítá záznamy této položky ze zálohy jako ponechané beze změny.
 
 Každý záznam si ponechá člena, který ho zaznamenal, pokud je tento člověk
-členem vaší skupiny. Jinak se jeho autorem stane člen, který obnovu spouští.
+členem vaší skupiny. Jinak se jeho autorem stane člen, který obnovení spouští.
 Podle toho se určuje, komu chodí e-maily: připomínky zápůjčky chodí členovi,
 který zápůjčku zaznamenal, a [připomínka k položce](../warranties-loans-maintenance/#item-reminders)
 chodí jen členovi, který ji vytvořil.
 
 Záloha si pamatuje, které e-mailové připomínky zápůjčky nebo servisního
-záznamu už byly odeslány, takže je obnova neodešle znovu. U plánů údržby a
+záznamu už byly odeslány, takže je obnovení znovu neodešle. U plánů údržby a
 připomínek k položkám si to nepamatuje: když se blíží některé z jejich dat,
 může obnovený plán nebo připomínka poslat svůj nejbližší e-mail ještě jednou.
 
-Záznam, který obnova nemůže přidat, se v záznamu obnovy počítá jako chyba a
+Záznam, který obnovení nemůže přidat, se v protokolu obnovení počítá jako chyba a
 jeho položka i ostatní záznamy položky se přesto vrátí. Zkušební běh žádné
 záznamy nepřidává. Záloha vytvořená v Inventariu 0.2 nebo starším nemá žádné
 zápůjčky, servisní záznamy, plány údržby, vazby na spotřební materiál ani
@@ -198,16 +198,16 @@ odstraní spolu s položkami a žádné nevrátí.
 
 ### Prodejci {#sellers}
 
-Obnova propojí každou položku s [prodejcem](../sellers/) skupiny se stejným
+Obnovení propojí každou položku s [prodejcem](../sellers/) skupiny se stejným
 názvem, bez ohledu na velikost písmen a nadbytečné mezery, a prodejce, které
-skupina nemá, vytvoří. Prodejce, který už existuje, si ponechá webovou
-stránku, kontakt i poznámku bez ohledu na zvolenou strategii a **Úplné
+skupina nemá, vytvoří. Prodejce, který už existuje, si ponechá web,
+kontakt i poznámku bez ohledu na zvolenou strategii a **Úplné
 nahrazení** prodejce neodstraňuje. Zkušební běh žádné prodejce nevytváří.
 
 ### Typy položek {#item-types}
 
-Obnova dá každé položce [typ položek](../item-types/) skupiny se stejným
-interním klíčem, takže výchozí typy a typy obnovené dříve se přiřadí hned. Typ,
+Obnovení přiřadí každé položce [typ položky](../item-types/) skupiny se stejným
+interním klíčem, takže vestavěné typy a typy obnovené dříve se přiřadí hned. Typ,
 který skupina pod tímto klíčem nemá, se přiřadí podle názvu, bez ohledu na
 velikost písmen a nadbytečné mezery, a pokud typ s tímto názvem také neexistuje,
 vytvoří se. Typ, který už existuje, si ponechá název i ikonu bez ohledu na
@@ -215,21 +215,21 @@ zvolenou strategii a **Úplné nahrazení** typy položek neodstraňuje. Zkušeb
 běh žádné typy položek nevytváří.
 
 Záloha vytvořená touto verzí si pamatuje, které typy a pole vytvořila
-[sada Sbírka](../groups-and-sharing/#add-the-collection-set). Obnova to
+[sada Sbírka](../groups-and-sharing/#add-the-collection-set). Obnovení to
 uplatní jen na typy a pole, které sama vytvoří, takže pozdější odebrání sady je
-smaže, jako by je sada právě přidala. Typ nebo pole, které obnova přiřadí
+smaže, jako by je sada právě přidala. Typ nebo pole, které obnovení přiřadí
 k typu či poli, jež skupina už má, zůstane, jak bylo: pokud patří přímo
 skupině, odebrání sady ho ponechá. Záloha vytvořená předtím, než sada Sbírka
 existovala, obnoví všechny jako vlastní typy a pole skupiny.
 
-Stejně jako bez obnovy smaže odebrání sady jen to, co uvádí potvrzení a co
+Stejně jako bez obnovení smaže odebrání sady jen to, co uvádí potvrzení a co
 nepoužívá žádná položka ani [koncept](../items/#save-as-draft), včetně položek
-v [koši](../trash/), a poslední typ položek skupiny ponechá, i když ho nic
+v [Koši](../trash/), a poslední typ položky ve skupině ponechá, i když ho nic
 nepoužívá.
 
 ### Vlastní pole {#custom-fields}
 
-Obnova přiřadí každé vlastní pole k poli skupiny, ze kterého bylo zálohováno,
+Obnovení přiřadí každé vlastní pole k poli skupiny, ze kterého bylo zálohováno,
 i když bylo mezitím přejmenováno, a jinak k poli skupiny se stejným názvem, bez
 ohledu na velikost písmen a nadbytečné mezery. Pole, která skupina nemá,
 vytvoří i s jejich možnostmi a typy položek, v jejichž formuláři se zobrazují.
@@ -238,18 +238,18 @@ si ponechá své možnosti a dostane ty možnosti ze zálohy, které mu chybí.
 Možnost se přiřazuje stejně jako pole, nejdřív k možnosti, ze které byla
 zálohována, a potom podle popisku, takže možnost přejmenovaná po vytvoření
 zálohy si své hodnoty zachová. Když má skupina pole s tímto názvem, ale jiného
-typu, hodnoty tohoto pole ze zálohy se vynechají a obnova pro ně ohlásí chybu.
+typu, hodnoty tohoto pole ze zálohy se vynechají a obnovení pro ně ohlásí chybu.
 Totéž se stane, když je pole s tímto názvem jiné pole ze zálohy, které bylo
 mezitím přejmenováno: když například smažete „Model code“ a „Serial“
 přejmenujete na „Model code“, hodnoty „Serial“ ze zálohy přejdou do
 přejmenovaného pole a hodnoty „Model code“ se vynechají.
 
 Odkaz na jinou položku se obnoví, když je odkazovaná položka v záloze nebo ve
-skupině, mimo koš. Záloha zachová odkaz na položku v koši a obnova, která odkaz
+skupině, mimo Koš. Záloha zachová odkaz na položku v Koši a obnovení, které odkaz
 nemůže nastavit, pro něj ohlásí chybu. Položka, která odkaz už má, si ho
-ponechá bez chyby, dokud je odkazovaná položka stále v koši skupiny.
+ponechá bez chyby, dokud je odkazovaná položka stále v Koši skupiny.
 **Úplné nahrazení** vlastní pole neodstraňuje. Zkušební běh žádná vlastní pole
-nevytváří, ale ohlásí chybu pro každé pole, které by obnova odmítla.
+nevytváří, ale ohlásí chybu pro každé pole, které by obnovení odmítlo.
 
 ### Další možnosti {#other-options}
 
@@ -258,35 +258,35 @@ nevytváří, ale ohlásí chybu pro každé pole, které by obnova odmítla.
 
 ### Spuštění {#run-it}
 
-1. Zvolte **Strategii** a pro první průchod nechte **Zkušební běh** zapnutý.
-2. Napište **Popis**.
+1. V poli **Strategie** zvolte strategii a pro první průchod nechte **Zkušební běh** zapnutý.
+2. Vyplňte **Popis**.
 3. Klikněte na **Náhled obnovy** (když je zkušební běh zapnutý) nebo na **Obnovit nyní** (když je vypnutý).
 
 :::tip
-Zkušební běh se vašich ostrých dat nikdy nedotkne. Zvykněte si proto nejdřív spustit náhled, přečíst si zprávu a teprve potom **Zkušební běh** vypnout a spustit skutečnou obnovu.
+Zkušební běh se vašich ostrých dat nikdy nedotkne. Zvykněte si proto nejdřív spustit náhled, přečíst si zprávu a teprve potom **Zkušební běh** vypnout a spustit skutečné obnovení.
 :::
 
-## Zpráva o obnově {#read-the-restore-report}
+## Protokol obnovení {#read-the-restore-report}
 
-Každá obnova, zkušební i skutečná, vytvoří záznam krok za krokem. Po dokončení se otevře automaticky a později ho můžete znovu otevřít z **Historie obnov** na stránce podrobností exportu (**Zobrazit záznam**).
+Každé obnovení, zkušební i skutečné, vytvoří protokol krok za krokem. Po dokončení se otevře automaticky a později ho můžete znovu otevřít v části **Historie obnov** na stránce podrobností exportu (**Zobrazit záznam**).
 
-Záznam prochází jednotlivé kroky se značkou výsledku, takže vidíte, co se vytvořilo, aktualizovalo nebo přeskočilo, a upozorní na vše, co skončilo chybou. U zkušebního běhu záhlaví připomíná, že **Žádné změny nebyly provedeny**; u skutečné obnovy potvrzuje, že operace skončila.
+Protokol prochází jednotlivé kroky se značkou výsledku, takže vidíte, co se vytvořilo, aktualizovalo nebo přeskočilo, a upozorní na vše, co skončilo chybou. U zkušebního běhu záhlaví připomíná, že **Žádné změny nebyly provedeny**; u skutečného obnovení potvrzuje, že operace skončila.
 
-Pokud se server během obnovy zastaví, obnova se zhruba o deset minut později označí jako **Selhalo** s hlášením „the worker stopped before the restore finished“. Sama se znovu nespustí, protože už mohla změnit část vašich dat: podívejte se, co obnovila, a potom spusťte novou obnovu.
+Pokud se server během obnovení zastaví, obnovení se zhruba o deset minut později označí jako **Selhalo** s hlášením „the worker stopped before the restore finished“. Samo se znovu nespustí, protože už mohlo změnit část vašich dat: podívejte se, co obnovilo, a potom spusťte nové obnovení.
 
-Položka, kterou obnova nemůže vrátit, například položka ručně upravená
-v souboru zálohy, se počítá jako chyba a zbytek obnovy pokračuje. Soubor, který
+Položka, kterou obnovení nemůže vrátit, například položka ručně upravená
+v souboru zálohy, se počítá jako chyba a zbytek obnovení pokračuje. Soubor, který
 tato položka sdílela s jinými položkami, se s nimi přesto vrátí. Soubor, který
 používaly jen takové položky, se vynechá a také se počítá jako chyba.
 
 ## Správa a mazání exportů {#manage-and-delete-exports}
 
 - Každý export, který vytvoříte nebo naimportujete, se zobrazí v seznamu **Záloha** s popisem, stavem, rozsahem a velikostí. Seznam ukazuje jen zálohy aktuální skupiny.
-- Chcete-li export odstranit, otevřete ho, použijte akci smazání (koš) a potvrďte. Export se odstraní a jeho uložený soubor se smaže. Tuto akci nelze vrátit a export nelze smazat, dokud z něj ještě běží obnova.
+- Chcete-li export odstranit, otevřete ho, použijte akci smazání (koš) a potvrďte. Export se odstraní a jeho uložený soubor se smaže. Tuto akci nelze vrátit a export nelze smazat, dokud z něj ještě běží obnovení.
 - Smazané exporty jsou ve výchozím stavu skryté. Chcete-li je vidět, zaškrtněte v seznamu **Zobrazit smazané**.
 
 :::note
-Inventario zatím staré exporty samo neuklízí. Stránka upozorňuje, že automatické uchovávání není k dispozici, proto staré zálohy, které už nepotřebujete, mažte sami.
+Inventario zatím staré exporty samo neuklízí. Stránka upozorňuje, že automatické čištění zatím není k dispozici, proto staré zálohy, které už nepotřebujete, mažte sami.
 :::
 
 ## Související stránky {#related}

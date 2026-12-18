@@ -4,7 +4,7 @@ description: Rychlá prohlídka Inventaria a postup, jak přidat první položku
 sourceHash: "2d3c6e93f16a0c46bc485e7ab9761283b5d47bc8"
 ---
 
-Vítejte! Inventario vám pomůže mít přehled o všem, co vlastníte: co to je, kde to je, kolik to stálo a které záruky ještě platí. Na této stránce se dostanete od prázdného účtu k první uložené položce a pak vás nasměrujeme k podrobnějším návodům.
+Vítejte! Inventario vám pomůže mít přehled o všem, co vlastníte: co to je, kde to je, kolik to stálo a které záruky ještě platí. Tato stránka vás provede od prázdného účtu k první uložené položce a pak vás odkáže na podrobnější návody.
 
 Když se přihlásíte nebo přepnete skupinu, otevře se stránka **Všechny položky**
 vybrané skupiny. Vyhledejte název nebo sériové číslo, zvolte **Přidat položku**,
@@ -13,7 +13,7 @@ položek ze souborů.
 
 ![Všechny položky s hledáním a tlačítky pro přidání](../../../assets/screenshots/items-list.png)
 
-:::tip[Vestavěná prohlídka]
+:::tip[Projděte si vestavěnou prohlídku]
 Aplikace obsahuje krátkou prohlídku postranního panelu: **Přidat položku**, Sestavy a analýzy, Umístění, Všechny položky, Záruky a Soubory. Spustí se sama, když poprvé otevřete skupinu. Pokud ještě žádnou skupinu nemáte, prohlídka počká, až nějakou vytvoříte nebo se k nějaké připojíte.
 
 Chcete-li prohlídku vidět znovu, otevřete uživatelskou nabídku (klikněte na své jméno dole v postranním panelu) a zvolte **Znovu spustit prohlídku produktu**, nebo otevřete **Předvolby → Nápověda a podpora** a zvolte **Znovu spustit prohlídku produktu**. Prohlídka ukazuje na postranní panel, takže se v okně příliš úzkém na jeho zobrazení nenabízí.
@@ -29,8 +29,8 @@ Heslo musí mít alespoň 8 znaků, obsahovat velké písmeno, malé písmeno a
 například `č` nebo `ж`, zabírá dva bajty, takže heslo v češtině nebo ruštině
 dosáhne limitu dřív než při 72 znacích.
 
-Další obrazovka vám v jazyce, ve kterém jste se registrovali, řekne, na co váš
-účet čeká:
+Další obrazovka vám v jazyce, ve kterém jste se zaregistrovali, sdělí, na co
+váš účet čeká:
 
 - **Zkontrolujte svůj e-mail**: otevřete odkaz v ověřovacím e-mailu. Stránka
   potvrdí vaši adresu a tlačítko **Přihlásit se** otevře přihlašovací
@@ -39,19 +39,19 @@ Další obrazovka vám v jazyce, ve kterém jste se registrovali, řekne, na co 
 - **Čeká na schválení**: tento server schvaluje nové účty ručně. Přihlásit se
   můžete, jakmile váš účet aktivuje správce.
 
-Pokud jste se registrovali přes pozvánku, krok s e-mailem odpadá. Inventario
+Pokud jste se zaregistrovali na základě pozvánky, krok s e-mailem odpadá. Inventario
 vás přihlásí a přidá do skupiny.
 
 ## Nastavení první skupiny {#set-up-your-first-group}
 
-Pokud jste se registrovali přímo, klikněte na uvítací stránce na **Vytvořit
-skupinu**. Pojmenujte skupinu a zkontrolujte **Měna skupiny**. Vyberte měnu,
+Pokud jste se zaregistrovali přímo, klikněte na uvítací stránce na **Vytvořit
+skupinu**. Pojmenujte skupinu a zkontrolujte pole **Měna skupiny**. Vyberte měnu,
 ve které chcete vést hodnoty položek a součty. Její pozdější změna vyžaduje
 [migraci měny](../groups-and-sharing/#the-group-currency).
 Ponechte **Domácnost** nebo zvolte **Sbírka** a klikněte na **Vytvořit
-skupinu**. Nová skupina se otevře na stránce **Všechny položky**, prázdné, dokud
-nepřidáte první položku. Jakmile skupina obsahuje položky, objeví se její
-součty v části [Sestavy a analýzy](../reports/).
+skupinu**. Nová skupina se otevře na stránce **Všechny položky**, která zůstane
+prázdná, dokud nepřidáte první položku. Jakmile skupina obsahuje položky,
+objeví se její součty na stránce [Sestavy a analýzy](../reports/).
 
 Pokud vás někdo pozval do své skupiny, vlastní skupinu nepotřebujete. Otevřete
 odkaz s pozvánkou, který jste dostali e-mailem nebo ve zprávě, a zvolte
@@ -62,7 +62,7 @@ Pokud jste před přihlášením začali volbou **Přidejte svou první položku
 formulář první skupiny se otevře s navrženým názvem a měnou. Obojí
 zkontrolujte, vyberte typ inventáře a klikněte na **Vytvořit skupinu**. Pokud
 vás aplikace vyzve, zadejte hodnoty položky v měně skupiny a klikněte na
-**Uložit položku**. Nákupní cena zůstane v měně, ve které jste platili.
+**Uložit položku**. Pořizovací cena zůstane v měně, ve které jste platili.
 Otevře se vaše položka s připojenými soubory. U konceptu zkontrolujte údaje a
 zvolte [**Označit jako zkontrolovanou**](../items/#drafts-of-an-existing-item).
 
@@ -110,16 +110,16 @@ skupin, vyberte, kam položku uložit.
 
 ### Vyplnění pomocí AI {#fill-with-ai}
 
-Pokud je na vašem serveru zapnuté rozpoznávání obrazu pomocí AI, může AI přečíst fotku nebo dokument a formulář položky za vás předvyplnit.
+Pokud je na vašem serveru zapnuté skenování pomocí AI, může AI přečíst fotku nebo dokument a formulář položky za vás předvyplnit.
 
 1. Klikněte na **Přidat položku**. Dialog se otevře na kroku **Vyplnit pomocí AI**.
 2. Přetáhněte soubory, nebo je vyberte kliknutím. Podporované formáty: **JPG, PNG, WEBP, HEIC/HEIF nebo PDF**, nejvýše **5 souborů** najednou. Nejlépe funguje ostrá fotka položky i s jejím štítkem (nebo PDF s účtenkou či fakturou).
 3. Klikněte na **Naskenovat soubory**. AI soubory přečte a ukáže vám údaje, které z nich získala, u každého s ukazatelem jistoty.
-4. V kroku **Zkontrolujte rozpoznané údaje** odškrtněte vše, co vypadá špatně, a zvolte **Použít tyto hodnoty**, čímž formulář předvyplníte.
+4. V kroku **Zkontrolujte rozpoznané údaje** zrušte zaškrtnutí všeho, co vypadá chybně, a zvolte **Použít tyto hodnoty**, čímž formulář předvyplníte.
 5. Položku dokončete a uložte jako obvykle. Naskenované soubory se k položce připojí automaticky.
 
 :::caution
-Pokud skenování pomocí AI není k dispozici, otevře se **Přidat položku** místo toho na kroku **Základní údaje** s poznámkou, která to vysvětluje, a údaje vyplníte ručně. Skenování má také omezený počet pokusů, aby bylo využití spravedlivé, takže vás aplikace může občas požádat, abyste chvíli počkali, než to zkusíte znovu.
+Pokud skenování pomocí AI není k dispozici, otevře se dialog **Přidat položku** na kroku **Základní údaje** s poznámkou, která to vysvětluje, a údaje vyplníte ručně. Počet skenování je také omezený, aby se o kapacitu všichni dělili spravedlivě, takže vás aplikace může občas požádat, abyste chvíli počkali a zkusili to znovu.
 :::
 
 ## Orientace v aplikaci {#find-your-way-around}
@@ -132,7 +132,7 @@ sekcí:
 - **Sledování**: práce, která na vás čeká. **Schránka**, **Nadcházející**,
   **Záruky**, **Údržba**, **Zapůjčeno** a **V servisu** a pod nimi vaše
   [uložené pohledy](../items/#saved-views). Sekce, kterou skupina
-  [skryje](../groups-and-sharing/#hide-sections-the-group-doesnt-use), se
+  [skrývá](../groups-and-sharing/#hide-sections-the-group-doesnt-use), se
   nezobrazuje.
 - **Katalog**: **Štítky**, **Prodejci**, **Typy položek** a **Vlastní pole**.
 - **Skupina**: **Členové**, **Záloha**, **Nastavení skupiny** a **Koš**.
@@ -163,10 +163,11 @@ Pole **Hledat…** v horní části každé stránky prohledává skupinu, ve kt
 Na telefonu je to tlačítko s lupou. Odkudkoli také můžete stisknout `Ctrl+K`
 (`⌘K` na Macu). Obojí otevře stejné okno hledání; zavřete ho klávesou `Esc`.
 
-Když napíšete název stránky, například `zapůjčeno` nebo `v servisu`, přejdete
-na ni: stránka je první pod nadpisem **Stránky** spolu se sekcí postranního
-panelu, do které patří, a `Enter` ji otevře. **Stránky** uvádí stránky
-postranního panelu kromě vašich uložených pohledů a navíc stránku **Hledat**.
+Když napíšete název stránky, například `zapůjčeno` nebo `v servisu`, můžete na
+ni rovnou přejít: stránka se zobrazí jako první pod nadpisem **Stránky** spolu se
+sekcí postranního panelu, do které patří, a `Enter` ji otevře. Skupina
+**Stránky** obsahuje stránky postranního panelu kromě vašich uložených pohledů
+a navíc stránku **Hledat**.
 
 Chcete-li najít záznamy, napište alespoň dva znaky. Výsledky jsou seskupené
 podle druhu: **Položky**, **Umístění**, **Oblasti**, **Soubory** a **Štítky**,
@@ -207,7 +208,7 @@ Když máte první položku uloženou, takto z Inventaria vytěžíte co nejvíc
 - **[Skupiny a sdílení](../groups-and-sharing/)** – pozvěte do své skupiny další lidi a každému přidělte roli.
 
 :::tip[Něco nefunguje?]
-Stránka [Řešení problémů](../troubleshooting/) popisuje to, co se pokazí nejčastěji: e-mail, který nedorazí, soubor, který nejde nahrát, nebo obnovu, která udělala víc, než jste chtěli.
+Stránka [Řešení problémů](../troubleshooting/) popisuje to, co se pokazí nejčastěji: e-mail, který nedorazí, soubor, který nejde nahrát, nebo obnovení, které udělalo víc, než jste chtěli.
 
 Stisknutím `?` kdekoli v aplikaci zobrazíte klávesové zkratky. Chcete-li položit otázku, nahlásit chybu nebo navrhnout funkci, otevřete **Předvolby → Nápověda a podpora → Kontaktovat podporu / sdílet zpětnou vazbu**. Více najdete na stránce [Nastavení a účet](../settings-and-account/).
 :::

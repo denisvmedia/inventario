@@ -21,8 +21,8 @@ která vytvoří pole, jež sběratelé sledují, například **Condition**,
 **Provenance** a **Appraised value**, a nabídne je u typů položek této sady.
 Jsou to běžná pole, která můžete přejmenovat nebo smazat. Když skupina už má
 pole nebo typ se stejným názvem, sada nabídne toto pole u svých typů, případně
-svá pole u tohoto typu. Odebráním sady tyto vazby zůstanou; změníte je podle
-části [Nabídnutí pole u typů položek](#offer-a-field-on-item-types).
+svá pole u tohoto typu. Když sadu odeberete, tyto vazby zůstanou; změníte je
+postupem z části [Nabídnutí pole u typů položek](#offer-a-field-on-item-types).
 
 ## Otevření stránky Vlastní pole {#open-the-custom-fields-page}
 
@@ -37,8 +37,8 @@ skupiny.
 ![Úvodní obrazovka vlastních polí s příklady a odkazem zpět na položky](../../../assets/screenshots/custom-fields-first.png)
 
 Stránka uvádí pole skupiny podle názvu. Každý řádek ukazuje název pole, jeho
-typ a počet položek, které v něm mají hodnotu. Položky v [koši](../trash/) se
-počítají zvlášť, jako „N v koši“. Pole typu **Výběr** navíc ukazuje, kolik má
+typ a počet položek, které v něm mají hodnotu. Položky v [Koši](../trash/) se
+počítají zvlášť jako „N v koši“. Pole typu **Výběr** navíc ukazuje, kolik má
 možností.
 
 Když do pole hledání napíšete text, zůstanou jen pole, jejichž název ho
@@ -50,9 +50,9 @@ obsahuje. Na velikosti písmen nezáleží. Pokud nic neodpovídá, zvolte
 ## Přidání pole {#add-a-field}
 
 1. Pro první pole klikněte na **Vytvořit pole**, pro další na **Nové pole**.
-2. Zadejte **Název**, nejvýše 60 znaků. Každý název lze ve skupině použít jen
-   jednou: „spz“ a „SPZ“ se považují za stejný název.
-3. Vyberte **Typ**. Typ později změnit nelze.
+2. Do pole **Název** zadejte název, nejvýše 60 znaků. Každý název lze ve
+   skupině použít jen jednou: „spz“ a „SPZ“ se považují za stejný název.
+3. V poli **Typ** vyberte typ. Typ později změnit nelze.
 4. U pole typu **Výběr** přidejte jeho možnosti: pro každou klikněte na
    **Přidat možnost** a napište její popisek. Pole typu výběr potřebuje
    alespoň jednu možnost a může jich mít nejvýše 100. Každý popisek může mít
@@ -85,8 +85,8 @@ Typy a hodnoty, které přijímají:
 Pole lze nabízet u položek některých [typů položek](../item-types/):
 registrační značku u vozidel, výrobní číslo rámu u jízdních kol. V dialogu
 pole zaškrtněte typy v části **Typy položek**. U každého zaškrtnutého typu
-můžete vyplnit **Výchozí hodnota (nepovinné)**, tedy hodnotu, kterou za něj
-vyplní formulář položky.
+můžete vyplnit pole **Výchozí hodnota (nepovinné)**, tedy hodnotu, kterou
+formulář položky u tohoto typu předvyplní.
 
 Když ve formuláři položky vyberete jeden z těchto typů, formulář pole zobrazí,
 a pokud v něm položka ještě nemá hodnotu, vyplní do něj výchozí hodnotu:
@@ -109,7 +109,7 @@ sloupce seznamu a výchozí hodnoty typů položek odkazují na pole podle jeho
 identity, ne podle názvu, takže i ony dál fungují.
 
 U pole typu výběr můžete možnosti přejmenovávat, přidávat i odebírat. U
-možnosti, kterou mají položky, je uvedeno, kolik jich je (včetně koše).
+možnosti, kterou mají položky, je uvedeno, kolik jich je (včetně položek v Koši).
 Odebraná možnost se z těchto položek při uložení vymaže; dialog vám ukáže,
 o kolik položek jde, ještě než kliknete na **Uložit změny**.
 
@@ -124,11 +124,11 @@ Klikněte na ikonu koše vedle pole.
   se nepočítá a koncept zůstane, jak je: člen, který ho upravuje, může
   pokračovat.
 - Když položky nebo koncepty hodnotu mají, dialog uvede, kolik položek (včetně
-  koše) a kolik konceptů to je. Zaškrtněte **Smazat i hodnoty** a klikněte na
+  těch v Koši) a kolik konceptů to je. Zaškrtněte **Smazat i hodnoty** a klikněte na
   **Smazat pole**: pole se smaže spolu se všemi svými hodnotami a koncepty o
   své hodnoty přijdou. Tuto akci nelze vrátit.
 
-Pokud jiný člen dá položce nebo konceptu hodnotu tohoto pole, zatímco je
+Pokud jiný člen vyplní u položky nebo konceptu hodnotu tohoto pole, zatímco je
 dialog otevřený, dialog ukáže nový počet a požádá vás o nové potvrzení.
 
 ## Vyplnění vlastních polí u položky {#fill-in-custom-fields-on-an-item}
@@ -143,22 +143,22 @@ formulář za částí **Poznámky a štítky** část **Vlastní pole**:
 
 Formulář po krocích, který otevírají **Přidat položku** a **Všechna pole**, má
 stejnou část v kroku **Doplňky**. [Koncept nové položky](../items/#drafts-of-a-new-item)
-si zadané hodnoty ponechá a dostane je i položka, ze které se koncept stane.
+si zadané hodnoty ponechá a dostane je i položka, která z konceptu vznikne.
 
 Pole, které u položky není, nemá žádnou hodnotu, a to není totéž co prázdná
 hodnota: číselné pole může obsahovat 0 a pole ano/ne může obsahovat „Ne“.
 Když z textového pole smažete text, odstraníte tím jeho hodnotu.
 
-Každá hodnota se při uložení kontroluje a hodnota, kterou pole nepřijímá, se
-ohlásí pod polem.
+Každá hodnota se při uložení kontroluje a u hodnoty, kterou pole nepřijímá, se
+pod polem zobrazí chyba.
 
 ### Odkaz na jinou položku {#link-to-another-item}
 
 Pole typu **Odkaz na položku** odkazuje na jinou položku téže skupiny. Vyberte
 ji ze seznamu nebo položky skupiny vyhledejte psaním. Položka nemůže odkazovat
-sama na sebe a nový odkaz musí vést na položku, která není v koši.
+sama na sebe a nový odkaz musí vést na položku, která není v Koši.
 
-Když se odkazovaná položka později přesune do koše, odkaz zůstane a stránka
+Když se odkazovaná položka později přesune do Koše, odkaz zůstane a stránka
 položky ho označí „v koši“. Když se odkazovaná položka trvale smaže, hodnota se
 odstraní.
 
@@ -167,8 +167,8 @@ odstraní.
 Karta **Podrobnosti** položky uvádí vlastní pole, ve kterých má položka
 hodnotu, v pořadí skupiny, a to za ostatními poli položky a před poli
 **Datum přidání** a **Naposledy upraveno**. Odkaz na jinou položku otevře
-stránku této položky; odkazovaná položka v koši se zobrazí názvem se značkou
-„v koši“.
+stránku této položky; odkazovaná položka v Koši se zobrazí svým názvem
+s označením „v koši“.
 
 ## Hledání položek podle vlastních polí {#find-items-by-their-custom-fields}
 
@@ -201,8 +201,8 @@ Porovnání, která pole nabízí, závisí na jeho typu:
 | **Výběr** | je jedno z, má hodnotu, nemá hodnotu |
 | **Odkaz na položku** | má hodnotu, nemá hodnotu |
 
-„Je“ a „obsahuje“ nerozlišují velká a malá písmena. Porovnání částky se dívá
-jen na částku, bez ohledu na měnu. Chcete-li najít rozsah, přidejte dvě
+„Je“ a „obsahuje“ nerozlišují velká a malá písmena. Porovnání u částky bere
+v úvahu jen částku, bez ohledu na měnu. Chcete-li najít rozsah, přidejte dvě
 podmínky: „je alespoň“ a „je nejvýše“.
 
 „Nemá hodnotu“ není totéž co nula nebo „Ne“: číselné pole s hodnotou 0 hodnotu
@@ -217,7 +217,7 @@ podmínka označena jako **Smazané pole**, takže ji můžete odebrat.
 ## Vlastní pole při skenování pomocí AI {#custom-fields-read-by-ai}
 
 Když funkce [Vyplnit pomocí AI](../files-and-photos/#scan-an-item-from-a-photo-or-pdf-with-ai)
-čte fotku nebo dokument, může vyplnit i až 25 vlastních polí vaší skupiny.
+čte fotku nebo dokument, může vyplnit také až 25 vlastních polí vaší skupiny.
 Pole typu **Částka** a **Odkaz na položku** se nevyplňují. Přečtené hodnoty se
 objeví v seznamu ke kontrole pod názvem pole a vyplní se jen ty, které
 necháte zaškrtnuté.
@@ -232,9 +232,9 @@ koncept ji nedostane.
 
 ## Vlastní pole v sestavách a zálohách {#custom-fields-in-reports-and-backups}
 
-[Pojistná zpráva](../reports/) pro jednu položku uvádí v části
+[Pojistná zpráva](../reports/) o jedné položce uvádí v části
 **Podrobnosti položky** vlastní pole, ve kterých má položka hodnotu.
 
-Záloha obsahuje vlastní pole skupiny a hodnoty každé položky a obnova je
+Záloha obsahuje vlastní pole skupiny a hodnoty každé položky. Při obnovení se
 přiřadí k polím skupiny, do které se obnovuje (viz
 [Zálohování a obnovení](../backup-and-restore/#custom-fields)).

@@ -4,7 +4,7 @@ description: Označujte, organizujte a filtrujte položky a soubory pomocí voln
 sourceHash: "7b0e6d57c96e850e6a2e287634ce35510f7b404c"
 ---
 
-**Štítky** jsou volné popisky, které připojujete k věcem, abyste je mohli seskupit podle libosti: „křehké“, „elektronika“, „na prodej“, „pojištěno“. Nezávisí na tom, kde je věc uložená, takže s nimi můžete inventář třídit napříč způsobem, jaký umístění a oblasti neumožňují.
+**Štítky** jsou volné popisky, které připojujete k věcem, abyste je mohli seskupit podle libosti: „křehké“, „elektronika“, „na prodej“, „pojištěno“. Nezávisí na tom, kde je věc uložená, takže s nimi můžete inventář třídit napříč umístěními a oblastmi, což samotná umístění a oblasti nedovolí.
 
 Inventario vede **štítky položek** a **štítky souborů** jako dvě zcela oddělené sady. Štítek, který dáváte položkám, se při označování souborů nenabízí a naopak. Obě sady se spravují vedle sebe na stejné stránce, ale nikdy se nemíchají.
 
@@ -32,9 +32,9 @@ Společné zobrazení „Vše“ neexistuje; vždy vidíte právě jeden druh. S
    sbalená, rozbalte ji kliknutím na **Katalog**).
 2. Stránka se ve výchozím stavu otevře na **Štítky položek**. Přepínačem nahoře můžete kdykoli přejít na **Štítky souborů**.
 
-Pokud vaše skupina nemá žádné štítky daného druhu, začněte tlačítkem **Vytvořit štítek**. Pozorovatelé mohou procházet položky nebo soubory jejich otevřením.
+Pokud vaše skupina nemá žádné štítky daného druhu, začněte tlačítkem **Vytvořit štítek**. Pozorovatelé mohou položky nebo soubory otevírat a procházet.
 
-Jakmile štítky máte, tři souhrnné údaje ukazují, kolik máte štítků, kolik položek nebo souborů má alespoň jeden štítek a kolik nemá žádný. Štítek, který zde vytvoříte, se hned objeví s počtem nula, dokud ho nepoužijete.
+Jakmile štítky máte, tři souhrnné údaje ukazují, kolik máte štítků, kolik položek nebo souborů má alespoň jeden štítek a kolik nemá žádný. Štítek, který zde vytvoříte, se hned objeví a má počet nula, dokud ho nepoužijete.
 
 ## Přidání štítku k položce nebo souboru {#apply-a-tag-to-an-item-or-file}
 
@@ -80,20 +80,20 @@ Každý štítek má také **slug**, tedy identifikátor, který Inventario ukl�
 | USB кабель | `usb-кабель` |
 | Front office! | `front-office` |
 
-Dva názvy, ze kterých vznikne stejný slug, jsou jeden a týž štítek. Když u jedné položky napíšete „front office“ a u jiné „Front-Office“, obě položky budou mít jeden štítek, zobrazený pod názvem, který byl napsán jako první. Chcete-li změnit, jak se štítek zobrazuje, [upravte jeho popisek](#edit-a-tag).
+Dva názvy, ze kterých vznikne stejný slug, jsou jeden a týž štítek. Když u jedné položky napíšete „front office“ a u jiné „Front-Office“, obě položky budou mít stejný štítek, zobrazený pod názvem napsaným jako první. Chcete-li změnit, jak se štítek zobrazuje, [upravte jeho popisek](#edit-a-tag).
 
 ## Vytvoření štítku {#create-a-tag}
 
 Štítek můžete vytvořit i přímo na stránce Štítky. Hodí se to, když mu chcete nastavit barvu nebo ho připravit dřív, než začnete označovat.
 
 :::caution
-Nový štítek se vytvoří pro ten druh, na kterém je právě přepínač, takže nejdřív přepněte na **Štítky položek** nebo **Štítky souborů**.
+Nový štítek se vytvoří pro ten druh, který je právě vybraný přepínačem, takže nejdřív přepněte na **Štítky položek** nebo **Štítky souborů**.
 :::
 
 ### Rychlé přidání (v řádku) {#quick-add-inline}
 
 1. Jakmile máte nějaký štítek, klikněte na **Nový štítek** pod seznamem.
-2. Napište název štítku, případně vyberte barvu, a uložte stisknutím **Enter** nebo kliknutím na zatržítko.
+2. Napište název štítku, případně vyberte barvu, a uložte stisknutím **Enter** nebo kliknutím na ikonu zaškrtnutí.
 3. Řádek zůstane otevřený, takže můžete hned přidat další štítek. Zavřete ho klávesou **Escape** nebo tlačítkem pro zrušení.
 
 Při rychlém přidání se identifikátor (**slug**) vygeneruje z názvu automaticky.
@@ -118,7 +118,7 @@ Pokud už pro daný druh existuje štítek se stejným slugem, Inventario vás u
 ## Úprava štítku {#edit-a-tag}
 
 1. Klikněte na tužku vedle štítku.
-2. Změňte **Popisek**, **Slug** nebo **Barvu**.
+2. Změňte pole **Popisek**, **Slug** nebo **Barva**.
 3. Klikněte na **Uložit změny**.
 
 Přejmenování štítku se projeví všude, kde se používá: každá položka nebo soubor, který ho má, automaticky převezme nový název a barvu.
@@ -136,7 +136,7 @@ Smazání štítku nelze vrátit. Vynucené smazání jen odebere štítek; samo
 
 ## Hledání a řazení štítků {#find-and-sort-your-tags}
 
-Když máte hodně štítků, pomůže vám je zúžit panel nástrojů nad seznamem:
+Když máte hodně štítků, pomůže vám seznam zúžit panel nástrojů nad ním:
 
 - **Hledání** – začněte psát do pole **Filtrovat štítky…** a zobrazí se jen štítky, jejichž název odpovídá. Tlačítkem **X** pole vymažete a uvidíte znovu všechno. (Hledá se jen v druhu, který právě prohlížíte.)
 - **Řazení** – pořadí seznamu změníte rozbalovací nabídkou **Řadit**:
@@ -144,13 +144,13 @@ Když máte hodně štítků, pomůže vám je zúžit panel nástrojů nad sezn
   - **Nejpoužívanější** – nejdřív štítky na největším počtu položek nebo souborů.
   - **Nejnovější** – nejdřív naposledy vytvořené.
 
-Každý řádek ukazuje barvu štítku, celý popisek a počet. Výběrem popisku nebo počtu otevřete všechny odpovídající položky nebo soubory. Počty položek zahrnují neaktivní položky a položky ke kontrole. Žádný z počtů nezahrnuje záznamy v koši. Při více než 100 štítcích použijte čísla stránek pod seznamem. Pokud hledání nic nenajde, zvolte **Vymazat hledání**.
+Každý řádek ukazuje barvu štítku, celý popisek a počet. Kliknutím na popisek nebo počet otevřete všechny odpovídající položky nebo soubory. Počty položek zahrnují neaktivní položky a položky ke kontrole. Žádný z počtů nezahrnuje záznamy v Koši. Při více než 100 štítcích použijte čísla stránek pod seznamem. Pokud hledání nic nenajde, zvolte **Vymazat hledání**.
 
 ## Filtrování podle štítku {#filter-by-tag}
 
 Nejužitečnější jsou štítky jako filtr.
 
-Kliknutím na název štítku na této stránce otevřete seznam, který filtruje: štítek položky otevře stránku [Všechny položky](../items/) se všemi položkami s tímto štítkem, včetně neaktivních, a štítek souboru otevře stránku [Soubory](../files-and-photos/) se soubory, které ho mají.
+Kliknutím na název štítku na této stránce otevřete seznam vyfiltrovaný podle tohoto štítku: štítek položky otevře stránku [Všechny položky](../items/) se všemi položkami s tímto štítkem, včetně neaktivních, a štítek souboru otevře stránku [Soubory](../files-and-photos/) se soubory, které ho mají.
 
 ### Soubory {#files}
 

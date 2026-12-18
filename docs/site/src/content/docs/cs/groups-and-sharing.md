@@ -43,10 +43,10 @@ Pokud se skupina vytvoří, ale sadu Sbírka se nepodařilo přidat, zobrazí se
 Každá skupina má jednu **měnu skupiny**, ve které se zobrazují všechny ceny jejích položek a součty. Zvolíte ji při vytváření skupiny pomocí třípísmenného kódu ISO (například **USD**, **EUR** nebo **CZK**).
 
 :::caution[Nastavuje se jednou, při vytvoření]
-Měna skupiny se určí při vytvoření skupiny. Pozdější změna vyžaduje nástroj pro migraci měny v **Nastavení skupiny → Informace**, který přecení všechny položky ve skupině podle směnného kurzu, jejž zadáte. Nástroj je k dispozici jen tehdy, když jej provozovatel vašeho serveru zapnul; pokud je vypnutý, uvidíte o tom poznámku.
+Měna skupiny se určí při vytvoření skupiny. Pozdější změna vyžaduje nástroj pro migraci měny v **Nastavení skupiny → Informace**, který přecení všechny položky ve skupině podle směnného kurzu, který zadáte. Nástroj je k dispozici jen tehdy, když ho provozovatel vašeho serveru zapnul; pokud je vypnutý, uvidíte o tom poznámku.
 :::
 
-Během migrace nelze položky skupiny měnit. Přidání, úprava nebo smazání položky, obnovení položky z Koše, změna slugu štítku položky nebo jeho smazání a spuštění obnovení ze zálohy skončí hláškou **Uzamčeno po dobu běhu migrace měny.** Zkuste to znovu, až migrace skončí. Popisek a barvu štítku položky lze měnit i nadále a štítků souborů ani souborů se migrace netýká.
+Během migrace nelze položky skupiny měnit. Přidání, úprava nebo smazání položky, obnovení položky z Koše, změna slugu štítku položky nebo jeho smazání a spuštění obnovení ze zálohy skončí zprávou **Uzamčeno po dobu běhu migrace měny.** Zkuste to znovu, až migrace skončí. Popisek a barvu štítku položky lze měnit i nadále a štítků souborů ani souborů se migrace netýká.
 
 Jakmile migrace měny skupiny začne, je v **Nastavení skupiny → Informace** odkaz na migrace skupiny: posledních deset, od nejnovější, každá s měnami, kurzem a stavem. Migrace ze seznamu zmizí 90 dní po svém skončení, pokud provozovatel vašeho serveru nenastavil jinou dobu.
 
@@ -59,12 +59,12 @@ Na úzké obrazovce najdete výběr skupiny a svou roli pod nadpisem stránky. D
 1. Otevřete výběr skupiny v horní části postranního panelu nebo výběr s názvem skupiny v horní liště.
 2. Vyberte ze seznamu požadovanou skupinu. Zatržítko ukazuje, která skupina je právě aktivní.
 
-Aplikace se na tuto skupinu okamžitě přepne a skupina se stane vaší výchozí skupinou: při příštím přihlášení se v ní ocitnete, ať se přihlásíte na kterémkoli zařízení. Výchozí skupinu můžete zvolit také ve svém [profilu](../settings-and-account/#your-profile).
+Aplikace se na tuto skupinu okamžitě přepne a skupina se stane vaší výchozí skupinou: při příštím přihlášení se v ní ocitnete, ať se přihlásíte v kterémkoli zařízení. Výchozí skupinu můžete zvolit také ve svém [profilu](../settings-and-account/#your-profile).
 
 Vedle výběru v horní liště ukazuje odznak vaši roli v aktivní skupině (Pozorovatel, Uživatel, Správce nebo Vlastník), stejný odznak, jaký zobrazuje stránka **Členové**. Co která role může, vysvětluje část [Členové a role](#members-and-roles).
 
 :::tip
-Můžete mít otevřené dvě karty prohlížeče se dvěma různými skupinami; zůstávají na sobě nezávislé. Výběr skupiny v horní části postranního panelu má také zkratky na **Nastavení skupiny** (pro aktuální skupinu) a **Vytvořit novou skupinu**. Výběr v horní liště obsahuje jen seznam vašich skupin.
+Můžete mít otevřené dvě karty prohlížeče se dvěma různými skupinami; zůstávají na sobě nezávislé. Výběr skupiny v horní části postranního panelu má také zkratky k **Nastavení skupiny** (pro aktuální skupinu) a **Vytvořit novou skupinu**. Výběr v horní liště obsahuje jen seznam vašich skupin.
 :::
 
 ## Skrytí sekcí, které skupina nepoužívá {#hide-sections-the-group-doesnt-use}
@@ -80,7 +80,7 @@ Ne každý inventář potřebuje všechny části Inventaria: skupina pro sbírk
 
 Skrytí nebo opětovné zobrazení sekce:
 
-1. Otevřete výběr skupiny, zvolte **Nastavení skupiny** a pak otevřete **Sekce**.
+1. Otevřete výběr skupiny, zvolte **Nastavení skupiny** a pak otevřete sekci **Sekce**.
 2. Vypnutím přepínače sekci skryjete, zapnutím ji zobrazíte. Změna platí okamžitě pro všechny členy.
 
 Členové s rolí **Uživatel** nebo **Pozorovatel** vidí stejné přepínače, ale nemohou je měnit.
@@ -95,8 +95,8 @@ Skenování pomocí AI čte fotky a účtenky ve formuláři položky a v dávk�
 
 1. Otevřete výběr skupiny, zvolte **Nastavení skupiny** a pak otevřete sekci **AI**.
 2. Zvolte režim:
-   - **Použít nastavení organizace**: cokoli, co používá organizace.
-   - **Použít vlastní poskytovatele skupiny**: přidejte jednoho nebo více poskytovatelů (Anthropic nebo OpenAI), každého s jeho API klíčem, modelem, volitelným endpointem a volitelnou úrovní úsilí (effort). Skenování je zkouší shora dolů a když poskytovatel selže, přejde na dalšího. **Otestovat** pošle přes poskytovatele malý obrázek a **Načíst modely** vypíše modely, které může jeho klíč používat.
+   - **Použít nastavení organizace**: to, co používá organizace.
+   - **Použít vlastní poskytovatele skupiny**: přidejte jednoho nebo více poskytovatelů (Anthropic nebo OpenAI), každého s jeho API klíčem, modelem, volitelným endpointem a volitelnou úrovní úsilí (effort). Sken je zkouší shora dolů, a když poskytovatel selže, přejde na dalšího. **Otestovat** pošle přes poskytovatele malý obrázek a **Načíst modely** vypíše modely, které může jeho klíč používat.
    - **Vypnuto**: v této skupině žádné skenování pomocí AI. Formulář položky to uvádí.
 3. Klikněte na **Uložit**.
 
@@ -120,19 +120,19 @@ a tato [vlastní pole](../custom-fields/), z nichž každé je nabízeno u všec
 | **Signed** | Ano/ne |
 | **Provenance** | Dlouhý text |
 | **Certificate of authenticity** | Ano/ne |
-| **Appraised value** | Peníze |
+| **Appraised value** | Částka |
 | **Appraisal date** | Datum |
 
-Vlastní **Sériové číslo** položky zůstává beze změny. Typy a pole se vytvoří s anglickými názvy; můžete je přejmenovat, změnit jim ikony nebo přidat možnosti stejně jako u kteréhokoli typu či pole, které jste vytvořili sami.
+Pole **Sériové číslo**, které má každá položka, zůstává beze změny. Typy a pole se vytvoří s anglickými názvy; můžete je přejmenovat, změnit jim ikony nebo přidat možnosti stejně jako u kteréhokoli typu či pole, které jste vytvořili sami.
 
 Přidání sady:
 
-1. Otevřete výběr skupiny, zvolte **Nastavení skupiny** a pak otevřete **Sekce**.
+1. Otevřete výběr skupiny, zvolte **Nastavení skupiny** a pak otevřete sekci **Sekce**.
 2. Na kartě **Sada Sbírka** klikněte na **Přidat sadu**.
 
 Pokud už skupina má typ nebo pole s některým z těchto názvů, v jakékoli kombinaci velkých a malých písmen, sada použije ten existující, místo aby vytvořila druhý: takový typ dostane pole sady a takové pole se nabízí u typů sady. Opětovné přidání sady vytvoří jen to, co chybí. Pokud se tedy přidávání zastavilo v půli, například proto, že skupina dosáhla limitu [typů položek](../item-types/#add-a-type) nebo vlastních polí, karta ukazuje **Přidáno zčásti** a tlačítko **Přidat, co chybí** přidání dokončí. Dokud je skupina stále na tomto limitu, nedokáže chybějící části vytvořit ani **Přidat, co chybí**: nejprve smažte typy nebo pole, které skupina už nepotřebuje, a uvolněte tak místo. Karta ukazuje **Přidáno zčásti** také tehdy, když některé pole sady není nabízeno u všech jejích typů, například když skupina už všechny měla pod těmito názvy; **Přidat, co chybí** pak nabídne každé pole u každého typu.
 
-Karta uvádí stav každého typu a pole: přidané sadou, vlastní typ či pole skupiny, nebo ve skupině není. Pokud jste některý typ nebo pole sady přejmenovali na název jiného, například **Coins** na **Stamps** po smazání **Stamps**, karta ukazuje tento název jako nepřidaný: zastupuje jej přejmenovaný typ či pole a přidání sady druhý se stejným názvem nevytvoří.
+Karta uvádí stav každého typu a pole: přidané sadou, vlastní typ či pole skupiny, nebo ve skupině není. Pokud jste některý typ nebo pole sady přejmenovali na název jiného, například **Coins** na **Stamps** po smazání **Stamps**, karta ukazuje tento název jako nepřidaný: zastupuje ho přejmenovaný typ či pole a přidání sady druhý se stejným názvem nevytvoří.
 
 Sadu odeberete kliknutím na **Odebrat sadu** na stejné kartě. Potvrzovací dialog při otevření znovu zkontroluje skupinu a pak vypíše, co bude smazáno a co zůstane, i s důvodem:
 
@@ -142,13 +142,13 @@ Sadu odeberete kliknutím na **Odebrat sadu** na stejné kartě. Potvrzovací di
 
 Odebrání smaže jen to, co potvrzovací dialog vypsal, a všechny položky ponechá beze změny. Pokud se něco ze seznamu začne používat dřív, než odebrání potvrdíte, například proto, že jiný člen dá tento typ položce nebo konceptu, zůstane to ve skupině a zpráva po odebrání to uvede. Sadu můžete později odebrat znovu: smaže pak to, co se mezitím přestalo používat.
 
-Typ nebo pole, které skupina měla už před sadou, si ponechá to, co s ním sada propojila. Takový typ dál nabízí pole sady, která zůstala, a takové pole se dál nabízí u typů sady, které zůstaly, a u vlastních typů skupiny, se kterými jej sada propojila. Propojení zrušíte tak, že v dialogu pole zrušíte zaškrtnutí typu v části **Typy položek** (viz [Vlastní pole](../custom-fields/#offer-a-field-on-item-types)). Dokud jsou typy sady ve skupině, karta pak ukazuje **Přidáno zčásti** a **Přidat, co chybí** by propojení vrátilo.
+Typ nebo pole, které skupina měla už před sadou, si ponechá to, co s ním sada propojila. Takový typ dál nabízí pole sady, která zůstala, a takové pole se dál nabízí u typů sady, které zůstaly, a u vlastních typů skupiny, se kterými ho sada propojila. Propojení zrušíte tak, že v dialogu pole zrušíte zaškrtnutí typu v části **Typy položek** (viz [Vlastní pole](../custom-fields/#offer-a-field-on-item-types)). Dokud jsou typy sady ve skupině, karta pak ukazuje **Přidáno zčásti** a **Přidat, co chybí** by propojení vrátilo.
 
-Sadu může přidat nebo odebrat jen **Vlastník** nebo **Správce**. Ostatní členové vidí kartu bez tlačítek. Každé přidání a odebrání se zaznamená do auditního protokolu serveru i s tím, co vytvořilo nebo smazalo. Tento protokol mohou číst lidé, kteří server provozují; členové skupiny jej nevidí.
+Sadu může přidat nebo odebrat jen **Vlastník** nebo **Správce**. Ostatní členové vidí kartu bez tlačítek. Každé přidání a odebrání se zaznamená do auditního protokolu serveru i s tím, co vytvořilo nebo smazalo. Tento protokol mohou číst lidé, kteří server provozují; členové skupiny ho nevidí.
 
 ## Neúspěšné úlohy na pozadí {#failed-background-jobs}
 
-Některá práce po spuštění běží na pozadí: export nebo obnovení ze zálohy, náhled nahrané fotky, skenování fotek a souborů, které [přidáte ze souborů](../items/#add-items-from-files) (dávky ve [Schránce](../inbox/)), nebo [dokumentu poslaného z jiného systému](../documents-from-other-systems/), migrace měny. Náhledy a skenování se samy zkoušejí několikrát. Když úloha selže definitivně, zastaví se a čeká, až se na ni někdo podívá. Vlastníci a správci tyto úlohy najdou v nastavení skupiny:
+Některé činnosti po spuštění běží na pozadí: export nebo obnovení ze zálohy, náhled nahrané fotky, skenování fotek a souborů, které [přidáte ze souborů](../items/#add-items-from-files) (dávky ve [Schránce](../inbox/)), nebo [dokumentu poslaného z jiného systému](../documents-from-other-systems/), migrace měny. Náhledy a skeny se automaticky zkoušejí několikrát. Když úloha selže definitivně, zastaví se a čeká, až se na ni někdo podívá. Vlastníci a správci tyto úlohy najdou v nastavení skupiny:
 
 1. Otevřete výběr skupiny, zvolte **Nastavení skupiny** a pak otevřete sekci **Data a úložiště**.
 2. Karta **Neúspěšné úlohy na pozadí** uvádí zastavené úlohy, od nejnovější, každou s jejím druhem, názvem, časem selhání, počtem pokusů a důvodem selhání.
@@ -156,7 +156,7 @@ Některá práce po spuštění běží na pozadí: export nebo obnovení ze zá
 
 Obnovení ze zálohy a migraci měny nelze opakovat: obnovení už mohlo zapsat část zálohy a migrace proběhla se směnným kurzem, který jste tehdy potvrdili. Jejich řádek vám místo toho doporučí spustit nové [obnovení](../backup-and-restore/) nebo novou migraci měny a uvede, že neúspěšnou úlohu může ze seznamu odstranit provozovatel vašeho serveru. Neúspěšná migrace měny ze seznamu zmizí sama 90 dní po selhání, pokud provozovatel vašeho serveru nenastavil jinou dobu. Úloha, která selhává znovu a znovu, obvykle vyžaduje zásah provozovatele serveru, který vidí neúspěšné úlohy všech skupin.
 
-Fotka, jejíž náhled definitivně selhal, si ponechá zástupný obrázek: dokud je úloha v seznamu, její opětovné otevření další pokus nespustí. Úlohy náhledů se po jednom dni uklidí; potom se náhled zkusí znovu, až se fotka příště zobrazí.
+Fotka, jejíž náhled definitivně selhal, si ponechá zástupný obrázek: dokud je úloha v seznamu, opětovné otevření fotky další pokus nespustí. Úlohy náhledů se po jednom dni uklidí; potom se náhled zkusí znovu, až se fotka příště zobrazí.
 
 Členové s rolí **Uživatel** nebo **Pozorovatel** tuto kartu nevidí.
 
@@ -173,7 +173,7 @@ Lidi zvete ze stránky **Členové**. K odesílání pozvánek musíte být ve s
 
 ### Odkazy s pozvánkou ke zkopírování {#copy-paste-invite-links}
 
-Pokud chcete někomu předat odkaz sami, místo abyste jej posílali e-mailem, zvolte v dialogu pozvánky **Nebo místo toho vytvořte odkaz s pozvánkou ke zkopírování**. Inventario vytvoří odkaz, který můžete zkopírovat a sdílet, jak chcete: zprávou, v chatu nebo osobně. Kdokoli, kdo otevře platný odkaz, se jeho pomocí může připojit ke skupině s rolí, kterou jste zvolili.
+Pokud chcete někomu předat odkaz sami, místo abyste ho posílali e-mailem, zvolte v dialogu pozvánky **Nebo místo toho vytvořte odkaz s pozvánkou ke zkopírování**. Inventario vytvoří odkaz, který můžete zkopírovat a sdílet, jak chcete: zprávou, v chatu nebo osobně. Kdokoli, kdo otevře platný odkaz, se jeho pomocí může připojit ke skupině s rolí, kterou jste zvolili.
 
 ## Členové a role {#members-and-roles}
 
@@ -186,7 +186,7 @@ Každý člen skupiny má jednu **roli**, která určuje, co může dělat. Str�
 | **Uživatel** | Může přidávat a odebírat položky (nikoli umístění nebo oblasti). |
 | **Pozorovatel** | Může zobrazit všechny položky, ale nemůže provádět žádné změny. |
 
-Kromě položek může **Uživatel** spravovat soubory, štítky, prodejce, typy položek a vlastní pole skupiny. Inventario skrývá akce, které role nemůže použít. Pozorovatel nevidí žádná tlačítka pro přidání, změnu nebo smazání položek, souborů, umístění, oblastí, štítků, prodejců, typů položek ani vlastních polí (tisk štítků funguje dál). Na stránce položky vidí pozorovatel zápůjčky, servisy, odkazy na spotřební materiál, plány údržby a připomínky položky bez tlačítek, která je zaznamenávají nebo mění; odkaz **Otevřít** u odkazu na spotřební materiál funguje dál. Uživatel nevidí žádná tlačítka pro přidání, změnu nebo smazání umístění a oblastí.
+Kromě položek může **Uživatel** spravovat soubory, štítky, prodejce, typy položek a vlastní pole skupiny. Inventario skrývá akce, které role nemůže použít. Pozorovatel nevidí žádná tlačítka pro přidání, změnu nebo smazání položek, souborů, umístění, oblastí, štítků, prodejců, typů položek ani vlastních polí (tisk štítků funguje dál). Na stránce položky vidí pozorovatel zápůjčky, servisní záznamy, odkazy na spotřební materiál, plány údržby a připomínky položky bez tlačítek, která je zaznamenávají nebo mění; odkaz **Otevřít** u odkazu na spotřební materiál funguje dál. Uživatel nevidí žádná tlačítka pro přidání, změnu nebo smazání umístění a oblastí.
 
 Skupina může mít více než jednoho vlastníka. Stránka **Členové** také nahoře ukazuje rychlé statistiky: **Členové** (celkem), **Správci a vlastníci** a **Čekající pozvánky**.
 
@@ -216,7 +216,7 @@ Platí několik pravidel:
 Pozvánky, které ještě nebyly přijaty, se zobrazují v části **Odkazy s pozvánkou** na stránce **Členové**, každá označená odznakem **Čeká na vyřízení**. Vlastníci a správci s nimi mohou pracovat přes nabídku **⋯** na řádku každé pozvánky:
 
 - **Odeslat pozvánku znovu**: pošle e-mail s pozvánkou znovu (k dispozici u e-mailových pozvánek).
-- **Kopírovat**: zkopíruje odkaz s pozvánkou do schránky, abyste jej mohli sdílet jinak.
+- **Kopírovat**: zkopíruje odkaz s pozvánkou, abyste ho mohli sdílet jinou cestou.
 - **Zrušit**: zruší pozvánku. Odkaz přestane fungovat a pozvaný se jeho pomocí už ke skupině nepřipojí.
 
 Pozvánky, které už byly použity, zrušit nelze.
@@ -245,7 +245,7 @@ Vlastníci a správci mohou ze skupiny odebrat jiné lidi.
 2. Otevřete nabídku **⋯** na řádku člena a zvolte **Odebrat**.
 3. Potvrďte v dialogu.
 
-Dotyčný okamžitě ztratí přístup k datům skupiny a později jej můžete pozvat znovu. **Posledního vlastníka** odebrat nelze (nejprve povyšte někoho jiného) a na vašem vlastním řádku nabídka akci odebrání nenabízí; k tomu slouží [Opuštění skupiny](#leave-a-group).
+Dotyčný okamžitě ztratí přístup k datům skupiny a později ho můžete pozvat znovu. **Posledního vlastníka** odebrat nelze (nejprve povyšte někoho jiného) a na vašem vlastním řádku nabídka akci odebrání nenabízí; k tomu slouží [Opuštění skupiny](#leave-a-group).
 
 ### Co po členovi zůstane {#what-a-member-leaves-behind}
 
@@ -284,7 +284,7 @@ Smazání skupiny je trvalé a odstraní **všechna** její umístění, položk
 
 Název skupiny chrání před nechtěným kliknutím; heslo chrání před tím, aby skupinu smazal někdo, kdo zneužil vaši relaci.
 
-Mazání začne, jakmile je potvrdíte. Pokud jiný člen ve stejném okamžiku uloží nastavení skupiny, jeho změna se odmítne a mazání proběhne.
+Mazání začne, jakmile ho potvrdíte. Pokud jiný člen ve stejném okamžiku uloží nastavení skupiny, jeho změna se odmítne a mazání proběhne.
 
 :::caution[Nelze vrátit zpět]
 Smazanou skupinu nelze nijak obnovit. Pokud byste data mohli později potřebovat, nejprve vytvořte [zálohu](../backup-and-restore/). Smazaná skupina nebude v [exportu osobních dat](../settings-and-account/#download-my-data) žádného člena, takže členové, kteří chtějí vlastní kopii, by ji měli mít připravenou dřív, než skupinu smažete.

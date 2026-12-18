@@ -6,9 +6,10 @@ sourceHash: "70480e7b035efe9c85209a33585533e75589e789"
 
 **Prodejce** je obchod nebo člověk, od kterého vaše skupina nakupuje:
 „Železářství“, internetový obchod nebo soused, který vám prodal kolo. U každé
-položky můžete uvést prodejce, od kterého pochází. Prodejce pak drží svůj web
-a kontakt na jednom místě a ukazuje všechny položky, které jste u něj koupili.
-To se hodí, když reklamace záruky nebo vrácení zboží vyžaduje účtenku.
+položky můžete uvést prodejce, u kterého jste ji koupili. U prodejce pak máte
+na jednom místě jeho web a kontakt i seznam všech položek, které jste u něj
+koupili. To se hodí, když k záruční reklamaci nebo vrácení zboží potřebujete
+účtenku.
 
 Prodejci patří ke skupině, stejně jako [štítky](../tags/). Všichni členové
 skupiny vidí stejné prodejce a členové, kteří smějí upravovat položky, mohou
@@ -20,7 +21,7 @@ Klikněte na **Prodejci** v sekci **Katalog** na postranním panelu (pokud je
 sekce sbalená, rozbalte ji kliknutím na **Katalog**), nebo vyhledejte
 „Prodejci“ v okně hledání v horní části každé stránky.
 
-Každý řádek ukazuje název prodejce, adresu jeho webu (odkaz, který web otevře),
+Každý řádek ukazuje název prodejce, doménu jeho webu (odkaz, který web otevře),
 počet položek koupených u něj a kontakt a poznámku, pokud jsou vyplněné. Do
 počtu se započítávají koncepty i položky, které se už nepoužívají (prodané,
 ztracené a podobně), a nezapočítávají se položky v [Koši](../trash/).
@@ -61,12 +62,12 @@ Výběr **Prodejce** najdete v kroku **Nákup** při přidávání položky a v 
    **Vymazat prodejce**.
 
 Pokud je název, který zadáte pro nového prodejce, už obsazený, například
-protože jiný člen tohoto prodejce před chvílí přidal, dialog vás na to
+proto, že jiný člen tohoto prodejce před chvílí přidal, dialog vás na to
 upozorní a nabídne **Použít {název}**, abyste místo toho vybrali existujícího
 prodejce.
 
 Pokud jiný člen prodejce smaže, zatímco ho máte vybraného, výběr ukáže, že byl
-prodejce smazán. Před uložením vyberte jiného prodejce, nebo prodejce vymažte.
+prodejce smazán. Před uložením vyberte jiného prodejce, nebo výběr vymažte.
 
 Stránka položky ukazuje prodejce v části **Podrobnosti** vedle data nákupu.
 Název prodejce odkazuje na seznam položek, které jste u něj koupili.
@@ -79,18 +80,18 @@ z řádků v kroku **Zkontrolujte rozpoznané údaje**:
 
 - Pokud má vaše skupina prodejce s tímto názvem, položka ho uvede.
 - Pokud ne, Inventario samo nic nevytvoří. Krok **Nákup** ukáže název, který
-  skenování přečetlo, s tlačítkem **Vytvořit prodejce**, které otevře dialog
+  sken přečetl, s tlačítkem **Vytvořit prodejce**, které otevře dialog
   s předvyplněným názvem. Pokud mezitím prodejce s tímto názvem vznikl,
-  tlačítko místo toho nabídne jeho použití. Když ukládáte z jiného kroku
-  dřív, než jste viděli krok **Nákup**, uložení nejdřív otevře **Nákup**;
-  uložte znovu, chcete-li položku ponechat bez prodejce.
+  tlačítko místo toho nabídne jeho použití. Když položku uložíte z jiného
+  kroku dřív, než jste krok **Nákup** viděli, otevře se nejdřív **Nákup**;
+  chcete-li položku ponechat bez prodejce, uložte ji znovu.
 
 [Přidání položek ze souborů](../items/#add-items-from-files) funguje stejně:
 koncept vytvořený z účtenky uvede prodejce vaší skupiny s tímto názvem, nebo
 ukáže název v kroku **Nákup** konceptu s tlačítkem **Vytvořit prodejce**.
 
 Když koncept položky vytváříte na veřejné úvodní stránce, ještě než máte účet
-a skupinu, žádní prodejci zatím neexistují: skenování místo toho přidá řádek
+a skupinu, žádní prodejci zatím neexistují: sken místo toho přidá řádek
 „Prodejce: …“ do **Poznámek** položky.
 
 ## Vše, co jste u prodejce koupili {#see-everything-bought-from-a-seller}
@@ -110,9 +111,9 @@ prodejce. Viz [Položky](../items/#the-all-items-page-search-filter-sort).
 Najeďte myší na řádek na stránce Prodejci a ikonou tužky prodejce upravte,
 nebo ho ikonou koše smažte.
 
-Smazání prodejce nelze vrátit zpět. Potvrzení uvádí, kolik položek tohoto
-prodejce uvádí. Samotné položky zůstanou, jen už nebudou mít prodejce; to platí
-i pro položky v Koši. Odkaz na položky smazaného prodejce otevře prázdný
+Smazání prodejce nelze vrátit zpět. Potvrzení uvádí, u kolika položek je
+prodejce uvedený. Samotné položky zůstanou, jen už nebudou mít prodejce; to
+platí i pro položky v Koši. Odkaz na položky smazaného prodejce otevře prázdný
 seznam a v nabídce **Prodejce** bude **Smazaný prodejce**, abyste mohli filtr
 zrušit.
 

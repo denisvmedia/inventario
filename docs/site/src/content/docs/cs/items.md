@@ -14,8 +14,8 @@ najít, seřadit a hromadně upravit.
 ![Stránka Všechny položky s mřížkou položek inventáře a ovládacími prvky hledání a filtrů](../../../assets/screenshots/items-list.png)
 
 **Všechny položky** je výchozí stránka každé skupiny. Počet na ní odpovídá
-aktuálním filtrům. Ve výchozím pohledu můžete vybrat počet položek bez
-umístění nebo se zárukou, která brzy vyprší, a otevřít odpovídající položky.
+aktuálním filtrům. Ve výchozím pohledu otevřete odpovídající položky
+kliknutím na počet položek bez umístění nebo se zárukou, která brzy vyprší.
 Tyto odkazy se objeví, jen když nějaké takové položky existují. Odkaz na
 záruky navíc závisí na tom, zda skupina Záruky zobrazuje. Tlačítkem
 **Zrušit umístění** vedle vybraného umístění znovu zahrnete všechna umístění
@@ -23,12 +23,12 @@ i nezařazené položky a hledání zůstane zachováno.
 
 Na telefonu jsou nad seznamem pole hledání, **Filtry**, **Pohledy** a nabídka
 řazení a rozložení, takže první položky uvidíte bez posouvání. Viz
-[Na telefonu](#on-a-phone). Stejné ovládací prvky kromě **Pohledů** fungují
-i uvnitř oblasti.
+[Na telefonu](#on-a-phone). Stejné ovládací prvky kromě nabídky **Pohledy**
+fungují i uvnitř oblasti.
 
 ## Přidání položky {#add-an-item}
 
-1. Klikněte na **Přidat položku** na postranním panelu nebo na stránce
+1. Klikněte na **Přidat položku** v postranním panelu nebo na stránce
    **Všechny položky**.
 2. Otevře se dialog **Přidat položku**. Pokud je na vašem serveru zapnuté
    skenování pomocí AI, začíná na obrazovce **Vyplnit pomocí AI**; jinak se
@@ -42,8 +42,8 @@ i uvnitř oblasti.
    klikněte na **Přidat položku** a položka se hned uloží. Chcete-li nejdřív
    zaznamenat nákup, záruku, doplňky nebo soubory, klikněte místo toho na
    **Pokračovat**; tlačítko **Přidat položku** je na každém kroku. Nová
-   položka se otevře, abyste ji mohli zkontrolovat, a kurzor bude v jejím
-   názvu.
+   položka se otevře, abyste ji mohli zkontrolovat, a kurzor bude v poli
+   s jejím názvem.
 
 Jak přidat několik položek najednou z hromádky účtenek nebo fotek, popisuje
 oddíl [Přidání položek ze souborů](#add-items-from-files).
@@ -61,7 +61,7 @@ Dialog má pět očíslovaných kroků, které nahoře ukazuje dělený ukazatel
 průběhu: **Základní údaje → Nákup → Záruka → Doplňky → Soubory**. Mezi kroky
 se pohybujete tlačítky **Pokračovat** a **Zpět**, nebo kliknutím na úsek,
 který jste už navštívili, na něj rovnou přeskočíte. Skupina, která skrývá
-Záruky, nemá krok **Záruka**, pokud položka záruku už nemá, například
+Záruky, nemá krok **Záruka**, ledaže položka už záruku má, například
 obnovený koncept, který ji obsahoval.
 
 Tlačítko **Přidat položku** je na každém kroku a uloží obsah všech kroků
@@ -69,18 +69,18 @@ včetně souborů, které jste přidali v kroku **Soubory**. Nejdřív zkontrolu
 každý krok: prázdné povinné pole nebo hodnota, kterou je třeba opravit
 v kroku, který jste už vyplnili, například datum nákupu v budoucnosti nebo
 hodnota vlastního pole, otevře příslušný krok s vyznačeným polem, místo aby
-se přeskočila. Stisk klávesy Enter v poli přejde na další krok; v kroku
-**Soubory**, který je poslední, položku uloží.
+se přeskočila. Stisknutím klávesy Enter v poli přejdete na další krok;
+v posledním kroku **Soubory** položku uložíte.
 
 Když dialog zavřete tlačítkem **Zrušit**, klávesou Escape nebo tlačítkem
-zavření, kurzor se vrátí na tlačítko **Přidat položku**, kterým jste dialog
-otevřeli: na postranním panelu, na telefonu na stránce **Sestavy a analýzy**,
-nebo na stránce. Pokud jste dialog otevřeli z jeho webové adresy, kurzor
+zavření, fokus se vrátí na tlačítko **Přidat položku**, kterým jste dialog
+otevřeli: v postranním panelu, na telefonu na stránce **Sestavy a analýzy**,
+nebo přímo na stránce. Pokud jste dialog otevřeli z jeho webové adresy, fokus
 přejde na tlačítko **Přidat položku** na stránce **Všechny položky**.
 
 Stejný dialog upravuje existující položku, když ve formuláři úprav položky
 kliknete na **Všechna pole** (viz [Úprava položky](#edit-an-item)). Jeho
-název pak zní **Upravit položku**, na každý úsek lze kliknout hned od začátku
+nadpis pak zní **Upravit položku**, na každý úsek lze kliknout hned od začátku
 a tlačítko **Uložit změny** je na každém kroku, takže můžete změnit jedno pole
 a uložit ho, aniž byste procházeli ostatní.
 
@@ -91,13 +91,13 @@ a uložit ho, aniž byste procházeli ostatní.
 Skenování pomocí AI funguje, když má vaše skupina poskytovatele AI: vlastního
 poskytovatele skupiny, kterého nastaví správce skupiny (viz
 [Volba skenování pomocí AI pro skupinu](../groups-and-sharing/#choose-the-groups-ai-scanning)),
-vlastního poskytovatele organizace, kterého nastaví administrátor v back
+vlastního poskytovatele organizace, kterého nastaví správce v back
 office, nebo poskytovatele serveru. Když žádného nemá nebo je skenování pomocí
-AI pro skupinu vypnuté, dialog se otevře rovnou na formuláři, pod poli
-**Základních údajů** se objeví krátká poznámka, že skenování pomocí AI není
+AI pro skupinu vypnuté, dialog se otevře rovnou na formuláři, pod poli kroku
+**Základní údaje** se objeví krátká poznámka, že skenování pomocí AI není
 k dispozici, a položku vyplníte sami.
 
-Pokud je rozpoznávání obrazu pomocí AI k dispozici:
+Pokud je skenování pomocí AI k dispozici:
 
 1. Na obrazovce **Vyplnit pomocí AI** přetáhněte soubory, nebo je vyberte
    kliknutím. Podporované formáty: **JPG, PNG, WEBP, HEIC/HEIF nebo PDF, až
@@ -106,18 +106,18 @@ Pokud je rozpoznávání obrazu pomocí AI k dispozici:
 2. Klikněte na **Naskenovat soubory**. AI soubory přečte a v kroku
    **Zkontrolujte rozpoznané údaje** ukáže každou nalezenou hodnotu
    s ukazatelem míry jistoty.
-3. Odškrtněte vše, co vypadá špatně, a kliknutím na **Použít tyto hodnoty**
+3. Zrušte zaškrtnutí u všeho, co vypadá špatně, a kliknutím na **Použít tyto hodnoty**
    předvyplňte formulář.
 4. Naskenované soubory se k položce připojí automaticky; spravujete je v kroku
    **Soubory**.
 
 Skenování nikdy nenahradí to, co jste zadali, pokud o to nepožádáte. Když pole
 už obsahuje vaši hodnotu, kontrola ukáže obě, **Vaše** a **Sken**, a pole
-začíná odškrtnuté; zaškrtněte ho, chcete-li převzít hodnotu ze skenu. Štítky
+je zpočátku nezaškrtnuté; zaškrtněte ho, chcete-li převzít hodnotu ze skenu. Štítky
 fungují stejně, jen se zaškrtnuté naskenované štítky přidají k vašim štítkům,
 místo aby je nahradily. To platí i při pozdějším opětovném skenování: hodnota,
-kterou vyplnil dřívější sken, se počítá jako vaše. Měna, se kterou nová
-položka začíná, vaší hodnotou není, takže měna ze skenu začíná zaškrtnutá.
+kterou vyplnil dřívější sken, se počítá jako vaše. Výchozí měna nové
+položky vaší hodnotou není, takže měna ze skenu je zpočátku zaškrtnutá.
 Vaší hodnotou není ani krátký název, který formulář vytvoří z názvu, jenž jste
 zadali, ani [vlastní pole](../custom-fields/), které pořád obsahuje výchozí
 hodnotu danou typem položky. Když položku upravujete, počítají se její
@@ -132,8 +132,8 @@ zobrazí u souboru jako čip s jiskrou: faktura nebo účtenka dostane štítek
 označený stejnou jiskrou; přepište ho, chcete-li ho změnit. Co nastavíte sami,
 zůstane: soubor, kterému jste dali název, si ho ponechá, soubor, který už
 jeden z těchto čtyř štítků má, jiný nedostane, a sken nevrátí štítek, který
-jste odebrali, ať ho navrhlo kolik skenů chce. Jakmile navržený název
-změníte, i zpět na název souboru, další skeny už název nechají být. Štítek,
+jste odebrali, bez ohledu na to, kolik skenů ho navrhlo. Jakmile navržený
+název změníte, i zpět na název souboru, další skeny už název nemění. Štítek,
 který ručně přidáte zpět, je váš a zobrazí se bez jiskry.
 
 Když dokončujete uložený koncept, soubor, který už koncept obsahuje (v části
@@ -147,16 +147,16 @@ Několik věcí, které je dobré vědět:
 - Pokud AI najde víc než jeden produkt, zobrazí výzvu
   **Vyberte, kterou položku přidat** a předvyplní tu, kterou zvolíte. Ostatní
   pak přidejte zvlášť.
-- Pokud rozpoznávání obrazu pomocí AI není zapnuté, uvidíte o tom zprávu;
+- Pokud skenování pomocí AI není zapnuté, uvidíte o tom zprávu;
   pokračujte kliknutím na **Vyplnit ručně**.
-- Skenování má omezenou frekvenci, takže vás aplikace občas může požádat,
+- Počet skenování je omezený, takže vás aplikace občas může požádat,
   abyste chvíli počkali.
 
 Více o přílohách najdete na stránce [Soubory a fotky](../files-and-photos/).
 
 ## Přidání položek ze souborů {#add-items-from-files}
 
-Pokud je na vašem serveru zapnuté rozpoznávání obrazu pomocí AI, můžete mu
+Pokud je na vašem serveru zapnuté skenování pomocí AI, můžete mu
 předat dávku účtenek, faktur a fotek produktů a pro každý produkt, který
 chcete ponechat, dostanete [koncept](#drafts-of-a-new-item). Skenování běží na
 serveru, takže během něj můžete stránku zavřít nebo pokračovat v jiném
@@ -169,15 +169,15 @@ zařízení.
    dávka pojme, jak velký může každý být a kolik skenů proběhne za hodinu.
    Soubor, který odeslat nelze, zůstane v seznamu s uvedeným důvodem a vynechá
    se: typ, který sken nečte (čte JPEG, PNG, WebP a PDF), příliš velký soubor
-   nebo soubor nad limit dávky. Nepřečte ani fotku HEIC, formát, který iPhony
+   nebo soubor nad limit dávky. Nepřečte ani fotku ve formátu HEIC, který iPhony
    používají ve výchozím nastavení: uložte ji jako JPEG a přidejte ji znovu.
 3. Ve výchozím nastavení je každý soubor samostatný nákup. Z účtenky, na které
    je několik produktů, vznikne jeden produkt za každý řádek. Pokud všechny
-   soubory ukazují jednu položku (například fotka položky, jejího štítku a její
-   účtenka), zapněte **Všechny soubory ukazují jednu položku**: naskenují se
+   soubory ukazují jednu položku (například fotka položky, fotka jejího štítku
+   a účtenka), zapněte **Všechny soubory ukazují jednu položku**: naskenují se
    společně a vznikne z nich jeden produkt.
 4. Klikněte na **Naskenovat N souborů**. Soubory se nahrají jeden po druhém,
-   pak se dávka zařadí do fronty a otevře se stránka její kontroly.
+   pak se dávka zařadí do fronty a otevře se stránka s její kontrolou.
 
 ### Kontrola dávky {#review-a-batch}
 
@@ -199,13 +199,13 @@ stejnými kusy (dva hrnky za 24,00) ukazuje **Množství** 2 s částkou celého
 - Otevřete **N použitých údajů** a uvidíte každou hodnotu, kterou sken
   přečetl, s mírou jistoty a pod názvem každého pole i hodnoty, které přečetl
   pro [vlastní pole](../custom-fields/#custom-fields-read-by-ai) vaší
-  skupiny. Hodnota přečtená s jistotou pod 30 % začíná odškrtnutá. Když
-  hodnotu odškrtnete, zůstane dané pole v konceptu prázdné. Prázdná zůstane
+  skupiny. Hodnota přečtená s jistotou pod 30 % je zpočátku nezaškrtnutá.
+  Když zaškrtnutí hodnoty zrušíte, zůstane dané pole v konceptu prázdné. Prázdná zůstane
   i hodnota, kterou sken nepřečetl: neznámá cena není cena 0. Viz
   [Neznámá částka není nula](#unknown-is-not-zero).
 - Klikněte na **Vytvořit N konceptů**. Každý zaškrtnutý produkt dostane právě
   jeden koncept a produkty, které jste nezaškrtli, se označí jako
-  **Vynecháno**. Pokud není zaškrtnutý žádný, tlačítko zní **Vynechat vše**.
+  **Vynecháno**. Pokud není zaškrtnutý žádný, má tlačítko text **Vynechat vše**.
   Volba, kterou jste právě udělali a která se ještě ukládá, dorazí na server
   dřív, takže ji koncepty vždy dostanou.
 
@@ -229,18 +229,18 @@ Další akce na stránce kontroly:
   zastaveny. Už naskenované soubory se znovu neskenují, takže otevření stránky
   ani opakování nikdy sken nezopakuje.
 - **Naskenovat znovu** naskenuje jeden soubor znovu a nahradí jeho produkty.
-  Nabízí se, dokud soubor nečeká ani se neskenuje a žádný z jeho produktů nemá
-  koncept, a během vytváření konceptů je nedostupné. Pokud vznikl koncept,
+  Nabízí se, když soubor nečeká ani se neskenuje a žádný z jeho produktů nemá
+  koncept, a během vytváření konceptů je neaktivní. Pokud vznikl koncept,
   který stránka ještě neukázala (odpověď na **Vytvořit N konceptů** se
-  ztratila), nebo se soubor po **Zastavit skenování** pořád skenuje, stránka
+  ztratila), nebo se soubor po kliknutí na **Zastavit skenování** pořád skenuje, stránka
   to oznámí a nic nenaskenuje; pak koncepty ukáže.
-- Tlačítko koše dávku odstraní. Koncepty z ní vytvořené zůstanou; její
+- Tlačítko s ikonou koše dávku odstraní. Koncepty z ní vytvořené zůstanou; její
   soubory, které nic jiného nepoužívá, půjdou do [Koše](../trash/).
 
 Dávky jsou uvedené na kartě **Přidáno ze souborů** v horní části stránky
 **Všechny položky** se souhrnem, například „2 koncepty vytvořeny, 1 soubor
 nečitelný“. **Zkontrolovat** otevře dávku, která na vás čeká, a **Otevřít**
-otevře kteroukoli jinou. Tlačítko koše odstraní dávku, která se právě
+otevře kteroukoli jinou. Tlačítko s ikonou koše odstraní dávku, která se právě
 neskenuje.
 
 [Schránka](../inbox/#finish-a-batch-of-files) uvádí každou dávku, která není
@@ -274,7 +274,7 @@ se neskenuje, takže si ponechá název, se kterým přišel.
 
 Soubor dostane nový název a štítek ve stejném kroku, který ho označí jako
 naskenovaný, takže stránka dávky je ukáže, jakmile je soubor naskenovaný, bez
-nového načtení. Chcete-li je zkontrolovat nebo změnit, otevřete koncept: jeho
+nutnosti stránku znovu načíst. Chcete-li je zkontrolovat nebo změnit, otevřete koncept: jeho
 soubory jsou v kroku **Soubory** v části **Uloženo s konceptem**.
 
 ## Všechna pole {#all-the-fields}
@@ -287,13 +287,13 @@ jsou označená hvězdičkou).
 | Pole | Poznámky |
 | --- | --- |
 | **Název** * | Celý název, např. „Myčka nádobí Bosch SMV6ZCX42E“. |
-| **Krátký název** * | Označení o 1–40 znacích, které se používá v kompaktních seznamech. U nové položky se při psaní řídí názvem, zkráceným na celá slova o nejvýše 20 znacích, dokud nezadáte vlastní krátký název. |
+| **Krátký název** * | Označení o 1–40 znacích, které se používá v kompaktních seznamech. U nové položky se při psaní řídí názvem zkráceným na celá slova v délce nejvýše 20 znaků, dokud nezadáte vlastní krátký název. |
 | **Značka** | Kdo věc vyrobil, např. „Bosch“. Nejvýše 100 znaků. Při psaní se nabízejí značky, které už vaše skupina používá, nejčastější první; vyberte jednu kliknutím, nebo šipkami a klávesou Enter. |
-| **Model** | Název nebo číslo modelu, např. „SMV6ZCX42E“. Nejvýše 100 znaků. Kompaktní karty, řádky seznamu a stránka položky ukazují pod názvem položky „Značka · Model“; položka bez obojího tam ukazuje svůj krátký název. Karty s fotkami ukazují pod názvem „Značka · Model“, pokud položka má aspoň jedno z nich. |
+| **Model** | Název nebo číslo modelu, např. „SMV6ZCX42E“. Nejvýše 100 znaků. Kompaktní karty, řádky seznamu a stránka položky ukazují pod názvem položky „Značka · Model“; položka, která nemá ani jedno, tam ukazuje svůj krátký název. Karty s fotkami ukazují pod názvem „Značka · Model“, pokud položka má aspoň jedno z nich. |
 | **Adresy URL produktu** | Odkazy na stránku produktu, podporu nebo dokumentaci. Přidat jich můžete, kolik chcete. |
 | **Typ** * | Jeden z [typů položek](../item-types/) vaší skupiny. Nová skupina začíná typy **Spotřebič**, **Elektronika**, **Vybavení**, **Nábytek**, **Oblečení** a **Ostatní**. Chcete-li přidat nový typ, aniž byste opustili formulář, zvolte **Nový typ** na konci seznamu. |
 | **Množství** * | Kolik kusů vlastníte (viz [Množství a sady](#quantity-and-bundles)). |
-| **Umístění** / **Oblast** | Výběry se objeví při úpravě. Položka přidaná ze seznamu oblasti se do ní zařadí automaticky. Kde položka je: nejdřív vyberte umístění, pak oblast. Obojí je nepovinné. Vlastníci a správci mohou ve výběrech přidat i nové umístění nebo oblast. Viz [Umístění a oblasti](../locations-and-areas/). |
+| **Umístění** / **Oblast** | Výběrová pole se zobrazí při úpravě. Položka přidaná ze seznamu oblasti se do ní zařadí automaticky. Kde položka je: nejdřív vyberte umístění, pak oblast. Obojí je nepovinné. Vlastníci a správci mohou ve výběrových polích přidat i nové umístění nebo oblast. Viz [Umístění a oblasti](../locations-and-areas/). |
 | **Stav** | Jen při úpravě položky a jen pro zobrazení: měníte ho tlačítkem **Změnit stav** na stránce položky (viz [Životní cyklus stavu](#status-lifecycle)). Nová položka začíná ve stavu **Používá se**. |
 
 ### Nákup {#purchase}
@@ -314,10 +314,10 @@ pro **přepočtenou původní cenu** v měně skupiny; viz
 
 | Pole | Poznámky |
 | --- | --- |
-| **Záruka vyprší dne** | Pokud záruka není, nechte pole prázdné. Inventario vám pošle e-mail 60, 30 a 7 dní před tímto datem, pokud jste v **Předvolby → Oznámení** nezvolili jiné dny. |
+| **Záruka vyprší dne** | Pokud záruka není, nechte pole prázdné. Inventario vám pošle e-mail 60, 30 a 7 dní před tímto datem, pokud jste v části **Předvolby → Oznámení** nezvolili jiné dny. |
 | **Poznámky k záruce** | Registrační číslo, prodloužená záruka, kontakt a podobně. |
 
-Živý štítek stavu ukazuje, jak se záruka zobrazí v seznamu: **Aktivní**,
+Odznak stavu průběžně ukazuje, jak se záruka zobrazí v seznamu: **Aktivní**,
 **Brzy vyprší** nebo **Vypršela**. Celý postup práce se zárukami popisuje
 stránka [Záruky, zápůjčky a údržba](../warranties-loans-maintenance/).
 
@@ -340,7 +340,7 @@ soubor podle jeho typu zařadí do kategorie **Obrázky**, **Dokumenty** nebo
 Soubory jsou vždy nepovinné a můžete je přidat kdykoli. Více na stránce
 [Soubory a fotky](../files-and-photos/).
 
-Každý soubor má název a štítky. Název je na začátku název souboru bez přípony
+Každý soubor má název a štítky. Výchozí název je název souboru bez přípony
 (`receipt` pro `receipt.pdf`); chcete-li soubor pojmenovat jinak, přepište
 ho. Štítek a název označené jiskrou navrhla funkce
 [Vyplnit pomocí AI](#fill-with-ai). V dialogu **Přidat položku** se soubory
@@ -350,19 +350,19 @@ neuchovávají: po novém načtení je přidejte znovu.
 
 Soubory, které už jsou uložené s konceptem, jsou uvedené v části **Uloženo
 s konceptem**, každý se svým názvem a štítky, například těmi, které mu dala
-[dávka souborů](#add-items-from-files). Tam je také měňte: štítek se uloží,
+[dávka souborů](#add-items-from-files). Tam je také můžete změnit: štítek se uloží,
 jakmile ho přidáte nebo odeberete, název, jakmile opustíte pole. Název, který
 vymažete, se vrátí na název souboru.
 
 Když kliknete na **Přidat položku**, nejdřív se jeden po druhém nahrají
 soubory a položka se vytvoří, až když jsou nahrané všechny. Dialog zůstane
-po tu dobu otevřený: tlačítko počítá nahrávání (**Nahrávám 1 z 3…**) a každý
+po tu dobu otevřený: tlačítko ukazuje průběh nahrávání (**Nahrávám 1 z 3…**) a každý
 soubor ukazuje, zda se nahrává, je nahraný, nebo nahrání selhalo. Dokud
 nahrávání neskončí, nemůžete měnit formulář ani zavřít dialog. Pokud během
 nahrávání souborů opustíte stránku, například tlačítkem Zpět v prohlížeči,
 nahrávání se po právě nahrávaném souboru zastaví a položka se nevytvoří. Až
 příště otevřete **Přidat položku**, formulář bude obsahovat, co jste zadali,
-a **Přidat položku** bude pokračovat soubory, které ještě chybí. Jakmile jsou
+a tlačítko **Přidat položku** naváže nahráním souborů, které ještě chybí. Jakmile jsou
 soubory nahrané a položka se vytváří, opuštění stránky vytvoření nezastaví
 a položka může vzniknout i tak. Než ji přidáte znovu, podívejte se po ní
 v seznamu položek.
@@ -379,15 +379,15 @@ v seznamu položek.
 - Pokud jsou soubory nahrané, ale položku nelze vytvořit, dialog to oznámí
   a **Zkusit znovu** ji vytvoří s už nahranými soubory.
 - U nové položky soubory čekají v konceptu, dokud položka nevznikne, takže
-  neúspěšné **Přidat položku** nechá tento koncept ve
+  když se **Přidat položku** nezdaří, zůstane tento koncept ve
   [Schránce](../inbox/). Pokud dialog zavřete tlačítkem **Zahodit**, koncept
   se smaže a soubory, které dialog nahrál, půjdou do [Koše](../trash/),
   stejně jako soubor, který ze seznamu odeberete poté, co byl nahraný.
   Koncept, který jste mezitím sami uložili, ze Schránky nebo v jiném
   zařízení, zůstane.
-- Když dokončujete uložený koncept, neúspěšné **Přidat položku** nechá
-  hodnoty konceptu tak, jak byly naposledy uložené. Soubory, které nahrálo,
-  zůstanou u konceptu v části **Uloženo s konceptem**, kde je můžete
+- Když dokončujete uložený koncept a **Přidat položku** se nezdaří, zůstanou
+  hodnoty konceptu tak, jak byly naposledy uložené. Soubory, které se při tom
+  nahrály, zůstanou u konceptu v části **Uloženo s konceptem**, kde je můžete
   odebrat; **Zahodit změny** je neodebere.
 
 Když při úpravě položky kliknete na **Uložit změny**, nejdřív se jeden po
@@ -395,14 +395,14 @@ druhém nahrají nové soubory a připojí se k položce; vaše změny se ulož�
 když jsou u ní všechny. Dialog zůstane po tu dobu otevřený a ukazuje stav
 každého souboru, stejně jako u **Přidat položku**.
 
-- Pokud soubor selže, vaše změny se zatím neuloží. Dialog soubor pojmenuje,
+- Pokud se nahrání souboru nezdaří, vaše změny se zatím neuloží. Dialog soubor pojmenuje,
   označí ho jako **Nahrání selhalo** a zachová, co jste zadali. Soubory, které
   se nahrát podařilo, už jsou u položky a ze seznamu zmizí. **Zkusit znovu**
   pokračuje soubory, které ještě chybí, a pak uloží vaše změny.
 - Soubor, který byl nahraný, ale nepodařilo se ho k položce připojit, půjde do
   [Koše](../trash/), když dialog zavřete bez opakování nebo soubor ze seznamu
   odeberete.
-- Během nahrávání souborů a ukládání úprav ponechá **Zpět** v rámci
+- Během nahrávání souborů a ukládání úprav nechá tlačítko **Zpět** v rámci
   Inventaria editor otevřený. Pokud se uložení nezdaří, **Zahodit** ponechá
   u položky soubory, které už k ní byly připojené.
 
@@ -433,8 +433,8 @@ jedno z těchto polí:
 
 :::note
 Když vyplníte jedno z nich, bude možné položku vykazovat v měně vaší skupiny,
-což je důležité pro [Sestavy a analýzy](../reports/). Měna vaší skupiny se
-nastavuje v části [Nastavení a účet](../settings-and-account/).
+což je důležité pro [Sestavy a analýzy](../reports/). Kde se nastavuje měna
+vaší skupiny, popisuje stránka [Nastavení a účet](../settings-and-account/).
 :::
 
 ### Neznámá částka není nula {#unknown-is-not-zero}
@@ -444,26 +444,26 @@ jako u konceptu. Prázdné pole znamená, že hodnotu neznáte. **0** znamená, 
 víte, že byla nulová.
 
 - **Dárek** nebo zděděná věc: nechte datum nákupu a původní cenu prázdné.
-  Pokud víte, kolik má věc hodnotu, zadejte jen **Aktuální hodnotu**.
+  Pokud víte, jakou má věc hodnotu, zadejte jen **Aktuální hodnotu**.
 - Věc **zdarma**: jako původní cenu zadejte **0**.
 - Cena v jiné měně si vyžádá přepočtenou cenu nebo aktuální hodnotu, jen
   když je původní cena známá. **0** se počítá jako částka.
 
 Na stránce položky, v seznamech a v sestavách se neznámá cena nebo datum
 zobrazí jako **—** a nula jako nula, například **0,00 Kč**. Seznam seřazený
-podle data nákupu nebo podle ceny dává položky bez těchto údajů na konec, ať
+podle data nákupu nebo podle ceny řadí položky bez tohoto údaje na konec, ať
 řadíte kterýmkoli směrem.
 
 Součty sčítají známé ceny a uvádějí, kolik položek vynechávají. Hodnota
 položky je její aktuální hodnota, nebo její nákupní cena v měně skupiny,
 když aktuální hodnota není známá. Karta **Odhadovaná celková hodnota**
-v **Sestavách a analýzách** a **Odhad. hodnota** oblasti pak uvádějí
+na stránce **Sestavy a analýzy** a **Odhad. hodnota** oblasti pak uvádějí
 například „Nezahrnuje 2 položky bez hodnoty“. Když žádná z položek nemá
 známou hodnotu, součet ukáže **—**, ne nulu. Položky označené jako koncept
 a položky, které se už nepoužívají, se do odhadované celkové hodnoty nikdy
 nezapočítávají; Sestavy a analýzy, váš profil a stránka oblasti uvádějí,
 kolik jich je. Pojistná zpráva dělá u svých součtů totéž; viz
-[Sestavy](../reports/).
+[Sestavy a analýzy](../reports/).
 
 ## Uložení jako koncept {#save-as-draft}
 
@@ -481,7 +481,7 @@ souborů. Dokud nějaké existují, řádek v horní části stránky **Všechny
 položky** uvádí jejich počet a nabízí tlačítko **Otevřít schránku**.
 
 - **Pokračovat** otevře koncept v dialogu **Přidat položku** s jeho hodnotami
-  a soubory, na prvním kroku, který ještě potřebuje vyplnit (viz
+  a soubory, na prvním kroku, ve kterém ještě něco chybí (viz
   [Dokončení konceptu](../inbox/#finish-a-draft)). Chcete-li změny uložit,
   zapněte **Uložit jako koncept** a klikněte na **Uložit koncept**; nebo
   položku dokončete a kliknutím na **Přidat položku** ji vytvořte. Soubory
@@ -494,10 +494,11 @@ položky** uvádí jejich počet a nabízí tlačítko **Otevřít schránku**.
 Členové s rolí **Pozorovatel** koncepty vidí, ale nemohou v nich pokračovat
 ani je zahodit.
 
-Koncept není položka. Není v seznamech položek, počtech, výsledcích
+Koncept není položka. Nezobrazuje se v seznamech položek, počtech, výsledcích
 hledání, sestavách, uložených pohledech ani připomínkách a nikdy nevyprší.
 Soubory uložené s konceptem jsou běžné soubory: najdete je na stránce
-[Soubory](../files-and-photos/), připojené k **Koncept:** a názvu konceptu.
+[Soubory](../files-and-photos/), kde je u nich jako připojení uvedeno
+**Koncept:** a název konceptu.
 [Záloha](../backup-and-restore/) celé skupiny koncepty i jejich soubory
 obsahuje a obnovení zálohy je vrátí. [Smazáním účtu](../settings-and-account/)
 se smažou koncepty, které jste založili; jejich soubory zůstanou jako
@@ -515,7 +516,7 @@ neuloží a dialog to oznámí.
 **Uložit jako nový koncept** zachová, co jste zadali, jako samostatný koncept.
 U konceptu, ze kterého se stala položka, přejde **Otevřít položku** místo
 toho na tuto položku a to, co jste zadali v dialogu, zahodí. Dokončený
-koncept se do schránky nevrátí.
+koncept se do Schránky nevrátí.
 
 Koncept si pamatuje [prodejce](../sellers/), kterého jste vybrali. Pokud
 tohoto prodejce někdo smaže dřív, než koncept dokončíte, pole **Prodejce** to
@@ -524,7 +525,7 @@ nevymažete.
 
 Totéž platí pro [typ položky](../item-types/). Pokud někdo smaže typ, který
 koncept uvádí, **Uložit koncept** i **Přidat položku** to oznámí u pole
-**Typ** a ani jedno neprojde, dokud nevyberete jiný typ.
+**Typ** a ani jedno se neprovede, dokud nevyberete jiný typ.
 
 ### Koncepty existující položky {#drafts-of-an-existing-item}
 
@@ -538,8 +539,8 @@ Pokud jste při přidávání své první položky na veřejné úvodní stránc
 zapnuté **Uložit jako koncept**, položka, která se otevře po přihlášení, už
 je ve vaší skupině. Zkontrolujte údaje a v horní části položky zvolte
 **Označit jako zkontrolovanou**. Položka zůstane otevřená, ponechá si své
-fotky a přijde o odznak **Koncept**. Kontrolu můžete vrátit zpět ze zprávy
-s potvrzením.
+fotky a přijde o odznak **Koncept**. Kontrolu můžete vrátit zpět
+v potvrzovací zprávě.
 
 Chcete-li položku později najít, zvolte na stránce **Všechny položky**
 **Zobrazit skryté položky**, nebo ve [Schránce](../inbox/#review-an-item)
@@ -564,11 +565,11 @@ odstraní.
   **Zkusit znovu**. Soubor, který už byl nahraný, se znovu nenahrává.
 - **Přidat položku** nahrává soubory do konceptu stejným způsobem, než
   položku vytvoří, a to, co jste zadali, ponechá v tomto zařízení, dokud
-  položka neexistuje, takže neúspěšné nahrání nic neztratí.
+  položka neexistuje, takže při neúspěšném nahrání o nic nepřijdete.
 - Když se dialog otevře se zadáním uchovaným v tomto zařízení, které ještě
   není uložené jako koncept, upozorní na to poznámka **Obnoveno z tohoto
   zařízení**.
-- Dialog drží svůj koncept ve skupině, ve které jste ho otevřeli. Koncept,
+- Dialog ukládá svůj koncept do skupiny, ve které jste ho otevřeli. Koncept,
   jeho uložené soubory a to, co dialog ještě odesílá, když ho opustíte,
   například tlačítkem **Zpět** v prohlížeči, zůstanou v této skupině, i když
   mezitím přepnete do jiné skupiny.
@@ -595,7 +596,7 @@ seznamu.
 
 Volbou **Zobrazit všechny podrobnosti** otevřete celou stránku se všemi
 kartami. Tlačítko **Zpět** v prohlížeči vás pak jedním krokem vrátí do
-kolekce. **Vpřed** znovu otevře celou stránku. Odkaz otevřený na nové kartě
+seznamu. **Vpřed** znovu otevře celou stránku. Odkaz otevřený na nové kartě
 vede rovnou na celou stránku.
 
 Na úzké obrazovce se řada karet posouvá do strany samostatně, zatímco zbytek
@@ -623,7 +624,7 @@ zobrazení zavřete. Položka bez fotky místo ní ukazuje ikonu svého typu.
   Kliknutím na štítek, prodejce, oblast nebo typ (pod názvem) otevřete
   stránku **Všechny položky** filtrovanou jen podle této hodnoty, včetně
   skrytých položek.
-- **Záruka**: konec platnosti, poznámky a připomínka, kolik času zbývá. Viz
+- **Záruka**: konec platnosti, poznámky a údaj, kolik času zbývá. Viz
   [Záruky, zápůjčky a údržba](../warranties-loans-maintenance/).
 - **Soubory**: všechny soubory připojené k této položce, které lze filtrovat
   podle **Vše**, **Obrázky**, **Dokumenty**, **Faktury** nebo **Ostatní**,
@@ -634,7 +635,7 @@ zobrazení zavřete. Položka bez fotky místo ní ukazuje ikonu svého typu.
 - **Údržba**: plán a historie údržby.
 
 Karty **Záruka**, **Zápůjčka**, **Servis** a **Údržba** chybí, když vaše
-skupina danou sekci skrývá, pokud položka nemá záruku, zápůjčku, servis
+skupina danou sekci skrývá, ledaže položka má záruku, zápůjčku, servis
 nebo plán údržby.
 
 ![Karta Soubory položky s připojenou fotkou, akcemi nahrání a připojení a přepínačem mřížky a seznamu](../../../assets/screenshots/item-files.png)
@@ -646,13 +647,13 @@ Záhlaví navíc obsahuje:
 - **Změnit stav** nabídne změny stavu, které položka umožňuje (viz
   [Životní cyklus stavu](#status-lifecycle)). Má ho i Rychlý náhled.
 - **Pojistný report** a **Tisk**: zobrazení k tisku (viz
-  [Sestavy](../reports/) a [Tisk položky](#print-an-item)).
+  [Sestavy a analýzy](../reports/) a [Tisk položky](#print-an-item)).
 - **Vytisknout štítek** (tlačítko s QR kódem): štítek pro tuto položku (viz
   [Inventární čísla a QR štítky](#asset-ids-and-qr-labels)).
 - **Přesunout do jiné skupiny** (tlačítko se dvěma šipkami): viz
   [Přesun položky do jiné skupiny](#move-an-item-to-another-group).
 - **Smazat**: přesune položku spolu se soubory připojenými jen k ní do
-  [Koše](../trash/), odkud ji můžete 30 dní obnovit. Soubor, který je
+  [Koše](../trash/), odkud ji můžete do 30 dní obnovit. Soubor, který je
   připojený i k jiné položce, umístění nebo oblasti, tam zůstane.
 
 Sekce **Historie** uvádí každou změnu (kdo, kdy a co), včetně změn stavu,
@@ -662,18 +663,18 @@ ceny, oblasti nebo titulní fotky a ještě jeden řádek za ostatní pole, kter
 změnilo, například název nebo typ.
 
 **Datum přidání** je den, kdy byla položka přidána, a **Naposledy upraveno**
-den, kdy se naposledy změnila, obojí v UTC, časovém pásmu časů v Historii.
+den, kdy se naposledy změnila, obojí v UTC, ve stejném časovém pásmu jako časy v Historii.
 Za změnu se počítá každá úprava, stejně jako
 [hromadná změna](#select-and-change-items-in-bulk) a
 [**Označit jako zkontrolovanou**](../inbox/#review-an-item); přejmenování
 nebo smazání štítku, který položka nese, nikoli.
-Položka bez Data přidání ho dostane z řádku **Položka přidána** ve své
-Historii, když se spustí server. Položka bez tohoto řádku zůstane
-s prázdným Datem přidání. Prázdné Naposledy upraveno zůstane prázdné až do
-příští změny položky.
+Položka bez data přidání ho dostane z řádku **Položka přidána** ve své
+Historii při spuštění serveru. Položka bez tohoto řádku zůstane
+s prázdným polem Datum přidání. Prázdné pole Naposledy upraveno zůstane
+prázdné až do příští změny položky.
 [Obnovená](../backup-and-restore/) položka si ponechá data, která nese její
 záloha, a datum, které v záloze chybí, se nastaví na den obnovení. Výjimkou je
-obnovení, které se slučuje s položkou, kterou už máte: když záloha nemá Datum
+obnovení, které se slučuje s položkou, kterou už máte: když záloha nemá datum
 přidání, položka si ponechá svoje, nebo zůstane bez něj, pokud ho neměla.
 
 :::note
@@ -688,16 +689,16 @@ a modelem, základní údaje (oblast, množství, stav, sériové číslo a kaž
 vlastní pole, pro které má položka hodnotu), údaje o nákupu s prodejcem a její
 štítky, další sériová čísla, čísla dílů a poznámky. Značka, model, prodejce
 nebo vlastní pole, které položka nemá, se vynechají. Kliknutím na **Tisk**
-nahoře stránku vytisknete nebo uložíte jako PDF; tlačítka se na papír
-nedostanou.
+nahoře stránku vytisknete nebo uložíte jako PDF; tlačítka se
+nevytisknou.
 
 ![Zobrazení položky k tisku se značkou a modelem, základními údaji s vlastními poli, údaji o nákupu s prodejcem a doplňky](../../../assets/screenshots/item-print.png)
 
 ## Úprava položky {#edit-an-item}
 
 V Rychlém náhledu nebo na stránce položky zvolte **Upravit**. Obojí otevře
-stejný formulář na celé stránce. Můžete si také uložit záložku s adresou
-položky, za kterou přidáte `/edit`.
+stejný formulář na celé stránce. Do záložek si můžete uložit i adresu
+položky doplněnou o `/edit`.
 
 Formulář seskupuje související pole.
 
@@ -722,9 +723,9 @@ Formulář seskupuje související pole.
 ![Pole nákupu ve světlém a tmavém motivu s původní cenou v USD a aktuální hodnotou v českých korunách](../../../assets/screenshots/item-edit-fields.png)
 
 **Uložit změny** a **Zrušit** zůstávají při posouvání dole. Z Rychlého
-náhledu vás vrátí do kolekce. Z celé stránky položky vás vrátí na kartu, na
-které jste byli. Pokud jste editor otevřeli přímo, ukážou celou stránku
-položky.
+náhledu vás vrátí do seznamu. Z celé stránky položky vás vrátí na kartu, na
+které jste byli. Pokud jste editor otevřeli přímo, přejdete na celou
+stránku položky.
 
 Když odcházíte s neuloženými úpravami, zvolte **Uložit**, **Zahodit**, nebo
 **Pokračovat v úpravách**. To platí i při přepnutí skupiny, přechodu na
@@ -736,12 +737,12 @@ Odkazy, další sériová čísla, čísla dílů, stav a přepínač konceptu v
 formuláři nejsou. **Všechna pole** otevře dialog krok za krokem se vším, co
 jste zatím zadali. Dialog stav ukazuje, ale nemění ho.
 Pokud dialog po provedení změn zavřete, **Zahodit** ponechá úpravy, které jste
-v hlavním formuláři udělali před otevřením **Všech polí**. Uložení v dialogu
+v hlavním formuláři udělali před otevřením dialogu **Všechna pole**. Uložení v dialogu
 uloží obě sady úprav a editor zavře.
 
 Pokud se položka změní poté, co jste otevřeli formulář úprav, například proto,
 že jí hromadná akce přidala štítek nebo ji někdo uložil v jiném zařízení,
-**Uložit změny** neuloží. Uložení by vrátilo to, co ukazuje formulář, a tuto
+tlačítko **Uložit změny** změny neuloží. Uložení by vrátilo to, co ukazuje formulář, a tuto
 změnu by zrušilo. Formulář oznámí, že se položka od otevření změnila,
 a nabídne **Načíst znovu**, které ukáže položku v aktuálním stavu; proveďte
 změny znovu a uložte je. Dialog **Všechna pole** se chová stejně a požádá vás,
@@ -752,18 +753,18 @@ stránka ukáže položku v aktuálním stavu a můžete to zkusit znovu.
 ### Rychlé úpravy {#quick-edits}
 
 Chcete-li změnit jen umístění, štítky nebo poznámky, formulář úprav
-nepotřebujete. Na kartě **Podrobnosti** klikněte na tužku vedle **Umístění**
-(na celé stránce **Oblast**), **Štítků** nebo **Poznámek**. Pole se stane
+nepotřebujete. Na kartě **Podrobnosti** klikněte na tužku vedle pole **Umístění**
+(na celé stránce **Oblast**), **Štítky** nebo **Poznámky**. Pole se stane
 upravitelným přímo na místě; změnu ponecháte tlačítkem **Uložit**, nebo ji
 zahodíte tlačítkem **Zrušit**. Zbytek položky zůstane beze změny.
 
 **Umístit do umístění** na pruhu s výzvou k zařazení otevře stejnou rychlou
 úpravu umístění.
 
-### Návrat do kolekce {#return-to-your-collection}
+### Návrat do seznamu {#return-to-your-collection}
 
-**Zpět na položky** vás vrátí do kolekce, ze které jste položku otevřeli,
-včetně její oblasti nebo uloženého pohledu, hledání, filtrů, řazení,
+**Zpět na položky** vás vrátí do seznamu, ze kterého jste položku otevřeli,
+včetně jeho oblasti nebo uloženého pohledu, hledání, filtrů, řazení,
 rozložení a stránky. Pokud položka pořád odpovídá, můžete pokračovat od její
 karty nebo řádku.
 
@@ -780,10 +781,10 @@ položku zařadit později, a klikněte na **Přesunout**. Položka se otevře v
 nové skupině.
 
 Vše, co k položce patří, jde s ní: její fotky a soubory, historie, zápůjčky,
-servisy, údržba, připomínky a připomínky záruky. V nové skupině platí:
+servisní záznamy, údržba, připomínky a připomínky záruky. V nové skupině platí:
 
 - **Štítky, prodejce, typ a vlastní pole** se párují podle názvu. Když
-  skupina nemá žádné s tímto názvem, dostane nové, zkopírované ze staré
+  skupina nic s tímto názvem nemá, vytvoří se v ní kopie ze staré
   skupiny.
 - **Inventární číslo** zůstane stejné, pokud je toto číslo v nové skupině
   volné. Jinak položka dostane další volné číslo, takže vytiskněte nový
@@ -796,8 +797,8 @@ servisy, údržba, připomínky a připomínky záruky. V nové skupině platí:
     položek staré skupiny na tuto položku;
   - pole, jehož název nová skupina už používá pro pole jiného typu, například
     pole s datem tam, kde má nová skupina textové pole;
-  - pole, pro které nová skupina nemá místo, protože už má nejvyšší počet
-    vlastních polí, jaký skupina může mít.
+  - pole, pro které nová skupina nemá místo, protože už má maximální počet
+    vlastních polí.
 
   Přesun oznámí, kolik hodnot zahodil, takže po přesunu mezi skupinami, které
   používají vlastní pole odlišně, zkontrolujte pole položky.
@@ -807,7 +808,7 @@ skupin.
 
 Pokud obě skupiny používají různé měny, dialog si vyžádá **kupní cenu**
 a **současnou hodnotu** položky v měně nové skupiny. Pokud hodnotu neznáte,
-nechte pole prázdné. Původní kupní cena zůstane v měně, ve které jste platili.
+nechte pole prázdné. Původní cena zůstane v měně, ve které jste platili.
 
 Potřebujete oprávnění upravovat položky v obou skupinách: pozorovatel nové
 skupiny do ní položky přesunout nemůže. Položku, která je zapůjčená nebo je
@@ -818,8 +819,8 @@ Jak přesunout několik položek najednou, popisuje oddíl
 
 ## Inventární čísla a QR štítky {#asset-ids-and-qr-labels}
 
-Každá položka dostane **inventární číslo**, krátké číslo jako `A-0042`. Čísla
-se počítají pro každou skupinu zvlášť, začínají na `A-0001` a přidělují se
+Každá položka dostane **inventární číslo**, krátké číslo, například `A-0042`. Čísla
+se v každé skupině počítají zvlášť, začínají na `A-0001` a přidělují se
 v pořadí, v jakém byly položky přidány. Inventární číslo je zobrazené
 v horní části stránky položky vedle stavu.
 
@@ -834,7 +835,7 @@ v horní části stránky položky vedle stavu.
 
 ### Tisk štítků {#print-labels}
 
-Štítek nese QR kód, inventární číslo a název položky. Naskenováním QR kódu
+Na štítku je QR kód, inventární číslo a název položky. Naskenováním QR kódu
 fotoaparátem telefonu se otevře stránka položky. Pokud v tomto telefonu
 nejste přihlášeni, Inventario vás nejdřív požádá o přihlášení a pak položku
 otevře.
@@ -857,8 +858,8 @@ Stránka se štítky ukazuje náhled ve skutečné velikosti. Vyberte
 - **Arch A4, 3 × 7 (Avery L7160)**: 21 štítků na arch A4.
 - **Arch Letter, 3 × 10 (Avery 5160)**: 30 štítků na arch US Letter.
 
-U archu ponechá **Přeskočit pozice** první pozice prázdné, takže můžete
-načatý arch poslat tiskárnou znovu. Pak klikněte na **Tisk**.
+U archu nechá volba **Přeskočit pozice** první pozice prázdné, takže můžete
+načatý arch vložit do tiskárny znovu. Pak klikněte na **Tisk**.
 
 :::caution[Tiskněte ve skutečné velikosti]
 V dialogu tisku nastavte měřítko na 100 % (skutečná velikost) a okraje na
@@ -875,8 +876,8 @@ zatím k dispozici není. Štítek otevřete aplikací fotoaparátu v telefonu.
 Titulní fotka je obrázek, který se zobrazuje na kartě položky na stránce
 **Všechny položky** a vedle podrobností na stránce položky. Pokud jste žádnou
 nevybrali, Inventario použije první připojenou fotku. Chcete-li ji nastavit
-nebo změnit, otevřete kartu **Soubory**, najděte požadovaný obrázek a zvolte
-jeho nastavení jako titulního. Titulní fotku můžete také zrušit, a pak se
+nebo změnit, otevřete kartu **Soubory**, najděte požadovaný obrázek a nastavte
+ho jako titulní. Titulní fotku můžete také zrušit, a pak se
 použije první fotka.
 
 V Rychlém náhledu klikněte na titulní fotku, nebo na ni přejděte a stiskněte
@@ -948,7 +949,7 @@ najdete:
 - **Umístění**: zúží výběr na položky v oblastech jednoho
   [umístění](../locations-and-areas/), nebo **Všechna umístění**. Nabídka
   **Oblast** pak uvádí jen oblasti tohoto umístění. Výběr umístění vypne
-  **Bez umístění**, protože položka bez oblasti není v žádném umístění.
+  filtr **Bez umístění**, protože položka bez oblasti není v žádném umístění.
 - **Oblast**: zúží výběr na jednu oblast, nebo **Všechny oblasti**.
 - **Prodejce**: ukáže položky koupené od jednoho nebo více
   [prodejců](../sellers/). Nabídka se objeví, jakmile má vaše skupina
@@ -958,7 +959,7 @@ najdete:
   [vlastních polí](../custom-fields/#find-items-by-their-custom-fields) vaší
   skupiny. Nabídka se objeví, jakmile má vaše skupina vlastní pole.
 - **Záruka**: filtr podle data konce záruky: **Zbývá víc než 60 dní**,
-  **Brzy vyprší** (do 60 dnů), **Vypršela** nebo **Bez data konce**. Rozsahy
+  **Brzy vyprší** (do 60 dní), **Vypršela** nebo **Bez data konce**. Rozsahy
   se nepřekrývají. Když jsou neaktivní položky skryté, což je výchozí stav,
   první dva rozsahy uvádějí stejné položky jako **Dnes v záruce**.
 - **Zapůjčeno**: ukáže jen položky, které jsou právě zapůjčené.
@@ -972,7 +973,7 @@ najdete:
 - **Seřadit podle**: **Název**, **Datum přidání**, **Datum nákupu**,
   **Aktuální hodnota**, **Původní cena**, **Množství** nebo jedno z vlastních
   polí vaší skupiny. Položky s neznámým datem, cenou nebo hodnotou vlastního
-  pole jsou v obou směrech na konci.
+  pole jsou při obou směrech řazení na konci.
 - **Vymazat filtry**: odebere všechny filtry i hledání a znovu skryje
   neaktivní položky. Řazení a zobrazení zůstanou.
 - **Skrýt neaktivní / Zobrazují se neaktivní**: přepíná mezi výchozím
@@ -987,7 +988,7 @@ dělá nabídka řazení a zobrazení):
   Mřížka pojme na široké obrazovce až šest karet v řadě.
 - **Kompaktní karty**: miniatura vedle názvu, oblasti a hodnoty. Místo řádku
   s oblastí se může zobrazit shoda z hledání. Šipkou dolů pod **Detail**
-  zobrazíte celý text, zkontrolujete štítky stavu nebo uvidíte štítky
+  zobrazíte celý text, zkontrolujete označení stavu nebo uvidíte štítky
   a datum nákupu.
 - **Seznam**: jeden řádek na položku. **Sloupce** přidá až čtyři vlastní pole
   vaší skupiny. Na úzkých obrazovkách se oblast, hodnota a stav přesunou pod
@@ -999,18 +1000,18 @@ zvolte **Detail** a přejděte rovnou na stránku položky. Oba odkazy lze otev�
 i na nové kartě. Zaškrtávacím políčkem vyberete položky pro hromadné akce.
 Tlačítko Zpět v prohlížeči vás vrátí ke stejnému hledání a stránce. Tyto
 ovládací prvky fungují i uvnitř [oblasti](../locations-and-areas/), jen bez
-**Umístění**, **Oblasti**, **Bez umístění** a **Pohledů**.
+filtrů **Umístění**, **Oblast**, **Bez umístění** a nabídky **Pohledy**.
 
-Když je položek víc než 24, **Položek na stránku** pod seznamem nabídne
+Když je položek víc než 24, volba **Položek na stránku** pod seznamem nabízí
 **24**, **48** nebo **96** položek na stránku. Inventario si zobrazení
-a velikost stránky pamatuje v tomto zařízení. Výchozí zobrazení
-v [Předvolbách](../settings-and-account/) určuje zobrazení, dokud si zde
+a velikost stránky pamatuje v tomto zařízení. Nastavení **Výchozí zobrazení**
+v [Předvolbách](../settings-and-account/) určuje zobrazení, dokud si tady
 nevyberete jiné, a jeho změna v Předvolbách tuto volbu zruší v zařízení,
-ve kterém ji měníte. Jiná velikost stránky než 24 je součástí adresy URL
+ve kterém ho měníte. Jiná velikost stránky než 24 je součástí adresy URL
 stránky, takže stránka uložená do záložek nebo sdílená ukazuje stejné
 položky v jakémkoli zařízení.
 
-**Pohledy** vedle tlačítek zobrazení uloží aktuální filtry pod názvem; viz
+**Pohledy** vedle tlačítek zobrazení uloží aktuální filtry pod zvoleným názvem; viz
 [Uložené pohledy](#saved-views).
 
 ### Na telefonu {#on-a-phone}
@@ -1018,17 +1019,17 @@ položky v jakémkoli zařízení.
 Na úzké obrazovce panel nástrojů obsahuje pole hledání a jednu řadu tlačítek:
 
 - **Filtry** otevře ze spodní části obrazovky panel s filtry uvedenými výše
-  a se **Skrýt neaktivní**. Každý filtr se použije hned, jak ho vyberete,
+  a s přepínačem **Skrýt neaktivní**. Každý filtr se použije hned, jak ho vyberete,
   a tlačítko dole na panelu ukazuje, kolik položek odpovídá. Panel zavřete
-  tímto tlačítkem, tlačítkem zavření nebo klávesou Escape. Zavře ho i gesto
-  zpět a tlačítko **Zpět** v prohlížeči a ponechají vás v seznamu
-  s vybranými filtry. Když jsou použité filtry, tlačítko **Filtry** ukazuje
-  jejich počet.
+  tímto tlačítkem, tlačítkem zavření nebo klávesou Escape. Zavřít ho můžete i gestem
+  zpět nebo tlačítkem **Zpět** v prohlížeči; zůstanete pak v seznamu
+  s vybranými filtry. Když jsou nějaké filtry použité, tlačítko **Filtry**
+  ukazuje jejich počet.
 - Použité filtry se zobrazí jako čipy pod touto řadou, například
   **Používá se** nebo **Zapůjčeno**. Klepnutím na čip daný filtr odeberete,
   tlačítkem **Vymazat filtry** odeberete všechny i s hledáním.
-- **Pohledy** na stránce Všechny položky ukazují ikonu záložky, dokud není
-  otevřený uložený pohled; pak ukazují název pohledu.
+- Tlačítko **Pohledy** na stránce Všechny položky ukazuje ikonu záložky,
+  dokud není otevřený uložený pohled; pak ukazuje název pohledu.
 - Tlačítko se šipkami otevře nabídku řazení a zobrazení: **Seřadit podle**,
   **Pořadí** (**Vzestupně** nebo **Sestupně**), tři zobrazení a v zobrazení
   Seznam **Sloupce vlastních polí**, které se mají zobrazit, pokud má vaše
@@ -1036,7 +1037,7 @@ Na úzké obrazovce panel nástrojů obsahuje pole hledání a jednu řadu tlač
 
 :::tip[Uložte si filtrovaný pohled do záložek]
 Vaše filtry a řazení jsou uložené v adrese URL stránky, takže filtrovaný
-pohled můžete uložit do záložek nebo sdílet. Pokud odkaz žádá filtr, který
+pohled můžete uložit do záložek nebo sdílet. Pokud odkaz obsahuje filtr, který
 seznam neumí použít (například stav, který neexistuje), stránka uvede, kterou
 část odkazu nemůže použít, a místo seznamu, který ji ignoruje, nabídne
 **Vymazat filtry**.
@@ -1049,17 +1050,17 @@ hledání i okno hledání v horní části každé stránky (viz
 [Vyhledávání](../getting-started/#find-anything)) hledají položky
 stejně:
 
-- **Musí odpovídat každé slovo**, každé v názvu, krátkém názvu, značce,
+- **Musí se shodovat každé slovo**, a to v názvu, krátkém názvu, značce,
   modelu, sériových číslech, číslech dílů, štítcích, poznámkách, poznámkách
-  k záruce, poznámce ke stavu nebo ve vlastním poli. `drill garage` najde
-  položku s názvem „Drill“, která má štítek „Garage“, ale ne položku, která
+  k záruce, poznámce ke stavu nebo ve vlastním poli. `vrtačka garáž` najde
+  položku s názvem „Vrtačka“, která má štítek „Garáž“, ale ne položku, která
   má jen jedno z obou slov.
 - Frázi dejte do **dvojitých uvozovek**, aby se hledala jako celek:
-  `"power drill"`.
+  `"příklepová vrtačka"`.
 - Na velikosti písmen nezáleží a slovo se shoduje kdekoli uvnitř pole:
   `1234` najde sériové číslo `SN-1234`.
-- Slovo se shoduje se **štítkem** podle jeho názvu, takže hledání `fragile`
-  najde položky se štítkem „Fragile“. Počítají se jen štítky položek, štítky
+- Slovo se shoduje se **štítkem** podle jeho názvu, takže hledání `křehké`
+  najde položky se štítkem „Křehké“. Počítají se jen štítky položek, štítky
   souborů ne.
 - Slovo, které je inventárním číslem (`A-0042`, `#42`, `42`), najde i tuto
   položku.
@@ -1068,11 +1069,11 @@ stejně:
 
 Když položka odpovídá podle něčeho jiného než podle názvu, řádek pod názvem
 uvede podle čeho, například **Sériové číslo: SN-1234**,
-**Model: SMV6ZCX42E**, **Štítek: Garage** nebo krátký úryvek poznámek.
+**Model: SMV6ZCX42E**, **Štítek: Garáž** nebo krátký úryvek poznámek.
 
-**Všechny položky** ve výchozím stavu skrývá položky označené jako koncepty
-a položky, které se už nepoužívají. Pokud jsou skryté všechny shody,
-**Zobrazit skryté položky** je ukáže, aniž by vymazalo hledání.
+Stránka **Všechny položky** ve výchozím stavu skrývá položky označené jako
+koncepty a položky, které se už nepoužívají. Pokud jsou skryté všechny shody,
+tlačítko **Zobrazit skryté položky** je ukáže, aniž by vymazalo hledání.
 [Stránka hledání](../getting-started/#find-anything) je zahrnuje od začátku,
 stejně jako její odkaz na všechny odpovídající položky.
 
@@ -1107,7 +1108,7 @@ tohoto štítku, včetně skrytých položek.
 
 ### Uložené pohledy {#saved-views}
 
-Uložený pohled uchovává sadu filtrů, hledání, řazení a zobrazení pod názvem,
+Uložený pohled uchovává sadu filtrů, hledání, řazení a zobrazení pod zvoleným názvem,
 takže seznam, který často otevíráte, máte na jedno kliknutí.
 
 1. Nastavte seznam podle potřeby.
@@ -1117,17 +1118,17 @@ takže seznam, který často otevíráte, máte na jedno kliknutí.
    nebo obojí.
 5. Klikněte na **Uložit pohled**.
 
-Pohled na postranním panelu se objeví v části **Uložené pohledy** s počtem
-položek, které uvádí. Pohled v **Sestavách a analýzách** dostane kartu s tímto
-počtem a svými prvními pěti položkami. Počet se počítá stejně jako seznam,
+Pohled v postranním panelu se objeví v části **Uložené pohledy** s počtem
+položek, které uvádí. Pohled na stránce **Sestavy a analýzy** dostane kartu
+s tímto počtem a svými prvními pěti položkami. Počet se počítá stejně jako seznam,
 takže postranní panel, přehled i otevřený pohled se shodují.
 
-Kde se pohled zobrazuje, je vaše vlastní volba. Umístění pohledu na postranní
-panel nebo do **Sestav a analýz** nebo jeho odebrání mění jen to, co vidíte
-vy: každý člen si pohledy, které vidí, umisťuje sám.
+Kde se pohled zobrazuje, je vaše vlastní volba. Přidání pohledu do postranního
+panelu nebo na stránku **Sestavy a analýzy** a jeho odebrání mění jen to, co
+vidíte vy: každý člen si pohledy, které vidí, umisťuje sám.
 
 Data v pohledu zůstávají relativní: pohled s filtrem záruky **Brzy vyprší**
-ukazuje záruky, které končí do 60 dnů ode dne, kdy ho otevřete, ne ode dne,
+ukazuje záruky, které končí do 60 dní ode dne, kdy ho otevřete, ne ode dne,
 kdy jste ho uložili.
 
 Když je pohled otevřený, tlačítko **Pohledy** ukazuje jeho název. Pokud
@@ -1148,27 +1149,27 @@ položky **(typ smazán)**. Přejmenování slugu štítku na stránce
 [Štítky](../tags/) aktualizuje pohledy, které ho používají.
 
 **Spravovat pohledy** v nabídce **Pohledy** nebo ozubené kolo vedle
-**Uložené pohledy** na postranním panelu otevře stránku **Uložené pohledy** se
+**Uložené pohledy** v postranním panelu otevře stránku **Uložené pohledy** se
 všemi pohledy, které vidíte: s vašimi vlastními i se sdílenými. Každý řádek
-ukazuje filtry pohledu a u pohledu na vašem postranním panelu nebo
-v **Sestavách a analýzách** i počet položek. Kterýkoli z nich můžete umístit
-na svůj postranní panel nebo do **Sestav a analýz**. Pohled, který smíte
+ukazuje filtry pohledu a u pohledu ve vašem postranním panelu nebo
+na stránce **Sestavy a analýzy** i počet položek. Kterýkoli z nich můžete
+přidat do svého postranního panelu nebo na stránku **Sestavy a analýzy**. Pohled, který smíte
 měnit, můžete také přejmenovat nebo mu změnit ikonu (**Upravit**), posunout
 nahoru nebo dolů a smazat. Chcete-li změnit filtry pohledu, otevřete ho,
 upravte seznam a zvolte **Uložit změny**.
 
-Dokud nemáte žádné vlastní pohledy, **Sestavy a analýzy** nabízejí několik pro
-začátek: **Končící záruky**, **Zapůjčené**, **Bez umístění** a **Bez
-štítků**. **Přidat** jeden z nich uloží na postranní panel i do **Sestav
-a analýz**. Křížek **×** návrhy skryje.
+Dokud nemáte žádné vlastní pohledy, nabízí stránka **Sestavy a analýzy**
+několik pohledů pro začátek: **Končící záruky**, **Zapůjčené**, **Bez umístění** a **Bez
+štítků**. Tlačítko **Přidat** návrh uloží do postranního panelu i na stránku
+**Sestavy a analýzy**. Křížek **×** návrhy skryje.
 
 #### Osobní a sdílené pohledy {#personal-and-shared-views}
 
 Pohled je **osobní**: vidíte ho jen vy. Chcete-li ho ukázat všem ve skupině,
 zaškrtněte při ukládání nebo úpravě **Sdílet se skupinou**. Ostatní členové
 najdou sdílený pohled v nabídce **Pohledy** a na stránce **Uložené pohledy**;
-na jejich postranním panelu nebo v **Sestavách a analýzách** se zobrazí, až
-když si ho tam umístí. Sdílení pohledu sdílí filtr, ne přístup: každý člen
+v jejich postranním panelu nebo na stránce **Sestavy a analýzy** se zobrazí,
+až když si ho tam přidají. Sdílení pohledu sdílí filtr, ne přístup: každý člen
 vidí položky, které vidět smí. Pozorovatelé mohou mít osobní pohledy; ke
 sdílení je potřeba role **Uživatel** nebo vyšší.
 
@@ -1184,7 +1185,7 @@ sdílených pohledů.
 Pohled používá filtry stránky Všechny položky. Odkaz, který filtruje podle
 data konce záruky, nelze uložit jako pohled, protože by se toto datum nikdy
 neměnilo. Pokud budoucí aktualizace přestane podporovat filtr, který pohled
-používá, pohled ukáže v nabídce **Pohledy** a na postranním panelu
+používá, pohled ukáže v nabídce **Pohledy** a v postranním panelu
 upozornění (**Vyžaduje úpravu**), stránka **Uložené pohledy** filtr
 pojmenuje a pohled se už neotevře: seznam by tento filtr vynechal a ukázal
 víc než pohled. Odkaz nebo záložka na takový pohled místo seznamu ukáže
@@ -1220,24 +1221,24 @@ Na stránce **Všechny položky** můžete pracovat s několika položkami najed
      - **Přesunout do jiné skupiny…**: vyberte skupinu a v ní oblast, stejně
        jako u [jedné položky](#move-an-item-to-another-group). Když skupiny
        používají různé měny, hodnoty každé položky ve staré měně se vymažou
-       a položka, jejíž jediná cena je ve staré měně, selže: přesuňte ji
+       a přesun položky, jejíž jediná cena je ve staré měně, selže: přesuňte ji
        samostatně, abyste mohli zadat její hodnoty.
      - **Typ…**: vyberte jeden z [typů položek](../item-types/) vaší skupiny,
        nebo přidejte nový tlačítkem **Nový typ**, a klikněte na
        **Nastavit typ**.
-     - V části **Nastavit stav** stav. **Ztraceno**, **Vyřazeno**,
+     - V části **Nastavit stav** vyberte stav. **Ztraceno**, **Vyřazeno**,
        **Odepsáno**, **Darováno** a **Ukradeno** otevřou stejný dialog jako
-       jednotlivá změna, pro **datum** a nepovinnou **poznámku**. Položka,
+       změna jedné položky, pro **datum** a nepovinnou **poznámku**. Položka,
        která už tento stav má, si ponechá své datum a poznámku.
        **Používá se** si vyžádá potvrzení a vymaže datum stavu, poznámku
        a prodejní cenu. **Prodáno** se nenabízí, protože každá položka
        potřebuje vlastní prodejní cenu: označujte položky jako prodané po
        jedné.
-   - **Vytisknout štítky**: otevře stránku se štítky se štítkem pro každou
+   - **Vytisknout štítky**: otevře stránku tisku se štítkem pro každou
      vybranou položku (viz [Tisk štítků](#print-labels)).
    - **Smazat**: po potvrzení přesune vybrané položky do [Koše](../trash/).
-     Následující zpráva má tlačítko **Zpět**. Pokud položka šla do Koše, ale
-     některé její soubory ji nemohly následovat, oznámí to druhá zpráva; tyto
+     Následující zpráva má tlačítko **Zpět**. Pokud se položka přesunula do Koše,
+     ale některé její soubory ne, oznámí to druhá zpráva; tyto
      soubory zůstanou na stránce Soubory.
 
 Výběr zůstává zachovaný, když si prohlížíte položku: otevřete její celou
@@ -1248,10 +1249,10 @@ se vrátí, jen dokud odpovídají stejné položky. Nové hledání, filtr nebo
 řazení začne nový výběr, stejně jako opětovné otevření stránky
 **Všechny položky** z postranního panelu.
 
-Každá položka se změní tak, jak by ji změnila jednotlivá změna: platí stejné
+Každá položka se změní stejně, jako kdybyste ji měnili samostatně: platí stejné
 kontroly a změna se zobrazí v historii položky. Akce zapisuje jen to, co
-nastavuje, takže změna, kterou někdo uloží u jedné z položek během jejího
-běhu, například nový název nebo další štítek, zůstane zachována. Naopak
+nastavuje, takže změna, kterou někdo u jedné z položek uloží, zatímco akce
+běží, například nový název nebo další štítek, zůstane zachována. Naopak
 formulář úprav otevřený u jedné z položek před akcí akci nezruší: jeho
 uložení se odmítne a formulář nabídne položku načíst znovu (viz
 [Úprava položky](#edit-an-item)). Položka, která už má to, co nastavujete,
@@ -1262,9 +1263,9 @@ uvede, který z obou případů nastal.
 ### Výběr všech odpovídajících položek {#select-every-item-that-matches}
 
 Když má seznam víc než jednu stránku, vyberte celou stránku tlačítkem
-**Vybrat vše viditelné**. Lišta pak nabídne **Vybrat všech N odpovídajících
-položek**, které vybere všechny položky odpovídající aktuálnímu hledání
-a filtrům, na všech stránkách. **Zrušit výběr** vrátí stav bez výběru.
+**Vybrat vše viditelné**. Lišta pak nabídne odkaz **Vybrat všech N odpovídajících
+položek**, který vybere všechny položky odpovídající aktuálnímu hledání
+a filtrům, na všech stránkách. **Zrušit výběr** výběr zruší.
 **Vytisknout štítky** se pro tento výběr nenabízí.
 
 Odkaz se nabízí, když odpovídá nejvýše 500 položek. Jedna akce zvládne
@@ -1287,20 +1288,20 @@ Pokud se některé položky nepodařilo změnit, dialog každou z nich uvede
 s důvodem. Položky, které selhaly, zůstanou vybrané. Přesun do oblasti,
 kterou někdo mezitím smazal, nezmění žádnou položku a místo toho ukáže
 chybu. Kliknutím na název položky ji otevřete a opravíte, nebo kliknutím na
-**Zkusit neúspěšné znovu** spustíte stejnou akci na tyto položky znovu.
+**Zkusit neúspěšné znovu** spustíte stejnou akci pro tyto položky znovu.
 
 Vybrané položky se odesílají v dávkách po 100. Pokud dávka nedostane
 odpověď nebo na serveru selže, její položky se uvedou jako **Možná
 změněno**: Inventario nedokáže určit, zda je akce zasáhla, takže je před
 opakováním zkontrolujte v seznamu. To platí i pro první dávku a pro výběr
-100 a méně položek, který jde v jedné dávce. Po smazání se **Zpět** pokusí
+100 a méně položek, který se odešle v jedné dávce. Po smazání se **Zpět** pokusí
 obnovit i tyto položky. Položky pozdějších dávek se uvedou jako nezměněné,
 protože akce skončila dřív, než se k nim dostala.
 
-Akce na všechny odpovídající položky jde v jednom požadavku. Pokud tento
+Akce se všemi odpovídajícími položkami se odešle v jednom požadavku. Pokud tento
 požadavek nedostane odpověď, zobrazí se chyba a Inventario nedokáže uvést,
 co se změnilo: než to zkusíte znovu, zkontrolujte seznam a po smazání
-i koš.
+i Koš.
 
-Výběr zrušíte odškrtnutím položek nebo novým načtením stránky. Zruší ho také
+Výběr zrušíte zrušením zaškrtnutí položek nebo novým načtením stránky. Zruší ho také
 změna hledání nebo filtru.

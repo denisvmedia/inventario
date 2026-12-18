@@ -4,7 +4,7 @@ description: Prohlédněte si součty skupiny a data záruk, otevřete položky,
 sourceHash: "01d7e50d67acaec4bbd63fe4224af1e56dded39b"
 ---
 
-Na postranním panelu zvolte **Sestavy a analýzy**. Karta **Pojistná zpráva**
+V postranním panelu zvolte **Sestavy a analýzy**. Karta **Pojistná zpráva**
 nahoře otevře zprávu k tisku. Vše pod ní patří k přehledu skupiny a do výtisků
 ani do PDF se nedostane.
 
@@ -14,7 +14,7 @@ ani do PDF se nedostane.
 
 Počet položek zahrnuje položky označené jako koncept, neaktivní položky
 a položky bez umístění.
-Součty zahrnují všechny stránky ve skupině.
+Součty zahrnují všechny položky skupiny, nejen jednu stránku seznamu.
 
 - Otevřete **Celkem položek** a uvidíte úplný seznam včetně neaktivních
   položek. Když v části **Položky podle typu** vyberete typ, uvidíte jen
@@ -22,7 +22,7 @@ Součty zahrnují všechny stránky ve skupině.
 - **Odhadovaná celková hodnota** zahrnuje zkontrolované používané položky:
   vynechává položky ke kontrole (položky označené jako koncept) a položky,
   které se už nepoužívají. Po otevření karty tyto položky uvidíte. Pro každou
-  položku použije aktuální hodnotu, a pokud chybí, nákupní cenu v měně
+  položku použije aktuální hodnotu, a pokud chybí, pořizovací cenu v měně
   skupiny. Pod součtem karta uvádí, kolik položek sčítá, nebo kolik jich
   vynechává, když některé používané položky nemají ani jednu z částek. Známá
   nula se počítá a zobrazí se jako nula, například **0 Kč**. Když žádná
@@ -30,7 +30,7 @@ Součty zahrnují všechny stránky ve skupině.
   nejsou žádné používané položky, nebo u používaných položek není známa
   žádná hodnota.
 - Pokud existují položky ke kontrole nebo položky, které se už nepoužívají
-  (prodané, ztracené, darované a podobně), poznámka pod kartami je spočítá,
+  (prodané, ztracené, darované a podobně), poznámka pod kartami uvede jejich počet,
   například „Do odhadované hodnoty se nepočítá: 1 položka ke kontrole ·
   2 nepoužívané položky“. **Zkontrolovat položky** otevře položky ke kontrole
   ve vaší [Schránce](../inbox/); když položku označíte jako zkontrolovanou,
@@ -40,11 +40,11 @@ Součty zahrnují všechny stránky ve skupině.
   kolik z nich skončí do 60 dnů. Stejně jako všechny údaje o zárukách počítá
   jen zkontrolované používané položky, tedy ty, které stránka Všechny položky
   ve výchozím stavu zobrazuje; viz [Záruky](../warranties-loans-maintenance/).
-  Když tuto kartu nebo počet vypršelých záruk vyberete, otevřou se stejné
+  Kliknutím na tuto kartu nebo na počet vypršelých záruk otevřete stejné
   položky na stránce Záruky. Seznam **Vypršující záruky** ukazuje nejbližších
   pět záruk, které skončí do 60 dnů. **Stav záruk** rozděluje položky do
   časových rozsahů, které se nepřekrývají, takže se každá položka počítá
-  jednou. Skupiny, které Záruky skrývají, skrývají i tyto karty.
+  jednou. Ve skupinách, které sekci Záruky skrývají, jsou skryté i tyto karty.
 - Otevřete naposledy přidanou položku, přejděte přes **Vyžaduje pozornost**
   do své [Schránky](../inbox/), nebo se vraťte k [uloženému pohledu](../items/#saved-views).
   Přehled se zobrazí, jakmile má skupina nějakou položku.
@@ -57,9 +57,9 @@ neobjeví, takže na papír se dostane jen samotná zpráva.
 
 Na panelu nástrojů najdete:
 
-- **Šipku zpět** (**Zpět na sestavy**), která vás vrátí na Sestavy a analýzy.
+- **Šipku zpět** (**Zpět na sestavy**), která vás vrátí na stránku Sestavy a analýzy.
 - **Přepínač režimu** se dvěma tlačítky: **Položka** a **Umístění**.
-- **Výběr** položky nebo umístění, o kterém má zpráva být.
+- **Výběr** položky nebo umístění, pro které se zpráva vytvoří.
 - Přepínač **velikosti fotek**: **Náhledy** nebo **Plná velikost**.
 - Tlačítko **Tisk / Uložit PDF**. Na telefonu ukazuje jen ikonu tiskárny
   a tlačítka velikosti fotek ukazují jen své ikony.
@@ -85,8 +85,8 @@ kola.
    v prohlížeči vrátit k předchozí zprávě. Tlačítko **Tisk / Uložit PDF** bude
    k dispozici, jakmile se položka a seznam jejích fotek načtou.
 
-Pokud otevřete koncept nebo neaktivní položku z její vlastní stránky, výběr ji
-nabízí, dokud si tuto zprávu prohlížíte. Pokud položka není k dispozici,
+Když zprávu otevřete ze stránky konceptu nebo neaktivní položky, výběr tuto
+položku nabízí, dokud si zprávu prohlížíte. Pokud položka není k dispozici,
 pokračujte výběrem jiné položky. Inventario nikdy nenahradí položku z odkazu
 jinou.
 
@@ -111,7 +111,7 @@ Zpráva o jedné položce obsahuje:
   prodejce skupiny nepodaří načíst, zůstane pole **Prodejce** prázdné a na
   obrazovce se objeví krátká poznámka; zbytek zprávy se zobrazí normálně.
   Poznámka se netiskne.
-- **Stav záruky**: barevný štítek s textem **Aktivní**, **Brzy vyprší**,
+- **Stav záruky**: barevný odznak s textem **Aktivní**, **Brzy vyprší**,
   **Vypršela** nebo **Bez záruky**, s datem konce záruky a s poznámkami
   k záruce, pokud jste nějaké přidali.
 - **Fotografie**: obrázkové soubory připojené k položce (viz
@@ -161,11 +161,11 @@ Zpráva o umístění obsahuje:
   položky vynechá, řádek pod ním uvede kolik, například „Nezahrnuje
   2 položky bez pořizovací ceny“.
 - **Sekci pro každou položku** s jejím typem a oblastí, značkou a názvem,
-  modelem, štítkem záruky, pořizovací cenou, odhadovanou hodnotou, sériovým
+  modelem, odznakem záruky, pořizovací cenou, odhadovanou hodnotou, sériovým
   číslem, datem nákupu, prodejcem, případnou poznámkou k záruce a titulní
   fotkou položky.
 
-Položky jsou seskupené podle **umístění**, které se skládá ze svých
+Položky jsou seskupené podle **umístění**, které se skládá z
 **oblastí**. Položka se ve zprávě objeví, jen pokud je zařazená do oblasti,
 která patří k vybranému umístění; viz
 [Umístění a oblasti](../locations-and-areas/). Pokud umístění nemá žádné
@@ -210,8 +210,8 @@ Několik tipů pro čistý výsledek:
 
 - Inventario se snaží zabránit tomu, aby se sekce položky rozdělila na dvě
   stránky, takže položky zůstanou čitelné.
-- Pokud má zpráva zabrat méně stránek, použijte **Náhledy**; když záleží na
-  detailech fotek, použijte **Plnou velikost**.
+- Pokud má zpráva zabrat méně stránek, zvolte **Náhledy**; když záleží na
+  detailech fotek, zvolte **Plná velikost**.
 
 ## Dobré vědět {#good-to-know}
 
@@ -220,12 +220,12 @@ Několik tipů pro čistý výsledek:
   Měnu skupiny nastavíte při vytvoření skupiny a později ji změníte
   v **Nastavení skupiny → Informace**; viz
   [Skupiny a sdílení](../groups-and-sharing/).
-- **Odhadovaná hodnota** je aktuální hodnota položky, oddělená od toho, kolik
+- **Odhadovaná hodnota** je aktuální hodnota položky, nezávislá na tom, kolik
   jste původně zaplatili; pořizovací cena ji nahrazuje jen do doby, než je
   aktuální hodnota známa. Když ji budete udržovat aktuální, bude zpráva při
   pojistné události užitečnější.
-- **Neznámé ceny.** Položka, jejíž cenu neznáte, u ní ukazuje **—**
-  a položka zdarma ukazuje nulu. Součty neznámé ceny vynechávají, místo aby je
+- **Neznámé ceny.** U položky, jejíž cenu neznáte, se zobrazí **—**,
+  u položky zdarma nula. Součty neznámé ceny vynechávají, místo aby je
   počítaly jako nulu; viz [Neznámá částka není nula](../items/#unknown-is-not-zero).
 - **Položky, které už nemáte** (prodané, ztracené, vyřazené, odepsané,
   darované nebo ukradené), jsou vynechané ze zprávy o umístění i ze všech
@@ -236,5 +236,5 @@ Několik tipů pro čistý výsledek:
 - **Sdílení zprávy.** Uložení do PDF (viz výše) je nejjednodušší způsob, jak
   kopii předat pojišťovně. Chcete-li místo toho exportovat podkladová data,
   viz [Zálohování a obnovení](../backup-and-restore/).
-- **Další typy sestav** se na stránce Sestavy mohou časem objevit; dnes je
-  k dispozici Pojistná zpráva.
+- **Další typy sestav** mohou na stránce Sestavy a analýzy časem přibýt;
+  zatím je k dispozici pojistná zpráva.

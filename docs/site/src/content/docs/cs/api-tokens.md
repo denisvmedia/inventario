@@ -5,7 +5,7 @@ sourceHash: "92c07d00bce309e9f3b86afa37821d190d2b8345"
 ---
 
 Osobní API token umožňuje skriptu volat API vaším jménem bez hesla,
-přihlašování nebo opakovaného obnovování přístupu. Vytvoříte ho v
+přihlašovacího kroku nebo opakovaného obnovování tokenu. Vytvoříte ho v části
 **Předvolby → Soukromí a zabezpečení → API tokeny**; formulář popisuje stránka
 [Nastavení a účet](../settings-and-account/#api-tokens). Token se zobrazí jen
 jednou a začíná na `inv_pat_`, takže uniklý token se dá snadno vyhledat.
@@ -37,11 +37,11 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
 ## Které endpointy používat ve skriptech {#which-endpoints-to-script-against}
 
 API patří samotné aplikaci a není stabilním rozhraním pro integrace: mění se
-spolu s aplikací. Zafixujte proto verzi Inventaria, pro kterou byl skript
+spolu s aplikací. Zůstaňte proto u verze Inventaria, pro kterou byl skript
 napsán, a před aktualizací si přečtěte
 [seznam změn](https://github.com/denisvmedia/inventario/blob/master/CHANGELOG.md).
-Všechny endpointy uvádí [referenční příručka API](../api/). Na následující
-části je token určen a u nich je změna nejméně pravděpodobná:
+Všechny endpointy uvádí stránka [Reference API](../api/). Token je určen pro
+tyto části API; u nich je také změna nejméně pravděpodobná:
 
 - `GET /api/v1/groups` pro zjištění slugu každé skupiny, ke které má token
   přístup, a `GET /api/v1/groups/{groupID}`, `…/members`,
@@ -53,20 +53,21 @@ Všechny endpointy uvádí [referenční příručka API](../api/). Na následuj
   `commodities` (položky), `files`, `tags`, `loans`, `services`, `maintenance`,
   `search` a `exports` a k tomu `uploads` pro přidávání souborů.
 - `POST /api/v1/g/{groupSlug}/intake`, který z dokumentu z jiného systému
-  vytvoří koncept ve schránce a přijímá jedině token. Viz
+  vytvoří koncept ve Schránce a přijímá pouze token. Viz
   [Dokumenty z jiných systémů](../documents-from-other-systems/).
 - Stahování souborů: odpověď pro soubor obsahuje podepsané URL s krátkou
   platností. Ty stahujte bez hlavičky `Authorization`.
 
-Například výpis položek ve skupině se slugem `home-x7k2`:
+Například takto vypíšete položky ve skupině se slugem `home-x7k2`:
 
 ```sh
 curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
   https://inventario.example.com/api/v1/g/home-x7k2/commodities
 ```
 
-Vše, co se týká samotného účtu, token odmítne s chybou 403
-`api_token.endpoint_not_allowed`, i když je platný: přihlášení, odhlášení a
+Token nelze použít pro nic, co se týká samotného účtu, ani když je platný;
+takový požadavek skončí chybou 403 `api_token.endpoint_not_allowed`. Jde
+o přihlášení, odhlášení a
 `/auth/me`, nastavení dvoufaktorového ověření, `/users/me` (profil, relace a
 endpointy tokenů, takže token nemůže vytvořit další token), vytváření a
 opouštění skupin a jejich správu, pozvánky do skupiny (včetně jejich výpisu,
@@ -84,5 +85,5 @@ pozvánek, oblast správy a back office. To dělejte v prohlížeči.
 | 403 | `api_token.endpoint_not_allowed` | Tento endpoint tokeny nepřijímá. |
 | 429 | `api_token.rate_limited` | Příliš mnoho požadavků. Počkejte tolik sekund, kolik uvádí `Retry-After`. |
 
-Každé použití tokenu se zapisuje do auditního záznamu serveru (nejvýše jednou za
+Každé použití tokenu se zapisuje do auditního protokolu serveru (nejvýše jednou za
 pět minut pro každý token), stejně jako jeho vytvoření a zrušení.

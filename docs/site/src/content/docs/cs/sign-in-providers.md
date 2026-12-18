@@ -6,9 +6,9 @@ sourceHash: "52faff0cf8341e96039d9fc046fd57a5c666aa06"
 
 Kromě e-mailu a hesla může Inventario nabízet přihlášení přes Google, přes
 GitHub a přes jednoho vlastního poskytovatele OpenID Connect, například
-Authelia, Keycloak nebo Authentik. Každý z nich je vypnutý, dokud jej
+Authelia, Keycloak nebo Authentik. Každý z nich je vypnutý, dokud ho
 nenastavíte. Jakmile je poskytovatel zapnutý, jeho tlačítko se objeví na
-přihlašovací a registrační stránce a lidé jej mohou propojit se svým
+přihlašovací a registrační stránce a lidé ho mohou propojit se svým
 stávajícím účtem v nastavení
 [Předvolby → Soukromí a zabezpečení](../settings-and-account/#connected-accounts).
 
@@ -28,7 +28,7 @@ pořadí:
    přihlásí. Pokud to neuvádí, nic se nepropojí: uživatel je vyzván, aby se
    přihlásil heslem a poskytovatele propojil v Předvolbách.
 3. **Žádný účet neodpovídá.** Pokud poskytovatel uvádí, že je adresa ověřená,
-   vytvoří se nový účet, pokud to režim registrace serveru dovoluje: v režimu
+   vytvoří se nový účet, jestliže to režim registrace serveru dovoluje: v režimu
    `open` je aktivní okamžitě, v režimu `approval` čeká na správce a v režimu
    `closed` se přihlášení odmítne. Adresa, kterou poskytovatel neověřil,
    žádný účet nevytvoří. Nový účet převezme jméno od poskytovatele, přičemž
@@ -52,7 +52,7 @@ níže.
 | Proměnná | Co dělá |
 | --- | --- |
 | `INVENTARIO_RUN_OAUTH_REDIRECT_BASE_URL` | Veřejná adresa Inventaria, například `https://inventario.example.com`. Přesměrovací URI každého poskytovatele je tato adresa plus `/api/v1/auth/oauth/<provider>/callback`. Bez ní nefunguje žádný poskytovatel. |
-| `INVENTARIO_RUN_OAUTH_STATE_KEY` | Podepisuje krátkodobý stav, který přihlášení nese k poskytovateli a zpět. Nejméně 32 znaků; vytvoří jej `openssl rand -hex 32`. Bez něj si každý proces při spuštění vygeneruje vlastní: nastavte jej, když API obsluhuje více než jeden proces, jinak přihlášení, které se vrátí k jinému procesu, selže. |
+| `INVENTARIO_RUN_OAUTH_STATE_KEY` | Podepisuje krátkodobý stav, který přihlášení nese k poskytovateli a zpět. Nejméně 32 znaků; vytvoříte ho příkazem `openssl rand -hex 32`. Bez něj si každý proces při spuštění vygeneruje vlastní: pokud API obsluhuje více než jeden proces, nastavte ho, jinak přihlášení, které se vrátí k jinému procesu, selže. |
 
 ## Google {#google}
 
@@ -82,7 +82,7 @@ když ji GitHub ověřil.
 | `INVENTARIO_RUN_OAUTH_OIDC_CLIENT_ID` | ID klienta, které zaregistrujete u poskytovatele. |
 | `INVENTARIO_RUN_OAUTH_OIDC_CLIENT_SECRET` | Tajný klíč klienta jako prostý text. |
 | `INVENTARIO_RUN_OAUTH_OIDC_DISPLAY_NAME` | Popisek přihlašovacího tlačítka, například `Authelia`. Bez něj má tlačítko text **Single sign-on**. |
-| `INVENTARIO_RUN_OAUTH_OIDC_BACKCHANNEL_URL` | Nepovinné. Adresa vydavatele, jak na ni dosáhne server Inventario, když veřejná adresa funguje v prohlížeči, ale ne ze serveru, například uvnitř clusteru, který neumí přeložit veřejný název. Tam směřují vlastní požadavky Inventaria (dokument discovery, token, informace o uživateli). Prohlížeč dál chodí na adresu vydavatele. |
+| `INVENTARIO_RUN_OAUTH_OIDC_BACKCHANNEL_URL` | Nepovinné. Adresa, na které je vydavatel dostupný ze serveru Inventario, pro případ, že veřejná adresa funguje v prohlížeči, ale ne ze serveru, například uvnitř clusteru, který neumí přeložit veřejný název. Tam směřují vlastní požadavky Inventaria (dokument discovery, token, informace o uživateli). Prohlížeč dál přistupuje na adresu vydavatele. |
 
 Poskytovatel je zapnutý, když je nastavený vydavatel, ID klienta i tajný klíč
 klienta. Klienta u poskytovatele zaregistrujte takto:
@@ -101,7 +101,7 @@ Inventario čte z koncového bodu user info hodnoty `sub`, `email`,
 Pokud poskytovatel není při spuštění Inventaria dostupný, Inventario se přesto
 spustí a zkusí to znovu při dalším přihlášení, nejvýše jednou za 30 sekund.
 Do té doby tlačítko vrací lidi na přihlašovací stránku se zprávou „Přihlášení
-přes *název* se nezdařilo“ a důvod je v protokolu.
+přes *název* se nezdařilo“ a důvod najdete v protokolu serveru.
 
 ### Příklad: Authelia {#example-authelia}
 
