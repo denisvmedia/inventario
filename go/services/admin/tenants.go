@@ -142,9 +142,9 @@ func (s *Service) EndTenantSessions(ctx context.Context, tenantID string) error 
 // before the API tokens: a token being minted reads the stamp after it is
 // stored, so a token this revocation misses is refused by the stamp.
 //
-// The stamp has second precision, like the iat claim it is compared with, and
-// an access token issued in the same second as the stamp stays valid until
-// it expires.
+// The stamp has second precision, like the iat claim it is compared with, so
+// an access token issued in the same second as the stamp counts as issued
+// before it and is refused.
 func (s *Service) EndUserSessions(ctx context.Context, userID string) (apiTokensRevoked int, err error) {
 	var errs []error
 	if s.factorySet.RefreshTokenRegistry != nil {

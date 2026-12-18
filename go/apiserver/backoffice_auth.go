@@ -682,6 +682,9 @@ func (api *BackofficeAuthAPI) confirmOperatorRotation(ctx context.Context, user 
 // records (sessionRefusal).
 func (api *BackofficeAuthAPI) auditRefusedSession(r *http.Request, adminID, action string, err error) {
 	reason, _ := sessionRefusal(err)
+	if reason == "" && errors.Is(err, registry.ErrNotFound) {
+		reason = "account deleted"
+	}
 	if reason == "" {
 		slog.ErrorContext(r.Context(), "Failed to confirm the backoffice account for the session", "admin_id", adminID, "action", action, "error", err)
 		reason = "failed to confirm the account"
@@ -979,14 +982,15 @@ func (api *BackofficeAuthAPI) setRefreshTokenCookie(w http.ResponseWriter, r *ht
 }
 
 // rollbackRefreshToken revokes a refresh-token row that was persisted
-// in preparation for a login response that won't be sent (because the
-// access mint failed in between).
+// in preparation for a response that will not be sent: the access mint
+// failed in between, or the account check after the store refused the
+// session.
 func (api *BackofficeAuthAPI) rollbackRefreshToken(ctx context.Context, userID, rowID string) {
 	if api.refreshTokenRegistry == nil || rowID == "" {
 		return
 	}
 	if err := api.refreshTokenRegistry.Revoke(ctx, userID, rowID); err != nil {
-		slog.ErrorContext(ctx, "Failed to roll back backoffice refresh token after access mint failure",
+		slog.ErrorContext(ctx, "Failed to roll back the backoffice refresh token of an unfinished session",
 			"admin_id", userID, "token_id", rowID, "error", err)
 	}
 }

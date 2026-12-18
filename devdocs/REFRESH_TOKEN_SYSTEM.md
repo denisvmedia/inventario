@@ -151,9 +151,10 @@ back-office plane (#1785):
     when the account is inactive, its tenant is not active, or its password hash is not the
     one the sign-in checked. The hash check applies to a password sign-in and to the
     two-factor step that follows one; the challenge token carries an HMAC of the checked
-    hash, so a password change between the two steps ends the challenge as well. A
-    challenge completes one sign-in: the second step puts its `jti` on the token blacklist,
-    and a challenge whose `jti` is there is refused. Magic-link and OAuth sign-ins are not
+    hash, so a password change between the two steps ends the challenge as well. Once a
+    second step succeeds, it puts the challenge's `jti` on the token blacklist, and a later
+    second step with that challenge is refused. Two second steps sent at the same moment,
+    each with its own valid code, can both complete. Magic-link and OAuth sign-ins are not
     refused on a password change, which takes away neither the mailbox nor the provider
     account.
   - A refresh reads the account the same way, comparing the hash with the one it read when
