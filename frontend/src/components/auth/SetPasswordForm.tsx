@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/features/auth/AuthContext"
 import { useChangePassword, useLogout } from "@/features/auth/hooks"
+import { passwordRuleMessage } from "@/features/auth/passwordRule"
 import { setPasswordSchema, type SetPasswordInput } from "@/features/auth/schemas"
 import { classifyServerError, type ClassifiedServerError } from "@/lib/server-error"
 
@@ -77,6 +78,15 @@ export function SetPasswordForm() {
         })()
       }, 1500)
     } catch (err) {
+      const passwordRule = passwordRuleMessage(err)
+      if (passwordRule) {
+        form.setError(
+          "newPassword",
+          { type: "server", message: passwordRule },
+          { shouldFocus: true }
+        )
+        return
+      }
       setServerError(classifyServerError(err, t("auth:setPassword.errorGeneric")))
     }
   }

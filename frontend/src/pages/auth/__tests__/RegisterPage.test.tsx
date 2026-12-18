@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event"
 import { RegisterPage } from "@/pages/auth/RegisterPage"
 import { AuthProvider } from "@/features/auth/AuthContext"
 import { renderWithProviders } from "@/test/render"
+import { passwordRuleRefusal } from "@/test/handlers/auth"
 import { server } from "@/test/server"
 import { clearAuth } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
@@ -306,5 +307,28 @@ describe("<RegisterPage /> password rule", () => {
     expect(screen.getByTestId("register-password-strength-label")).toHaveTextContent(
       enAuth.passwordStrength.hint
     )
+  })
+
+  it.each([
+    ["validation_password_common", enAuth.validation.passwordCommon],
+    ["validation_password_personal", enAuth.validation.passwordPersonal],
+    ["validation_password_pattern", enAuth.validation.passwordPattern],
+  ])("shows the server's %s refusal under the password field", async (code, message) => {
+    server.use(
+      msw.post(api("/register"), () =>
+        HttpResponse.json(passwordRuleRefusal("password", code), { status: 400 })
+      )
+    )
+    const user = userEvent.setup()
+    renderRegister()
+    await user.type(screen.getByTestId("name"), "Alex")
+    await user.type(screen.getByTestId("email"), "alex@example.com")
+    await user.type(screen.getByTestId("password"), "Secret-pw1")
+    await user.click(screen.getByTestId("terms"))
+    await user.click(screen.getByTestId("register-button"))
+
+    expect(await screen.findByTestId("password-error")).toHaveTextContent(message)
+    expect(screen.getByTestId("password")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.queryByTestId("server-error")).not.toBeInTheDocument()
   })
 })

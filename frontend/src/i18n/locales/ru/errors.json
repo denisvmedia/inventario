@@ -103,6 +103,9 @@
     "validation_not_in_invalid": "не должно быть в списке",
     "validation_not_nil_required": "обязательно",
     "validation_oauth_provider_invalid": "неподдерживаемый провайдер OAuth",
+    "validation_password_common": "пароль входит в число самых распространённых или получен из такого добавлением цифр или знаков",
+    "validation_password_pattern": "пароль не должен быть повторением одного символа или группы символов, последовательностью вроде abcdefgh или рядом клавиш вроде qwertyui",
+    "validation_password_personal": "пароль не должен совпадать с названием сервиса, вашим адресом электронной почты или именем либо их частью",
     "validation_password_too_long": "пароль должен быть длиной не более 256 символов",
     "validation_password_too_short": "пароль должен быть длиной не менее 8 символов",
     "validation_required": "не может быть пустым"

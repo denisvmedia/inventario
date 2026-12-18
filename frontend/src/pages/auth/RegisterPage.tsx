@@ -25,6 +25,7 @@ import {
   RESUME_FIRST_ITEM_PARAM,
 } from "@/components/items/ResumeFirstItemPill"
 import { registerSchema, type RegisterInput } from "@/features/auth/schemas"
+import { passwordRuleMessage } from "@/features/auth/passwordRule"
 import { parseServerError } from "@/lib/server-error"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { FieldError } from "@/components/FieldError"
@@ -94,6 +95,11 @@ export function RegisterPage() {
         invite_token: pendingInvite?.token,
       })
     } catch (err) {
+      const passwordRule = passwordRuleMessage(err)
+      if (passwordRule) {
+        form.setError("password", { type: "server", message: passwordRule }, { shouldFocus: true })
+        return
+      }
       setServerError(parseServerError(err, t("auth:register.errorGeneric")))
       return
     }
