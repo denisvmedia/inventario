@@ -32,6 +32,7 @@ import {
   areaItemsHref,
   locationItemsHref,
   commodityHref,
+  commodityHeardSubtitle,
   commoditySubtitle,
   fileHref,
   locationHref,
@@ -495,6 +496,7 @@ function CardShell({
   href,
   title,
   subtitle,
+  subtitleHeard,
   icon,
   testId,
   recent,
@@ -503,6 +505,9 @@ function CardShell({
   href: string | null
   title: string
   subtitle?: string
+  // The subtitle as a screen reader hears it, when that differs from the
+  // one shown; "" says nothing after the title.
+  subtitleHeard?: string
   icon: ReactNode
   testId: string
   // Remembered when the card is opened, for the empty page and the empty
@@ -513,6 +518,7 @@ function CardShell({
   related?: RelatedLink | null
 }) {
   const userId = useOptionalAuth()?.user?.id
+  const heardDiffers = subtitleHeard !== undefined && subtitleHeard !== (subtitle ?? "")
   const inner = (
     <div className="flex items-center gap-3">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/60">
@@ -520,7 +526,15 @@ function CardShell({
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{title}</p>
-        {subtitle ? <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p> : null}
+        {subtitle ? (
+          <p
+            className="truncate text-[11px] text-muted-foreground"
+            aria-hidden={heardDiffers ? true : undefined}
+          >
+            {subtitle}
+          </p>
+        ) : null}
+        {heardDiffers && subtitleHeard ? <span className="sr-only">{subtitleHeard}</span> : null}
       </div>
       {related ? null : (
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -608,6 +622,13 @@ function CommodityCard({
       href={groupSlug ? commodityHref(groupSlug, resource.id) : null}
       title={title}
       subtitle={commoditySubtitle(t, resource.attributes, match, tagLabel, customFieldName)}
+      subtitleHeard={commodityHeardSubtitle(
+        t,
+        resource.attributes,
+        match,
+        tagLabel,
+        customFieldName
+      )}
       icon={<Package className="size-4 text-muted-foreground" aria-hidden="true" />}
       testId={`result-commodity-${resource.id}`}
       recent={

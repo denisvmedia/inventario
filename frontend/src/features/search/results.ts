@@ -76,3 +76,20 @@ export function commoditySubtitle(
     [formatAssetId(attrs.asset_number), attrs.short_name].filter(Boolean).join(" · ") || undefined
   )
 }
+
+// The line under an item result as a screen reader hears it, after the
+// name: commoditySubtitle without a short name that is the name again, or
+// the result would say its name twice (#3400). The screen shows the line as
+// commoditySubtitle has it. "" when nothing is left to say.
+export function commodityHeardSubtitle(
+  t: TFunction,
+  attrs: CommodityAttrs,
+  match: CommoditySearchMatch | undefined,
+  tagLabel: (slug: string) => string,
+  customFieldName?: (id: string) => string | undefined
+): string {
+  const name = attrs.name?.trim().toLocaleLowerCase()
+  const repeatsName = !match && !!name && attrs.short_name?.trim().toLocaleLowerCase() === name
+  const heard = repeatsName ? { ...attrs, short_name: undefined } : attrs
+  return commoditySubtitle(t, heard, match, tagLabel, customFieldName) ?? ""
+}

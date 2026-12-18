@@ -267,7 +267,9 @@ test.describe('signed in', () => {
     heard = await walk.press('Command+k', { listen: 2_000 });
     await expect(palette).toBeVisible();
     walk.expectHeard(heard, /command palette|search/i, 'the palette when it opens');
-    await walk.type('Beta', { listen: 3_000 });
+    heard = await walk.type('Beta', { listen: 4_000, until: /\b\d+ results?\b/ });
+    // A status says how many results there are once the typing settles (#3400).
+    walk.listenFor(heard, /\b\d+ results?\b/, 'the count of the results');
     const option = palette.getByRole('option', { name: /^Beta lamp/ });
     for (let i = 0; i < 10 && (await option.getAttribute('aria-selected')) !== 'true'; i++) {
       await walk.press('ArrowDown');

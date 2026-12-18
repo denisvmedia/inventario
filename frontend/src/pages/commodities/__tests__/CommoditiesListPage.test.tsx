@@ -522,6 +522,26 @@ describe("<CommoditiesListPage />", () => {
     await waitFor(() => expect(status).toHaveTextContent("2 items"))
   })
 
+  it("names the search field without reading the searchable fields on focus (#3400)", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.list(SLUG, [commodityRes("c1", { name: "First" })])
+    )
+    const user = userEvent.setup()
+    renderList()
+    const search = await screen.findByTestId("commodities-search")
+    expect(search).toHaveAccessibleName("Search items")
+    expect(search).toHaveAccessibleDescription("")
+    // The help next to the field lists them.
+    const help = screen.getByTestId("commodities-search-help")
+    expect(help).toHaveAccessibleName("What can I search for?")
+    await user.click(help)
+    expect(await screen.findByRole("dialog", { name: "What can I search for?" })).toHaveTextContent(
+      /Search by name, short name, brand/
+    )
+  })
+
   it("keeps what the live region said while the same list loads again", async () => {
     // A window focus refetches the list; an empty list must not empty the
     // region and say "No items yet" once more.
