@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
-import { beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { GroupProvider } from "@/features/group/GroupContext"
 import { initI18n } from "@/i18n"
@@ -21,6 +21,10 @@ const EXPORT_ID = "e1"
 
 beforeAll(async () => {
   await initI18n({ lng: "en" })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 beforeEach(() => {
@@ -136,5 +140,120 @@ describe("<ExportRestorePage />", () => {
     await screen.findByTestId("restore-form")
     const results = await axe(baseElement)
     expect(results).toHaveNoViolations()
+  })
+
+  describe("an uploaded backup (#3394)", () => {
+    const pendingImport = exportHandlers.exportFixture({
+      id: EXPORT_ID,
+      type: "imported",
+      imported: true,
+      status: "pending",
+      completed_date: undefined,
+    })
+
+    it("waits while the file is checked and keeps the submit disabled", async () => {
+      server.use(...exportHandlers.detail(SLUG, pendingImport))
+      const user = userEvent.setup()
+      renderPage()
+
+      const waiting = await screen.findByTestId("restore-waiting")
+      expect(waiting).toHaveAttribute("role", "status")
+      expect(waiting).toHaveTextContent("Checking the backup file")
+      // The options can be filled in while the check runs.
+      expect(screen.getByTestId("restore-strategy-merge_add")).toBeVisible()
+      await user.type(screen.getByTestId("restore-description"), "first restore")
+      const submit = screen.getByTestId("restore-submit")
+      expect(submit).toBeDisabled()
+      expect(submit).toHaveAccessibleDescription(/start the restore when the check is done/)
+    })
+
+    it("enables the submit and announces it once the check completes", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      server.use(
+        ...exportHandlers.detailSequence(SLUG, [
+          pendingImport,
+          { ...pendingImport, status: "in_progress" },
+          { ...pendingImport, status: "completed", completed_date: "2026-05-01T10:00:30Z" },
+        ])
+      )
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderPage()
+
+      await screen.findByTestId("restore-waiting")
+      const live = screen.getByTestId("restore-ready-announcement")
+      expect(live).toBeEmptyDOMElement()
+
+      await vi.advanceTimersByTimeAsync(2_000)
+      await vi.advanceTimersByTimeAsync(2_000)
+      await waitFor(() => expect(screen.queryByTestId("restore-waiting")).not.toBeInTheDocument())
+      expect(live).toHaveTextContent("The backup is ready. You can start the restore.")
+
+      await user.type(screen.getByTestId("restore-description"), "first restore")
+      expect(screen.getByTestId("restore-submit")).toBeEnabled()
+    })
+
+    it("shows the failed check and its reason instead of the options", async () => {
+      server.use(
+        ...exportHandlers.detail(SLUG, {
+          ...pendingImport,
+          status: "failed",
+          error_message: "failed to parse backup metadata: signature verification failed",
+        })
+      )
+      renderPage()
+
+      const failed = await screen.findByTestId("restore-check-failed")
+      expect(failed).toHaveTextContent("The file did not pass the check")
+      expect(screen.getByTestId("restore-check-failed-reason")).toHaveTextContent(
+        "signature verification failed"
+      )
+      expect(screen.queryByTestId("restore-form")).not.toBeInTheDocument()
+      expect(screen.queryByTestId("restore-submit")).not.toBeInTheDocument()
+      expect(screen.getByTestId("restore-import-again")).toHaveAttribute(
+        "href",
+        `/g/${SLUG}/exports/import`
+      )
+      expect(screen.getByTestId("restore-back-to-list")).toHaveAttribute(
+        "href",
+        `/g/${SLUG}/exports`
+      )
+    })
+
+    it("offers the restore at once when the file is already checked", async () => {
+      server.use(
+        ...exportHandlers.detail(SLUG, {
+          ...pendingImport,
+          status: "completed",
+          completed_date: "2026-05-01T10:00:30Z",
+        })
+      )
+      const user = userEvent.setup()
+      renderPage()
+
+      await screen.findByTestId("restore-form")
+      expect(screen.queryByTestId("restore-waiting")).not.toBeInTheDocument()
+      await user.type(screen.getByTestId("restore-description"), "first restore")
+      expect(screen.getByTestId("restore-submit")).toBeEnabled()
+      expect(screen.getByTestId("restore-ready-announcement")).toBeEmptyDOMElement()
+    })
+
+    it("is axe-clean while waiting and after a failed check", async () => {
+      server.use(...exportHandlers.detail(SLUG, pendingImport))
+      const waiting = renderPage()
+      await screen.findByTestId("restore-waiting")
+      expect(await axe(waiting.baseElement)).toHaveNoViolations()
+      waiting.unmount()
+
+      server.use(
+        ...exportHandlers.detail(SLUG, {
+          ...pendingImport,
+          status: "failed",
+          error_message: "bad signature",
+        })
+      )
+      const failed = renderPage()
+      await screen.findByTestId("restore-check-failed")
+      expect(await axe(failed.baseElement)).toHaveNoViolations()
+    })
   })
 })

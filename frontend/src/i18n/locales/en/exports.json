@@ -68,7 +68,7 @@
     "dropHint": "Drop the backup (.inb) file here or click to choose one.",
     "fileChosen": "Ready to upload {{name}} ({{size}}).",
     "fileLabel": "Backup file",
-    "intro": "Upload an existing Inventario backup (.inb) to restore it. The file is staged on the server first and only inspected when you start the restore.",
+    "intro": "Upload an existing Inventario backup (.inb) to restore it. The server checks the file after the upload, and the restore can start once the check passes.",
     "submit": "Upload and continue",
     "submitting": "Uploading…",
     "success": "Backup uploaded — configure the restore.",
@@ -109,6 +109,12 @@
     "dryRun": "Dry run",
     "dryRunDescription": "Preview what would change without modifying data.",
     "dryRunLabel": "Dry run",
+    "failed": {
+      "exportHint": "Nothing can be restored from it. Create a new export and restore from that one.",
+      "exportTitle": "The export did not finish",
+      "importHint": "Nothing can be restored from it. Make sure it is an Inventario backup from this server, or from one with the same backup signing key, and import it again.",
+      "importTitle": "The file did not pass the check"
+    },
     "intro": "Restore the contents of this export into the current group. Pick a strategy and run a dry-run first to preview the changes.",
     "log": {
       "descriptionComplete": "Restore operation finished. Review the log below.",
@@ -139,7 +145,14 @@
     "submitting": "Starting restore…",
     "success": "Restore started.",
     "successDryRun": "Dry-run started — review the report when it completes.",
-    "title": "Restore from export"
+    "title": "Restore from export",
+    "waiting": {
+      "exportDescription": "You can choose the options now and start the restore when the export is completed.",
+      "exportTitle": "The export is not finished yet",
+      "importDescription": "Inventario is verifying the file's signature and reading what it holds. You can choose the options now and start the restore when the check is done.",
+      "importTitle": "Checking the backup file",
+      "ready": "The backup is ready. You can start the restore."
+    }
   },
   "retention": {
     "description": "Automatic cleanup of old exports is not yet available — manage retention manually for now.",

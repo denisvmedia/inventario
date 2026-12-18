@@ -36,6 +36,20 @@ export function detail(slug: string, item: ExportFixture) {
   ]
 }
 
+// detailSequence answers the export with each fixture in turn, then keeps
+// answering with the last one: a status that changes between two polls.
+export function detailSequence(slug: string, items: [ExportFixture, ...ExportFixture[]]) {
+  let call = 0
+  const id = items[0].id
+  return [
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/exports/${encodeURIComponent(id)}`), () => {
+      const item = items[Math.min(call, items.length - 1)]
+      call++
+      return HttpResponse.json({ data: exportEnvelope(item) })
+    }),
+  ]
+}
+
 export function create(slug: string, item: ExportFixture) {
   return [
     http.post(apiUrl(`/g/${encodeURIComponent(slug)}/exports`), () =>
