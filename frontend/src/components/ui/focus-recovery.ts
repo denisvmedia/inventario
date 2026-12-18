@@ -266,7 +266,7 @@ export function installFocusRecovery(doc: Document = document): () => void {
     cancel()
   }
   const onFocusOut = (event: FocusEvent) => {
-    if (event.relatedTarget || event.target !== last) return
+    if (!last || event.relatedTarget || event.target !== last) return
     if (pressedOn && last.contains(pressedOn)) return
     if (performance.now() - pressedAt < PRESS_MS) last = null
   }
