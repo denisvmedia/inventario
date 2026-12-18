@@ -294,4 +294,4 @@ Smazanou skupinu nelze nijak obnovit. Pokud byste data mohli později potřebova
 
 - [Umístění a oblasti](../locations-and-areas/): uspořádejte, kde věci ve skupině leží.
 - [Nastavení a účet](../settings-and-account/): vaše osobní předvolby a profil.
-- [Záloha a obnovení](../backup-and-restore/): exportujte data skupiny před velkými změnami.
+- [Zálohování a obnovení](../backup-and-restore/): exportujte data skupiny před velkými změnami.

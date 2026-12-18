@@ -90,7 +90,7 @@ a uložit ho, aniž byste procházeli ostatní.
 
 Skenování pomocí AI funguje, když má vaše skupina poskytovatele AI: vlastního
 poskytovatele skupiny, kterého nastaví správce skupiny (viz
-[Výběr skenování pomocí AI pro skupinu](../groups-and-sharing/#choose-the-groups-ai-scanning)),
+[Volba skenování pomocí AI pro skupinu](../groups-and-sharing/#choose-the-groups-ai-scanning)),
 vlastního poskytovatele organizace, kterého nastaví administrátor v back
 office, nebo poskytovatele serveru. Když žádného nemá nebo je skenování pomocí
 AI pro skupinu vypnuté, dialog se otevře rovnou na formuláři, pod poli
@@ -1046,7 +1046,7 @@ seznam neumí použít (například stav, který neexistuje), stránka uvede, kt
 
 Pole hledání na stránce **Všechny položky**, pole na stránce oblasti, stránka
 hledání i okno hledání v horní části každé stránky (viz
-[Vyhledání čehokoli](../getting-started/#find-anything)) hledají položky
+[Vyhledávání](../getting-started/#find-anything)) hledají položky
 stejně:
 
 - **Musí odpovídat každé slovo**, každé v názvu, krátkém názvu, značce,

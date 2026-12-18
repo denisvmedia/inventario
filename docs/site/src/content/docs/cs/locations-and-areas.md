@@ -84,7 +84,7 @@ nebo [**Vybrat ze souborů**](../files-and-photos/#attach-a-file-you-already-hav
 pro připojení existujícího. Jakmile má panel nějakou přílohu, zobrazují se obě
 možnosti přímo v něm.
 
-## Vytvoření místa přímo z položky {#create-a-place-from-an-item}
+## Vytvoření místa z položky {#create-a-place-from-an-item}
 
 Vlastníci a správci nemusí položku opouštět, aby přidali místo, kam patří. Výběry **Umístění** a **Oblast** ve formuláři úprav položky, v dialogu **Všechna pole** a v rychlé úpravě umístění na kartě **Podrobnosti** končí volbami **Nové umístění** a **Nová oblast**:
 
@@ -98,7 +98,7 @@ Všechno ostatní, co jste u položky vyplnili, zůstane beze změny. Pokud umí
 
 Uživatelé a pozorovatelé tyto volby nevidí, protože umístění a oblasti mohou vytvářet jen vlastníci a správci (viz [Členové a role](../groups-and-sharing/#members-and-roles)).
 
-## Tisk štítků oblastí {#print-area-labels}
+## Tisk štítků oblasti {#print-area-labels}
 
 Otevřete oblast, klikněte na **Vytisknout štítky** a zvolte:
 
@@ -179,4 +179,4 @@ Položky bez umístění najdete v seznamu položek pod filtrem **Bez umístěn�
 - [Soubory a fotky](../files-and-photos/) – i umístění a oblasti mají vlastní panely Soubory.
 - [Sestavy a analýzy](../reports/) – pojistná zpráva pro jedno umístění.
 - [Štítky](../tags/) – volné popisky, které fungují napříč položkami bez ohledu na to, kde jsou uložené.
-- [Zálohování a obnova](../backup-and-restore/) – záloha celé skupiny nebo jen vybraných umístění, oblastí či položek.
+- [Zálohování a obnovení](../backup-and-restore/) – záloha celé skupiny nebo jen vybraných umístění, oblastí či položek.

@@ -224,7 +224,7 @@ Vytvoří stejnou podrobnou zprávu po krocích jako skutečný běh, nic nezmě
 a je jediným způsobem, jak zjistit, co „úplné nahrazení“ pro vaše data znamená,
 dřív než se to skutečně stane. Přečtěte si zprávu a pak zkušební běh vypněte.
 
-Celý postup popisuje stránka [Záloha a obnovení](../backup-and-restore/).
+Celý postup popisuje stránka [Zálohování a obnovení](../backup-and-restore/).
 
 ### Obnovený soubor nejde stáhnout {#a-restored-file-will-not-download}
 

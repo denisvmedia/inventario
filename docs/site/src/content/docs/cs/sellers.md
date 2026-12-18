@@ -71,7 +71,7 @@ prodejce smazán. Před uložením vyberte jiného prodejce, nebo prodejce vyma�
 Stránka položky ukazuje prodejce v části **Podrobnosti** vedle data nákupu.
 Název prodejce odkazuje na seznam položek, které jste u něj koupili.
 
-### Prodejci načtení pomocí AI {#sellers-read-by-ai}
+### Prodejci při skenování pomocí AI {#sellers-read-by-ai}
 
 Když funkce [Vyplnit pomocí AI](../files-and-photos/#scan-an-item-from-a-photo-or-pdf-with-ai)
 čte účtenku nebo fakturu, přečte i název prodejce a **Prodejce** je jedním

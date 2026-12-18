@@ -538,4 +538,4 @@ a provozu serveru.
 
 Viz také: [Začínáme](../getting-started/) ·
 [Skupiny a sdílení](../groups-and-sharing/) ·
-[Záloha a obnovení](../backup-and-restore/)
+[Zálohování a obnovení](../backup-and-restore/)

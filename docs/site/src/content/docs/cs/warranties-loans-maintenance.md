@@ -206,7 +206,7 @@ Karty jsou podbarvené a označené podle naléhavosti: **Po termínu** (s počt
 
 Pro tabulku všech plánů ve skupině, seřazenou podle příštího termínu, otevřete v postranním panelu **Údržba**. Každý řádek ukazuje položku, název plánu a jeho interval, příští termín (s odznakem **Po termínu** nebo **Brzy splatné**) a kdy byl úkon naposledy proveden. Kliknutím na název položky otevřete její kartu **Údržba**. Řádky po termínu nebo s blížícím se termínem jsou zvýrazněné. Pozastavené plány v seznamu zůstávají. Při více než 100 plánech použijte čísla stránek pod tabulkou.
 
-## Připomínky k položkám {#item-reminders}
+## Připomínky položek {#item-reminders}
 
 Připomínka k položce je datum, které si chcete u jedné položky pamatovat a které nepokrývá žádná z předchozích sekcí: konec lhůty pro vrácení, obnovení pojištění, technická kontrola vozidla, obnovení předplatného. Zadáte název a datum, zvolíte, kolik dní předem chcete e-mail, a případně nastavíte opakování.
 
@@ -242,7 +242,7 @@ Seznam ukazuje jen položky ve stavu **Používá se**. Položka označená konc
 
 Karty (**Vše**, **Připomínky**, **Záruky**, **Zápůjčky**, **Údržba**) seznam zúží a výběrem období se podíváte **Příštích 30 dní** (výchozí), **Příštích 90 dní** nebo **Příštích 12 měsíců** dopředu. Zápůjčky a údržba po termínu se zobrazují vždy, bez ohledu na období. Každý řádek ukazuje položku, čeho se datum týká, samotné datum a kolik dní zbývá nebo jak dlouho je po termínu; kliknutím otevřete položku na odpovídající kartě.
 
-## E-mailové připomínky {#reminder-emails}
+## E-maily s připomínkami {#reminder-emails}
 
 Inventario posílá e-mailové připomínky, abyste tyto stránky nemuseli neustále kontrolovat:
 

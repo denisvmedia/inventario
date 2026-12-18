@@ -203,11 +203,11 @@ Když máte první položku uloženou, takto z Inventaria vytěžíte co nejvíc
 - **[Soubory a fotky](../files-and-photos/)** – připojujte účtenky, návody a fotky a procházejte všechny soubory na jednom místě.
 - **[Záruky, zápůjčky a údržba](../warranties-loans-maintenance/)** – sledujte, co je v záruce, co jste zapůjčili a jaká údržba vás čeká.
 - **[Sestavy a analýzy](../reports/)** – vytvářejte pojistné zprávy a přehledy inventáře, které můžete vytisknout nebo sdílet.
-- **[Zálohování a obnova](../backup-and-restore/)** – exportujte data, abyste měli vlastní kopii nebo je přenesli na jinou instanci.
+- **[Zálohování a obnovení](../backup-and-restore/)** – exportujte data, abyste měli vlastní kopii nebo je přenesli na jinou instanci.
 - **[Skupiny a sdílení](../groups-and-sharing/)** – pozvěte do své skupiny další lidi a každému přidělte roli.
 
 :::tip[Něco nefunguje?]
-Stránka [Řešení potíží](../troubleshooting/) popisuje to, co se pokazí nejčastěji: e-mail, který nedorazí, soubor, který nejde nahrát, nebo obnovu, která udělala víc, než jste chtěli.
+Stránka [Řešení problémů](../troubleshooting/) popisuje to, co se pokazí nejčastěji: e-mail, který nedorazí, soubor, který nejde nahrát, nebo obnovu, která udělala víc, než jste chtěli.
 
 Stisknutím `?` kdekoli v aplikaci zobrazíte klávesové zkratky. Chcete-li položit otázku, nahlásit chybu nebo navrhnout funkci, otevřete **Předvolby → Nápověda a podpora → Kontaktovat podporu / sdílet zpětnou vazbu**. Více najdete na stránce [Nastavení a účet](../settings-and-account/).
 :::

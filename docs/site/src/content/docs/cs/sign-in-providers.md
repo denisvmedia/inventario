@@ -81,7 +81,7 @@ když ji GitHub ověřil.
 | `INVENTARIO_RUN_OAUTH_OIDC_ISSUER_URL` | Vydavatel (issuer) poskytovatele, například `https://auth.example.com`. Inventario čte koncové body poskytovatele z `/.well-known/openid-configuration` pod touto adresou a vydavatel uvedený v tomto dokumentu se musí shodovat. |
 | `INVENTARIO_RUN_OAUTH_OIDC_CLIENT_ID` | ID klienta, které zaregistrujete u poskytovatele. |
 | `INVENTARIO_RUN_OAUTH_OIDC_CLIENT_SECRET` | Tajný klíč klienta jako prostý text. |
-| `INVENTARIO_RUN_OAUTH_OIDC_DISPLAY_NAME` | Popisek přihlašovacího tlačítka, například `Authelia`. Bez něj má tlačítko text **Jednotné přihlášení**. |
+| `INVENTARIO_RUN_OAUTH_OIDC_DISPLAY_NAME` | Popisek přihlašovacího tlačítka, například `Authelia`. Bez něj má tlačítko text **Single sign-on**. |
 | `INVENTARIO_RUN_OAUTH_OIDC_BACKCHANNEL_URL` | Nepovinné. Adresa vydavatele, jak na ni dosáhne server Inventario, když veřejná adresa funguje v prohlížeči, ale ne ze serveru, například uvnitř clusteru, který neumí přeložit veřejný název. Tam směřují vlastní požadavky Inventaria (dokument discovery, token, informace o uživateli). Prohlížeč dál chodí na adresu vydavatele. |
 
 Poskytovatel je zapnutý, když je nastavený vydavatel, ID klienta i tajný klíč

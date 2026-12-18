@@ -444,7 +444,7 @@ Několik věcí, které je dobré vědět:
 - Když účtenka nebo faktura uvádí prodejce, položka odkazuje na prodejce vaší
   skupiny s tímto názvem. Pokud vaše skupina takového prodejce nemá, krok
   **Nákup** nabídne jeho vytvoření; nic se nevytvoří, dokud nesouhlasíte (viz
-  [Prodejci rozpoznaní AI](../sellers/#sellers-read-by-ai)).
+  [Prodejci při skenování pomocí AI](../sellers/#sellers-read-by-ai)).
 - Pokud měna ceny není na seznamu měn podporovaných serverem, cena se
   nepředvyplní a krok kontroly vás na to upozorní.
 - Skenování má kvůli spravedlivému využití **omezenou četnost**, takže vás
@@ -459,4 +459,4 @@ k dispozici, záleží na vaší skupině, organizaci a serveru; viz
 
 Více o vytváření položek najdete na stránce [Položky](../items/), o uspořádání
 souborů pomocí štítků na stránce [Štítky](../tags/). Jak soubory ochránit,
-popisuje stránka [Záloha a obnovení](../backup-and-restore/).
+popisuje stránka [Zálohování a obnovení](../backup-and-restore/).

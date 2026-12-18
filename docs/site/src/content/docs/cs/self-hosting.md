@@ -58,7 +58,7 @@ zprávy.
 :::
 
 :::tip[Zálohujte svá data]
-Ať zvolíte kteroukoli cestu, nastavte si včas pravidelné zálohy databáze a nahraných souborů. Inventario má také vlastní přenositelný formát exportu; jak se zálohuje přímo v aplikaci, popisuje stránka [Záloha a obnovení](../backup-and-restore/).
+Ať zvolíte kteroukoli cestu, nastavte si včas pravidelné zálohy databáze a nahraných souborů. Inventario má také vlastní přenositelný formát exportu; jak se zálohuje přímo v aplikaci, popisuje stránka [Zálohování a obnovení](../backup-and-restore/).
 :::
 
 ## Tarify předplatného {#subscription-plans}

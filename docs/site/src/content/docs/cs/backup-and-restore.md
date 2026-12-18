@@ -1,5 +1,5 @@
 ---
-title: Zálohování a obnova
+title: Zálohování a obnovení
 description: Exportujte inventář jako podepsanou zálohu .inb a pak ji bezpečně naimportujte a obnovte do své skupiny.
 sourceHash: "f8104126c5cad8f2b61cd3a1a9c82b42201998ab"
 ---

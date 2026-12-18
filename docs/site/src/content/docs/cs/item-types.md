@@ -110,7 +110,7 @@ u položek některých typů, pro každý s vlastní výchozí hodnotou. Když t
 vyberete ve formuláři položky, zobrazí se tato pole a vyplní se jejich výchozí
 hodnoty. Smazáním typu se typ odebere z polí, u kterých byl nabízen.
 
-## Typy položek, které čte AI {#item-types-read-by-ai}
+## Typy položek při skenování pomocí AI {#item-types-read-by-ai}
 
 Když funkce [Vyplnit pomocí AI](../files-and-photos/#scan-an-item-from-a-photo-or-pdf-with-ai)
 čte fotku nebo dokument, vybírá typ položky z typů vaší skupiny, včetně těch,
@@ -126,4 +126,4 @@ dala vaše skupina.
 
 Záloha obsahuje typy položek skupiny a obnova dá každé položce odpovídající
 typ ze skupiny, do které se obnovuje, a typy, které skupina nemá, vytvoří (viz
-[Zálohování a obnova](../backup-and-restore/#item-types)).
+[Zálohování a obnovení](../backup-and-restore/#item-types)).

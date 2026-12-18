@@ -214,7 +214,7 @@ pole, které bylo mezitím smazáno, podmínka se stále uplatní, ale nevyhoví
 žádná položka. V nabídce **Pole** a na stránce **Uložené pohledy** je taková
 podmínka označena jako **Smazané pole**, takže ji můžete odebrat.
 
-## Vlastní pole, která čte AI {#custom-fields-read-by-ai}
+## Vlastní pole při skenování pomocí AI {#custom-fields-read-by-ai}
 
 Když funkce [Vyplnit pomocí AI](../files-and-photos/#scan-an-item-from-a-photo-or-pdf-with-ai)
 čte fotku nebo dokument, může vyplnit i až 25 vlastních polí vaší skupiny.
@@ -237,4 +237,4 @@ koncept ji nedostane.
 
 Záloha obsahuje vlastní pole skupiny a hodnoty každé položky a obnova je
 přiřadí k polím skupiny, do které se obnovuje (viz
-[Zálohování a obnova](../backup-and-restore/#custom-fields)).
+[Zálohování a obnovení](../backup-and-restore/#custom-fields)).
