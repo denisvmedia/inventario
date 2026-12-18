@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
+import { explicitHeadingIds } from './src/markdown/explicit-heading-ids.mjs';
 
 // ---------------------------------------------------------------------------
 // Deployment target — GitHub Pages PROJECT site, VERSIONED (mike-style),
@@ -49,6 +50,9 @@ export default defineConfig({
   site,
   base,
   integrations: [
+    // `## Heading {#id}` sets the heading's id, so a translated heading keeps
+    // the English anchor. See src/markdown/explicit-heading-ids.mjs.
+    explicitHeadingIds(),
     starlight({
       title: 'Inventario',
       // Brand logo (copied from the app's favicon). `replacesTitle: false`
@@ -65,6 +69,9 @@ export default defineConfig({
       // it. See src/components/SiteTitle.astro.
       components: {
         SiteTitle: './src/components/SiteTitle.astro',
+        // Adds a note above a translated page whose English source changed
+        // after the translation (frontmatter `sourceHash`).
+        MarkdownContent: './src/components/MarkdownContent.astro',
       },
       // Source repo, surfaced as the header GitHub icon.
       social: [

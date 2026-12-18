@@ -367,11 +367,9 @@ The end-user docs site is an [Astro Starlight](https://starlight.astro.build)
 project in [`docs/site/`](docs/site), deployed to GitHub Pages by
 [`.github/workflows/docs.yml`](.github/workflows/docs.yml) (decided in #2146).
 To add or edit a page, edit the Markdown under `docs/site/src/content/docs/`.
-English is the default locale. To translate, create
-`docs/site/src/content/docs/cs/` (or `.../ru/`) and add pages there; until a
-page exists in a locale, Starlight serves the English fallback (so translating
-is additive). Screenshots live in
+English is the default locale. Screenshots live in
 `docs/site/src/assets/screenshots/` and are embedded with relative paths.
+Translations are described in [Translating a page](#translating-a-page).
 
 The site is **versioned** (mike-style) and deployed via the GitHub Actions
 Pages flow — **no `gh-pages` branch, no deploy history** (one copy). Each
@@ -390,6 +388,61 @@ switcher lets readers move between them. The version is chosen by the
 `DOCS_VERSION` env var (default `edge`), which drives the build's base path.
 
 Preview locally with `cd docs/site && npm install && DOCS_VERSION=edge npm run dev`.
+
+### Translating a page
+
+English is the bar: every English page must stay current, and translations
+are additive. A page that has no translation in a locale is served in
+English, and a change to an English page does not require updating its
+translations. Until someone does, the translated page shows a note that the
+English page has changed, with a link to it.
+
+A translation of `docs/site/src/content/docs/items.md` lives at
+`docs/site/src/content/docs/cs/items.md` or `.../ru/items.md`: the same file
+name one directory deeper. Write it like this:
+
+```markdown
+---
+title: Предметы
+description: Добавление, редактирование и поиск предметов.
+sourceHash: "5b1cf8779da27b50e7baa55706fa809c4d1d6c99"
+---
+
+## Валюта группы {#the-group-currency}
+```
+
+- Translate `title` and `description`.
+- `sourceHash` is the git blob SHA of the English file you translated, as
+  `git hash-object docs/site/src/content/docs/items.md` prints it. Quote it:
+  YAML reads some hex strings as numbers. The build compares it with the
+  English file and shows the note when they differ or when `sourceHash` is
+  missing. When you bring a translation up to date, set `sourceHash` to the
+  new value in the same change. `git diff <old sourceHash> <new value>` shows
+  what changed in the English page.
+- End every heading with `{#id}`, where `id` is the anchor of the matching
+  English heading: `## The group currency` has the anchor
+  `the-group-currency` (copy it from the heading's link icon on the English
+  page). The suffix sets the heading's id and does not show on the page or in
+  "On this page", so links such as `../groups-and-sharing/#the-group-currency`
+  work in every language. In an `.mdx` page write it as `\{#id}`, because `{`
+  starts an expression there.
+- Links to other pages and anchors stay as they are in English
+  (`../groups-and-sharing/#the-group-currency`): they are relative to the page
+  URL, and the locale prefix keeps the reader in the same language. Image and
+  import paths are relative to the file, which is one directory deeper, so
+  they need one more `../`: `../../assets/screenshots/items-list.png` becomes
+  `../../../assets/screenshots/items-list.png`. All languages use the English
+  screenshots.
+- Name buttons, fields and menus as the app does in that language. The app's
+  strings are in `frontend/src/i18n/locales/cs/` and
+  `frontend/src/i18n/locales/ru/`.
+
+`node docs/site/scripts/translation-status.mjs` lists, per locale, the pages
+that are current, stale (the English page changed, or `sourceHash` is
+missing) or missing, and the headings that have no `{#id}`. With `--strict` it
+exits 1 unless every page is current. The Docs workflow writes the same table
+to its job summary and never fails on it. Check a translated page with the
+same build and `markdownlint-cli2` run as any other docs change.
 
 ## Questions
 
