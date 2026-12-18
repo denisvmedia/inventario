@@ -4,13 +4,15 @@
   each other. An edit made in the back office or with `inventario tenants
   update` writes only the fields it changes, so a suspension made meanwhile
   stays, and suspending or reactivating a tenant no longer reverts an edit
-  made meanwhile.
+  made meanwhile
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
 
 ### Operators
 
 - `inventario users mfa-reset` now signs the user out everywhere, as turning
   two-factor authentication off in the app does: their refresh tokens and
-  personal API tokens are revoked.
+  personal API tokens are revoked
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
 - `inventario users update --active=false` and `--password`, `inventario users
   mfa-reset`, and a status change away from active made with `inventario
   tenants update` now stamp the users in the server's token blacklist when the
@@ -22,7 +24,9 @@
   ends the sessions, then exits with an error saying the access tokens were
   not stamped. Without a Redis blacklist, an access token a user already holds
   keeps working until it expires, at most 15 minutes (30 for an impersonation
-  session).
+  session)
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
 - `inventario tenants update --status=suspended` on a tenant that is already
   suspended ends its users' sessions again, as Suspend in the back office
-  does.
+  does
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
