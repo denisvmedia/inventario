@@ -173,7 +173,7 @@ if [ -z "$BACKUP_SIGNING_KEY" ]; then
     warn "backup_signing.key missing in secrets bundle; inv-vcl01-master/longevity sign backups with an EPHEMERAL per-restart key (a backup made before a redeploy no longer verifies and cannot be restored). Set backup_signing.key to make it stable."
 elif ! [[ "$BACKUP_SIGNING_KEY" =~ ^[0-9a-fA-F]{64}$ ]] &&
     [ "$(printf '%s' "$BACKUP_SIGNING_KEY" | LC_ALL=C wc -c | tr -d ' ')" -ne 32 ]; then
-    warn "backup_signing.key is neither 64 hex chars nor exactly 32 bytes; the apiserver would refuse to start with it. Treating it as unset — use 'openssl rand -hex 32'."
+    warn "backup_signing.key is neither 64 hex chars nor exactly 32 bytes; the apiserver would refuse to start with it, so it is not applied. A Secret that already holds INVENTARIO_RUN_BACKUP_SIGNING_KEY keeps its earlier value; otherwise the per-restart fallback applies. Use 'openssl rand -hex 32'."
     BACKUP_SIGNING_KEY=""
 fi
 # Optional AI-vision provider API keys for the persistent envs (#1976). When
@@ -258,8 +258,11 @@ $(printf '%s' "$OAUTH_STATE_KEY" | sed 's/^/    /')
 EOF
             fi
             if [ -n "$BACKUP_SIGNING_KEY" ]; then
+                # |2- states the indentation, so a raw seed that begins with
+                # a space keeps it (|- would read the space as indentation,
+                # leave 31 bytes, and the apiserver would refuse to start).
                 cat <<EOF
-  INVENTARIO_RUN_BACKUP_SIGNING_KEY: |-
+  INVENTARIO_RUN_BACKUP_SIGNING_KEY: |2-
 $(printf '%s' "$BACKUP_SIGNING_KEY" | sed 's/^/    /')
 EOF
             fi

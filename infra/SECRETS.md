@@ -318,7 +318,7 @@ long-lived env:
   restart/redeploy fail verification, so it can no longer be imported or
   restored. Unlike the three HMAC keys, it must be exactly 64 hex characters
   (or 32 bytes): the apiserver refuses to start on any other value, and
-  `apply-secrets.sh` drops a malformed one with a warning.
+  `apply-secrets.sh` does not apply a malformed one and warns.
 
 All four are optional (an absent value keeps the ephemeral fallback, and
 `apply-secrets.sh` warns rather than fails). Generate each once and keep it
@@ -332,13 +332,28 @@ openssl rand -hex 32   # -> oauth_state.key
 openssl rand -hex 32   # -> backup_signing.key
 ```
 
+A changed Secret does not restart the pods: the apiserver reads the key at its
+next start, so run `kubectl -n <ns> rollout restart
+deploy/<ns>-inventario` in both namespaces after `apply-secrets.sh`, or the
+running pod keeps signing with its random key until the next deploy.
+
 To keep the backups an env made since its last restart, set `backup_signing.key`
 to the key that pod generated instead: it prints it to stderr at startup,
 `kubectl -n inv-vcl01-longevity logs deploy/inv-vcl01-longevity-inventario -c
 inventario | grep INVENTARIO_RUN_BACKUP_SIGNING_KEY=`. The bundle holds one key
-for both envs, so pick the env whose backups matter. A backup signed with any
-other earlier key can be signed again under the new one with
-`inventario backup resign --no-verify <file.inb>`, for a file you trust.
+for both envs, so pick the env whose backups matter. When the line is no longer
+in the log, or for a backup signed with an earlier key, run
+`inventario backup resign <file.inb>` with the new key in
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY` (or `--backup-signing-key`): it signs again
+any backup the new key does not verify, without checking the old signature, so
+use it on a file you trust.
+
+`apply-secrets.sh` only adds or replaces the key. Once the Secret holds
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY`, clearing `backup_signing.key` in the bundle
+or giving it a malformed value leaves the earlier key in the Secret; removing it
+takes `kubectl -n <ns> patch secret inventario-admin --type=json -p
+'[{"op":"remove","path":"/data/INVENTARIO_RUN_BACKUP_SIGNING_KEY"}]'`. The other
+three keys behave the same way.
 
 Rotating `jwt.secret` later is a deliberate act: it logs every session out and
 invalidates existing back-office MFA enrollments (re-run
