@@ -281,41 +281,34 @@ gen_secret() {
   printf '%s' "$s"
 }
 
-# Returns 0 only if the password has an upper, a lower, and a digit (the
-# backend's ValidatePassword policy). Used in an `if` so `set -e` is exempt.
+# Returns 0 only if the password has 8 to 256 characters (the backend's
+# ValidatePassword policy) and .env carries it unchanged. Used in an `if` so
+# `set -e` is exempt. It counts UTF-8 code points, as the server counts
+# characters, by dropping continuation bytes, so the shell locale does not
+# change the count. write_env stores the value unquoted, and Compose drops
+# the spaces around an unquoted value and reads " #" as the start of a
+# comment, so a password with either would reach the server changed.
 password_meets_policy() {
-  # bcrypt hashes at most 72 bytes; LC_ALL=C makes ${#} count bytes.
-  local bytes
-  bytes="$(LC_ALL=C; printf '%s' "${#1}")"
-  [ "$bytes" -le 72 ] || return 1
-  # Character classes follow the locale, so in a UTF-8 locale a Czech or
-  # Russian letter counts as the server counts it.
-  case "$1" in *[[:upper:]]*) ;; *) return 1 ;; esac
-  case "$1" in *[[:lower:]]*) ;; *) return 1 ;; esac
-  case "$1" in *[[:digit:]]*) ;; *) return 1 ;; esac
-  return 0
+  case "$1" in
+    [[:space:]]*|*[[:space:]]|*[[:space:]]'#'*) return 1 ;;
+  esac
+  local n
+  n="$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c)"
+  n=$((n))
+  [ "$n" -ge 8 ] && [ "$n" -le 256 ]
 }
 
 gen_password() {
   # Strong, shell/URL-safe alphanumeric password (no special chars that need
-  # quoting). A uniform [A-Za-z0-9] draw can lack a required character class
-  # (~1.5% of the time), which the backend rejects and which would abort
-  # init-data — so retry until it satisfies the upper/lower/digit policy.
-  local p="" tries=0
-  while :; do
-    tries=$((tries + 1))
-    p=""
-    if command -v openssl >/dev/null 2>&1; then
-      p="$(openssl rand -base64 24 2>/dev/null | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 24 || true)"
-    fi
-    if [ "${#p}" -lt 20 ]; then
-      p="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 24 || true)"
-    fi
-    [ "${#p}" -ge 20 ] || die "Failed to generate an admin password."
-    if password_meets_policy "$p" || [ "$tries" -ge 100 ]; then
-      break
-    fi
-  done
+  # quoting) of 20 to 24 characters, which the backend's 8-to-256 rule takes.
+  local p=""
+  if command -v openssl >/dev/null 2>&1; then
+    p="$(openssl rand -base64 24 2>/dev/null | LC_ALL=C tr -dc 'A-Za-z0-9' | head -c 24 || true)"
+  fi
+  if [ "${#p}" -lt 20 ]; then
+    p="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom 2>/dev/null | head -c 24 || true)"
+  fi
+  [ "${#p}" -ge 20 ] || die "Failed to generate an admin password."
   printf '%s' "$p"
 }
 
@@ -864,14 +857,14 @@ main() {
     if [ -z "$ADMIN_PASSWORD" ]; then
       ADMIN_PASSWORD="$(gen_password)"
       ADMIN_PASSWORD_GENERATED=1
-    elif [ "${#ADMIN_PASSWORD}" -lt 8 ] || ! password_meets_policy "$ADMIN_PASSWORD"; then
-      die "--admin-password must be >= 8 chars and at most 72 bytes, with an upper-case letter, a lower-case letter, and a digit."
+    elif ! password_meets_policy "$ADMIN_PASSWORD"; then
+      die "--admin-password must have 8 to 256 characters, with no space at either end and no space before '#' (.env would change it)."
     fi
     if [ -z "$BACKOFFICE_PASSWORD" ]; then
       BACKOFFICE_PASSWORD="$(gen_password)"
       BACKOFFICE_PASSWORD_GENERATED=1
-    elif [ "${#BACKOFFICE_PASSWORD}" -lt 8 ] || ! password_meets_policy "$BACKOFFICE_PASSWORD"; then
-      die "--backoffice-password must be >= 8 chars and at most 72 bytes, with an upper-case letter, a lower-case letter, and a digit."
+    elif ! password_meets_policy "$BACKOFFICE_PASSWORD"; then
+      die "--backoffice-password must have 8 to 256 characters, with no space at either end and no space before '#' (.env would change it)."
     fi
   fi
 

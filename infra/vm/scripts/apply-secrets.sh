@@ -112,7 +112,7 @@ ADMIN_PASSWORD=$(lookup "admin.password")
 # container fails loudly in the Job logs (it does not block the app Deployment).
 BACKOFFICE_USER_PASSWORD=$(lookup "backoffice.password")
 if [ -z "$BACKOFFICE_USER_PASSWORD" ]; then
-    warn "backoffice.password missing in secrets bundle; inv-vcl01-master/longevity layer backofficeUser.enabled=true (preview-base, #1967), so their setup Job's 'inventario backoffice bootstrap' step will fail until BACKOFFICE_USER_PASSWORD is present. Set backoffice.password (8+ chars, at most 72 bytes, upper, lower, digit) to auto-provision the /backoffice/login operator."
+    warn "backoffice.password missing in secrets bundle; inv-vcl01-master/longevity layer backofficeUser.enabled=true (preview-base, #1967), so their setup Job's 'inventario backoffice bootstrap' step will fail until BACKOFFICE_USER_PASSWORD is present. Set backoffice.password (8 to 256 characters) to auto-provision the /backoffice/login operator."
 fi
 # Optional back-office operator EMAIL for the demo/preview envs (#1967). When
 # present it is injected into the inventario-admin Secret below as

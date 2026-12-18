@@ -22,10 +22,9 @@ To see the tour again, open the user menu (click your name at the bottom of the 
 On the sign-in page, choose **Create one**. Enter your name, email and a
 password, accept the terms and click **Create account**.
 
-The password needs at least 8 characters, with an upper-case letter, a
-lower-case letter and a digit, and can be at most 72 bytes long. A letter
-outside plain ASCII, such as `č` or `ж`, takes two bytes, so a password in
-Czech or Russian reaches the limit in fewer than 72 characters.
+The password needs at least 8 characters, and can have up to 256. Any
+characters count: letters of any alphabet, digits, symbols and spaces. A few
+unrelated words make a password that is easy to remember and hard to guess.
 
 The next screen says what your account is waiting for, in the language you
 signed up in:

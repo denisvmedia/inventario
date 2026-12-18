@@ -275,69 +275,20 @@ describe("<RegisterPage /> success copy", () => {
   })
 })
 
-// #3333: the server refuses a password over 72 bytes, which a Russian or Czech
-// password reaches in fewer characters. The form says so in the user's
-// language before anything is sent.
-describe("<RegisterPage /> password byte limit", () => {
-  const catalogs = { en: enAuth, cs: csAuth, ru: ruAuth }
-
-  it.each(Object.keys(catalogs) as (keyof typeof catalogs)[])(
-    "in %s, refuses a password of 37 characters that takes 73 bytes",
-    async (lng) => {
-      await i18next.changeLanguage(lng)
-      onTestFinished(async () => {
-        await i18next.changeLanguage("en")
-      })
-      let posted = false
-      server.use(
-        msw.post(api("/register"), () => {
-          posted = true
-          return HttpResponse.json({ message: "", status: "verification_required" })
-        })
-      )
-      const user = userEvent.setup()
-      renderRegister()
-      await user.type(screen.getByTestId("name"), "Alex")
-      await user.type(screen.getByTestId("email"), "alex@example.com")
-      await user.type(screen.getByTestId("password"), "Пароль1" + "ж".repeat(30))
-      await user.click(screen.getByTestId("terms"))
-      await user.click(screen.getByTestId("register-button"))
-
-      expect(await screen.findByTestId("password-error")).toHaveTextContent(
-        catalogs[lng].validation.passwordTooLong
-      )
-      expect(posted).toBe(false)
-    }
-  )
-})
-
-// #3355: the server stores a password only with an upper-case letter, a
-// lower-case letter and a digit. The form names the class that is missing, in
-// the user's language, and sends nothing.
-describe("<RegisterPage /> password classes", () => {
-  const catalogs = { en: enAuth, cs: csAuth, ru: ruAuth }
-  const cases = [
-    ["no upper-case letter", "пароль-без-заглавной-1", "passwordNoUppercase"],
-    ["no lower-case letter", "HESLO-BEZ-MALÝCH-1", "passwordNoLowercase"],
-    ["no digit", "Password-without-digit", "passwordNoDigit"],
-  ] as const
-
-  it.each(
-    (Object.keys(catalogs) as (keyof typeof catalogs)[]).flatMap((lng) =>
-      cases.map(([name, password, key]) => [lng, name, password, key] as const)
-    )
-  )("in %s, refuses a password with %s", async (lng, _name, password, key) => {
-    await i18next.changeLanguage(lng)
-    onTestFinished(async () => {
-      await i18next.changeLanguage("en")
-    })
-    let posted = false
+// The server stores a password of 8 to 256 characters and asks nothing else of
+// it. A long Russian or Czech password with no capital letter and no digit is
+// sent as typed.
+describe("<RegisterPage /> password rule", () => {
+  it("sends a long password with no capital letter or digit", async () => {
+    let sent: unknown
     server.use(
-      msw.post(api("/register"), () => {
-        posted = true
+      msw.post(api("/register"), async ({ request }) => {
+        sent = await request.json()
         return HttpResponse.json({ message: "", status: "verification_required" })
       })
     )
+    // 41 characters, 76 bytes.
+    const password = "длинный пароль из простых слов на русском"
     const user = userEvent.setup()
     renderRegister()
     await user.type(screen.getByTestId("name"), "Alex")
@@ -346,10 +297,8 @@ describe("<RegisterPage /> password classes", () => {
     await user.click(screen.getByTestId("terms"))
     await user.click(screen.getByTestId("register-button"))
 
-    expect(await screen.findByTestId("password-error")).toHaveTextContent(
-      catalogs[lng].validation[key]
-    )
-    expect(posted).toBe(false)
+    await waitFor(() => expect(sent).toMatchObject({ password }))
+    expect(screen.queryByTestId("password-error")).not.toBeInTheDocument()
   })
 
   it("states the rule under the empty field", () => {

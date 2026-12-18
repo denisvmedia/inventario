@@ -1,7 +1,7 @@
 ---
 title: Začínáme
 description: Rychlá prohlídka Inventaria a postup, jak přidat první položku ručně nebo pomocí AI.
-sourceHash: "2d3c6e93f16a0c46bc485e7ab9761283b5d47bc8"
+sourceHash: "8d000e2eeef71fe90d20720566e873b014a90af4"
 ---
 
 Vítejte! Inventario vám pomůže mít přehled o všem, co vlastníte: co to je, kde to je, kolik to stálo a které záruky ještě platí. Tato stránka vás provede od prázdného účtu k první uložené položce a pak vás odkáže na podrobnější návody.
@@ -24,10 +24,9 @@ Chcete-li prohlídku vidět znovu, otevřete uživatelskou nabídku (klikněte n
 Na přihlašovací stránce zvolte **Vytvořte si ho**. Zadejte jméno, e-mail a
 heslo, přijměte podmínky a klikněte na **Vytvořit účet**.
 
-Heslo musí mít alespoň 8 znaků, obsahovat velké písmeno, malé písmeno a
-číslici a může být dlouhé nejvýše 72 bajtů. Písmeno mimo základní ASCII,
-například `č` nebo `ж`, zabírá dva bajty, takže heslo v češtině nebo ruštině
-dosáhne limitu dřív než při 72 znacích.
+Heslo musí mít alespoň 8 znaků a může jich mít až 256. Počítají se jakékoli
+znaky: písmena libovolné abecedy, číslice, symboly i mezery. Několik
+nesouvisejících slov dá heslo, které se snadno pamatuje a těžko uhodne.
 
 Další obrazovka vám v jazyce, ve kterém jste se zaregistrovali, sdělí, na co
 váš účet čeká:

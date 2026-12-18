@@ -32,15 +32,14 @@ func TestBcryptRunsForTesting(t *testing.T) {
 }
 
 // A password SetPassword refuses is never hashed, so it must not count as
-// work. That includes one over the 72 bytes bcrypt can hash: validation
-// refuses it before bcrypt sees it.
+// work: validation refuses it before bcrypt sees it.
 func TestBcryptRunsForTesting_RefusedPasswordCountsNothing(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		password string
 	}{
-		{name: "too weak", password: "password"},
-		{name: "over 72 bytes", password: "Password1" + strings.Repeat("x", 64)},
+		{name: "too short", password: "passwor"},
+		{name: "too long", password: strings.Repeat("x", 257)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := qt.New(t)

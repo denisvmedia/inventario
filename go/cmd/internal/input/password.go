@@ -67,12 +67,13 @@ func (f *PasswordField) MinLength(length int) *PasswordField {
 	return &newField
 }
 
-// ValidateStrength creates a new PasswordField with strength validation
+// ValidateStrength creates a new PasswordField that refuses a password the
+// server would not store (models.ValidatePassword)
 func (f *PasswordField) ValidateStrength() *PasswordField {
 	newField := *f
 	newField.validator = func(password string) error {
 		if !IsValidPassword(password) {
-			return NewAnswerError("Password must be 8 characters to 72 bytes long and contain uppercase, lowercase, and digit")
+			return NewAnswerError("Password must be 8 to 256 characters long")
 		}
 		return nil
 	}

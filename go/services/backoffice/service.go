@@ -238,7 +238,7 @@ func (s *Service) Bootstrap(ctx context.Context, req BootstrapRequest) (*Bootstr
 		return nil, errxtrace.Wrap("password validation failed", err)
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := models.HashPassword(password, bcrypt.DefaultCost)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to bcrypt password", err)
 	}
@@ -246,7 +246,7 @@ func (s *Service) Bootstrap(ctx context.Context, req BootstrapRequest) (*Bootstr
 	user := models.BackofficeUser{
 		Email:        email,
 		Name:         name,
-		PasswordHash: string(hash),
+		PasswordHash: hash,
 		Role:         role,
 		IsActive:     true,
 		MFAEnforced:  resolveMFAEnforced(req.MFAEnforced),
@@ -362,19 +362,12 @@ func nowInUTC() time.Time {
 }
 
 // generatePassword produces a strong random password the CLI prints
-// once to stdout. 18 bytes of base64 = 24 ASCII chars with mixed-case
-// + digits, comfortably above models.ValidatePassword's length
-// requirement.
-//
-// The "Aa1" suffix is load-bearing: a 24-char random base64 string has
-// a non-trivial probability of missing at least one of the upper /
-// lower / digit character classes models.ValidatePassword requires.
-// The suffix is what guarantees the validation check passes — not a
-// safety net for an unlikely draw.
+// once to stdout: 18 random bytes as 24 characters of URL-safe base64,
+// inside models.ValidatePassword's 8 to 256 characters.
 func generatePassword() (string, error) {
 	buf := make([]byte, 18)
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
 	}
-	return base64.RawURLEncoding.EncodeToString(buf) + "Aa1", nil
+	return base64.RawURLEncoding.EncodeToString(buf), nil
 }

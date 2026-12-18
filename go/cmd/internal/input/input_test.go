@@ -447,8 +447,8 @@ func TestPatterns(t *testing.T) {
 			expected: false,
 		},
 		{
-			name:     "password of 72 bytes",
-			inputStr: "TestPassword123" + strings.Repeat("x", 57),
+			name:     "lower-case password",
+			inputStr: "testpassword",
 			function: input.IsValidPassword,
 			expected: true,
 		},
@@ -465,10 +465,10 @@ func TestPatterns(t *testing.T) {
 			expected: true,
 		},
 		{
-			name:     "Russian password without an upper-case letter",
-			inputStr: "пароль2024",
+			name:     "Russian password of 256 characters",
+			inputStr: strings.Repeat("ж", 256),
 			function: input.IsValidPassword,
-			expected: false,
+			expected: true,
 		},
 		{
 			name:     "password of fewer than 8 characters in more than 8 bytes",
@@ -477,8 +477,8 @@ func TestPatterns(t *testing.T) {
 			expected: false,
 		},
 		{
-			name:     "password over 72 bytes",
-			inputStr: "TestPassword123" + strings.Repeat("ж", 29),
+			name:     "password over 256 characters",
+			inputStr: strings.Repeat("ж", 257),
 			function: input.IsValidPassword,
 			expected: false,
 		},

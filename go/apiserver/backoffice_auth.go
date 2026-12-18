@@ -400,7 +400,7 @@ func (api *BackofficeAuthAPI) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
+	if err := models.ComparePassword(user.PasswordHash, req.Password); err != nil {
 		slog.WarnContext(r.Context(), "Backoffice login: invalid password", "email", req.Email, "admin_id", user.ID)
 		api.maybeRecordFailedLogin(r.Context(), req.Email)
 		api.logAuth(r.Context(), backofficeActionLoginFailed, user.ID, false, r, new("invalid password"))

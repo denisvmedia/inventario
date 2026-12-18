@@ -56,9 +56,7 @@ function defaultLabel() {
 const BASE_URL = process.env.BASE_URL || "http://localhost:3333"
 const OUT = process.env.OUT || join(".research", "screenshots", defaultLabel())
 const EMAIL = process.env.EMAIL || "admin@test-org.com"
-// Seeded admin password — the BE bumped to a complexity-meeting value in
-// #849 / #1577 ("TestPassword123"). The legacy lowercase string is kept
-// here as a usable env override only.
+// Seeded admin password; set PASSWORD to sign in with another one.
 const PASSWORD = process.env.PASSWORD || "TestPassword123"
 
 mkdirSync(OUT, { recursive: true })

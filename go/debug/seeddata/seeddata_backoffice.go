@@ -99,14 +99,14 @@ func ensureBackofficeOperator(
 		return err
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(backofficeFixturePassword), bcrypt.DefaultCost)
+	hash, err := models.HashPassword(backofficeFixturePassword, bcrypt.DefaultCost)
 	if err != nil {
 		return err
 	}
 	user := models.BackofficeUser{
 		Email:        email,
 		Name:         name,
-		PasswordHash: string(hash),
+		PasswordHash: hash,
 		Role:         role,
 		IsActive:     true,
 		MFAEnforced:  false,

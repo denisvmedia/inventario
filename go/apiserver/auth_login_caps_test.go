@@ -11,11 +11,12 @@ import (
 	qt "github.com/frankban/quicktest"
 
 	"go.5x5.cz/inventario/apiserver"
+	"go.5x5.cz/inventario/models"
 )
 
 // #2479 / #967 H8: the login body is length-capped. Neither cap is a security
-// boundary — the request body is capped upstream and bcrypt ignores input past
-// 72 bytes — so what they buy is that an absurd value is refused at the edge
+// boundary — the request body is capped upstream and a password is reduced to
+// a fixed-length key before bcrypt — so what they buy is that an absurd value is refused at the edge
 // instead of travelling through the rate limiter, a registry lookup and a hash
 // comparison to arrive at the same 401.
 
@@ -49,7 +50,7 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 	c.Run("an over-long password is refused", func(c *qt.C) {
 		rr := postLogin(t, env.handler, map[string]any{
 			"email":    "someone@example.com",
-			"password": strings.Repeat("x", 1025),
+			"password": strings.Repeat("x", 3073),
 		})
 		c.Assert(rr.Code, qt.Equals, http.StatusBadRequest)
 		c.Assert(rr.Body.String(), qt.Contains, "too long")
@@ -70,7 +71,7 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 	c.Run("a password at the cap reaches the lookup", func(c *qt.C) {
 		rr := postLogin(t, env.handler, map[string]any{
 			"email":    "someone@example.com",
-			"password": strings.Repeat("x", 1024),
+			"password": strings.Repeat("x", 3072),
 		})
 		c.Assert(rr.Code, qt.Equals, http.StatusUnauthorized)
 	})
@@ -85,11 +86,12 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 }
 
 // The caps are exported nowhere, so this pins the numbers against the reasons
-// given for them: RFC 5321's 254-byte address, and a generous password bound
-// that is well past bcrypt's own 72-byte limit.
+// given for them: RFC 5321's 254-byte address, and a password bound that fits
+// the longest password the server stores in any normalization form,
+// PasswordMaxChars characters of up to 12 bytes each once decomposed.
 func TestLogin_CapsMatchTheirStatedReasons(t *testing.T) {
 	c := qt.New(t)
 	c.Assert(apiserver.LoginEmailMaxLenForTest, qt.Equals, 254)
-	c.Assert(apiserver.LoginPasswordMaxLenForTest > 72, qt.IsTrue,
-		qt.Commentf("the password cap must not be tighter than what bcrypt already ignores"))
+	c.Assert(apiserver.LoginPasswordMaxLenForTest >= 12*models.PasswordMaxChars, qt.IsTrue,
+		qt.Commentf("the password cap must let every stored password sign in"))
 }

@@ -427,10 +427,9 @@ func TestCommand_PasswordValidation_ErrorPath(t *testing.T) {
 	}
 }
 
-// A password bcrypt cannot hash is refused with the rule it breaks, and no
-// user is created. Two bytes per Cyrillic letter put 41 characters over the
-// 72-byte limit.
-func TestCommand_CreateRefusesPasswordOver72Bytes(t *testing.T) {
+// A password over the length limit is refused with the rule it breaks, and no
+// user is created.
+func TestCommand_CreateRefusesPasswordOver256Characters(t *testing.T) {
 	c := qt.New(t)
 	setupMemoryAsPostgresWithTenant(c)
 	cmd := create.New(&shared.DatabaseConfig{DBDSN: "postgres://test:test@localhost/test"})
@@ -442,12 +441,12 @@ func TestCommand_CreateRefusesPasswordOver72Bytes(t *testing.T) {
 		"--name=Test User",
 		"--tenant=test-tenant",
 		"--no-interactive",
-		"--password=Test1234" + strings.Repeat("ж", 33),
+		"--password=" + strings.Repeat("ж", 257),
 	})
 
 	err := cobraCmd.Execute()
 
-	c.Assert(err, qt.ErrorMatches, `failed to create user: failed to set password: password must be at most 72 bytes long`)
+	c.Assert(err, qt.ErrorMatches, `failed to create user: failed to set password: password must be at most 256 characters long`)
 }
 
 func TestPasswordValidation_Function_HappyPath(t *testing.T) {
@@ -484,19 +483,9 @@ func TestPasswordValidation_Function_ErrorPath(t *testing.T) {
 			errorMsg: "password must be at least 8 characters long",
 		},
 		{
-			name:     "password without uppercase",
-			password: "testpassword123",
-			errorMsg: "password must contain at least one uppercase letter",
-		},
-		{
-			name:     "password without lowercase",
-			password: "TESTPASSWORD123",
-			errorMsg: "password must contain at least one lowercase letter",
-		},
-		{
-			name:     "password without digit",
-			password: "TestPassword",
-			errorMsg: "password must contain at least one digit",
+			name:     "password too long",
+			password: strings.Repeat("x", 257),
+			errorMsg: "password must be at most 256 characters long",
 		},
 	}
 

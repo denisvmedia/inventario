@@ -1,7 +1,5 @@
 import { z } from "zod"
 
-import { utf8Bytes } from "@/lib/text-length"
-
 // Auth form schemas. The server owns the email format rule, so an email field
 // only has to be filled in. A field that sets a password checks the server's
 // whole password rule, so the form refuses what the server would refuse.
@@ -9,31 +7,18 @@ import { utf8Bytes } from "@/lib/text-length"
 // Messages are i18n keys in the auth namespace; pages translate them at render
 // time, so tests don't need to plumb i18n into the schemas themselves.
 
-// The server refuses a new password over 72 bytes, the most bcrypt can hash.
-// A letter outside ASCII takes two bytes or more, so the check counts bytes,
-// not characters. Sign-in and re-authentication fields only check a password
-// that exists, so they do not carry the rule.
-export const PASSWORD_MAX_BYTES = 72
+// The server stores a password of 8 to 256 characters (models.ValidatePassword,
+// PasswordMinChars and PasswordMaxChars) and asks nothing else of it: any
+// letters, digits, symbols or spaces, in any script. zod's .min() and .max()
+// count code points, as the server counts runes. Sign-in and re-authentication
+// fields only check a password that exists, so they do not carry the rule.
+export const PASSWORD_MIN_CHARS = 8
+export const PASSWORD_MAX_CHARS = 256
 
-function fitsPasswordLimit(value: string): boolean {
-  return utf8Bytes(value) <= PASSWORD_MAX_BYTES
-}
-
-// newPassword is the server's rule for a password it stores
-// (models.ValidatePassword): at least 8 characters, at most 72 bytes, an
-// upper-case letter, a lower-case letter and a digit. zod's .min() counts code
-// points, as the server counts runes. The server tests each character with
-// Go's unicode.IsUpper, IsLower and IsDigit, which are the Unicode categories
-// Lu, Ll and Nd, so a letter or digit of any script counts: Ж, ž and ٣ as well
-// as A, z and 3. A form shows the first message only, in the order the server
-// checks.
 const newPassword = z
   .string()
-  .min(8, "auth:validation.passwordMinLength")
-  .refine(fitsPasswordLimit, "auth:validation.passwordTooLong")
-  .regex(/\p{Lu}/u, "auth:validation.passwordNoUppercase")
-  .regex(/\p{Ll}/u, "auth:validation.passwordNoLowercase")
-  .regex(/\p{Nd}/u, "auth:validation.passwordNoDigit")
+  .min(PASSWORD_MIN_CHARS, "auth:validation.passwordMinLength")
+  .max(PASSWORD_MAX_CHARS, "auth:validation.passwordTooLong")
 
 // rememberMe is intentionally absent: the field existed in the design mock
 // but the auth-storage layer always uses localStorage, so a checkbox would

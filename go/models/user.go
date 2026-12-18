@@ -7,7 +7,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/jellydator/validation"
@@ -232,22 +231,20 @@ func UserNameRules() []validation.Rule {
 
 // SetPassword hashes and sets the user's password.
 //
-// The password is run through ValidatePassword first so the same complexity
-// rules (length, upper/lower/digit) are enforced everywhere a password is
-// persisted — including admin tooling and seed data, which previously bypassed
-// the rules and could store weak credentials.
+// The password is run through ValidatePassword first so the same rule holds
+// everywhere a password is stored, admin tooling and seed data included.
 func (u *User) SetPassword(password string) error {
 	if err := ValidatePassword(password); err != nil {
 		return err
 	}
 
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), int(bcryptCost.Load()))
+	hashedPassword, err := HashPassword(password, int(bcryptCost.Load()))
 	if err != nil {
 		return err
 	}
 	bcryptRuns.Add(1)
 
-	u.PasswordHash = string(hashedPassword)
+	u.PasswordHash = hashedPassword
 	return nil
 }
 
@@ -262,7 +259,7 @@ func (u *User) CheckPassword(password string) bool {
 		EqualizePasswordTiming(password)
 		return false
 	}
-	err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password))
+	err := ComparePassword(u.PasswordHash, password)
 	// A malformed hash fails before any hashing, so only a match or a
 	// mismatch counts as work.
 	if err == nil || errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
@@ -318,41 +315,26 @@ func EqualizePasswordTiming(password string) {
 		hash, _ = dummyHashes.LoadOrStore(cost, generated)
 	}
 	bcryptRuns.Add(1)
-	_ = bcrypt.CompareHashAndPassword(hash.([]byte), []byte(password))
+	_ = bcrypt.CompareHashAndPassword(hash.([]byte), prehashPassword(password))
 }
 
-// PasswordMaxBytes is the longest password, in bytes of UTF-8, that bcrypt
-// can hash. A letter outside ASCII takes two bytes or more, so a password in
-// Czech or Russian reaches the limit in fewer than 72 characters.
-const PasswordMaxBytes = 72
+// PasswordMinChars and PasswordMaxChars bound a new password, counted in
+// characters (Unicode code points). Nothing else is asked of it: letters of
+// any script, digits, symbols and spaces are all fine, in any mix. The upper
+// bound only limits what a client can make the server hash; at up to 4 bytes
+// a character it also fits the 1024 bytes a sign-in request may carry.
+const (
+	PasswordMinChars = 8
+	PasswordMaxChars = 256
+)
 
-// ValidatePassword validates a password without setting it
+// ValidatePassword validates a password without setting it.
 func ValidatePassword(password string) error {
-	if utf8.RuneCountInString(password) < 8 {
+	switch n := utf8.RuneCountInString(password); {
+	case n < PasswordMinChars:
 		return validation.NewError("validation_password_too_short", "password must be at least 8 characters long")
-	}
-
-	// bcrypt refuses to hash more than 72 bytes, so a longer password could
-	// never be stored.
-	if len(password) > PasswordMaxBytes {
-		return validation.NewError("validation_password_too_long", "password must be at most 72 bytes long")
-	}
-
-	// The letters and digits of any script count, so Ж, ž and ٣ qualify as
-	// well as A, z and 3.
-	var hasUpper, hasLower, hasDigit bool
-	for _, r := range password {
-		hasUpper = hasUpper || unicode.IsUpper(r)
-		hasLower = hasLower || unicode.IsLower(r)
-		hasDigit = hasDigit || unicode.IsDigit(r)
-	}
-	switch {
-	case !hasUpper:
-		return validation.NewError("validation_password_no_uppercase", "password must contain at least one uppercase letter")
-	case !hasLower:
-		return validation.NewError("validation_password_no_lowercase", "password must contain at least one lowercase letter")
-	case !hasDigit:
-		return validation.NewError("validation_password_no_digit", "password must contain at least one digit")
+	case n > PasswordMaxChars:
+		return validation.NewError("validation_password_too_long", "password must be at most 256 characters long")
 	}
 	return nil
 }

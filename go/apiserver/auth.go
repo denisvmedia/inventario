@@ -176,8 +176,8 @@ func (api *AuthAPI) sendPasswordChangedNotification(r *http.Request, user *model
 // Length caps on the login body (#2479, #967 H8).
 //
 // Neither is a security boundary: the tenant-scan middleware already caps the
-// whole request body, and bcrypt ignores input past 72 bytes, so a long password
-// was never going to cost more than the copy. What they buy is that an absurd
+// whole request body, and a password is reduced to a fixed-length key before
+// bcrypt, so a long one costs no more than the copy. What they buy is that an absurd
 // value is refused at the edge with a clear answer instead of travelling through
 // the rate limiter, a registry lookup and a hash comparison to arrive at the same
 // place.
@@ -186,11 +186,13 @@ const (
 	// section 4.5.3.1.3, a 256-octet path minus the angle brackets. Measured in
 	// bytes rather than runes because that is what the limit is about.
 	loginEmailMaxLen = 254
-	// loginPasswordMaxLen is deliberately generous. bcrypt stops reading at 72
-	// bytes, so anything past that is already ignored; the cap exists to bound
-	// what a client can make the server copy, not to tell users how long a
-	// passphrase may be.
-	loginPasswordMaxLen = 1024
+	// loginPasswordMaxLen fits the longest password the server stores in
+	// any canonically equivalent form, since the password is compared after
+	// NFC normalization: models.PasswordMaxChars characters, each at most 12
+	// bytes of UTF-8 once decomposed (U+1D160 in NFD, for one). The cap
+	// exists to bound what a client can make the server copy, not to tell
+	// users how long a passphrase may be.
+	loginPasswordMaxLen = 3072
 )
 
 // LoginRequest is the body for POST /auth/login.
@@ -1334,7 +1336,7 @@ func (api *AuthAPI) applyDefaultGroupUpdate(w http.ResponseWriter, r *http.Reque
 // @Produce json
 // @Param data body ChangePasswordRequest true "Change password request"
 // @Success 200 {object} map[string]string "OK"
-// @Failure 400 {string} string "Bad Request - a missing field, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit"
+// @Failure 400 {string} string "Bad Request - a missing field, or a new password that is not 8 to 256 characters"
 // @Failure 401 {string} string "Unauthorized"
 // @Router /auth/change-password [post]
 func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -1389,9 +1391,9 @@ func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	// Validate the new password meets complexity requirements.
+	// The new password must meet the password rule.
 	if err := models.ValidatePassword(req.NewPassword); err != nil {
-		errMsg := "new password does not meet complexity requirements"
+		errMsg := "new password does not meet the password rule"
 		api.logAuth(r.Context(), auditAction, &user.ID, &user.TenantID, false, r, &errMsg)
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
