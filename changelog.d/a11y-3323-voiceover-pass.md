@@ -1,8 +1,9 @@
 ### Fixed
 
 - With VoiceOver in Safari, a save started with VO+Space no longer leaves the
-  focus nowhere. The button keeps it while the save runs, as it does for
-  Enter, or, when the button goes away, the heading of the page takes it: on
+  focus nowhere. The focus goes back to the button when the save ends, as it
+  does for Enter, or, when the button goes away, the heading of the page
+  takes it: on
   the **Edit profile** page, in the **Add location** and bulk **Tags**
   dialogs, and after creating a group or an export
   ([#3323](https://github.com/denisvmedia/inventario/issues/3323)).
