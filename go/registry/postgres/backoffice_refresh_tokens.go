@@ -67,6 +67,9 @@ func (r *BackofficeRefreshTokenRegistry) Create(ctx context.Context, token model
 
 	reg := r.newSQLRegistry()
 	if err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := lockUserTokens(ctx, tx, r.tableNames.BackofficeRefreshTokens(), token.BackofficeUserID, sessionStoreLock); err != nil {
+			return err
+		}
 		txReg := store.NewTxRegistry[models.BackofficeRefreshToken](tx, r.tableNames.BackofficeRefreshTokens())
 		return txReg.Insert(ctx, &token)
 	}); err != nil {
@@ -290,6 +293,7 @@ func (r *BackofficeRefreshTokenRegistry) ListActiveByBackofficeUserID(ctx contex
 }
 
 // RevokeByBackofficeUserID marks every active row for the user as revoked.
+// It does not overlap a Create of a token for the user (lockUserTokens).
 func (r *BackofficeRefreshTokenRegistry) RevokeByBackofficeUserID(ctx context.Context, backofficeUserID string) error {
 	if backofficeUserID == "" {
 		return errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))
@@ -297,6 +301,9 @@ func (r *BackofficeRefreshTokenRegistry) RevokeByBackofficeUserID(ctx context.Co
 
 	reg := r.newSQLRegistry()
 	return reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := lockUserTokens(ctx, tx, r.tableNames.BackofficeRefreshTokens(), backofficeUserID, sessionRevokeLock); err != nil {
+			return err
+		}
 		now := time.Now()
 		query := fmt.Sprintf(
 			`UPDATE %s SET revoked_at = $1 WHERE backoffice_user_id = $2 AND revoked_at IS NULL`,

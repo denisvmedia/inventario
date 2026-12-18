@@ -2819,7 +2819,10 @@ type BackofficeRefreshTokenRegistry interface {
 
 	// RevokeByBackofficeUserID marks every refresh-token row for the
 	// given back-office user as revoked. Used on password change / forced
-	// logout-all scenarios.
+	// logout-all scenarios. It does not overlap a Create of a token for the
+	// user: a token stored meanwhile is either revoked, or stored after the
+	// revocation, so a read of another of the user's tokens made after the
+	// Create returned sees the revocation.
 	RevokeByBackofficeUserID(ctx context.Context, backofficeUserID string) error
 
 	// DeleteExpired removes all rows whose expires_at is in the past.

@@ -641,8 +641,7 @@ func (api *AuthAPI) challengePasswordHash(w http.ResponseWriter, r *http.Request
 	if claims.Method != models.LoginMethodPassword {
 		return "", true
 	}
-	if claims.PasswordFingerprint != "" &&
-		!hmac.Equal([]byte(claims.PasswordFingerprint), []byte(api.passwordFingerprint(user.PasswordHash))) {
+	if challengePasswordChanged(api.mfaPasswordKey, claims.PasswordFingerprint, user.PasswordHash) {
 		// The same audit entries as a change recordSignIn finds.
 		api.auditRefusedSignIn(r, user, signInPath{action: "login_mfa", method: claims.Method, tenantID: claims.TenantID}, errSignInPasswordChanged)
 		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
@@ -652,14 +651,23 @@ func (api *AuthAPI) challengePasswordHash(w http.ResponseWriter, r *http.Request
 }
 
 // passwordFingerprint is what a challenge carries of the password hash its
-// first step checked: an HMAC of the hash under a key derived from the JWT
-// secret (challengeFingerprintLabel). The challenge token is readable by its
-// holder, and the fingerprint tells nothing about the password without the
-// secret.
-func (api *AuthAPI) passwordFingerprint(passwordHash string) string {
-	mac := hmac.New(sha256.New, api.mfaPasswordKey)
+// first step checked: an HMAC of the hash under key, which mfaPasswordKey
+// derives from the JWT secret (challengeFingerprintLabel). The challenge
+// token is readable by its holder, and the fingerprint tells nothing about
+// the password without the secret. The back office's challenge carries one
+// too.
+func passwordFingerprint(key []byte, passwordHash string) string {
+	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(passwordHash))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
+// challengePasswordChanged reports whether fingerprint, the one a challenge
+// carries, is not passwordFingerprint of passwordHash, the hash the account
+// has now. A challenge without one, which a server of the previous release
+// issues during an upgrade, reports false.
+func challengePasswordChanged(key []byte, fingerprint, passwordHash string) bool {
+	return fingerprint != "" && !hmac.Equal([]byte(fingerprint), []byte(passwordFingerprint(key, passwordHash)))
 }
 
 // checkMFALoginLockout returns false (and writes the 429 response)
@@ -869,7 +877,7 @@ func (api *AuthAPI) issueMFAToken(user *models.User, method models.LoginMethod) 
 	if method == models.LoginMethodPassword {
 		// The password the first step checked, so the second step can tell
 		// whether it changed in between (challengePasswordHash).
-		claims[mfaPasswordFingerprintClaim] = api.passwordFingerprint(user.PasswordHash)
+		claims[mfaPasswordFingerprintClaim] = passwordFingerprint(api.mfaPasswordKey, user.PasswordHash)
 	}
 	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(api.jwtSecret)
 	return signed, expiresAt, err
@@ -947,3 +955,4 @@ func (api *AuthAPI) parseMFAToken(tokenString string) (mfaTokenClaims, error) {
 	out.PasswordFingerprint, _ = claims[mfaPasswordFingerprintClaim].(string)
 	return out, nil
 }
+

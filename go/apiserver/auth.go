@@ -2087,7 +2087,7 @@ func (api *AuthAPI) persistRotatedRefreshToken(w http.ResponseWriter, r *http.Re
 	if err := api.confirmRotation(r.Context(), user, consumedTokenHash); err != nil {
 		api.rollbackRefreshToken(r.Context(), user.ID, rti)
 		api.auditRefusedSignIn(r, user, signInPath{action: "refresh"}, err)
-		refuseRotation(w, r, err)
+		refuseRotation(w, r, err, clearRefreshCookie)
 		return "", "", false
 	}
 	return rti, rawToken, true
@@ -2134,22 +2134,23 @@ func (api *AuthAPI) confirmRotation(ctx context.Context, user *models.User, cons
 	return nil
 }
 
-// refuseRotation answers a refresh that confirmRotation refused. A missing or
-// inactive account and a tenant that is not active get the answers the
-// checks before the store give. A changed password gets the answer of a
-// revoked token, since the change revokes it. A failed read answers 500 and
-// keeps the cookie: the token the refresh rotates from is still valid, and
-// the client can try again.
-func refuseRotation(w http.ResponseWriter, r *http.Request, err error) {
+// refuseRotation answers a refresh that confirmRotation, or the back office's
+// confirmOperatorRotation, refused; clearCookie clears the refresh cookie of
+// the plane. A missing or inactive account and a tenant that is not active
+// get the answers the checks before the store give. A changed password gets
+// the answer of a revoked token, since the change revokes it. A failed read
+// answers 500 and keeps the cookie: the token the refresh rotates from is
+// still valid, and the client can try again.
+func refuseRotation(w http.ResponseWriter, r *http.Request, err error, clearCookie func(http.ResponseWriter, *http.Request)) {
 	switch {
 	case errors.Is(err, errSignInAccountInactive), errors.Is(err, registry.ErrNotFound):
-		clearRefreshCookie(w, r)
+		clearCookie(w, r)
 		http.Error(w, "User not found or inactive", http.StatusUnauthorized)
 	case errors.Is(err, errSignInTenantInactive):
-		clearRefreshCookie(w, r)
+		clearCookie(w, r)
 		http.Error(w, tenantSuspendedMessage, http.StatusForbidden)
 	case errors.Is(err, errSignInPasswordChanged):
-		clearRefreshCookie(w, r)
+		clearCookie(w, r)
 		http.Error(w, "Refresh token expired or revoked", http.StatusUnauthorized)
 	case errors.Is(err, errSessionEnded):
 		// The cookie is left alone: a rotation of the same cookie that runs

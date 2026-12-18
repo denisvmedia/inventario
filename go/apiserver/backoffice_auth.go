@@ -244,6 +244,9 @@ type BackofficeAuthAPI struct {
 	rateLimiter            services.AuthRateLimiter
 	auditService           services.AuditLogger
 	jwtSecret              []byte
+	// mfaPasswordKey keys the passwordFingerprint a two-factor challenge
+	// carries; the tenant plane derives the same key (mfaPasswordKey).
+	mfaPasswordKey []byte
 	// publicHost is the host[:port] of the deployment's public URL,
 	// derived from BackofficeAuthParams.PublicURL. Used by refresh() to
 	// reject cross-origin POSTs (issue #2113, L-1) as defence-in-depth on
@@ -288,6 +291,7 @@ func BackofficeAuth(params BackofficeAuthParams) func(r chi.Router) {
 		rateLimiter:            params.RateLimiter,
 		auditService:           params.AuditService,
 		jwtSecret:              params.JWTSecret,
+		mfaPasswordKey:         mfaPasswordKey(params.JWTSecret),
 		publicHost:             publicHostFromURL(params.PublicURL),
 	}
 
@@ -430,7 +434,7 @@ func (api *BackofficeAuthAPI) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if !api.mintAndRespondAfterAuth(w, r, user, backofficeActionLogin) {
+	if !api.mintAndRespondAfterAuth(w, r, user, user.PasswordHash, backofficePasswordSignIn) {
 		return
 	}
 }
@@ -552,18 +556,47 @@ func mustGenerateDummyBcryptHash() []byte {
 	return h
 }
 
-// mintAndRespondAfterAuth persists a refresh-token row, mints an access
-// token, sets the cookie, stamps last_login_at, audits the success, and
-// writes the LoginResponse. Returns false when an internal step
-// failed and an HTTP error has already been written.
-//
-// Extracted so the (future) MFA-step-2 handler in Phase 4 can call the
-// same finalisation path without duplicating the persist/mint dance.
-func (api *BackofficeAuthAPI) mintAndRespondAfterAuth(w http.ResponseWriter, r *http.Request, user *models.BackofficeUser, action string) bool {
+// backofficeSignInPath names a back-office sign-in path for
+// mintAndRespondAfterAuth.
+type backofficeSignInPath struct {
+	action       string // the audit action of a sign-in that succeeded
+	failedAction string // the audit action of a sign-in that was refused
+	// refusal is the 401 body the path answers a disabled account or a
+	// wrong credential with.
+	refusal string
+}
+
+var (
+	backofficePasswordSignIn = backofficeSignInPath{
+		action: backofficeActionLogin, failedAction: backofficeActionLoginFailed, refusal: "Invalid credentials",
+	}
+	backofficeMFASignIn = backofficeSignInPath{
+		action: backofficeActionLoginMFACompleted, failedAction: backofficeActionLoginMFAFailed, refusal: "Invalid or expired MFA token",
+	}
+)
+
+// mintAndRespondAfterAuth persists a refresh-token row, confirms the
+// operator account (confirmOperator, with passwordHash, the hash the
+// sign-in checked the password against), mints an access token, sets the
+// cookie, stamps last_login_at, audits the success, and writes the
+// LoginResponse. Returns false when the account changed meanwhile or an
+// internal step failed, and an HTTP error has already been written.
+func (api *BackofficeAuthAPI) mintAndRespondAfterAuth(w http.ResponseWriter, r *http.Request, user *models.BackofficeUser, passwordHash string, path backofficeSignInPath) bool {
 	rti, rawRefreshToken, err := api.persistRefreshToken(r.Context(), r, user)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to issue backoffice refresh token", "admin_id", user.ID, "error", err)
 		http.Error(w, "Failed to create session", http.StatusInternalServerError)
+		return false
+	}
+	if err := api.confirmOperator(r.Context(), user.ID, passwordHash); err != nil {
+		api.rollbackRefreshToken(r.Context(), user.ID, rti)
+		api.auditRefusedSession(r, user.ID, path.failedAction, err)
+		// The answers the checks before the store give the same finding.
+		if errors.Is(err, errSignInAccountInactive) || errors.Is(err, errSignInPasswordChanged) || errors.Is(err, registry.ErrNotFound) {
+			http.Error(w, path.refusal, http.StatusUnauthorized)
+		} else {
+			http.Error(w, "Failed to create session", http.StatusInternalServerError)
+		}
 		return false
 	}
 
@@ -586,9 +619,77 @@ func (api *BackofficeAuthAPI) mintAndRespondAfterAuth(w http.ResponseWriter, r *
 		user.LastLoginAt = &now
 	}
 
-	api.logAuth(r.Context(), action, user.ID, true, r, nil)
+	api.logAuth(r.Context(), path.action, user.ID, true, r, nil)
 	api.writeLoginResponse(w, accessToken, user)
 	return true
+}
+
+// confirmOperator reads the operator account again once a sign-in or a
+// refresh has stored its refresh token, and refuses the session when the
+// account is inactive or its password hash is not passwordHash: the hash the
+// sign-in checked the password against, or the one the refresh read when it
+// started.
+//
+// A change that ends the operator's sessions, a deactivation or a new
+// password, is stored first and revokes the sessions after. One that lands
+// between the checks before the store and the store finds no token to
+// revoke. The read here comes after the store, so the change either commits
+// before it and is seen here, or commits after it, and the revocation that
+// follows the change finds the token.
+func (api *BackofficeAuthAPI) confirmOperator(ctx context.Context, userID, passwordHash string) error {
+	current, err := api.backofficeUserRegistry.Get(ctx, userID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case !current.IsActive:
+		return errSignInAccountInactive
+	case current.PasswordHash != passwordHash:
+		return errSignInPasswordChanged
+	}
+	return nil
+}
+
+// confirmOperatorRotation confirms the operator account (confirmOperator,
+// with the password hash the refresh read when it started) and the refresh
+// token the refresh rotates from, once the refresh has stored the token it
+// rotates to. A revocation of the operator's tokens that ran between the
+// checks before the store and the store revoked the consumed token, and the
+// revocation and the store do not overlap
+// (BackofficeRefreshTokenRegistry.RevokeByBackofficeUserID): either the
+// revocation finds the rotated token, or it committed before the store ended
+// and the read of the consumed token here shows it.
+func (api *BackofficeAuthAPI) confirmOperatorRotation(ctx context.Context, user *models.BackofficeUser, consumedTokenHash string) error {
+	if err := api.confirmOperator(ctx, user.ID, user.PasswordHash); err != nil {
+		return err
+	}
+	consumed, err := api.refreshTokenRegistry.GetByHash(ctx, consumedTokenHash)
+	if errors.Is(err, registry.ErrNotFound) {
+		return errSessionEnded
+	}
+	if err != nil {
+		return err
+	}
+	if consumed.RevokedAt != nil {
+		return errSessionEnded
+	}
+	return nil
+}
+
+// auditRefusedSession logs and audits a session refused because the
+// operator account or the session changed after the checks a sign-in or a
+// refresh made first, under action, with the reasons the tenant plane
+// records (sessionRefusal).
+func (api *BackofficeAuthAPI) auditRefusedSession(r *http.Request, adminID, action string, err error) {
+	reason, _ := sessionRefusal(err)
+	if reason == "" {
+		slog.ErrorContext(r.Context(), "Failed to confirm the backoffice account for the session", "admin_id", adminID, "action", action, "error", err)
+		reason = "failed to confirm the account"
+	} else {
+		slog.WarnContext(r.Context(), "Backoffice session refused: the account or the session changed meanwhile",
+			"admin_id", adminID, "action", action, "reason", reason)
+	}
+	api.logAuth(r.Context(), action, adminID, false, r, &reason)
 }
 
 // refresh issues a new access token using a valid back-office refresh
@@ -719,6 +820,12 @@ func (api *BackofficeAuthAPI) refresh(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.ErrorContext(r.Context(), "Failed to issue rotated backoffice refresh token", "admin_id", user.ID, "error", err)
 		http.Error(w, "Failed to rotate session", http.StatusInternalServerError)
+		return
+	}
+	if err := api.confirmOperatorRotation(r.Context(), user, tokenHash); err != nil {
+		api.rollbackRefreshToken(r.Context(), user.ID, newRTI)
+		api.auditRefusedSession(r, user.ID, backofficeActionRefresh, err)
+		refuseRotation(w, r, err, clearBackofficeRefreshCookie)
 		return
 	}
 

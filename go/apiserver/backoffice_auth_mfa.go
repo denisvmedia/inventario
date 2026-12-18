@@ -74,6 +74,16 @@ func (api *BackofficeAuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
 		return
 	}
+	// A new password ends the sign-ins that used the old one, and one
+	// waiting for its second factor is one of them. A challenge without the
+	// fingerprint, which a server of the previous release issues during an
+	// upgrade, is checked against the hash read here; the check after the
+	// token store still sees a change from here on.
+	if challengePasswordChanged(api.mfaPasswordKey, claims.PasswordFingerprint, user.PasswordHash) {
+		api.auditRefusedSession(r, user.ID, backofficeActionLoginMFAFailed, errSignInPasswordChanged)
+		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
+		return
+	}
 
 	// Account-lockout check on the user's email — same key the step-1
 	// limiter uses, so step-1 + step-2 failures share a single budget.
@@ -112,7 +122,7 @@ func (api *BackofficeAuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 	// 5-minute TTL.
 	api.afterBackofficeMFASuccess(r.Context(), user.Email, &claims)
 
-	if !api.mintAndRespondAfterAuth(w, r, user, backofficeActionLoginMFACompleted) {
+	if !api.mintAndRespondAfterAuth(w, r, user, user.PasswordHash, backofficeMFASignIn) {
 		return
 	}
 }
@@ -221,6 +231,9 @@ func (api *BackofficeAuthAPI) issueBackofficeMFAToken(user *models.BackofficeUse
 		"token_type": backofficeMFATokenType,
 		"exp":        expiresAt.Unix(),
 		"iat":        time.Now().Unix(),
+		// The password step 1 checked, so step 2 can tell whether it
+		// changed in between (challengePasswordChanged).
+		mfaPasswordFingerprintClaim: passwordFingerprint(api.mfaPasswordKey, user.PasswordHash),
 	})
 	signed, err := token.SignedString(api.jwtSecret)
 	return signed, expiresAt, err
@@ -233,6 +246,9 @@ type backofficeMFATokenClaims struct {
 	AdminID   string
 	JTI       string
 	ExpiresAt time.Time
+	// PasswordFingerprint is passwordFingerprint of the password hash step
+	// 1 checked. Empty on a challenge issued by the previous release.
+	PasswordFingerprint string
 }
 
 // parseBackofficeMFAToken decodes a token previously issued by
@@ -281,5 +297,6 @@ func (api *BackofficeAuthAPI) parseBackofficeMFAToken(tokenString string) (backo
 	}
 	out.JTI, _ = claims["jti"].(string)
 	out.ExpiresAt = time.Unix(int64(expFloat), 0)
+	out.PasswordFingerprint, _ = claims[mfaPasswordFingerprintClaim].(string)
 	return out, nil
 }

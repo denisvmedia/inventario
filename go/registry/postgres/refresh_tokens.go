@@ -65,7 +65,7 @@ func (r *RefreshTokenRegistry) Create(ctx context.Context, token models.RefreshT
 
 	reg := r.newSQLRegistry()
 	if err := reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		if err := r.lockUserTokens(ctx, tx, token.UserID, sessionStoreLock); err != nil {
+		if err := lockUserTokens(ctx, tx, r.tableNames.RefreshTokens(), token.UserID, sessionStoreLock); err != nil {
 			return err
 		}
 		txReg := store.NewTxRegistry[models.RefreshToken](tx, r.tableNames.RefreshTokens())
@@ -231,11 +231,12 @@ const (
 	sessionRevokeLock = "pg_advisory_xact_lock"
 )
 
-// lockUserTokens takes lock, one of sessionStoreLock and
-// sessionRevokeLock, on the user's refresh tokens.
-func (r *RefreshTokenRegistry) lockUserTokens(ctx context.Context, tx *sqlx.Tx, userID, lock string) error {
+// lockUserTokens takes lock, one of sessionStoreLock and sessionRevokeLock,
+// on the refresh tokens of userID in table. The key includes the table, so
+// the tenant plane's tokens and the back office's do not share a lock.
+func lockUserTokens(ctx context.Context, tx *sqlx.Tx, table store.TableName, userID, lock string) error {
 	query := fmt.Sprintf(`SELECT %s(hashtext($1), hashtext($2))`, lock)
-	if _, err := tx.ExecContext(ctx, query, r.tableNames.RefreshTokens(), userID); err != nil {
+	if _, err := tx.ExecContext(ctx, query, table, userID); err != nil {
 		return errxtrace.Wrap("failed to lock the user's refresh tokens", err)
 	}
 	return nil
@@ -250,7 +251,7 @@ func (r *RefreshTokenRegistry) RevokeByUserID(ctx context.Context, userID string
 
 	reg := r.newSQLRegistry()
 	return reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		if err := r.lockUserTokens(ctx, tx, userID, sessionRevokeLock); err != nil {
+		if err := lockUserTokens(ctx, tx, r.tableNames.RefreshTokens(), userID, sessionRevokeLock); err != nil {
 			return err
 		}
 		now := time.Now()
@@ -337,7 +338,7 @@ func (r *RefreshTokenRegistry) RevokeAllExceptID(ctx context.Context, userID, ke
 
 	reg := r.newSQLRegistry()
 	return reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		if err := r.lockUserTokens(ctx, tx, userID, sessionRevokeLock); err != nil {
+		if err := lockUserTokens(ctx, tx, r.tableNames.RefreshTokens(), userID, sessionRevokeLock); err != nil {
 			return err
 		}
 		now := time.Now()
