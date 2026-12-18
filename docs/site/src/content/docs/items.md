@@ -405,7 +405,7 @@ one of:
 :::note
 Supplying one of these makes the item reportable in your group currency, which
 matters for [Reports & Analytics](../reports/). Your group's currency is set
-in [Settings & account](../settings-and-account/).
+in [Groups and sharing](../groups-and-sharing/#the-group-currency).
 :::
 
 ### Unknown is not zero
