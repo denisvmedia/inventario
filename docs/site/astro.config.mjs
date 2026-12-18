@@ -126,7 +126,7 @@ export default defineConfig({
         },
         {
           label: 'Account',
-          translations: { cs: 'Účet', ru: 'Аккаунт' },
+          translations: { cs: 'Účet', ru: 'Учётная запись' },
           items: [{ slug: 'settings-and-account' }],
         },
         {
