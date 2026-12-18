@@ -81,7 +81,7 @@ cd inventario/example
 ./setup.sh --mode image --image-tag latest -y --seed
 ```
 
-The first run downloads the images and takes about a minute. At the end the script prints the administrator's email and a generated password. Open <http://localhost:3333>, choose **I already have an account** and sign in with them.
+The first run downloads the images and takes about a minute. At the end the script prints the administrator's email and a generated password, which it also keeps in `example/.env`. Open <http://localhost:3333>, choose **I already have an account** and sign in with them.
 
 To stop it, run `docker compose down` in `example/`; add `-v` to delete the data too. `./setup.sh --help` lists the other options, such as your own email, another port or a build from source. The `docker-compose.yaml` at the repository root is the development stack, described in [DOCKER.md](DOCKER.md).
 
