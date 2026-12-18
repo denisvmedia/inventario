@@ -159,6 +159,10 @@ func (m *mockTokenBlacklisterForAuth) IsBlacklisted(_ context.Context, _ string)
 	return false, nil
 }
 
+func (m *mockTokenBlacklisterForAuth) BlacklistTokenIfAbsent(_ context.Context, _ string, _ time.Time) (bool, error) {
+	return true, nil
+}
+
 func (m *mockTokenBlacklisterForAuth) BlacklistUserTokens(_ context.Context, userID string, duration time.Duration) error {
 	m.blacklistUserTokensCalled = true
 	m.blacklistUserTokensUserID = userID

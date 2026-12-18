@@ -22,6 +22,14 @@ type TokenBlacklister interface {
 	// IsBlacklisted reports whether the given token JTI is blacklisted.
 	IsBlacklisted(ctx context.Context, tokenID string) (bool, error)
 
+	// BlacklistTokenIfAbsent adds tokenID to the blacklist until expiresAt
+	// when it is not on it yet, in one step, and reports whether this call
+	// added it. Of several calls for one tokenID at the same moment, exactly
+	// one reports true, so a token that may be used once is used by the call
+	// that added it. A token that expired already is not added, and the call
+	// reports false.
+	BlacklistTokenIfAbsent(ctx context.Context, tokenID string, expiresAt time.Time) (bool, error)
+
 	// BlacklistUserTokens blacklists all tokens for a user for the given duration.
 	// This can be used to force-logout across all devices when a password changes.
 	//
@@ -94,6 +102,17 @@ func (s *RedisTokenBlacklister) IsBlacklisted(ctx context.Context, tokenID strin
 	key := fmt.Sprintf("blacklist:token:%s", tokenID)
 	n, err := s.client.Exists(ctx, key).Result()
 	return n > 0, err
+}
+
+// BlacklistTokenIfAbsent stores the entry BlacklistToken stores with SET NX,
+// so of two calls for one token only the first one stores it.
+func (s *RedisTokenBlacklister) BlacklistTokenIfAbsent(ctx context.Context, tokenID string, expiresAt time.Time) (bool, error) {
+	ttl := time.Until(expiresAt)
+	if ttl <= 0 {
+		return false, nil
+	}
+	key := fmt.Sprintf("blacklist:token:%s", tokenID)
+	return s.client.SetNX(ctx, key, "1", ttl).Result()
 }
 
 func (s *RedisTokenBlacklister) BlacklistUserTokens(ctx context.Context, userID string, duration time.Duration) error {
@@ -201,6 +220,22 @@ func (s *InMemoryTokenBlacklister) IsBlacklisted(ctx context.Context, tokenID st
 	return true, nil
 }
 
+// BlacklistTokenIfAbsent checks for an entry and stores one under the same
+// write lock.
+func (s *InMemoryTokenBlacklister) BlacklistTokenIfAbsent(_ context.Context, tokenID string, expiresAt time.Time) (bool, error) {
+	now := time.Now()
+	if !expiresAt.After(now) {
+		return false, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if entry, ok := s.tokens[tokenID]; ok && !now.After(entry.expiresAt) {
+		return false, nil
+	}
+	s.tokens[tokenID] = blacklistEntry{expiresAt: expiresAt}
+	return true, nil
+}
+
 func (s *InMemoryTokenBlacklister) BlacklistUserTokens(ctx context.Context, userID string, duration time.Duration) error {
 	now := time.Now()
 	s.mu.Lock()
@@ -279,6 +314,11 @@ func (NoOpTokenBlacklister) BlacklistToken(_ context.Context, _ string, _ time.T
 
 func (NoOpTokenBlacklister) IsBlacklisted(_ context.Context, _ string) (bool, error) {
 	return false, nil
+}
+
+// BlacklistTokenIfAbsent keeps nothing, so every call adds the token.
+func (NoOpTokenBlacklister) BlacklistTokenIfAbsent(_ context.Context, _ string, _ time.Time) (bool, error) {
+	return true, nil
 }
 
 func (NoOpTokenBlacklister) BlacklistUserTokens(_ context.Context, _ string, _ time.Duration) error {

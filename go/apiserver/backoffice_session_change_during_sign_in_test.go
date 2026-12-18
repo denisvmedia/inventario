@@ -72,8 +72,9 @@ type backofficeSessionEnv struct {
 // newBackofficeSessionEnv mounts the back-office auth routes over memory
 // registries, with the refresh tokens stored through a
 // backofficeChangeBeforeStore, and seeds one operator; mfaEnforced turns on
-// two-factor authentication for the operator.
-func newBackofficeSessionEnv(c *qt.C, mfaEnforced bool) backofficeSessionEnv {
+// two-factor authentication for the operator. configure can change the
+// parameters before the routes are mounted.
+func newBackofficeSessionEnv(c *qt.C, mfaEnforced bool, configure ...func(*apiserver.BackofficeAuthParams)) backofficeSessionEnv {
 	c.Helper()
 	env := backofficeSessionEnv{
 		users:      memory.NewBackofficeUserRegistry(),
@@ -92,8 +93,7 @@ func newBackofficeSessionEnv(c *qt.C, mfaEnforced bool) backofficeSessionEnv {
 		IsActive:     true,
 		MFAEnforced:  mfaEnforced,
 	}))
-	router := chi.NewRouter()
-	router.Route("/", apiserver.BackofficeAuth(apiserver.BackofficeAuthParams{
+	params := apiserver.BackofficeAuthParams{
 		BackofficeUserRegistry:          env.users,
 		BackofficeRefreshTokenRegistry:  env.gate,
 		BackofficeUserMFASecretRegistry: env.mfa,
@@ -102,7 +102,12 @@ func newBackofficeSessionEnv(c *qt.C, mfaEnforced bool) backofficeSessionEnv {
 		RateLimiter:                     services.NewNoOpAuthRateLimiter(),
 		AuditService:                    services.NewAuditService(memory.NewAuditLogRegistry()),
 		JWTSecret:                       backofficeTestSecret,
-	}))
+	}
+	for _, fn := range configure {
+		fn(&params)
+	}
+	router := chi.NewRouter()
+	router.Route("/", apiserver.BackofficeAuth(params))
 	env.router = router
 	return env
 }
