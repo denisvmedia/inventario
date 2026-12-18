@@ -1,7 +1,7 @@
 ---
 title: Řešení problémů
 description: Příznaky a řešení problémů, které skutečně nastávají, ať na vlastním serveru, nebo na cizím.
-sourceHash: "aa82b67e363e307a3b008ccc250408ae25875b23"
+sourceHash: "eab309797c52e6d3e77d1207b99f805bbb7916a5"
 ---
 
 Níže najdete problémy, na které lidé narazí jako první. Každý začíná tím, co vidíte,
@@ -262,10 +262,9 @@ helm upgrade --install inventario ./helm/inventario \
 
 ### Kontejner se spustí a skončí s chybou kvůli heslu správce {#the-container-starts-and-exits-complaining-about-the-admin-password}
 
-Počáteční heslo správce prochází stejnou kontrolou jako každé jiné: nejméně
-8 znaků a nejvýše 72 bajtů, s velkým písmenem, malým písmenem a číslicí.
-Heslo, které kontrolou neprojde, zastaví nastavení dřív, než vznikne první
-uživatel, a to vypadá jako kontejner, který nenaběhne.
+Počáteční heslo správce prochází stejnou kontrolou jako každé jiné: 8 až 256
+znaků. Heslo, které kontrolou neprojde, zastaví nastavení dřív, než vznikne
+první uživatel, a to vypadá jako kontejner, který nenaběhne.
 
 ### Server odmítá URL databáze: „has an @ after the host“ {#the-server-refuses-the-database-url-has-an--after-the-host}
 

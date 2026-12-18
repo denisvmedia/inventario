@@ -103,9 +103,7 @@
     "validation_not_in_invalid": "must not be in list",
     "validation_not_nil_required": "is required",
     "validation_oauth_provider_invalid": "unsupported OAuth provider",
-    "validation_password_no_digit": "password must contain at least one digit",
-    "validation_password_no_lowercase": "password must contain at least one lowercase letter",
-    "validation_password_no_uppercase": "password must contain at least one uppercase letter",
+    "validation_password_too_long": "password must be at most 256 characters long",
     "validation_password_too_short": "password must be at least 8 characters long",
     "validation_required": "cannot be blank"
   }

@@ -246,7 +246,7 @@ func TestHandleResetPassword(t *testing.T) {
 		c.Assert(w.Code, qt.Equals, http.StatusBadRequest)
 	})
 
-	t.Run("password over 72 bytes returns 400 and keeps the token", func(t *testing.T) {
+	t.Run("password over 256 characters returns 400 and keeps the token", func(t *testing.T) {
 		c := qt.New(t)
 		user := makePasswordResetUser()
 		userReg := &mockUserRegistryForAuth{users: map[string]*models.User{user.ID: user}}
@@ -263,13 +263,13 @@ func TestHandleResetPassword(t *testing.T) {
 		c.Assert(err, qt.IsNil)
 
 		r := makeRouter(prReg, userReg)
-		body, _ := json.Marshal(map[string]string{"token": token, "new_password": "NewPassword1" + strings.Repeat("x", 61)})
+		body, _ := json.Marshal(map[string]string{"token": token, "new_password": strings.Repeat("x", 257)})
 		req := httptest.NewRequest(http.MethodPost, "/reset-password", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 		c.Assert(w.Code, qt.Equals, http.StatusBadRequest)
-		c.Assert(w.Body.String(), qt.Equals, "password must be at most 72 bytes long\n")
+		c.Assert(w.Body.String(), qt.Equals, "password must be at most 256 characters long\n")
 
 		// The user can try again with a shorter password.
 		_, err = prReg.GetByToken(t.Context(), token)

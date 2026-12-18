@@ -2159,7 +2159,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request - a missing field, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit",
+                        "description": "Bad Request - a missing field, or a new password that is not 8 to 256 characters",
                         "schema": {
                             "type": "string"
                         }
@@ -13725,7 +13725,7 @@ const docTemplate = `{
         },
         "/register": {
             "post": {
-                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 characters to 72 bytes,\nwith an upper-case letter, a lower-case letter and a digit.",
+                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters\nof any kind.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13865,7 +13865,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request - missing, invalid, or expired token, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit",
+                        "description": "Bad Request - missing, invalid, or expired token, or a new password that is not 8 to 256 characters",
                         "schema": {
                             "type": "string"
                         }

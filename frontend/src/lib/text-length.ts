@@ -9,12 +9,3 @@ export function capCodePoints(value: string, max: number): string {
   const chars = Array.from(value)
   return chars.length <= max ? value : chars.slice(0, max).join("")
 }
-
-const utf8 = new TextEncoder()
-
-// utf8Bytes is the length of value in bytes of UTF-8: one for an ASCII
-// character, two or more for any other. A password limit counts bytes, since
-// bcrypt hashes at most 72 of them.
-export function utf8Bytes(value: string): number {
-  return utf8.encode(value).length
-}

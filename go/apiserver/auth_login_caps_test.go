@@ -14,8 +14,8 @@ import (
 )
 
 // #2479 / #967 H8: the login body is length-capped. Neither cap is a security
-// boundary — the request body is capped upstream and bcrypt ignores input past
-// 72 bytes — so what they buy is that an absurd value is refused at the edge
+// boundary — the request body is capped upstream and a password is reduced to
+// a fixed-length key before bcrypt — so what they buy is that an absurd value is refused at the edge
 // instead of travelling through the rate limiter, a registry lookup and a hash
 // comparison to arrive at the same 401.
 

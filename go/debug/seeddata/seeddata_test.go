@@ -10,7 +10,6 @@ import (
 
 	qt "github.com/frankban/quicktest"
 	_ "gocloud.dev/blob/fileblob" // register the file:// blob driver for the upload-location tests
-	"golang.org/x/crypto/bcrypt"
 
 	"go.5x5.cz/inventario/debug/seeddata"
 	"go.5x5.cz/inventario/models"
@@ -788,7 +787,7 @@ func TestSeedBackofficeOperators(t *testing.T) {
 	c.Assert(admin.IsActive, qt.IsTrue)
 	c.Assert(admin.MFAEnforced, qt.IsFalse,
 		qt.Commentf("MFAEnforced=true fails login closed with 501 until TOTP is enrolled"))
-	c.Assert(bcrypt.CompareHashAndPassword([]byte(admin.PasswordHash), []byte("TestPassword123")), qt.IsNil)
+	c.Assert(models.ComparePassword(admin.PasswordHash, "TestPassword123"), qt.IsNil)
 
 	support, err := factorySet.BackofficeUserRegistry.GetByEmail(ctx, "support@backoffice.test")
 	c.Assert(err, qt.IsNil)

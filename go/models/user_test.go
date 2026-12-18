@@ -156,10 +156,10 @@ func TestUser_SetPassword(t *testing.T) {
 		c.Assert(user.PasswordHash, qt.Not(qt.Equals), "ValidPassword123")
 	})
 
-	// Unhappy path tests — SetPassword must enforce the same complexity rules
-	// as ValidatePassword so weak passwords cannot reach bcrypt via admin
+	// Unhappy path tests — SetPassword must enforce the same rule as
+	// ValidatePassword so a refused password cannot reach bcrypt via admin
 	// tooling, seed data, or any other code path that bypassed the validator.
-	t.Run("rejects weak passwords", func(t *testing.T) {
+	t.Run("rejects refused passwords", func(t *testing.T) {
 		testCases := []struct {
 			name        string
 			password    string
@@ -171,19 +171,9 @@ func TestUser_SetPassword(t *testing.T) {
 				expectedErr: "password must be at least 8 characters long",
 			},
 			{
-				name:        "no uppercase letter",
-				password:    "validpassword123",
-				expectedErr: "password must contain at least one uppercase letter",
-			},
-			{
-				name:        "no lowercase letter",
-				password:    "VALIDPASSWORD123",
-				expectedErr: "password must contain at least one lowercase letter",
-			},
-			{
-				name:        "no digit",
-				password:    "ValidPassword",
-				expectedErr: "password must contain at least one digit",
+				name:        "too long",
+				password:    strings.Repeat("x", 257),
+				expectedErr: "password must be at most 256 characters long",
 			},
 		}
 		for _, tc := range testCases {
@@ -231,34 +221,15 @@ func TestValidatePassword(t *testing.T) {
 			name     string
 			password string
 		}{
+			{name: "8 characters", password: "abcdefgh"},
+			{name: "lower-case letters only", password: "correct horse battery staple"},
+			{name: "digits only", password: "12345678"},
+			{name: "Czech letters only", password: "žluťoučký"},
+			{name: "Russian letters only", password: "парольпароль"},
 			{
-				name:     "valid password with all requirements",
-				password: "ValidPassword123",
-			},
-			{
-				name:     "minimum length with all requirements",
-				password: "Valid1Aa",
-			},
-			{
-				name:     "72 bytes",
-				password: "Valid1Aa" + strings.Repeat("x", 64),
-			},
-			{
-				// 32 Cyrillic letters take 64 bytes.
-				name:     "72 bytes with letters outside ASCII",
-				password: "Valid1Aa" + strings.Repeat("ж", 32),
-			},
-			{
-				name:     "Czech letters only",
-				password: "Žluťoučký7",
-			},
-			{
-				name:     "Russian letters only",
-				password: "Пароль2024",
-			},
-			{
-				name:     "digits of another script",
-				password: "Пароль٢٠٢٤",
+				// 256 characters, 512 bytes.
+				name:     "256 characters outside ASCII",
+				password: strings.Repeat("ж", 256),
 			},
 		}
 
@@ -284,52 +255,15 @@ func TestValidatePassword(t *testing.T) {
 				expectedErr: "password must be at least 8 characters long",
 			},
 			{
-				name:        "no uppercase letter",
-				password:    "validpassword123",
-				expectedErr: "password must contain at least one uppercase letter",
-			},
-			{
-				name:        "no lowercase letter",
-				password:    "VALIDPASSWORD123",
-				expectedErr: "password must contain at least one lowercase letter",
-			},
-			{
-				name:        "no digit",
-				password:    "ValidPassword",
-				expectedErr: "password must contain at least one digit",
-			},
-			{
-				name:        "Russian without an upper-case letter",
-				password:    "пароль2024",
-				expectedErr: "password must contain at least one uppercase letter",
-			},
-			{
-				name:        "Czech without a lower-case letter",
-				password:    "ŽLUŤOUČKÝ7",
-				expectedErr: "password must contain at least one lowercase letter",
-			},
-			{
-				// Neither the Cyrillic letters nor the hyphens are digits.
-				name:        "Russian without a digit",
-				password:    "Пароль-без-цифр",
-				expectedErr: "password must contain at least one digit",
-			},
-			{
 				// 6 characters, 9 bytes.
 				name:        "fewer than 8 characters in more than 8 bytes",
 				password:    "Aa1жжж",
 				expectedErr: "password must be at least 8 characters long",
 			},
 			{
-				name:        "73 bytes",
-				password:    "Valid1Aa" + strings.Repeat("x", 65),
-				expectedErr: "password must be at most 72 bytes long",
-			},
-			{
-				// 41 characters, 74 bytes.
-				name:        "fewer than 72 characters but more than 72 bytes",
-				password:    "Valid1Aa" + strings.Repeat("ж", 33),
-				expectedErr: "password must be at most 72 bytes long",
+				name:        "257 characters",
+				password:    strings.Repeat("ж", 257),
+				expectedErr: "password must be at most 256 characters long",
 			},
 		}
 

@@ -1278,11 +1278,11 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 #### 2026-12-17 — The password hint states the server's rule
 
-- **Issue/PR**: #3355 / #3365
+- **Issue/PR**: #3355 / #3365; rule changed 2026-12-18
 - **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) puts "Use 8+ characters with letters and numbers" under the strength bars of the sign-up password.
-- **Reality**: `frontend/src/components/auth/PasswordStrengthMeter.tsx`, on the sign-up, password reset, change password and set password forms, shows "Use at least 8 characters with an upper-case letter, a lower-case letter and a digit." under an empty field. Each form shows one `FieldError` for the first rule a password breaks, such as "Password must contain an upper-case letter". The layout is unchanged.
-- **Why**: The server refuses a password without an upper-case letter, a lower-case letter and a digit (`models.ValidatePassword` in `go/models/user.go`). The mock's copy states a weaker rule, so a password that follows it can be refused after it is sent.
-- **Approved by**: user (explicit), 2026-12-17.
+- **Reality**: `frontend/src/components/auth/PasswordStrengthMeter.tsx`, on the sign-up, password reset, change password and set password forms, shows "Use at least 8 characters. A few unrelated words are easy to remember and hard to guess." under an empty field. A form shows one `FieldError` when a password has fewer than 8 or more than 256 characters. The layout is unchanged.
+- **Why**: The server takes any password of 8 to 256 characters (`models.ValidatePassword` in `go/models/user.go`) and asks for nothing else. The mock's copy reads as a requirement for letters and numbers that the server does not have.
+- **Approved by**: user (explicit), 2026-12-17; the rule itself, 2026-12-18.
 - **Reversion plan**: Permanent while the server keeps the rule; the upstream mock can take the same copy.
 
 #### 2026-11-26 — Profile plan badge, Upgrade link and `/plans` page hidden when plans are off

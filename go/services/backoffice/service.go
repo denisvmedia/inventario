@@ -238,7 +238,7 @@ func (s *Service) Bootstrap(ctx context.Context, req BootstrapRequest) (*Bootstr
 		return nil, errxtrace.Wrap("password validation failed", err)
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := models.HashPassword(password, bcrypt.DefaultCost)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to bcrypt password", err)
 	}
@@ -246,7 +246,7 @@ func (s *Service) Bootstrap(ctx context.Context, req BootstrapRequest) (*Bootstr
 	user := models.BackofficeUser{
 		Email:        email,
 		Name:         name,
-		PasswordHash: string(hash),
+		PasswordHash: hash,
 		Role:         role,
 		IsActive:     true,
 		MFAEnforced:  resolveMFAEnforced(req.MFAEnforced),

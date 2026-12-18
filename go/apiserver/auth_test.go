@@ -2220,7 +2220,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		c.Assert(resp.Code, qt.Equals, http.StatusUnprocessableEntity)
 	})
 
-	t.Run("new password fails complexity requirements", func(t *testing.T) {
+	t.Run("new password under 8 characters is rejected", func(t *testing.T) {
 		c := qt.New(t)
 		testUser := setupUser(t)
 		userRegistry := &mockUserRegistryForAuth{users: map[string]*models.User{"user-123": testUser}}
@@ -2228,7 +2228,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 
 		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
 			CurrentPassword: "OldPassword123",
-			NewPassword:     "alllowercase", // no uppercase, no digit
+			NewPassword:     "пароль",
 		})
 
 		router := chi.NewRouter()
@@ -2238,16 +2238,39 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		c.Assert(resp.Code, qt.Equals, http.StatusBadRequest)
 	})
 
-	t.Run("new password over 72 bytes is rejected", func(t *testing.T) {
+	t.Run("new password of lower-case Cyrillic words is accepted", func(t *testing.T) {
 		c := qt.New(t)
 		testUser := setupUser(t)
 		userRegistry := &mockUserRegistryForAuth{users: map[string]*models.User{"user-123": testUser}}
 		authHandler := apiserver.Auth(apiserver.AuthParams{UserRegistry: userRegistry, JWTSecret: jwtSecret})
 
-		// 41 characters, 74 bytes: each Cyrillic letter takes two.
+		// 59 characters, 108 bytes: past the 72 bytes bcrypt reads.
+		const newPassword = "длинная фраза из обычных слов без заглавных букв и без цифр"
 		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
 			CurrentPassword: "OldPassword123",
-			NewPassword:     "NewPass1" + strings.Repeat("ж", 33),
+			NewPassword:     newPassword,
+		})
+
+		router := chi.NewRouter()
+		authHandler(router)
+		router.ServeHTTP(resp, req)
+
+		c.Assert(resp.Code, qt.Equals, http.StatusOK)
+		stored, err := userRegistry.Get(context.Background(), "user-123")
+		c.Assert(err, qt.IsNil)
+		c.Assert(stored.CheckPassword(newPassword), qt.IsTrue)
+		c.Assert(stored.CheckPassword(newPassword[:len(newPassword)-2]), qt.IsFalse)
+	})
+
+	t.Run("new password over 256 characters is rejected", func(t *testing.T) {
+		c := qt.New(t)
+		testUser := setupUser(t)
+		userRegistry := &mockUserRegistryForAuth{users: map[string]*models.User{"user-123": testUser}}
+		authHandler := apiserver.Auth(apiserver.AuthParams{UserRegistry: userRegistry, JWTSecret: jwtSecret})
+
+		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
+			CurrentPassword: "OldPassword123",
+			NewPassword:     strings.Repeat("ж", 257),
 		})
 
 		router := chi.NewRouter()
@@ -2255,7 +2278,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		router.ServeHTTP(resp, req)
 
 		c.Assert(resp.Code, qt.Equals, http.StatusBadRequest)
-		c.Assert(resp.Body.String(), qt.Equals, "password must be at most 72 bytes long\n")
+		c.Assert(resp.Body.String(), qt.Equals, "password must be at most 256 characters long\n")
 		stored, err := userRegistry.Get(context.Background(), "user-123")
 		c.Assert(err, qt.IsNil)
 		c.Assert(stored.CheckPassword("OldPassword123"), qt.IsTrue)

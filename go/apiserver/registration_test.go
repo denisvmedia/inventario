@@ -395,13 +395,13 @@ func assertSameRefusal(c *qt.C, answers map[string]string, message string) {
 	}
 }
 
-// bcrypt cannot hash a password over 72 bytes, so ValidatePassword refuses
-// one, before the hash and before the duplicate check: a new email and a
-// known one get the same 400.
+// ValidatePassword refuses a password over the length limit before the hash
+// and before the duplicate check: a new email and a known one get the same
+// 400.
 func TestHandleRegister_OverlongPasswordDoesNotRevealExistingAccount(t *testing.T) {
 	c := qt.New(t)
 	const email = "someone@example.com"
-	password := "Password1" + strings.Repeat("x", 64)
+	password := strings.Repeat("x", 257)
 	c.Assert(models.ValidatePassword(password), qt.IsNotNil)
 
 	answers := refusedRegistrationAnswers(c, email, map[string]string{
@@ -409,7 +409,7 @@ func TestHandleRegister_OverlongPasswordDoesNotRevealExistingAccount(t *testing.
 		"name":     "Someone",
 		"password": password,
 	})
-	assertSameRefusal(c, answers, "password must be at most 72 bytes long")
+	assertSameRefusal(c, answers, "password must be at most 256 characters long")
 }
 
 // A name the account could not keep is refused with a field error before the

@@ -5,12 +5,11 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
-  PASSWORD_MAX_BYTES,
+  PASSWORD_MAX_CHARS,
   registerSchema,
   resetPasswordSchema,
   setPasswordSchema,
 } from "@/features/auth/schemas"
-import { utf8Bytes } from "@/lib/text-length"
 
 describe("auth schemas", () => {
   it("loginSchema requires non-empty email + password", () => {
@@ -58,9 +57,8 @@ describe("auth schemas", () => {
   })
 })
 
-// Every form that sets a password refuses one over 72 bytes, the most the
-// server (bcrypt) takes. Each Cyrillic or Czech letter with a diacritic takes
-// two bytes, so such a password reaches the limit in fewer characters.
+// Every form that sets a password applies the server's rule: 8 to 256
+// characters, counted as code points.
 type PasswordCase = {
   name: string
   schema: z.ZodType
@@ -99,39 +97,32 @@ const passwordCases: PasswordCase[] = [
   },
 ]
 
-describe("password byte limit", () => {
-  const ascii72 = "Password1" + "x".repeat(63)
-  const russian72 = "Пароль1A" + "ж".repeat(29)
-  const czech73 = "Heslo1A" + "č".repeat(33)
+describe("password length limit", () => {
+  // 256 code points, 512 bytes: far past what bcrypt alone would read.
+  const russian256 = "ж".repeat(256)
 
-  it("counts the test passwords in bytes", () => {
-    expect(PASSWORD_MAX_BYTES).toBe(72)
-    expect(utf8Bytes(ascii72)).toBe(72)
-    expect(utf8Bytes(russian72)).toBe(72)
-    expect(russian72.length).toBe(37)
-    expect(utf8Bytes(czech73)).toBe(73)
-    expect(czech73.length).toBe(40)
+  it("counts the limit in characters", () => {
+    expect(PASSWORD_MAX_CHARS).toBe(256)
   })
 
-  it.each(passwordCases)("$name accepts a password of 72 bytes", ({ schema, values }) => {
-    expect(schema.safeParse(values(ascii72)).error?.issues).toBeUndefined()
-    expect(schema.safeParse(values(russian72)).error?.issues).toBeUndefined()
+  it.each(passwordCases)("$name accepts a password of 256 characters", ({ schema, values }) => {
+    expect(schema.safeParse(values(russian256)).error?.issues).toBeUndefined()
   })
 
-  it.each(passwordCases)("$name refuses a password over 72 bytes", ({ schema, values, field }) => {
-    for (const password of [ascii72 + "x", russian72 + "ж", czech73]) {
-      const issues = schema.safeParse(values(password)).error?.issues ?? []
+  it.each(passwordCases)(
+    "$name refuses a password over 256 characters",
+    ({ schema, values, field }) => {
+      const issues = schema.safeParse(values(russian256 + "ж")).error?.issues ?? []
       expect(issues.map((issue) => [issue.path.join("."), issue.message])).toEqual([
         [field, "auth:validation.passwordTooLong"],
       ])
     }
-  })
+  )
 })
 
-// The server stores a password only with at least 8 characters, an upper-case
-// letter, a lower-case letter and a digit, of any script (models.ValidatePassword
-// with unicode.IsUpper, IsLower and IsDigit). Every form that sets a password
-// refuses what the server would, with one message for the first rule broken.
+// The server stores a password of 8 to 256 characters and asks nothing else of
+// it (models.ValidatePassword). Every form that sets a password refuses what
+// the server would, and nothing more.
 describe("password rule", () => {
   const fieldIssues = (
     { schema, values, field }: PasswordCase,
@@ -141,13 +132,14 @@ describe("password rule", () => {
       .filter((issue) => issue.path.join(".") === field)
       .map((issue) => [issue.path.join("."), issue.message])
 
-  it.each(passwordCases)("$name accepts letters and digits of any script", (c) => {
+  it.each(passwordCases)("$name accepts any characters of any script", (c) => {
     for (const password of [
-      "Password1",
-      "Пароль12",
-      "ŽluťoučkýKůň7",
-      "Παράδειγμα٣",
-      "Password１",
+      "password",
+      "12345678",
+      "PASSWORD",
+      "пароль без заглавных",
+      "žluťoučký kůň",
+      "Παράδειγμα",
       // Eight code points, though String.length counts eleven.
       "Aa1🙂🙂🙂🙂🙂",
     ]) {
@@ -155,30 +147,9 @@ describe("password rule", () => {
     }
   })
 
-  it.each(passwordCases)("$name names the missing class", (c) => {
-    const cases: [string, string][] = [
-      ["password1", "auth:validation.passwordNoUppercase"],
-      ["пароль12", "auth:validation.passwordNoUppercase"],
-      // A title-case letter is not upper-case, for the server either.
-      ["ǅungla12", "auth:validation.passwordNoUppercase"],
-      ["PASSWORD1", "auth:validation.passwordNoLowercase"],
-      ["ПАРОЛЬ12", "auth:validation.passwordNoLowercase"],
-      ["Password", "auth:validation.passwordNoDigit"],
-      // A superscript or a Roman numeral is a number, not a digit.
-      ["Password²Ⅻ", "auth:validation.passwordNoDigit"],
-    ]
-    for (const [password, message] of cases) {
-      expect(fieldIssues(c, password), password).toEqual([[c.field, message]])
-    }
-  })
-
   it.each(passwordCases)("$name counts the minimum in characters", (c) => {
     // Five code points, seven UTF-16 units.
     expect(fieldIssues(c, "Aa1🙂🙂")[0]).toEqual([c.field, "auth:validation.passwordMinLength"])
-  })
-
-  it.each(passwordCases)("$name shows the length rule before the classes", (c) => {
-    expect(fieldIssues(c, "x")[0]).toEqual([c.field, "auth:validation.passwordMinLength"])
   })
 
   it("sign-up says an empty password is required, and nothing else", () => {

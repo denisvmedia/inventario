@@ -103,9 +103,7 @@
     "validation_not_in_invalid": "nesmí být v seznamu",
     "validation_not_nil_required": "je povinné",
     "validation_oauth_provider_invalid": "nepodporovaný poskytovatel OAuth",
-    "validation_password_no_digit": "heslo musí obsahovat alespoň jednu číslici",
-    "validation_password_no_lowercase": "heslo musí obsahovat alespoň jedno malé písmeno",
-    "validation_password_no_uppercase": "heslo musí obsahovat alespoň jedno velké písmeno",
+    "validation_password_too_long": "heslo smí mít nejvýše 256 znaků",
     "validation_password_too_short": "heslo musí mít alespoň 8 znaků",
     "validation_required": "nesmí být prázdné"
   }

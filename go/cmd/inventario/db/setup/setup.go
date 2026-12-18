@@ -222,13 +222,13 @@ func (m *DataSetupManager) createDefaultTenant(ctx context.Context, tx *sql.Tx, 
 
 // createOrUpdateAdminUser creates or updates the admin user
 func (m *DataSetupManager) createOrUpdateAdminUser(ctx context.Context, tx *sql.Tx, opts SetupOptions, result *SetupResult) (string, error) {
-	// Validate the configured admin password up front so a complexity failure
+	// Validate the configured admin password up front so a refused password
 	// surfaces as a clear, distinct error on every path (create, update, and
 	// --dry-run) instead of the generic "failed to hash password" deep in the
 	// create branch. SetPassword also validates internally; this just wraps it
 	// with an actionable message for operators reading init-data logs.
 	if err := models.ValidatePassword(opts.AdminPassword); err != nil {
-		return "", fmt.Errorf("admin password does not meet complexity requirements (8 characters to 72 bytes, with upper, lower, and a digit): %w", err)
+		return "", fmt.Errorf("admin password must be 8 to 256 characters: %w", err)
 	}
 
 	// Emails are unique per tenant, so the admin is looked up in the default

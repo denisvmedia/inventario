@@ -107,9 +107,8 @@ PASSWORD:
   • If --password is omitted, a strong random password is generated
     and printed ONCE to stdout. Copy it before the terminal scrolls —
     it is NOT stored anywhere and cannot be recovered.
-  • If --password is supplied, it must meet the same complexity rules
-    as models.ValidatePassword (8+ chars and at most 72 bytes, upper,
-    lower, digit).
+  • If --password is supplied, it must meet the same rule as
+    models.ValidatePassword: 8 to 256 characters.
 
 ROLE:
 

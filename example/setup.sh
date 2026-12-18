@@ -281,19 +281,12 @@ gen_secret() {
   printf '%s' "$s"
 }
 
-# Returns 0 only if the password has an upper, a lower, and a digit (the
-# backend's ValidatePassword policy). Used in an `if` so `set -e` is exempt.
+# Returns 0 only if the password has 8 to 256 characters (the backend's
+# ValidatePassword policy). Used in an `if` so `set -e` is exempt. In a UTF-8
+# locale ${#} counts characters, as the server does; in the C locale it
+# counts bytes, which can only refuse a password the server would take.
 password_meets_policy() {
-  # bcrypt hashes at most 72 bytes; LC_ALL=C makes ${#} count bytes.
-  local bytes
-  bytes="$(LC_ALL=C; printf '%s' "${#1}")"
-  [ "$bytes" -le 72 ] || return 1
-  # Character classes follow the locale, so in a UTF-8 locale a Czech or
-  # Russian letter counts as the server counts it.
-  case "$1" in *[[:upper:]]*) ;; *) return 1 ;; esac
-  case "$1" in *[[:lower:]]*) ;; *) return 1 ;; esac
-  case "$1" in *[[:digit:]]*) ;; *) return 1 ;; esac
-  return 0
+  [ "${#1}" -ge 8 ] && [ "${#1}" -le 256 ]
 }
 
 gen_password() {
@@ -864,14 +857,14 @@ main() {
     if [ -z "$ADMIN_PASSWORD" ]; then
       ADMIN_PASSWORD="$(gen_password)"
       ADMIN_PASSWORD_GENERATED=1
-    elif [ "${#ADMIN_PASSWORD}" -lt 8 ] || ! password_meets_policy "$ADMIN_PASSWORD"; then
-      die "--admin-password must be >= 8 chars and at most 72 bytes, with an upper-case letter, a lower-case letter, and a digit."
+    elif ! password_meets_policy "$ADMIN_PASSWORD"; then
+      die "--admin-password must have 8 to 256 characters."
     fi
     if [ -z "$BACKOFFICE_PASSWORD" ]; then
       BACKOFFICE_PASSWORD="$(gen_password)"
       BACKOFFICE_PASSWORD_GENERATED=1
-    elif [ "${#BACKOFFICE_PASSWORD}" -lt 8 ] || ! password_meets_policy "$BACKOFFICE_PASSWORD"; then
-      die "--backoffice-password must be >= 8 chars and at most 72 bytes, with an upper-case letter, a lower-case letter, and a digit."
+    elif ! password_meets_policy "$BACKOFFICE_PASSWORD"; then
+      die "--backoffice-password must have 8 to 256 characters."
     fi
   fi
 

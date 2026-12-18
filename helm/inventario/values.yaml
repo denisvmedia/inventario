@@ -887,7 +887,7 @@ secrets:
   #   INVENTARIO_RUN_OAUTH_OIDC_CLIENT_ID / INVENTARIO_RUN_OAUTH_OIDC_CLIENT_SECRET     (optional; with oauth.oidc.issuerUrl, turn on OpenID Connect sign-in)
   #   SETUP_ADMIN_PASSWORD                       (required by job-setup if setupJob.enabled)
   #   SETUP_ADMIN_EMAIL                          (optional; overrides setupJob.initData.adminEmail)
-  #   BACKOFFICE_USER_PASSWORD                   (required by setup/init-data Job when backofficeUser.enabled; maps to setupJob.initData.backofficeUserPassword; min 8 chars, max 72 bytes, upper + lower + digit)
+  #   BACKOFFICE_USER_PASSWORD                   (required by setup/init-data Job when backofficeUser.enabled; maps to setupJob.initData.backofficeUserPassword; 8 to 256 characters)
   #   BACKOFFICE_USER_EMAIL                      (optional; when backofficeUser.enabled, overrides backofficeUser.email so the operator login identity comes from the Secret/sops bundle instead of the overlay; falls back to backofficeUser.email when absent)
   #   SETUP_SUPERUSER_DSN                        (optional; the app pods load this Secret too, so prefer setupJob.bootstrap.superuserSecret)
   #   AWS_ACCESS_KEY_ID                          (required for S3/MinIO upload)
@@ -1182,7 +1182,7 @@ setupJob:
     # mirror of adminPassword above. Empty by default; provide via
     # --set setupJob.initData.backofficeUserPassword=<value> or via
     # secrets.existingSecret key BACKOFFICE_USER_PASSWORD. Must satisfy the
-    # password policy (8+ chars, at most 72 bytes, upper, lower, digit).
+    # password policy (8 to 256 characters).
     # Production never enables backofficeUser, so this stays empty there.
     backofficeUserPassword: ""
 

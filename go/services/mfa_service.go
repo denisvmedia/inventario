@@ -401,7 +401,7 @@ func VerifyPassword(user *models.User, password string) bool {
 	if user == nil || user.PasswordHash == "" {
 		return false
 	}
-	return bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)) == nil
+	return models.ComparePassword(user.PasswordHash, password) == nil
 }
 
 // normalizeCode strips whitespace, hyphens, and dots so a code pasted

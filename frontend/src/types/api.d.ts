@@ -2766,7 +2766,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request - a missing field, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit */
+                /** @description Bad Request - a missing field, or a new password that is not 8 to 256 characters */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -15849,8 +15849,8 @@ export type paths = {
         /**
          * Register a new user
          * @description Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).
-         *     The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 characters to 72 bytes,
-         *     with an upper-case letter, a lower-case letter and a digit.
+         *     The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters
+         *     of any kind.
          */
         post: {
             parameters: {
@@ -16015,7 +16015,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request - missing, invalid, or expired token, or a new password that is not 8 characters to 72 bytes with an upper-case letter, a lower-case letter and a digit */
+                /** @description Bad Request - missing, invalid, or expired token, or a new password that is not 8 to 256 characters */
                 400: {
                     headers: {
                         [name: string]: unknown;
