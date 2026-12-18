@@ -1,0 +1,5 @@
+<!-- Written by e2e/readme-screenshots.mjs from docs/site/src/assets/logo.svg, with the colors in sRGB hex. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Inventario">
+  <rect width="64" height="64" rx="12" fill="#fcc270"/>
+  <path d="M16 18h32v6H16zM16 30h32v6H16zM16 42h20v6H16z" fill="#16100c"/>
+</svg>

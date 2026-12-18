@@ -22,6 +22,7 @@ You can act on #1 and #3. You cannot act on #2 — only offer. Each of #1 and #3
 - **No screenshots in the working-branch diff.** Captures live under `.research/screenshots/<label>/` and that path is in the maintainer's global `.gitignore` — that's intentional. Don't `git add -f` past the ignore.
 - **Publishing is a separate, opt-in step.** The flow is `e2e/push-screenshots.sh <issue>` → `assets/screenshots-<issue>` branch → Issue comment with raw URLs. See "Optional: sharing the captures" for mechanics.
 - **Don't substitute Playwright e2e specs for this.** `e2e/screenshots.mjs` is a separate Node script that boots the binary, logs in, and saves PNGs. The Playwright spec suite is unrelated — see the `inventario-e2e` skill for that.
+- **The README images are a different script.** The committed images under `.github/readme/` (the README screenshots, the logo copy and the social preview) come from `node e2e/readme-screenshots.mjs`, which starts its own server on free ports and writes into the repository. Its header says what it needs; run it only when a README image has to change, and commit what it writes.
 
 ## When to OFFER (don't decide for the user)
 
