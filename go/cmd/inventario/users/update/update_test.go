@@ -173,6 +173,7 @@ func TestCommand_LiveUpdate_Mutates(t *testing.T) {
 // moves a user who belongs to no group and owns nothing.
 func TestCommand_LiveUpdate_MovesTenant(t *testing.T) {
 	c := qt.New(t)
+	t.Setenv("INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL", "")
 
 	fs, userID := seededRegistry(c)
 	otherTenantID := seedSecondTenant(c, fs, "other-tenant")
@@ -190,10 +191,29 @@ func TestCommand_LiveUpdate_MovesTenant(t *testing.T) {
 
 	err := cobraCmd.Execute()
 	c.Assert(err, qt.IsNil)
-	c.Assert(out.String(), qt.Contains, "signed out everywhere")
+	c.Assert(out.String(), qt.Contains, "sessions and API tokens were revoked")
+	c.Assert(out.String(), qt.Contains, tokenblacklist.NotStampedNote)
 
 	moved := readUser(c, fs, userID)
 	c.Assert(moved.TenantID, qt.Equals, otherTenantID)
+}
+
+// With the server's blacklist in Redis, a tenant move stamps the user there,
+// so the access tokens issued in the old tenant stop working in the new one.
+func TestCommand_LiveUpdate_MoveStampsTheServersBlacklist(t *testing.T) {
+	c := qt.New(t)
+	mr := miniredis.RunT(t)
+	fs, userID := seededRegistry(c)
+	seedSecondTenant(c, fs, "other-tenant")
+
+	cmd := update.New(&shared.DatabaseConfig{DBDSN: testDSN})
+	var out bytes.Buffer
+	cmd.Cmd().SetOut(&out)
+	cmd.Cmd().SetArgs([]string{"user@example.com", "--tenant=other-tenant", "--upload-location=mem://", "--token-blacklist-redis-url=redis://" + mr.Addr()})
+	c.Assert(cmd.Cmd().Execute(), qt.IsNil, qt.Commentf(out.String()))
+
+	c.Assert(stamped(c, mr, userID), qt.IsTrue)
+	c.Assert(out.String(), qt.Contains, "signed out everywhere")
 }
 
 // TestCommand_LiveUpdate_TenantMoveRefused verifies that a user who belongs to

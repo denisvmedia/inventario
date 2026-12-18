@@ -1,7 +1,8 @@
 // Package internal is the shared helper for the back-office MFA CLI
 // subcommands. Resolves the JWT secret from the --jwt-secret flag, or from
 // the environment (see ResolveJWTSecret), and rejects values too short to
-// satisfy the secrets package's SubkeyLen >= 32 requirement.
+// satisfy the secrets package's SubkeyLen >= 32 requirement, and holds what
+// the subcommands print when they end a user's sessions.
 //
 // Kept in a sub-package so each subcommand's main package can import
 // it without pulling in a circular dependency on the parent `mfa`

@@ -2812,6 +2812,11 @@ type BackofficeRefreshTokenRegistry interface {
 	// re-revoking an already-revoked row is a no-op success.
 	Revoke(ctx context.Context, backofficeUserID, id string) error
 
+	// Consume revokes the token id of backofficeUserID when it is not
+	// revoked yet, in one step, and reports whether this call revoked it,
+	// as RefreshTokenRegistry.ConsumeByID does for a tenant user's token.
+	Consume(ctx context.Context, backofficeUserID, id string) (bool, error)
+
 	// BumpLastUsedAt sets the last_used_at column on a single token row
 	// to `at`, gated on the supplied (backofficeUserID, id) pair so a
 	// stolen id from a different operator can't be used to rewrite
@@ -2945,6 +2950,9 @@ type MagicLinkTokenRegistry interface {
 
 	// GetByToken returns a magic-link token record by its token value.
 	GetByToken(ctx context.Context, token string) (*models.MagicLinkToken, error)
+
+	// GetByUserID returns all magic-link token records belonging to the given user.
+	GetByUserID(ctx context.Context, userID string) ([]*models.MagicLinkToken, error)
 
 	// DeleteByUserID removes all magic-link token records for the given user.
 	DeleteByUserID(ctx context.Context, userID string) error
@@ -3674,6 +3682,15 @@ type RefreshTokenRegistry interface {
 	// when no row matches the (id, user_id) pair so a user can't
 	// revoke someone else's session via a guessed id.
 	RevokeByID(ctx context.Context, userID, id string) error
+
+	// ConsumeByID revokes the refresh token id of userID when it is not
+	// revoked yet, in one step, and reports whether this call revoked it.
+	// Of several calls for one token at the same moment exactly one reports
+	// true. A token that is revoked already, does not exist or belongs to
+	// another user reports false. A refresh revokes the token it rotates
+	// from this way before it hands out the new session, so one token
+	// rotates once.
+	ConsumeByID(ctx context.Context, userID, id string) (bool, error)
 
 	// RevokeAllExceptID marks every refresh token for a user as revoked
 	// except the one whose id matches keepID. Used by the "Sign out all

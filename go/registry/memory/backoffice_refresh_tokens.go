@@ -108,6 +108,28 @@ func (r *BackofficeRefreshTokenRegistry) BumpLastUsedAt(_ context.Context, backo
 	return nil
 }
 
+// Consume revokes the token when it is not revoked yet, under the registry
+// lock, and reports whether this call revoked it (see
+// registry.BackofficeRefreshTokenRegistry).
+func (r *BackofficeRefreshTokenRegistry) Consume(_ context.Context, backofficeUserID, id string) (bool, error) {
+	if backofficeUserID == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "BackofficeUserID"))
+	}
+	if id == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	now := time.Now()
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	t, ok := r.items.Get(id)
+	if !ok || t.BackofficeUserID != backofficeUserID || t.RevokedAt != nil {
+		return false, nil
+	}
+	t.RevokedAt = &now
+	r.items.Set(t.ID, t)
+	return true, nil
+}
+
 // Revoke marks a single row as revoked by id, gated on backofficeUserID
 // so a stolen id can't be used to revoke someone else's session.
 // Already-revoked rows are treated as idempotent successes.

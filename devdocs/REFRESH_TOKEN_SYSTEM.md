@@ -128,7 +128,15 @@ back-office plane (#1785):
 
 - **Rotation (H2).** Every successful refresh persists a fresh 30-day refresh-token row
   (BEFORE revoking the consumed one, so a transient DB error leaves the existing session
-  usable) and sets a new `refresh_token` cookie. The minted access token carries the
+  usable) and sets a new `refresh_token` cookie. It then revokes the consumed row with
+  `ConsumeByID` (`Consume` in the back office), one `UPDATE ... WHERE revoked_at IS NULL`
+  that reports whether this call revoked it, and hands out the new session only when it
+  did. Of two refreshes of one cookie sent at the same moment one rotates; the other
+  revokes the row it stored and answers `401` without touching the cookie. That refusal is
+  not reuse detection: the two refreshes are most often one browser, the response of the
+  first sets the cookie that replaces the consumed one, and the cascade would end every
+  session of the account. A later replay of the consumed cookie meets reuse detection,
+  since its row is revoked by then. The minted access token carries the
   **new** row id as its `rti` claim so `/users/me/sessions` keeps resolving the caller's
   current session. A stolen cookie is therefore valid only until the legitimate client's
   next refresh (≈ the access-token lifetime, 15 min).
@@ -140,14 +148,18 @@ back-office plane (#1785):
 - **Reuse detection (H4).** `GetByTokenHash` returns revoked rows unfiltered, so a cookie
   that hashes to an already-revoked row means the legitimate session has rotated past it —
   i.e. a replay. The handler revokes **all** of that user's refresh tokens
-  (`RevokeByUserID`), emits a `slog.Warn("Refresh token reuse detected", …)` plus a durable
+  (`RevokeByUserID`), stamps the user in the token blacklist (`BlacklistUserTokens`, the
+  `backoffice:<id>` key for an operator) so the access tokens of those sessions are refused
+  too, emits a `slog.Warn("Refresh token reuse detected", …)` plus a durable
   audit row (`Action="refresh_token_reuse_detected"`), and returns a `401` byte-identical to
   the plain-expired response (opaque to the attacker). A genuinely *expired* (never-revoked)
   token is **not** treated as theft — no cascade.
   - Trade-off: a benign stale tab replaying after logout/rotation also trips the cascade
-    (one extra "reuse detected" log + an idempotent revoke-all). The FE single-flights
-    refresh per tab, so this only happens across tabs racing the same expiry; it is the
-    intended, safe H4 semantics, not a real incident.
+    (one extra "reuse detected" log + an idempotent revoke-all, and the stamp signs the
+    account out at once). The FE single-flights refresh per tab, so this only happens across
+    tabs racing the same expiry, when one tab's refresh reads the token after the other's
+    has revoked it; two refreshes that both read it first get the plain refusal described
+    under Rotation. It is the intended, safe H4 semantics, not a real incident.
 - **Changes during a sign-in or a rotation.** A password change or reset, a block or
   deactivation, and a tenant suspension store their change first and revoke the refresh
   tokens after. A sign-in or refresh that stores its token between the two would keep a
@@ -157,13 +169,17 @@ back-office plane (#1785):
     one the sign-in checked. The hash check applies to a password sign-in and to the
     two-factor step that follows one; the challenge token carries an HMAC of the checked
     hash, so a password change between the two steps ends the challenge as well. Once a
-    second step succeeds, it puts the challenge's `jti` on the token blacklist, and a later
-    second step with that challenge is refused. Two second steps sent at the same moment,
-    each with its own valid code, can both complete. Magic-link and OAuth sign-ins are not
-    refused on a password change, which takes away neither the mailbox nor the provider
-    account.
+    second step verified its code, it adds the challenge's `jti` to the token blacklist only
+    if it is not there yet (`BlacklistTokenIfAbsent`, `SET NX` in Redis), and signs in only
+    when its own call added it. A later second step with that challenge is refused when it
+    reads the challenge, and of two second steps sent at the same moment, each with its own
+    valid code, one signs in and the other is refused; a backup code the refused step
+    verified stays used. When the blacklist cannot be reached
+    the step signs in, as the access-token check lets a token through; the code it consumed
+    is single-use on its own. Magic-link and OAuth sign-ins are not refused on a password
+    change, which takes away neither the mailbox nor the provider account.
   - A refresh reads the account the same way, comparing the hash with the one it read when
-    it started, and reads the consumed refresh token again: when that row was revoked or
+    it started, and then revokes the consumed refresh token: when that row was revoked or
     deleted meanwhile, the rotated token is revoked and the refresh answers `401`. This also
     covers the events that change nothing but the tokens: an administrator or the user
     ending sessions, turning off two-factor authentication, reuse detection.
@@ -171,16 +187,19 @@ back-office plane (#1785):
     two-factor step and `POST /api/v1/backoffice/auth/refresh` read the operator account
     again after storing the token, and refuse the session when the account is inactive or
     its password hash changed; the refresh also refuses it when the consumed token was
-    revoked meanwhile. A refusal revokes the new token, answers as the path answers a
-    disabled account or a wrong credential, and writes the reason to the audit log.
+    revoked meanwhile, by an end of the sessions or by another refresh. A refusal revokes
+    the new token, answers as the path answers a disabled account or a wrong credential,
+    and writes the reason to the audit log.
   - A revocation of a user's refresh tokens (`RevokeByUserID`, `RevokeAllExceptID`, and
     `RevokeByBackofficeUserID` for an operator) and the store of a token for that user do
     not overlap: on PostgreSQL both take a transaction-scoped advisory lock on the user and
     the token table, shared to store and exclusive to revoke. The revocation either finds
-    the rotated token, or commits before the store ends, and the read of the consumed token
-    that follows the store sees it. Both transactions set `READ COMMITTED` before they take
-    the lock, whatever `default_transaction_isolation` says, so the revocation's `UPDATE`
-    sees the tokens stored while it waited.
+    the rotated token, or commits before the store ends, and the consumed token is revoked
+    already when the refresh revokes it after the store. Both transactions set
+    `READ COMMITTED` before they take the lock, whatever `default_transaction_isolation`
+    says, so the revocation's `UPDATE` sees the tokens stored while it waited. The
+    refresh's revocation of the consumed token sets `READ COMMITTED` too: when it waits on
+    the row lock of a revocation, it reads the row again once that one commits.
 - **Rate limit (H1).** `/refresh` has its own generous per-IP budget
   (`CheckRefreshAttempt`, 60 / 15 min) — deliberately NOT the tight login budget, since
   periodic multi-tab refresh is normal traffic and refresh tokens (256-bit) are

@@ -156,6 +156,28 @@ func (r *RefreshTokenRegistry) RevokeByID(_ context.Context, userID, id string) 
 	return nil
 }
 
+// ConsumeByID revokes the token when it is not revoked yet, under the
+// registry lock, and reports whether this call revoked it (see
+// registry.RefreshTokenRegistry).
+func (r *RefreshTokenRegistry) ConsumeByID(_ context.Context, userID, id string) (bool, error) {
+	if userID == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
+	}
+	if id == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	now := time.Now()
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	t, ok := r.items.Get(id)
+	if !ok || t.UserID != userID || t.RevokedAt != nil {
+		return false, nil
+	}
+	t.RevokedAt = &now
+	r.items.Set(t.ID, t)
+	return true, nil
+}
+
 // RevokeAllExceptID revokes every refresh token for the user except
 // the row whose id matches keepID. Pass an empty keepID to revoke
 // every token.

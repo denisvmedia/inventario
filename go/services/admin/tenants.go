@@ -2,8 +2,11 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,7 +33,49 @@ var (
 	// failed. The tenant returned with it is the saved row, and the users are
 	// still refused, because their tenant is no longer active.
 	ErrTenantSessionsNotEnded = errx.NewSentinel("ending the sessions of the tenant's users failed")
+
+	// ErrTenantSettingsKeyManaged is returned when a settings update names
+	// a key the application writes itself, through its own screen and with
+	// its own guard against overwriting a concurrent change: ai_vision, the
+	// AI scan settings of the back office.
+	ErrTenantSettingsKeyManaged = errx.NewSentinel("the tenant settings key is managed in the back office")
 )
+
+// managedTenantSettingsKeys are the settings keys UpdateTenant refuses (see
+// ErrTenantSettingsKeyManaged).
+var managedTenantSettingsKeys = []string{services.AIVisionSettingsKey}
+
+// CheckTenantSettingsKeys refuses settings that name a key the application
+// manages itself, with an error wrapping ErrTenantSettingsKeyManaged.
+func CheckTenantSettingsKeys(settings map[string]any) error {
+	for _, key := range managedTenantSettingsKeys {
+		if _, ok := settings[key]; ok {
+			return errxtrace.Classify(ErrTenantSettingsKeyManaged, errx.Attrs("key", key))
+		}
+	}
+	return nil
+}
+
+// writeTenantSettings writes the keys of settings into the tenant's
+// settings, one statement per key, and returns the stored tenant. A key set
+// to nil is removed, and a key settings does not name keeps its value. An
+// error leaves the keys written before it.
+func (s *Service) writeTenantSettings(ctx context.Context, tenantID string, settings map[string]any) (*models.Tenant, error) {
+	for _, key := range slices.Sorted(maps.Keys(settings)) {
+		var raw json.RawMessage
+		if value := settings[key]; value != nil {
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				return nil, errxtrace.Wrap("failed to encode a tenant setting", err, errx.Attrs("key", key))
+			}
+			raw = encoded
+		}
+		if err := s.factorySet.TenantRegistry.SetSettingsKey(ctx, tenantID, key, raw, nil); err != nil {
+			return nil, errxtrace.Wrap("failed to write a tenant setting", err, errx.Attrs("key", key))
+		}
+	}
+	return s.factorySet.TenantRegistry.Get(ctx, tenantID)
+}
 
 // maxTenantSlugLength is the longest slug Tenant.ValidateWithContext accepts.
 const maxTenantSlugLength = 50

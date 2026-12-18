@@ -159,3 +159,27 @@ func TestMagicLinkTokenRegistryPostgres_MarkClaimed_EmptyTokenIsRefused(t *testi
 	_, err := reg.MarkClaimed(context.Background(), "")
 	c.Assert(err, qt.ErrorIs, registry.ErrFieldRequired)
 }
+
+// GetByUserID returns the user's links and no one else's, so a new link
+// request can keep one of them and delete the others.
+func TestMagicLinkTokenRegistryPostgres_GetByUserID(t *testing.T) {
+	c := qt.New(t)
+
+	set, _ := setupTestRegistrySet(t)
+	user := getTestUser(c, set)
+	other := mustCreateUser(c, context.Background(), testFactorySet(t), user.TenantID, "magic-other@example.com")
+	reg := magicLinkRegistry(c)
+
+	first := seedMagicLink(c, reg, user.ID, user.TenantID, "by-user-magic-token-0001", time.Now().Add(15*time.Minute))
+	second := seedMagicLink(c, reg, user.ID, user.TenantID, "by-user-magic-token-0002", time.Now().Add(15*time.Minute))
+	seedMagicLink(c, reg, other.ID, user.TenantID, "by-user-magic-token-0003", time.Now().Add(15*time.Minute))
+
+	links, err := reg.GetByUserID(context.Background(), user.ID)
+
+	c.Assert(err, qt.IsNil)
+	ids := make([]string, 0, len(links))
+	for _, link := range links {
+		ids = append(ids, link.ID)
+	}
+	c.Assert(ids, qt.ContentEquals, []string{first.ID, second.ID})
+}

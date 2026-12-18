@@ -6,9 +6,12 @@
 // secret + provisioning URL + plaintext backup codes are printed to
 // stdout ONCE — the operator is responsible for handing them to the
 // back-office user via a secure channel (the CLI does not email them).
+// With --force over an enabled enrollment it also ends the user's
+// back-office sessions.
 package setup
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -19,6 +22,7 @@ import (
 	"go.5x5.cz/inventario/cmd/internal/command"
 	"go.5x5.cz/inventario/cmd/inventario/backoffice/mfa/internal"
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/cmd/inventario/shared/tokenblacklist"
 	"go.5x5.cz/inventario/services"
 	"go.5x5.cz/inventario/services/backoffice"
 )
@@ -34,7 +38,8 @@ type Config struct {
 type Command struct {
 	command.Base
 
-	config Config
+	config    Config
+	blacklist tokenblacklist.Config
 }
 
 // New constructs the command with the supplied database config.
@@ -42,6 +47,7 @@ func New(dbConfig *shared.DatabaseConfig) *Command {
 	c := &Command{}
 
 	shared.TryReadSection("backoffice.mfa.setup", &c.config)
+	tokenblacklist.ReadConfig(&c.blacklist)
 
 	c.Base = command.NewBase(&cobra.Command{
 		Use:   "setup",
@@ -59,7 +65,14 @@ undecryptable when the user attempts to sign in.
 
 If the user already has an enabled enrollment, the command refuses
 unless --force is passed (in which case it overwrites the row,
-invalidating any previously-issued QR / backup codes).
+invalidating any previously-issued QR / backup codes, and signs the user
+out of the back office everywhere: their back-office refresh tokens are
+revoked). When the server keeps its token blacklist in Redis
+(--token-blacklist-redis-url, which defaults to the server's own setting),
+the back-office access tokens they hold are refused at once too. Without
+one, the server's blacklist is in its own memory, which the command cannot
+reach, and an access token the user already holds keeps working until it
+expires, at most 15 minutes.
 
 Examples:
   inventario backoffice mfa setup --email admin@example.com
@@ -83,7 +96,8 @@ container the command needs no secret at all.`,
 func (c *Command) registerFlags() {
 	c.Cmd().Flags().StringVar(&c.config.Email, "email", c.config.Email, "Back-office user email (required)")
 	c.Cmd().Flags().StringVar(&c.config.JWTSecret, "jwt-secret", c.config.JWTSecret, "JWT secret (same one the server uses; 32+ bytes plain or 64+ hex chars)")
-	c.Cmd().Flags().BoolVar(&c.config.Force, "force", c.config.Force, "Overwrite an existing enrollment")
+	c.Cmd().Flags().BoolVar(&c.config.Force, "force", c.config.Force, "Overwrite an existing enrollment and end the user's back-office sessions")
+	tokenblacklist.RegisterFlag(c.Cmd(), &c.blacklist)
 }
 
 func (c *Command) run(cfg *Config, dbConfig *shared.DatabaseConfig) error {
@@ -116,11 +130,26 @@ func (c *Command) run(cfg *Config, dbConfig *shared.DatabaseConfig) error {
 		}
 	}()
 
+	// Only a forced setup can replace an enrollment and end sessions.
+	var (
+		blacklisted bool
+		unstamped   error
+	)
+	if cfg.Force {
+		var closeBlacklist func() error
+		blacklisted, closeBlacklist, unstamped = tokenblacklist.Connect(context.Background(), c.blacklist, svc, c.Cmd().ErrOrStderr())
+		defer func() {
+			if closeErr := closeBlacklist(); closeErr != nil {
+				fmt.Fprintf(out, "Warning: failed to close the token blacklist connection: %v\n", closeErr)
+			}
+		}()
+	}
+
 	result, err := svc.SetupMFA(c.Cmd().Context(), mfaSvc, backoffice.MFASetupRequest{
 		Email: email,
 		Force: cfg.Force,
 	})
-	if err != nil {
+	if result == nil {
 		if errors.Is(err, backoffice.ErrMFAAlreadyEnabled) {
 			return fmt.Errorf("back-office user %s already has MFA enabled; pass --force to re-enrol (this invalidates any previously-issued QR / backup codes)", email)
 		}
@@ -145,5 +174,27 @@ func (c *Command) run(cfg *Config, dbConfig *shared.DatabaseConfig) error {
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "Hand the above to the back-office user via a secure channel.")
 	fmt.Fprintln(out, "They will be prompted for a TOTP code on every back-office sign-in.")
+	if !result.Replaced {
+		return err
+	}
+	fmt.Fprintln(out, "")
+	if unstamped != nil {
+		fmt.Fprintln(out, tokenblacklist.Unreachable(unstamped))
+	}
+	if err != nil {
+		// The enrollment above is stored; only ending the sessions failed.
+		// Running setup --force again would replace the enrollment.
+		return errxtrace.Wrap("MFA was set up, but the user's back-office sessions were not ended. "+
+			"The enrollment above is valid; running setup --force again ends the sessions and replaces it, "+
+			"so hand out only the last enrollment printed", err)
+	}
+	if blacklisted {
+		fmt.Fprintln(out, internal.SessionsEndedStamped)
+	} else {
+		fmt.Fprintln(out, internal.SessionsEndedNotStamped)
+	}
+	if unstamped != nil {
+		return tokenblacklist.NotStamped(unstamped)
+	}
 	return nil
 }

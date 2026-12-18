@@ -250,3 +250,28 @@ func TestMagicLinkTokenRegistry_MarkClaimed_ConcurrentExactlyOnce(t *testing.T) 
 
 	c.Assert(int(winners.Load()), qt.Equals, 1, qt.Commentf("exactly one concurrent claim may win"))
 }
+
+// GetByUserID returns the user's links and no one else's, so a new link
+// request can keep one of them and delete the others.
+func TestMagicLinkTokenRegistry_GetByUserID(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	r := memory.NewMagicLinkTokenRegistry()
+	first, err := r.Create(ctx, newTestMagicLinkToken("by-user-1"))
+	c.Assert(err, qt.IsNil)
+	second, err := r.Create(ctx, newTestMagicLinkToken("by-user-2"))
+	c.Assert(err, qt.IsNil)
+	other := newTestMagicLinkToken("by-user-3")
+	other.UserID = "user-2"
+	_, err = r.Create(ctx, other)
+	c.Assert(err, qt.IsNil)
+
+	links, err := r.GetByUserID(ctx, "user-1")
+
+	c.Assert(err, qt.IsNil)
+	ids := make([]string, 0, len(links))
+	for _, link := range links {
+		ids = append(ids, link.ID)
+	}
+	c.Assert(ids, qt.ContentEquals, []string{first.ID, second.ID})
+}

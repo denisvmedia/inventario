@@ -57,7 +57,11 @@ example "member of 2 groups, 14 items, 3 files". Moving a user together with
 their content is not supported.
 
 A move signs the user out everywhere: every session, refresh token and API
-token is deleted, so the user signs in again. The password, MFA, language and
+token is deleted, so the user signs in again. The access tokens the user holds
+are refused at once when the server keeps its token blacklist in Redis, as
+after --password below; without one, such a token keeps working until it
+expires, at most 15 minutes (30 for an administrator's impersonation session
+of the user). The password, MFA, language and
 other settings, linked sign-in providers and login history move with the user.
 The profile photo is copied into the new tenant's storage, which is why the
 command needs the same --upload-location the server uses. A --dry-run with
@@ -232,8 +236,8 @@ func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req
 	out := c.Cmd().OutOrStdout()
 	blacklisted := false
 	var unstamped error
-	if req.EndsSessions() {
-		connected, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService)
+	if moving || req.EndsSessions() {
+		connected, closeBlacklist, err := tokenblacklist.Connect(context.Background(), c.blacklist, adminService, c.Cmd().ErrOrStderr())
 		if err != nil {
 			fmt.Fprintln(out, tokenblacklist.Unreachable(err))
 			unstamped = err
@@ -254,8 +258,11 @@ func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req
 		return fmt.Errorf("failed to update user: %w", err)
 	}
 	switch {
+	case moving && blacklisted:
+		fmt.Fprintln(out, "The user was moved and signed out everywhere, and the access tokens they hold are refused from now on; they sign in again in the new tenant.")
 	case moving:
-		fmt.Fprintln(out, "The user was moved and signed out everywhere; they sign in again in the new tenant.")
+		fmt.Fprintln(out, "The user was moved and their sessions and API tokens were revoked; they sign in again in the new tenant.")
+		fmt.Fprintln(out, tokenblacklist.NotStampedNote)
 	case req.IsActive != nil && !*req.IsActive:
 		fmt.Fprintln(out, "The user was signed out everywhere.")
 	case req.Password != nil && blacklisted:

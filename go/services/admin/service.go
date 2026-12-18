@@ -261,6 +261,13 @@ func (s *Service) ListTenants(ctx context.Context, req TenantListRequest) (*Tena
 // tenant already has with ErrTenantDomainTaken. A request that sets nothing
 // writes nothing and returns the stored tenant.
 //
+// Settings are written the same way, key by key: a key req.Settings sets to
+// nil is removed, and a key it does not name keeps its value. A key the
+// application manages itself is refused with ErrTenantSettingsKeyManaged
+// before anything is written (CheckTenantSettingsKeys). The settings are
+// written before the other fields, one key per statement, so an update that
+// fails part way can leave settings keys written.
+//
 // A status other than active ends the sessions of every user in the tenant,
 // as SuspendTenant does. When the error wraps ErrTenantSessionsNotEnded the
 // update was saved and the returned tenant is the saved row.
@@ -269,26 +276,31 @@ func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantU
 	if err != nil {
 		return nil, err
 	}
-	previousDomain := tenant.Domain
+	if err := CheckTenantSettingsKeys(req.Settings); err != nil {
+		return nil, err
+	}
 
+	previousDomain := tenant.Domain
 	fields := applyTenantUpdate(tenant, req)
-	if len(fields) == 0 {
-		return tenant, nil
-	}
-	if err := tenant.ValidateWithContext(ctx); err != nil {
-		return nil, fmt.Errorf("tenant validation failed: %w", err)
-	}
-	// Only a domain the update changes is checked. The unique index on
-	// tenants.domain keeps the stored one unique.
-	if !sameTenantDomain(previousDomain, tenant.Domain) {
-		if err := s.checkTenantDomainFree(ctx, tenant.ID, tenant.Domain); err != nil {
+	if len(fields) > 0 {
+		if err := s.checkTenantFields(ctx, tenant, previousDomain); err != nil {
 			return nil, err
 		}
 	}
 
-	updatedTenant, err := s.factorySet.TenantRegistry.UpdateFields(ctx, *tenant, fields...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update tenant: %w", tenantDomainTaken(err, tenant.Domain))
+	// The settings go first and the columns last, so a status change is
+	// written only once everything else is, and the sessions it ends are
+	// ended whenever it is stored.
+	updatedTenant := tenant
+	if len(req.Settings) > 0 {
+		if updatedTenant, err = s.writeTenantSettings(ctx, tenant.ID, req.Settings); err != nil {
+			return nil, err
+		}
+	}
+	if len(fields) > 0 {
+		if updatedTenant, err = s.factorySet.TenantRegistry.UpdateFields(ctx, *tenant, fields...); err != nil {
+			return nil, fmt.Errorf("failed to update tenant: %w", tenantDomainTaken(err, tenant.Domain))
+		}
 	}
 
 	if req.Status != nil && *req.Status != models.TenantStatusActive {
@@ -297,8 +309,22 @@ func (s *Service) UpdateTenant(ctx context.Context, idOrSlug string, req TenantU
 	return updatedTenant, nil
 }
 
-// applyTenantUpdate sets the fields of req on tenant and returns the columns
-// they are stored in.
+// checkTenantFields validates tenant, to which applyTenantUpdate applied the
+// update. previousDomain is the domain it had before.
+func (s *Service) checkTenantFields(ctx context.Context, tenant *models.Tenant, previousDomain *string) error {
+	if err := tenant.ValidateWithContext(ctx); err != nil {
+		return fmt.Errorf("tenant validation failed: %w", err)
+	}
+	// Only a domain the update changes is checked. The unique index on
+	// tenants.domain keeps the stored one unique.
+	if !sameTenantDomain(previousDomain, tenant.Domain) {
+		return s.checkTenantDomainFree(ctx, tenant.ID, tenant.Domain)
+	}
+	return nil
+}
+
+// applyTenantUpdate sets the fields of req other than the settings on tenant
+// and returns the columns they are stored in.
 func applyTenantUpdate(tenant *models.Tenant, req TenantUpdateRequest) []registry.TenantField {
 	var fields []registry.TenantField
 	if req.Name != nil {
@@ -316,10 +342,6 @@ func applyTenantUpdate(tenant *models.Tenant, req TenantUpdateRequest) []registr
 	if req.Status != nil {
 		tenant.Status = *req.Status
 		fields = append(fields, registry.TenantFieldStatus)
-	}
-	if req.Settings != nil {
-		tenant.Settings = req.Settings
-		fields = append(fields, registry.TenantFieldSettings)
 	}
 	if req.RegistrationMode != nil {
 		tenant.RegistrationMode = *req.RegistrationMode
@@ -417,7 +439,7 @@ type UserUpdateRequest struct {
 
 // EndsSessions reports whether UpdateUser ends every session of the user for
 // r: r deactivates the user or sets their password. A tenant move ends them
-// too, through the move itself.
+// too; whether r moves the user depends on the tenant the user is in.
 func (r UserUpdateRequest) EndsSessions() bool {
 	return (r.IsActive != nil && !*r.IsActive) || r.Password != nil
 }
@@ -545,9 +567,9 @@ func (s *Service) ListUsers(ctx context.Context, req UserListRequest) (*UserList
 // deletes the user's API tokens, keeps the password, MFA and settings, and
 // copies the profile photo into the new tenant's storage.
 //
-// Deactivating the user or setting their password ends every session of the
-// user (EndUserSessions). When that fails the change is stored and the error
-// says so.
+// Moving the user, deactivating them or setting their password ends every
+// session of the user (EndUserSessions). When that fails the change is
+// stored and the error says so.
 func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpdateRequest) (*models.User, error) {
 	// Get existing user
 	user, err := s.GetUser(ctx, idOrEmail)
@@ -563,7 +585,8 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 	}
 
 	fields := requestedUserFields(req)
-	if req.TenantID != nil && *req.TenantID != user.TenantID {
+	moving := req.TenantID != nil && *req.TenantID != user.TenantID
+	if moving {
 		moved, err := s.moveUserToTenant(ctx, user, *req.TenantID)
 		if err != nil {
 			return nil, err
@@ -572,26 +595,26 @@ func (s *Service) UpdateUser(ctx context.Context, idOrEmail string, req UserUpda
 		updated.TenantID = moved.TenantID
 		user = moved
 	}
-	if len(fields) == 0 {
-		return user, nil
+	updatedUser := user
+	if len(fields) > 0 {
+		// Write only the fields req sets: the user may have changed their
+		// password or profile since the read above, and this update must
+		// not undo it.
+		if updatedUser, err = s.factorySet.UserRegistry.UpdateFields(ctx, updated, fields...); err != nil {
+			return nil, fmt.Errorf("failed to update user: %w", err)
+		}
 	}
 
-	// Write only the fields req sets: the user may have changed their
-	// password or profile since the read above, and this update must not
-	// undo it.
-	updatedUser, err := s.factorySet.UserRegistry.UpdateFields(ctx, updated, fields...)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update user: %w", err)
-	}
-
-	// Deactivating the account or setting its password ends every session of
-	// it, as the back office's block does: refresh tokens, access tokens
-	// (when a blacklist is wired) and personal API tokens (#2808). Revoking
-	// makes it permanent, so reactivating the account later brings none of
-	// them back. The change is stored first: a sign-in or refresh that stores
-	// its token after this revocation reads the change back and refuses the
-	// session. A tenant move ends the sessions itself.
-	if req.EndsSessions() {
+	// Moving the account, deactivating it or setting its password ends every
+	// session of it, as the back office's block does: refresh tokens, access
+	// tokens (when a blacklist is wired) and personal API tokens (#2808).
+	// Revoking makes it permanent, so reactivating the account later brings
+	// none of them back. The change is stored first: a sign-in or refresh
+	// that stores its token after this revocation reads the change back and
+	// refuses the session. A move revokes the refresh and API tokens itself;
+	// the stamp keeps the access tokens it issued in the old tenant from
+	// working in the new one.
+	if moving || req.EndsSessions() {
 		if _, err := s.EndUserSessions(ctx, updatedUser.ID); err != nil {
 			return nil, errxtrace.Wrap("user updated, but ending their sessions failed", err)
 		}

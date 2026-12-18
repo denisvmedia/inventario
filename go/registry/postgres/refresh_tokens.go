@@ -241,8 +241,8 @@ const (
 // It sets the transaction's isolation level first, so it has to be the
 // first query of tx; PostgreSQL refuses the call otherwise.
 func lockUserTokens(ctx context.Context, tx *sqlx.Tx, table store.TableName, userID, lock string) error {
-	if _, err := tx.ExecContext(ctx, `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`); err != nil {
-		return errxtrace.Wrap("failed to set the isolation level of the refresh-token lock", err)
+	if err := readCommitted(ctx, tx); err != nil {
+		return err
 	}
 	query := fmt.Sprintf(`SELECT %s(hashtext($1), hashtext($2))`, lock)
 	if _, err := tx.ExecContext(ctx, query, table, userID); err != nil {
@@ -334,6 +334,61 @@ func (r *RefreshTokenRegistry) RevokeByID(ctx context.Context, userID, id string
 		// Row exists and was already revoked — idempotent success.
 		return nil
 	})
+}
+
+// readCommitted sets the isolation level of tx to READ COMMITTED, whatever
+// default_transaction_isolation says. It has to be the first query of tx.
+func readCommitted(ctx context.Context, tx *sqlx.Tx) error {
+	if _, err := tx.ExecContext(ctx, `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`); err != nil {
+		return errxtrace.Wrap("failed to set the isolation level of a refresh-token write", err)
+	}
+	return nil
+}
+
+// consumeToken revokes the row id of the user in table, owned through
+// userColumn, when it is not revoked yet, and reports whether this call
+// revoked it. A call that finds the row locked by another one that revokes
+// it waits for that one to commit and then, under READ COMMITTED, reads the
+// row again and finds it revoked; under REPEATABLE READ it would fail with a
+// serialization error instead, so the transaction sets READ COMMITTED first.
+func consumeToken(ctx context.Context, tx *sqlx.Tx, table store.TableName, userColumn, userID, id string) (bool, error) {
+	if err := readCommitted(ctx, tx); err != nil {
+		return false, err
+	}
+	query := fmt.Sprintf(
+		`UPDATE %s SET revoked_at = $1 WHERE id = $2 AND %s = $3 AND revoked_at IS NULL`,
+		table, userColumn,
+	)
+	res, err := tx.ExecContext(ctx, query, time.Now(), id, userID)
+	if err != nil {
+		return false, errxtrace.Wrap("failed to revoke the consumed refresh token", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, errxtrace.Wrap("failed to read rows affected on the consumed refresh token", err)
+	}
+	return n == 1, nil
+}
+
+// ConsumeByID revokes the token when it is not revoked yet and reports
+// whether this call revoked it (see registry.RefreshTokenRegistry).
+func (r *RefreshTokenRegistry) ConsumeByID(ctx context.Context, userID, id string) (bool, error) {
+	if userID == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "UserID"))
+	}
+	if id == "" {
+		return false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "ID"))
+	}
+	var consumed bool
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		var err error
+		consumed, err = consumeToken(ctx, tx, r.tableNames.RefreshTokens(), "user_id", userID, id)
+		return err
+	})
+	if err != nil {
+		return false, err
+	}
+	return consumed, nil
 }
 
 // RevokeAllExceptID revokes every refresh token for the user except

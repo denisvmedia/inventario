@@ -119,6 +119,18 @@ DB DSN available in the environment, e.g. `INVENTARIO_DB_DSN`):
 ./inventario backoffice mfa setup --email="ops@yourcompany.com"
 ```
 
+Replacing an operator's enrollment (`backoffice mfa setup --force`) or
+removing it (`backoffice mfa disable --confirm`) signs the operator out of
+the back office everywhere: their back-office refresh tokens are revoked.
+When the server keeps its token blacklist in Redis
+(`INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL`, read by the commands too, or
+their `--token-blacklist-redis-url` flag), the back-office access tokens
+the operator holds are refused at once. Without one, an access token the
+operator already holds keeps working until it expires, at most 15 minutes.
+When the blacklist does not answer, the command still makes the change,
+revokes the sessions and exits with an error saying the access tokens were
+not stamped.
+
 ## Application Configuration
 
 ### Environment Variables

@@ -117,10 +117,14 @@ func (api *BackofficeAuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Clear the failed-login counter and blacklist the consumed
-	// challenge token's jti so it can never be replayed within its
-	// 5-minute TTL.
-	api.afterBackofficeMFASuccess(r.Context(), user.Email, &claims)
+	// Put the challenge's jti on the blacklist, so the challenge completes
+	// one sign-in, and clear the failed-login counter.
+	if !api.claimBackofficeMFAChallenge(r.Context(), user.Email, &claims) {
+		errMsg := "challenge already used"
+		api.logAuth(r.Context(), backofficeActionLoginMFAFailed, user.ID, false, r, &errMsg)
+		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
+		return
+	}
 
 	if !api.mintAndRespondAfterAuth(w, r, user, user.PasswordHash, backofficeMFASignIn) {
 		return
@@ -190,22 +194,21 @@ func (api *BackofficeAuthAPI) consumeBackofficeTOTPCode(ctx context.Context, use
 	return won, false
 }
 
-// afterBackofficeMFASuccess clears the step-2 failed-attempt counter
-// and blacklists the consumed mfa_token's jti so the same challenge
-// can't be replayed within its 5-minute TTL.
-func (api *BackofficeAuthAPI) afterBackofficeMFASuccess(ctx context.Context, email string, claims *backofficeMFATokenClaims) {
+// claimBackofficeMFAChallenge puts the challenge's jti on the token
+// blacklist once the second step verified a code, and clears the step-2
+// failed-attempt counter. It reports false when another second step of the
+// same challenge put the jti there first. See AuthAPI.claimMFAChallenge.
+func (api *BackofficeAuthAPI) claimBackofficeMFAChallenge(ctx context.Context, email string, claims *backofficeMFATokenClaims) bool {
+	if !claimChallenge(ctx, api.blacklistService, claims.JTI, claims.ExpiresAt) {
+		slog.WarnContext(ctx, "Backoffice login_mfa: the challenge completed another sign-in", "admin_id", claims.AdminID)
+		return false
+	}
 	if api.rateLimiter != nil {
 		if err := api.rateLimiter.ClearFailedLogins(ctx, email); err != nil {
 			slog.ErrorContext(ctx, "Backoffice login_mfa: clear failed-login counter", "error", err)
 		}
 	}
-	if api.blacklistService != nil && claims.JTI != "" && !claims.ExpiresAt.IsZero() {
-		if err := api.blacklistService.BlacklistToken(ctx, claims.JTI, claims.ExpiresAt); err != nil {
-			// Not fatal — session still issues. Replay risk is scoped
-			// to <5 min, single-use code already consumed.
-			slog.ErrorContext(ctx, "Backoffice login_mfa: failed to blacklist mfa_token jti", "error", err)
-		}
-	}
+	return true
 }
 
 // issueBackofficeMFAToken signs a short-lived JWT that authorizes the

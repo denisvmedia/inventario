@@ -3,6 +3,7 @@ package update_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -16,6 +17,7 @@ import (
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/memory"
 	"go.5x5.cz/inventario/services"
+	"go.5x5.cz/inventario/services/admin"
 )
 
 func setupMemoryAsPostgres(c *qt.C) {
@@ -194,6 +196,40 @@ func TestCommand_LiveUpdate_KeepsTheDomainWithoutTheFlag(t *testing.T) {
 	stored, err := fs.TenantRegistry.Get(context.Background(), tenantID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(stored.Domain, qt.DeepEquals, new("inventory.acme.test"))
+}
+
+// --settings writes the keys it names and leaves the others, the AI scan
+// settings among them, as they are.
+func TestCommand_LiveUpdate_SettingsWriteTheNamedKeys(t *testing.T) {
+	c := qt.New(t)
+	fs, tenantID := seededTenant(c)
+	aiVision := json.RawMessage(`{"revision":2,"enabled":true}`)
+	c.Assert(fs.TenantRegistry.SetSettingsKey(context.Background(), tenantID, services.AIVisionSettingsKey, aiVision, nil), qt.IsNil)
+	c.Assert(fs.TenantRegistry.SetSettingsKey(context.Background(), tenantID, "old", json.RawMessage(`"value"`), nil), qt.IsNil)
+
+	err := runUpdate(c, "acme", `--settings={"theme":"light","old":null}`)
+	c.Assert(err, qt.IsNil)
+
+	stored, err := fs.TenantRegistry.Get(context.Background(), tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(map[string]any(stored.Settings), qt.DeepEquals, map[string]any{
+		services.AIVisionSettingsKey: map[string]any{"revision": float64(2), "enabled": true},
+		"theme":                      "light",
+	})
+}
+
+// Settings that name the AI scan settings are refused, and nothing changes.
+func TestCommand_LiveUpdate_SettingsRefuseTheAIScanSettings(t *testing.T) {
+	c := qt.New(t)
+	fs, tenantID := seededTenant(c)
+
+	err := runUpdate(c, "acme", "--name=Renamed", `--settings={"ai_vision":{"enabled":true}}`)
+	c.Assert(err, qt.ErrorIs, admin.ErrTenantSettingsKeyManaged)
+
+	stored, err := fs.TenantRegistry.Get(context.Background(), tenantID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(stored.Name, qt.Equals, "Acme")
+	c.Assert(stored.Settings, qt.HasLen, 0)
 }
 
 func TestCommand_DryRun_ChangesNothing(t *testing.T) {

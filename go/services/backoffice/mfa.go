@@ -6,9 +6,9 @@
 //   - Setup: generate a fresh TOTP secret + 10 backup codes, persist
 //     the row with EnabledAt=now. Refuses to clobber an existing
 //     enabled row unless --force is passed (in which case Setup
-//     behaves like a full re-enroll).
-//   - Disable: wipe the row. Idempotent — disabling a non-enrolled
-//     user is a no-op success.
+//     behaves like a full re-enroll and ends the operator's sessions).
+//   - Disable: wipe the row and end the operator's sessions.
+//     Idempotent — disabling a non-enrolled user wipes nothing.
 //   - Regenerate backup codes: replaces the row's backup_codes_hashed
 //     with a fresh set of 10, keeps the TOTP secret untouched. Returns
 //     ErrMFANotEnrolled when the user has no row.
@@ -41,6 +41,10 @@ var ErrMFANotEnrolled = errx.NewSentinel("back-office user has no MFA enrollment
 // re-enrollment without explicit consent.
 var ErrMFAAlreadyEnabled = errx.NewSentinel("back-office user already has MFA enabled")
 
+// ErrSessionsNotEnded is returned with the result by SetupMFA and DisableMFA
+// when the enrollment was changed but ending the operator's sessions failed.
+var ErrSessionsNotEnded = errx.NewSentinel("the MFA enrollment was changed, but ending the operator's back-office sessions failed")
+
 // MFASetupRequest carries the inputs to Service.SetupMFA.
 type MFASetupRequest struct {
 	Email string
@@ -56,6 +60,9 @@ type MFASetupResult struct {
 	Secret          string   // base32 TOTP secret (plain — shown once)
 	ProvisioningURL string   // otpauth:// URL the CLI prints + (optionally) QRs
 	BackupCodes     []string // plaintext backup codes (shown once)
+	// Replaced reports that the enrollment replaced an enabled one, which
+	// ends the operator's back-office sessions.
+	Replaced bool
 }
 
 // MFARegenerateResult carries a freshly-issued backup code set.
@@ -67,7 +74,11 @@ type MFARegenerateResult struct {
 // SetupMFA generates a fresh TOTP secret + backup code set for the
 // supplied back-office user, encrypts the secret, hashes the codes, and
 // upserts the row with EnabledAt=now. Refuses to overwrite an existing
-// enabled row unless req.Force is true.
+// enabled row unless req.Force is true. When it replaced an enabled row, it
+// ends the operator's back-office sessions, as a change of the second factor
+// does on the tenant plane; when that fails it returns the result with an
+// error wrapping ErrSessionsNotEnded, so the caller can still hand out the
+// new enrollment.
 //
 // The MFAService is supplied by the caller (CLI) rather than constructed
 // internally because constructing it requires the JWT root key, which
@@ -90,15 +101,9 @@ func (s *Service) SetupMFA(ctx context.Context, mfaSvc *services.MFAService, req
 		return nil, errxtrace.Wrap("failed to look up back-office user", err)
 	}
 
-	// Refuse to clobber an enabled enrollment unless --force is passed.
-	existing, getErr := s.factorySet.BackofficeUserMFASecretRegistry.Get(ctx, user.ID)
-	switch {
-	case errors.Is(getErr, registry.ErrBackofficeMFASecretNotFound):
-		// No existing enrollment — proceed.
-	case getErr != nil:
-		return nil, errxtrace.Wrap("failed to check existing MFA enrollment", getErr)
-	case existing != nil && existing.IsEnabled() && !req.Force:
-		return nil, errxtrace.Classify(ErrMFAAlreadyEnabled, errx.Attrs("admin_id", user.ID))
+	replaced, err := s.checkEnrollmentReplaceable(ctx, user.ID, req.Force)
+	if err != nil {
+		return nil, err
 	}
 
 	enrollment, err := mfaSvc.GenerateEnrollment(user.Email)
@@ -133,17 +138,46 @@ func (s *Service) SetupMFA(ctx context.Context, mfaSvc *services.MFAService, req
 	}
 	stored.EnabledAt = &now
 
-	return &MFASetupResult{
+	result := &MFASetupResult{
 		User:            user,
 		Secret:          enrollment.Secret,
 		ProvisioningURL: enrollment.ProvisioningURL,
 		BackupCodes:     plain,
-	}, nil
+		Replaced:        replaced,
+	}
+	if replaced {
+		if err := s.endOperatorSessions(ctx, user.ID); err != nil {
+			return result, errxtrace.Wrap("failed to end sessions", err, ErrSessionsNotEnded)
+		}
+	}
+	return result, nil
 }
 
-// DisableMFA wipes the back-office user's MFA enrollment row. Idempotent:
-// disabling an already-disabled user is a no-op success — matches the
-// CLI's contract that re-running the disable command is safe.
+// checkEnrollmentReplaceable refuses to clobber an enabled enrollment of
+// the operator unless force is set, and reports whether there is an enabled
+// one that a setup replaces.
+func (s *Service) checkEnrollmentReplaceable(ctx context.Context, operatorID string, force bool) (replaced bool, err error) {
+	existing, err := s.factorySet.BackofficeUserMFASecretRegistry.Get(ctx, operatorID)
+	switch {
+	case errors.Is(err, registry.ErrBackofficeMFASecretNotFound):
+		return false, nil
+	case err != nil:
+		return false, errxtrace.Wrap("failed to check existing MFA enrollment", err)
+	case existing == nil || !existing.IsEnabled():
+		return false, nil
+	case !force:
+		return false, errxtrace.Classify(ErrMFAAlreadyEnabled, errx.Attrs("admin_id", operatorID))
+	default:
+		return true, nil
+	}
+}
+
+// DisableMFA wipes the back-office user's MFA enrollment row and ends the
+// operator's back-office sessions, as turning off the second factor does on
+// the tenant plane. Idempotent: disabling an already-disabled user wipes
+// nothing and ends the sessions again — matches the CLI's contract that
+// re-running the disable command is safe. When ending the sessions fails it
+// returns the user with an error wrapping ErrSessionsNotEnded.
 func (s *Service) DisableMFA(ctx context.Context, email string) (*models.BackofficeUser, error) {
 	if s.factorySet == nil || s.factorySet.BackofficeUserRegistry == nil || s.factorySet.BackofficeUserMFASecretRegistry == nil {
 		return nil, errors.New("backoffice registries not configured")
@@ -160,6 +194,9 @@ func (s *Service) DisableMFA(ctx context.Context, email string) (*models.Backoff
 
 	if err := s.factorySet.BackofficeUserMFASecretRegistry.Delete(ctx, user.ID); err != nil {
 		return nil, errxtrace.Wrap("failed to delete MFA enrollment", err)
+	}
+	if err := s.endOperatorSessions(ctx, user.ID); err != nil {
+		return user, errxtrace.Wrap("failed to end sessions", err, ErrSessionsNotEnded)
 	}
 	return user, nil
 }

@@ -620,7 +620,12 @@ func (api *AuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	api.afterMFALoginSuccess(r.Context(), user.Email, user.ID, &claims)
+	if !api.claimMFAChallenge(r.Context(), user.Email, user.ID, &claims) {
+		errMsg := "challenge already used"
+		api.logAuth(r.Context(), "login_mfa", &claims.UserID, &claims.TenantID, false, r, &errMsg)
+		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
+		return
+	}
 
 	if !api.issueMFALoginSession(w, r, user, passwordHash, &claims) {
 		return
@@ -693,22 +698,46 @@ func (api *AuthAPI) checkMFALoginLockout(w http.ResponseWriter, r *http.Request,
 	return false
 }
 
-// afterMFALoginSuccess clears the step-2 failed-attempt counter and
-// blacklists the consumed mfa_token's jti so the same challenge
-// can't be replayed within its 5-minute TTL.
-func (api *AuthAPI) afterMFALoginSuccess(ctx context.Context, email, userID string, claims *mfaTokenClaims) {
+// claimMFAChallenge puts the challenge's jti on the token blacklist once the
+// second step verified a code, so the challenge completes one sign-in, and
+// clears the step-2 failed-attempt counter. It reports false when the jti was
+// on the blacklist already: another second step of the same challenge
+// completed first, and this one must not sign in.
+//
+// The jti is added only when absent, in one step (BlacklistTokenIfAbsent), so
+// of two second steps that verified two different codes at the same moment
+// exactly one signs in; the check in parseMFAToken alone runs before either
+// of them writes. A failed blacklist call lets the sign-in through, as
+// challengeUsed and the access-token check do: a blacklist outage must not
+// stop every two-factor sign-in, and the code this step consumed is
+// single-use on its own.
+func (api *AuthAPI) claimMFAChallenge(ctx context.Context, email, userID string, claims *mfaTokenClaims) bool {
+	if !claimChallenge(ctx, api.blacklistService, claims.JTI, claims.ExpiresAt) {
+		slog.WarnContext(ctx, "MFA login: the challenge completed another sign-in", "user_id", userID)
+		return false
+	}
 	if api.rateLimiter != nil {
 		if clrErr := api.rateLimiter.ClearFailedLogins(ctx, email); clrErr != nil {
 			slog.ErrorContext(ctx, "MFA login: clear failed-login counter", "error", clrErr)
 		}
 	}
-	if api.blacklistService != nil && claims.JTI != "" && !claims.ExpiresAt.IsZero() {
-		if blErr := api.blacklistService.BlacklistToken(ctx, claims.JTI, claims.ExpiresAt); blErr != nil {
-			// Not fatal — session still issues. Replay risk is
-			// scoped to <5 min, single-use code already consumed.
-			slog.ErrorContext(ctx, "MFA login: failed to blacklist mfa_token jti", "user_id", userID, "error", blErr)
-		}
+	return true
+}
+
+// claimChallenge adds the jti of a two-factor challenge to blacklist when it
+// is not there yet and reports whether the caller may complete the sign-in:
+// true when this call added it, when there is no blacklist or jti, and when
+// the blacklist call failed.
+func claimChallenge(ctx context.Context, blacklist services.TokenBlacklister, jti string, expiresAt time.Time) bool {
+	if blacklist == nil || jti == "" || expiresAt.IsZero() {
+		return true
 	}
+	added, err := blacklist.BlacklistTokenIfAbsent(ctx, jti, expiresAt)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to put the two-factor challenge on the token blacklist", "error", err)
+		return true
+	}
+	return added
 }
 
 // issueMFALoginSession mints the access + refresh tokens, records the
