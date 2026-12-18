@@ -90,7 +90,9 @@
   exceptions are logged in devdocs/frontend/design-deviations.md: the
   `item-status-*` palette, the `status-*`, `tag-*` and `destructive` values
   and the `chart-*-foreground` text shades (#3106 to #3109), which reach
-  4.5:1 as text; src/__tests__/token-contrast.test.ts measures them.
+  4.5:1 as text, and the light `--ring` and `--sidebar-ring` (#3383), which
+  reach 3:1 as a focus ring on every surface; the field tokens are the app's
+  own (#3261). src/__tests__/token-contrast.test.ts measures them.
 */
 
 :root {
@@ -124,7 +126,7 @@
   --input: oklch(0.9 0.008 70);
   --field: var(--card);
   --field-border: oklch(0.64 0.012 70);
-  --ring: oklch(0.65 0.08 75);
+  --ring: oklch(0.6 0.08 75);
 
   /*
     Status colors: warranty, export, file and admin badges, as text on
@@ -196,7 +198,7 @@
   --sidebar-accent: oklch(0.92 0.012 70);
   --sidebar-accent-foreground: oklch(0.26 0.02 60);
   --sidebar-border: oklch(0.9 0.008 70);
-  --sidebar-ring: oklch(0.65 0.08 75);
+  --sidebar-ring: oklch(0.6 0.08 75);
 }
 
 .dark {

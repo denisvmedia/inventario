@@ -30,7 +30,7 @@ export function HeaderSearch() {
             aria-haspopup="dialog"
             aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
             {...commandPaletteTriggerProps}
-            className="hidden h-8 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex"
+            className="hidden h-8 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring sm:flex"
             data-testid="header-search"
           >
             <Search className="size-3.5 shrink-0" aria-hidden="true" />

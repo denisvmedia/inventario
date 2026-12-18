@@ -46,7 +46,7 @@ export function TagPill({
     size === "xs" ? "h-4 px-1.5 text-[10px]" : "h-5 px-2 text-xs",
     TONE[color] ?? TONE.muted,
     href &&
-      "transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring/50",
+      "transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
     className
   )
   const content = (
