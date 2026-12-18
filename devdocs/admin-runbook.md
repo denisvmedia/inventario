@@ -12,7 +12,7 @@ a user is a system admin iff they have a row there — and gates the
 > oversee groups (including soft-delete), edit group memberships, and
 > impersonate users for support. A back-office `platform_admin` also
 > creates, edits, suspends, reactivates and deletes tenants (§11); the
-> [CLI](../README.md#cli-commands) does the same out-of-band.
+> [CLI](cli.md#tenant-management) does the same out-of-band.
 
 ---
 
@@ -1017,4 +1017,4 @@ CLI, which does not refuse it.
   — threat model for the admin surface.
 - [Umbrella #1744](https://github.com/denisvmedia/inventario/issues/1744)
   — design decisions and scope.
-- [CLI Commands](../README.md#cli-commands) — tenant / user management.
+- [CLI reference](cli.md) — tenant / user management.

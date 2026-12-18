@@ -43,13 +43,30 @@ changing a log line in `go/`, read [`devdocs/logging.md`](devdocs/logging.md).
 - **Node.js and npm**, managed via [mise](https://mise.jdx.dev/), with exact
   versions pinned in [`mise.toml`](mise.toml).
 - **Git**.
-- **PostgreSQL** for anything beyond the in-memory backend (user/tenant CLI
-  commands, integration tests, and migrations require it).
+- **Make**, and a POSIX shell for the Makefile (on Windows, Git Bash or WSL).
+- **PostgreSQL** for anything beyond the in-memory backend: the user and tenant
+  CLI commands and migrations need it. The Go tests start their own embedded
+  PostgreSQL (see [Testing](#testing)).
 
-Install mise using the [platform instructions in the README](README.md#prerequisites),
-then run from the repository root:
+Install the tools for your platform:
+
+- **macOS**: with [Homebrew](https://brew.sh/), `brew install go mise`.
+- **Linux**: Go from your distribution (on Ubuntu or Debian,
+  `sudo apt update && sudo apt install golang-go`) or from
+  [go.dev/dl](https://go.dev/dl/), and mise with
+  `curl -fsSL https://mise.run | sh`, then
+  `export PATH="$HOME/.local/bin:$PATH"`.
+- **Windows**: Go from [go.dev/dl](https://go.dev/dl/), Git from
+  [git-scm.com](https://git-scm.com/download/win), and mise with the
+  [official installer](https://mise.jdx.dev/installing-mise.html#windows),
+  `scoop install mise` or `winget install jdx.mise`. Install Make separately
+  and run the commands below in Git Bash or WSL.
+
+Then clone the repository and build it from its root:
 
 ```bash
+git clone git@github.com:denisvmedia/inventario.git
+cd inventario
 mise trust
 mise install
 mise exec -- make build
@@ -72,7 +89,8 @@ eval "$(mise activate zsh)"
 
 Run from the repository root:
 
-- `make build` — build both frontend and backend.
+- `make build` (or `make all`) — build both frontend and backend into
+  `bin/inventario`.
 - `make build-frontend` — build the React frontend only.
 - `make build-backend` — build the Go backend with the embedded frontend.
 - `make build-backend-nofe` — build the Go backend without the frontend.
@@ -83,9 +101,24 @@ Run from the repository root:
 - `make run-frontend` — run the React (Vite) dev server.
 - `make run-dev` — run both servers concurrently.
 
-The default in-memory database loses data on restart. To seed development data,
-start the server with `--enable-seed-endpoint` (off by default, never enable in
-production) and then `curl -X POST http://localhost:3333/api/v1/seed`.
+Or run the built binary directly; it uses the in-memory database, which loses
+data on restart. To seed development data, start the server with
+`--enable-seed-endpoint`. That flag mounts the unauthenticated
+`/api/v1/seed` route; it is off by default and must stay off in production.
+
+```bash
+cd bin && ./inventario run --enable-seed-endpoint
+# In another terminal:
+curl -X POST http://localhost:3333/api/v1/seed
+```
+
+On Windows, run `.\inventario.exe run --enable-seed-endpoint` from `bin`, and
+seed with `Invoke-RestMethod -Method POST -Uri "http://localhost:3333/api/v1/seed"`
+in PowerShell, or with the `curl` command above. Then open
+<http://localhost:3333/>.
+
+The [CLI reference](devdocs/cli.md) covers the database backends and the
+commands that prepare a PostgreSQL database.
 
 ## Testing
 
@@ -97,8 +130,34 @@ production) and then `curl -X POST http://localhost:3333/api/v1/seed`.
 - `make test-frontend` — run frontend unit tests with Vitest.
 - `make test-e2e` — run the Playwright end-to-end tests.
 
-Integration tests skip automatically when `POSTGRES_TEST_DSN` is unset; there is
-no build tag to enable them.
+Unit tests run with plain `go test`:
+
+```bash
+cd go
+go test ./...
+```
+
+Tests that need PostgreSQL get it from
+[`go/internal/pgtest`](go/internal/pgtest/pgtest.go). With
+`POSTGRES_TEST_DSN` unset, it downloads an embedded PostgreSQL once, caches it
+in `~/.embedded-postgres-go`, and starts it on a free port the first time a
+test asks. Set `POSTGRES_TEST_DSN` to run them against your own database
+instead; `go test -short` skips them. There is no build tag to enable them.
+
+```bash
+export POSTGRES_TEST_DSN="postgres://user:password@localhost:5432/test_db?sslmode=disable"
+cd go && go test ./...
+```
+
+The CLI workflow integration test runs the path an operator takes, from a fresh
+database to API access: bootstrap and migrations, a failed login, tenant and
+user creation with the CLI, a successful login, and an API call with the
+token. [`go/integration/README.md`](go/integration/README.md) describes it.
+
+```bash
+cd go
+go test ./integration/ -run TestCLIWorkflowIntegration -v
+```
 
 ## Linting and formatting
 
@@ -447,6 +506,32 @@ missing) or missing, and the headings that have no `{#id}`. With `--strict` it
 exits 1 unless every page is current. The Docs workflow writes the same table
 to its job summary and never fails on it. Check a translated page with the
 same build and `markdownlint-cli2` run as any other docs change.
+
+### Translating the README
+
+`README.md` has two translations at the repository root, `README.cs.md` and
+`README.ru.md`. The rule is the guide's: a pull request that changes
+`README.md` updates both translations in the same pull request.
+
+The first line of each translation is `<!-- sourceHash: <sha> -->`, where
+`<sha>` is what `git hash-object README.md` prints for the English file it
+was translated from. `.github/scripts/readme-translations.sh` compares it
+with `README.md` as it is now, and Markdown Lint fails while the two differ;
+the message shows the `git diff` of the English change. A change that needs
+no translation, such as a typo fix, still sets both hashes, after checking
+that the translations do not change.
+
+Translate the prose, headings, link text, alt text and the status note. Keep
+commands, code blocks, configuration keys, file names, badges and
+screenshots as they are in English. Link the user guide in the reader's
+language and say in the link text when a linked document is in English only.
+In-page links such as `#quick-start` follow the translated headings. Name the
+app's screens and buttons as the app does in that language, as for a guide
+page.
+
+The images under `.github/readme/` come from
+[`e2e/readme-screenshots.mjs`](e2e/readme-screenshots.mjs); its header says
+how to regenerate them.
 
 ## Questions
 

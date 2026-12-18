@@ -584,7 +584,7 @@ For production deployment:
 
 ## Getting Help
 
-- **Documentation:** See [README.md](README.md) for detailed documentation
+- **Documentation:** The [user guide](https://denisvmedia.github.io/inventario/) covers the app, and the [CLI reference](devdocs/cli.md) the `inventario` commands
 - **Issues:** Report bugs at [GitHub Issues](https://github.com/denisvmedia/inventario/issues)
 - **Example Setup:** Check `example/` directory for production-ready configuration
 
@@ -596,6 +596,6 @@ Now that you have Inventario running:
 2. **Create locations** - Set up rooms, storage areas, etc.
 3. **Upload images** - Document your items visually
 4. **Explore features** - Check out categories, tags, and search
-5. **Read the docs** - Learn about advanced features in README.md
+5. **Read the docs** - Learn about advanced features in the [user guide](https://denisvmedia.github.io/inventario/)
 
 Enjoy managing your inventory!
