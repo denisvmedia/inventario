@@ -117,7 +117,9 @@ own while the item was there, is never deleted with the item.
 
 :::caution
 Deleting for good cannot be undone. If you might need something later, leave
-it in the trash or make a [backup](../backup-and-restore/) first.
+it in the trash. A [backup](../backup-and-restore/) leaves out everything in
+the trash, so to keep a copy of an item, restore it first and then make a
+backup. No backup holds an item's history.
 :::
 
 ## Trash and backups

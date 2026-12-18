@@ -1,0 +1,58 @@
+---
+title: Reference API
+description: HTTP API, na kterém aplikace stojí. Reference se dá procházet a má stejnou verzi jako tato dokumentace.
+sourceHash: "1a459e52292e3fd7e6a05a8bdd2f837c8aecb86b"
+---
+
+{/* The viewer is a static file in public/api/reference/, outside the locale
+    tree, so the links are built from the site base: a relative link would
+    point under /cs/ or /ru/ on the translated fallbacks of this page. */}
+export const reference = `${import.meta.env.BASE_URL}api/reference/`
+
+Všechno, co webová aplikace Inventario dělá, dělá přes HTTP API, a toto API
+je zdokumentované zde:
+
+<a href={reference} class="not-content" style="display:inline-block;padding:0.6rem 1rem;border-radius:0.5rem;background:var(--sl-color-accent);color:var(--sl-color-black);font-weight:600;text-decoration:none">Otevřít referenci API</a>
+
+Reference se generuje ze stejné specifikace OpenAPI, kterou dodává server,
+takže popisuje verzi této dokumentace, kterou právě čtete, ne aktuální stav
+hlavní větve. Nezpracovaná specifikace je v souboru
+<a href={`${reference}swagger.yaml`}><code>swagger.yaml</code></a>, pokud ji
+chcete předat generátoru klientů nebo HTTP klientovi.
+
+## Než na něm začnete stavět \{#before-you-build-against-it}
+
+Několik věcí je dobré vědět předem, protože jinak na ně přijdete zdlouhavě:
+
+- **Je to vlastní API aplikace, ne stabilní integrační rozhraní.** Mění se
+  spolu s aplikací. Endpointy mají verzi v cestě `/api/v1`, ale v rámci této
+  verze mezi vydáními přibývají pole a zpřesňuje se chování. Zůstaňte u verze
+  Inventaria, se kterou jste vyvíjeli, a před aktualizací si přečtěte
+  [seznam změn](https://github.com/denisvmedia/inventario/blob/master/CHANGELOG.md).
+- **Většina dat patří ke skupině.** Položky, umístění, oblasti a soubory jsou
+  pod `/api/v1/g/{groupSlug}/…`. Požadavek na cestu bez skupiny je nenajde.
+- **Webová aplikace se ověřuje pomocí relace**: bearer token z
+  `POST /api/v1/auth/login`, a **požadavky, které mění data, potřebují navíc
+  CSRF token**, který vrací stejné volání a posílá se jako `X-CSRF-Token`.
+  Odpověď 403 na POST, který vypadá správně, má obvykle tuto příčinu. Skript
+  by takhle postupovat neměl; dejte mu místo toho
+  [osobní API token](../api-tokens/).
+- **Stahování souborů používá krátkodobé podepsané adresy URL** místo bearer
+  tokenu, takže odkaz, který jste si uložili, přestane fungovat. Vyžádejte si
+  nový.
+- **Text musí být platné UTF-8 bez znaků NUL.** Požadavek se znakem NUL
+  kdekoli, v poli nebo v adrese, se odmítne se stavem 400 a kódem
+  `request.nul_character`. Adresa nebo dotaz, které se dekódují na bajty,
+  jež nejsou UTF-8, dostanou odpověď 400 s kódem `request.invalid_utf8`. Jedinou výjimkou
+  je [endpoint pro příjem dokumentů](../documents-from-other-systems/), který
+  odpoví 422 a uvede název pole.
+
+## Interaktivní průzkumník \{#the-interactive-explorer}
+
+Nasazení může také na adrese `/swagger` poskytovat Swagger UI, které ukazuje
+API daného serveru. Neposílá žádné přihlašovací údaje, takže volání, které
+z něj zkusíte, není přihlášené. Server ho poskytuje, pokud neběží
+s `--enable-api-docs=false` (`INVENTARIO_RUN_ENABLE_API_DOCS=false` nebo
+`enable_api_docs: false` v konfiguračním souboru); Helm chart ho vypíná,
+pokud `app.enableApiDocs` není `true`. Je určené pro vývoj: když ho necháte
+zapnuté v produkci, odhaluje celé API anonymním volajícím.
