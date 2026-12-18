@@ -861,7 +861,8 @@ extraVolumeMounts: []
 # ============================================================
 secrets:
   # Name of an EXISTING Kubernetes Secret to use instead of creating one.
-  # When set, all inline values below are IGNORED.
+  # When set, all inline values below are IGNORED, except backupSigningKey,
+  # which fails the render.
   # The existing secret must contain the following keys (all optional except noted):
   #
   #   INVENTARIO_DB_DSN                      (REQUIRED unless demo.postgresql.enabled)
@@ -922,10 +923,12 @@ secrets:
   # Backup signing key. The app signs each backup with it and imports or
   # restores only a backup that it verifies, so set it once and keep it, with
   # a copy stored next to your backups. Exactly 64 hex characters (or 32 raw
-  # bytes); the chart refuses any other value. Empty: the Secret gets no such
-  # key, so a key from extraEnvFrom still applies; with none at all, every pod
-  # makes its own key at each start, and a backup made before a restart, or
-  # by another pod, does not import.
+  # bytes); the chart refuses any other value. With existingSecret, leave it
+  # empty and put INVENTARIO_RUN_BACKUP_SIGNING_KEY in that Secret: the chart
+  # refuses a value here then, since it renders no Secret to put it in.
+  # Empty: the Secret gets no such key, so a key from extraEnvFrom still
+  # applies; with none at all, every pod makes its own key at each start, and
+  # a backup made before a restart, or by another pod, does not import.
   # Generate with: openssl rand -hex 32
   # Env: INVENTARIO_RUN_BACKUP_SIGNING_KEY
   backupSigningKey: ""

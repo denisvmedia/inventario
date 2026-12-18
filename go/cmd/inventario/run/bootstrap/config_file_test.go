@@ -177,13 +177,21 @@ func TestRegisterFlags_NegativeUploadLimitFlagDisablesTheLimit(t *testing.T) {
 	c.Assert(cfg.UploadLimit(), qt.Equals, int64(-1))
 }
 
+// emptyEnvUnsetKeys are the text settings other than durations that carry
+// env-empty:"unset": keys whose empty variable, which the Compose files pass
+// when .env has none, must not replace the value in the config file.
+var emptyEnvUnsetKeys = map[string]bool{
+	"BackupSigningKey": true,
+}
+
 // TestConfig_DurationTextFieldsTreatEmptyEnvAsUnset pins that every run
 // setting that holds a duration as text carries env-empty:"unset", so an
 // empty environment variable leaves it to the file value or the default as
-// it does for a number, and that no other text setting carries the tag. It
-// recognizes a duration by its default, so a new duration setting needs one
-// in SetDefaults, which TestConfigSetDefaults_EmptyDurationTextMeansDefault
-// asks of every tagged field too.
+// it does for a number, and that no other text setting carries the tag
+// except the ones in emptyEnvUnsetKeys. It recognizes a duration by its
+// default, so a new duration setting needs one in SetDefaults, which
+// TestConfigSetDefaults_EmptyDurationTextMeansDefault asks of every tagged
+// duration too.
 func TestConfig_DurationTextFieldsTreatEmptyEnvAsUnset(t *testing.T) {
 	c := qt.New(t)
 	clearRunEnv(c)
@@ -199,7 +207,7 @@ func TestConfig_DurationTextFieldsTreatEmptyEnvAsUnset(t *testing.T) {
 			continue
 		}
 		_, err := time.ParseDuration(v.Field(i).String())
-		c.Check(field.Tag.Get("env-empty") == "unset", qt.Equals, err == nil,
+		c.Check(field.Tag.Get("env-empty") == "unset", qt.Equals, err == nil || emptyEnvUnsetKeys[field.Name],
 			qt.Commentf("%s defaults to %q", field.Name, v.Field(i).String()))
 	}
 }
@@ -215,7 +223,7 @@ func TestConfigSetDefaults_EmptyDurationTextMeansDefault(t *testing.T) {
 	v := reflect.ValueOf(cfg)
 	for i := range v.NumField() {
 		field := v.Type().Field(i)
-		if field.Tag.Get("env-empty") != "unset" {
+		if field.Tag.Get("env-empty") != "unset" || emptyEnvUnsetKeys[field.Name] {
 			continue
 		}
 		_, err := time.ParseDuration(v.Field(i).String())
@@ -238,4 +246,41 @@ func TestRegisterFlags_EmptyEnvVarKeepsFileDuration(t *testing.T) {
 
 	c.Assert(cfg.ExportPollInterval, qt.Equals, "30s")
 	c.Assert(cfg.FileURLExpiration, qt.Equals, "30m")
+}
+
+// The Compose files pass INVENTARIO_RUN_BACKUP_SIGNING_KEY empty when .env
+// has no key. That must not replace a key in the config file: the server
+// would make a new key at every start, and earlier backups would no longer
+// import.
+func TestRegisterFlags_EmptyEnvVarKeepsFileBackupSigningKey(t *testing.T) {
+	c := qt.New(t)
+	clearRunEnv(c)
+	const key = "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b"
+	useRunConfigFile(c, "run:\n  backup_signing_key: "+key+"\n")
+	c.Setenv("INVENTARIO_RUN_BACKUP_SIGNING_KEY", "")
+
+	cmd := &cobra.Command{Use: "run"}
+	var cfg bootstrap.Config
+	var dbCfg shared.DatabaseConfig
+	bootstrap.RegisterFlags(cmd, &cfg, &dbCfg)
+	c.Assert(cmd.ParseFlags(nil), qt.IsNil)
+
+	c.Assert(cfg.BackupSigningKey, qt.Equals, key)
+}
+
+func TestRegisterFlags_EnvVarReplacesFileBackupSigningKey(t *testing.T) {
+	c := qt.New(t)
+	clearRunEnv(c)
+	const fileKey = "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b"
+	const envKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	useRunConfigFile(c, "run:\n  backup_signing_key: "+fileKey+"\n")
+	c.Setenv("INVENTARIO_RUN_BACKUP_SIGNING_KEY", envKey)
+
+	cmd := &cobra.Command{Use: "run"}
+	var cfg bootstrap.Config
+	var dbCfg shared.DatabaseConfig
+	bootstrap.RegisterFlags(cmd, &cfg, &dbCfg)
+	c.Assert(cmd.ParseFlags(nil), qt.IsNil)
+
+	c.Assert(cfg.BackupSigningKey, qt.Equals, envKey)
 }

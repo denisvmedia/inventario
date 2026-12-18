@@ -209,7 +209,8 @@ services:
       INVENTARIO_RUN_FILE_SIGNING_KEY: ${FILE_SIGNING_KEY:-}
       INVENTARIO_RUN_FILE_URL_EXPIRATION: ${FILE_URL_EXPIRATION:-15m}
       # Signs backups; a backup imports only on a server with the same key.
-      # Empty → a new key at every start, and older backups stop importing.
+      # Empty counts as unset, so backup_signing_key in a config file applies;
+      # with none, a new key at every start, and older backups stop importing.
       INVENTARIO_RUN_BACKUP_SIGNING_KEY: ${BACKUP_SIGNING_KEY:-}
 
       # Worker configuration

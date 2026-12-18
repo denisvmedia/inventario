@@ -178,7 +178,8 @@ services:
       # Security configuration
       INVENTARIO_RUN_JWT_SECRET: ${JWT_SECRET:-}
       # Signs backups; a backup imports only on a server with the same key.
-      # Empty -> a new key at every start, and older backups stop importing.
+      # Empty counts as unset, so backup_signing_key in a config file applies;
+      # with none, a new key at every start, and older backups stop importing.
       INVENTARIO_RUN_BACKUP_SIGNING_KEY: ${BACKUP_SIGNING_KEY:-}
 
       # Worker configuration

@@ -123,6 +123,59 @@ jobs:
 
           echo "=== all example smoke checks passed ==="
 
+      - name: Reused .env without a backup key keeps the one the app uses
+        run: |
+          set -euo pipefail
+          # The key the app resolves from .env and the override, as Compose passes it.
+          effective() {
+            docker compose config --format json \
+              | jq -r '.services.inventario.environment.INVENTARIO_RUN_BACKUP_SIGNING_KEY // ""'
+          }
+          printed() {
+            docker compose logs --no-color --no-log-prefix inventario \
+              | sed -n 's/^INVENTARIO_RUN_BACKUP_SIGNING_KEY=\([0-9a-f]\{64\}\)$/\1/p'
+          }
+          wait_printed() {
+            for _ in $(seq 1 120); do
+              [ "$(printed | wc -l)" -ge "$1" ] && return 0
+              sleep 1
+            done
+            echo "the app did not print backup key number $1"; exit 1
+          }
+
+          echo "--- a .env from before setup.sh wrote the key: the app makes its own at each start ---"
+          old=$(effective)
+          [[ "$old" =~ ^[0-9a-f]{64}$ ]]
+          sed -i '/BACKUP_SIGNING_KEY/d' .env
+          test -z "$(effective)"
+          docker compose up -d --no-build --no-deps inventario
+          wait_printed 1
+          docker compose restart inventario
+          wait_printed 2
+          first=$(printed | sed -n 1p)
+          last=$(printed | sed -n 2p)
+          test "$first" != "$last"
+          test "$last" != "$old"
+
+          echo "--- setup.sh, reusing .env, appends the key from the app's last start ---"
+          out=$(./setup.sh --mode image -y --no-start 2>&1)
+          echo "$out"
+          test "$(effective)" = "$last"
+          test "$(grep -c '^BACKUP_SIGNING_KEY=' .env)" = "1"
+          grep -q 'from earlier starts' <<<"$out"
+
+          echo "--- the export form counts as a key, so nothing is appended ---"
+          sed -i 's/^BACKUP_SIGNING_KEY=/export BACKUP_SIGNING_KEY=/' .env
+          ./setup.sh --mode image -y --no-start
+          test "$(grep -c 'BACKUP_SIGNING_KEY=' .env)" = "1"
+          test "$(effective)" = "$last"
+
+          echo "--- after a restart the app uses that key and prints none ---"
+          docker compose up -d --no-build --no-deps --wait inventario
+          logs=$(docker compose logs --no-log-prefix inventario)
+          grep -q 'Using backup signing key from configuration' <<<"$logs"
+          test -z "$(printed)"
+
       - name: Print service logs on failure
         if: failure()
         run: docker compose logs

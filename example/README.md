@@ -62,16 +62,16 @@ In **image** mode the override sets `image:` and removes the `build:` section fr
 | `--tenant-slug <slug>` | `default` | Initial tenant slug. |
 | `--backoffice-email <email>` | `backoffice@example.com` | Back-office (platform operator) email. |
 | `--backoffice-password <pw>` | generated | Back-office password. If omitted, a strong random one is generated and printed once. |
-| `--ephemeral-secrets` | off | Do **not** persist `JWT_SECRET` / `FILE_SIGNING_KEY` / `BACKUP_SIGNING_KEY`. They are left empty, so the app auto-generates throwaway keys per restart (fine for local testing, not for production). |
+| `--ephemeral-secrets` | off | Do **not** persist `JWT_SECRET` / `FILE_SIGNING_KEY`. They are left empty, so the app auto-generates throwaway keys per restart (fine for local testing, not for production). A backup signing key the app already uses is kept; with none, a new `.env` leaves `BACKUP_SIGNING_KEY` empty too. |
 | `--start` / `--no-start` | interactive prompt; `--no-start` with `-y` | Bring the stack up after preparing the files. |
 | `--seed` / `--no-seed` | interactive prompt when starting; no with `-y` | After start, seed demo data so the app isn't empty. Enables the seed endpoint only for the seeding step, then disables it. `--seed` implies `--start`. |
 | `-y`, `--yes` | off | Non-interactive; accept all defaults (mode `image`, no start). |
-| `--force` | off | Overwrite an existing `.env`/override. The old file is backed up to `<file>.bak.<n>` first. `BACKUP_SIGNING_KEY` is carried over from the old `.env`. |
+| `--force` | off | Overwrite an existing `.env`/override. The old file is backed up to `<file>.bak.<n>` first. The backup signing key the app uses is kept, also with `--ephemeral-secrets`. |
 | `-h`, `--help` | — | Show usage. |
 
-By default the script generates 64-hex secrets (`openssl rand -hex 32`, with a `/dev/urandom` fallback) for `JWT_SECRET`, `FILE_SIGNING_KEY` and `BACKUP_SIGNING_KEY` and writes them to `.env`. With `--ephemeral-secrets` those keys are left empty.
+By default the script generates 64-hex secrets (`openssl rand -hex 32`, with a `/dev/urandom` fallback) for `JWT_SECRET`, `FILE_SIGNING_KEY` and `BACKUP_SIGNING_KEY` and writes them to `.env`. With `--ephemeral-secrets` the first two are left empty, and so is `BACKUP_SIGNING_KEY` unless the app already uses one.
 
-The app signs each backup with `BACKUP_SIGNING_KEY` and imports only a backup that this key verifies, so the script never replaces a backup key that `.env` holds, `--force` included. When it reuses a `.env` that has no `BACKUP_SIGNING_KEY` line, it adds one: a key set as `INVENTARIO_RUN_BACKUP_SIGNING_KEY` in `docker-compose.override.yaml`, which the script rewrites; else the key the app printed at its last start, when `docker compose logs inventario` still shows it, so the backups made since then keep importing; else a new key. Keep a copy of the key with your backups; a backup imports only on a server with the same key.
+The app signs each backup with `BACKUP_SIGNING_KEY` and imports only a backup that this key verifies, so the script never replaces the backup key the app uses, `--force` and `--ephemeral-secrets` included. It reads that key from `docker compose config`, so it finds it in any form Compose reads from `.env` (`export BACKUP_SIGNING_KEY=…`, spaces around `=`, the last of several lines) and in `docker-compose.override.yaml`, which the script rewrites. When the Compose configuration cannot be read, or when the override and `.env` set different keys, the script stops and says what to fix. When the app uses no key, the script takes the key the app printed to its log at its last start, so the backups made since then keep importing; it warns when that log holds keys from earlier starts, which signed the backups made before, and when it cannot read the log. Otherwise it generates a new key. When it reuses a `.env`, it appends the key it picked. Keep a copy of the key with your backups; a backup imports only on a server with the same key.
 
 ## Manual setup (advanced)
 
