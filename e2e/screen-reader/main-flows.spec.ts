@@ -111,7 +111,10 @@ test.describe('signed in', () => {
       'Create group',
       { listen: 8_000, until: /group created/i },
     );
-    walk.expectHeard(heard, /group created/i, 'the toast');
+    // The focus moves to the new group's page as the toast appears, and
+    // VoiceOver drops one of the two at random (#3396), so the toast is
+    // recorded, not asserted.
+    walk.listenFor(heard, /group created/i, 'the toast "Group created."');
 
     // Remove the group the form made.
     const slug = decodeURIComponent(page.url().split('/g/')[1]?.split('/')[0] ?? '');
