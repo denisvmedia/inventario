@@ -307,6 +307,19 @@ End-to-end: import `axeAudit` from `e2e/utils/axe.ts` and call it
 (`await axeAudit(page)`) inside the relevant `test()` block. The default
 severity floor is `serious` + `critical`. See [testing.md](testing.md).
 
+Screen reader: `e2e/screen-reader/` walks the main flows with VoiceOver
+on a macOS runner (the `Screen reader` workflow) and keeps what VoiceOver
+said, step by step, in the `voiceover-transcripts` artifact. It runs on
+pull requests that touch its specs, and on demand. Run it by hand after
+changing how a dialog, a form error, a toast or a result count is
+announced, and read the transcript of the flow, since a soft assertion
+only covers the words the spec names.
+
+Mark a field required with `aria-required="true"` and validate it in the
+form, not with the native `required` attribute. Safari reports an empty
+native `required` field as invalid data the moment it gets the focus,
+before the person has typed anything.
+
 ## Anti-patterns
 
 - `outline: none` on `:focus` without a `:focus-visible` replacement.

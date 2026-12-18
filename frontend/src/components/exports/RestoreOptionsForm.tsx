@@ -148,8 +148,11 @@ export function RestoreOptionsForm({
           value={value.description}
           onChange={(e) => patch({ description: capCodePoints(e.target.value, 500) })}
           placeholder={t("exports:restore.descriptionPlaceholder")}
-          minLength={1}
-          required
+          // Required, but not through the browser's own validation: the host
+          // keeps its submit button disabled while this is empty, and Safari
+          // reports an empty native `required` field as invalid data before
+          // anything is typed in it.
+          aria-required="true"
           disabled={disabled}
           data-testid="restore-description"
         />

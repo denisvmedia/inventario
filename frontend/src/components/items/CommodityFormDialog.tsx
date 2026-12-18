@@ -3343,13 +3343,21 @@ function FilesStep({
         data-testid="commodity-files-dropzone"
       >
         <Upload aria-hidden="true" className="size-5 text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">{t("commodities:form.step.files.dropzone")}</p>
-        <p className="text-xs text-muted-foreground">{t("commodities:form.step.files.hint")}</p>
+        <p id={`${inputId}-label`} className="text-sm text-muted-foreground">
+          {t("commodities:form.step.files.dropzone")}
+        </p>
+        <p id={`${inputId}-hint`} className="text-xs text-muted-foreground">
+          {t("commodities:form.step.files.hint")}
+        </p>
+        {/* Named by reference: Safari does not name a file input from the
+            label around it, and VoiceOver said only "file upload button". */}
         <input
           id={inputId}
           type="file"
           multiple
           disabled={busy}
+          aria-labelledby={`${inputId}-label`}
+          aria-describedby={`${inputId}-hint`}
           className="sr-only"
           onChange={(e) => {
             add(Array.from(e.target.files ?? []))
