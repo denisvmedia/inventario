@@ -46,7 +46,7 @@ Run the full chain once, when the change is complete:
 1. Go changed: `make lint-go`. It runs three linters, nolintguard, qtlint and golangci-lint; golangci-lint alone reports a false clean. Then the tests of the touched areas (`test-changed.sh`, or `cd go && go test ./<area>/...`).
 2. `go/registry/` changed: the postgres registry tests too, `cd go && go test ./registry/postgres/...`. With `POSTGRES_TEST_DSN` unset, `go/internal/pgtest` starts an embedded server from the cache in `~/.embedded-postgres-go`.
 3. Frontend changed: `cd frontend && npx eslint . && npm run typecheck && npm run format:check`, then `npx vitest related --run <changed files>`.
-4. Markdown changed: `markdownlint-cli2` from the repo root with no arguments (the CI invocation). Docs site changed: the build in AGENTS.md, "User-facing changes & documentation".
+4. Markdown changed: `markdownlint-cli2` from the repo root with no arguments (the CI invocation). Docs site changed: the build in AGENTS.md, "User-facing changes & documentation", and `node docs/site/scripts/translation-status.mjs --strict` for the `cs` and `ru` pages of the English pages you changed.
 5. Generated artifacts regenerated and committed: swagger and frontend types, migrations with `ptah.sum`, `go/schema/schema.hcl`. The commands are in the code map.
 
 ## Local review

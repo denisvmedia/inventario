@@ -13,7 +13,8 @@
 // Usage (from the repository root or anywhere):
 //   node docs/site/scripts/translation-status.mjs             plain text
 //   node docs/site/scripts/translation-status.mjs --markdown  GitHub Markdown, for a job summary
-//   node docs/site/scripts/translation-status.mjs --strict    exit 1 unless every page is current
+//   node docs/site/scripts/translation-status.mjs --strict    exit 1 unless every page is current and
+//                                                              every translated heading has a {#id}
 //
 // No dependencies: Node's standard library only.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -197,6 +198,8 @@ if (markdown) {
 }
 
 if (strict) {
-  const incomplete = [...report.values()].some((cells) => [...cells.values()].some((c) => c.status !== 'current'));
+  const incomplete = [...report.values()].some((cells) =>
+    [...cells.values()].some((c) => c.status !== 'current' || (c.noId?.length ?? 0) > 0),
+  );
   process.exit(incomplete ? 1 : 0);
 }

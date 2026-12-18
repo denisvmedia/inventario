@@ -391,11 +391,15 @@ Preview locally with `cd docs/site && npm install && DOCS_VERSION=edge npm run d
 
 ### Translating a page
 
-English is the bar: every English page must stay current, and translations
-are additive. A page that has no translation in a locale is served in
-English, and a change to an English page does not require updating its
-translations. Until someone does, the translated page shows a note that the
-English page has changed, with a link to it.
+English is the source: a page is written in English first, and the Czech and
+Russian guides follow it. A pull request that adds or changes an English page
+updates its `cs` and `ru` pages in the same pull request: translate what
+changed and set `sourceHash` to the new value. On a pull request the docs
+workflow fails while a translation is missing, older than its English page or
+has a heading without `{#id}`; `node docs/site/scripts/translation-status.mjs`
+lists each such page, with the `git diff` that shows the English change. A
+translated page whose English page changed anyway shows a note with a link to
+the English page.
 
 A translation of `docs/site/src/content/docs/items.md` lives at
 `docs/site/src/content/docs/cs/items.md` or `.../ru/items.md`: the same file
