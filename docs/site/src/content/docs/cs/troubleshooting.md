@@ -1,0 +1,332 @@
+---
+title: Řešení problémů
+description: Příznaky a řešení věcí, které se skutečně pokazí, na vašem vlastním serveru i na cizím.
+sourceHash: "284e5bbfeddd567ae8eba849d0b0e6365207bb33"
+---
+
+Níže jsou problémy, na které lidé narazí nejdřív. Každý začíná tím, co vidíte,
+ne tím, co je špatně, protože když sem přicházíte, znáte jen příznak.
+
+Pokud server provozujete sami, vyplatí se nejdřív přečíst protokol: chyby
+v konfiguraci téměř vždy jmenují nastavení, kterého se týkají.
+
+```bash
+docker compose logs inventario                       # Docker Compose
+kubectl -n <namespace> logs deploy/<release>-inventario   # Kubernetes
+```
+
+Řádky jednoho neúspěšného požadavku najdete takto: otevřete vývojářské
+nástroje prohlížeče, na kartě Network (Síť) najděte požadavek a zkopírujte
+hlavičku jeho odpovědi `X-Request-ID`. Řádky, které server k tomuto požadavku
+zapsal do protokolu, nesou stejnou hodnotu jako `request_id`, takže je
+najdete, když ji v protokolu vyhledáte.
+
+## Přihlášení a e-mail {#sign-in-and-email}
+
+### Ověřovací e-mail nikdy nepřišel {#the-verification-email-never-arrived}
+
+Příčiny seřazené podle toho, jak často se vyskytují:
+
+1. **Server vůbec neposílá poštu.** Výchozí poskytovatel e-mailu je atrapa,
+   která přijme každou zprávu a žádnou nedoručí. Existuje proto, aby vývojová
+   instance nepotřebovala poštovní server, a je to nejčastější důvod, proč
+   pošta na čerstvé instalaci „nepřichází“. Zeptejte se toho, kdo server
+   provozuje, zda je nastavený skutečný poskytovatel.
+2. **Zpráva skončila ve spamu.** Než usoudíte, že vůbec nebyla odeslána,
+   zkontrolujte složku se spamem. A kontrolujte ji i u další zprávy, nejde
+   o ojedinělý případ.
+3. **Odesílající doména není ověřená.** Provozovatelé: publikujte SPF, DKIM
+   a DMARC pro doménu `email.from`.
+   [Příručka k doručitelnosti](https://github.com/denisvmedia/inventario/blob/master/devdocs/email-deliverability.md)
+   vás tím provede a ukáže, jak číst hlavičky testovací zprávy.
+
+E-mail pro obnovení hesla nebo pozvánka, které nepřijdou, mají stejné tři
+příčiny ve stejném pořadí.
+
+Nový ověřovací odkaz získáte tak, že se přihlásíte e-mailem a heslem.
+Přihlašovací stránka uvede, že účet není aktivní, a nabídne **Poslat nový
+ověřovací odkaz**; stránka, kterou otevře, má vaši adresu už vyplněnou
+a tlačítko **Odeslat odkaz** nový odkaz pošle. Stránka odpovídá stejně pro
+každou adresu, takže neprozradí, zda nějaký účet čeká na potvrzení.
+Registrace a žádosti o nový odkaz sdílejí limit tří požadavků za hodinu
+z jedné IP adresy (u IPv6 z jedné sítě); poté vás stránka požádá, abyste to
+zkusili znovu za hodinu.
+
+### Ověřovací odkaz hlásí, že je neplatný nebo vypršel {#the-verification-link-says-it-is-invalid-or-expired}
+
+Ověřovací odkaz platí 24 hodin a nový odkaz nahrazuje všechny dříve odeslané.
+Během těchto 24 hodin odkaz, který už vaši adresu potvrdil, to při dalším
+otevření uvede; potom hlásí neplatný odkaz jako každý jiný starý odkaz. Zkuste
+se proto nejdřív přihlásit.
+
+Pokud přihlášení uvede, že účet není aktivní, zvolte na stránce, kterou odkaz
+otevřel, **Požádat o nový odkaz**, zadejte adresu, se kterou jste se
+registrovali, a zvolte **Odeslat odkaz**. Otevřete odkaz z nejnovějšího
+e-mailu.
+
+### Odkaz potvrdil mou adresu, ale nemohu se přihlásit {#the-link-confirmed-my-address-but-i-cannot-sign-in}
+
+Potvrzení adresy aktivuje účet jen tehdy, když to byl poslední krok. Pokud
+správce váš účet deaktivoval nebo server schvaluje nové účty ručně, stránka
+adresu potvrdí a uvede, že účet musí aktivovat správce. Obraťte se na správce
+serveru.
+
+### Nový účet nikdy nepotvrdil svou e-mailovou adresu {#a-new-account-never-confirmed-its-email-address}
+
+Provozovatelé: na serveru, který přijímá registrace bez schválení, zůstává nový
+účet neaktivní, dokud jeho vlastník neotevře odkaz v ověřovacím e-mailu.
+V back office karta **Uživatelé** tenanta i stránka uživatele zobrazují takový
+účet jako **Čeká na potvrzení e-mailu**, nikoli **Zablokovaný**, a filtr
+**Pouze neaktivní** vypíše oba stavy. Na stránce uživatele
+**Aktivovat bez potvrzení** umožní dotyčnému přihlásit se bez odkazu
+a **Zablokovat uživatele** ponechá účet neaktivní, i když odkaz později otevře.
+`inventario users get` a `inventario users list` ukazují stejný stav jako
+**Awaits Email Confirmation**.
+
+### Přihlášení funguje, ale hned mě odhlásí {#sign-in-works-then-immediately-signs-me-out}
+
+Server je obvykle za proxy, která nepředává `X-Forwarded-Proto: https`.
+Soubory cookie relace jsou označené jako `Secure`, prohlížeč je přes spojení,
+které vypadá jako prosté HTTP, odmítne uložit a další požadavek přijde
+nepřihlášený. Provozovatelé: zapněte tuto hlavičku na ingress controlleru nebo
+reverzní proxy.
+
+### Přihlášení mě po jednom či dvou pokusech odmítne s hláškou o omezení četnosti {#sign-in-refuses-me-with-a-rate-limit-message-after-one-or-two-tries}
+
+Přihlášení povoluje 5 pokusů za 15 minut z jedné adresy a počítají se
+i úspěšná přihlášení. U IPv6 platí limit pro celou síť, do které vaše adresa
+patří (jejích prvních 64 bitů, obvykle jedna domácnost nebo kancelář), takže
+jej sdílí několik zařízení v ní. Když server neví, která proxy před ním stojí,
+vidí každý požadavek jako příchozí z proxy, takže všichni uživatelé sdílejí
+těch 5 pokusů a několik lidí, kteří se přihlásí krátce po sobě, je vyčerpá za
+všechny. **Aktivní relace** pak ukazují u každého zařízení stejnou IP adresu.
+Počkejte 15 minut a přihlaste se znovu.
+
+Provozovatelé: nastavte `app.trustedProxies` v Helm chartu, nebo
+`INVENTARIO_RUN_TRUSTED_PROXIES`, na rozsah adres vašeho ingress controlleru
+nebo reverzní proxy.
+[Příručka pro produkční nasazení](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md#b8-ingress--tls)
+uvádí, co nastavit pro k3s a jiné ingress controllery a jak to ověřit.
+
+### Odhlásilo mě to a přihlášení hlásí, že můj web Inventario je pozastavený {#i-was-signed-out-and-sign-in-says-my-inventario-site-is-suspended}
+
+Přihlašovací stránka uvádí „Web Inventario, ke kterému tento účet patří, je
+pozastavený“. Provozovatel serveru pozastavil tenanta, ke kterému váš účet
+patří. Dokud je pozastavený, jsou všichni jeho uživatelé odhlášeni a nikdo se
+nemůže přihlásit, použít API token ani stáhnout export osobních dat. Inventario
+během pozastavení neposílá e-maily s připomínkami, o úložišti, týdenní souhrny
+ani e-maily o exportech. Vaše položky a soubory zůstanou zachovány. Obraťte se
+na správce serveru; jakmile tenanta znovu aktivuje, přihlaste se znovu
+a vytvořte nové API tokeny, protože pozastavení ty staré zrušilo. Připomínky,
+které jsou stále aktuální, se odešlou po opětovné aktivaci.
+
+Provozovatel tenanta pozastaví také tehdy, když jej maže: tenant zůstane
+pozastavený, dokud mazání neskončí, a pak účty v něm zmizí.
+
+Provozovatelé: tenanty pozastavujete, znovu aktivujete a mažete v back office
+na stránce tenanta;
+[příručka pro správce](https://github.com/denisvmedia/inventario/blob/master/devdocs/admin-runbook.md)
+popisuje pravidla.
+
+### Přihlášení přes Google, GitHub nebo jednotné přihlášení mě vrátí na přihlašovací stránku {#signing-in-with-google-github-or-single-sign-on-brings-me-back-to-the-sign-in-page}
+
+Přihlašovací stránka pak zobrazí zprávu s důvodem:
+
+- **„Tento server nepřijímá nové účty.“** Tento účet u poskytovatele ani jeho
+  e-mailovou adresu zatím žádný účet Inventario nepoužívá, takže by přihlášení
+  účet vytvořilo, a tento server nové registrace nepřijímá. Přihlášení přes
+  poskytovatele funguje pro účty, které už existují. Pokud jste dostali
+  pozvánku, otevřete odkaz z ní a zaregistrujte se pomocí e-mailu a hesla;
+  poskytovatele můžete propojit později v nastavení
+  [Předvolby → Soukromí a zabezpečení](../settings-and-account/#connected-accounts).
+- **„Účet byl vytvořen. Přihlásit se budete moci, až ho schválí správce.“**
+  Tento server schvaluje nové účty ručně. Váš účet i propojení s poskytovatelem
+  už existují. Jakmile správce účet aktivuje, stejné tlačítko vás přihlásí.
+- **„Tento účet je deaktivovaný nebo ještě čeká na schválení správcem.“**
+  Obraťte se na správce serveru.
+- **„Poskytovatel přihlášení tuto e-mailovou adresu neověřil.“** Ověřte adresu
+  v nastavení svého účtu u poskytovatele a zkuste to znovu.
+- **„Poskytovatel přihlášení vrátil profil, který Inventario nemůže použít.“**
+  Zaregistrujte se místo toho pomocí e-mailu a hesla.
+- **„Tento účet patří k jinému webu Inventario.“** Otevřete adresu, na které
+  jste se registrovali, a přihlaste se tam.
+- **„Přihlášení přes *název* se nezdařilo.“** Inventario se nemohlo spojit
+  s poskytovatelem jednotného přihlášení. Provozovatelé: důvod je
+  v protokolu; viz
+  [Poskytovatelé přihlášení](../sign-in-providers/#your-own-openid-connect-provider).
+
+Provozovatelé: registrace přes Google, GitHub nebo jednotné přihlášení se řídí
+stejným režimem registrace jako registrační formulář. V režimu `closed` jsou
+odmítnuty, v režimu `approval` zůstane nový účet neaktivní, dokud jej správce
+neaktivuje, a v režimu `open` je aktivní okamžitě (poskytovatel už e-mailovou
+adresu ověřil). Režim nastavíte příkazem `inventario tenants update <tenant>
+--registration-mode=open|approval|closed`.
+
+## Přidávání a úprava položek {#adding-and-editing-items}
+
+### „Vyplnit pomocí AI“ se nenabízí nebo hlásí, že skenování pomocí AI není k dispozici {#fill-with-ai-is-not-offered-or-says-ai-scanning-is-not-available}
+
+Skenování pomocí AI funguje, jen když má vaše skupina poskytovatele AI: vlastního
+poskytovatele skupiny, organizace nebo serveru. Každé skenování stojí peníze,
+takže ve výchozím stavu žádný nastavený není, a správce skupiny může skenování
+pro skupinu také vypnout. Bez poskytovatele se formulář položky otevře na svých
+polích a uvede, že skenování pomocí AI není k dispozici.
+
+Když organizace skupinám volbu dovoluje, může správce nebo vlastník skupiny
+přidat vlastního poskytovatele skupiny (viz
+[Volba skenování pomocí AI pro skupinu](../groups-and-sharing/#choose-the-groups-ai-scanning)).
+Jinak se obraťte na správce serveru.
+
+Provozovatelé: nastavte `aivision.provider` na `anthropic` nebo `openai`
+a zadejte odpovídající klíč, nebo dejte organizaci vlastní poskytovatele na
+její kartě **AI** v back office. `mock` vrací deterministický připravený
+výsledek bez síťového volání, což se hodí k vyzkoušení celého postupu.
+
+### Skenování pomocí AI hlásí překročení limitu četnosti {#the-ai-scan-says-i-have-been-rate-limited}
+
+Počet skenování je omezen na uživatele a hodinu, aby byly náklady pod
+kontrolou. Limit počítá skenování za poslední hodinu, takže se postupně
+uvolňuje, jak stárnou; mezitím vyplňte formulář ručně. Nic se neztratí: ruční
+formulář má všechna pole, která by sken vyplnil.
+
+### Nahrání souboru selže {#a-file-upload-fails}
+
+Velikost nahrávaných souborů je omezená (ve výchozím stavu 1 GB a váš
+provozovatel může limit snížit). Soubor nad limitem je odmítnut, nikoli
+oříznut.
+
+Pokud je soubor s dostatečnou rezervou pod limitem a nahrání přesto selže,
+obvyklou příčinou je proxy před serverem s vlastním, menším limitem; nginx má
+výchozí limit 1 MB. Provozovatelé: zvyšte
+`nginx.ingress.kubernetes.io/proxy-body-size` nebo odpovídající nastavení
+vaší proxy na limit aplikace.
+
+## Zálohy a obnovení {#backups-and-restore}
+
+### Obnovení nedopadlo podle očekávání {#the-restore-did-not-do-what-i-expected}
+
+Obnovení má tři strategie a liší se právě v tom podstatném:
+
+- **Sloučit a přidat** přidá, co je nové, a existující záznamy ponechá, jak
+  jsou.
+- **Sloučit a aktualizovat** přidá, co je nové, a existující záznamy na místě
+  aktualizuje.
+  Obě ponechají vše ostatní beze změny.
+- **Úplné nahrazení** nejprve vymaže cílový rozsah. Úplně všechno: položky bez
+  oblasti, soubory připojené k umístění nebo oblasti, samostatné soubory
+  i Koš. Potom obnoví data ze zálohy.
+
+Úplné nahrazení je správná volba, když chcete, aby záloha platila jako jediný
+skutečný stav, a nesprávná, když jste chtěli k existujícím datům něco přidat.
+
+**Zkušební běh je ve výchozím stavu zapnutý; poprvé jej nechte zapnutý.**
+Vytvoří stejnou podrobnou zprávu po krocích jako skutečný běh, nic nezmění
+a je jediným způsobem, jak zjistit, co „úplné nahrazení“ pro vaše data znamená,
+dřív než se to skutečně stane. Přečtěte si zprávu a pak zkušební běh vypněte.
+
+Celý postup popisuje stránka [Záloha a obnovení](../backup-and-restore/).
+
+### Obnovený soubor nejde stáhnout {#a-restored-file-will-not-download}
+
+Archiv nese metadata souborů a jejich obsah odděleně. Pokud obsah v původním
+úložišti v době vytvoření zálohy chyběl, obnovení vytvoří záznam, který
+neodkazuje na nic. Protokol obnovení takové případy označí; vyplatí se jej
+přečíst pozorně, ne jen přelétnout.
+
+## Provoz vlastního serveru {#running-your-own-server}
+
+### Pody se nespustí: ImagePullBackOff {#pods-will-not-start-imagepullbackoff}
+
+Značka obrazu, kterou chart vyhodnotí, neexistuje. Porovnejte `appVersion`
+chartu s [publikovanými vydáními](https://github.com/denisvmedia/inventario/releases),
+nebo značku zadejte explicitně:
+
+```bash
+helm upgrade --install inventario ./helm/inventario \
+  -n inventario -f values-prod.yaml --set image.tag=vX.Y.Z
+```
+
+### Kontejner se spustí a skončí s chybou kvůli heslu správce {#the-container-starts-and-exits-complaining-about-the-admin-password}
+
+Počáteční heslo správce prochází stejnou kontrolou jako každé jiné: nejméně
+8 znaků a nejvýše 72 bajtů, s velkým písmenem, malým písmenem a číslicí.
+Heslo, které kontrolou neprojde, zastaví nastavení dřív, než vznikne první
+uživatel, a to vypadá jako kontejner, který nenaběhne.
+
+### Server odmítá URL databáze: „has an @ after the host“ {#the-server-refuses-the-database-url-has-an--after-the-host}
+
+Znak, který má v URL zvláštní význam, v hesle k databázi URL předčasně
+ukončí. V `postgres://app:12/secret@db/inventario` ukončí znak `/` část
+s hostitelem a zbytek hesla se stane názvem databáze. Server i každý příkaz
+`inventario db` takovou URL odmítnou dřív, než se připojí.
+
+V hesle v `--db-dsn` (`INVENTARIO_DB_DSN`) zakódujte `/`, `?` a `#` procentovým
+kódováním jako `%2F`, `%3F` a `%23`. Z výše uvedené URL se stane
+`postgres://app:12%2Fsecret@db/inventario`. Zakódovat jen `@` nepomůže: část
+s hostitelem stále končí u `/`. Doslovný znak `@` v názvu databáze nebo
+v hodnotě parametru dotazu se zapisuje jako `%40`.
+
+### Vše funguje, ale po každém restartu jsou data pryč {#everything-works-then-every-restart-loses-the-data}
+
+Server se vrátil k databázi v paměti. Tento backend slouží k vyzkoušení a po
+zastavení procesu všechno zapomene.
+
+Stává se to, když proměnná prostředí s DSN není nastavená pod názvem, který
+program čte. Zkontrolujte protokol při spuštění (uvádí, který backend otevřel)
+a název proměnné ověřte v
+[`.env.example`](https://github.com/denisvmedia/inventario/blob/master/.env.example),
+místo abyste jej předpokládali.
+
+### Migrace selhala a nasazení se zaseklo {#a-migration-failed-and-the-deploy-is-stuck}
+
+Nejdřív si přečtěte protokol migrace: chyba obvykle jmenuje příkaz. Čtyři
+konkrétní případy:
+
+- **Chybějící rozšíření PostgreSQL.** `pg_trgm` podporuje vyhledávací indexy
+  a vytváří jej `inventario db bootstrap`, ne řetězec migrací. Pokud bootstrap
+  vynecháte nebo jej spustíte pod rolí bez potřebných práv, řetězec na tom
+  selže. Migrátor to kontroluje předem a rozšíření jmenuje.
+- **Migrace zaznamenaná jako nedokončená (dirty).** Předchozí pokus v migraci
+  selhal a migrátor ji sám znovu nespustí: vrátila by se stejná chyba, nebo
+  může být schéma mezi dvěma stavy. Tady musí člověk odstranit příčinu
+  a sladit schéma se souborem migrace; opakování stav nevyřeší.
+  `inventario db migrate up` skončí se stavovým kódem 3 a nasazení se zastaví,
+  místo aby to zkoušelo znovu. Migrace, která selže na konfliktu s jinou
+  relací (deadlock, chyba serializace nebo zámek, na který čekala příliš
+  dlouho), jako nedokončená nezůstane: její transakce se vrátí zpět, migrátor
+  na pokus zapomene a další pokus nasazení migraci spustí znovu.
+- **Historie migrací, která neodpovídá vydání.** Databáze eviduje migrace,
+  které vydání nedokáže vysvětlit: novější vydání ji migrovalo, ale některá
+  migrace tohoto vydání chybí, soubor použité migrace se změnil, nebo se
+  databáze a vydání neshodnou na pořadí. Chyba jmenuje migraci,
+  `inventario db migrate up` skončí se stavovým kódem 4 a nasazení se zastaví,
+  místo aby to zkoušelo znovu, protože opakování dostane stejnou odpověď.
+  Nasaďte vydání, jehož migrace databáze eviduje, nebo obnovte zálohu
+  vytvořenou před upgradem.
+- **Připojení souborů jsou stále ve starých sloupcích.** Verze v0.2.x
+  ukládaly připojení každého souboru do sloupců tabulky `files` a v0.3.0 je při
+  spuštění přesouvá do vlastní tabulky. v0.4.0 tyto sloupce odstraňuje, takže
+  se její migrátor zastaví dřív, než cokoli změní, pokud v nich některý soubor
+  ještě má hodnotu, a uvede kolik. Stává se to, když server verzi v0.3.0
+  přeskočil nebo ji opustil dřív, než přesun skončil. Provozujte v0.3.0, dokud
+  přesun neskončí, a pak upgradujte znovu;
+  [PRODUCTION.md](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md)
+  (část „Upgrading from v0.3.x“) obsahuje dotaz, který vám řekne, kdy tomu
+  tak je.
+
+[README chartu](https://github.com/denisvmedia/inventario/blob/master/helm/inventario/README.md#database-migrations)
+popisuje, co se kdy spouští, jak si před nasazením zobrazit čekající migrace
+a proč je vrácení schématu zpět jen zřídka správný krok.
+
+### Protokol varuje před blacklistem nebo omezovačem četnosti v paměti {#log-warns-about-an-in-memory-blacklist-or-rate-limiter}
+
+Provozujete více než jednu repliku bez Redisu, takže každá replika si drží
+vlastní stav: token zrušený na jedné replice jiná replika přijímá, dokud
+nevyprší. Nastavte Redis, nebo provozujte jedinou repliku.
+
+## Pořád si nevíte rady {#still-stuck}
+
+[SUPPORT.md](https://github.com/denisvmedia/inventario/blob/master/SUPPORT.md)
+uvádí, kde se ptát a co přiložit, aby odpověď byla užitečná. Stručně: jakým
+způsobem jste instalovali, jakou verzi a protokol serveru z doby kolem chyby,
+bez tajných údajů.

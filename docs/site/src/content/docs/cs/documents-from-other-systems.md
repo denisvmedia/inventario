@@ -1,0 +1,193 @@
+---
+title: Dokumenty z jiných systémů
+description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každé stane koncept ve schránce.
+sourceHash: "71898e367dbae2c7c1b8ea9327b1916e7c66ff1e"
+---
+
+Jiný systém, ve kterém máte dokumenty, například
+[Paperless-ngx](https://docs.paperless-ngx.com/), může do Inventaria posílat
+každou fakturu nebo účtenku. Z každého odeslaného dokumentu se ve
+[Schránce](../inbox/) skupiny stane [koncept nové položky](../items/#drafts-of-a-new-item)
+s připojeným dokumentem a s údaji, které druhý systém už zná. Koncept pak
+dokončíte jako kterýkoli jiný.
+
+Druhý systém volá jeden endpoint s [osobním API tokenem](../api-tokens/).
+Inventario druhý systém nikdy nevolá zpět: neotevírá adresu dokumentu a druhý
+systém vůbec nemusí být dosažitelný.
+
+## Co koncept obsahuje {#what-the-draft-holds}
+
+| Odeslané pole | Stane se |
+| --- | --- |
+| `title` | Názvem konceptu. |
+| `source_url` | Prvním z **Odkazů** konceptu. |
+| `seller` | Prodejcem konceptu: nastaví se, pokud už skupina prodejce s tímto názvem má, jinak se nabídne v kroku **Nákup** konceptu, kde ho můžete vytvořit. |
+| `purchase_date` | Datem nákupu. |
+| `amount`, `currency` | Původní cenou a její měnou. |
+| `file` | Samotným dokumentem, připojeným ke konceptu jako soubor skupiny. |
+
+Pole, které odesláno není, zůstane v konceptu neznámé. Na dokumentu se
+nespouští žádné skenování pomocí AI: koncept obsahuje jen to, co druhý systém
+poslal, a zbytek doplníte při dokončování položky.
+
+Řádek konceptu ve schránce uvádí, odkud koncept pochází, například
+**Z Paperless-ngx**, a pokud byla odeslána adresa dokumentu, odkazuje na
+dokument v tomto systému. Položka, kterou z konceptu vytvoříte, si odkaz
+ponechá jako **Zdroj** na kartě **Podrobnosti**.
+
+![Karta Koncepty ve schránce s konceptem označeným Z Paperless-ngx](../../../assets/screenshots/inbox-drafts.png)
+
+![Položka vytvořená z doručeného konceptu, se zdrojem Paperless-ngx na kartě Podrobnosti](../../../assets/screenshots/item-source.png)
+
+## Nastavení {#set-it-up}
+
+1. V Inventariu vytvořte token v části **Předvolby → Soukromí a zabezpečení →
+   API tokeny** (viz [Nastavení a účet](../settings-and-account/#api-tokens)).
+   Dejte mu přístup **Čtení a zápis** a omezte ho na skupinu, do které
+   dokumenty patří. Účet, kterému token patří, potřebuje v této skupině roli,
+   která smí přidávat položky, tedy ne **Pozorovatel**.
+2. Zjistěte slug skupiny: je to část za `/g/` v adrese libovolné stránky
+   skupiny, nebo `slug`, který pro token vrátí `GET /api/v1/groups`.
+3. Nasměrujte druhý systém na
+   `https://inventario.example.com/api/v1/g/<group slug>/intake` s hlavičkou
+   `Authorization: Bearer <token>` a posílejte pole popsaná níže.
+
+## Paperless-ngx {#paperless-ngx}
+
+V Paperless-ngx vytvořte v části **Workflows** pracovní postup se spouštěčem,
+například **Document Added**, a přidejte do něj akci **Webhook**:
+
+- **Webhook url**: `https://inventario.example.com/api/v1/g/<group slug>/intake`
+- **Use parameters for webhook body**: zapnuto.
+- **Send webhook payload as JSON**: vypnuto. Dokument lze přiložit jen
+  v těle formuláře.
+- **Include document**: zapnuto.
+- **Webhook headers**: `Authorization` s hodnotou `Bearer inv_pat_…`, tedy
+  vaším tokenem.
+- **Webhook params**:
+
+| Název | Hodnota |
+| --- | --- |
+| `title` | `{{doc_title}}` |
+| `document_id` | `{{doc_id}}` |
+| `source_system` | `paperless-ngx` |
+| `source_name` | `Paperless-ngx` |
+| `source_url` | `{{doc_url}}` |
+| `seller` | `{{correspondent}}` |
+| `purchase_date` | `{{created}}` |
+
+`{{doc_url}}` vyžaduje nastavení `PAPERLESS_URL` v Paperless-ngx. Bez něj
+`source_url` vynechte: koncept pak nebude mít odkaz na dokument.
+
+Když Inventario běží ve vaší místní síti, musí mít Paperless-ngx povoleno ho
+volat: `PAPERLESS_WEBHOOKS_ALLOW_INTERNAL_REQUESTS` musí zůstat `true`, což
+je výchozí hodnota, a pokud je nastaveno `PAPERLESS_WEBHOOKS_ALLOWED_PORTS`,
+musí obsahovat port Inventaria.
+
+Chcete-li posílat cenu, kterou máte v peněžním vlastním poli, například
+v poli **Price**, přidejte `amount` s hodnotou
+`{{ custom_fields | get_cf_value("Price", "") }}`. Paperless-ngx takovou
+hodnotu zapíše s měnou na začátku, například `EUR12.30`, a Inventario ji
+přečte jako částku a její měnu. Šablony pracovních postupů umí číst vlastní
+pole od Paperless-ngx 3.4.0. Ve starší verzi `amount` vynechte a cenu zadejte
+v konceptu: tam hodnotu nelze vyplnit a Paperless-ngx pošle požadavek bez
+`amount` a bez parametrů uvedených za ním.
+
+Paperless-ngx čeká na odpověď pět sekund a nesleduje přesměrování, proto
+použijte adresu, na které Inventario odpovídá. Pokud je odpovědí chybový
+stav, včetně odmítnutí, zkusí to znovu až třikrát, ale ne tehdy, když
+požadavek vypršel nebo se nepodařilo připojit: v takovém případě chybu jen
+zapíše do logu. Velký dokument na pomalém připojení může trvat déle než pět
+sekund. Když Paperless-ngx zapíše do logu vypršení časového limitu,
+zkontrolujte schránku, a pokud koncept chybí, pošlete dokument znovu. Opětovné
+odeslání dokumentu se stejnými poli druhý koncept nevytvoří, viz
+[Opětovné odeslání dokumentu](#sending-a-document-again).
+
+## Pole {#fields}
+
+Endpoint přijímá pole jako formulář (`application/x-www-form-urlencoded`),
+jako vícedílný formulář (`multipart/form-data`) s dokumentem v části
+pojmenované `file`, nebo jako plochý objekt JSON bez dokumentu. Pole odeslané
+dvakrát se odmítne, stejně jako neznámé pole, takže se překlep ukáže v logu
+druhého systému a nezahodí se potichu. V JSON je pole řetězec; `document_id`,
+`source_system` a `source_instance` mohou být i celá čísla, která se čtou
+jako jejich číslice.
+
+| Pole | Povinné | Formát |
+| --- | --- | --- |
+| `title` | ano | Nejvýše 255 znaků. |
+| `source_system` | ano | Identifikátor systému: písmena, číslice, tečky, pomlčky a podtržítka, začíná písmenem nebo číslicí, nejvýše 255 bajtů, například `paperless-ngx`. Na velikosti písmen nezáleží. |
+| `document_id` | ano | Identifikátor dokumentu v tomto systému, nejvýše 255 bajtů. |
+| `source_instance` | ne | Rozliší dvě instalace jednoho systému, například `home` a `office`, nejvýše 255 bajtů. Pokud máte jen jednu, vynechte ho. |
+| `source_name` | ne | Jak se systém zobrazí, například `Paperless-ngx`, nejvýše 100 znaků. Bez něj schránka ukazuje `source_system`. |
+| `source_url` | ne | Adresa dokumentu v tomto systému: absolutní adresa `http` nebo `https` bez uživatelského jména a hesla, nejvýše 2048 znaků. Uloží se a zobrazuje se, Inventario ji nikdy neotevírá. |
+| `seller` | ne | Nejvýše 100 znaků. |
+| `purchase_date` | ne | `YYYY-MM-DD` nebo datum a čas ve formátu RFC 3339, ze kterého se zachová datum. |
+| `amount` | ne | Číslo nula nebo větší, s nejvýše 13 číslicemi před desetinnou tečkou a nejvýše dvěma za ní, například `129.90`, volitelně za kódem měny (`EUR129.90`). |
+| `currency` | ne | Třípísmenný kód, například `EUR`. Pokud `amount` začíná kódem, musí se oba shodovat. |
+| `file` | ne | Dokument, jen ve vícedílném formuláři. Jakýkoli typ souboru, který aplikace přijímá při nahrávání, až do limitu nahrávání na serveru. |
+
+Každé pole je text bez znaků NUL. Písmena, číslice a znaky běžného ASCII
+zaberou jeden bajt na znak; písmeno s diakritikou zabere dva bajty nebo víc.
+Pole kromě souboru mohou mít dohromady 64 KiB. Volání curl, které posílá
+dokument, vypadá takto:
+
+```sh
+curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
+  -F title="Invoice 2024-117" -F source_system=paperless-ngx \
+  -F document_id=117 -F source_url=https://paperless.example.com/documents/117/ \
+  -F amount=EUR129.90 -F file=@invoice-117.pdf \
+  https://inventario.example.com/api/v1/g/home-x7k2/intake
+```
+
+## Opětovné odeslání dokumentu {#sending-a-document-again}
+
+`source_system`, `source_instance` a `document_id` určují dokument ve
+skupině. Inventario si pamatuje každý přijatý dokument, takže z jednoho
+dokumentu vznikne nejvýše jeden koncept:
+
+- Tentýž dokument se stejnými poli a stejným souborem dostane znovu odpověď
+  **200** s informací, co se z něj stalo, a nic se nevytvoří. První doručení
+  dostane odpověď **201**.
+- Tentýž dokument s jinými poli nebo jiným souborem se odmítne s **409**
+  `intake.document_changed` a nic se nezmění. Místo toho upravte koncept nebo
+  položku v Inventariu. Právě to se stane, když pracovní postup Paperless-ngx
+  se spouštěčem **Document Updated** pošle dokument poté, co jste ho tam
+  upravili.
+- Doručení, které selhalo v polovině, například kvůli přerušenému spojení, se
+  dokončí opětovným odesláním dokumentu se stejnými poli a souborem, bez
+  druhého konceptu a bez druhé kopie souboru. Jiná pole se i v tomto případě
+  odmítnou: platí hodnoty, které poslalo první doručení.
+- To platí i poté, co byl koncept zahozen, poté, co se z konceptu stala
+  položka, a poté, co byla položka smazána. Pokud má z dokumentu vzniknout
+  nový koncept, pošlete ho s jiným `source_instance`.
+
+`state` v odpovědi říká, co se s dokumentem stalo: `pending`, dokud doručení
+nevytvořilo koncept, `draft`, dokud jeho koncept čeká ve schránce, `item`,
+jakmile se z konceptu stala položka, a `removed`, když byl koncept zahozen
+nebo položka smazána. Stav `removed` má i dokument, jehož dávka byla ze
+schránky smazána dřív, než vznikl jeho koncept; opětovné odeslání ho nevrátí.
+
+[Úplná záloha skupiny](../backup-and-restore/#what-a-backup-includes)
+obsahuje to, co si Inventario pamatuje o přijatých dokumentech, takže ani
+dokument odeslaný znovu po obnovení druhý koncept nevytvoří. Co s tím dělá
+každá strategie obnovení, popisuje oddíl
+[Dokumenty z jiných systémů](../backup-and-restore/#documents-from-other-systems)
+na stránce o zálohách.
+
+## Chyby {#errors}
+
+| Stav | Kód | Význam |
+| --- | --- | --- |
+| 401 | `api_token.invalid` | Token je neznámý, poškozený, odvolaný nebo prošlý, nebo je účet jeho vlastníka neaktivní. |
+| 403 | `intake.api_token_required` | Požadavek přišel z relace prohlížeče. Endpoint přijímá jen API token. |
+| 403 | `api_token.read_only` | Token smí jen číst. |
+| 403 | `api_token.group_not_allowed` | Token je omezen na jinou skupinu. |
+| 403 | | Účet tokenu má ve skupině roli **Pozorovatel**. |
+| 409 | `intake.document_changed` | Dokument byl už dříve přijat s jinými poli nebo jiným souborem. |
+| 409 | `intake.document_conflict` | Dokument nese dávka ve schránce nebo koncept, ale skupina nemá záznam o doručení, které je vytvořilo. Odmítnuté doručení nic neuloží, ani soubor, který neslo. Smažte tuto dávku a zahoďte tento koncept a pak dokument pošlete znovu, nebo ho pošlete s jiným `source_instance`. |
+| 413 | | Dokument nebo pole jsou větší, než je povoleno. |
+| 415 | | Tělo není formulář, vícedílný formulář ani JSON. |
+| 422 | | Pole chybí, je neznámé, odeslané dvakrát nebo ve špatném formátu; odpověď ho uvádí. |
+| 423 | | Ve skupině probíhá migrace měny. Pošlete dokument znovu později. |
+| 429 | | Příliš mnoho požadavků nebo příliš mnoho nahrávání najednou. |
