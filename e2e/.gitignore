@@ -39,3 +39,8 @@ coverage/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# VoiceOver pass (screen-reader/playwright.config.ts)
+/screen-reader/test-results/
+/screen-reader/playwright-report/
+/screen-reader/transcripts/

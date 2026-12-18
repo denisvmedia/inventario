@@ -1,0 +1,206 @@
+name: Screen reader
+
+# Runs the main flows with VoiceOver (#3323): e2e/screen-reader/ drives them
+# through Guidepup on a GitHub-hosted macOS runner and writes down what
+# VoiceOver says, one transcript per flow, uploaded as the
+# `voiceover-transcripts` artifact. The specs fail when an announcement they
+# assert (a dialog's name, a field error, a toast, the item count) goes
+# silent.
+#
+# The browser is Playwright's WebKit, the engine Safari is built on:
+# Playwright cannot drive Safari itself. VoiceOver reads WebKit through the
+# same accessibility tree.
+#
+# The app runs from a darwin/arm64 binary with the frontend embedded, as in
+# the webkit e2e lane of docker.yml, on the in-memory database seeded through
+# /api/v1/seed.
+#
+# Not part of the pull request gate: it runs on demand, and on a pull request
+# that changes the specs or this file.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'e2e/screen-reader/**'
+      - '.github/workflows/screen-reader.yml'
+  push:
+    branches:
+      - 'a11y/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build darwin/arm64 binary
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: 1.27.5
+          cache: true
+          cache-dependency-path: go/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: mise.toml
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Build frontend
+        run: npm run build
+        working-directory: frontend
+
+      - name: Build darwin/arm64 binary
+        env:
+          CGO_ENABLED: "0"
+          GOOS: darwin
+          GOARCH: arm64
+        run: |
+          set -euo pipefail
+          mkdir -p dist-sr
+          cd go/cmd/inventario
+          go build -tags=with_frontend -trimpath -ldflags="-s -w" -o ../../../dist-sr/inventario .
+
+      - name: Upload darwin/arm64 binary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: inventario-darwin-arm64-sr
+          path: dist-sr/inventario
+          if-no-files-found: error
+          retention-days: 1
+
+  voiceover:
+    name: VoiceOver
+    needs: build
+    # Pinned rather than macos-latest: VoiceOver's wording changes between
+    # macOS versions, and the transcripts are compared run to run.
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      INVENTARIO_DB_DSN: memory://
+      INVENTARIO_LOG_FORMAT: json
+      INVENTARIO_RUN_MEMORY_TENANT_SLUG: test-org
+      INVENTARIO_RUN_MEMORY_TENANT_NAME: Test Organization
+      INVENTARIO_RUN_MEMORY_TENANT_REGISTRATION_MODE: open
+      INVENTARIO_RUN_AUTH_RATE_LIMIT_DISABLED: "true"
+      INVENTARIO_RUN_GLOBAL_RATE_LIMIT_DISABLED: "true"
+      INVENTARIO_RUN_MAX_GROUP_MEMBERSHIPS_PER_USER: "0"
+      INVENTARIO_RUN_JWT_SECRET: "e2e-jwt-secret-please-change-for-prod"
+      INVENTARIO_RUN_FILE_SIGNING_KEY: "e2e-file-signing-key-please-change"
+      # Mounts POST /api/v1/seed for the "Seed test fixtures" step. Never set
+      # it in a real deployment.
+      INVENTARIO_RUN_ENABLE_SEED_ENDPOINT: "true"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: mise.toml
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Set up the runner for VoiceOver
+        # Grants the automation permissions Guidepup needs, turns on
+        # AppleScript control of VoiceOver and Do Not Disturb. The runner is
+        # thrown away after the job.
+        run: npx --yes @guidepup/setup@0.30.0 setup --ci
+
+      - name: Install e2e dependencies
+        run: npm ci
+        working-directory: e2e
+
+      - name: Install VoiceOver assets
+        # The assets of the @guidepup/guidepup version in e2e/package-lock.json.
+        run: npx --yes @guidepup/setup@0.30.0 install voiceover
+        working-directory: e2e
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: ${{ runner.os }}-playwright-webkit-${{ hashFiles('e2e/package-lock.json') }}
+
+      - name: Install Playwright browser (webkit)
+        run: npx playwright install --with-deps webkit
+        working-directory: e2e
+
+      - name: Download inventario darwin/arm64 binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: inventario-darwin-arm64-sr
+          path: ./bin
+
+      - name: Start inventario
+        run: |
+          chmod +x ./bin/inventario
+          nohup ./bin/inventario run > /tmp/inventario.log 2>&1 &
+          echo $! > /tmp/inventario.pid
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:3333/readyz > /dev/null; then
+              echo "Ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "ERROR: /readyz never returned 200"
+          cat /tmp/inventario.log
+          exit 1
+
+      - name: Seed test fixtures
+        run: curl -fsS -X POST http://localhost:3333/api/v1/seed
+
+      - name: Run the flows with VoiceOver
+        env:
+          USE_PREBUILT: "true"
+        run: npx playwright test --config screen-reader/playwright.config.ts
+        working-directory: e2e
+        timeout-minutes: 60
+
+      - name: Dump server log on failure
+        if: failure()
+        run: tail -n 300 /tmp/inventario.log || true
+
+      - name: Stop inventario
+        if: always()
+        run: |
+          if [ -f /tmp/inventario.pid ]; then
+            kill "$(cat /tmp/inventario.pid)" 2>/dev/null || true
+          fi
+
+      - name: Upload transcripts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: voiceover-transcripts
+          path: e2e/screen-reader/transcripts/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: voiceover-test-results
+          path: |
+            e2e/screen-reader/test-results/
+            e2e/screen-reader/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
