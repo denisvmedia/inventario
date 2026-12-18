@@ -303,7 +303,10 @@ test.describe('Backup scope names the group (#3300)', () => {
       },
     })
     expect(created.status(), await created.text()).toBe(201)
-    const exportId = (await created.json()).data.id as string
+    const body = await created.json()
+    // The server ignores the value and records what every backup holds.
+    expect(body.data.attributes.include_file_data).toBe(true)
+    const exportId = body.data.id as string
 
     await page.goto(`/g/${group.slug}/exports/${exportId}`)
     await waitForExportCompleted(page)

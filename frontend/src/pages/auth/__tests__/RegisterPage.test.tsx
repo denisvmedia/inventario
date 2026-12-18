@@ -53,7 +53,7 @@ describe("<RegisterPage />", () => {
     renderRegister()
     await user.type(screen.getByTestId("name"), "Alex")
     await user.type(screen.getByTestId("email"), "alex@example.com")
-    await user.type(screen.getByTestId("password"), "secret-pw")
+    await user.type(screen.getByTestId("password"), "Secret-pw1")
     await user.click(screen.getByTestId("register-button"))
     expect(await screen.findByTestId("terms-error")).toBeInTheDocument()
   })
@@ -72,7 +72,7 @@ describe("<RegisterPage />", () => {
     renderRegister()
     await user.type(screen.getByTestId("name"), "Alex")
     await user.type(screen.getByTestId("email"), "alex@example.com")
-    await user.type(screen.getByTestId("password"), "secret-pw")
+    await user.type(screen.getByTestId("password"), "Secret-pw1")
     await user.click(screen.getByTestId("terms"))
     await user.click(screen.getByTestId("register-button"))
     expect(await screen.findByTestId("register-success")).toHaveTextContent(/verification link/i)
@@ -91,7 +91,7 @@ describe("<RegisterPage />", () => {
     renderRegister()
     await user.type(screen.getByTestId("name"), "Alex")
     await user.type(screen.getByTestId("email"), "alex@example.com")
-    await user.type(screen.getByTestId("password"), "secret-pw")
+    await user.type(screen.getByTestId("password"), "Secret-pw1")
     await user.click(screen.getByTestId("terms"))
     await user.click(screen.getByTestId("register-button"))
     await waitFor(() =>
@@ -122,7 +122,7 @@ describe("<RegisterPage />", () => {
     await user.click(screen.getByTestId("pending-first-item-drawer-ok"))
     await user.type(screen.getByTestId("name"), "Alex")
     await user.type(screen.getByTestId("email"), "alex@example.com")
-    await user.type(screen.getByTestId("password"), "secret-pw")
+    await user.type(screen.getByTestId("password"), "Secret-pw1")
     await user.click(screen.getByTestId("terms"))
     await user.click(screen.getByTestId("register-button"))
     // Success view replaces the form (and with it the drawer/pill).
@@ -143,7 +143,7 @@ async function submitRegistration() {
   renderRegister()
   await user.type(screen.getByTestId("name"), "Alex")
   await user.type(screen.getByTestId("email"), "alex@example.com")
-  await user.type(screen.getByTestId("password"), "secret-pw")
+  await user.type(screen.getByTestId("password"), "Secret-pw1")
   await user.click(screen.getByTestId("terms"))
   await user.click(screen.getByTestId("register-button"))
   return screen.findByTestId("register-success")
@@ -309,4 +309,53 @@ describe("<RegisterPage /> password byte limit", () => {
       expect(posted).toBe(false)
     }
   )
+})
+
+// #3355: the server stores a password only with an upper-case letter, a
+// lower-case letter and a digit. The form names the class that is missing, in
+// the user's language, and sends nothing.
+describe("<RegisterPage /> password classes", () => {
+  const catalogs = { en: enAuth, cs: csAuth, ru: ruAuth }
+  const cases = [
+    ["no upper-case letter", "пароль-без-заглавной-1", "passwordNoUppercase"],
+    ["no lower-case letter", "HESLO-BEZ-MALÝCH-1", "passwordNoLowercase"],
+    ["no digit", "Password-without-digit", "passwordNoDigit"],
+  ] as const
+
+  it.each(
+    (Object.keys(catalogs) as (keyof typeof catalogs)[]).flatMap((lng) =>
+      cases.map(([name, password, key]) => [lng, name, password, key] as const)
+    )
+  )("in %s, refuses a password with %s", async (lng, _name, password, key) => {
+    await i18next.changeLanguage(lng)
+    onTestFinished(async () => {
+      await i18next.changeLanguage("en")
+    })
+    let posted = false
+    server.use(
+      msw.post(api("/register"), () => {
+        posted = true
+        return HttpResponse.json({ message: "", status: "verification_required" })
+      })
+    )
+    const user = userEvent.setup()
+    renderRegister()
+    await user.type(screen.getByTestId("name"), "Alex")
+    await user.type(screen.getByTestId("email"), "alex@example.com")
+    await user.type(screen.getByTestId("password"), password)
+    await user.click(screen.getByTestId("terms"))
+    await user.click(screen.getByTestId("register-button"))
+
+    expect(await screen.findByTestId("password-error")).toHaveTextContent(
+      catalogs[lng].validation[key]
+    )
+    expect(posted).toBe(false)
+  })
+
+  it("states the rule under the empty field", () => {
+    renderRegister()
+    expect(screen.getByTestId("register-password-strength-label")).toHaveTextContent(
+      enAuth.passwordStrength.hint
+    )
+  })
 })

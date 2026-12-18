@@ -26,7 +26,7 @@ export function useNavigationTotals() {
   const loans = useLoanTotals({ enabled: useSectionVisible("loans") })
   const services = useServiceTotals({ enabled: useSectionVisible("maintenance") })
   const inbox = useInboxCount()
-  // The Ending soon tab of the Warranties page: items All Items lists by
+  // The Expiring soon tab of the Warranties page: items All Items lists by
   // default (in use, not drafts) whose warranty ends within 60 days.
   const expiring = useCommodities(
     { perPage: 1, includeInactive: false, warrantyStatuses: ["expiring"] },

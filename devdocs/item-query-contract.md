@@ -6,6 +6,7 @@ One representation of an item filter is shared by every surface that lists, sear
 - the item search, `GET /g/{slug}/search?type=commodities`, and its `meta.total`;
 - the tag counts, `GET /g/{slug}/commodities/tag-counts`, behind the items list's Tags menu;
 - saved views, `GET /g/{slug}/saved-views` and their counts, `GET /g/{slug}/saved-views/counts`;
+- the overview counts, `GET /g/{slug}/commodities/counts`, which take no parameters: they count per type the items of `include_inactive=true` (`CommodityRegistry.CountTypes`) and per warranty status the items of `include_inactive=false` (`CommodityRegistry.CountWarrantyStatuses`), each bucket being what `warranty_status` lists;
 - every frontend link that opens a filtered items list.
 
 Features that select items (header search, bulk "select all N matching", the inbox) build on this contract rather than adding parameters of their own. A new filter is added here first, on both sides, and then used.
@@ -19,7 +20,7 @@ Features that select items (header search, bulk "select all N matching", the inb
 | What a search term and a tag filter match, how tags are counted | `go/registry/commodity_search.go` (`SplitSearchTerms`, `MatchCommoditySearch`, `CommodityTagFilter`, `CountCommodityTags`) | — |
 | Custom field filters, sort and search | `go/services/commodityquery/custom_fields.go` (`cf`, resolving against the group's fields), `go/registry/custom_field_query.go` (`CustomFieldFilter`, `CustomFieldSort`, `CustomFieldSearch`) | — |
 | Backends | `go/registry/postgres/commodities.go` and `commodity_custom_fields.go` (SQL), `go/registry/memory/commodities.go` (Go) | — |
-| Behavior both backends must share | `go/registry/registrytest/commodity_search.go` and `custom_fields.go` (run by the memory and postgres test packages) | `features/commodities/__tests__/query.test.ts` |
+| Behavior both backends must share | `go/registry/registrytest/commodity_search.go`, `commodity_counts.go` and `custom_fields.go` (run by the memory and postgres test packages) | `features/commodities/__tests__/query.test.ts` |
 
 Handlers do not read filter parameters themselves. They decode the raw query string with `commodityquery.DecodeQuery`, which refuses a pair that `url.URL.Query` would drop (a malformed `%` escape, a `;` separator), and call `commodityquery.Parse` with the names they handle on their own (pagination on the list; `type`, `limit`, `offset` on `/search`; none on `/commodities/tag-counts`, which refuses `page`) and pass the result to `commodityquery.List` or `commodityquery.TagCounts`.
 

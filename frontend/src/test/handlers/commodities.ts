@@ -27,6 +27,107 @@ export function list(slug: string, items: unknown[] = [], covers?: Record<string
   ]
 }
 
+// ListFixture is one entry of listByQuery. With count above 1 it stands for
+// that many items that share its attributes, numbered from 1 in their id and
+// name ("<id>-7", "<name> 7"), so a test can describe a group of any size
+// without building every row.
+export interface ListFixture {
+  id: string
+  attributes: Record<string, unknown>
+  count?: number
+}
+
+// The days a warranty counts as ending soon (models.WarrantyExpiringWindowDays).
+const WARRANTY_EXPIRING_DAYS = 60
+
+// The warranty bucket the server's warranty_status filter puts an end date
+// in: it compares YYYY-MM-DD strings with today and today + 60 days in UTC.
+function serverWarrantyStatus(date: unknown, now: Date): string {
+  if (typeof date !== "string" || date === "") return "none"
+  const day = (offset: number) =>
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset))
+      .toISOString()
+      .slice(0, 10)
+  if (date < day(0)) return "expired"
+  if (date <= day(WARRANTY_EXPIRING_DAYS)) return "expiring"
+  return "active"
+}
+
+// listByQuery answers GET /commodities as the server does for the parameters
+// below, and ignores the others. include_inactive=false keeps the items in
+// use that are not drafts; warranty_status (repeatable, OR-ed) keeps the
+// items in those warranty buckets; sort=[-]warranty_expires_at orders by end
+// date with items without one last in both directions, sort=[-]name by name
+// ignoring case, ties by id in the same direction; page and per_page (1 to
+// 100, else 50) cut the page; meta.commodities is the number of items the
+// filters select. Without sort the fixtures keep the order given, which
+// stands for the server's default name order. The items of one fixture keep
+// their numbering in either direction. onRequest sees each query string.
+export function listByQuery(
+  slug: string,
+  fixtures: ListFixture[],
+  onRequest?: (params: URLSearchParams) => void
+) {
+  return [
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/commodities`), ({ request }) => {
+      const params = new URL(request.url).searchParams
+      onRequest?.(params)
+      const now = new Date()
+      const listedOnly = params.get("include_inactive") === "false"
+      const statuses = params.getAll("warranty_status")
+      let matching = fixtures.filter((f) => {
+        const a = f.attributes
+        if (listedOnly && (a.draft === true || (a.status ?? "in_use") !== "in_use")) return false
+        return (
+          statuses.length === 0 ||
+          statuses.includes(serverWarrantyStatus(a.warranty_expires_at, now))
+        )
+      })
+      const sort = params.get("sort")
+      if (sort) {
+        const desc = sort.startsWith("-")
+        const field = desc ? sort.slice(1) : sort
+        const dir = desc ? -1 : 1
+        const key = (f: ListFixture): string | null => {
+          const v = f.attributes[field]
+          if (typeof v !== "string" || v === "") return null
+          return field === "name" ? v.toLowerCase() : v
+        }
+        const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)
+        matching = [...matching].sort((a, b) => {
+          const ka = key(a)
+          const kb = key(b)
+          if (ka === kb) return dir * cmp(a.id, b.id)
+          if (ka === null) return 1
+          if (kb === null) return -1
+          return dir * cmp(ka, kb)
+        })
+      }
+      const page = Math.max(1, Number(params.get("page") ?? "1") || 1)
+      const asked = Number(params.get("per_page") ?? "50")
+      const perPage = Number.isInteger(asked) && asked >= 1 && asked <= 100 ? asked : 50
+      const total = matching.reduce((n, f) => n + (f.count ?? 1), 0)
+      const data: unknown[] = []
+      let skip = (page - 1) * perPage
+      for (const f of matching) {
+        if (data.length >= perPage) break
+        const count = f.count ?? 1
+        if (skip >= count) {
+          skip -= count
+          continue
+        }
+        for (let i = skip; i < count && data.length < perPage; i++) {
+          const id = count === 1 ? f.id : `${f.id}-${i + 1}`
+          const name = count === 1 ? f.attributes.name : `${String(f.attributes.name)} ${i + 1}`
+          data.push({ id, type: "commodities", attributes: { ...f.attributes, id, name } })
+        }
+        skip = 0
+      }
+      return HttpResponse.json({ data, meta: { commodities: total } })
+    }),
+  ]
+}
+
 // tagCounts backs GET /commodities/tag-counts. onRequest sees the query
 // string, for tests that check which filters reach the counts.
 export function tagCounts(
@@ -39,6 +140,44 @@ export function tagCounts(
       onRequest?.(new URL(request.url).searchParams)
       return HttpResponse.json({ data })
     }),
+  ]
+}
+
+// counts backs GET /commodities/counts, the item counts per type and per
+// warranty status the server takes over the whole group. A status left out
+// counts 0. onRequest sees each request.
+export function counts(
+  slug: string,
+  data: {
+    types?: Record<string, number>
+    warrantyStatuses?: Partial<Record<"active" | "expiring" | "expired" | "none", number>>
+  } = {},
+  onRequest?: () => void
+) {
+  return [
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/commodities/counts`), () => {
+      onRequest?.()
+      return HttpResponse.json({
+        data: {
+          types: data.types ?? {},
+          warranty_statuses: {
+            active: 0,
+            expiring: 0,
+            expired: 0,
+            none: 0,
+            ...data.warrantyStatuses,
+          },
+        },
+      })
+    }),
+  ]
+}
+
+export function countsError(slug: string, status = 500) {
+  return [
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/commodities/counts`), () =>
+      HttpResponse.json({ error: "boom" }, { status })
+    ),
   ]
 }
 

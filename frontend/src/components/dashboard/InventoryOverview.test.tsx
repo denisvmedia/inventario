@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { Route, useLocation } from "react-router-dom"
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import i18next from "i18next"
@@ -32,6 +32,26 @@ const groupFixture: Schema<"models.LocationGroup">[] = [
 
 function commodityResource(id: string, attrs: Record<string, unknown>) {
   return { id, type: "commodities", attributes: attrs }
+}
+
+// listWithExpiring answers GET /commodities with `expiring` for the read of
+// the warranties in the expiring bucket and with `items` for every other
+// read. onExpiring sees the query string of that read.
+function listWithExpiring(
+  items: unknown[],
+  expiring: unknown[],
+  onExpiring?: (params: URLSearchParams) => void
+) {
+  return [
+    http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+      const params = new URL(request.url).searchParams
+      if (params.getAll("warranty_status").includes("expiring")) {
+        onExpiring?.(params)
+        return HttpResponse.json({ data: expiring })
+      }
+      return HttpResponse.json({ data: items })
+    }),
+  ]
 }
 
 // Clears the draft mark the way the inbox and the item page do.
@@ -74,7 +94,9 @@ beforeEach(() => {
   __resetGroupContextForTests()
   __resetHttpForTests()
   // Every test runs as the group's owner unless it registers another role.
+  // The item counts read as an empty group unless a test registers others.
   server.use(
+    ...commodityHandlers.counts(SLUG),
     ...savedViewHandlers.none(SLUG),
     ...inboxHandlers.backend(SLUG, []).handlers,
     ...memberHandlers.asRole("g1", "owner")
@@ -114,6 +136,7 @@ describe("<InventoryOverview />", () => {
         commodityResource("c2", { name: "Coffee grinder", registered_date: "2026-04-25" }),
         commodityResource("c3", { name: "Office chair", registered_date: "2026-04-10" }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { other: 3 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 4250 })
     )
     renderDashboard()
@@ -135,6 +158,7 @@ describe("<InventoryOverview />", () => {
         commodityResource("c1", { name: "Grandfather clock", current_price: null }),
         commodityResource("c2", { name: "Free chair", current_price: 0 }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { other: 2 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 0, valuedCount: 1, unvaluedCount: 1 })
     )
     renderDashboard()
@@ -152,6 +176,7 @@ describe("<InventoryOverview />", () => {
       ...commodityHandlers.list(SLUG, [
         commodityResource("i1", { name: "Chair", type: "furniture" }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { furniture: 1 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 10, valuedCount: 1, unvaluedCount: 0 })
     )
     renderDashboard()
@@ -174,6 +199,7 @@ describe("<InventoryOverview />", () => {
       server.use(
         ...groupHandlers.list(groupFixture),
         ...commodityHandlers.list(SLUG, items),
+        ...commodityHandlers.counts(SLUG, { types: { other: items.length } }),
         ...commodityHandlers.values(SLUG, values)
       )
       renderDashboard()
@@ -265,6 +291,7 @@ describe("<InventoryOverview />", () => {
         ...commodityHandlers.list(SLUG, [
           commodityResource("d1", { name: "Kettle", draft: true, current_price: 85 }),
         ]),
+        ...commodityHandlers.counts(SLUG, { types: { other: 1 } }),
         http.get(apiUrl(`/g/${SLUG}/commodities/values`), () =>
           HttpResponse.json({
             data: {
@@ -323,6 +350,7 @@ describe("<InventoryOverview />", () => {
       ...commodityHandlers.list(SLUG, [
         commodityResource("c1", { name: "MacBook Pro", registered_date: "2026-04-20" }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { other: 1 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 1500 })
     )
     function NavSentinel() {
@@ -377,6 +405,7 @@ describe("<InventoryOverview />", () => {
       ...commodityHandlers.list(SLUG, [
         commodityResource("i1", { name: "Chair", type: "furniture" }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { furniture: 1 } }),
       // 100M HUF — well past the 1e7 threshold. The compact form drops
       // every grouping comma and renders "HUF 100M" instead of "HUF
       // 100,000,000" (15 chars, clips on mobile).
@@ -403,6 +432,7 @@ describe("<InventoryOverview />", () => {
       ...commodityHandlers.list(SLUG, [
         commodityResource("i1", { name: "Chair", type: "furniture" }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { furniture: 1 } }),
       ...commodityHandlers.values(SLUG, {})
     )
     renderDashboard()
@@ -432,15 +462,13 @@ describe("<InventoryOverview />", () => {
   })
 
   it("renders the Warranty Health bars + counts (#1529)", async () => {
-    const todayPlus30 = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
-        commodityResource("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" }),
-        commodityResource("c-expiring", { name: "Kettle", warranty_expires_at: todayPlus30 }),
-        commodityResource("c-expired", { name: "Toaster", warranty_expires_at: "1999-01-01" }),
-        commodityResource("c-none", { name: "Lamp" }),
-      ]),
+      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.counts(SLUG, {
+        types: { other: 4 },
+        warrantyStatuses: { active: 1, expiring: 1, expired: 1, none: 1 },
+      }),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
@@ -456,22 +484,21 @@ describe("<InventoryOverview />", () => {
       "More than 60 days left"
     )
     expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent(
-      "Ends within 60 days"
+      "Expiring soon"
     )
     expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("No end date")
   })
 
   it("counts a warranty that ends soon as covered today (#3288)", async () => {
-    // One warranty ends in 27 days and nothing else has one: it covers the
-    // item today and also ends within 60 days.
-    const todayPlus27 = new Date(Date.now() + 27 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    // One warranty ends within 60 days and nothing else has one: it covers
+    // the item today and also ends within 60 days.
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
-        commodityResource("c-expiring", { name: "Kettle", warranty_expires_at: todayPlus27 }),
-        commodityResource("c-none", { name: "Lamp" }),
-        commodityResource("c-none-2", { name: "Rug" }),
-      ]),
+      ...commodityHandlers.list(SLUG, []),
+      ...commodityHandlers.counts(SLUG, {
+        types: { other: 3 },
+        warrantyStatuses: { expiring: 1, none: 2 },
+      }),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
@@ -485,53 +512,158 @@ describe("<InventoryOverview />", () => {
     expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("2")
   })
 
-  it("counts only the warranties of reviewed items in use, as All Items lists them", async () => {
-    const inDays = (n: number) =>
-      new Date(Date.now() + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  // #3367: the whole list stops at 100 pages of 100 items, so the figures
+  // are counted on the server. The list here would give other numbers, and
+  // the page reads only its two five-row lists from it.
+  it("shows the server's counts and reads no whole list", async () => {
+    const perPage: (string | null)[] = []
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
-        commodityResource("c-kept", { name: "Kettle", warranty_expires_at: inDays(200) }),
-        commodityResource("c-sold", {
-          name: "Old TV",
-          status: "sold",
-          warranty_expires_at: inDays(200),
-        }),
-        commodityResource("c-draft", {
-          name: "Toaster",
-          draft: true,
-          warranty_expires_at: inDays(20),
-        }),
-        commodityResource("c-stolen", {
-          name: "Phone",
-          status: "stolen",
-          warranty_expires_at: inDays(-5),
-        }),
-      ]),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        perPage.push(new URL(request.url).searchParams.get("per_page"))
+        return HttpResponse.json({
+          data: [
+            commodityResource("c1", {
+              name: "Kettle",
+              type: "white_goods",
+              warranty_expires_at: "2099-01-01",
+            }),
+          ],
+          meta: { commodities: 1 },
+        })
+      }),
+      ...commodityHandlers.counts(SLUG, {
+        types: { furniture: 7000, electronics: 5003 },
+        warrantyStatuses: { active: 4000, expiring: 250, expired: 750, none: 6000 },
+      }),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
-    // Every item counts as an item; only the kettle's warranty counts.
     await waitFor(() =>
-      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("4")
+      expect(screen.getByTestId("dashboard-commodities-count")).toHaveTextContent("12003")
     )
+    const types = within(screen.getByTestId("analytics-types")).getAllByRole("link")
+    expect(types.map((link) => link.textContent)).toEqual(["Furniture7000", "Electronics5003"])
     const covered = screen.getByTestId("dashboard-covered-warranties")
-    expect(covered).toHaveTextContent("Covered today1")
-    expect(covered).toHaveTextContent("0 end within 60 days")
-    expect(screen.getByTestId("dashboard-expired-warranties")).toHaveTextContent("0")
-    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent("1")
-    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
+    expect(covered).toHaveTextContent("Covered today4250")
+    expect(covered).toHaveTextContent("250 end within 60 days")
+    expect(screen.getByTestId("dashboard-expired-warranties")).toHaveTextContent("750")
+    expect(screen.getByTestId("dashboard-warranty-health-active")).toHaveTextContent("4000")
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("250")
+    expect(screen.getByTestId("dashboard-warranty-health-expired")).toHaveTextContent("750")
+    expect(screen.getByTestId("dashboard-warranty-health-none")).toHaveTextContent("6000")
+    // Only the expiring warranties and the recent additions, five rows each.
+    await waitFor(() => expect(perPage).toHaveLength(2))
+    expect(perPage).toEqual(["5", "5"])
   })
 
-  it("renders the Expiring Warranties panel with one row per expiring item", async () => {
-    const todayPlus10 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-    const todayPlus40 = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  // The server buckets warranties by its UTC day: a new day reads the
+  // counts again, while a focus on the same day does not.
+  it("reads the counts again on a new UTC day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T23:59:00Z") })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    let reads = 0
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
-        commodityResource("c-soon", { name: "Kettle", warranty_expires_at: todayPlus10 }),
-        commodityResource("c-later", { name: "Mixer", warranty_expires_at: todayPlus40 }),
-      ]),
+      ...commodityHandlers.list(SLUG, []),
+      http.get(apiUrl(`/g/${SLUG}/commodities/counts`), () => {
+        reads++
+        return HttpResponse.json({
+          data: {
+            types: { other: 2 },
+            warranty_statuses:
+              reads === 1
+                ? { active: 0, expiring: 1, expired: 0, none: 1 }
+                : { active: 0, expiring: 0, expired: 1, none: 1 },
+          },
+        })
+      }),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    const expired = await screen.findByTestId("dashboard-warranty-health-expired")
+    await waitFor(() => expect(expired).toHaveTextContent("0"))
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("1")
+
+    act(() => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    vi.setSystemTime(new Date("2026-03-11T00:00:30Z"))
+    act(() => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    await waitFor(() => expect(expired).toHaveTextContent("1"))
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
+    expect(reads).toBe(2)
+  })
+
+  // A read that began on the previous day and is still under way at
+  // midnight must not stand for the new day: the day is part of the key, so
+  // the new day sends its own read.
+  it("reads the counts for the new day when the first read crosses midnight", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T23:59:59Z") })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    let reads = 0
+    let releaseFirst: () => void = () => {}
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, []),
+      http.get(apiUrl(`/g/${SLUG}/commodities/counts`), async () => {
+        reads++
+        const read = reads
+        if (read === 1) await firstHeld
+        return HttpResponse.json({
+          data: {
+            types: { other: 2 },
+            warranty_statuses:
+              read === 1
+                ? { active: 0, expiring: 1, expired: 0, none: 1 }
+                : { active: 0, expiring: 0, expired: 1, none: 1 },
+          },
+        })
+      }),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    await waitFor(() => expect(reads).toBe(1))
+    vi.setSystemTime(new Date("2026-03-11T00:00:30Z"))
+    act(() => {
+      window.dispatchEvent(new Event("focus"))
+    })
+    releaseFirst()
+    const expired = await screen.findByTestId("dashboard-warranty-health-expired")
+    await waitFor(() => expect(expired).toHaveTextContent("1"))
+    expect(screen.getByTestId("dashboard-warranty-health-expiring")).toHaveTextContent("0")
+    expect(reads).toBe(2)
+  })
+
+  // The whole list stops after ALL_COMMODITIES_MAX_PAGES pages, so in a
+  // large group it can miss the warranties that end next. The panel lists
+  // what the server returns for them, sorted by end date (#3362).
+  it("lists the warranties that end next from the server, not from the whole list", async () => {
+    const todayPlus10 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const todayPlus40 = new Date(Date.now() + 40 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    let expiringQuery: URLSearchParams | undefined
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...listWithExpiring(
+        [commodityResource("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" })],
+        [
+          commodityResource("c-soon", { name: "Kettle", warranty_expires_at: todayPlus10 }),
+          commodityResource("c-later", { name: "Mixer", warranty_expires_at: todayPlus40 }),
+        ],
+        (params) => {
+          expiringQuery = params
+        }
+      ),
+      ...commodityHandlers.counts(SLUG, { types: { white_goods: 3 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
@@ -539,17 +671,54 @@ describe("<InventoryOverview />", () => {
     // guarantees the loading skeleton has resolved into the real list.
     const rows = await screen.findAllByTestId("dashboard-expiring-warranty-row")
     expect(rows).toHaveLength(2)
-    // Sorted by expiry ascending — Kettle (10d) ahead of Mixer (40d).
     expect(rows[0]).toHaveTextContent("Kettle")
     expect(rows[1]).toHaveTextContent("Mixer")
+    // The five that end next among the items All Items lists by default.
+    expect(expiringQuery?.get("sort")).toBe("warranty_expires_at")
+    expect(expiringQuery?.get("per_page")).toBe("5")
+    expect(expiringQuery?.get("include_inactive")).toBe("false")
+  })
+
+  // Like the expiring warranties, the recent additions are read from the
+  // server sorted by date, so an item added today shows in a group larger
+  // than the whole list's page limit (#3362).
+  it("lists the recent additions from the server, not from the whole list", async () => {
+    let recentQuery: URLSearchParams | undefined
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        if (params.get("sort") === "-registered_date") {
+          recentQuery = params
+          return HttpResponse.json({
+            data: [
+              commodityResource("c-new", { name: "Zoom lens", registered_date: "2026-05-01" }),
+            ],
+          })
+        }
+        return HttpResponse.json({
+          data: [commodityResource("c-old", { name: "Armchair", registered_date: "2020-01-01" })],
+        })
+      }),
+      ...commodityHandlers.counts(SLUG, { types: { furniture: 2 } }),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    const rows = await screen.findAllByTestId("recently-added-row")
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent("Zoom lens")
+    expect(recentQuery?.get("per_page")).toBe("5")
+    expect(recentQuery?.get("include_inactive")).toBe("true")
   })
 
   it("shows the Expiring Warranties empty state when nothing is expiring", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
-        commodityResource("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" }),
-      ]),
+      ...listWithExpiring(
+        [commodityResource("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" })],
+        []
+      ),
+      ...commodityHandlers.counts(SLUG, { types: { white_goods: 1 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()
@@ -566,6 +735,18 @@ describe("<InventoryOverview />", () => {
     expect(await screen.findByTestId("dashboard-error")).toBeInTheDocument()
     // Stat cards must NOT render alongside the error — the user
     // shouldn't see "0 items" when the load failed.
+    expect(screen.queryByTestId("dashboard-commodities-count")).not.toBeInTheDocument()
+  })
+
+  it("renders an error alert when the item counts fail", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.list(SLUG, [commodityResource("c1", { name: "Kettle" })]),
+      ...commodityHandlers.countsError(SLUG, 500),
+      ...commodityHandlers.values(SLUG, { globalTotal: 0 })
+    )
+    renderDashboard()
+    expect(await screen.findByTestId("dashboard-error")).toBeInTheDocument()
     expect(screen.queryByTestId("dashboard-commodities-count")).not.toBeInTheDocument()
   })
 
@@ -668,6 +849,7 @@ describe("<InventoryOverview />", () => {
       ...commodityHandlers.list(SLUG, [
         commodityResource("c1", { name: "MacBook Pro", registered_date: "2026-04-20" }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { other: 1 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 1500 })
     )
     const { container } = renderDashboard()
@@ -757,6 +939,7 @@ describe("<InventoryOverview /> in a group that hides sections (#1607)", () => {
       ...commodityHandlers.list(SLUG, [
         commodityResource("c1", { name: "Kettle", warranty_expires_at: "2099-01-01" }),
       ]),
+      ...commodityHandlers.counts(SLUG, { types: { white_goods: 1 } }),
       ...commodityHandlers.values(SLUG, { globalTotal: 0 })
     )
     renderDashboard()

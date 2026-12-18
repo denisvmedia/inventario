@@ -891,10 +891,9 @@ func APIServer(params Params, restoreStatus RestoreStatusQuerier) http.Handler {
 			// logout rather than POST /admin/impersonation/end (#1750).
 			ImpersonationStore: impersonationStore,
 			// #2113 L-4: GET /admin/debug now lives on the back-office plane.
-			DebugInfo:       params.DebugInfo,
-			APITokenService: apiTokenSvc, // block and revoke-sessions end tokens too
-			UploadLocation:  params.UploadLocation,
-			AvatarSigner:    services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration),
+			DebugInfo:      params.DebugInfo,
+			UploadLocation: params.UploadLocation,
+			AvatarSigner:   services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration),
 			// The custom domains the back office accepts must stay clear of
 			// the hosts the resolver maps to tenant slugs.
 			TenantBaseDomain: tenantBaseDomain(tenantResolver),

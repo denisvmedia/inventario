@@ -1970,6 +1970,29 @@ definitions:
         example: commodities
         type: string
     type: object
+  jsonapi.CommodityCounts:
+    properties:
+      types:
+        additionalProperties:
+          type: integer
+        description: |-
+          Types maps an item type slug to the number of items outside Trash of
+          that type, drafts and inactive items included. Every item has one
+          type, so the counts add up to the group's items.
+        type: object
+      warranty_statuses:
+        allOf:
+        - $ref: '#/definitions/registry.CommodityWarrantyCounts'
+        description: |-
+          WarrantyStatuses counts, per warranty status, the items GET
+          /commodities lists with include_inactive=false (not drafts, in use),
+          as its warranty_status filter selects them at the time of the request.
+    type: object
+  jsonapi.CommodityCountsResponse:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.CommodityCounts'
+    type: object
   jsonapi.CommodityCover:
     properties:
       file_id:
@@ -7088,6 +7111,12 @@ definitions:
       imported:
         type: boolean
       include_file_data:
+        description: |-
+          Whether the archive holds the contents of the files in its scope. An
+          export created through the API always does, so the server sets it to
+          true and ignores a value sent in the request. For an imported backup it
+          says whether the archive held any file contents.
+        readOnly: true
         type: boolean
       invoice_count:
         type: integer
@@ -8296,6 +8325,25 @@ definitions:
         description: |-
           Untagged counts the commodities without tags (a NULL tags column
           included).
+        type: integer
+    type: object
+  registry.CommodityWarrantyCounts:
+    properties:
+      active:
+        description: |-
+          Active counts the warranties that end more than 60 days after today
+          (models.WarrantyExpiringWindowDays).
+        type: integer
+      expired:
+        description: Expired counts the warranties that ended before today.
+        type: integer
+      expiring:
+        description: |-
+          Expiring counts the warranties that end today or within the next 60
+          days.
+        type: integer
+      none:
+        description: None counts the commodities without a warranty end date.
         type: integer
     type: object
   registry.StorageBreakdown:
@@ -10079,6 +10127,10 @@ paths:
           description: Unauthorized
           schema:
             type: string
+        "403":
+          description: Forbidden - the user's tenant is not active
+          schema:
+            type: string
       summary: Complete login with MFA
       tags:
       - auth
@@ -10657,6 +10709,14 @@ paths:
             $ref: '#/definitions/apiserver.LoginResponse'
         "401":
           description: Unauthorized - missing, invalid, or expired refresh token
+          schema:
+            type: string
+        "403":
+          description: Forbidden - the user's tenant is not active
+          schema:
+            type: string
+        "500":
+          description: Internal Server Error
           schema:
             type: string
         "501":
@@ -11389,7 +11449,7 @@ paths:
         in: query
         name: include_inactive
         type: boolean
-      - description: Sort field — name|registered_date|purchase_date|current_price|original_price|count,
+      - description: Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at,
           or cf.<field id> for a custom field (items without a value last); prefix
           with '-' for descending
         in: query
@@ -12716,6 +12776,31 @@ paths:
       summary: Bulk-update commodities
       tags:
       - commodities
+  /g/{groupSlug}/commodities/counts:
+    get:
+      consumes:
+      - application/vnd.api+json
+      description: |-
+        types: per item type slug, the number of items outside Trash, drafts and inactive items included. Every item has one type, so the counts add up to the group's items.
+        warranty_statuses: per warranty status, the number of items GET /commodities lists with include_inactive=false (not drafts, in use),
+        as its warranty_status filter selects them at the time of the request: the status is computed on the server's current UTC day,
+        and expiring means the warranty ends today or within the next 60 days.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/jsonapi.CommodityCountsResponse'
+      summary: Count commodities by type and warranty status
+      tags:
+      - commodities
   /g/{groupSlug}/commodities/scan:
     post:
       consumes:
@@ -13556,7 +13641,8 @@ paths:
       description: |-
         Create a new export. A whole-group export in the .inb format (3.5 and later)
         carries the group's open drafts and the files saved with them; a selected-items
-        export and the legacy XML export do not.
+        export and the legacy XML export do not. Every backup holds the contents of the files
+        in its scope: the server sets include_file_data to true and ignores a value sent in the request.
       parameters:
       - description: Group slug
         in: path
@@ -16172,7 +16258,7 @@ paths:
         in: query
         name: trashed
         type: boolean
-      - description: 'Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count,
+      - description: 'Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at,
           or cf.<field id>; prefix with ''-'' for descending'
         in: query
         name: sort
@@ -16429,7 +16515,9 @@ paths:
     get:
       consumes:
       - application/json
-      description: get current settings
+      description: |-
+        Get the current user's settings. A notification toggle the user has not set
+        carries the value the server applies, so a client needs no defaults of its own.
       parameters:
       - description: Group slug
         in: path
@@ -16449,7 +16537,9 @@ paths:
     put:
       consumes:
       - application/json
-      description: update entire settings object
+      description: |-
+        update entire settings object. Like GET, the response carries the value the server
+        applies for every notification toggle the user has not set.
       parameters:
       - description: Group slug
         in: path
@@ -16480,7 +16570,9 @@ paths:
     patch:
       consumes:
       - application/json
-      description: update a specific setting field.
+      description: |-
+        update a specific setting field. Like GET, the response carries the value the server
+        applies for every notification toggle the user has not set.
       parameters:
       - description: Group slug
         in: path

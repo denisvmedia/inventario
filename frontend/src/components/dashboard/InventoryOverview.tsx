@@ -16,8 +16,8 @@ import { Card } from "@/components/ui/card"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroupPermissions } from "@/features/group/roles"
 import { useSectionVisible } from "@/features/group/sections"
-import { useDashboardData } from "@/features/dashboard/hooks"
-import { formatValueTotal, useValueCaption } from "@/features/dashboard/valueSummary"
+import { useDashboardData, useDashboardLists } from "@/features/dashboard/hooks"
+import { formatValueStat, useValueCaption } from "@/features/dashboard/valueSummary"
 import { useGroupMigrationLock } from "@/features/currency-migration/lock"
 import { cn } from "@/lib/utils"
 
@@ -27,6 +27,7 @@ export function InventoryOverview() {
   const location = useLocation()
   const { currentGroup } = useCurrentGroup()
   const data = useDashboardData()
+  const lists = useDashboardLists()
   const migrationLock = useGroupMigrationLock()
   const showWarranties = useSectionVisible("warranties")
   const slug = currentGroup?.slug
@@ -42,32 +43,11 @@ export function InventoryOverview() {
   const warrantiesHref = slug ? `/g/${encodeURIComponent(slug)}/warranties` : undefined
   const coveredWarrantiesHref = warrantiesHref ? `${warrantiesHref}?tab=covered` : undefined
   const expiredWarrantiesHref = warrantiesHref ? `${warrantiesHref}?tab=expired` : undefined
-  // `compact: true` drops the cents — long currency strings ("CZK
-  // 329,849.30") otherwise clip at narrow stat-card widths on mobile
-  // and run to the edge on desktop. Matches the design-mock
-  // `formatCurrency` (maximumFractionDigits: 0). Cents on a six-figure
-  // total are noise; the per-item detail pages keep full precision.
-  //
-  // Threshold-based switch to K/M/B notation (#1684): even cents-dropped
-  // totals exceed the half-screen stat-card cell when the currency is
-  // low-denomination (HUF 100,000,000 = 14 chars and still clips). At
-  // 1e7 and above we hand off to `notation: "compact"` so the hero
-  // renders "$329K" / "HUF 100M" / "HUF 1.2B" instead. The threshold
-  // preserves the existing "$329,849" reading for typical totals — only
-  // the long-tail (low-denom currency, very-high-inventory groups)
-  // surface the K/M/B form.
-  //
-  // With no known value at all the card shows "—" instead of 0, and the
-  // caption says whether nothing counts yet or the values are unknown
-  // (#3303); a known 0 still reads as 0.
-  const useCompactNotation = data.totalValue >= 1e7
-  const formattedValue = data.isLoading
-    ? "—"
-    : formatValueTotal(
-        data,
-        currency,
-        useCompactNotation ? { notation: "compact" } : { compact: true }
-      )
+  // formatValueStat drops the cents and switches to K/M/B notation from
+  // 1e7, as the profile does. With no known value at all the card shows
+  // "—" instead of 0, and the caption says whether nothing counts yet or
+  // the values are unknown (#3303); a known 0 still reads as 0.
+  const formattedValue = data.isLoading ? "—" : formatValueStat(data, currency)
   const valueCaption = useValueCaption(data)
   const coveredCount = data.coveredWarranties
   const expiringCount = data.warrantyStatusCounts.expiring
@@ -120,7 +100,7 @@ export function InventoryOverview() {
       ) : null}
 
       <NeedsAttentionCard />
-      {data.isError ? (
+      {data.isError || lists.isError ? (
         // Error state: render the heading + an alert instead of stat
         // cards. Showing skeletal "0 / $0.00 / Nothing here" on a
         // failed load would read as "you have no inventory" — exactly
@@ -219,14 +199,14 @@ export function InventoryOverview() {
           {showWarranties ? (
             <>
               <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
-                <ExpiringWarranties items={data.expiringWarranties} isLoading={data.isLoading} />
-                <RecentlyAdded items={data.recent} isLoading={data.isLoading} />
+                <ExpiringWarranties items={lists.expiringWarranties} isLoading={lists.isLoading} />
+                <RecentlyAdded items={lists.recent} isLoading={lists.isLoading} />
               </div>
 
               <WarrantyHealth counts={data.warrantyStatusCounts} isLoading={data.isLoading} />
             </>
           ) : (
-            <RecentlyAdded items={data.recent} isLoading={data.isLoading} />
+            <RecentlyAdded items={lists.recent} isLoading={lists.isLoading} />
           )}
         </>
       )}

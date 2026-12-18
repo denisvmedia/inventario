@@ -231,7 +231,7 @@ func (api *PasswordResetAPI) handleResetPassword(w http.ResponseWriter, r *http.
 		http.Error(w, "Failed to update password", http.StatusInternalServerError)
 		return
 	}
-	if _, err := api.userRegistry.Update(r.Context(), *user); err != nil {
+	if _, err := api.userRegistry.UpdateFields(r.Context(), *user, registry.UserFieldPasswordHash); err != nil {
 		slog.ErrorContext(r.Context(), "Failed to update user password", "user_id", user.ID, "error", err)
 		http.Error(w, "Failed to update password", http.StatusInternalServerError)
 		return

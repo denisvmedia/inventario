@@ -7,7 +7,7 @@
   },
   "layout": {
     "brand": "Inventario Platform",
-    "footer": "© Inventario · Authorised personnel only",
+    "footer": "© Inventario · Authorized personnel only",
     "restrictedBadge": "Restricted",
     "subtitle": "Cross-tenant operations, audit, and impersonation tooling. Access is logged.",
     "tagline": "Back-office administration"

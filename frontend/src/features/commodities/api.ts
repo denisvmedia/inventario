@@ -1,13 +1,14 @@
 // Pure data-layer functions for the commodities feature slice. Hooks live
-// in `./hooks.ts`. The dashboard (#1408) reads `listCommodities()` /
-// `getCommoditiesValue()`; the items page (#1410) extends with full CRUD
-// + bulk + filter/sort/search query params (BE shipped together with the
-// FE in #1410).
+// in `./hooks.ts`. The dashboard (#1408) reads `listCommodities()`,
+// `getCommoditiesValue()` and `getCommodityCounts()`; the items page
+// (#1410) extends with full CRUD + bulk + filter/sort/search query params
+// (BE shipped together with the FE in #1410).
 import { pinnedPost, sendInChunks } from "@/lib/bulk-chunks"
 import { http } from "@/lib/http"
 import { getServerErrorCode } from "@/lib/server-error"
 import type { Schema } from "@/types"
 
+import type { CommodityWarrantyStatus } from "./constants"
 import { listOptionsToParams, type CommoditySearchMatch, type TagMatchMode } from "./query"
 
 // CommodityCover is the resolved cover image for a single commodity
@@ -108,8 +109,17 @@ interface ValueResponse {
   }
 }
 
+// The sort fields the list endpoint reads. warranty_expires_at is not on the
+// items list's sort menu (COMMODITY_SORT_OPTIONS); Reports reads the next
+// warranties to end with it.
 export type CommoditySortField =
-  "name" | "registered_date" | "purchase_date" | "current_price" | "original_price" | "count"
+  | "name"
+  | "registered_date"
+  | "purchase_date"
+  | "current_price"
+  | "original_price"
+  | "count"
+  | "warranty_expires_at"
 
 // What the list endpoint accepts. The handler treats each field as
 // optional + zero-value-means-no-filter, mirroring the BE
@@ -267,6 +277,34 @@ export async function getCommodityTagCounts(
   const path = qs ? `/commodities/tag-counts?${qs}` : "/commodities/tag-counts"
   const body = await http.get<{ data?: CommodityTagCounts }>(path, { signal: options.signal })
   return { tags: body.data?.tags ?? {}, untagged: body.data?.untagged ?? 0 }
+}
+
+// How many items the group has per type and per warranty status
+// (GET /commodities/counts). The server counts the whole group in one
+// query, so the counts are complete whatever its size.
+export interface CommodityCounts {
+  // Item type slug ↦ items of that type outside Trash, drafts and inactive
+  // items included. The counts add up to every item of the group.
+  types: Record<string, number>
+  // Warranty status ↦ the items All Items lists by default (reviewed and in
+  // use), as its warranty filter selects them on the server's UTC day.
+  warrantyStatuses: Record<CommodityWarrantyStatus, number>
+}
+
+export async function getCommodityCounts(signal?: AbortSignal): Promise<CommodityCounts> {
+  const body = await http.get<{ data?: Schema<"jsonapi.CommodityCounts"> }>("/commodities/counts", {
+    signal,
+  })
+  const warranties = body.data?.warranty_statuses
+  return {
+    types: body.data?.types ?? {},
+    warrantyStatuses: {
+      active: warranties?.active ?? 0,
+      expiring: warranties?.expiring ?? 0,
+      expired: warranties?.expired ?? 0,
+      none: warranties?.none ?? 0,
+    },
+  }
 }
 
 // A brand the group's items carry and how many carry it

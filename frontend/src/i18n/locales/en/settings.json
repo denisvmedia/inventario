@@ -162,7 +162,7 @@
     },
     "densityHelp": "Compact tightens header controls and listings. Stored on this device.",
     "densityLabel": "Density",
-    "localeHelp": "Switches every translated string in the app. Stored on this device.",
+    "localeHelp": "Saved to your account and used for the emails we send you. The app switches to it on every device where you open a group.",
     "localeLabel": "Language",
     "localeOptions": {
       "cs": "Čeština",
@@ -188,7 +188,7 @@
       "ru-RU": "Russian (Russia)",
       "sv-SE": "Swedish (Sweden)"
     },
-    "preferredCurrencyHelp": "Personal preference for currency display. Stored values on items keep their per-group currency — this only affects display formatting once wired (follow-up).",
+    "preferredCurrencyHelp": "Saved to your account. Amounts still show in their group's currency.",
     "preferredCurrencyLabel": "Preferred currency",
     "themeLabel": "Theme",
     "themeOptions": {
@@ -215,12 +215,12 @@
       "whatsNewDescription": "See the latest features and updates."
     },
     "title": "Help & support",
-    "version": "Inventario · React rewrite (epic #1397)"
+    "version": "Inventario {{version}}"
   },
   "loginHistory": {
     "empty": "No sign-in attempts have been recorded yet.",
     "failedBanner": {
-      "description": "If you don't recognise this activity, change your password and revoke active sessions.",
+      "description": "If you don't recognize this activity, change your password and revoke active sessions.",
       "title_one": "We noticed {{count}} failed sign-in attempt in the last 7 days.",
       "title_other": "We noticed {{count}} failed sign-in attempts in the last 7 days."
     },
@@ -299,9 +299,10 @@
   },
   "privacy": {
     "mfa": {
-      "backupCodesRemaining_one": "Only {{count}} backup code remaining — regenerate soon.",
-      "backupCodesRemaining_other": "Only {{count}} backup codes remaining — regenerate soon.",
-      "descriptionActive": "TOTP is enabled on your account. Click to disable or regenerate codes.",
+      "backupCodesNone": "No backup codes left.",
+      "backupCodesRemaining_one": "Only {{count}} backup code left.",
+      "backupCodesRemaining_other": "Only {{count}} backup codes left.",
+      "descriptionActive": "TOTP is enabled on your account. Click to disable it. To get new backup codes, disable it and set it up again.",
       "descriptionInactive": "Add an authenticator app to require a code at sign-in.",
       "descriptionUnavailable": "We couldn't load your MFA status. Refresh the page or try again later.",
       "disable": {
@@ -363,7 +364,7 @@
   },
   "profile": {
     "activityTab": {
-      "emptyDescription": "We're building a personalised activity feed. Until then, item-level history lives on each commodity's detail page.",
+      "emptyDescription": "We're building a personalized activity feed. Until then, item-level history lives on each item's detail page.",
       "emptyTitle": "No recent activity yet"
     },
     "defaultGroup": "Default group",
@@ -445,7 +446,7 @@
     "stats": {
       "coveredWarranties": "Covered today",
       "estValue": "Est. value",
-      "expiringSoon": "Ending within 60 days",
+      "expiringSoon": "Expiring soon",
       "items": "Items"
     },
     "subtitle": "Your account, identity, and group preferences.",

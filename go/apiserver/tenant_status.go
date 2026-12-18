@@ -32,10 +32,20 @@ func userTenantIsActive(ctx context.Context, tenants registry.TenantRegistry, us
 	if resolved := TenantFromContext(ctx); resolved != nil && resolved.ID == user.TenantID {
 		return resolved.Status == models.TenantStatusActive, nil
 	}
+	return tenantIsActiveNow(ctx, tenants, user.TenantID)
+}
+
+// tenantIsActiveNow reads the tenant row and reports whether the tenant is
+// active; a tenant that no longer exists is not. A check that has to see a
+// suspension committed after the request started uses it rather than
+// userTenantIsActive, which takes the tenant the request resolved when that
+// is the user's own. A nil registry answers true: only tests that do not
+// wire one get there.
+func tenantIsActiveNow(ctx context.Context, tenants registry.TenantRegistry, tenantID string) (bool, error) {
 	if tenants == nil {
 		return true, nil
 	}
-	tenant, err := tenants.Get(ctx, user.TenantID)
+	tenant, err := tenants.Get(ctx, tenantID)
 	if errors.Is(err, registry.ErrNotFound) {
 		return false, nil
 	}

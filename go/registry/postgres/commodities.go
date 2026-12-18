@@ -559,6 +559,75 @@ func (r *CommodityRegistry) CountTags(ctx context.Context, opts registry.Commodi
 	return counts, nil
 }
 
+// CountTypes counts the types of the commodities opts selects in one query
+// grouped by type. The WHERE clause is the list's, so the counts describe
+// the same commodities.
+func (r *CommodityRegistry) CountTypes(ctx context.Context, opts registry.CommodityListOptions) (map[models.CommodityType]int, error) {
+	sb := newSelect().Select("type", "COUNT(*)").From(string(r.tableNames.Commodities()))
+	addWhere(sb, commodityWhere(opts, r.whereTables())).GroupBy("type")
+	query, args := sb.Build()
+
+	counts := map[models.CommodityType]int{}
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		rows, err := tx.QueryContext(ctx, query, args...)
+		if err != nil {
+			return errxtrace.Wrap("failed to count commodity types", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var typ models.CommodityType
+			var n int
+			if err := rows.Scan(&typ, &n); err != nil {
+				return errxtrace.Wrap("failed to scan commodity type count", err)
+			}
+			counts[typ] = n
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, errxtrace.Wrap("failed to count commodity types", err)
+	}
+	return counts, nil
+}
+
+// CountWarrantyStatuses counts the commodities opts selects per warranty
+// status in one query: one COUNT(*) FILTER per status, each with the
+// predicate warrantyStatusExpr builds for the list's warranty filter, so a
+// bucket holds exactly the items that filter lists. The WHERE clause is the
+// list's, and both read the one clock of opts.WarrantyNow.
+func (r *CommodityRegistry) CountWarrantyStatuses(ctx context.Context, opts registry.CommodityListOptions) (registry.CommodityWarrantyCounts, error) {
+	if opts.WarrantyNow.IsZero() {
+		opts.WarrantyNow = time.Now()
+	}
+	sb := newSelect()
+	statuses := []registry.WarrantyStatusFilter{
+		registry.WarrantyStatusFilterActive,
+		registry.WarrantyStatusFilterExpiring,
+		registry.WarrantyStatusFilterExpired,
+		registry.WarrantyStatusFilterNone,
+	}
+	cols := make([]string, 0, len(statuses))
+	for _, s := range statuses {
+		bucket := warrantyStatusExpr(&sb.Cond, registry.CommodityListOptions{
+			WarrantyStatuses: []registry.WarrantyStatusFilter{s},
+			WarrantyNow:      opts.WarrantyNow,
+		})
+		cols = append(cols, "COUNT(*) FILTER (WHERE "+bucket+")")
+	}
+	sb.Select(cols...).From(string(r.tableNames.Commodities()))
+	query, args := addWhere(sb, commodityWhere(opts, r.whereTables())).Build()
+
+	var counts registry.CommodityWarrantyCounts
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		row := tx.QueryRowContext(ctx, query, args...)
+		return row.Scan(&counts.Active, &counts.Expiring, &counts.Expired, &counts.None)
+	})
+	if err != nil {
+		return registry.CommodityWarrantyCounts{}, errxtrace.Wrap("failed to count commodity warranty statuses", err)
+	}
+	return counts, nil
+}
+
 // ListBrands returns the brands of the group's commodities, see
 // registry.CountCommodityBrands. The database groups and counts; the order
 // and the limit are applied in Go, so both backends sort alike.
@@ -902,6 +971,9 @@ func applyCommodityOrder(sb *sqlb.SelectBuilder, opts registry.CommodityListOpti
 		nullable = true
 	case registry.CommoditySortCount:
 		column = "count"
+	case registry.CommoditySortWarrantyExpiresAt:
+		column = "warranty_expires_at"
+		nullable = true
 	case registry.CommoditySortName:
 		column = "name"
 		caseInsensitive = true

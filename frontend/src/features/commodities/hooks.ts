@@ -5,6 +5,7 @@ import { invalidateItemCounts } from "./invalidateItemCounts"
 import { sellerKeys } from "@/features/sellers/keys"
 import { tagKeys } from "@/features/tags/keys"
 import { useInvalidateTrash } from "@/features/trash/hooks"
+import { useUtcDay } from "@/hooks/useUtcDay"
 
 import {
   bulkDeleteCommodities,
@@ -14,6 +15,7 @@ import {
   deleteCommodity,
   getCommoditiesValue,
   getCommodity,
+  getCommodityCounts,
   getCommodityTagCounts,
   isCommodityRevisionConflict,
   listCommodities,
@@ -24,6 +26,7 @@ import {
   updateCommodity,
   type CommoditiesValue,
   type Commodity,
+  type CommodityCounts,
   type CommodityBulkPatch,
   type CommodityBulkResult,
   type CommodityCover,
@@ -168,27 +171,41 @@ export function useAllCommodities(opts: ListCommoditiesOptions = {}, query: Quer
   })
 }
 
-// Imperatively fetch the accurate item count for a single area, including
-// inactive rows and bypassing any page-level sample cap. Returns a function
-// a click handler can await before deciding whether a delete needs the
-// cascade/unlink choice dialog (#2137). A page that samples the capped
-// /commodities fetch can read 0 for an area whose items live past the cap
-// or are all inactive — that undercount used to drive a bare delete the BE
-// then rejected with 422 (a "dead" delete button). This reuses the exact
-// query key + fetcher of `useCommodities({ areaId, perPage: 1,
-// includeInactive: true })`, so the count is shared with AreaDetailPage's
-// cached query rather than issuing a duplicate request.
-export function useAreaItemCounter() {
+// The items a delete of an area or a location acts on: every item in it
+// that is not in Trash, drafts and items in an end status included.
+// `inactive` is how many of them are drafts or in an end status, the items
+// the default item views and the area and location item counts leave out.
+export interface ContainerItemCount {
+  total: number
+  inactive: number
+}
+
+export type ContainerItemScope = { areaId: string } | { locationId: string }
+
+// Imperatively fetch the item count of an area or a location from the
+// server, for a click handler to await before it picks the delete prompt
+// (#2137, #3356). The counts on the location pages read one capped page of
+// active items, so they cannot tell an empty container from one whose items
+// are inactive or past the cap. The lookups use the query keys of
+// `useCommodities({ areaId | locationId, perPage: 1, includeInactive })`, so
+// a page that already holds one of them reuses it.
+export function useContainerItemCounter() {
   const qc = useQueryClient()
   const { currentGroup } = useCurrentGroup()
   const slug = currentGroup?.slug ?? ""
-  return async (areaId: string): Promise<number> => {
-    const opts: ListCommoditiesOptions = { areaId, perPage: 1, includeInactive: true }
+  const fetchTotal = async (opts: ListCommoditiesOptions): Promise<number> => {
     const res = await qc.fetchQuery({
       queryKey: commodityKeys.list(slug, opts),
       queryFn: ({ signal }) => listCommodities({ ...opts, signal }),
     })
     return res.total
+  }
+  return async (scope: ContainerItemScope): Promise<ContainerItemCount> => {
+    const [total, active] = await Promise.all([
+      fetchTotal({ ...scope, perPage: 1, includeInactive: true }),
+      fetchTotal({ ...scope, perPage: 1, includeInactive: false }),
+    ])
+    return { total, inactive: Math.max(0, total - active) }
   }
 }
 
@@ -200,6 +217,23 @@ export function useCommoditiesValue({ enabled = true }: QueryOptions = {}) {
     queryKey: commodityKeys.values(slug),
     queryFn: ({ signal }) => getCommoditiesValue(signal),
     enabled,
+  })
+}
+
+// Fetches the active group's item counts per type and per warranty status.
+// The server buckets warranties by its UTC day, so the UTC day is part of
+// the key: a new day is a new read, even when a read that began the day
+// before is still under way. The previous day's counts stay on screen while
+// the new ones load.
+export function useCommodityCounts({ enabled = true }: QueryOptions = {}) {
+  const { currentGroup } = useCurrentGroup()
+  const slug = currentGroup?.slug ?? ""
+  const day = useUtcDay()
+  return useQuery<CommodityCounts>({
+    queryKey: commodityKeys.counts(slug, day),
+    queryFn: ({ signal }) => getCommodityCounts(signal),
+    enabled,
+    placeholderData: (prev) => prev,
   })
 }
 

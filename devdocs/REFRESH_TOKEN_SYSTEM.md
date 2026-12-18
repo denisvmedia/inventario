@@ -140,6 +140,27 @@ back-office plane (#1785):
     (one extra "reuse detected" log + an idempotent revoke-all). The FE single-flights
     refresh per tab, so this only happens across tabs racing the same expiry; it is the
     intended, safe H4 semantics, not a real incident.
+- **Changes during a sign-in or a rotation.** A password change or reset, a block or
+  deactivation, and a tenant suspension store their change first and revoke the refresh
+  tokens after. A sign-in or refresh that stores its token between the two would keep a
+  session the revocation never saw, so both check again after the store.
+  - A sign-in reads the account back with its `last_login_at` write and refuses the session
+    when the account is inactive, its tenant is not active, or its password hash is not the
+    one the sign-in checked. The hash check applies to a password sign-in and to the
+    two-factor step that follows one; the challenge token carries an HMAC of the checked
+    hash, so a password change between the two steps ends the challenge as well. Magic-link
+    and OAuth sign-ins are not refused on a password change, which takes away neither the
+    mailbox nor the provider account.
+  - A refresh reads the account the same way, comparing the hash with the one it read when
+    it started, and reads the consumed refresh token again: when that row was revoked or
+    deleted meanwhile, the rotated token is revoked and the refresh answers `401`. This also
+    covers the events that change nothing but the tokens: an administrator or the user
+    ending sessions, turning off two-factor authentication, reuse detection.
+  - A revocation of a user's refresh tokens (`RevokeByUserID`, `RevokeAllExceptID`) and the
+    store of a token for that user do not overlap: on PostgreSQL both take a
+    transaction-scoped advisory lock on the user, shared to store and exclusive to revoke.
+    The revocation either finds the rotated token, or commits before the store ends, and
+    the read of the consumed token that follows the store sees it.
 - **Rate limit (H1).** `/refresh` has its own generous per-IP budget
   (`CheckRefreshAttempt`, 60 / 15 min) — deliberately NOT the tight login budget, since
   periodic multi-tab refresh is normal traffic and refresh tokens (256-bit) are

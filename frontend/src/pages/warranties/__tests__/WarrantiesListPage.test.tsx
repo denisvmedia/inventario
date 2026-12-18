@@ -2,13 +2,14 @@ import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { Route } from "react-router-dom"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { http, HttpResponse } from "msw"
 
 import { WarrantiesListPage } from "@/pages/warranties/WarrantiesListPage"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { initI18n } from "@/i18n"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
-import { commodityHandlers, groupHandlers } from "@/test/handlers"
+import { apiUrl, commodityHandlers, groupHandlers } from "@/test/handlers"
 import { setAccessToken, clearAuth } from "@/lib/auth-storage"
 import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
@@ -62,7 +63,7 @@ beforeEach(() => {
 
 describe("<WarrantiesListPage />", () => {
   it("guides an empty group to items without a grid of zero metrics", async () => {
-    server.use(...groupHandlers.list(groupFixture), ...commodityHandlers.list(SLUG, []))
+    server.use(...groupHandlers.list(groupFixture), ...commodityHandlers.listByQuery(SLUG, []))
     renderPage()
     expect(await screen.findByTestId("warranties-empty")).toBeInTheDocument()
     // The top bar and the browser tab name the page.
@@ -82,7 +83,7 @@ describe("<WarrantiesListPage />", () => {
     const todayPlus30 = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
+      ...commodityHandlers.listByQuery(SLUG, [
         commodityRes("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" }),
         commodityRes("c-expiring", { name: "Kettle", warranty_expires_at: todayPlus30 }),
         commodityRes("c-expired", { name: "Toaster", warranty_expires_at: "1999-01-01" }),
@@ -91,7 +92,7 @@ describe("<WarrantiesListPage />", () => {
     )
     renderPage()
     await waitFor(() => expect(screen.getByTestId("warranties-list")).toBeInTheDocument())
-    // Only the Ending soon list is on screen (default tab).
+    // Only the Expiring soon list is on screen (default tab).
     expect(screen.getByTestId("warranties-row-c-expiring")).toHaveTextContent("Kettle")
     expect(screen.queryByTestId("warranties-row-c-active")).toBeNull()
     expect(screen.queryByTestId("warranties-row-c-expired")).toBeNull()
@@ -117,13 +118,13 @@ describe("<WarrantiesListPage />", () => {
   it("lists every warranty that covers an item today in the Covered tab", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
+      ...commodityHandlers.listByQuery(SLUG, [
         commodityRes("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" }),
       ])
     )
     const user = userEvent.setup()
     renderPage()
-    // Ending soon is the default, so the row only shows after the user
+    // Expiring soon is the default, so the row only shows after the user
     // switches tabs.
     await screen.findByTestId("warranties-empty")
     expect(screen.getByTestId("warranties-empty")).toHaveTextContent(
@@ -134,10 +135,41 @@ describe("<WarrantiesListPage />", () => {
     expect(await screen.findByTestId("warranties-row-c-active")).toHaveTextContent("Fridge")
   })
 
+  // The server breaks a tie on the end date by id; the tab reads such rows
+  // by name, and Expired lists them in reverse with its latest-first order.
+  it("lists warranties that end on the same day by name", async () => {
+    const soon = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const lapsed = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.listByQuery(SLUG, [
+        commodityRes("a1", { name: "Zebra lamp", warranty_expires_at: soon }),
+        commodityRes("a2", { name: "Armchair", warranty_expires_at: soon }),
+        commodityRes("b1", { name: "Zebra kettle", warranty_expires_at: lapsed }),
+        commodityRes("b2", { name: "Anvil", warranty_expires_at: lapsed }),
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() =>
+      expect(screen.getAllByTestId(/^warranties-row-/).map((r) => r.dataset.testid)).toEqual([
+        "warranties-row-a2",
+        "warranties-row-a1",
+      ])
+    )
+    await user.click(screen.getByTestId("warranties-tab-expired"))
+    await waitFor(() =>
+      expect(screen.getAllByTestId(/^warranties-row-/).map((r) => r.dataset.testid)).toEqual([
+        "warranties-row-b1",
+        "warranties-row-b2",
+      ])
+    )
+  })
+
   it("preselects the tab matching ?tab=expired", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [commodityRes("c1", { name: "Vacuum" })])
+      ...commodityHandlers.listByQuery(SLUG, [commodityRes("c1", { name: "Vacuum" })])
     )
     renderPage(`/g/${SLUG}/warranties?tab=expired`)
     await screen.findByTestId("warranties-empty")
@@ -147,7 +179,7 @@ describe("<WarrantiesListPage />", () => {
   it("opens an old ?tab=active link on the Covered tab", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [commodityRes("c1", { name: "Vacuum" })])
+      ...commodityHandlers.listByQuery(SLUG, [commodityRes("c1", { name: "Vacuum" })])
     )
     renderPage(`/g/${SLUG}/warranties?tab=active`)
     await screen.findByTestId("warranties-empty")
@@ -173,13 +205,14 @@ describe("<WarrantiesListPage />", () => {
     expect(iso(0)).toBe("2026-03-10")
     server.use(
       ...groupHandlers.list(groupFixture),
-      ...commodityHandlers.list(SLUG, [
+      ...commodityHandlers.listByQuery(SLUG, [
         commodityRes("c-sold", { name: "Sold", status: "sold", warranty_expires_at: iso(10) }),
         commodityRes("c-draft", { name: "To review", draft: true, warranty_expires_at: iso(10) }),
         commodityRes("c-61", { name: "Day 61", warranty_expires_at: iso(61) }),
         commodityRes("c-60", { name: "Day 60", warranty_expires_at: iso(60) }),
         commodityRes("c-1", { name: "Tomorrow", warranty_expires_at: iso(1) }),
         commodityRes("c-0", { name: "Today", warranty_expires_at: iso(0) }),
+        commodityRes("c-long-ago", { name: "Last year", warranty_expires_at: iso(-400) }),
         commodityRes("c-past", { name: "Yesterday", warranty_expires_at: iso(-1) }),
         commodityRes("c-none", { name: "No date" }),
       ])
@@ -201,7 +234,7 @@ describe("<WarrantiesListPage />", () => {
     expect(screen.getByTestId("warranties-summary-covered-expiring")).toHaveTextContent(
       "3 end within 60 days"
     )
-    expect(within(screen.getByTestId("warranties-summary-expired")).getByText("1")).toBeVisible()
+    expect(within(screen.getByTestId("warranties-summary-expired")).getByText("2")).toBeVisible()
     expect(within(screen.getByTestId("warranties-summary-none")).getByText("1")).toBeVisible()
 
     await user.click(screen.getByTestId("warranties-tab-expiring"))
@@ -210,9 +243,111 @@ describe("<WarrantiesListPage />", () => {
       .map((a) => a.getAttribute("data-testid"))
     expect(soon).toEqual(["warranties-row-c-0", "warranties-row-c-1", "warranties-row-c-60"])
 
+    // Expired lists the most recently lapsed first.
     await user.click(screen.getByTestId("warranties-tab-expired"))
     expect(await screen.findByTestId("warranties-row-c-past")).toHaveTextContent("1 day ago")
+    const expired = within(screen.getByTestId("warranties-list"))
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("data-testid"))
+    expect(expired).toEqual(["warranties-row-c-past", "warranties-row-c-long-ago"])
     await user.click(screen.getByTestId("warranties-tab-none"))
     expect(await screen.findByTestId("warranties-row-c-none")).toHaveTextContent("No date")
+  })
+
+  // #3371: a read of the whole list stops after 100 pages of 100 items. In
+  // name order 25,000 items come before the first warranty that ends soon,
+  // so the page has to count and list each tab from the server with the
+  // tab's filter.
+  it(
+    "counts and lists every item of a group past the whole-list ceiling",
+    { timeout: 60_000 },
+    async () => {
+      const day = 24 * 60 * 60 * 1000
+      const iso = (offset: number) => new Date(Date.now() + offset * day).toISOString().slice(0, 10)
+      const many = (id: string, count: number, attrs: Record<string, unknown>) => ({
+        ...commodityRes(id, attrs),
+        count,
+      })
+      const requests: URLSearchParams[] = []
+      server.use(
+        ...groupHandlers.list(groupFixture),
+        ...commodityHandlers.listByQuery(
+          SLUG,
+          [
+            many("adapter", 9_000, { name: "Adapter" }),
+            many("blender", 6_000, { name: "Blender", warranty_expires_at: "1999-01-01" }),
+            many("camera", 10_000, { name: "Camera", warranty_expires_at: "2099-01-01" }),
+            many("drill", 2_000, { name: "Drill", status: "sold", warranty_expires_at: iso(10) }),
+            many("washer", 2_000, { name: "Washer", warranty_expires_at: "2098-01-01" }),
+            commodityRes("z-kettle", { name: "Zinc kettle", warranty_expires_at: iso(10) }),
+            commodityRes("z-lamp", { name: "Zinc lamp", warranty_expires_at: iso(30) }),
+            commodityRes("z-radio", { name: "Zinc radio", warranty_expires_at: iso(5) }),
+            commodityRes("z-toaster", { name: "Zinc toaster", warranty_expires_at: "2020-05-01" }),
+          ],
+          (params) => requests.push(params)
+        )
+      )
+      renderPage()
+      // A whole-list read takes 100 requests; wait for it so that a page
+      // reading that way fails on its figures rather than on the clock.
+      await waitFor(() => expect(screen.queryByTestId("warranties-loading")).toBeNull(), {
+        timeout: 30_000,
+      })
+      // Covered: 10,000 + 2,000 + 3; the 2,000 sold items count nowhere.
+      expect(
+        await within(screen.getByTestId("warranties-summary-covered")).findByText("12003")
+      ).toBeVisible()
+      expect(
+        within(screen.getByTestId("warranties-list"))
+          .getAllByRole("link")
+          .map((a) => a.getAttribute("data-testid"))
+      ).toEqual(["warranties-row-z-radio", "warranties-row-z-kettle", "warranties-row-z-lamp"])
+      expect(screen.getByTestId("warranties-summary-covered-expiring")).toHaveTextContent(
+        "3 end within 60 days"
+      )
+      expect(
+        within(screen.getByTestId("warranties-summary-expired")).getByText("6001")
+      ).toBeVisible()
+      expect(within(screen.getByTestId("warranties-summary-none")).getByText("9000")).toBeVisible()
+      expect(screen.getByTestId("warranties-tab-covered-count")).toHaveTextContent("12003")
+      expect(screen.getByTestId("warranties-tab-expiring-count")).toHaveTextContent("3")
+      expect(screen.getByTestId("warranties-tab-expired-count")).toHaveTextContent("6001")
+      // Only one-row reads go without a warranty filter.
+      const unfiltered = requests.filter((p) => p.getAll("warranty_status").length === 0)
+      expect(unfiltered.map((p) => p.get("per_page"))).toEqual(unfiltered.map(() => "1"))
+    }
+  )
+
+  it("shows the error when a count cannot be read and reads it again on retry", async () => {
+    let failExpired = true
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.listByQuery(SLUG, [
+        commodityRes("c-expiring", {
+          name: "Kettle",
+          warranty_expires_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000)
+            .toISOString()
+            .slice(0, 10),
+        }),
+        commodityRes("c-expired", { name: "Toaster", warranty_expires_at: "1999-01-01" }),
+      ])
+    )
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const params = new URL(request.url).searchParams
+        if (failExpired && params.get("warranty_status") === "expired") {
+          failExpired = false
+          return HttpResponse.json({ errors: [{ status: "500" }] }, { status: 500 })
+        }
+        return undefined
+      })
+    )
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByTestId("warranties-error")).toBeInTheDocument()
+    expect(within(screen.getByTestId("warranties-summary-expired")).getByText("—")).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByTestId("warranties-row-c-expiring")).toHaveTextContent("Kettle")
+    expect(within(screen.getByTestId("warranties-summary-expired")).getByText("1")).toBeVisible()
   })
 })

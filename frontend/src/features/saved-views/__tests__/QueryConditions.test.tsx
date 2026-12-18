@@ -26,7 +26,7 @@ describe("<QueryConditions />", () => {
       />
     )
     expect(screen.getByText("Warranty over 60 days")).toBeInTheDocument()
-    expect(screen.getByText("Warranty ends within 60 days")).toBeInTheDocument()
+    expect(screen.getByText("Warranty expiring soon")).toBeInTheDocument()
     expect(screen.getByText("Warranty expired")).toBeInTheDocument()
     expect(screen.getByText("No warranty end date")).toBeInTheDocument()
   })

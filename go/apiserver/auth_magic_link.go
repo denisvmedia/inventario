@@ -319,13 +319,14 @@ func (api *AuthAPI) issueMagicLinkSession(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
 		return
 	}
-	api.setRefreshTokenCookie(w, r, rawRefreshToken)
-
-	now := time.Now()
-	user.LastLoginAt = &now
-	if _, err := api.userRegistry.Update(r.Context(), *user); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to update user last login time", "user_id", user.ID, "error", err)
+	// No password hash: the link proves the mailbox, which a password change
+	// leaves to whoever holds it (see recordSignIn).
+	if err := api.recordSignIn(r.Context(), user, "", rti); err != nil {
+		api.refuseUnrecordedSignIn(w, r, user,
+			signInPath{action: "magic_link_login", method: models.LoginMethodMagicLink, tenantID: tenantID}, err)
+		return
 	}
+	api.setRefreshTokenCookie(w, r, rawRefreshToken)
 
 	csrfToken := api.generateCSRFTokenForUser(r.Context(), user.ID)
 	slog.InfoContext(r.Context(), "Successful magic-link login", "email", user.Email, "user_id", user.ID)

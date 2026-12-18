@@ -10,7 +10,7 @@ import { AuthProvider } from "@/features/auth/AuthContext"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { stubImageLoading } from "@/test/image"
 import { renderWithProviders } from "@/test/render"
-import { featureFlagHandlers } from "@/test/handlers"
+import { commodityHandlers, featureFlagHandlers } from "@/test/handlers"
 import { server } from "@/test/server"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
@@ -37,35 +37,20 @@ function renderProfile(initialPath = "/profile") {
   })
 }
 
-// Stub the commodities + values endpoints used by `useDashboardData` so the
+// Stub the counts + values endpoints used by `useDashboardData` so the
 // 4-stat snapshot tile renders concrete numbers instead of the still-loading
 // dash placeholder. The values payload mirrors the real BE shape
 // (`data.attributes.global_total` + per-location/area breakdown lists with
 // `{id,name,value}`) so the stub doesn't accidentally mask a contract
-// regression. `values` overrides the value attributes (counts included).
+// regression. `counts` gives the server's item counts, `values` overrides
+// the value attributes (counts included).
 function mockDashboardEndpoints(
   slug: string,
-  commodities: Record<string, unknown>[] = [],
+  counts: Parameters<typeof commodityHandlers.counts>[1] = {},
   values: Record<string, unknown> = {}
 ) {
-  const data = commodities.map((attrs, i) => ({
-    id: `c${i}`,
-    type: "commodities",
-    attributes: { id: `c${i}`, name: `Item ${i}`, ...attrs },
-  }))
   return [
-    msw.get(api(`/g/${slug}/commodities`), () =>
-      HttpResponse.json({
-        data,
-        meta: {
-          commodities: data.length,
-          total: data.length,
-          page: 1,
-          per_page: 100,
-          total_pages: 1,
-        },
-      })
-    ),
+    ...commodityHandlers.counts(slug, counts),
     msw.get(api(`/g/${slug}/commodities/values`), () =>
       HttpResponse.json({
         data: {
@@ -509,12 +494,16 @@ describe("<ProfilePage />", () => {
             ],
           })
         ),
-        ...mockDashboardEndpoints("household", [{ draft: true }, { status: "sold" }, {}], {
-          global_total: 0,
-          valued_count: 1,
-          draft_count: 1,
-          inactive_count: 1,
-        })
+        ...mockDashboardEndpoints(
+          "household",
+          { types: { other: 3 } },
+          {
+            global_total: 0,
+            valued_count: 1,
+            draft_count: 1,
+            inactive_count: 1,
+          }
+        )
       )
       renderProfile("/profile?g=household")
       await waitFor(() =>
@@ -536,8 +525,6 @@ describe("<ProfilePage />", () => {
     })
 
     it("counts a warranty that ends soon as covered, like Reports (#3288)", async () => {
-      const day = 24 * 60 * 60 * 1000
-      const iso = (offset: number) => new Date(Date.now() + offset * day).toISOString().slice(0, 10)
       server.use(
         msw.get(api("/auth/me"), () =>
           HttpResponse.json({ id: "u1", email: "alex@example.com", default_group_id: "g1" })
@@ -553,12 +540,10 @@ describe("<ProfilePage />", () => {
             ],
           })
         ),
-        ...mockDashboardEndpoints("household", [
-          { warranty_expires_at: iso(27) },
-          { warranty_expires_at: iso(400) },
-          { warranty_expires_at: iso(-3) },
-          {},
-        ])
+        ...mockDashboardEndpoints("household", {
+          types: { other: 4 },
+          warrantyStatuses: { active: 1, expiring: 1, expired: 1, none: 1 },
+        })
       )
       renderProfile("/profile?g=household")
       await waitFor(() =>
@@ -569,8 +554,54 @@ describe("<ProfilePage />", () => {
       )
       expect(screen.getByTestId("profile-stat-expiring-warranties-value")).toHaveTextContent("1")
       expect(screen.getByTestId("profile-stat-expiring-warranties")).toHaveTextContent(
-        "Ending within 60 days"
+        "Expiring soon"
       )
+    })
+
+    // #3367: the whole item list stops at 100 pages of 100 items, so the
+    // snapshot reads the server's counts and no item list at all.
+    it("reads the figures from the server's counts, not from the item list", async () => {
+      let listReads = 0
+      server.use(
+        msw.get(api("/auth/me"), () =>
+          HttpResponse.json({ id: "u1", email: "alex@example.com", default_group_id: "g1" })
+        ),
+        msw.get(api("/groups"), () =>
+          HttpResponse.json({
+            data: [
+              {
+                id: "g1",
+                type: "groups",
+                attributes: { id: "g1", slug: "household", name: "Household" },
+              },
+            ],
+          })
+        ),
+        msw.get(api("/g/household/commodities"), () => {
+          listReads++
+          return HttpResponse.json({
+            data: [
+              {
+                id: "c1",
+                type: "commodities",
+                attributes: { id: "c1", name: "Kettle", warranty_expires_at: "2099-01-01" },
+              },
+            ],
+            meta: { commodities: 1 },
+          })
+        }),
+        ...mockDashboardEndpoints("household", {
+          types: { furniture: 10000, other: 2345 },
+          warrantyStatuses: { active: 9000, expiring: 345, expired: 1000, none: 2000 },
+        })
+      )
+      renderProfile("/profile?g=household")
+      await waitFor(() =>
+        expect(screen.getByTestId("profile-stat-items-value")).toHaveTextContent("12345")
+      )
+      expect(screen.getByTestId("profile-stat-covered-warranties-value")).toHaveTextContent("9345")
+      expect(screen.getByTestId("profile-stat-expiring-warranties-value")).toHaveTextContent("345")
+      expect(listReads).toBe(0)
     })
 
     // Repro for #1679: visiting /profile with ?g=<default> in the URL
@@ -611,16 +642,7 @@ describe("<ProfilePage />", () => {
             ],
           })
         ),
-        msw.get(api("/g/household/commodities"), () =>
-          HttpResponse.json({
-            data: Array.from({ length: 36 }, (_, i) => ({
-              id: `c${i}`,
-              type: "commodities",
-              attributes: { id: `c${i}`, name: `Item ${i}` },
-            })),
-            meta: { commodities: 36, total: 36, page: 1, per_page: 100, total_pages: 1 },
-          })
-        ),
+        ...commodityHandlers.counts("household", { types: { other: 36 } }),
         msw.get(api("/g/household/commodities/values"), () =>
           HttpResponse.json({
             data: {
@@ -640,7 +662,7 @@ describe("<ProfilePage />", () => {
         // un-prefixed paths. Returning 404 on the bare paths flips the
         // query to `isError`, so the items-value assertion below fails
         // loudly rather than silently masking the race.
-        msw.get(api("/commodities"), () => new HttpResponse(null, { status: 404 })),
+        msw.get(api("/commodities/counts"), () => new HttpResponse(null, { status: 404 })),
         msw.get(api("/commodities/values"), () => new HttpResponse(null, { status: 404 }))
       )
       const original = window.location
@@ -654,7 +676,8 @@ describe("<ProfilePage />", () => {
         await waitFor(() => {
           expect(screen.getByTestId("profile-stat-items-value")).toHaveTextContent("36")
         })
-        expect(screen.getByTestId("profile-stat-est-value-value").textContent).toMatch(/\$/)
+        // Whole amount, as Reports shows the same total.
+        expect(screen.getByTestId("profile-stat-est-value-value").textContent).toBe("$12,346")
       } finally {
         Object.defineProperty(window, "location", {
           configurable: true,

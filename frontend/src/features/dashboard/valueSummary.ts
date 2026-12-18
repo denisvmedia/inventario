@@ -34,6 +34,21 @@ export function formatValueTotal(
   return valueState(c) === "known" ? formatCurrency(c.totalValue, currency, options) : "—"
 }
 
+// formatValueStat renders the total on a stat card, the same way on Reports
+// and the profile. The cents are dropped (`compact`), as in the design mock:
+// the long form ("CZK 329,849.30") clips at narrow card widths and the cents
+// are noise next to a six-figure total. From 1e7 the card switches to K/M/B
+// notation ("HUF 100M", #1684), because even a whole amount in a
+// low-denomination currency runs past the card. Lists, detail pages and
+// printed reports keep the full precision of formatCurrency.
+export function formatValueStat(c: ValueCoverage, currency: string): string {
+  return formatValueTotal(
+    c,
+    currency,
+    c.totalValue >= 1e7 ? { notation: "compact" } : { compact: true }
+  )
+}
+
 // useValueCaption returns the line under the total: which items it sums, or
 // why there is no number. Drafts and inactive items are explained by
 // ValueCoverageNote, next to the links that open them.

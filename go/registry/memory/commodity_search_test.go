@@ -12,40 +12,47 @@ import (
 )
 
 func TestCommoditySearchContract_Memory(t *testing.T) {
-	registrytest.RunCommoditySearchContract(t, func(t *testing.T) registrytest.CommoditySearchEnv {
-		c := qt.New(t)
+	registrytest.RunCommoditySearchContract(t, newMemorySearchEnv)
+}
 
-		locFactory := memory.NewLocationRegistryFactory()
-		areaFactory := memory.NewAreaRegistryFactory(locFactory)
-		commodityFactory := memory.NewCommodityRegistryFactory(areaFactory)
-		fileFactory := memory.NewFileRegistryFactory()
-		tagFactory := memory.NewTagRegistryFactory(commodityFactory, fileFactory)
+func TestCommodityCountsContract_Memory(t *testing.T) {
+	registrytest.RunCommodityCountsContract(t, newMemorySearchEnv)
+}
 
-		ctx := appctx.WithUser(t.Context(), &models.User{
-			TenantAwareEntityID: models.TenantAwareEntityID{
-				EntityID: models.EntityID{ID: "user-1"},
-				TenantID: "tenant-1",
-			},
-		})
-		ctx = appctx.WithGroup(ctx, &models.LocationGroup{
-			TenantAwareEntityID: models.TenantAwareEntityID{
-				EntityID: models.EntityID{ID: "group-1"},
-				TenantID: "tenant-1",
-			},
-			Slug:          "group-1",
-			GroupCurrency: "USD",
-		})
+// newMemorySearchEnv returns an empty group with one area.
+func newMemorySearchEnv(t *testing.T) registrytest.CommoditySearchEnv {
+	c := qt.New(t)
 
-		loc, err := locFactory.MustCreateUserRegistry(ctx).Create(ctx, models.Location{Name: "Home", Address: "addr"})
-		c.Assert(err, qt.IsNil)
-		area, err := areaFactory.MustCreateUserRegistry(ctx).Create(ctx, models.Area{Name: "Shed", LocationID: loc.GetID()})
-		c.Assert(err, qt.IsNil)
+	locFactory := memory.NewLocationRegistryFactory()
+	areaFactory := memory.NewAreaRegistryFactory(locFactory)
+	commodityFactory := memory.NewCommodityRegistryFactory(areaFactory)
+	fileFactory := memory.NewFileRegistryFactory()
+	tagFactory := memory.NewTagRegistryFactory(commodityFactory, fileFactory)
 
-		return registrytest.CommoditySearchEnv{
-			Ctx:         ctx,
-			Commodities: commodityFactory.MustCreateUserRegistry(ctx),
-			Tags:        tagFactory.MustCreateUserRegistry(ctx),
-			AreaID:      area.GetID(),
-		}
+	ctx := appctx.WithUser(t.Context(), &models.User{
+		TenantAwareEntityID: models.TenantAwareEntityID{
+			EntityID: models.EntityID{ID: "user-1"},
+			TenantID: "tenant-1",
+		},
 	})
+	ctx = appctx.WithGroup(ctx, &models.LocationGroup{
+		TenantAwareEntityID: models.TenantAwareEntityID{
+			EntityID: models.EntityID{ID: "group-1"},
+			TenantID: "tenant-1",
+		},
+		Slug:          "group-1",
+		GroupCurrency: "USD",
+	})
+
+	loc, err := locFactory.MustCreateUserRegistry(ctx).Create(ctx, models.Location{Name: "Home", Address: "addr"})
+	c.Assert(err, qt.IsNil)
+	area, err := areaFactory.MustCreateUserRegistry(ctx).Create(ctx, models.Area{Name: "Shed", LocationID: loc.GetID()})
+	c.Assert(err, qt.IsNil)
+
+	return registrytest.CommoditySearchEnv{
+		Ctx:         ctx,
+		Commodities: commodityFactory.MustCreateUserRegistry(ctx),
+		Tags:        tagFactory.MustCreateUserRegistry(ctx),
+		AreaID:      area.GetID(),
+	}
 }

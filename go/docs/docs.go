@@ -2273,6 +2273,12 @@ const docTemplate = `{
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    "403": {
+                        "description": "Forbidden - the user's tenant is not active",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 }
             }
@@ -3084,6 +3090,18 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized - missing, invalid, or expired refresh token",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden - the user's tenant is not active",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "type": "string"
                         }
@@ -4137,7 +4155,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.\u003cfield id\u003e for a custom field (items without a value last); prefix with '-' for descending",
+                        "description": "Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.\u003cfield id\u003e for a custom field (items without a value last); prefix with '-' for descending",
                         "name": "sort",
                         "in": "query"
                     },
@@ -4525,6 +4543,38 @@ const docTemplate = `{
                         "description": "Bad request body or patch, or bulk.too_many: the query selects more than 500 items (checked before the 409)",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/g/{groupSlug}/commodities/counts": {
+            "get": {
+                "description": "types: per item type slug, the number of items outside Trash, drafts and inactive items included. Every item has one type, so the counts add up to the group's items.\nwarranty_statuses: per warranty status, the number of items GET /commodities lists with include_inactive=false (not drafts, in use),\nas its warranty_status filter selects them at the time of the request: the status is computed on the server's current UTC day,\nand expiring means the warranty ends today or within the next 60 days.",
+                "consumes": [
+                    "application/vnd.api+json"
+                ],
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "commodities"
+                ],
+                "summary": "Count commodities by type and warranty status",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.CommodityCountsResponse"
                         }
                     }
                 }
@@ -7086,7 +7136,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Create a new export. A whole-group export in the .inb format (3.5 and later)\ncarries the group's open drafts and the files saved with them; a selected-items\nexport and the legacy XML export do not.",
+                "description": "Create a new export. A whole-group export in the .inb format (3.5 and later)\ncarries the group's open drafts and the files saved with them; a selected-items\nexport and the legacy XML export do not. Every backup holds the contents of the files\nin its scope: the server sets include_file_data to true and ignores a value sent in the request.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -10714,7 +10764,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.\u003cfield id\u003e; prefix with '-' for descending",
+                        "description": "Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.\u003cfield id\u003e; prefix with '-' for descending",
                         "name": "sort",
                         "in": "query"
                     }
@@ -11076,7 +11126,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/settings": {
             "get": {
-                "description": "get current settings",
+                "description": "Get the current user's settings. A notification toggle the user has not set\ncarries the value the server applies, so a client needs no defaults of its own.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11106,7 +11156,7 @@ const docTemplate = `{
                 }
             },
             "put": {
-                "description": "update entire settings object",
+                "description": "update entire settings object. Like GET, the response carries the value the server\napplies for every notification toggle the user has not set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -11153,7 +11203,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/settings/{field}": {
             "patch": {
-                "description": "update a specific setting field.",
+                "description": "update a specific setting field. Like GET, the response carries the value the server\napplies for every notification toggle the user has not set.",
                 "consumes": [
                     "application/json"
                 ],
@@ -17009,6 +17059,34 @@ const docTemplate = `{
                 "type": {
                     "type": "string",
                     "example": "commodities"
+                }
+            }
+        },
+        "jsonapi.CommodityCounts": {
+            "type": "object",
+            "properties": {
+                "types": {
+                    "description": "Types maps an item type slug to the number of items outside Trash of\nthat type, drafts and inactive items included. Every item has one\ntype, so the counts add up to the group's items.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "warranty_statuses": {
+                    "description": "WarrantyStatuses counts, per warranty status, the items GET\n/commodities lists with include_inactive=false (not drafts, in use),\nas its warranty_status filter selects them at the time of the request.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/registry.CommodityWarrantyCounts"
+                        }
+                    ]
+                }
+            }
+        },
+        "jsonapi.CommodityCountsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.CommodityCounts"
                 }
             }
         },
@@ -23779,7 +23857,9 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "include_file_data": {
-                    "type": "boolean"
+                    "description": "Whether the archive holds the contents of the files in its scope. An\nexport created through the API always does, so the server sets it to\ntrue and ignores a value sent in the request. For an imported backup it\nsays whether the archive held any file contents.",
+                    "type": "boolean",
+                    "readOnly": true
                 },
                 "invoice_count": {
                     "type": "integer"
@@ -25129,6 +25209,27 @@ const docTemplate = `{
                 },
                 "untagged": {
                     "description": "Untagged counts the commodities without tags (a NULL tags column\nincluded).",
+                    "type": "integer"
+                }
+            }
+        },
+        "registry.CommodityWarrantyCounts": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "description": "Active counts the warranties that end more than 60 days after today\n(models.WarrantyExpiringWindowDays).",
+                    "type": "integer"
+                },
+                "expired": {
+                    "description": "Expired counts the warranties that ended before today.",
+                    "type": "integer"
+                },
+                "expiring": {
+                    "description": "Expiring counts the warranties that end today or within the next 60\ndays.",
+                    "type": "integer"
+                },
+                "none": {
+                    "description": "None counts the commodities without a warranty end date.",
                     "type": "integer"
                 }
             }

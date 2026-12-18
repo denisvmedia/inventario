@@ -765,14 +765,24 @@ func (api *OAuthAPI) completeOAuthLogin(
 		http.Error(w, "Failed to generate session", http.StatusInternalServerError)
 		return
 	}
-	api.auth.setRefreshTokenCookie(w, r, rawRefreshToken)
-
-	// Best-effort last_login bookkeeping.
-	now := time.Now()
-	user.LastLoginAt = &now
-	if _, err := api.userRegistry.Update(r.Context(), *user); err != nil {
-		slog.ErrorContext(r.Context(), "OAuth callback: failed to update last_login", "user_id", user.ID, "error", err)
+	// No password hash: the provider account, not a password, signed the user
+	// in, and a password change leaves it to whoever holds it (see
+	// recordSignIn).
+	if err := api.auth.recordSignIn(r.Context(), user, "", rti); err != nil {
+		api.auth.auditRefusedSignIn(r, user, signInPath{action: "oauth_login", method: method, tenantID: tenantID}, err)
+		switch {
+		case errors.Is(err, errSignInAccountInactive):
+			http.Redirect(w, r, oauthErrorURL("account_disabled", redirectAfter), http.StatusFound)
+		case errors.Is(err, errSignInTenantInactive):
+			// What PublicTenantMiddleware answers a callback on a suspended
+			// tenant's host.
+			http.Error(w, tenantSuspendedMessage, http.StatusForbidden)
+		default:
+			http.Error(w, "Failed to create session", http.StatusInternalServerError)
+		}
+		return
 	}
+	api.auth.setRefreshTokenCookie(w, r, rawRefreshToken)
 
 	// CSRF token is minted into the cookie store; FE picks it up on the
 	// /auth/me round-trip immediately after the redirect lands. Burn it

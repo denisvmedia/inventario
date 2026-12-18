@@ -557,15 +557,47 @@ func (r *CommodityRegistry) ListIDs(ctx context.Context, opts registry.Commodity
 
 // CountTags counts the tags of the commodities opts selects.
 func (r *CommodityRegistry) CountTags(ctx context.Context, opts registry.CommodityListOptions) (registry.CommodityTagCounts, error) {
-	all, err := r.listCandidates(ctx, opts)
+	selected, err := r.selected(ctx, opts)
 	if err != nil {
 		return registry.CommodityTagCounts{}, err
+	}
+	return registry.CountCommodityTags(selected), nil
+}
+
+// CountTypes counts the types of the commodities opts selects.
+func (r *CommodityRegistry) CountTypes(ctx context.Context, opts registry.CommodityListOptions) (map[models.CommodityType]int, error) {
+	selected, err := r.selected(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return registry.CountCommodityTypes(selected), nil
+}
+
+// CountWarrantyStatuses counts the commodities opts selects per warranty
+// status at opts.WarrantyNow. The filter and the counts read one clock, so
+// a request that straddles midnight counts every item on the same day.
+func (r *CommodityRegistry) CountWarrantyStatuses(ctx context.Context, opts registry.CommodityListOptions) (registry.CommodityWarrantyCounts, error) {
+	if opts.WarrantyNow.IsZero() {
+		opts.WarrantyNow = time.Now()
+	}
+	selected, err := r.selected(ctx, opts)
+	if err != nil {
+		return registry.CommodityWarrantyCounts{}, err
+	}
+	return registry.CountCommodityWarrantyStatuses(selected, opts.WarrantyNow), nil
+}
+
+// selected returns the commodities opts selects, unsorted.
+func (r *CommodityRegistry) selected(ctx context.Context, opts registry.CommodityListOptions) ([]*models.Commodity, error) {
+	all, err := r.listCandidates(ctx, opts)
+	if err != nil {
+		return nil, err
 	}
 	areas, err := r.locationAreas(ctx, opts)
 	if err != nil {
-		return registry.CommodityTagCounts{}, err
+		return nil, err
 	}
-	return registry.CountCommodityTags(filterCommodities(all, opts, areas)), nil
+	return filterCommodities(all, opts, areas), nil
 }
 
 func (r *CommodityRegistry) CountEach(ctx context.Context, opts []registry.CommodityListOptions) ([]int, error) {
@@ -861,32 +893,9 @@ func sortCommodities(items []*models.Commodity, opts registry.CommodityListOptio
 		field = registry.CommoditySortName
 	}
 	cmp := func(a, b *models.Commodity) int {
-		var c int
-		switch field {
-		case registry.CommoditySortRegisteredDate:
-			if u := unknownLast(pdateString(a.RegisteredDate) == "", pdateString(b.RegisteredDate) == ""); u != 0 {
-				return u
-			}
-			c = strings.Compare(pdateString(a.RegisteredDate), pdateString(b.RegisteredDate))
-		case registry.CommoditySortPurchaseDate:
-			if u := unknownLast(pdateString(a.PurchaseDate) == "", pdateString(b.PurchaseDate) == ""); u != 0 {
-				return u
-			}
-			c = strings.Compare(pdateString(a.PurchaseDate), pdateString(b.PurchaseDate))
-		case registry.CommoditySortCurrentPrice:
-			if u := unknownLast(a.CurrentPrice == nil, b.CurrentPrice == nil); u != 0 {
-				return u
-			}
-			c = comparePrices(a.CurrentPrice, b.CurrentPrice)
-		case registry.CommoditySortOriginalPrice:
-			if u := unknownLast(a.OriginalPrice == nil, b.OriginalPrice == nil); u != 0 {
-				return u
-			}
-			c = comparePrices(a.OriginalPrice, b.OriginalPrice)
-		case registry.CommoditySortCount:
-			c = a.Count - b.Count
-		default: // CommoditySortName
-			c = strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		c, unknown := compareCommodityField(field, a, b)
+		if unknown {
+			return c
 		}
 		if c == 0 {
 			c = strings.Compare(a.GetID(), b.GetID())
@@ -897,6 +906,42 @@ func sortCommodities(items []*models.Commodity, opts registry.CommodityListOptio
 		return c
 	}
 	slices.SortStableFunc(items, cmp)
+}
+
+// compareCommodityField compares a and b by field, ascending. unknown is
+// true when exactly one of them has no value: c then puts the one without a
+// value last, in either sort direction.
+func compareCommodityField(field registry.CommoditySortField, a, b *models.Commodity) (c int, unknown bool) {
+	switch field {
+	case registry.CommoditySortRegisteredDate:
+		return compareOptionalDates(pdateString(a.RegisteredDate), pdateString(b.RegisteredDate))
+	case registry.CommoditySortPurchaseDate:
+		return compareOptionalDates(pdateString(a.PurchaseDate), pdateString(b.PurchaseDate))
+	case registry.CommoditySortWarrantyExpiresAt:
+		return compareOptionalDates(pdateString(a.WarrantyExpiresAt), pdateString(b.WarrantyExpiresAt))
+	case registry.CommoditySortCurrentPrice:
+		if u := unknownLast(a.CurrentPrice == nil, b.CurrentPrice == nil); u != 0 {
+			return u, true
+		}
+		return comparePrices(a.CurrentPrice, b.CurrentPrice), false
+	case registry.CommoditySortOriginalPrice:
+		if u := unknownLast(a.OriginalPrice == nil, b.OriginalPrice == nil); u != 0 {
+			return u, true
+		}
+		return comparePrices(a.OriginalPrice, b.OriginalPrice), false
+	case registry.CommoditySortCount:
+		return a.Count - b.Count, false
+	default: // CommoditySortName
+		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), false
+	}
+}
+
+// compareOptionalDates compares two YYYY-MM-DD strings, an empty one last.
+func compareOptionalDates(a, b string) (c int, unknown bool) {
+	if u := unknownLast(a == "", b == ""); u != 0 {
+		return u, true
+	}
+	return strings.Compare(a, b), false
 }
 
 // unknownLast orders an unknown value after a known one regardless of the

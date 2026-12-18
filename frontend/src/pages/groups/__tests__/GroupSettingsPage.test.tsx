@@ -146,6 +146,35 @@ const adminMembership = msw.get(api("/groups/g1/members"), () =>
   })
 )
 
+// The viewer (u1) owns the group with a second owner, so the delete flow is
+// open and Leave is not the last-owner case.
+const ownerMembership = msw.get(api("/groups/g1/members"), () =>
+  HttpResponse.json({
+    data: [
+      {
+        id: "m1",
+        type: "memberships",
+        attributes: {
+          id: "m1",
+          group_id: "g1",
+          member_user_id: "u1",
+          role: "owner",
+        },
+      },
+      {
+        id: "m2",
+        type: "memberships",
+        attributes: {
+          id: "m2",
+          group_id: "g1",
+          member_user_id: "u2",
+          role: "owner",
+        },
+      },
+    ],
+  })
+)
+
 describe("<GroupSettingsPage />", () => {
   it("redirects to /no-group when there's no group id in the URL", () => {
     setAccessToken("good-token")
@@ -182,9 +211,51 @@ describe("<GroupSettingsPage />", () => {
     // Members shortcut lives behind the Members nav.
     await user.click(screen.getByTestId("group-settings-nav-members"))
     expect(await screen.findByTestId("settings-members-link")).toBeInTheDocument()
-    // Danger zone is admin-only, lives behind the Management nav.
+    // Only an owner can delete the group: an admin's Management section
+    // says so instead of offering a delete the server refuses.
+    await user.click(screen.getByTestId("group-settings-nav-management"))
+    expect(await screen.findByTestId("delete-group-owner-only")).toHaveTextContent(
+      "Only an owner can delete this group."
+    )
+    expect(screen.queryByTestId("delete-group-open")).not.toBeInTheDocument()
+  })
+
+  it("offers Delete group to an owner", async () => {
+    server.use(...baseHandlers, ownerMembership)
+    const user = userEvent.setup()
+    renderSettings()
+    await waitFor(() => expect(screen.getByTestId("group-settings-page")).toBeInTheDocument())
     await user.click(screen.getByTestId("group-settings-nav-management"))
     expect(await screen.findByTestId("delete-group-open")).toBeInTheDocument()
+    expect(screen.queryByTestId("delete-group-owner-only")).not.toBeInTheDocument()
+  })
+
+  // The role comes with the member list, so until it arrives the section
+  // shows that it is loading and offers neither the delete nor the line.
+  it("shows the Management section loading until the member list arrives", async () => {
+    let release: () => void = () => {}
+    const members = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      ...baseHandlers,
+      msw.get(api("/groups/g1/members"), async () => {
+        await members
+        return HttpResponse.json({ data: [] })
+      })
+    )
+    const user = userEvent.setup()
+    renderSettings()
+    await waitFor(() => expect(screen.getByTestId("group-settings-page")).toBeInTheDocument())
+    await user.click(screen.getByTestId("group-settings-nav-management"))
+    const loading = await screen.findByTestId("group-management-loading")
+    expect(loading).toHaveAttribute("aria-busy", "true")
+    expect(loading).toHaveTextContent("Loading")
+    expect(screen.queryByTestId("delete-group-open")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("delete-group-owner-only")).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByTestId("delete-group-owner-only")).toBeInTheDocument()
+    expect(screen.queryByTestId("group-management-loading")).not.toBeInTheDocument()
   })
 
   it("hides admin-only sections when the viewer is not an admin", async () => {
@@ -214,6 +285,7 @@ describe("<GroupSettingsPage />", () => {
     expect(screen.queryByTestId("settings-name-input")).not.toBeInTheDocument()
     // Non-admin Management: delete CTA is gated.
     await user.click(screen.getByTestId("group-settings-nav-management"))
+    expect(await screen.findByTestId("delete-group-owner-only")).toBeInTheDocument()
     expect(screen.queryByTestId("delete-group-open")).not.toBeInTheDocument()
   })
 
@@ -248,7 +320,7 @@ describe("<GroupSettingsPage />", () => {
   })
 
   it("opens the delete dialog and rejects a confirm-word mismatch client-side", async () => {
-    server.use(...baseHandlers, adminMembership)
+    server.use(...baseHandlers, ownerMembership)
     const user = userEvent.setup()
     renderSettings()
     await waitFor(() => expect(screen.getByTestId("group-settings-page")).toBeInTheDocument())
@@ -266,7 +338,7 @@ describe("<GroupSettingsPage />", () => {
     let captured: { confirm_word?: string; password?: string } | null = null
     server.use(
       ...baseHandlers,
-      adminMembership,
+      ownerMembership,
       msw.delete(api("/groups/g1"), async ({ request }) => {
         captured = (await request.json()) as typeof captured
         return new HttpResponse(null, { status: 204 })

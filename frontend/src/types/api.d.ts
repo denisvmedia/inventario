@@ -2926,6 +2926,15 @@ export type paths = {
                         "application/json": string;
                     };
                 };
+                /** @description Forbidden - the user's tenant is not active */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
             };
         };
         delete?: never;
@@ -4143,6 +4152,24 @@ export type paths = {
                         "application/json": string;
                     };
                 };
+                /** @description Forbidden - the user's tenant is not active */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
                 /** @description Not Implemented - refresh tokens not supported */
                 501: {
                     headers: {
@@ -5308,7 +5335,7 @@ export type paths = {
                     cf?: string[];
                     /** @description Include drafts and non-in_use commodities (default true; false hides them) */
                     include_inactive?: boolean;
-                    /** @description Sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.<field id> for a custom field (items without a value last); prefix with '-' for descending */
+                    /** @description Sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.<field id> for a custom field (items without a value last); prefix with '-' for descending */
                     sort?: string;
                     /** @description Filter by computed warranty status (active, expiring, expired, none); repeat to OR */
                     warranty_status?: string[];
@@ -5788,6 +5815,51 @@ export type paths = {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/commodities/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count commodities by type and warranty status
+         * @description types: per item type slug, the number of items outside Trash, drafts and inactive items included. Every item has one type, so the counts add up to the group's items.
+         *     warranty_statuses: per warranty status, the number of items GET /commodities lists with include_inactive=false (not drafts, in use),
+         *     as its warranty_status filter selects them at the time of the request: the status is computed on the server's current UTC day,
+         *     and expiring means the warranty ends today or within the next 60 days.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.CommodityCountsResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8419,7 +8491,8 @@ export type paths = {
          * Create an export
          * @description Create a new export. A whole-group export in the .inb format (3.5 and later)
          *     carries the group's open drafts and the files saved with them; a selected-items
-         *     export and the legacy XML export do not.
+         *     export and the legacy XML export do not. Every backup holds the contents of the files
+         *     in its scope: the server sets include_file_data to true and ignores a value sent in the request.
          */
         post: {
             parameters: {
@@ -12286,7 +12359,7 @@ export type paths = {
                     lent_out?: boolean;
                     /** @description Commodities only: true searches the items in Trash instead of the live ones (default false); cannot be combined with lent_out */
                     trashed?: boolean;
-                    /** @description Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count, or cf.<field id>; prefix with '-' for descending */
+                    /** @description Commodities only: sort field — name|registered_date|purchase_date|current_price|original_price|count|warranty_expires_at, or cf.<field id>; prefix with '-' for descending */
                     sort?: string;
                 };
                 header?: never;
@@ -12668,7 +12741,8 @@ export type paths = {
         };
         /**
          * Get current settings
-         * @description get current settings
+         * @description Get the current user's settings. A notification toggle the user has not set
+         *     carries the value the server applies, so a client needs no defaults of its own.
          */
         get: {
             parameters: {
@@ -12695,7 +12769,8 @@ export type paths = {
         };
         /**
          * Update settings
-         * @description update entire settings object
+         * @description update entire settings object. Like GET, the response carries the value the server
+         *     applies for every notification toggle the user has not set.
          */
         put: {
             parameters: {
@@ -12756,7 +12831,8 @@ export type paths = {
         head?: never;
         /**
          * Patch setting
-         * @description update a specific setting field.
+         * @description update a specific setting field. Like GET, the response carries the value the server
+         *     applies for every notification toggle the user has not set.
          */
         patch: {
             parameters: {
@@ -17960,6 +18036,25 @@ export type components = {
             /** @example commodities */
             type?: string;
         };
+        "jsonapi.CommodityCounts": {
+            /**
+             * @description Types maps an item type slug to the number of items outside Trash of
+             *     that type, drafts and inactive items included. Every item has one
+             *     type, so the counts add up to the group's items.
+             */
+            types?: {
+                [key: string]: number;
+            };
+            /**
+             * @description WarrantyStatuses counts, per warranty status, the items GET
+             *     /commodities lists with include_inactive=false (not drafts, in use),
+             *     as its warranty_status filter selects them at the time of the request.
+             */
+            warranty_statuses?: components["schemas"]["registry.CommodityWarrantyCounts"];
+        };
+        "jsonapi.CommodityCountsResponse": {
+            data?: components["schemas"]["jsonapi.CommodityCounts"];
+        };
         "jsonapi.CommodityCover": {
             file_id?: string;
             /**
@@ -21600,7 +21695,13 @@ export type components = {
             id?: string;
             image_count?: number;
             imported?: boolean;
-            include_file_data?: boolean;
+            /**
+             * @description Whether the archive holds the contents of the files in its scope. An
+             *     export created through the API always does, so the server sets it to
+             *     true and ignores a value sent in the request. For an imported backup it
+             *     says whether the archive held any file contents.
+             */
+            readonly include_file_data?: boolean;
             invoice_count?: number;
             location_count?: number;
             manual_count?: number;
@@ -22316,6 +22417,22 @@ export type components = {
              *     included).
              */
             untagged?: number;
+        };
+        "registry.CommodityWarrantyCounts": {
+            /**
+             * @description Active counts the warranties that end more than 60 days after today
+             *     (models.WarrantyExpiringWindowDays).
+             */
+            active?: number;
+            /** @description Expired counts the warranties that ended before today. */
+            expired?: number;
+            /**
+             * @description Expiring counts the warranties that end today or within the next 60
+             *     days.
+             */
+            expiring?: number;
+            /** @description None counts the commodities without a warranty end date. */
+            none?: number;
         };
         "registry.StorageBreakdown": {
             documents?: number;

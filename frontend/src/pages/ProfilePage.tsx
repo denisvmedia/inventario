@@ -25,7 +25,7 @@ import { useAuth } from "@/features/auth/AuthContext"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useGroups } from "@/features/group/hooks"
 import { useDashboardData } from "@/features/dashboard/hooks"
-import { formatValueTotal, useValueCaption } from "@/features/dashboard/valueSummary"
+import { formatValueStat, useValueCaption } from "@/features/dashboard/valueSummary"
 import { ValueCoverageNote } from "@/components/dashboard/ValueCoverageNote"
 import { useFeatureFlag } from "@/features/feature-flags/hooks"
 import { useAvatarPicker } from "@/hooks/useAvatarPicker"
@@ -80,9 +80,10 @@ export function ProfilePage() {
     // end within 60 days, and the next tile is that part of it.
     coveredWarranties: statsReady ? String(dashboard.coveredWarranties) : dash,
     expiringSoon: statsReady ? String(dashboard.warrantyStatusCounts.expiring) : dash,
-    // "—" also when no item has a known value, so a missing value never
-    // reads as 0; the caption under it says which case it is (#3303).
-    estValue: statsReady ? formatValueTotal(dashboard, groupCurrency) : dash,
+    // Formatted as on Reports. "—" also when no item has a known value, so
+    // a missing value never reads as 0; the caption under it says which
+    // case it is (#3303).
+    estValue: statsReady ? formatValueStat(dashboard, groupCurrency) : dash,
   }
   const valueCaption = useValueCaption(dashboard)
 

@@ -63,6 +63,7 @@
       "title": "Data a úložiště"
     },
     "deleteCta": "Smazat skupinu",
+    "deleteOwnerOnly": "Tuto skupinu může smazat pouze vlastník.",
     "deleteDialog": {
       "body": "Pro potvrzení zadejte název skupiny a své aktuální heslo. Název chrání před nechtěným kliknutím; heslo před zneužitím relace.",
       "cancel": "Zrušit",

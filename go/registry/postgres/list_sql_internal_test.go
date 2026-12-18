@@ -88,17 +88,17 @@ func TestLoanAndServiceStateWhereSQL(t *testing.T) {
 		want  sqlCase
 	}{
 		{
-			where: loanStateWhere(registry.LoanStateAll, now),
+			where: loanStateWhere(registry.LoanStateAll, now, ""),
 			table: "commodity_loans",
 			want:  sqlCase{name: "all loans", sql: "SELECT COUNT(*) FROM commodity_loans"},
 		},
 		{
-			where: loanStateWhere(registry.LoanStateOpen, now),
+			where: loanStateWhere(registry.LoanStateOpen, now, ""),
 			table: "commodity_loans",
 			want:  sqlCase{name: "open loans", sql: "SELECT COUNT(*) FROM commodity_loans WHERE returned_at IS NULL"},
 		},
 		{
-			where: loanStateWhere(registry.LoanStateOverdue, now),
+			where: loanStateWhere(registry.LoanStateOverdue, now, ""),
 			table: "commodity_loans",
 			want: sqlCase{
 				name: "overdue loans",
@@ -107,7 +107,16 @@ func TestLoanAndServiceStateWhereSQL(t *testing.T) {
 			},
 		},
 		{
-			where: loanStateWhere(registry.LoanStateReturned, now),
+			where: loanStateWhere(registry.LoanStateOpen, now, "2026-06-09"),
+			table: "commodity_loans",
+			want: sqlCase{
+				name: "open loans due by a date",
+				sql:  "SELECT COUNT(*) FROM commodity_loans WHERE returned_at IS NULL AND due_back_at IS NOT NULL AND due_back_at <= $1",
+				args: []any{"2026-06-09"},
+			},
+		},
+		{
+			where: loanStateWhere(registry.LoanStateReturned, now, ""),
 			table: "commodity_loans",
 			want:  sqlCase{name: "returned loans", sql: "SELECT COUNT(*) FROM commodity_loans WHERE returned_at IS NOT NULL"},
 		},

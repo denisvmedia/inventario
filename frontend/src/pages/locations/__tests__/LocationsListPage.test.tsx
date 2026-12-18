@@ -433,12 +433,12 @@ describe("<LocationsListPage />", () => {
       ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Main House" })]),
       ...areaHandlers.list(SLUG, [areaResource("a1", { name: "Kitchen", location_id: "loc1" })]),
       // The page-level sample is one capped page of active rows and sees
-      // nothing; the accurate per-area lookup (area_id + include_inactive)
-      // reports 7. The dialog must quote 7 — telling someone they are about
+      // nothing; the server's count for the location reports 7, all of them
+      // active. The dialog must quote 7 — telling someone they are about
       // to delete 0 items when it is 7 is the bug.
       http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
         const url = new URL(request.url)
-        if (url.searchParams.get("area_id") === "a1") {
+        if (url.searchParams.get("location_id") === "loc1") {
           return HttpResponse.json({ data: [], meta: { commodities: 7 } })
         }
         return HttpResponse.json({ data: [] })
@@ -449,7 +449,62 @@ describe("<LocationsListPage />", () => {
     await user.click(within(card).getByTestId("location-card-menu"))
     await user.click(await screen.findByTestId("location-card-delete"))
     const dialog = await screen.findByTestId("delete-with-items-dialog")
-    expect(within(dialog).getByText(/still holds 7 items\b/i)).toBeInTheDocument()
+    expect(
+      within(dialog).getByText("This location still holds 7 items. Choose what happens to them.")
+    ).toBeInTheDocument()
+  })
+
+  it("says how many of the location's items are inactive, which the stat chips leave out (#3356)", async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Home" })]),
+      ...areaHandlers.list(SLUG, [areaResource("a1", { name: "Kitchen", location_id: "loc1" })]),
+      http.get(apiUrl(`/g/${SLUG}/commodities`), ({ request }) => {
+        const url = new URL(request.url)
+        if (url.searchParams.get("location_id") === "loc1") {
+          const includeInactive = url.searchParams.get("include_inactive") === "true"
+          return HttpResponse.json({ data: [], meta: { commodities: includeInactive ? 23 : 18 } })
+        }
+        return HttpResponse.json({ data: [] })
+      })
+    )
+    renderList()
+    const card = await screen.findByTestId("location-card")
+    await user.click(within(card).getByTestId("location-card-menu"))
+    await user.click(await screen.findByTestId("location-card-delete"))
+    const dialog = await screen.findByTestId("delete-with-items-dialog")
+    expect(
+      within(dialog).getByText(
+        "This location still holds 23 items, 5 of them inactive. Choose what happens to them."
+      )
+    ).toBeInTheDocument()
+  })
+
+  it("confirms the delete of a location whose areas hold no items without the choice dialog (#3356)", async () => {
+    const user = userEvent.setup()
+    const deletes: string[] = []
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...locationHandlers.list(SLUG, [locationResource("loc1", { name: "Cottage" })]),
+      ...areaHandlers.list(SLUG, [areaResource("a1", { name: "Loft", location_id: "loc1" })]),
+      ...commodityHandlers.list(SLUG, []),
+      http.delete(apiUrl(`/g/${SLUG}/locations/loc1`), ({ request }) => {
+        deletes.push(new URL(request.url).search)
+        return new HttpResponse(null, { status: 204 })
+      })
+    )
+    renderList()
+    const card = await screen.findByTestId("location-card")
+    await user.click(within(card).getByTestId("location-card-menu"))
+    await user.click(await screen.findByTestId("location-card-delete"))
+    const confirmDialog = await screen.findByTestId("confirm-dialog")
+    expect(screen.queryByTestId("delete-with-items-dialog")).not.toBeInTheDocument()
+    expect(
+      within(confirmDialog).getByText("Its 1 area is deleted too. This cannot be undone.")
+    ).toBeInTheDocument()
+    await user.click(within(confirmDialog).getByTestId("confirm-accept"))
+    await waitFor(() => expect(deletes).toEqual(["?strategy=unlink"]))
   })
 
   it("has no axe violations once data has loaded", async () => {

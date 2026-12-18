@@ -18,6 +18,7 @@ import (
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/services"
+	adminservice "go.5x5.cz/inventario/services/admin"
 )
 
 // Admin user block/unblock action names. Kept as constants so the audit
@@ -143,14 +144,13 @@ type AdminUserResource struct {
 // Set) for the same cross-tenant reason adminTenantsAPI does — admin
 // endpoints intentionally cross tenants and the user-aware registries
 // would constrain the admin to their own tenant, defeating the surface.
-// The blacklist dependency is the #1747 block-cascade addition: needed
-// to bump the JWT-iat staleness threshold so live access tokens minted
-// before the block are rejected on next use.
 type adminUsersAPI struct {
 	factorySet   *registry.FactorySet
-	blacklist    services.TokenBlacklister
 	auditService services.AuditLogger
-	apiTokens    *services.APITokenService
+	// sessions ends a user's sessions for the block and the session revoke
+	// (EndUserSessions), the same teardown a tenant suspension and the CLI
+	// run. Its blacklist stamp rejects the access tokens minted before it.
+	sessions *adminservice.Service
 	// avatarSigner signs the users' photo URLs for the operator (#2894). Nil
 	// leaves every user without one.
 	avatarSigner *services.FileSigningService
@@ -476,9 +476,11 @@ func (api *adminUsersAPI) blockUser(w http.ResponseWriter, r *http.Request) {
 	// without re-parsing the breadcrumb JSON.
 	forced := targetIsAdmin && req.Force
 
+	// Write only the active flag: the user may have changed their password
+	// or profile since the read above, and the block must not undo it.
 	updated := *target
 	updated.SetActive(false)
-	saved, err := api.factorySet.UserRegistry.Update(r.Context(), updated)
+	saved, err := api.factorySet.UserRegistry.UpdateFields(r.Context(), updated, registry.UserFieldIsActive)
 	if err != nil {
 		slog.Log(r.Context(), errorLogLevel(err), "admin block: failed to deactivate user", "user_id", target.ID, "error", err)
 		api.logBlockOutcome(r, actor.ID, target.ID, target.TenantID, req, false, err.Error(), forced)
@@ -566,7 +568,7 @@ func (api *adminUsersAPI) unblockUser(w http.ResponseWriter, r *http.Request) {
 
 	updated := *target
 	updated.SetActive(true)
-	saved, err := api.factorySet.UserRegistry.Update(r.Context(), updated)
+	saved, err := api.factorySet.UserRegistry.UpdateFields(r.Context(), updated, registry.UserFieldIsActive)
 	if err != nil {
 		slog.Log(r.Context(), errorLogLevel(err), "admin unblock: failed to reactivate user", "user_id", target.ID, "error", err)
 		api.logUnblockOutcome(r, actor.ID, target.ID, target.TenantID, req, false, err.Error())
@@ -665,57 +667,31 @@ func decoderAtEOF(dec *json.Decoder) bool {
 	return errors.Is(err, io.EOF)
 }
 
-// revokeLiveSessions tears down the user's live sessions: the durable half by
-// revoking their refresh tokens, and the live half by blacklisting access tokens
-// issued before now. Shared by block (where it is the cascade) and by the
-// standalone session revoke (#2479, #967 H6), which is the same teardown without
-// touching is_active.
-//
-// Originally written for the block cascade after the
-// is_active flip has committed. Returns the concatenated error message
-// (or "" on success) so the audit row records the cause when either
-// step blipped; both steps run regardless of the other's outcome so a
-// transient refresh-token failure doesn't keep stale access tokens
-// alive.
+// revokeLiveSessions ends the user's live sessions with the admin service's
+// EndUserSessions: refresh tokens, access tokens issued before now, and
+// personal API tokens. Shared by block (where it is the cascade, after the
+// is_active flip has committed) and by the standalone session revoke (#2479,
+// #967 H6), which is the same teardown without touching is_active. Every step
+// runs regardless of the others; the return is the error message ("" on
+// success) the audit row records.
 func (api *adminUsersAPI) revokeLiveSessions(r *http.Request, target *models.User) string {
-	userID := target.ID
-	var msgs []string
-	if api.factorySet != nil && api.factorySet.RefreshTokenRegistry != nil {
-		if err := api.factorySet.RefreshTokenRegistry.RevokeByUserID(r.Context(), userID); err != nil {
-			slog.ErrorContext(r.Context(), "admin end sessions: failed to revoke refresh tokens", "user_id", userID, "error", err)
-			msgs = append(msgs, "revoke_refresh_tokens: "+err.Error())
-		}
+	revoked, err := api.sessions.EndUserSessions(r.Context(), target.ID)
+	// The row shares its request_id with the block or revoke row, which is
+	// what says why.
+	if revoked > 0 && api.auditService != nil {
+		api.auditService.LogAuth(r.Context(), services.AuthEvent{
+			Action:   "api_token_revoke_all",
+			UserID:   new(target.ID),
+			TenantID: new(target.TenantID),
+			Success:  true,
+			Request:  r,
+		})
 	}
-	if api.blacklist != nil {
-		// Use 2× accessTokenExpiration to match the password-reset /
-		// MFA-reset cascade so live access tokens (15 min lifetime)
-		// are reliably rejected via the iat-staleness check. The
-		// blacklist entry is independent of is_active so unblocking
-		// the user does NOT clear it — stale tokens from before the
-		// block stay rejected until the ring expires (#1747 spec).
-		//
-		// Race window: BlacklistUserTokens stamps `since` at second
-		// precision (time.Unix(now.Unix(), 0)), and the JWT iat claim
-		// is also second-precision. checkUserBlacklistIat uses strict
-		// iat.Before(since), so a token whose iat falls in the same
-		// wall-clock second as the blacklist call survives. The
-		// alternatives (sub-second precision, bumping `since` by +1s)
-		// either need a blacklister API change or risk false-positive
-		// invalidation of unrelated tokens; the one-second window is
-		// short enough that an operator can re-block to close it.
-		if err := api.blacklist.BlacklistUserTokens(r.Context(), userID, 2*accessTokenExpiration); err != nil {
-			slog.ErrorContext(r.Context(), "admin end sessions: failed to blacklist access tokens", "user_id", userID, "error", err)
-			msgs = append(msgs, "blacklist_user_tokens: "+err.Error())
-		}
+	if err != nil {
+		slog.ErrorContext(r.Context(), "admin end sessions: failed to end every session", "user_id", target.ID, "error", err)
+		return err.Error()
 	}
-	// Personal API tokens (#2808) are live sessions too, and the longest-lived
-	// ones: a blocked user's script must stop with the user. They go after the
-	// blacklist stamp: a token being minted reads that stamp after its insert
-	// (createAPIToken), so a mint this revocation misses sees the stamp.
-	if err := revokeAllAPITokens(r, api.apiTokens, api.auditService, userID, target.TenantID, "admin_revoke_sessions"); err != nil {
-		msgs = append(msgs, "revoke_api_tokens: "+err.Error())
-	}
-	return strings.Join(msgs, "; ")
+	return ""
 }
 
 // logBlockOutcome writes the admin.user_block audit row (or its
