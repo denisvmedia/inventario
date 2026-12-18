@@ -282,12 +282,20 @@ gen_secret() {
 }
 
 # Returns 0 only if the password has 8 to 256 characters (the backend's
-# ValidatePassword policy). Used in an `if` so `set -e` is exempt. In a UTF-8
-# locale ${#} counts characters, as the server does. In the C locale it counts
-# bytes, so a password with letters outside ASCII is only checked roughly
-# here, and the server's own check at first run has the final word.
+# ValidatePassword policy) and .env carries it unchanged. Used in an `if` so
+# `set -e` is exempt. It counts UTF-8 code points, as the server counts
+# characters, by dropping continuation bytes, so the shell locale does not
+# change the count. write_env stores the value unquoted, and Compose drops
+# the spaces around an unquoted value and reads " #" as the start of a
+# comment, so a password with either would reach the server changed.
 password_meets_policy() {
-  [ "${#1}" -ge 8 ] && [ "${#1}" -le 256 ]
+  case "$1" in
+    [[:space:]]*|*[[:space:]]|*[[:space:]]'#'*) return 1 ;;
+  esac
+  local n
+  n="$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c)"
+  n=$((n))
+  [ "$n" -ge 8 ] && [ "$n" -le 256 ]
 }
 
 gen_password() {
@@ -850,13 +858,13 @@ main() {
       ADMIN_PASSWORD="$(gen_password)"
       ADMIN_PASSWORD_GENERATED=1
     elif ! password_meets_policy "$ADMIN_PASSWORD"; then
-      die "--admin-password must have 8 to 256 characters."
+      die "--admin-password must have 8 to 256 characters, with no space at either end and no space before '#' (.env would change it)."
     fi
     if [ -z "$BACKOFFICE_PASSWORD" ]; then
       BACKOFFICE_PASSWORD="$(gen_password)"
       BACKOFFICE_PASSWORD_GENERATED=1
     elif ! password_meets_policy "$BACKOFFICE_PASSWORD"; then
-      die "--backoffice-password must have 8 to 256 characters."
+      die "--backoffice-password must have 8 to 256 characters, with no space at either end and no space before '#' (.env would change it)."
     fi
   fi
 

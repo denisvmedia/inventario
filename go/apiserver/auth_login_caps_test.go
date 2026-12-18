@@ -50,7 +50,7 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 	c.Run("an over-long password is refused", func(c *qt.C) {
 		rr := postLogin(t, env.handler, map[string]any{
 			"email":    "someone@example.com",
-			"password": strings.Repeat("x", 1025),
+			"password": strings.Repeat("x", 3073),
 		})
 		c.Assert(rr.Code, qt.Equals, http.StatusBadRequest)
 		c.Assert(rr.Body.String(), qt.Contains, "too long")
@@ -71,7 +71,7 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 	c.Run("a password at the cap reaches the lookup", func(c *qt.C) {
 		rr := postLogin(t, env.handler, map[string]any{
 			"email":    "someone@example.com",
-			"password": strings.Repeat("x", 1024),
+			"password": strings.Repeat("x", 3072),
 		})
 		c.Assert(rr.Code, qt.Equals, http.StatusUnauthorized)
 	})
@@ -87,11 +87,11 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 
 // The caps are exported nowhere, so this pins the numbers against the reasons
 // given for them: RFC 5321's 254-byte address, and a password bound that fits
-// the longest password the server stores, PasswordMaxChars characters of up
-// to 4 bytes each.
+// the longest password the server stores in any normalization form,
+// PasswordMaxChars characters of up to 12 bytes each once decomposed.
 func TestLogin_CapsMatchTheirStatedReasons(t *testing.T) {
 	c := qt.New(t)
 	c.Assert(apiserver.LoginEmailMaxLenForTest, qt.Equals, 254)
-	c.Assert(apiserver.LoginPasswordMaxLenForTest >= 4*models.PasswordMaxChars, qt.IsTrue,
+	c.Assert(apiserver.LoginPasswordMaxLenForTest >= 12*models.PasswordMaxChars, qt.IsTrue,
 		qt.Commentf("the password cap must let every stored password sign in"))
 }

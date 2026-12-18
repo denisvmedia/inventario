@@ -199,7 +199,7 @@ func resolveRegistrationMode(ctx context.Context) models.RegistrationMode {
 // @Summary Register a new user
 // @Description Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).
 // @Description The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters
-// @Description of any kind.
+// @Description of any kind except U+0000, which no request to the API may carry.
 // @Tags registration
 // @Accept json
 // @Produce json

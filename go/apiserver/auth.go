@@ -186,11 +186,13 @@ const (
 	// section 4.5.3.1.3, a 256-octet path minus the angle brackets. Measured in
 	// bytes rather than runes because that is what the limit is about.
 	loginEmailMaxLen = 254
-	// loginPasswordMaxLen is deliberately generous: a stored password has at
-	// most models.PasswordMaxChars characters of up to 4 bytes each, which
-	// fits. The cap exists to bound what a client can make the server copy,
-	// not to tell users how long a passphrase may be.
-	loginPasswordMaxLen = 1024
+	// loginPasswordMaxLen fits the longest password the server stores in
+	// any canonically equivalent form, since the password is compared after
+	// NFC normalization: models.PasswordMaxChars characters, each at most 12
+	// bytes of UTF-8 once decomposed (U+1D160 in NFD, for one). The cap
+	// exists to bound what a client can make the server copy, not to tell
+	// users how long a passphrase may be.
+	loginPasswordMaxLen = 3072
 )
 
 // LoginRequest is the body for POST /auth/login.

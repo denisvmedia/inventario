@@ -13725,7 +13725,7 @@ const docTemplate = `{
         },
         "/register": {
             "post": {
-                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters\nof any kind.",
+                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters\nof any kind except U+0000, which no request to the API may carry.",
                 "consumes": [
                     "application/json"
                 ],
