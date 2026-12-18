@@ -146,24 +146,75 @@ func checkTokenBlacklist(ctx context.Context, claims jwt.MapClaims, blacklist se
 	return nil
 }
 
-// checkUserBlacklistIat verifies that the token's iat claim is after the user's
-// blacklist timestamp (set e.g. on a password change). Tokens issued at or
-// before the timestamp are rejected; tokens issued after are accepted.
-//
-// The iat NumericDate is converted to time.Time using math.Modf to split the
-// float64 into integer seconds and fractional nanoseconds, avoiding precision
-// loss from multiplying the full value by 1e9 at current epoch scale (~1.77e18 ns).
+// checkUserBlacklistIat verifies that the token was issued after the user's
+// blacklist timestamp (set e.g. on a password change): a token issued at or
+// before it (issuedByUserStamp) is rejected.
 func checkUserBlacklistIat(claims jwt.MapClaims, since time.Time) error {
-	iat, hasIat := claims["iat"].(float64)
-	if !hasIat {
-		return fmt.Errorf("user session has been revoked")
-	}
-	sec, frac := math.Modf(iat)
-	iatTime := time.Unix(int64(sec), int64(frac*1e9))
-	if iatTime.Before(since) {
+	if issuedByUserStamp(claims, since) {
 		return fmt.Errorf("user session has been revoked")
 	}
 	return nil
+}
+
+// issuedByUserStamp reports whether the token whose claims are given was
+// issued at or before since, the stamp of a user-level revocation. Both are
+// counted in whole seconds: the blacklist stores the second of the stamp and
+// a token carries the second it was issued in. A token issued in the second
+// of the stamp may predate it, so it counts as issued before; a session
+// started after the stamp in that second waits for the next one first
+// (waitPastUserStamp). A token with no iat claim counts as issued before.
+// The refresh handlers compare the creation time of a refresh token the same
+// way.
+func issuedByUserStamp(claims jwt.MapClaims, since time.Time) bool {
+	iat, hasIat := claims["iat"].(float64)
+	if !hasIat {
+		return true
+	}
+	return int64(math.Floor(iat)) <= since.Unix()
+}
+
+// maxUserStampWait bounds waitPastUserStamp. The stamp's second ends within
+// a second of any moment in it; a stamp further ahead comes from a clock
+// that runs ahead of this one, and the wait does not follow it.
+const maxUserStampWait = time.Second
+
+// waitPastUserStamp waits until the second of the user-level revocation
+// stamp under key has passed, when it has not, so that a session started
+// now is not counted as issued before the stamp (issuedByUserStamp). Every
+// sign-in and refresh calls it, through persistRefreshToken, before it
+// stores the refresh token and mints the access token. It returns at once
+// when blacklist is nil, there is no stamp, or the lookup fails, and returns
+// ctx's error when ctx ends during the wait.
+//
+// A session that waits is accepted, so a sign-in under way while the
+// sessions are ended is refused only by the checks it makes after storing
+// its refresh token. That holds because every writer of the stamp writes its
+// change and revokes the refresh tokens before it stamps
+// (services.TokenBlacklister.BlacklistUserTokens).
+func waitPastUserStamp(ctx context.Context, blacklist services.TokenBlacklister, key string) error {
+	if blacklist == nil {
+		return nil
+	}
+	since, stamped, err := blacklist.UserBlacklistedSince(ctx, key)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to read the revocation stamp before starting a session", "error", err)
+		return nil
+	}
+	if !stamped {
+		return nil
+	}
+	wait := min(time.Until(time.Unix(since.Unix()+1, 0)), maxUserStampWait)
+	if wait <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // extractUserIDFromClaims extracts user ID from JWT claims

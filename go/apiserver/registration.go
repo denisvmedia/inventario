@@ -335,7 +335,7 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 		slog.InfoContext(r.Context(), "User registered via invite, account active", "user_id", created.ID, "email", created.Email)
 	case mode == models.RegistrationModeOpen:
 		// Send email verification only in open mode.
-		api.sendVerification(r, created)
+		api.sendVerification(r.Context(), created)
 	default:
 		// Approval mode: log that the account is pending admin approval.
 		slog.InfoContext(r.Context(), "User registered, pending admin approval", "user_id", created.ID, "email", created.Email)
@@ -637,59 +637,62 @@ func (api *RegistrationAPI) handleResendVerification(w http.ResponseWriter, r *h
 		return
 	}
 
-	api.sendVerification(r, user)
+	// The link is stored and sent after the answer, so this answer comes after
+	// the same lookup as the ones above.
+	linkCtx := context.WithoutCancel(r.Context())
+	go func() {
+		ctx, cancel := context.WithTimeout(linkCtx, detachedAuthEmailTimeout)
+		defer cancel()
+		api.sendVerification(ctx, user)
+	}()
 	writeJSON(w, http.StatusOK, map[string]string{"message": successMsg})
 }
 
 // sendVerification generates a token, stores it, and delegates sending to the email service.
-// Any previously issued (unverified) tokens for the user are invalidated before the new one is created
-// so that only one valid verification link is active at a time.
-func (api *RegistrationAPI) sendVerification(r *http.Request, user *models.User) {
+// Only one verification link stays valid (keepNewestLink); the email goes out when the new link
+// is that one. ctx carries the request's tenant.
+func (api *RegistrationAPI) sendVerification(ctx context.Context, user *models.User) {
 	if api.emailService == nil {
 		return
-	}
-	// Invalidate all existing tokens for this user before issuing a new one.
-	if existing, err := api.verificationRegistry.GetByUserID(r.Context(), user.ID); err == nil {
-		for _, old := range existing {
-			if err := api.verificationRegistry.Delete(r.Context(), old.ID); err != nil {
-				slog.WarnContext(r.Context(), "Failed to delete old verification token", "verification_id", old.ID, "user_id", user.ID, "error", err)
-			}
-		}
 	}
 
 	token, err := models.GenerateVerificationToken()
 	if err != nil {
-		slog.ErrorContext(r.Context(), "Failed to generate verification token", "user_id", user.ID, "error", err)
+		slog.ErrorContext(ctx, "Failed to generate verification token", "user_id", user.ID, "error", err)
 		return
 	}
 	ev := models.EmailVerification{
 		UserID:    user.ID,
-		TenantID:  TenantIDFromContext(r.Context()),
+		TenantID:  TenantIDFromContext(ctx),
 		Email:     user.Email,
 		Token:     token,
 		ExpiresAt: time.Now().Add(24 * time.Hour),
 	}
-	if _, err := api.verificationRegistry.Create(r.Context(), ev); err != nil {
-		slog.ErrorContext(r.Context(), "Failed to store verification record", "user_id", user.ID, "error", err)
+	created, err := api.verificationRegistry.Create(ctx, ev)
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to store verification record", "user_id", user.ID, "error", err)
+		return
+	}
+	if !api.keepNewestLink(ctx, user.ID, created.ID) {
 		return
 	}
 
 	verificationQuery := url.Values{"token": {token}}
 	verificationURL := "/verify-email?" + verificationQuery.Encode()
-	if base := api.links.Base(r.Context(), user.TenantID); base == "" {
-		slog.WarnContext(r.Context(), "Public base URL is not configured; using relative verification URL", "user_id", user.ID)
+	if base := api.links.Base(ctx, user.TenantID); base == "" {
+		slog.WarnContext(ctx, "Public base URL is not configured; using relative verification URL", "user_id", user.ID)
 	} else {
 		verificationURL, err = buildPublicURL(base, "/verify-email", verificationQuery)
 		if err != nil {
-			slog.ErrorContext(r.Context(), "Failed to build verification URL", "user_id", user.ID, "error", err)
+			slog.ErrorContext(ctx, "Failed to build verification URL", "user_id", user.ID, "error", err)
 			return
 		}
 	}
 
-	// Never pass plain r.Context() directly to this async email send.
-	// The request may already be cancelled while the verification email still must be sent,
-	// so use context.WithoutCancel(r.Context()) to preserve request-scoped values without inheriting cancellation.
-	emailCtx := context.WithoutCancel(r.Context())
+	// The email goes out after the caller returns, when ctx may be canceled
+	// already, so it keeps ctx's values (the tenant among them) but not its
+	// cancelation.
+	emailCtx := context.WithoutCancel(ctx)
 	go func() {
 		// TODO(Phase 3): revisit timeout value once the real SMTP transport is implemented.
 		ctx, cancel := context.WithTimeout(emailCtx, detachedAuthEmailTimeout)
@@ -699,6 +702,40 @@ func (api *RegistrationAPI) sendVerification(r *http.Request, user *models.User)
 			slog.ErrorContext(ctx, "Failed to send verification email", "user_id", user.ID, "error", err)
 		}
 	}()
+}
+
+// keepNewestLink deletes the verification links of the user except the one
+// that expires last, ties broken by ID, and reports whether that one is
+// createdID. It runs after the new link is stored, so when two requests for
+// a link overlap, the one that runs last sees both links, and one link stays
+// valid whatever the order. A link that lost is not sent. When the links
+// cannot be read, the new one is kept and sent, and older ones stay valid.
+func (api *RegistrationAPI) keepNewestLink(ctx context.Context, userID, createdID string) bool {
+	links, err := api.verificationRegistry.GetByUserID(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to read the verification tokens to replace", "user_id", userID, "error", err)
+		return true
+	}
+	var newest *models.EmailVerification
+	for _, link := range links {
+		if newest == nil || link.ExpiresAt.After(newest.ExpiresAt) ||
+			(link.ExpiresAt.Equal(newest.ExpiresAt) && link.ID > newest.ID) {
+			newest = link
+		}
+	}
+	if newest == nil {
+		// Another request deleted the new link already.
+		return false
+	}
+	for _, link := range links {
+		if link.ID == newest.ID {
+			continue
+		}
+		if err := api.verificationRegistry.Delete(ctx, link.ID); err != nil && !errors.Is(err, registry.ErrNotFound) {
+			slog.WarnContext(ctx, "Failed to delete old verification token", "verification_id", link.ID, "user_id", userID, "error", err)
+		}
+	}
+	return newest.ID == createdID
 }
 
 func (api *RegistrationAPI) sendWelcome(r *http.Request, user *models.User) {

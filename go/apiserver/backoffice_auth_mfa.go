@@ -61,7 +61,7 @@ func (api *BackofficeAuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	claims, err := api.parseBackofficeMFAToken(req.MFAToken)
+	claims, err := api.parseBackofficeMFAToken(r.Context(), req.MFAToken)
 	if err != nil {
 		slog.WarnContext(r.Context(), "Backoffice login_mfa: invalid mfa_token", "error", err)
 		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
@@ -71,6 +71,16 @@ func (api *BackofficeAuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 	user, err := api.backofficeUserRegistry.Get(r.Context(), claims.AdminID)
 	if err != nil || !user.IsActive {
 		slog.WarnContext(r.Context(), "Backoffice login_mfa: user lookup failed", "admin_id", claims.AdminID, "error", err)
+		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
+		return
+	}
+	// A new password ends the sign-ins that used the old one, and one
+	// waiting for its second factor is one of them. A challenge without the
+	// fingerprint, which a server of the previous release issues during an
+	// upgrade, is checked against the hash read here; the check after the
+	// token store still sees a change from here on.
+	if challengePasswordChanged(api.mfaPasswordKey, claims.PasswordFingerprint, user.PasswordHash) {
+		api.auditRefusedSession(r, user.ID, backofficeActionLoginMFAFailed, errSignInPasswordChanged)
 		http.Error(w, "Invalid or expired MFA token", http.StatusUnauthorized)
 		return
 	}
@@ -112,7 +122,7 @@ func (api *BackofficeAuthAPI) loginMFA(w http.ResponseWriter, r *http.Request) {
 	// 5-minute TTL.
 	api.afterBackofficeMFASuccess(r.Context(), user.Email, &claims)
 
-	if !api.mintAndRespondAfterAuth(w, r, user, backofficeActionLoginMFACompleted) {
+	if !api.mintAndRespondAfterAuth(w, r, user, user.PasswordHash, backofficeMFASignIn) {
 		return
 	}
 }
@@ -221,6 +231,9 @@ func (api *BackofficeAuthAPI) issueBackofficeMFAToken(user *models.BackofficeUse
 		"token_type": backofficeMFATokenType,
 		"exp":        expiresAt.Unix(),
 		"iat":        time.Now().Unix(),
+		// The password step 1 checked, so step 2 can tell whether it
+		// changed in between (challengePasswordChanged).
+		mfaPasswordFingerprintClaim: passwordFingerprint(api.mfaPasswordKey, user.PasswordHash),
 	})
 	signed, err := token.SignedString(api.jwtSecret)
 	return signed, expiresAt, err
@@ -233,14 +246,18 @@ type backofficeMFATokenClaims struct {
 	AdminID   string
 	JTI       string
 	ExpiresAt time.Time
+	// PasswordFingerprint is passwordFingerprint of the password hash step
+	// 1 checked. Empty on a challenge issued by the previous release.
+	PasswordFingerprint string
 }
 
 // parseBackofficeMFAToken decodes a token previously issued by
 // issueBackofficeMFAToken. Rejects tokens with the wrong aud, wrong
-// token_type, missing/expired exp, missing admin_id, or a non-HMAC
-// signing alg. Mirrors auth_mfa.go::parseMFAToken's defence-in-depth
-// checks so the back-office step-2 path holds the same invariants.
-func (api *BackofficeAuthAPI) parseBackofficeMFAToken(tokenString string) (backofficeMFATokenClaims, error) {
+// token_type, missing/expired exp, missing admin_id, a non-HMAC
+// signing alg, or a jti already used to sign in (challengeUsed).
+// Mirrors auth_mfa.go::parseMFAToken's defence-in-depth checks so the
+// back-office step-2 path holds the same invariants.
+func (api *BackofficeAuthAPI) parseBackofficeMFAToken(ctx context.Context, tokenString string) (backofficeMFATokenClaims, error) {
 	var out backofficeMFATokenClaims
 	parsed, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
@@ -280,6 +297,10 @@ func (api *BackofficeAuthAPI) parseBackofficeMFAToken(tokenString string) (backo
 		return out, errors.New("missing admin_id claim")
 	}
 	out.JTI, _ = claims["jti"].(string)
+	if challengeUsed(ctx, api.blacklistService, out.JTI) {
+		return out, errors.New("challenge already used")
+	}
 	out.ExpiresAt = time.Unix(int64(expFloat), 0)
+	out.PasswordFingerprint, _ = claims[mfaPasswordFingerprintClaim].(string)
 	return out, nil
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"math"
 	"net/http"
 	"time"
 
@@ -338,16 +337,11 @@ func serveImpersonatingRequest(
 	next.ServeHTTP(w, r.WithContext(ctx))
 }
 
-// checkBackofficeUserBlacklistIat enforces that the token's iat is
-// after the user's blacklist timestamp. Mirrors checkUserBlacklistIat.
+// checkBackofficeUserBlacklistIat enforces that the token was issued
+// after the user's blacklist timestamp (issuedByUserStamp). Mirrors
+// checkUserBlacklistIat.
 func checkBackofficeUserBlacklistIat(claims jwt.MapClaims, since time.Time) error {
-	iat, hasIat := claims["iat"].(float64)
-	if !hasIat {
-		return fmt.Errorf("backoffice session has been revoked")
-	}
-	sec, frac := math.Modf(iat)
-	iatTime := time.Unix(int64(sec), int64(frac*1e9))
-	if iatTime.Before(since) {
+	if issuedByUserStamp(claims, since) {
 		return fmt.Errorf("backoffice session has been revoked")
 	}
 	return nil
