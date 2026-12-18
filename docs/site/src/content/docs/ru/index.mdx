@@ -1,10 +1,10 @@
 ---
 title: Inventario
-description: Приложение для домашней инвентаризации, которое помнит всё, что у вас есть.
+description: Приложение для учёта домашнего имущества, которое помогает следить за всем, что у вас есть.
 template: splash
 hero:
   title: Inventario
-  tagline: Каталог всего, что у вас есть — предметы, фотографии, гарантии и где всё это лежит.
+  tagline: Каталог всего, что у вас есть, — предметы, фотографии, гарантии и где всё это хранится.
   image:
     alt: Логотип Inventario
     file: ../../../assets/logo.svg
@@ -17,23 +17,31 @@ hero:
       link: https://github.com/denisvmedia/inventario
       icon: external
       variant: minimal
+sourceHash: "8d33b7b2cb9619560285b1f3ace7a8709def562a"
 ---
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-## Разделы руководства
+## Разделы руководства \{#explore-the-guide}
 
 <CardGrid>
   <LinkCard title="Начало работы" href="./getting-started/" description="Добавьте первый предмет и освойтесь в приложении." />
-  <LinkCard title="Предметы" href="./items/" description="Записывайте всё, чем владеете: фотографии, локации, теги и цены." />
-  <LinkCard title="Локации и зоны" href="./locations-and-areas/" description="Раскладывайте предметы по локациям и зонам." />
-  <LinkCard title="Теги" href="./tags/" description="Помечайте предметы и файлы произвольными тегами." />
-  <LinkCard title="Файлы и фотографии" href="./files-and-photos/" description="Прикладывайте чеки и инструкции, распознавайте предметы через ИИ." />
-  <LinkCard title="Гарантии, займы и обслуживание" href="./warranties-loans-maintenance/" description="Не пропускайте окончание гарантии, возврат и плановое обслуживание." />
-  <LinkCard title="Отчёты и аналитика" href="./reports/" description="Готовьте отчёт для страховой по одному предмету или целой локации." />
-  <LinkCard title="Резервные копии" href="./backup-and-restore/" description="Выгружайте подписанные копии и восстанавливайте их когда нужно." />
-  <LinkCard title="Группы и совместный доступ" href="./groups-and-sharing/" description="Открывайте инвентарь тем, кому доверяете." />
-  <LinkCard title="Настройки и аккаунт" href="./settings-and-account/" description="Предпочтения, безопасность, двухфакторная аутентификация, сессии и API-токены." />
-  <LinkCard title="Свой сервер" href="./self-hosting/" description="Запустите Inventario на своей инфраструктуре." />
+  <LinkCard title="Предметы" href="./items/" description="Записывайте всё, чем владеете, с фотографиями, локациями, тегами, ценами и QR-этикетками или добавляйте сразу много предметов по чекам." />
+  <LinkCard title="Входящие" href="./inbox/" description="Найдите черновики, предметы и пакеты файлов, которые вы не закончили, и завершите каждый." />
+  <LinkCard title="Локации и зоны" href="./locations-and-areas/" description="Распределяйте предметы по локациям и зонам." />
+  <LinkCard title="Теги" href="./tags/" description="Помечайте и группируйте предметы и файлы гибкими тегами." />
+  <LinkCard title="Продавцы" href="./sellers/" description="Записывайте, где куплен каждый предмет, и смотрите всё, что куплено у одного продавца." />
+  <LinkCard title="Типы предметов" href="./item-types/" description="Ведите собственные типы предметов группы с названиями и значками и объединяйте их." />
+  <LinkCard title="Свои поля" href="./custom-fields/" description="Добавляйте к предметам поля своей группы, например госномер или байонет объектива." />
+  <LinkCard title="Файлы и фотографии" href="./files-and-photos/" description="Прикладывайте чеки и инструкции и распознавайте предметы с помощью ИИ." />
+  <LinkCard title="Гарантии, займы и обслуживание" href="./warranties-loans-maintenance/" description="Не пропускайте окончание гарантий, сроки возврата, обслуживание и собственные напоминания о предметах." />
+  <LinkCard title="Отчёты и аналитика" href="./reports/" description="Смотрите итоги группы по типам, проверяйте гарантии и готовьте страховой отчёт." />
+  <LinkCard title="Корзина" href="./trash/" description="Восстанавливайте удалённые предметы и файлы или удаляйте их окончательно." />
+  <LinkCard title="Резервное копирование и восстановление" href="./backup-and-restore/" description="Экспортируйте подписанные резервные копии и восстанавливайте их, когда нужно." />
+  <LinkCard title="Документы из других систем" href="./documents-from-other-systems/" description="Отправляйте счета из Paperless-ngx или другой системы и находите каждый как черновик во входящих." />
+  <LinkCard title="Группы и совместный доступ" href="./groups-and-sharing/" description="Открывайте доступ к инвентарю тем, кому доверяете." />
+  <LinkCard title="Настройки и учётная запись" href="./settings-and-account/" description="Параметры, безопасность, двухфакторная аутентификация, сеансы и API-токены." />
+  <LinkCard title="Собственный сервер" href="./self-hosting/" description="Запустите Inventario на своей инфраструктуре." />
+  <LinkCard title="Провайдеры входа" href="./sign-in-providers/" description="Входите через Google, GitHub или собственного провайдера удостоверений." />
   <LinkCard title="API-токены" href="./api-tokens/" description="Дайте скриптам и другим приложениям доступ к API по токену, который можно отозвать." />
 </CardGrid>
