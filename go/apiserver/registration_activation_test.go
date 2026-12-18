@@ -106,16 +106,26 @@ func (e activationEnv) user(c *qt.C, email string) *models.User {
 // resend asks for a new verification link, checks that the answer is the
 // one an unknown address gets, and returns the account's tokens afterwards.
 // The link is stored after the answer and before its email, so the tokens
-// are read once the email went out, or after a short wait for none.
+// are read once the email went out. An account that does not wait for its
+// confirmation gets no link; for it the tokens are read after a short wait,
+// in which a link sent by mistake would show.
 func (e activationEnv) resend(c *qt.C, email string) []*models.EmailVerification {
 	c.Helper()
+	expectLink := e.user(c, email).AwaitsEmailConfirmation()
 	unknown := e.post(c, "/api/v1/resend-verification", map[string]string{"email": "nobody@example.com"})
 	rr := e.post(c, "/api/v1/resend-verification", map[string]string{"email": email})
 	c.Assert(rr.Code, qt.Equals, unknown.Code)
 	c.Assert(rr.Body.String(), qt.Equals, unknown.Body.String())
+	wait := 300 * time.Millisecond
+	if expectLink {
+		wait = 5 * time.Second
+	}
 	select {
 	case <-e.emails.verification:
-	case <-time.After(300 * time.Millisecond):
+	case <-time.After(wait):
+		if expectLink {
+			c.Fatal("no verification email after the resend")
+		}
 	}
 	return must.Must(e.params.FactorySet.EmailVerificationRegistry.GetByUserID(context.Background(), e.user(c, email).ID))
 }
