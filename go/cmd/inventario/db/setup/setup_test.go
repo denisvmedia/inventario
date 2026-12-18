@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"testing"
 	"time"
 
@@ -245,6 +246,49 @@ func TestDataSetupManager_SetupInitialDataset_AdminInDefaultTenant(t *testing.T)
 	c.Assert(users, qt.Equals, 1)
 }
 
+// Helm and Compose run setup on every deploy. An admin whose password the
+// password rule came to refuse after it was stored must not stop the run:
+// the rule applies only when setup creates the admin.
+func TestDataSetupManager_SetupInitialDataset_ExistingAdminKeepsARefusedPassword(t *testing.T) {
+	c := qt.New(t)
+
+	db := setupTestDatabase(c)
+	defer db.Close()
+
+	opts := setup.DefaultSetupOptions()
+	opts.AdminEmail = "existing@example.com"
+	_, err := setup.NewDataSetupManager(db, nil).SetupInitialDataset(context.Background(), opts)
+	c.Assert(err, qt.IsNil)
+
+	opts.AdminPassword = "Admin123"
+	c.Assert(models.ValidatePassword(opts.AdminPassword, models.PasswordContext{}), qt.IsNotNil)
+	result, err := setup.NewDataSetupManager(db, nil).SetupInitialDataset(context.Background(), opts)
+	c.Assert(err, qt.IsNil)
+	c.Assert(result.UsersCreated, qt.Equals, 0)
+}
+
+// A new admin gets the whole password rule, in a dry run too.
+func TestDataSetupManager_SetupInitialDataset_RefusesACommonPasswordForANewAdmin(t *testing.T) {
+	for _, dryRun := range []bool{false, true} {
+		t.Run(fmt.Sprintf("dry run %t", dryRun), func(t *testing.T) {
+			c := qt.New(t)
+
+			db := setupTestDatabase(c)
+			defer db.Close()
+
+			opts := setup.DefaultSetupOptions()
+			opts.AdminPassword = "Admin123"
+			opts.DryRun = dryRun
+			_, err := setup.NewDataSetupManager(db, nil).SetupInitialDataset(context.Background(), opts)
+			c.Assert(err, qt.ErrorMatches, "failed to create/update admin user: admin password refused: password is one of the most common passwords, or one of them with digits or symbols added")
+
+			var users int
+			c.Assert(db.QueryRow("SELECT COUNT(*) FROM users").Scan(&users), qt.IsNil)
+			c.Assert(users, qt.Equals, 0)
+		})
+	}
+}
+
 func TestDataSetupManager_SetupInitialDataset_AssignUserIDsToEntities(t *testing.T) {
 	c := qt.New(t)
 
@@ -362,7 +406,7 @@ func TestDefaultSetupOptions(t *testing.T) {
 	c.Assert(opts.DefaultTenantSlug, qt.Equals, "default")
 	c.Assert(opts.DefaultTenantRegistrationMode, qt.Equals, models.RegistrationModeClosed)
 	c.Assert(opts.AdminEmail, qt.Equals, "admin@example.com")
-	c.Assert(opts.AdminPassword, qt.Equals, "Admin123")
+	c.Assert(opts.AdminPassword, qt.Equals, "Change-Me-Admin-1")
 	c.Assert(opts.AdminName, qt.Equals, "System Administrator")
 	c.Assert(opts.DryRun, qt.IsFalse)
 }

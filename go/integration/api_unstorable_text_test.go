@@ -50,8 +50,8 @@ func TestAPI_NULCharactersAreRefusedBeforeTheDatabase(t *testing.T) {
 		{name: "profile name", method: http.MethodPut, url: server.URL + "/api/v1/auth/me", body: `{"name":"P\u0000"}`, token: token},
 		{name: "item id in the path", method: http.MethodGet, url: group + "/commodities/a%00b", token: token},
 		{name: "group slug in the path", method: http.MethodGet, url: server.URL + "/api/v1/g/a%00b/commodities", token: token},
-		{name: "sign-up name for a new email", method: http.MethodPost, url: server.URL + "/api/v1/register", body: `{"email":"nul-new@example.com","password":"Password123","name":"N\u0000"}`},
-		{name: "sign-up name for a known email", method: http.MethodPost, url: server.URL + "/api/v1/register", body: `{"email":"` + user1.user.Email + `","password":"Password123","name":"N\u0000"}`},
+		{name: "sign-up name for a new email", method: http.MethodPost, url: server.URL + "/api/v1/register", body: `{"email":"nul-new@example.com","password":"Lantern-Pebble-42","name":"N\u0000"}`},
+		{name: "sign-up name for a known email", method: http.MethodPost, url: server.URL + "/api/v1/register", body: `{"email":"` + user1.user.Email + `","password":"Lantern-Pebble-42","name":"N\u0000"}`},
 	} {
 		c.Run(tc.name, func(c *qt.C) {
 			status, body := doTextRequest(c, tc.method, tc.url, tc.body, tc.token)

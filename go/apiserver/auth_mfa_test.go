@@ -37,7 +37,7 @@ type authMFAFixture struct {
 	router       chi.Router
 }
 
-const mfaTestPassword = "Password123"
+const mfaTestPassword = "Lantern-Pebble-42"
 
 func newAuthMFAFixture(t *testing.T) *authMFAFixture {
 	t.Helper()

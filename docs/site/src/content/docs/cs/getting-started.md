@@ -1,7 +1,7 @@
 ---
 title: Začínáme
 description: Rychlá prohlídka Inventaria a postup, jak přidat první položku ručně nebo pomocí AI.
-sourceHash: "8d000e2eeef71fe90d20720566e873b014a90af4"
+sourceHash: "d9a72f78068a052ebe0e17a2eff70544acff5a44"
 ---
 
 Vítejte! Inventario vám pomůže mít přehled o všem, co vlastníte: co to je, kde to je, kolik to stálo a které záruky ještě platí. Tato stránka vás provede od prázdného účtu k první uložené položce a pak vás odkáže na podrobnější návody.
@@ -27,6 +27,21 @@ heslo, přijměte podmínky a klikněte na **Vytvořit účet**.
 Heslo musí mít alespoň 8 znaků a může jich mít až 256. Počítají se jakékoli
 znaky: písmena libovolné abecedy, číslice, symboly i mezery. Několik
 nesouvisejících slov dá heslo, které se snadno pamatuje a těžko uhodne.
+
+Inventario odmítne heslo, které se snadno uhodne, a formulář řekne, které
+z těchto pravidel porušuje:
+
+- **Běžné heslo**: jedno z asi 144 000 hesel, která lidé používají nejčastěji,
+  i s číslicemi nebo symboly přidanými na začátek nebo na konec
+  (`Password123`, `!!monkey!!`), napsané s klávesnicí přepnutou na jiné
+  rozložení (americké, ruské nebo české) nebo bez diakritiky. Provozovatel
+  vašeho serveru může do seznamu přidat vlastní hesla.
+- **Vaše vlastní údaje**: slovo „inventario“, vaše e-mailová adresa nebo
+  jméno, nebo jejich část, třeba část e-mailu před zavináčem nebo jedno slovo
+  jména (`jana.novakova`, `Novakova1990`).
+- **Jednoduchý vzor**: jeden znak nebo skupina znaků stále dokola
+  (`aaaaaaaa`, `abcabcabc`), posloupnost (`abcdefgh`, `87654321`) nebo řada
+  kláves (`qwertyui`, `asdfghjk`).
 
 Další obrazovka vám v jazyce, ve kterém jste se zaregistrovali, sdělí, na co
 váš účet čeká:

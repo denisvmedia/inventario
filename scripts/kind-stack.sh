@@ -36,8 +36,7 @@ KIND_CACHE_DIR="${KIND_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/inventario-kin
 PORT_FORWARD_PORT="${PORT_FORWARD_PORT:-3333}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
 # Must match k8s/dev/inventario/secret.yaml's INVENTARIO_MIGRATE_DATA_ADMIN_PASSWORD.
-# Bumped from `admin123` after #1577 added password complexity rules.
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-Admin123}"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-Change-Me-Admin-1}"
 EXPECTED_LOCATION_NAME="${EXPECTED_LOCATION_NAME:-Home}"
 
 STATE_DIR="${STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/inventario-kind-stack/$KIND_CLUSTER_NAME}"
@@ -60,7 +59,7 @@ Environment overrides (current values shown):
   APP_IMAGE               $APP_IMAGE
   PORT_FORWARD_PORT       $PORT_FORWARD_PORT
   ADMIN_EMAIL             $ADMIN_EMAIL
-  ADMIN_PASSWORD          (hidden — defaults to Admin123)
+  ADMIN_PASSWORD          (hidden — defaults to Change-Me-Admin-1)
   KIND_VERSION            $KIND_VERSION (auto-downloaded if kind missing)
   STATE_DIR               $STATE_DIR
 
@@ -332,7 +331,7 @@ cmd_up() {
 Stack is up.
   url:      http://127.0.0.1:$PORT_FORWARD_PORT
   email:    $ADMIN_EMAIL
-  password: (default Admin123 from k8s/dev/inventario/secret.yaml; override via ADMIN_PASSWORD)
+  password: (default Change-Me-Admin-1 from k8s/dev/inventario/secret.yaml; override via ADMIN_PASSWORD)
   cluster:  $KIND_CLUSTER_NAME
   context:  $KUBECTL_CONTEXT
   ns:       $K8S_NAMESPACE

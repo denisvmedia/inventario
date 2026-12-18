@@ -281,8 +281,9 @@ gen_secret() {
   printf '%s' "$s"
 }
 
-# Returns 0 only if the password has 8 to 256 characters (the backend's
-# ValidatePassword policy) and .env carries it unchanged. Used in an `if` so
+# Returns 0 only if the password has 8 to 256 characters (the length part of
+# the backend's password rule, models.ValidatePassword; the server checks the
+# rest when it creates the account) and .env carries it unchanged. Used in an `if` so
 # `set -e` is exempt. It counts UTF-8 code points, as the server counts
 # characters, by dropping continuation bytes, so the shell locale does not
 # change the count. write_env stores the value unquoted, and Compose drops

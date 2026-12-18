@@ -83,7 +83,7 @@ func TestItemTypes_MemberTypesGoToTheOwner_Postgres(t *testing.T) {
 		Name:                "Member",
 		IsActive:            true,
 	}
-	c.Assert(memberModel.SetPassword("Password123"), qt.IsNil)
+	c.Assert(memberModel.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	member, err := fx.factorySet.UserRegistry.Create(ctx, memberModel)
 	c.Assert(err, qt.IsNil)
 
@@ -149,7 +149,7 @@ func TestItemTypes_HandoverPicksAdminThenJoinOrder_Postgres(t *testing.T) {
 			Name:                name,
 			IsActive:            true,
 		}
-		c.Assert(m.SetPassword("Password123"), qt.IsNil)
+		c.Assert(m.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 		u, err := fx.factorySet.UserRegistry.Create(ctx, m)
 		c.Assert(err, qt.IsNil)
 		return u

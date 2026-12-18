@@ -47,7 +47,7 @@ func newFailedJobsEnv(c *qt.C) *failedJobsEnv {
 			Name:                email,
 			IsActive:            true,
 		}
-		must.Assert(u.SetPassword("Password123"))
+		must.Assert(u.SetPassword("Lantern-Pebble-42"))
 		return must.Must(fs.UserRegistry.Create(context.Background(), u))
 	}
 	member := newUser("member@example.com")

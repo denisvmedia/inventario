@@ -83,7 +83,7 @@ func createTestUserDirect(c *qt.C, params apiserver.Params, tenantID, email stri
 		Name:                email,
 		IsActive:            isActive,
 	}
-	must.Assert(u.SetPassword("Password123"))
+	must.Assert(u.SetPassword("Lantern-Pebble-42"))
 	created := must.Must(params.FactorySet.UserRegistry.Create(context.Background(), u))
 	if isSystemAdmin {
 		must.Must(params.FactorySet.SystemAdminGrantRegistry.Grant(context.Background(), created.ID, nil))

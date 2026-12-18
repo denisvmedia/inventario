@@ -41,7 +41,7 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 	c.Run("an over-long email is refused", func(c *qt.C) {
 		rr := postLogin(t, env.handler, map[string]any{
 			"email":    strings.Repeat("a", 244) + "@example.com", // 256 bytes
-			"password": "Password123",
+			"password": "Lantern-Pebble-42",
 		})
 		c.Assert(rr.Code, qt.Equals, http.StatusBadRequest)
 		c.Assert(rr.Body.String(), qt.Contains, "too long")
@@ -62,7 +62,7 @@ func TestLogin_FieldLengthCaps(t *testing.T) {
 	c.Run("an email at the cap reaches the lookup", func(c *qt.C) {
 		rr := postLogin(t, env.handler, map[string]any{
 			"email":    strings.Repeat("a", 242) + "@example.com", // 254 bytes
-			"password": "Password123",
+			"password": "Lantern-Pebble-42",
 		})
 		c.Assert(rr.Code, qt.Equals, http.StatusUnauthorized,
 			qt.Commentf("a legal 254-byte address was rejected as malformed: %s", rr.Body.String()))

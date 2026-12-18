@@ -18,8 +18,9 @@ import (
 type Command struct {
 	command.Base
 
-	cfg      bootstrap.Config
-	dbConfig shared.DatabaseConfig
+	cfg       bootstrap.Config
+	dbConfig  shared.DatabaseConfig
+	blocklist shared.PasswordBlocklistConfig
 }
 
 // New constructs the `run` command and its all/apiserver/workers subcommands.
@@ -97,11 +98,17 @@ and is kept for backward compatibility.`,
 
 	bootstrap.RegisterFlags(c.Cmd(), &c.cfg, &c.dbConfig)
 
+	allCmd := all.New(&c.cfg, &c.dbConfig).Cmd()
+	apiserverCmd := apiserver.New(&c.cfg, &c.dbConfig).Cmd()
 	c.Cmd().AddCommand(
-		all.New(&c.cfg, &c.dbConfig).Cmd(),
-		apiserver.New(&c.cfg, &c.dbConfig).Cmd(),
+		allCmd,
+		apiserverCmd,
 		workers.New(&c.cfg, &c.dbConfig).Cmd(),
 	)
+	// The commands that serve the API set passwords; the workers do not.
+	for _, cmd := range []*cobra.Command{c.Cmd(), allCmd, apiserverCmd} {
+		shared.RegisterPasswordBlocklistFlags(cmd, &c.blocklist)
+	}
 
 	return c
 }

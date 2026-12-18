@@ -41,7 +41,7 @@ func TestExportHardDelete(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	// Create user context and get user-aware registry set
@@ -104,7 +104,7 @@ func TestExportListExcludesDeleted(t *testing.T) {
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "test-tenant-id"},
 		Email:               "test@example.com", Name: "Test User", IsActive: true,
 	}
-	must.Assert(testUserTemplate.SetPassword("Password123"))
+	must.Assert(testUserTemplate.SetPassword("Lantern-Pebble-42"))
 	testUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUserTemplate))
 
 	// Create user context and get user-aware registry set
@@ -181,7 +181,7 @@ func TestExportListWithDeletedParameter(t *testing.T) {
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: "test-tenant-id"},
 		Email:               "test@example.com", Name: "Test User", IsActive: true,
 	}
-	must.Assert(testUserTemplate.SetPassword("Password123"))
+	must.Assert(testUserTemplate.SetPassword("Lantern-Pebble-42"))
 	testUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUserTemplate))
 
 	// Create user context and get user-aware registry set
@@ -257,7 +257,7 @@ func TestExportCreate_SetsCreatedDate(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	// Create user context (registrySet not needed for this test)
@@ -335,7 +335,7 @@ func TestExportCreate_EmptyDescription_SynthesisesDefault(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	r := chi.NewRouter()
@@ -406,7 +406,7 @@ func TestExportCreate_WhitespaceDescription_SynthesisesDefault(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	r := chi.NewRouter()
@@ -471,7 +471,7 @@ func TestExportCreate_LongWhitespaceDescription_SynthesisesDefault(t *testing.T)
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	r := chi.NewRouter()
@@ -536,7 +536,7 @@ func TestExportCreate_NonWhitespaceTooLongDescription_Rejects(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	r := chi.NewRouter()
@@ -593,7 +593,7 @@ func TestExportCreate_StoresFileDataTrue(t *testing.T) {
 				Name:                "Test User",
 				IsActive:            true,
 			}
-			testUser.SetPassword("Password123")
+			testUser.SetPassword("Lantern-Pebble-42")
 			createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 			r := chi.NewRouter()
@@ -643,7 +643,7 @@ func TestImportExport_ForeignTenantSourcePath_Rejected(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	must.Assert(testUser.SetPassword("Password123"))
+	must.Assert(testUser.SetPassword("Lantern-Pebble-42"))
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	r := chi.NewRouter()
@@ -701,7 +701,7 @@ func TestImportExport_OwnTenantSourcePath_Accepted(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	must.Assert(testUser.SetPassword("Password123"))
+	must.Assert(testUser.SetPassword("Lantern-Pebble-42"))
 	createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 	r := chi.NewRouter()
@@ -844,7 +844,7 @@ func TestGenerateExportSignedURL(t *testing.T) {
 				Name:                "Test User",
 				IsActive:            true,
 			}
-			must.Assert(testUser.SetPassword("Password123"))
+			must.Assert(testUser.SetPassword("Lantern-Pebble-42"))
 			createdUser := must.Must(factorySet.UserRegistry.Create(context.Background(), testUser))
 
 			ctx := appctx.WithUser(context.Background(), createdUser)
@@ -928,7 +928,7 @@ func TestGenerateExportSignedURL_NonAdminMemberAllowed(t *testing.T) {
 		Name:                "Viewer Member",
 		IsActive:            true,
 	}
-	must.Assert(memberTemplate.SetPassword("Password123"))
+	must.Assert(memberTemplate.SetPassword("Lantern-Pebble-42"))
 	memberUser := must.Must(params.FactorySet.UserRegistry.Create(context.Background(), memberTemplate))
 	must.Must(params.FactorySet.GroupMembershipRegistry.Create(context.Background(), models.GroupMembership{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantID},

@@ -28,6 +28,7 @@ type Command struct {
 
 	config    Config
 	blacklist tokenblacklist.Config
+	blocklist shared.PasswordBlocklistConfig
 }
 
 // New creates a new user update command
@@ -108,6 +109,7 @@ Examples:
 	})
 
 	c.registerFlags()
+	shared.RegisterPasswordBlocklistFlags(c.Cmd(), &c.blocklist)
 
 	return c
 }
@@ -184,7 +186,7 @@ func (c *Command) updateUser(cfg *Config, dbConfig *shared.DatabaseConfig, idOrE
 	fmt.Fprintf(out, "Current tenant: %s (%s)\n\n", currentTenant.Name, currentTenant.Slug)
 
 	// Build the update request from the flags the operator actually provided.
-	req, changes, err := c.buildUpdateRequest(cfg, adminService)
+	req, changes, err := c.buildUpdateRequest(cfg, adminService, originalUser)
 	if err != nil {
 		return err
 	}
@@ -284,8 +286,9 @@ func (c *Command) applyUpdate(adminService *admin.Service, idOrEmail string, req
 // buildUpdateRequest assembles an admin.UserUpdateRequest from the flags that
 // were explicitly set, and returns a human-readable list of the changes. Only
 // flags the operator provided are included so unset flags never overwrite an
-// existing column.
-func (c *Command) buildUpdateRequest(cfg *Config, adminService *admin.Service) (admin.UserUpdateRequest, []string, error) {
+// existing column. user is the stored user, whose email and name a new
+// password must not be.
+func (c *Command) buildUpdateRequest(cfg *Config, adminService *admin.Service, user *models.User) (admin.UserUpdateRequest, []string, error) {
 	flags := c.Cmd().Flags()
 
 	var req admin.UserUpdateRequest
@@ -325,7 +328,16 @@ func (c *Command) buildUpdateRequest(cfg *Config, adminService *admin.Service) (
 	}
 
 	if flags.Changed("password") && cfg.Password {
-		password, err := c.collectPassword()
+		// The password must not be the email or the name the user has
+		// after this update.
+		pc := models.PasswordContext{Email: user.Email, Name: user.Name}
+		if req.Email != nil {
+			pc.Email = *req.Email
+		}
+		if req.Name != nil {
+			pc.Name = *req.Name
+		}
+		password, err := c.collectPassword(pc)
 		if err != nil {
 			return admin.UserUpdateRequest{}, nil, err
 		}
@@ -350,12 +362,13 @@ func (c *Command) resolveTenantID(tenantIDOrSlug string, adminService *admin.Ser
 	return tenant.ID, nil
 }
 
-// collectPassword prompts for a new password securely with strength validation.
-func (c *Command) collectPassword() (string, error) {
+// collectPassword prompts for a new password securely. The prompt refuses a
+// password the server would not store for the account pc describes.
+func (c *Command) collectPassword(pc models.PasswordContext) (string, error) {
 	ctx := context.Background()
 	reader := input.NewReader(os.Stdin, c.Cmd().OutOrStdout())
 	passwordField := input.NewPasswordField("New password", reader).
-		ValidateStrength()
+		ValidateStrength(pc)
 
 	value, err := passwordField.Prompt(ctx)
 	if err != nil {

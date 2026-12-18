@@ -48,7 +48,7 @@ func DefaultSetupOptions() SetupOptions {
 		DefaultTenantSlug:             "default",
 		DefaultTenantRegistrationMode: models.RegistrationModeClosed,
 		AdminEmail:                    "admin@example.com",
-		AdminPassword:                 "Admin123",
+		AdminPassword:                 "Change-Me-Admin-1",
 		AdminName:                     "System Administrator",
 		DryRun:                        false,
 	}
@@ -222,12 +222,12 @@ func (m *DataSetupManager) createDefaultTenant(ctx context.Context, tx *sql.Tx, 
 
 // createOrUpdateAdminUser creates or updates the admin user
 func (m *DataSetupManager) createOrUpdateAdminUser(ctx context.Context, tx *sql.Tx, opts SetupOptions, result *SetupResult) (string, error) {
-	// Validate the configured admin password up front so a refused password
-	// surfaces as a clear, distinct error on every path (create, update, and
-	// --dry-run) instead of the generic "failed to hash password" deep in the
-	// create branch. SetPassword also validates internally; this just wraps it
-	// with an actionable message for operators reading init-data logs.
-	if err := models.ValidatePassword(opts.AdminPassword); err != nil {
+	// Only the length rule is checked on every run. Helm and Compose run setup
+	// on every deploy, also when the admin exists, and setup never changes the
+	// password of an admin that exists, so a configured password the rest of
+	// the rule refuses must not stop such a run. The whole rule applies where
+	// the admin is created, below.
+	if err := models.ValidatePasswordLength(opts.AdminPassword); err != nil {
 		return "", fmt.Errorf("admin password must be 8 to 256 characters: %w", err)
 	}
 
@@ -262,7 +262,12 @@ func (m *DataSetupManager) createOrUpdateAdminUser(ctx context.Context, tx *sql.
 		return "", fmt.Errorf("failed to check user existence: %w", err)
 	}
 
-	// Create new admin user
+	// Create new admin user. The whole password rule applies here, before the
+	// dry run reports, so a dry run tells whether the password would be
+	// refused.
+	if err := models.ValidatePassword(opts.AdminPassword, models.PasswordContext{Email: opts.AdminEmail, Name: opts.AdminName}); err != nil {
+		return "", fmt.Errorf("admin password refused: %w", err)
+	}
 	adminUserID := uuid.New().String()
 
 	if opts.DryRun {

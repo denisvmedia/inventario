@@ -26,6 +26,21 @@ The password needs at least 8 characters, and can have up to 256. Any
 characters count: letters of any alphabet, digits, symbols and spaces. A few
 unrelated words make a password that is easy to remember and hard to guess.
 
+Inventario refuses a password that is easy to guess, and the form says which
+of these rules it breaks:
+
+- **A common password**: one of about 144,000 passwords that people use most,
+  also with digits or symbols added at the start or the end (`Password123`,
+  `!!monkey!!`), typed with the keyboard set to another layout (US, Russian or
+  Czech), or written without accents. The operator of your server can add
+  passwords of their own to the list.
+- **Your own details**: the word "inventario", your email address or your
+  name, or a part of them, such as the part of the email before the @ or one
+  word of the name (`jana.novakova`, `Novakova1990`).
+- **A simple pattern**: one character or group of characters repeated
+  (`aaaaaaaa`, `abcabcabc`), a sequence (`abcdefgh`, `87654321`), or a row of
+  keys (`qwertyui`, `asdfghjk`).
+
 The next screen says what your account is waiting for, in the language you
 signed up in:
 

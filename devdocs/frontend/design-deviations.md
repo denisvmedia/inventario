@@ -1280,8 +1280,8 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 - **Issue/PR**: #3355 / #3365; rule changed 2026-12-18
 - **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) puts "Use 8+ characters with letters and numbers" under the strength bars of the sign-up password.
-- **Reality**: `frontend/src/components/auth/PasswordStrengthMeter.tsx`, on the sign-up, password reset, change password and set password forms, shows "Use at least 8 characters. A few unrelated words are easy to remember and hard to guess." under an empty field. A form shows one `FieldError` when a password has fewer than 8 or more than 256 characters. The layout is unchanged.
-- **Why**: The server takes any password of 8 to 256 characters (`models.ValidatePassword` in `go/models/user.go`) and asks for nothing else. The mock's copy reads as a requirement for letters and numbers that the server does not have.
+- **Reality**: `frontend/src/components/auth/PasswordStrengthMeter.tsx`, on the sign-up, password reset, change password and set password forms, shows "Use at least 8 characters. A few unrelated words are easy to remember and hard to guess." under an empty field. A form shows one `FieldError` when a password has fewer than 8 or more than 256 characters, or when the server refuses it as common, personal or a pattern. The layout is unchanged.
+- **Why**: The server's rule (`models.ValidatePassword` in `go/models/password_rule.go`) is 8 to 256 characters of any kind that are not a common password, the account's email or name, or a simple pattern; it does not ask for letters and numbers. The mock's copy reads as a requirement for letters and numbers that the server does not have.
 - **Approved by**: user (explicit), 2026-12-17; the rule itself, 2026-12-18.
 - **Reversion plan**: Permanent while the server keeps the rule; the upstream mock can take the same copy.
 

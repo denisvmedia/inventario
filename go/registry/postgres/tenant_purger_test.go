@@ -47,7 +47,7 @@ func seedTenantWithDependents(c *qt.C, ctx context.Context, fs *registry.Factory
 		Name:                "Admin " + slug,
 		IsActive:            true,
 	}
-	c.Assert(user.SetPassword("Password123"), qt.IsNil)
+	c.Assert(user.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	createdUser, err := fs.UserRegistry.Create(ctx, user)
 	c.Assert(err, qt.IsNil)
 

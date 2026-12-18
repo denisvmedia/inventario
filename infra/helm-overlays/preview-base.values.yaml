@@ -93,9 +93,10 @@ email:
 # `ttlSecondsAfterFinished` on the Job (template-level) so ArgoCD selfHeal
 # doesn't see drift and re-trigger migrations every 24h.
 #
-# initData.adminPassword: NOT set here. The chart's `env-default` of
-# "admin123" fails the binary's password complexity check (≥8 chars +
-# uppercase), so each consuming Application must wire a real password:
+# initData.adminPassword: NOT set here. The chart has no default, and the
+# binary refuses an admin password that breaks the password rule
+# (models.ValidatePassword), so each consuming Application must wire a real
+# password:
 #   - infra/argocd/applicationset-master.yaml sets
 #     `secrets.existingSecret: inventario-admin` so the chart reads
 #     SETUP_ADMIN_PASSWORD from the sops-sourced Secret materialized in

@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"go.5x5.cz/inventario/apiserver"
+	"go.5x5.cz/inventario/internal/checkers"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry/memory"
 	"go.5x5.cz/inventario/services"
@@ -157,7 +158,7 @@ func TestHandleResetPassword(t *testing.T) {
 		c.Assert(err, qt.IsNil)
 
 		r := makeRouter(prReg, userReg)
-		body, _ := json.Marshal(map[string]string{"token": token, "new_password": "NewPassword456"})
+		body, _ := json.Marshal(map[string]string{"token": token, "new_password": "Orchard-Velvet-27"})
 		req := httptest.NewRequest(http.MethodPost, "/reset-password", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -166,7 +167,7 @@ func TestHandleResetPassword(t *testing.T) {
 
 		// Password must actually be updated.
 		updated, _ := userReg.Get(t.Context(), user.ID)
-		c.Assert(updated.CheckPassword("NewPassword456"), qt.IsTrue)
+		c.Assert(updated.CheckPassword("Orchard-Velvet-27"), qt.IsTrue)
 		c.Assert(updated.CheckPassword("OldPassword123"), qt.IsFalse)
 
 		// Token must be consumed (deleted).
@@ -177,7 +178,7 @@ func TestHandleResetPassword(t *testing.T) {
 	t.Run("invalid token returns 400", func(t *testing.T) {
 		c := qt.New(t)
 		r := makeRouter(memory.NewPasswordResetRegistry(), &mockUserRegistryForAuth{users: map[string]*models.User{}})
-		body, _ := json.Marshal(map[string]string{"token": "no-such-token", "new_password": "NewPassword456"})
+		body, _ := json.Marshal(map[string]string{"token": "no-such-token", "new_password": "Orchard-Velvet-27"})
 		req := httptest.NewRequest(http.MethodPost, "/reset-password", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -202,7 +203,7 @@ func TestHandleResetPassword(t *testing.T) {
 		c.Assert(err, qt.IsNil)
 
 		r := makeRouter(prReg, userReg)
-		body, _ := json.Marshal(map[string]string{"token": token, "new_password": "NewPassword456"})
+		body, _ := json.Marshal(map[string]string{"token": token, "new_password": "Orchard-Velvet-27"})
 		req := httptest.NewRequest(http.MethodPost, "/reset-password", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -213,7 +214,7 @@ func TestHandleResetPassword(t *testing.T) {
 	t.Run("missing token returns 400", func(t *testing.T) {
 		c := qt.New(t)
 		r := makeRouter(memory.NewPasswordResetRegistry(), &mockUserRegistryForAuth{users: map[string]*models.User{}})
-		body, _ := json.Marshal(map[string]string{"new_password": "NewPassword456"})
+		body, _ := json.Marshal(map[string]string{"new_password": "Orchard-Velvet-27"})
 		req := httptest.NewRequest(http.MethodPost, "/reset-password", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -269,9 +270,45 @@ func TestHandleResetPassword(t *testing.T) {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 		c.Assert(w.Code, qt.Equals, http.StatusBadRequest)
-		c.Assert(w.Body.String(), qt.Equals, "password must be at most 256 characters long\n")
+		c.Assert(w.Body.Bytes(), checkers.JSONPathEquals("$.errors[0].code"), models.PasswordTooLongCode)
+		c.Assert(w.Body.Bytes(), checkers.JSONPathEquals("$.errors[0].error.error.new_password"), "password must be at most 256 characters long")
 
 		// The user can try again with a shorter password.
+		_, err = prReg.GetByToken(t.Context(), token)
+		c.Assert(err, qt.IsNil)
+		stored, err := userReg.Get(t.Context(), user.ID)
+		c.Assert(err, qt.IsNil)
+		c.Assert(stored.CheckPassword("OldPassword123"), qt.IsTrue)
+	})
+
+	// The account's email and name are known only once the token is looked
+	// up, so the personal rule runs after the lookup. The refusal must still
+	// leave the token usable and the password unchanged.
+	t.Run("password that is the account's name returns 400 and keeps the token", func(t *testing.T) {
+		c := qt.New(t)
+		user := makePasswordResetUser()
+		userReg := &mockUserRegistryForAuth{users: map[string]*models.User{user.ID: user}}
+		prReg := memory.NewPasswordResetRegistry()
+		token, err := models.GeneratePasswordResetToken()
+		c.Assert(err, qt.IsNil)
+		_, err = prReg.Create(t.Context(), models.PasswordReset{
+			UserID:    user.ID,
+			TenantID:  testTenantID,
+			Email:     user.Email,
+			Token:     token,
+			ExpiresAt: time.Now().Add(time.Hour),
+		})
+		c.Assert(err, qt.IsNil)
+
+		r := makeRouter(prReg, userReg)
+		body, _ := json.Marshal(map[string]string{"token": token, "new_password": "ResetUser!!"})
+		req := httptest.NewRequest(http.MethodPost, "/reset-password", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		c.Assert(w.Code, qt.Equals, http.StatusBadRequest)
+		c.Assert(w.Body.Bytes(), checkers.JSONPathEquals("$.errors[0].code"), models.PasswordPersonalCode)
+
 		_, err = prReg.GetByToken(t.Context(), token)
 		c.Assert(err, qt.IsNil)
 		stored, err := userReg.Get(t.Context(), user.ID)

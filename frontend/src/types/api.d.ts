@@ -2766,7 +2766,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request - a missing field, or a new password that is not 8 to 256 characters */
+                /** @description Bad Request - a missing field, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -15850,7 +15850,11 @@ export type paths = {
          * Register a new user
          * @description Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).
          *     The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters
-         *     of any kind except U+0000, which no request to the API may carry.
+         *     of any kind except U+0000, which no request to the API may carry, and is not a common password (or one with digits or symbols added),
+         *     the service name, the email or the name or a part of them, or a simple pattern such as aaaaaaaa, abcdefgh or qwertyui.
+         *     A refused password gets 400 with a JSON:API error whose code names the rule: validation_password_too_short,
+         *     validation_password_too_long, validation_password_common, validation_password_personal or validation_password_pattern.
+         *     POST /reset-password and POST /auth/change-password refuse a new password the same way.
          */
         post: {
             parameters: {
@@ -16015,7 +16019,7 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request - missing, invalid, or expired token, or a new password that is not 8 to 256 characters */
+                /** @description Bad Request - missing, invalid, or expired token, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register */
                 400: {
                     headers: {
                         [name: string]: unknown;

@@ -99,7 +99,7 @@ func TestRequestID_IsOnTheLogLinesTheRequestWrites(t *testing.T) {
 			name:   "a line from a handler",
 			method: http.MethodPost,
 			path:   func(*apiTokenEnv) string { return "/api/v1/auth/login" },
-			body:   map[string]any{"email": "nobody@example.com", "password": "Password123"},
+			body:   map[string]any{"email": "nobody@example.com", "password": "Lantern-Pebble-42"},
 			status: http.StatusUnauthorized,
 			msg:    "Failed login attempt: user not found",
 		},

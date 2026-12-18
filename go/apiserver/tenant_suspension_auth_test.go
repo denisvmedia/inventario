@@ -119,7 +119,7 @@ func TestSuspendedTenant_RefusedOnItsOwnHost(t *testing.T) {
 		name string
 		req  suspensionRequest
 	}{
-		{"password login", suspensionRequest{method: http.MethodPost, path: "/api/v1/auth/login", body: map[string]string{"email": user.Email, "password": "Password123"}}},
+		{"password login", suspensionRequest{method: http.MethodPost, path: "/api/v1/auth/login", body: map[string]string{"email": user.Email, "password": "Lantern-Pebble-42"}}},
 		{"MFA login", suspensionRequest{method: http.MethodPost, path: "/api/v1/auth/login/mfa", body: map[string]string{"mfa_token": mfaChallengeFor(c, user), "totp_code": "000000"}}},
 		{"refresh", suspensionRequest{method: http.MethodPost, path: "/api/v1/auth/refresh", body: map[string]string{}, refresh: refresh}},
 		{"magic link request", suspensionRequest{method: http.MethodPost, path: "/api/v1/auth/magic-link/request", body: map[string]string{"email": user.Email}}},

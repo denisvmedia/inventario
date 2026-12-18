@@ -167,7 +167,7 @@ func (api *PasswordResetAPI) handleForgotPassword(w http.ResponseWriter, r *http
 // @Produce json
 // @Param data body ResetPasswordRequest true "Reset token and new password"
 // @Success 200 {object} map[string]string "OK"
-// @Failure 400 {string} string "Bad Request - missing, invalid, or expired token, or a new password that is not 8 to 256 characters"
+// @Failure 400 {string} string "Bad Request - missing, invalid, or expired token, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register"
 // @Failure 500 {string} string "Internal Server Error"
 // @Router /reset-password [post]
 func (api *PasswordResetAPI) handleResetPassword(w http.ResponseWriter, r *http.Request) {
@@ -184,8 +184,10 @@ func (api *PasswordResetAPI) handleResetPassword(w http.ResponseWriter, r *http.
 		http.Error(w, "New password is required", http.StatusBadRequest)
 		return
 	}
-	if err := models.ValidatePassword(req.NewPassword); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	// The email and the name of the account are not known before the token
+	// is looked up; they are checked once the user is.
+	if err := models.ValidatePassword(req.NewPassword, models.PasswordContext{}); err != nil {
+		passwordRuleError(w, r, "new_password", err)
 		return
 	}
 
@@ -222,6 +224,10 @@ func (api *PasswordResetAPI) handleResetPassword(w http.ResponseWriter, r *http.
 		}
 		slog.ErrorContext(r.Context(), "Failed to look up user for password reset", "user_id", pr.UserID, "error", err)
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	if err := models.ValidatePassword(req.NewPassword, models.PasswordContext{Email: user.Email, Name: user.Name}); err != nil {
+		passwordRuleError(w, r, "new_password", err)
 		return
 	}
 	// A reset is how a user recovers a compromised account, so the personal

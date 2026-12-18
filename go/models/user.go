@@ -7,7 +7,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jellydator/validation"
 	"golang.org/x/crypto/bcrypt"
@@ -231,10 +230,12 @@ func UserNameRules() []validation.Rule {
 
 // SetPassword hashes and sets the user's password.
 //
-// The password is run through ValidatePassword first so the same rule holds
-// everywhere a password is stored, admin tooling and seed data included.
+// The password is run through ValidatePassword first, with the user's email
+// and name as the words it must not be, so the same rule holds everywhere a
+// password is stored, admin tooling and seed data included. Set Email and
+// Name before the password.
 func (u *User) SetPassword(password string) error {
-	if err := ValidatePassword(password); err != nil {
+	if err := ValidatePassword(password, PasswordContext{Email: u.Email, Name: u.Name}); err != nil {
 		return err
 	}
 
@@ -316,27 +317,6 @@ func EqualizePasswordTiming(password string) {
 	}
 	bcryptRuns.Add(1)
 	_ = bcrypt.CompareHashAndPassword(hash.([]byte), prehashPassword(password))
-}
-
-// PasswordMinChars and PasswordMaxChars bound a new password, counted in
-// characters (Unicode code points). Nothing else is asked of it: letters of
-// any script, digits, symbols and spaces are all fine, in any mix. The upper
-// bound only limits what a client can make the server hash; at up to 4 bytes
-// a character it also fits the 1024 bytes a sign-in request may carry.
-const (
-	PasswordMinChars = 8
-	PasswordMaxChars = 256
-)
-
-// ValidatePassword validates a password without setting it.
-func ValidatePassword(password string) error {
-	switch n := utf8.RuneCountInString(password); {
-	case n < PasswordMinChars:
-		return validation.NewError("validation_password_too_short", "password must be at least 8 characters long")
-	case n > PasswordMaxChars:
-		return validation.NewError("validation_password_too_long", "password must be at most 256 characters long")
-	}
-	return nil
 }
 
 // AwaitsEmailConfirmation reports whether confirming the email address is

@@ -449,6 +449,39 @@ func TestCommand_CreateRefusesPasswordOver256Characters(t *testing.T) {
 	c.Assert(err, qt.ErrorMatches, `failed to create user: failed to set password: password must be at most 256 characters long`)
 }
 
+// A password the rest of the password rule refuses is refused the same way:
+// a common one, and one that is the user's own name.
+func TestCommand_CreateRefusesCommonAndPersonalPasswords(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		password string
+		message  string
+	}{
+		{name: "common", password: "Password123", message: "password is one of the most common passwords, or one of them with digits or symbols added"},
+		{name: "personal", password: "Wombatina-1990", message: "password must not be the service name, your email or your name, or a part of them"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			setupMemoryAsPostgresWithTenant(c)
+			cmd := create.New(&shared.DatabaseConfig{DBDSN: "postgres://test:test@localhost/test"})
+			cobraCmd := cmd.Cmd()
+			cobraCmd.SetOut(io.Discard)
+			cobraCmd.SetErr(io.Discard)
+			cobraCmd.SetArgs([]string{
+				"--email=wombatina@example.com",
+				"--name=Test User",
+				"--tenant=test-tenant",
+				"--no-interactive",
+				"--password=" + tc.password,
+			})
+
+			err := cobraCmd.Execute()
+
+			c.Assert(err, qt.ErrorMatches, `failed to create user: failed to set password: `+tc.message)
+		})
+	}
+}
+
 func TestPasswordValidation_Function_HappyPath(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -464,7 +497,7 @@ func TestPasswordValidation_Function_HappyPath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
 
-			err := models.ValidatePassword(tt.password)
+			err := models.ValidatePassword(tt.password, models.PasswordContext{})
 
 			c.Assert(err, qt.IsNil)
 		})
@@ -493,7 +526,7 @@ func TestPasswordValidation_Function_ErrorPath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
 
-			err := models.ValidatePassword(tt.password)
+			err := models.ValidatePassword(tt.password, models.PasswordContext{})
 
 			c.Assert(err, qt.IsNotNil)
 			c.Assert(err.Error(), qt.Contains, tt.errorMsg)

@@ -2152,7 +2152,7 @@
                         }
                     },
                     "400": {
-                        "description": "Bad Request - a missing field, or a new password that is not 8 to 256 characters",
+                        "description": "Bad Request - a missing field, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register",
                         "schema": {
                             "type": "string"
                         }
@@ -13718,7 +13718,7 @@
         },
         "/register": {
             "post": {
-                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters\nof any kind except U+0000, which no request to the API may carry.",
+                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters\nof any kind except U+0000, which no request to the API may carry, and is not a common password (or one with digits or symbols added),\nthe service name, the email or the name or a part of them, or a simple pattern such as aaaaaaaa, abcdefgh or qwertyui.\nA refused password gets 400 with a JSON:API error whose code names the rule: validation_password_too_short,\nvalidation_password_too_long, validation_password_common, validation_password_personal or validation_password_pattern.\nPOST /reset-password and POST /auth/change-password refuse a new password the same way.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13858,7 +13858,7 @@
                         }
                     },
                     "400": {
-                        "description": "Bad Request - missing, invalid, or expired token, or a new password that is not 8 to 256 characters",
+                        "description": "Bad Request - missing, invalid, or expired token, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register",
                         "schema": {
                             "type": "string"
                         }

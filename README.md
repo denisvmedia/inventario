@@ -19,7 +19,7 @@ git clone https://github.com/denisvmedia/inventario.git
 cd inventario
 docker-compose up -d
 # Open http://localhost:3333
-# Login with credentials from .env.example: admin@example.com / Admin123
+# Login with credentials from .env.example: admin@example.com / Change-Me-Admin-1
 ```
 
 > The default compose leaves `JWT_SECRET` and `FILE_SIGNING_KEY` unset, so the

@@ -518,7 +518,7 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 | `setupJob.bootstrap.superuserSecret.name` | `""` | A Secret of your own with the superuser DSN, read only by the setup Job. `superuserDsn` wins when both are set. |
 | `setupJob.bootstrap.superuserSecret.key` | `SETUP_SUPERUSER_DSN` | The key in that Secret. |
 | `setupJob.initData.adminEmail` | `admin@example.com` | Set the initial admin login name. |
-| `setupJob.initData.adminPassword` | `""` | Required on first install unless provided by `secrets.existingSecret`. |
+| `setupJob.initData.adminPassword` | `""` | Required on first install unless provided by `secrets.existingSecret`. When the setup Job creates the admin, the password must meet the password rule: 8 to 256 characters, not a common password, not "inventario", the admin's email or name, and not a simple pattern such as `aaaaaaaa`, `abcdefgh` or `qwertyui`. An admin that already exists keeps its password. |
 | `setupJob.initData.seedDatabase` | `false` | Enable only for demo/sample data seeding. |
 | `demo.recreateOnDeploy` | `false` | Wipe the emptyDir-backed demo Postgres/MinIO/Redis on every deploy by keying a pod-template annotation to the resolved app image tag (so a changing `sha-<7>` tag rolls the pod → fresh DB/bucket → setup + init-data Jobs re-seed). For the disposable master env ONLY. **Hard render error if combined with demo persistence** — it can never roll-wipe a PVC-backed (longevity) store. NEVER enable in production; PR previews leave it `false`. |
 | `demo.postgresql.enabled` | `false` | Turn on in-cluster demo PostgreSQL. |

@@ -60,7 +60,7 @@ func setupAdminTestFixture(c *qt.C) *adminTestFixture {
 			Name:                name,
 			IsActive:            true,
 		}
-		c.Assert(u.SetPassword("Password123"), qt.IsNil)
+		c.Assert(u.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 		created, cerr := fs.UserRegistry.Create(context.Background(), u)
 		c.Assert(cerr, qt.IsNil)
 		return created

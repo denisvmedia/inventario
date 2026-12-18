@@ -123,7 +123,7 @@ test.describe('Register page — happy path', () => {
     await goToRegister(page);
 
     const email = `e2e-reg-${Date.now()}@example.com`;
-    await fillAndSubmitRegister(page, 'E2E User', email, 'Password123!');
+    await fillAndSubmitRegister(page, 'E2E User', email, 'Lantern-Pebble-42!');
 
     await expect(page.locator('.success-message')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.success-message')).toContainText('Check your email');
@@ -210,7 +210,7 @@ test.describe('Registration mode — open', () => {
     );
 
     await goToRegister(page);
-    await fillAndSubmitRegister(page, 'Open User', `open-${Date.now()}@example.com`, 'Password123!');
+    await fillAndSubmitRegister(page, 'Open User', `open-${Date.now()}@example.com`, 'Lantern-Pebble-42!');
 
     await expect(page.locator('.success-message')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.success-message')).toContainText('Check your email');
@@ -232,7 +232,7 @@ test.describe('Registration mode — approval', () => {
     );
 
     await goToRegister(page);
-    await fillAndSubmitRegister(page, 'Approval User', `approval-${Date.now()}@example.com`, 'Password123!');
+    await fillAndSubmitRegister(page, 'Approval User', `approval-${Date.now()}@example.com`, 'Lantern-Pebble-42!');
 
     await expect(page.locator('.success-message')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('.success-message')).toContainText('Waiting for approval');
@@ -251,7 +251,7 @@ test.describe('Registration mode — closed', () => {
     );
 
     await goToRegister(page);
-    await fillAndSubmitRegister(page, 'Closed User', `closed-${Date.now()}@example.com`, 'Password123!');
+    await fillAndSubmitRegister(page, 'Closed User', `closed-${Date.now()}@example.com`, 'Lantern-Pebble-42!');
 
     await expect(page.locator('.error-message')).toBeVisible({ timeout: 10000 });
     // The form should remain visible (not switch to the success state).

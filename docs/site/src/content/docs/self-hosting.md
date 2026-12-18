@@ -48,7 +48,7 @@ publishes around it.
 
    The first start takes a few minutes while it builds the image, sets up PostgreSQL, runs migrations, and creates a default admin user.
 
-3. Open `http://localhost:3333` and sign in with the default credentials (`admin@example.com` / `Admin123`).
+3. Open `http://localhost:3333` and sign in with the default credentials (`admin@example.com` / `Change-Me-Admin-1`).
 
 The full walkthrough — configuration variables, where your data lives, upgrades, and troubleshooting — is in the repository's [QUICKSTART.md](https://github.com/denisvmedia/inventario/blob/master/QUICKSTART.md).
 
@@ -110,6 +110,43 @@ A server without a fixed key prints the key it makes at each start as
 start, set the key printed then. To import a backup signed with another key,
 re-sign it under the current key with `inventario backup resign <file>`, which
 needs only the current key; re-sign only a file you trust.
+
+## Refuse more passwords
+
+Inventario refuses a [common password](../getting-started/#create-your-account)
+by a built-in list of about 144,000: the 100,000 most frequent passwords of a
+leaked corpus of 10 million, collected by Mark Burnett, and the 100,000 that
+the UK National Cyber Security Centre published from Have I Been Pwned. To
+refuse more, such as the name of your organization and its products, or a
+larger leaked list, give the server a file of them:
+
+- the `INVENTARIO_PASSWORD_BLOCKLIST_FILE` variable, `--password-blocklist-file`,
+  or the top-level `password_blocklist_file` key of the config file;
+- UTF-8 text, one password per line. Blank lines are skipped and case does not
+  matter. A file whose name ends in `.gz` is read as gzip.
+
+The file adds to the built-in list, and the same variants apply to its entries:
+an entry `acme` also refuses `Acme2024!`, and `acme` typed with the keyboard
+set to Russian. `inventario run` reads the file when it starts and logs how many
+passwords it holds; each takes 8 bytes of memory, so 10 million take about
+80 MB. A file it cannot read stops it. The commands that set passwords take the
+same setting: `inventario users create`, `users update`, `backoffice bootstrap`
+and `db migrate data`.
+
+With Docker Compose, mount the file and set the variable in a
+`docker-compose.override.yaml`:
+
+```yaml
+services:
+  inventario:
+    volumes:
+      - ./password-blocklist.txt.gz:/etc/inventario/password-blocklist.txt.gz:ro
+    environment:
+      INVENTARIO_PASSWORD_BLOCKLIST_FILE: /etc/inventario/password-blocklist.txt.gz
+```
+
+With the Helm chart, mount it with `extraVolumes` and `extraVolumeMounts`, and
+set the variable through a ConfigMap in `extraEnvFrom`.
 
 ## Monitoring your instance
 

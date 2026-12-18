@@ -42,7 +42,7 @@ func TestGroupMembership_Postgres_RemoveMemberRemovesWhatWasPersonalToTheMember(
 		Name:                "Departing Member",
 		IsActive:            true,
 	}
-	c.Assert(memberModel.SetPassword("Password123"), qt.IsNil)
+	c.Assert(memberModel.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	member, err := fs.UserRegistry.Create(ctx, memberModel)
 	c.Assert(err, qt.IsNil)
 	_, err = memberships.Create(ctx, models.GroupMembership{

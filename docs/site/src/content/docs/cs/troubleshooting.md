@@ -1,7 +1,7 @@
 ---
 title: Řešení problémů
 description: Příznaky a řešení problémů, které skutečně nastávají, ať na vlastním serveru, nebo na cizím.
-sourceHash: "eab309797c52e6d3e77d1207b99f805bbb7916a5"
+sourceHash: "c12cff9a12366858bda4025c974be60d926da200"
 ---
 
 Níže najdete problémy, na které lidé narazí jako první. Každý začíná tím, co vidíte,
@@ -262,9 +262,21 @@ helm upgrade --install inventario ./helm/inventario \
 
 ### Kontejner se spustí a skončí s chybou kvůli heslu správce {#the-container-starts-and-exits-complaining-about-the-admin-password}
 
-Počáteční heslo správce prochází stejnou kontrolou jako každé jiné: 8 až 256
-znaků. Heslo, které kontrolou neprojde, zastaví nastavení dřív, než vznikne
-první uživatel, a to vypadá jako kontejner, který nenaběhne.
+Když nastavení zakládá správce, prochází jeho počáteční heslo stejnými
+[pravidly](../getting-started/#create-your-account) jako každé jiné: 8 až 256
+znaků, a nesmí to být běžné heslo, slovo „inventario“, e-mail nebo jméno
+správce ani jednoduchý vzor. Heslo, které pravidly neprojde, zastaví nastavení
+dřív, než vznikne první uživatel, a to vypadá jako kontejner, který nenaběhne;
+pravidlo je uvedené v logu. Jakmile správce existuje, nastavení jeho heslo
+nemění a u nastaveného hesla kontroluje jen délku.
+
+### Server se při spuštění zastaví: „cannot read the password blocklist file“ {#the-server-stops-at-start-cannot-read-the-password-blocklist-file}
+
+Je nastavený [další seznam odmítaných hesel](../self-hosting/#refuse-more-passwords)
+a server nemůže otevřít nebo přečíst soubor, který uvádí. Zkontrolujte cestu
+uvnitř kontejneru, že je soubor připojený a čitelný, a u názvu končícího na
+`.gz`, že jde o soubor gzip. Když nastavení odeberete, server poběží jen se
+zabudovaným seznamem.
 
 ### Server odmítá URL databáze: „has an @ after the host“ {#the-server-refuses-the-database-url-has-an--after-the-host}
 

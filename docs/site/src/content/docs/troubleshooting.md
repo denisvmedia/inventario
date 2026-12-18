@@ -255,9 +255,22 @@ helm upgrade --install inventario ./helm/inventario \
 
 ### The container starts and exits, complaining about the admin password
 
-The initial admin password goes through the same validation as any other: 8 to
-256 characters. A password that fails it stops the setup before the first user
-exists, which reads as a container that will not boot.
+The initial admin password goes through the same
+[rules](../getting-started/#create-your-account) as any other when the setup
+creates the admin: 8 to 256 characters, and not a common password, the word
+"inventario", the admin's email or name, or a simple pattern. A password that
+fails them stops the setup before the first user exists, which reads as a
+container that will not boot; the log names the rule. Once the admin exists,
+the setup does not change its password and checks only the length of the
+configured one.
+
+### The server stops at start: "cannot read the password blocklist file"
+
+The [extra list of refused passwords](../self-hosting/#refuse-more-passwords)
+is set, and the server cannot open or read the file it names. Check the path
+inside the container, that the file is mounted and readable, and, for a name
+ending in `.gz`, that the file is gzip. Remove the setting to run with the
+built-in list only.
 
 ### The server refuses the database URL: "has an @ after the host"
 

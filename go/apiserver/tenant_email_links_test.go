@@ -242,7 +242,7 @@ var tenantLinkFlows = []tenantLinkFlow{
 			rec := e.do(origin, http.MethodPost, "/api/v1/register", map[string]string{
 				"email":    "new-user@example.com",
 				"name":     "New User",
-				"password": "Password123",
+				"password": "Lantern-Pebble-42",
 			})
 			e.c.Assert(rec.Code, qt.Equals, http.StatusOK, qt.Commentf(rec.Body.String()))
 			return e.emails.next(e.c), "/verify-email"

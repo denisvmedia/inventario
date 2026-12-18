@@ -59,7 +59,7 @@ http://localhost:3333
 
 **Login Credentials** (from `.env.example` configuration):
 - **Email:** `admin@example.com`
-- **Password:** `Admin123`
+- **Password:** `Change-Me-Admin-1`
 
 > **Note:** If you created a custom `.env` file with different `ADMIN_EMAIL` and `ADMIN_PASSWORD` values, use those credentials instead.
 >
@@ -149,7 +149,7 @@ docker-compose down -v
 | `JWT_SECRET` | (see .env.example) | JWT signing secret (32+ chars) |
 | `FILE_SIGNING_KEY` | (see .env.example) | File URL signing key (32+ chars) |
 | `ADMIN_EMAIL` | `admin@example.com` | Initial admin email |
-| `ADMIN_PASSWORD` | `Admin123` | Initial admin password |
+| `ADMIN_PASSWORD` | `Change-Me-Admin-1` | Initial admin password |
 | `DEFAULT_TENANT_NAME` | `Default Organization` | Organization name |
 | `SEED_DATABASE` | `true` | Seed with example data and settings (set to `false` for clean start) |
 
