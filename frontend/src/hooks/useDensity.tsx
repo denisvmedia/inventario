@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -10,6 +11,17 @@ import {
 
 export type Density = "comfortable" | "cozy" | "compact"
 export const DENSITIES: Density[] = ["comfortable", "cozy", "compact"]
+
+// The root font size of each density. Everything sized in rem (text,
+// spacing, controls, icons) follows it, so Cozy and Compact scale the whole
+// interface down. With the browser's default 16px text size these are 16px,
+// 15px and 14px. Percentages rather than pixels keep a larger text size set
+// in the browser in effect.
+export const DENSITY_ROOT_FONT_SIZE: Record<Density, string> = {
+  comfortable: "100%",
+  cozy: "93.75%",
+  compact: "87.5%",
+}
 
 interface DensityContextValue {
   density: Density
@@ -28,17 +40,12 @@ function isDensity(value: string | null): value is Density {
   return value !== null && (DENSITIES as string[]).includes(value)
 }
 
-// DensityProvider mirrors the chosen density into a `data-density` attribute
-// on <html> so the value is reachable from CSS via [data-density="cozy"]
-// without React having to thread it through every consumer. We persist to
-// localStorage with the same idempotency contract as the theme provider:
-// rehydrate on mount, listen for cross-tab changes via the `storage` event,
-// and write through `setDensity` so the attribute and the storage stay in
-// sync.
-//
-// The server-side density preference (#1414 Settings page) writes through
-// PATCH /settings/{field} and then mirrors into localStorage for the boot
-// path; that direction is added when the Settings page lands.
+// DensityProvider sets the root font size of the chosen density on <html>
+// and mirrors the value into a `data-density` attribute there, so CSS can
+// tune a surface further with [data-density="compact"]. The choice is kept
+// per device in localStorage with the same contract as the theme provider:
+// rehydrate on mount, follow other tabs through the `storage` event, and
+// write through `setDensity`.
 export function DensityProvider({
   children,
   defaultDensity = "comfortable",
@@ -50,9 +57,12 @@ export function DensityProvider({
     return isDensity(stored) ? stored : defaultDensity
   })
 
-  useEffect(() => {
+  // A layout effect runs before the browser paints the first render, so a
+  // stored Compact never shows a frame at the default size.
+  useLayoutEffect(() => {
     const root = window.document.documentElement
     root.setAttribute("data-density", density)
+    root.style.fontSize = DENSITY_ROOT_FONT_SIZE[density]
   }, [density])
 
   // Cross-tab sync — same shape as the theme provider's storage listener.

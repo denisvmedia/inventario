@@ -488,7 +488,7 @@ function InfoSection({
             value={group.slug ?? ""}
             readOnly
             disabled
-            className="font-mono text-xs"
+            className="font-mono md:text-xs"
           />
           <p className="text-[11px] text-muted-foreground">{t("groups:settings.slugHelp")}</p>
         </div>

@@ -90,7 +90,7 @@ export function LeadTimeField({
           id={id}
           inputMode="numeric"
           autoComplete="off"
-          className="h-8 w-32 text-sm"
+          className="h-8 w-32 md:text-sm"
           value={draft}
           disabled={disabled}
           aria-invalid={error ? true : undefined}

@@ -172,7 +172,9 @@ describe("<DialogContent variant>", () => {
     render(<FormDialog variant="fullscreen-mobile" />)
     const [first, last] = screen.getAllByRole("button", { name: "Close" })
     expect(within(screen.getByTestId("header")).getByRole("button", { name: "Close" })).toBe(first)
-    expect(first.className.split(/\s+/)).toEqual(expect.arrayContaining(["sm:hidden", "size-11"]))
+    expect(first.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["sm:hidden", "size-[max(2.75rem,44px)]"])
+    )
     expect(last.className).toContain("max-sm:hidden")
     expect(screen.getByTestId("header")).not.toContainElement(last)
   })

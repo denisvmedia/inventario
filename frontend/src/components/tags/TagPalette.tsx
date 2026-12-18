@@ -119,7 +119,7 @@ export function TagPalette({
             }}
             placeholder={t("tags:palette.newTagPlaceholder")}
             aria-label={t("tags:palette.newTagLabel")}
-            className="h-8 text-sm"
+            className="h-9 md:h-8 md:text-sm"
             data-testid={testId ? `${testId}-input` : undefined}
           />
           <Button

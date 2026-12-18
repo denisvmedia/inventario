@@ -2237,6 +2237,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit), 2026-12-17, for the tab-panel focus ring raised in review of PR #3312.
 - **Reversion plan**: permanent; the ring belongs in the mock's primitive upstream.
 
+#### 2026-12-18 — Density sets the root font size in three steps
+
+- **Issue/PR**: #3379
+- **Mock**: "Interface density" in [`design-mocks/src/views/SettingsView.tsx`](../../design-mocks/src/views/SettingsView.tsx) (L224–L241) is a slider from 12px (Compact) to 18px (Comfortable) in 1px steps, starting at 14px. It holds the value in component state and applies it nowhere.
+- **Reality**: The app keeps its three options, Comfortable, Cozy and Compact, in the top bar's density menu and the Appearance section of Preferences. `DensityProvider` sets the root font size on `<html>` to 100%, 93.75% or 87.5%, which is 16px, 15px and 14px at the browser's default text size, and Comfortable stays the default. Percentages keep a larger text size set in the browser in effect. Text, spacing and controls sized in rem shrink together; the `text-[10px]` and `text-[11px]` labels stay in px. Below `md` the `Input` and `Textarea` primitives use `text-[length:max(1rem,16px)]` instead of the mock's `text-base` (16px at Comfortable either way), so iOS Safari does not zoom into a focused field at Cozy or Compact; a field that sets a smaller size sets it from `md` up (`md:text-sm`, `md:text-xs`), so it keeps the 16px floor on a phone too. The close button of a `fullscreen-mobile` dialog is `size-[max(2.75rem,44px)]`, so it stays a 44px touch target at every density. Print resets the root to 100%.
+- **Why**: The setting was stored and changed nothing. The owner chose to scale the interface the way the mock's slider describes, with the three steps the app already has and no size above the 16px default, so the default look does not change.
+- **Approved by**: user (explicit), 2026-12-18
+- **Reversion plan**: permanent unless `inventario-design` turns its slider into a working control; then follow its range and steps.
+
 ### Backup & Restore
 
 #### 2026-12-17 — Backup wizard names the group and the real scope

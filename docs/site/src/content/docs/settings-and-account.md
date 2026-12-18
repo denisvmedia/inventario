@@ -190,8 +190,12 @@ change applies immediately.
 
 - **Theme** — choose **Light**, **Dark**, or **System** (follows your device's
   setting). Stored on this device.
-- **Density** — **Comfortable**, **Cozy** or **Compact**. Stored on this
-  device. The app looks the same with each of them for now.
+- **Density** — how large text and spacing are. **Comfortable** is the
+  default. **Cozy** and **Compact** make text, buttons, and the space between
+  them smaller, so more fits on the screen: with the browser's default text
+  size, text that is 16 px in Comfortable is 15 px in Cozy and 14 px in
+  Compact. Printed reports keep the default size. You can also switch it with
+  the density button in the top bar. Stored on this device.
 - **Language** — switch the app's language between **English**, **Čeština**, and
   **Русский**. The choice is saved to your account: the app switches to it on
   every device where you open a group, and Inventario uses it for the emails

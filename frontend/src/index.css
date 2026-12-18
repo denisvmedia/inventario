@@ -297,8 +297,13 @@
     which mount as direct children of the inset.
   - the inset's <main> + its `.container` — drop the inset margins/rounding
     and the page padding so the sheet isn't inset on the page.
+  - <html> — density is a screen setting: paper keeps the default root font
+    size whatever DensityProvider set inline for the screen.
 */
 @media print {
+  html {
+    font-size: 100% !important;
+  }
   [data-slot="sidebar"] {
     display: none !important;
   }

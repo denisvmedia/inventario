@@ -189,7 +189,7 @@ function TimelineRow({ event, areaName, sellerName }: RowProps) {
   })()
   return (
     <li className="text-sm" data-testid={`history-row-${event.kind}`}>
-      <span className="absolute -ml-[26px] mt-0.5 grid size-5 place-items-center rounded-full bg-background border border-border text-muted-foreground">
+      <span className="absolute -ml-6.5 mt-0.5 grid size-5 place-items-center rounded-full bg-background border border-border text-muted-foreground">
         {renderEventIcon(event.kind, "size-3")}
       </span>
       <div className="flex flex-col gap-0.5">

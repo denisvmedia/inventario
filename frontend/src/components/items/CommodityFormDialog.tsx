@@ -2619,7 +2619,7 @@ function BasicsStep(props: any) {
         </FieldLabel>
         <Input
           id="commodity-short-name"
-          className="font-mono text-sm"
+          className="font-mono md:text-sm"
           aria-required
           placeholder={t("commodities:fields.shortNamePlaceholder")}
           {...register("short_name", {
@@ -3031,7 +3031,7 @@ function PurchaseStep(props: any) {
         <Label htmlFor="commodity-serial">{t("commodities:fields.serialNumber")}</Label>
         <Input
           id="commodity-serial"
-          className="font-mono text-sm"
+          className="font-mono md:text-sm"
           placeholder={t("commodities:fields.serialNumberPlaceholder")}
           {...register("serial_number")}
         />
@@ -3505,7 +3505,7 @@ function SavedFileRow({ row, busy, onRemove, onSave }: SavedFileRowProps) {
               void commitTitle()
             }
           }}
-          className="h-7 px-1.5 text-xs md:text-xs"
+          className="h-9 px-1.5 md:h-7 md:text-xs"
           data-testid={`draft-saved-file-title-${row.file.id}`}
         />
         <TagsInput
@@ -3665,7 +3665,7 @@ function PendingFileRow({
               // Enter in a file title would submit the whole form.
               if (e.key === "Enter") e.preventDefault()
             }}
-            className="h-7 min-w-0 flex-1 px-1.5 text-xs md:text-xs"
+            className="h-9 min-w-0 flex-1 px-1.5 md:h-7 md:text-xs"
             data-testid={`commodity-files-title-${entry.id}`}
           />
         </div>
@@ -4027,7 +4027,7 @@ function UrlList({
                   type="url"
                   placeholder={placeholder}
                   className={cn(
-                    "flex-1 text-sm",
+                    "flex-1 md:text-sm",
                     rowError && "border-destructive focus-visible:ring-destructive/20"
                   )}
                   aria-invalid={!!rowError}

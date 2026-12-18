@@ -354,7 +354,7 @@ export function CommodityEditForm({
               >
                 <Input
                   id="edit-short-name"
-                  className="font-mono text-sm"
+                  className="font-mono md:text-sm"
                   {...register("short_name")}
                   aria-invalid={!!errors.short_name}
                 />
@@ -402,7 +402,7 @@ export function CommodityEditForm({
             >
               <Input
                 id="edit-serial"
-                className="font-mono text-sm"
+                className="font-mono md:text-sm"
                 {...register("serial_number")}
               />
             </EditField>

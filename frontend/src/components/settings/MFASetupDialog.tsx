@@ -153,7 +153,7 @@ function SetupForm({ onClose }: { onClose: () => void }) {
                 id="mfa-setup-secret"
                 readOnly
                 value={secret}
-                className="font-mono text-xs"
+                className="font-mono md:text-xs"
                 data-testid="mfa-setup-secret"
                 onFocus={(e) => e.currentTarget.select()}
               />

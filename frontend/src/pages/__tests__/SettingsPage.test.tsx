@@ -240,6 +240,7 @@ describe("<SettingsPage />", () => {
     // it via the listbox rather than the native-select-only selectOptions.
     await pickRadixSelect(user, /^Density$/i, { optionLabel: /^Compact$/i })
     await waitFor(() => expect(localStorage.getItem("density-test-1414")).toBe("compact"))
+    expect(document.documentElement.style.fontSize).toBe("87.5%")
   })
 
   it("privacy section: MFA row (#1645) + sessions/history links (#1644) + connected-accounts stub", async () => {

@@ -208,13 +208,13 @@ function DialogHeader({ className, children, ...props }: React.ComponentProps<"d
         // Below `sm` the close button stays with the sticky header. It is the
         // first control in the dialog there, so it takes the focus on open
         // and the on-screen keyboard stays closed until a field is tapped.
-        // It is 44px square, a full touch target. The ring shows for keyboard
+        // It is at least 44px square at every density, a full touch target. The ring shows for keyboard
         // focus only. From `sm` up it is hidden and the content's own close
         // button (last in the dialog) is used, as in "default".
         <DialogPrimitive.Close
           data-slot="dialog-close"
           className={cn(
-            "absolute top-1 right-1 mt-[env(safe-area-inset-top)] inline-flex size-11 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden",
+            "absolute top-1 right-1 mt-[env(safe-area-inset-top)] inline-flex size-[max(2.75rem,44px)] items-center justify-center rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:hidden",
             closeButtonClassName
           )}
         >
