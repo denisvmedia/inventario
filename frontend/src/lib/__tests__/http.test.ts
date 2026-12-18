@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest"
 import { http, HttpError, __resetHttpForTests, withSignOut } from "@/lib/http"
 import {
   clearAuth,
@@ -741,6 +741,187 @@ describe("401 flow", () => {
     expect(res.ok).toBe("refreshed")
     expect(refreshCalls).toBe(1)
     expect(getAccessToken()).toBe("fresh")
+  })
+
+  // Without Web Locks (a server reached over plain HTTP) two tabs can rotate
+  // one cookie at once; the server refuses the later rotation while the
+  // session lives on under the peer's token.
+  it.each([
+    ["before the refusal", 0],
+    ["shortly after the refusal", 120],
+  ])("takes a peer's token stored %s instead of signing out", async (_when, delayMs) => {
+    setAccessToken("shared-expiring-token")
+    setCurrentGroupSlug("household")
+    const navigate = vi.fn()
+    setNavigateToLogin(navigate)
+    let refreshCalls = 0
+    let attempts = 0
+    server.use(
+      msw.get(api("/g/household/locations"), () => {
+        attempts++
+        if (attempts === 1) return HttpResponse.json(null, { status: 401 })
+        return HttpResponse.json({ ok: "peer" })
+      }),
+      msw.post(api("/auth/refresh"), () => {
+        refreshCalls++
+        if (delayMs === 0) setAccessToken("peer-rotated-token")
+        else setTimeout(() => setAccessToken("peer-rotated-token"), delayMs)
+        return HttpResponse.text("Refresh token expired or revoked", { status: 401 })
+      })
+    )
+
+    const res = await http.get<{ ok: string }>("/locations")
+
+    expect(res.ok).toBe("peer")
+    expect(refreshCalls).toBe(1)
+    expect(getAccessToken()).toBe("peer-rotated-token")
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  // CSRF tokens are per tab and come with a refresh, so a tab that takes a
+  // peer's access token reads a current one before it retries a write.
+  it.each([
+    ["without Web Locks", false],
+    ["after waiting for the lock", true],
+  ])(
+    "retries a write with a current CSRF token when it takes a peer's token %s",
+    async (_w, locks) => {
+      setAccessToken("shared-expiring-token")
+      setCsrfToken("expired-csrf")
+      setCurrentGroupSlug("household")
+      const csrfSent: (string | null)[] = []
+      server.use(
+        msw.post(api("/g/household/locations"), ({ request }) => {
+          csrfSent.push(request.headers.get("X-CSRF-Token"))
+          if (csrfSent.length === 1) return HttpResponse.json(null, { status: 401 })
+          return HttpResponse.json({ ok: true })
+        }),
+        msw.post(api("/auth/refresh"), () => {
+          setAccessToken("peer-rotated-token")
+          return HttpResponse.text("Refresh token expired or revoked", { status: 401 })
+        }),
+        msw.get(api("/auth/me"), ({ request }) =>
+          request.headers.get("Authorization") === "Bearer peer-rotated-token"
+            ? HttpResponse.json({}, { headers: { "X-CSRF-Token": "current-csrf" } })
+            : HttpResponse.json(null, { status: 401 })
+        )
+      )
+      if (locks) withStubbedWebLocks(() => setAccessToken("peer-rotated-token"))
+
+      await http.post("/locations", { name: "Garage" })
+
+      expect(csrfSent).toEqual(["expired-csrf", "current-csrf"])
+    }
+  )
+
+  it("retries with the CSRF token it has when /auth/me does not answer in time", async () => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal)
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20))
+    onTestFinished(() => timeout.mockRestore())
+    setAccessToken("shared-expiring-token")
+    setCsrfToken("own-csrf")
+    setCurrentGroupSlug("household")
+    const csrfSent: (string | null)[] = []
+    server.use(
+      msw.post(api("/g/household/locations"), ({ request }) => {
+        csrfSent.push(request.headers.get("X-CSRF-Token"))
+        if (csrfSent.length === 1) return HttpResponse.json(null, { status: 401 })
+        return HttpResponse.json({ ok: true })
+      }),
+      msw.get(api("/auth/me"), () => new Promise<never>(() => {}))
+    )
+    withStubbedWebLocks(() => setAccessToken("peer-rotated-token"))
+
+    await http.post("/locations", { name: "Garage" })
+
+    expect(csrfSent).toEqual(["own-csrf", "own-csrf"])
+    expect(timeout).toHaveBeenCalledOnce()
+  })
+
+  it("keeps the CSRF token of a user who signs in while /auth/me is read", async () => {
+    const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ user_id: userId }))}.${userId}`
+    setAccessToken(tokenFor("u1"))
+    setCsrfToken("u1-csrf")
+    setCurrentGroupSlug("household")
+    server.use(
+      msw.get(api("/g/household/locations"), () => HttpResponse.json(null, { status: 401 })),
+      msw.get(api("/auth/me"), () => {
+        setAccessToken(tokenFor("u2"))
+        setCsrfToken("u2-csrf")
+        return HttpResponse.json({}, { headers: { "X-CSRF-Token": "late-u1-csrf" } })
+      })
+    )
+    withStubbedWebLocks(() => setAccessToken(`${tokenFor("u1")}-rotated`))
+
+    await expect(http.get("/locations")).rejects.toMatchObject({ status: 401 })
+
+    expect(getCsrfToken()).toBe("u2-csrf")
+    expect(getAccessToken()).toBe(tokenFor("u2"))
+  })
+
+  it("retries in the group the request was sent to after a group switch", async () => {
+    setAccessToken("expired")
+    setCurrentGroupSlug("household")
+    const targets: string[] = []
+    const record = (slug: string) =>
+      msw.post(api(`/g/${slug}/locations`), () => {
+        targets.push(slug)
+        if (targets.length === 1) return HttpResponse.json(null, { status: 401 })
+        return HttpResponse.json({ ok: true })
+      })
+    server.use(
+      record("household"),
+      record("office"),
+      msw.post(api("/auth/refresh"), () => {
+        setCurrentGroupSlug("office")
+        return HttpResponse.json({ access_token: "fresh" })
+      })
+    )
+
+    await http.post("/locations", { name: "Garage" })
+
+    expect(targets).toEqual(["household", "household"])
+  })
+
+  it("does not retry a request as another user who signed in meanwhile", async () => {
+    const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ user_id: userId }))}.s`
+    setAccessToken(tokenFor("u1"))
+    setCurrentGroupSlug("household")
+    const navigate = vi.fn()
+    setNavigateToLogin(navigate)
+    let attempts = 0
+    server.use(
+      msw.post(api("/g/household/locations"), () => {
+        attempts++
+        return HttpResponse.json(null, { status: 401 })
+      }),
+      msw.post(api("/auth/refresh"), () => HttpResponse.json({ access_token: tokenFor("u2") }))
+    )
+
+    await expect(http.post("/locations", { name: "Garage" })).rejects.toMatchObject({ status: 401 })
+
+    expect(attempts).toBe(1)
+    // The other user's session stays.
+    expect(getAccessToken()).toBe(tokenFor("u2"))
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it("does not take a peer's token that belongs to another user", async () => {
+    const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ user_id: userId }))}.s`
+    setAccessToken(tokenFor("u1"))
+    setCurrentGroupSlug("household")
+    const navigate = vi.fn()
+    setNavigateToLogin(navigate)
+    server.use(
+      msw.get(api("/g/household/locations"), () => HttpResponse.json(null, { status: 401 })),
+      msw.post(api("/auth/refresh"), () => {
+        setAccessToken(tokenFor("u2"))
+        return HttpResponse.text("Refresh token expired or revoked", { status: 401 })
+      })
+    )
+
+    await expect(http.get("/locations")).rejects.toBeInstanceOf(HttpError)
+    expect(navigate).toHaveBeenCalledOnce()
   })
 
   // Without the API — an older browser — the behavior is what it was: a

@@ -19,6 +19,7 @@ import {
   getImpersonationReturn,
   setAccessToken,
   setCsrfToken,
+  tokenIdentity,
 } from "./auth-storage"
 import {
   clearBackofficeAuth,
@@ -420,9 +421,63 @@ const AUTH_REFRESH_LOCKS: Record<AuthPlane, string> = {
 // API is missing the behavior is what it was before — per-tab single-flight,
 // and the race stays possible.
 async function withAuthRefreshLock<T>(plane: AuthPlane, fn: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks
+  const locks = webLocks()
   if (!locks) return fn()
   return locks.request(AUTH_REFRESH_LOCKS[plane], fn) as Promise<T>
+}
+
+// webLocks is undefined outside a secure context, so on a server reached
+// over plain HTTP tabs cannot serialize their refreshes.
+function webLocks(): LockManager | undefined {
+  return typeof navigator === "undefined" ? undefined : navigator.locks
+}
+
+// How long restoreCsrfToken waits for /auth/me. A refresh in flight holds up
+// a sign-out, so a server that does not answer must not hold it for long.
+const CSRF_READ_TIMEOUT_MS = 2000
+
+// restoreCsrfToken reads the user's current CSRF token from /auth/me. Each
+// tab keeps its own CSRF token (sessionStorage) and a refresh brings a new
+// one, so a tab that takes a peer's access token instead of refreshing can
+// hold one that has expired. A failed or late read keeps the token it has,
+// and so does a sign-in that stored its own token during the read.
+async function restoreCsrfToken(accessToken: string): Promise<void> {
+  const csrfBefore = getCsrfToken()
+  try {
+    const response = await fetch(`${BASE_URL}/auth/me`, {
+      credentials: "include",
+      headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(CSRF_READ_TIMEOUT_MS),
+    })
+    const csrf = response.ok ? response.headers.get("X-CSRF-Token") : null
+    const sameUser = tokenIdentity(getAccessToken()) === tokenIdentity(accessToken)
+    if (csrf && sameUser && getCsrfToken() === csrfBefore) setCsrfToken(csrf)
+  } catch {
+    // Offline, or no answer in time: the retried request reports the failure.
+  }
+}
+
+// How often and how many times a tab without Web Locks looks for a peer's
+// token after its own refresh was refused. The peer's response is already
+// on its way, so a short wait is enough.
+const PEER_TOKEN_POLL_MS = 50
+const PEER_TOKEN_POLLS = 10
+
+// peerTokenSince resolves to the access token another tab stored for the
+// same user since tokenBefore was read, or null when none arrives in time
+// or the peer signed out.
+async function peerTokenSince(tokenBefore: string | null): Promise<string | null> {
+  for (let i = 0; ; i++) {
+    const current = getAccessToken()
+    if (current && current !== tokenBefore) {
+      const sameUser = !tokenBefore || tokenIdentity(current) === tokenIdentity(tokenBefore)
+      return sameUser ? current : null
+    }
+    if (tokenBefore && !current) return null
+    if (i >= PEER_TOKEN_POLLS) return null
+    await new Promise((resolve) => setTimeout(resolve, PEER_TOKEN_POLL_MS))
+  }
 }
 
 // What a refresh does after it waited for the lock, given the access token it
@@ -454,6 +509,7 @@ async function refreshAccessToken(): Promise<string> {
       case "signed-out":
         throw new HttpError("Signed out in another tab", 401, url, null)
       case "adopt":
+        await restoreCsrfToken(current as string)
         return current as string
       case "refresh":
         break
@@ -469,6 +525,17 @@ async function refreshAccessToken(): Promise<string> {
       cache: "no-store",
     })
     if (!response.ok) {
+      // Without Web Locks two tabs can rotate one cookie at the same time.
+      // The server keeps the rotation that stored its token first and
+      // refuses the other, though the session is still live, so this tab
+      // takes the token its peer stores rather than signing out.
+      if (response.status === 401 && !webLocks()) {
+        const peerToken = await peerTokenSince(tokenBeforeLock)
+        if (peerToken) {
+          await restoreCsrfToken(peerToken)
+          return peerToken
+        }
+      }
       throw new HttpError(
         `Refresh failed with ${response.status}`,
         response.status,
@@ -702,7 +769,8 @@ async function handle401(
   url: string,
   originalPath: string,
   init: HttpRequestInit,
-  response: Response
+  response: Response,
+  sentToken: string | null
 ): Promise<HttpResponse<unknown>> {
   // Background /auth/me probes during boot must not clear auth or redirect —
   // the legacy frontend's behavior we want to preserve so the user is not
@@ -788,7 +856,20 @@ async function handle401(
       ? refreshErr
       : new HttpError("Refresh failed", 401, url, refreshErr)
   }
-  return performRequest(originalPath, { ...init, skipAuthRefresh: true })
+  // Another account can have signed in since the request was sent, in
+  // another tab. Its token must not carry this account's request.
+  const token =
+    credentialPlane(originalPath) === "backoffice" ? getBackofficeAccessToken() : getAccessToken()
+  if (sentToken && tokenIdentity(token) !== tokenIdentity(sentToken)) {
+    throw new HttpError("Signed in as another user", 401, url, null)
+  }
+  // Retry the URL the request was sent to: building it again would address
+  // the group that is active now, which can have changed meanwhile.
+  return performRequest(url.slice(BASE_URL.length), {
+    ...init,
+    skipGroupRewrite: true,
+    skipAuthRefresh: true,
+  })
 }
 
 async function performRequest<T = unknown>(
@@ -840,7 +921,8 @@ async function performRequest<T = unknown>(
   }
 
   if (response.status === 401) {
-    return (await handle401(url, path, init, response)) as HttpResponse<T>
+    const sentToken = headers.get("Authorization")?.replace(/^Bearer /, "") ?? null
+    return (await handle401(url, path, init, response, sentToken)) as HttpResponse<T>
   }
   const data = (await parseBody(response)) as T
   if (response.status === 503) {

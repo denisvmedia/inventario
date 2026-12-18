@@ -51,7 +51,7 @@ function safeSessionStorage(): Storage | null {
 // every request on its own.
 const UNREADABLE_TOKEN_IDENTITY = "unreadable-token"
 
-function tokenIdentity(token: string | null): string | null {
+export function tokenIdentity(token: string | null): string | null {
   if (!token) return null
   const payload = token.split(".")[1]
   if (!payload) return UNREADABLE_TOKEN_IDENTITY
