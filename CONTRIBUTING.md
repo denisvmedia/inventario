@@ -417,8 +417,8 @@ sourceHash: "5b1cf8779da27b50e7baa55706fa809c4d1d6c99"
   YAML reads some hex strings as numbers. The build compares it with the
   English file and shows the note when they differ or when `sourceHash` is
   missing. When you bring a translation up to date, set `sourceHash` to the
-  new value in the same change. `git diff <old sourceHash> <new value>` shows
-  what changed in the English page.
+  new value in the same change. `git diff <old sourceHash> -- <English file>`
+  shows what changed in the English page.
 - End every heading with `{#id}`, where `id` is the anchor of the matching
   English heading: `## The group currency` has the anchor
   `the-group-currency` (copy it from the heading's link icon on the English

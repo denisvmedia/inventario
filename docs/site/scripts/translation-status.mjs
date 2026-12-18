@@ -59,22 +59,31 @@ function pages(dir, skipDirs = []) {
 /** The `sourceHash` frontmatter value, or undefined. */
 function sourceHashOf(text) {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)?.[1] ?? '';
-  return /^sourceHash:\s*["']?([^"'\s]*)["']?\s*$/m.exec(frontmatter)?.[1];
+  // A quoted or bare value, optionally followed by a YAML comment.
+  const match = /^sourceHash:[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s#"']+))[ \t]*(?:#.*)?$/m.exec(frontmatter);
+  return match ? (match[1] ?? match[2] ?? match[3]) : undefined;
 }
 
 /** Body headings (outside code fences) that do not end in `{#id}`. */
 function headingsWithoutId(text) {
   const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
   const missing = [];
+  /** The open fence's marker ("```", "~~~~", ...), or null outside a fence. */
   let fence = null;
   for (const line of body.split(/\r?\n/)) {
-    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (marker) {
-      if (fence === null) fence = marker[0];
-      else if (marker[0] === fence) fence = null;
+    if (fence !== null) {
+      // Only a run of the same character, at least as long, with nothing
+      // after it, closes the fence.
+      const closing = /^\s{0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+      if (closing && closing[0] === fence[0] && closing.length >= fence.length) fence = null;
       continue;
     }
-    if (fence === null && /^#{1,6}\s/.test(line) && !/\\?\{#[^\s{}]+\}\s*$/.test(line)) {
+    const opening = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (opening) {
+      fence = opening;
+      continue;
+    }
+    if (/^#{1,6}\s/.test(line) && !/\\?\{#[^\s{}]+\}\s*$/.test(line)) {
       missing.push(line.trim());
     }
   }
@@ -110,7 +119,9 @@ for (const locale of LOCALES) {
       cells.set(slug, {
         status: 'stale',
         reason: 'English changed',
-        hint: `git diff ${hash.slice(0, 12)} ${current?.slice(0, 12)}`,
+        // The recorded blob against the English file as it is on disk, which
+        // also works before the English change is committed.
+        hint: `git diff ${hash.slice(0, 12)} -- ${repoRelDocsDir}/${relative(docsDir, english.get(slug)).split(sep).join('/')}`,
         noId,
       });
     else cells.set(slug, { status: 'current', noId });
