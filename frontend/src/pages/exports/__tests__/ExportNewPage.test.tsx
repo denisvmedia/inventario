@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { http, HttpResponse } from "msw"
@@ -217,6 +217,54 @@ describe("<ExportNewPage />", () => {
     expect(captured).toMatchObject({
       data: { attributes: { description: "Before the move" } },
     })
+  })
+
+  it("names the step list and marks the step shown as the current one (#3398)", async () => {
+    renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    const list = screen.getByRole("list", { name: "Export steps" })
+    const [first, second] = within(list).getAllByRole("listitem")
+    expect(first).toHaveAttribute("aria-current", "step")
+    expect(first).toHaveTextContent("Step 1 of 2 — What to export")
+    expect(second).not.toHaveAttribute("aria-current")
+    expect(second).toHaveTextContent("Step 2 of 2 — Confirm")
+    // The page opens with the focus left alone.
+    expect(first).not.toHaveFocus()
+  })
+
+  it("moves the focus to the new step's entry on Next and Back (#3398)", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    const list = screen.getByRole("list", { name: "Export steps" })
+
+    await user.click(screen.getByTestId("wizard-next"))
+    await screen.findByTestId("wizard-step-2-content")
+    const [first, second] = within(list).getAllByRole("listitem")
+    expect(second).toHaveAttribute("aria-current", "step")
+    expect(second).toHaveFocus()
+    expect(first).not.toHaveAttribute("aria-current")
+
+    await user.click(screen.getByTestId("wizard-back"))
+    await screen.findByTestId("wizard-step-1-content")
+    expect(first).toHaveAttribute("aria-current", "step")
+    expect(first).toHaveFocus()
+    expect(second).not.toHaveAttribute("tabindex")
+  })
+
+  it("leaves the focus on Next when step 1 refuses to go on", async () => {
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/locations`), () =>
+        HttpResponse.json({ data: [], meta: { locations: 0 } })
+      )
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("wizard-step-1-content")
+    await user.click(screen.getByTestId("wizard-scope-selected_items"))
+    await user.click(screen.getByTestId("wizard-next"))
+    await screen.findByTestId("selected-items-picker-error")
+    expect(screen.getByTestId("wizard-next")).toHaveFocus()
   })
 
   it("is axe-clean on step 2", async () => {

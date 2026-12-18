@@ -1,7 +1,7 @@
 ---
 title: Položky
 description: Přidávání, úpravy a uspořádání věcí, které vlastníte — pole, přidávání ze souborů, koncepty, stav, ceny, stránka s detailem a hromadné akce.
-sourceHash: "45e03607840641c3e98f7024ae6de7d54ffabcb9"
+sourceHash: "f3f98894d4ac24ed1529d97c1e7735443cfc099f"
 ---
 
 **Položka** je cokoli, o čem chcete mít přehled: spotřebič, notebook, kus
@@ -71,6 +71,13 @@ v kroku, který jste už vyplnili, například datum nákupu v budoucnosti nebo
 hodnota vlastního pole, otevře příslušný krok s vyznačeným polem, místo aby
 se přeskočila. Stisknutím klávesy Enter v poli přejdete na další krok;
 v posledním kroku **Soubory** položku uložíte.
+
+**Pokračovat**, **Zpět** i kliknutí na úsek přesunou fokus na řádek pod
+názvem dialogu, který krok pojmenovává, například „Krok 2 z 5 — Nákup“.
+Čtečka obrazovky ho přečte a klávesa Tab pokračuje do kroku. Když
+**Pokračovat** nebo **Přidat položku** najde pole, které je třeba opravit,
+fokus přejde na první takové pole a čtečka obrazovky s ním přečte i jeho
+chybu.
 
 Když dialog zavřete tlačítkem **Zrušit**, klávesou Escape nebo tlačítkem
 zavření, fokus se vrátí na tlačítko **Přidat položku**, kterým jste dialog

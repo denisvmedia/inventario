@@ -194,15 +194,23 @@ test.describe('signed in', () => {
     }
 
     const submit = dialog.getByTestId('commodity-form-submit');
-    await walk.tabTo(submit);
+    heard = await walk.tabTo(submit);
+    // An error that shows as a field loses the focus is not announced: it
+    // is read with its field (#3397).
+    expect
+      .soft(heard.join(' | '), 'VoiceOver announces no error on the way to Add item')
+      .not.toMatch(/is required|pick a type/i);
     heard = await walk.act(name.and(page.locator('[aria-invalid=true]')), 'Add item', {
       listen: 4_000,
-      until: /required/i,
+      until: /(?<!short )name is required/i,
     });
-    // Every error of the form is an alert, so the last one is what is heard
-    // (#3323 report); any of them shows the errors are announced.
-    walk.expectHeard(heard, /is required|pick a type/i, 'the errors of the empty form');
-    walk.listenFor(heard, /name is required/i, '"Name is required.", on the field the focus is in');
+    // The focus goes to the first field with an error, and its error is read
+    // with it; the errors are not alerts (#3397).
+    walk.expectHeard(
+      heard,
+      /(?<!short )name is required/i,
+      '"Name is required.", on the field the focus is in',
+    );
     await walk.tabTo(name, { backwards: true });
     await walk.type('VoiceOver lamp');
 
@@ -215,15 +223,23 @@ test.describe('signed in', () => {
     await expect(type).toContainText('Other');
 
     const next = dialog.getByTestId('commodity-form-next');
+    const stepLine = dialog.getByTestId('commodity-form-step');
     const filesStep = dialog.getByTestId('commodity-form-files-step');
-    for (let step = 0; step < 5 && !(await filesStep.isVisible()); step++) {
+    for (let step = 2; step <= 5 && !(await filesStep.isVisible()); step++) {
       await walk.tabTo(next);
-      await walk.act(async () => true, 'Continue', { listen: 1_500 });
+      const shown = new RegExp(`step ${step} of \\d`, 'i');
+      heard = await walk.act(stepLine.filter({ hasText: shown }), 'Continue', {
+        listen: 3_000,
+        until: shown,
+      });
+      // Continue moves the focus to the line that names the new step (#3398).
+      walk.expectHeard(heard, shown, `"Step ${step} of 5", the new step`);
     }
     await expect(filesStep).toBeVisible();
 
+    // The focus is on the step line, and Tab goes on into the step.
     const input = filesStep.locator('input[type=file]');
-    heard = await walk.tabTo(input, { backwards: true });
+    heard = await walk.tabTo(input);
     walk.expectHeard(heard, /drop files here/i, 'the name of the file input');
     let chosen = false;
     const chooser = page.waitForEvent('filechooser', { timeout: 15_000 }).then((c) => {
@@ -335,7 +351,13 @@ test.describe('signed in', () => {
     walk.expectHeard(heard, /new export/i, 'the page heading');
     const next = page.getByTestId('wizard-next');
     await walk.tabTo(next);
-    await walk.act(page.getByTestId('wizard-summary-group'), 'Next', { listen: 3_000 });
+    heard = await walk.act(page.getByTestId('wizard-summary-group'), 'Next', {
+      listen: 3_000,
+      until: /step 2 of 2/i,
+    });
+    // Next leaves with step 1: the step list's entry for step 2 takes the
+    // focus (#3398).
+    walk.expectHeard(heard, /step 2 of 2/i, '"Step 2 of 2 — Confirm", the new step');
     const submit = page.getByTestId('wizard-submit');
     await walk.tabTo(submit);
     heard = await walk.act(page.getByTestId('page-export-detail'), 'Create export', {

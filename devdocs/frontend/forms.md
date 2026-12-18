@@ -314,10 +314,12 @@ ESLint catches the usual hand-rendered forms: `no-restricted-syntax` flags
 inside JSX, and `errors.<field>?.message` or `fieldState.error?.message`
 rendered as a JSX child (also behind `??` or `||`). It cannot see an error
 read into a local variable first (`const err = errors.name` and then
-`{t(err.message)}`), so review catches that one. The one sanctioned
-exception is `components/items/BrandModelFields.tsx`, which draws the Add item
-dialog's own error line from the mock (`design-mocks/src/components/AddItemDialog.tsx`)
-and says so in its disable comment.
+`{t(err.message)}`), so review catches that one.
+
+A field error is never `role="alert"`, not even where the mock draws one
+(`design-mocks/src/components/AddItemDialog.tsx`). An alert is read the
+moment it appears: on blur it talks over the next field, and on a failed
+submit the last error drowns out the field that has the focus (#3397).
 
 For complex controls (combobox, date picker), wrap with `Controller`:
 
@@ -434,6 +436,15 @@ multi-step forms. Pattern:
   the same form.
 - The schema is one big object; per-step validation runs
   `await form.trigger(["field-a", "field-b"])` before advancing.
+- A failed check puts the focus on the first field with an error, in the
+  order the step shows them, after the render that links the error to it:
+  the dialog sets `shouldFocusError: false` and queries the step for the
+  first `[aria-invalid="true"]` control. RHF's own focus follows the order
+  the fields registered, runs before the error is on the page, and cannot
+  reach a control without a ref, such as the type picker. A failure on
+  another step opens that step first.
+- Continue, Back and the stepper move the focus to the line that names the
+  new step (`useStepFocus`, see [accessibility.md](accessibility.md#focus)).
 - Persist a draft to `localStorage` keyed `commodity-draft:{slug}:create`
   on every change (see PR #1447 for the helper). Hydrate on mount.
 - "Cancel" clears the draft. "Save" clears the draft on success.

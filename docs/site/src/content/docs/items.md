@@ -62,6 +62,12 @@ such as a purchase date in the future or a custom field value, opens that
 step with the field marked instead of being skipped. Pressing Enter in a
 field moves on to the next step; on **Files**, the last step, it saves.
 
+**Continue**, **Back** and a click on a segment put the focus on the line
+under the dialog's title that names the step, such as "Step 2 of 5 —
+Purchase", so a screen reader reads it out and Tab goes on into the step.
+When **Continue** or **Add item** finds a field to fix, the focus goes to the
+first such field, and a screen reader reads its error with it.
+
 When you close the dialog with **Cancel**, Escape or the close button, the
 focus goes back to the **Add item** button you opened it with: the one in the
 sidebar, on **Reports & Analytics** on a phone, or on the page. When you opened the dialog from its

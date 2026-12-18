@@ -191,6 +191,8 @@
     "step1Title": "Co exportovat",
     "step2Title": "Potvrzení",
     "step3Title": "Úloha exportu",
+    "stepCounter": "Krok {{current}} z {{total}} — {{label}}",
+    "stepsLabel": "Kroky exportu",
     "submit": "Vytvořit export",
     "summary": {
       "items": "Vybraná umístění",
