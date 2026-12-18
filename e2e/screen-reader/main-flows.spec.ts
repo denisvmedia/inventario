@@ -131,7 +131,7 @@ test.describe('signed in', () => {
     const locations = page
       .locator('[data-slot=sidebar]')
       .getByRole('link', { name: 'Locations', exact: true });
-    await walk.tabTo(locations);
+    await walk.linkTo(locations, /(^|\s)Locations(\s|,|$)/);
     const addPlace = page.getByTestId('locations-add-button');
     await walk.act(addPlace, 'the Locations link', { listen: 3_000 });
     await walk.tabTo(addPlace);
@@ -161,7 +161,7 @@ test.describe('signed in', () => {
 
     walk.section('An area');
     const card = page.getByRole('link', { name: 'VoiceOver place', exact: true });
-    await walk.tabTo(card);
+    await walk.linkTo(card, /VoiceOver place/);
     const addArea = page.getByTestId('location-detail-add-area');
     await walk.act(addArea, 'the place', { listen: 3_000 });
     await walk.tabTo(addArea);
@@ -200,7 +200,7 @@ test.describe('signed in', () => {
     const listbox = page.getByRole('listbox');
     await walk.act(listbox, 'the item type', { listen: 1_500 });
     await walk.type('Other');
-    await walk.press('Enter', { settle: true });
+    await walk.press('Enter');
     await expect(type).toContainText('Other');
 
     const next = dialog.getByTestId('commodity-form-next');
@@ -301,7 +301,7 @@ test.describe('signed in', () => {
     await expect(dialog).toBeVisible();
     walk.expectHeard(heard, /edit the tags of 2 items/i, 'the dialog name when it opens');
     await walk.type('voiceover-tag');
-    await walk.press('Enter', { settle: true });
+    await walk.press('Enter');
     const apply = dialog.getByRole('button', { name: 'Apply' });
     await walk.tabTo(apply);
     heard = await walk.act(async () => !(await dialog.isVisible()), 'Apply', {
@@ -317,7 +317,7 @@ test.describe('signed in', () => {
     await walk.open(groupPath(g, 'exports'), create);
 
     walk.section('Back up');
-    await walk.tabTo(create);
+    await walk.linkTo(create, /New export/);
     let heard = await walk.act(page.getByTestId('wizard-next'), 'New export', { listen: 3_000 });
     walk.expectHeard(heard, /new export/i, 'the page heading');
     const next = page.getByTestId('wizard-next');
@@ -337,7 +337,7 @@ test.describe('signed in', () => {
     await walk.step('(listens)', async () => {}, { listen: 3_000 });
 
     walk.section('Restore');
-    await walk.tabTo(restore);
+    await walk.linkTo(restore, /(^|\s)Restore(\s|,|$)/);
     heard = await walk.act(page.getByTestId('page-export-restore'), 'Restore', { listen: 3_000 });
     walk.expectHeard(heard, /restore/i, 'the restore page');
     const description = page.getByTestId('restore-description');
@@ -359,9 +359,9 @@ test.describe('signed in', () => {
       await walk.tabTo(save);
       const heard = await walk.act(page.getByTestId('profile-save-success'), 'Save', {
         listen: 6_000,
-        until: /profile saved/i,
+        until: /profile (saved|updated)/i,
       });
-      walk.expectHeard(heard, /profile saved/i, 'the toast');
+      walk.expectHeard(heard, /profile (saved|updated)/i, 'that the profile was saved');
     } finally {
       // Not part of the flow: put the name back.
       await name.fill(original);

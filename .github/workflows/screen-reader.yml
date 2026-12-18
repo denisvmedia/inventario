@@ -123,6 +123,19 @@ jobs:
         # thrown away after the job.
         run: npx --yes @guidepup/setup@0.30.0 setup --ci
 
+      - name: Set up the desktop
+        # No hot corners: a walk once opened Quick Note from one, which took
+        # the keyboard from the browser. Keyboard navigation on, so Tab moves
+        # through every control as it does for most keyboard users of a Mac;
+        # Safari's Tab still skips links, and the walk reaches those with
+        # VoiceOver's next-link command.
+        run: |
+          for corner in tl tr bl br; do
+            defaults write com.apple.dock "wvous-${corner}-corner" -int 1
+          done
+          killall Dock || true
+          defaults write NSGlobalDomain AppleKeyboardUIMode -int 2
+
       - name: Install e2e dependencies
         run: npm ci
         working-directory: e2e

@@ -9,6 +9,7 @@ e2e/
 ├── fixtures/       # Test fixtures and helpers
 ├── setup/          # Setup scripts for the test environment
 ├── tests/          # Test files
+├── screen-reader/  # The VoiceOver pass (own config, macOS CI only)
 ├── playwright.config.ts  # Playwright configuration
 ├── tsconfig.json   # TypeScript configuration
 └── package.json    # E2E-specific dependencies and scripts
@@ -212,3 +213,22 @@ Override `MAILPIT_URL` to point at a different Mailpit instance if needed:
 MAILPIT_URL=http://mailpit.internal:8025 USE_PREBUILT=true \
   npx playwright test mailpit-email.spec.ts
 ```
+
+## Screen reader pass (VoiceOver)
+
+`screen-reader/` runs the main flows with VoiceOver through
+[Guidepup](https://www.guidepup.dev/) and writes down what VoiceOver says,
+one transcript per flow under `screen-reader/transcripts/` (#3323). The
+browser is Playwright's WebKit; Playwright cannot drive Safari itself. The
+specs assert the announcements a regression would silence: a dialog's name
+when it opens, a field error, a toast and the item count of the list.
+
+It runs in the `Screen reader` workflow on a GitHub-hosted macOS runner, on
+demand (`workflow_dispatch`) and on a pull request that changes
+`screen-reader/` or the workflow. The transcripts are the run's
+`voiceover-transcripts` artifact.
+
+Do not run it on your own Mac. Guidepup changes the VoiceOver settings and
+the automation permissions, then takes over VoiceOver and the keyboard while
+the flows run.
+

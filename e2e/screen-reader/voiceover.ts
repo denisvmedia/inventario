@@ -2,17 +2,19 @@
  * Drives a flow the way a VoiceOver user does and writes down what VoiceOver
  * says (#3323).
  *
- * The keys go through VoiceOver, as macOS key events to the frontmost app:
- * Tab and Shift+Tab move the focus and VoiceOver follows it, VO+Space acts on
- * the item in the VoiceOver cursor, VO+Right reads on, and Enter, Space, the
- * arrow keys and Escape reach the page as they do for a user. Nothing is
- * clicked or filled through a locator; the DOM is only read, to know when the
- * focus has arrived where a step needs it.
+ * The keys go through VoiceOver, as macOS key events to the frontmost app.
+ * Tab and Shift+Tab move between controls and VoiceOver follows the focus;
+ * Safari's Tab skips links, so a link is reached with VO+Command+L, VoiceOver's
+ * next-link command. VO+Space acts on the item in the VoiceOver cursor,
+ * VO+Right reads on, and Enter, Space, the arrow keys and Escape reach the
+ * page as they do for a user. Nothing is clicked or filled through a locator;
+ * the DOM is only read, to know when the focus has arrived where a step needs
+ * it.
  *
- * Every step is written to a transcript, `transcripts/<test>.md`, with the
- * keys pressed and the phrases VoiceOver spoke meanwhile. Guidepup reads
- * VoiceOver's last phrase every 50 ms, so a phrase interrupted within that
- * time can be missing, and the same phrase spoken twice in a row shows once.
+ * Every step is written to a transcript, `transcripts/<test>.md`: the keys
+ * pressed and the phrases VoiceOver spoke until it fell quiet. The walk reads
+ * VoiceOver's last phrase every 100 ms or so, so a phrase cut off sooner can be
+ * missing, and the same phrase said twice in a row shows once.
  */
 import { execFile } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -39,11 +41,11 @@ interface Section {
   steps: Step[];
 }
 
-/** An action, or the element or condition that shows it took effect. */
+/** The element or condition that shows an action took effect. */
 type Effect = Locator | (() => Promise<boolean>);
 
 interface Listen {
-  /** After the keys, keep reading what VoiceOver says for up to this long. */
+  /** After the keys, keep reading what VoiceOver says for this long. */
   listen?: number;
   /** Stop listening once a phrase matches. */
   until?: RegExp;
@@ -87,15 +89,19 @@ async function isFocused(target: Locator): Promise<boolean> {
 }
 
 export class Walk {
-  readonly sections: Section[] = [];
+  readonly sections: Section[] = [{ title: '', steps: [] }];
   readonly notes: string[] = [];
+  /** The phrase VoiceOver had when the walk last looked. */
+  private lastHeard = '';
 
   constructor(
     readonly page: Page,
     readonly vo: VoiceOverPlaywright,
     private readonly info: TestInfo,
-  ) {
-    this.sections.push({ title: '', steps: [] });
+  ) {}
+
+  async begin() {
+    this.lastHeard = await lastPhraseNow();
   }
 
   private get steps(): Step[] {
@@ -107,7 +113,7 @@ export class Walk {
     this.sections.push({ title, steps: [] });
   }
 
-  /** Writes an observation into the transcript, next to the steps. */
+  /** Writes an observation into the transcript, next to the last step. */
   note(text: string) {
     this.notes.push(text);
     const last = this.steps.at(-1);
@@ -115,50 +121,49 @@ export class Walk {
   }
 
   /**
-   * Runs `action` and records `keys` with what VoiceOver said meanwhile, and
-   * for `listen` ms after it when asked.
+   * The phrases VoiceOver says from now on: each new one, until VoiceOver has
+   * been quiet for `quiet` ms after the first, `until` matched, or `max` ms
+   * passed.
+   */
+  private async collect({
+    quiet = 900,
+    max = 2_500,
+    until,
+  }: { quiet?: number; max?: number; until?: RegExp } = {}): Promise<string[]> {
+    const heard: string[] = [];
+    const start = Date.now();
+    let changed = start;
+    let matched = false;
+    for (;;) {
+      const phrase = await lastPhraseNow();
+      if (phrase && phrase !== this.lastHeard) {
+        heard.push(phrase);
+        this.lastHeard = phrase;
+        changed = Date.now();
+        if (until?.test(phrase)) matched = true;
+      }
+      const now = Date.now();
+      if (now - start >= max) break;
+      if (matched && now - changed >= 500) break;
+      if (!until && heard.length && now - changed >= quiet) break;
+      await delay(80);
+    }
+    return heard;
+  }
+
+  /**
+   * Runs `action` and records `keys` with what VoiceOver said after it:
+   * until it falls quiet, or for `listen` ms when asked.
    */
   async step(keys: string, action: () => Promise<unknown>, opts: Listen = {}): Promise<string[]> {
     const step: Step = { keys, heard: [] };
     this.steps.push(step);
-    const from = (await this.vo.spokenPhraseLog()).length;
-    try {
-      await action();
-    } finally {
-      step.heard.push(...(await this.vo.spokenPhraseLog()).slice(from).filter(Boolean));
-    }
-    if (opts.listen) step.heard.push(...(await this.listen(opts.listen, opts.until)));
+    await action();
+    const heard = await this.collect(
+      opts.listen ? { max: opts.listen, quiet: opts.listen, until: opts.until } : {},
+    );
+    step.heard.push(...heard);
     return step.heard;
-  }
-
-  /**
-   * Reads what VoiceOver says for up to `ms`, for the announcements that
-   * come after the keys: a live region, a dialog that opens late, a page
-   * that loads. The phrases join Guidepup's log, so the next command does
-   * not take one of them for its own.
-   */
-  private async listen(ms: number, until?: RegExp): Promise<string[]> {
-    const log = await this.vo.spokenPhraseLog();
-    let last = log.at(-1) ?? '';
-    const heard: string[] = [];
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      const phrase = await lastPhraseNow();
-      if (phrase && phrase !== last) {
-        heard.push(phrase);
-        last = phrase;
-        if (until?.test(phrase)) {
-          // The phrase that matched may still be followed by its end.
-          await delay(400);
-          const tail = await lastPhraseNow();
-          if (tail && tail !== last) heard.push(tail);
-          break;
-        }
-      }
-      await delay(150);
-    }
-    log.push(...heard);
-    return heard;
   }
 
   /** Loads `url` and moves VoiceOver into the page, as after opening a link. */
@@ -166,26 +171,27 @@ export class Walk {
     await this.page.goto(url);
     await ready.waitFor();
     return this.step(`open ${url}, VO+I to the web content, VO+Right`, () =>
-      this.vo.navigateToWebContent({ capture: true }),
+      this.vo.navigateToWebContent({ capture: false }),
     );
   }
 
   /** Presses `key` through VoiceOver, as a key a user presses. */
-  press(key: string, opts: Listen & { settle?: boolean } = {}): Promise<string[]> {
-    return this.step(
-      key,
-      () => this.vo.press(key, { capture: opts.settle || opts.listen ? true : 'initial' }),
-      opts,
-    );
+  press(key: string, opts: Listen = {}): Promise<string[]> {
+    return this.step(key, () => this.vo.press(key, { capture: false }), opts);
   }
 
-  /** Types `text` into the focused field. The echo is not judged. */
-  type(text: string, opts: Listen & { secret?: boolean } = {}): Promise<string[]> {
-    return this.step(
-      opts.secret ? 'type the password' : `type "${text}"`,
-      () => this.vo.type(text, { capture: false }),
-      { listen: opts.listen ?? 800, until: opts.until },
+  /** Types `text` into the focused field. The echo of each letter is not judged. */
+  async type(text: string, opts: Listen & { secret?: boolean } = {}): Promise<string[]> {
+    const step: Step = { keys: opts.secret ? 'type the password' : `type "${text}"`, heard: [] };
+    this.steps.push(step);
+    await this.vo.type(text, { capture: false });
+    const heard = await this.collect(
+      opts.listen
+        ? { max: opts.listen, quiet: opts.listen, until: opts.until }
+        : { quiet: 500, max: 1_500 },
     );
+    step.heard.push(...heard);
+    return step.heard;
   }
 
   /** Selects what the focused field holds and types `text` over it. */
@@ -196,17 +202,12 @@ export class Walk {
 
   /** VO+Right: VoiceOver reads the next item. */
   next(opts: Listen = {}): Promise<string[]> {
-    return this.step('VO+Right', () => this.vo.next({ capture: true }), opts);
-  }
-
-  /** VO+Command+H: VoiceOver moves to the next heading. */
-  nextHeading(opts: Listen = {}): Promise<string[]> {
-    return this.step('VO+Command+H', () => this.vo.nextHeading({ capture: true }), opts);
+    return this.step('VO+Right', () => this.vo.next({ capture: false }), opts);
   }
 
   /**
-   * Tab (or Shift+Tab) until `target` has the focus. Fails with the path
-   * the focus took when it does not get there.
+   * Tab (or Shift+Tab) until `target` has the focus. Fails with the path the
+   * focus took when it does not get there, or comes round to where it began.
    */
   async tabTo(
     target: Locator,
@@ -214,30 +215,58 @@ export class Walk {
   ): Promise<string[]> {
     if (await isFocused(target)) return [];
     const key = backwards ? 'Shift+Tab' : 'Tab';
-    const step: Step = { keys: key, heard: [] };
+    return this.until(key, () => this.vo.press(key, { capture: false }), target, max);
+  }
+
+  /**
+   * VO+Command+L until the VoiceOver cursor is on the link `target`, whose
+   * name `name` matches. Safari's Tab skips links; this is how a VoiceOver
+   * user gets to one.
+   */
+  async linkTo(target: Locator, name: RegExp, { max = 40 } = {}): Promise<string[]> {
+    if (await isFocused(target)) return [];
+    return this.until(
+      'VO+Command+L',
+      () => this.vo.nextLink({ capture: false }),
+      target,
+      max,
+      (heard) => heard.some((h) => name.test(h)),
+    );
+  }
+
+  private async until(
+    keys: string,
+    move: () => Promise<void>,
+    target: Locator,
+    max: number,
+    spoken?: (heard: string[]) => boolean,
+  ): Promise<string[]> {
+    const step: Step = { keys, heard: [] };
     this.steps.push(step);
-    const from = (await this.vo.spokenPhraseLog()).length;
     const path: string[] = [];
-    try {
-      for (let presses = 1; ; presses++) {
-        await this.vo.press(key);
-        step.keys = `${key} ×${presses}`;
-        path.push(await describeFocus(this.page));
-        if (await isFocused(target)) break;
-        if (presses >= max) {
-          throw new Error(`${key} ×${max} did not reach ${target}. The focus went:\n${path.join('\n')}`);
-        }
+    for (let presses = 1; ; presses++) {
+      await move();
+      step.keys = `${keys} ×${presses}`;
+      const heard = await this.collect();
+      step.heard.push(...heard);
+      if (await isFocused(target)) break;
+      if (spoken?.(heard)) break;
+      const at = await describeFocus(this.page);
+      if (presses > 2 && at === path[0] && !spoken) {
+        throw new Error(`${keys} came round without reaching ${target}:\n${path.join('\n')}`);
       }
-    } finally {
-      step.heard.push(...(await this.vo.spokenPhraseLog()).slice(from).filter(Boolean));
+      path.push(at);
+      if (presses >= max) {
+        throw new Error(`${keys} ×${max} did not reach ${target}:\n${path.join('\n')}`);
+      }
     }
     return step.heard;
   }
 
   /**
    * VO+Space on the item in the VoiceOver cursor, which follows the focus.
-   * When nothing happens within a few seconds the transcript says so and
-   * the key a VoiceOver user tries next (Enter, or `fallback`) does it.
+   * When nothing happens within a few seconds the transcript says so, and the
+   * key a VoiceOver user tries next (Enter, or `fallback`) does it.
    */
   async act(
     effect: Effect,
@@ -245,10 +274,10 @@ export class Walk {
     opts: Listen & { fallback?: string } = {},
   ): Promise<string[]> {
     const { fallback = 'Enter', ...listen } = opts;
-    const heard = await this.step('VO+Space', () => this.vo.act({ capture: true }), listen);
+    const heard = await this.step('VO+Space', () => this.vo.act({ capture: false }), listen);
     if (await this.waitFor(effect, 3_000)) return heard;
     this.note(`VO+Space did nothing on ${what}; ${fallback} does it.`);
-    const after = await this.press(fallback, { settle: true, ...listen });
+    const after = await this.press(fallback, listen);
     expect(await this.waitFor(effect, 5_000), `${fallback} on ${what} takes effect`).toBe(true);
     return [...heard, ...after];
   }
@@ -263,10 +292,10 @@ export class Walk {
   }
 
   /**
-   * VoiceOver said something that matches `pattern` in `heard`. Soft, so
-   * the flow goes on and the transcript stays whole; the test still fails.
-   * Keep the pattern to the words the app controls: VoiceOver's own words
-   * ("web dialog", "edit text") change between macOS versions.
+   * VoiceOver said something that matches `pattern` in `heard`. Soft, so the
+   * flow goes on and the transcript stays whole; the test still fails. Keep
+   * the pattern to the words the app controls: VoiceOver's own words ("web
+   * dialog", "edit text") change between macOS versions.
    */
   expectHeard(heard: string[], pattern: RegExp, what: string) {
     expect.soft(heard.join(' | '), `VoiceOver announces ${what}`).toMatch(pattern);
@@ -280,14 +309,15 @@ export class Walk {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
+    const error = this.info.error?.message?.split('\n')[0];
     const lines = [
       `# ${this.info.title}`,
       '',
-      `VoiceOver ${this.vo.version ?? ''} on macOS (Darwin ${release()}), Playwright WebKit ${browserVersion}.`,
-      `Result: ${this.info.status ?? 'unknown'}${this.info.error ? `: ${this.info.error.message?.split('\n')[0]}` : ''}.`,
+      `VoiceOver on macOS (Darwin ${release()}), Playwright WebKit ${browserVersion}.`,
+      `Result: ${this.info.status ?? 'unknown'}${error ? `: ${error}` : ''}.`,
       '',
-      'Each step is the keys pressed, then what VoiceOver said until the next step.',
-      'VO is Control+Option. The phrases are polled every 50 ms: one cut off sooner',
+      'Each step is the keys pressed, then what VoiceOver said after them. VO is',
+      'Control+Option. The phrases are read about every 100 ms: one cut off sooner',
       'can be missing, and the same phrase said twice in a row shows once.',
     ];
     if (this.notes.length) {
@@ -328,6 +358,7 @@ export const test = voiceOverTest.extend<{ signedIn: boolean; walk: Walk }>({
 
   walk: async ({ page, voiceOver, browser }, use, testInfo) => {
     const walk = new Walk(page, voiceOver, testInfo);
+    await walk.begin();
     try {
       await use(walk);
     } finally {
