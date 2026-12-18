@@ -1,7 +1,7 @@
 ---
 title: Položky
 description: Přidávání, úpravy a uspořádání věcí, které vlastníte — pole, přidávání ze souborů, koncepty, stav, ceny, stránka s detailem a hromadné akce.
-sourceHash: "5b1cf8779da27b50e7baa55706fa809c4d1d6c99"
+sourceHash: "45e03607840641c3e98f7024ae6de7d54ffabcb9"
 ---
 
 **Položka** je cokoli, o čem chcete mít přehled: spotřebič, notebook, kus
@@ -434,7 +434,7 @@ jedno z těchto polí:
 :::note
 Když vyplníte jedno z nich, bude možné položku vykazovat v měně vaší skupiny,
 což je důležité pro [Sestavy a analýzy](../reports/). Kde se nastavuje měna
-vaší skupiny, popisuje stránka [Nastavení a účet](../settings-and-account/).
+vaší skupiny, popisuje oddíl [Měna skupiny](../groups-and-sharing/#the-group-currency).
 :::
 
 ### Neznámá částka není nula {#unknown-is-not-zero}

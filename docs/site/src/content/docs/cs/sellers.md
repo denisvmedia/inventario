@@ -1,7 +1,7 @@
 ---
 title: Prodejci
 description: Evidujte obchody a lidi, od kterých jste položky koupili, a zobrazte vše, co jste u jednoho z nich koupili.
-sourceHash: "70480e7b035efe9c85209a33585533e75589e789"
+sourceHash: "acb3857032a3e0e627aeffc9e6bd6358d741e702"
 ---
 
 **Prodejce** je obchod nebo člověk, od kterého vaše skupina nakupuje:
