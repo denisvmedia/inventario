@@ -233,15 +233,21 @@ The cursor follows what a control does, as it does on the desktop.
   number, an item card, a tag chip, a sidebar entry, a breadcrumb, Open
   inbox, a menu entry that goes somewhere. Render it as a real `<a href>`:
   react-router's `<Link>`, `<Button asChild><Link …/></Button>`, or
-  `<DropdownMenuItem asChild><Link …/></DropdownMenuItem>`. The browser
-  gives a link the hand, middle-click and open in a new tab; Tailwind v4's
-  preflight leaves that alone.
+  `<DropdownMenuItem asChild><Link …/></DropdownMenuItem>`. A link gets
+  the hand, middle-click and open in a new tab.
 - A control that acts in place is a button and shows the arrow: submit,
   toggle, select, delete, show hidden items, open a dialog, a menu or a
-  sheet. Preflight leaves `<button>` on the browser's arrow, so a button
-  needs no cursor class. A `div` or `Card` with a button or tab role sets
-  `cursor-default`, or it shows the text cursor over its text.
+  sheet. A button needs no cursor class. A `div` or `Card` with a tab role
+  sets `cursor-default`, or it shows the text cursor over its text.
 - A disabled control shows the arrow and a text field the I-beam.
+
+The base layer of `frontend/src/index.css` sets these cursors: `a[href]`
+gets `cursor: pointer`, `button` and `[role="button"]` get `cursor: default`,
+and text inputs and `textarea` get `cursor: text`. Chromium's own stylesheet
+does the same, but Firefox and WebKit leave some of them at `auto`, and
+Tailwind v4's preflight sets none.
+Utility classes win over the base layer, so `cursor-pointer`,
+`cursor-not-allowed` and `cursor-default` on an element still apply.
 
 `DropdownMenuItem` and `CommandItem` set `cursor-default` for an item that
 acts and `[&[href]]:cursor-pointer` for one rendered as a link, since a
