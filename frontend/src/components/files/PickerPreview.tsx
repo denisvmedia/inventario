@@ -1,38 +1,50 @@
-import { useCallback, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Maximize2, Minimize2 } from "lucide-react"
+import { Check, Maximize2, Minimize2 } from "lucide-react"
 
 import { PdfViewer } from "@/components/files/PdfViewer"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { ListedFile } from "@/features/files/api"
+import { useToastBottomInset } from "@/components/ui/dialog-phone"
+import { isLinkedTo, type ListedFile } from "@/features/files/api"
 import { inlinePreviewUrl } from "@/features/files/gallery"
 import { isPdfMime } from "@/features/files/constants"
 import { appendExt } from "@/lib/filename"
 import { cn } from "@/lib/utils"
+import type { AttachExistingFileDialogProps } from "./AttachExistingFileDialog"
 
 // Keep the same viewer mounted while expanding so a multi-page receipt keeps
-// its page and zoom. This dialog has no write actions, even on Enter.
+// its page and zoom. The footer offers the card's Attach action, or "Attached"
+// when the file is attached here. The focus starts on Fullscreen, so Enter on
+// opening never attaches the file.
 export function PickerPreview({
   item: { file, signedUrl },
+  entity,
   destination,
   onClose,
   restoreFocus,
   retry,
   refreshing,
+  disabled,
+  onAttach,
 }: {
   item: ListedFile
+  entity: AttachExistingFileDialogProps["entity"]
   destination: string
   onClose: () => void
   restoreFocus: () => void
   retry: () => Promise<unknown>
   refreshing: boolean
+  disabled: boolean
+  onAttach: () => void
 }) {
   const { t } = useTranslation()
   const [full, setFull] = useState(false)
@@ -43,6 +55,25 @@ export function PickerPreview({
   const url = pdf ? signedUrl?.url : inlinePreviewUrl(file.mime_type, signedUrl)
   const filename = appendExt(file.path ?? "", file.ext)
   const title = filename || file.title || file.id
+  const attached = isLinkedTo(file, entity)
+  const status = useRef<HTMLSpanElement>(null)
+  const wasAttached = useRef(attached)
+  const [footer, setFooter] = useState<HTMLDivElement | null>(null)
+
+  // Toasts stay off the footer. In fullscreen they sit above it (16px is the
+  // content's bottom padding). Otherwise they keep to the bottom edge, under
+  // the preview card, where the picker's own inset would lift them onto it.
+  useToastBottomInset(true, full ? footer : null, full ? 16 : 0)
+
+  // Attach turns into "Attached" once the list has the new link. The button
+  // goes away with the focus it had, so "Attached" takes the focus. A focus
+  // the person moved elsewhere in the meantime stays where it is.
+  useLayoutEffect(() => {
+    const active = document.activeElement
+    const lost = !active || active === document.body || active.getAttribute("role") === "dialog"
+    if (attached && !wasAttached.current && lost) status.current?.focus()
+    wasAttached.current = attached
+  }, [attached])
 
   return (
     <Dialog
@@ -127,6 +158,29 @@ export function PickerPreview({
                 />
               </div>
             )}
+            <DialogFooter ref={setFooter} className="min-h-9 shrink-0 justify-center">
+              {attached ? (
+                <Badge
+                  ref={status}
+                  tabIndex={-1}
+                  variant="secondary"
+                  className="gap-1 self-center"
+                  data-testid="attach-existing-preview-attached"
+                >
+                  <Check className="size-3" aria-hidden="true" />
+                  {t("files:attachExisting.alreadyAttached")}
+                </Badge>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={onAttach}
+                  disabled={disabled}
+                  data-testid="attach-existing-preview-attach"
+                >
+                  {t("files:attachExisting.attach")}
+                </Button>
+              )}
+            </DialogFooter>
           </>
         )}
       </DialogContent>

@@ -179,7 +179,9 @@ test.describe("One file, several items (#2806)", () => {
     await page.getByTestId("files-upload-close").click();
     expect(await onlyFileId(page)).toBe(receiptId);
 
-    recorder.log(`Step ${step++}: attach the existing receipt to item C`);
+    recorder.log(
+      `Step ${step++}: attach the existing receipt to item C from its fullscreen preview`,
+    );
     await openFilesTab(page, itemC.id);
     await page.getByTestId("commodity-files-attach-existing").click();
     const dialog = page.getByTestId("attach-existing-dialog");
@@ -199,18 +201,29 @@ test.describe("One file, several items (#2806)", () => {
     const preview = page.getByTestId("attach-existing-preview");
     await expect(preview).toContainText(itemC.name);
     await expect(preview.getByTestId("pdf-viewer-canvas")).toBeVisible();
-    await preview.getByTestId("attach-existing-expand").click();
+    const expand = preview.getByTestId("attach-existing-expand");
+    // The focus starts on Fullscreen, so Enter on opening never attaches.
+    await expect(expand).toBeFocused();
+    expect((await linksOf(request, auth, slug, receiptId)).links).toHaveLength(2);
+    await expand.click();
+    const attachHere = preview.getByTestId("attach-existing-preview-attach");
+    await expect(attachHere).toBeInViewport({ ratio: 1 });
+    await attachHere.click();
+    await expect(
+      preview.getByTestId("attach-existing-preview-attached"),
+    ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(preview).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(inspect).toBeFocused();
     await expect(dialog.getByTestId("attach-existing-view-list")).toHaveAttribute("aria-pressed", "true");
     await expect(dialog.getByTestId("attach-existing-search")).toHaveValue(`KUCHYN receipt.v2 ${run}.PDF`);
-    expect((await linksOf(request, auth, slug, receiptId)).links).toHaveLength(2);
-    await dialog.getByTestId(`attach-existing-attach-${receiptId}`).click();
     await expect(
       dialog.getByTestId(`attach-existing-row-${receiptId}`),
     ).toContainText("Attached");
+    await expect(
+      dialog.getByTestId(`attach-existing-attach-${receiptId}`),
+    ).toHaveCount(0);
     await dialog.getByTestId("attach-existing-done").click();
     expect(await onlyFileId(page)).toBe(receiptId);
 

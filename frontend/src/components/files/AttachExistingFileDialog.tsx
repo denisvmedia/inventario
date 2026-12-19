@@ -50,7 +50,8 @@ export function AttachExistingFileDialog({
   const debounced = useDebouncedValue(search)
   const [view, setView] = useState<FilesViewMode>("grid")
   const [selectedId, setSelectedId] = useState<string>()
-  const [previewOpen, setPreviewOpen] = useState(false)
+  // The file shown in the preview, as it was when the preview opened.
+  const [previewed, setPreviewed] = useState<ListedFile>()
   const opener = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const attach = useAttachFile()
@@ -63,7 +64,7 @@ export function AttachExistingFileDialog({
       setSearch("")
       setPage(1)
       setSelectedId(undefined)
-      setPreviewOpen(false)
+      setPreviewed(undefined)
     }
   }, [open])
 
@@ -79,10 +80,26 @@ export function AttachExistingFileDialog({
   const start = (page - 1) * PAGE_SIZE
 
   const selected = rows.find((row) => row.file.id === selectedId)
+  const busy = pendingId !== null || query.isFetching || query.isPaused
+  // The preview reads the file's links from the current page, so it agrees
+  // with the cards after an attach. Attaching can move the file to another
+  // page, so the preview keeps its own copy, updated from the attach response.
+  // It keeps the signed URL it opened with: every list request signs new
+  // URLs, and a new URL would reload the image or PDF.
+  const previewItem = previewed && {
+    file: rows.find((row) => row.file.id === previewed.file.id)?.file ?? previewed.file,
+    signedUrl: previewed.signedUrl,
+  }
   const noFiles = query.isSuccess && !typing && !search && total === 0
   const destination = entity.name
     ? t("files:attachExisting.titleWithName", { name: entity.name })
     : t("files:attachExisting.title")
+
+  async function retryPreview() {
+    const { data } = await query.refetch()
+    const fresh = data?.files.find((row) => row.file.id === previewed?.file.id)
+    if (fresh) setPreviewed(fresh)
+  }
 
   function changeSearch(value: string) {
     setSearch(value)
@@ -102,7 +119,14 @@ export function AttachExistingFileDialog({
   async function onAttach(file: ListedFile["file"]) {
     setPendingId(file.id)
     try {
-      await attach.mutateAsync({ fileId: file.id, entityType: entity.type, entityId: entity.id })
+      const updated = await attach.mutateAsync({
+        fileId: file.id,
+        entityType: entity.type,
+        entityId: entity.id,
+      })
+      setPreviewed((item) =>
+        item?.file.id === file.id ? { ...item, file: { ...item.file, ...updated } } : item
+      )
       const title = file.title || file.path || file.id
       toast.success(
         entity.name
@@ -262,9 +286,9 @@ export function AttachExistingFileDialog({
                       onPreview={(button) => {
                         opener.current = button
                         setSelectedId(item.file.id)
-                        setPreviewOpen(true)
+                        setPreviewed(item)
                       }}
-                      disabled={pendingId !== null || query.isFetching || query.isPaused}
+                      disabled={busy}
                       onAttach={() => void onAttach(item.file)}
                     />
                   ))}
@@ -292,14 +316,23 @@ export function AttachExistingFileDialog({
             {t("files:attachExisting.done", { defaultValue: "Done" })}
           </Button>
         </DialogFooter>
-        {previewOpen && selected && !query.isError ? (
+        {previewItem && !query.isError ? (
           <PickerPreview
-            item={selected}
+            item={previewItem}
+            entity={entity}
             destination={destination}
-            onClose={() => setPreviewOpen(false)}
-            restoreFocus={() => opener.current?.focus({ preventScroll: true })}
-            retry={query.refetch}
+            onClose={() => setPreviewed(undefined)}
+            // The file can leave the page after an attach: the list takes the
+            // focus then.
+            restoreFocus={() =>
+              (opener.current?.isConnected ? opener.current : results.current)?.focus({
+                preventScroll: true,
+              })
+            }
+            retry={retryPreview}
             refreshing={query.isFetching}
+            disabled={busy}
+            onAttach={() => void onAttach(previewItem.file)}
           />
         ) : null}
       </DialogContent>

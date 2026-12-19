@@ -65,9 +65,12 @@ yet, choose **Upload from device** here to upload directly to that destination.
 
 Switch between **Grid view** for thumbnails and **List view** to compare
 filenames, sizes and links. Click **Preview** on an image or PDF to inspect
-it without attaching it. **Fullscreen** enlarges the preview. Escape leaves
-fullscreen, then closes the preview and returns focus to the same file.
-Other file types show their details without a preview.
+it before you attach it. **Fullscreen** enlarges the preview. **Attach** at
+the bottom of the preview, also in fullscreen, attaches the file and keeps
+the preview open. It then shows **Attached**, as it does for a file that is
+already attached there. Escape leaves fullscreen, then closes the preview and
+returns focus to the same file. Other file types show their details without a
+preview.
 
 ![Choosing a photo for the Living Room with separate Preview and Attach controls](../../assets/screenshots/area-picker.png)
 

@@ -71,6 +71,7 @@ test('inspect similar files by touch, attach one and remove the last link to an 
       )
       .toBeGreaterThan(0)
     await preview.getByTestId('attach-existing-expand').tap()
+    await expect(preview.getByTestId('attach-existing-preview-attach')).toBeInViewport({ ratio: 1 })
     await preview.getByRole('button', { name: 'Close', exact: true }).tap()
     await expect(open).toBeFocused()
     await picker.getByTestId('attach-existing-view-list').tap()
