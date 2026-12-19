@@ -65,16 +65,18 @@ func maintenanceScheduleCtx() func(http.Handler) http.Handler {
 }
 
 type maintenanceSchedulesAPI struct {
-	factorySet *registry.FactorySet
-	service    *services.MaintenanceScheduleService
-	clock      func() time.Time
+	factorySet   *registry.FactorySet
+	service      *services.MaintenanceScheduleService
+	coverService *services.CommodityCoverService
+	clock        func() time.Time
 }
 
 func newMaintenanceSchedulesAPI(params Params) *maintenanceSchedulesAPI {
 	return &maintenanceSchedulesAPI{
-		factorySet: params.FactorySet,
-		service:    services.NewMaintenanceScheduleService(params.FactorySet),
-		clock:      time.Now,
+		factorySet:   params.FactorySet,
+		service:      services.NewMaintenanceScheduleService(params.FactorySet),
+		coverService: newCommodityCoverService(params),
+		clock:        time.Now,
 	}
 }
 
@@ -302,6 +304,7 @@ func (api *maintenanceSchedulesAPI) remove(w http.ResponseWriter, r *http.Reques
 // @Param enabled_only query bool false "Restrict to enabled schedules"
 // @Param page query int false "Page number (1-based)" default(1)
 // @Param per_page query int false "Items per page" default(50)
+// @Param include query string false "Comma-separated extras. 'covers' attaches the cover photo of each item." Enums(covers)
 // @Success 200 {object} jsonapi.MaintenanceScheduleListResponse "OK"
 // @Router /g/{groupSlug}/maintenance [get].
 func (api *maintenanceSchedulesAPI) listGroup(w http.ResponseWriter, r *http.Request) {
@@ -343,8 +346,13 @@ func (api *maintenanceSchedulesAPI) listGroup(w http.ResponseWriter, r *http.Req
 		commoditiesByID[s.CommodityID] = c
 	}
 
+	var covers map[string]jsonapi.CommodityCover
+	if includeHasToken(r.URL.Query().Get("include"), includeCovers) {
+		covers = resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commoditiesOf(commoditiesByID))
+	}
+
 	setPaginationHeaders(w, page, perPage, total)
-	if err := render.Render(w, r, jsonapi.NewMaintenanceScheduleListResponse(schedules, total, commoditiesByID)); err != nil {
+	if err := render.Render(w, r, jsonapi.NewMaintenanceScheduleListResponse(schedules, total, commoditiesByID, covers)); err != nil {
 		internalServerError(w, r, err)
 	}
 }

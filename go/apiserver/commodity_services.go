@@ -60,6 +60,7 @@ func serviceCtx() func(http.Handler) http.Handler {
 type commodityServicesAPI struct {
 	factorySet     *registry.FactorySet
 	serviceService *services.CommodityServiceService
+	coverService   *services.CommodityCoverService
 }
 
 // listCommodityServices returns all service rows (open + completed) for
@@ -316,6 +317,7 @@ func (api *commodityServicesAPI) deleteCommodityService(w http.ResponseWriter, r
 // @Param state query string false "Filter by state" Enums(all,open,overdue,completed) default(all)
 // @Param page query int false "Page number (1-based)" default(1)
 // @Param per_page query int false "Items per page" default(50)
+// @Param include query string false "Comma-separated extras. 'covers' attaches the cover photo of each item." Enums(covers)
 // @Success 200 {object} jsonapi.CommodityServiceListResponse "OK"
 // @Router /g/{groupSlug}/services [get].
 func (api *commodityServicesAPI) listGroupServices(w http.ResponseWriter, r *http.Request) {
@@ -359,8 +361,13 @@ func (api *commodityServicesAPI) listGroupServices(w http.ResponseWriter, r *htt
 		commoditiesByID[s.CommodityID] = c
 	}
 
+	var covers map[string]jsonapi.CommodityCover
+	if includeHasToken(r.URL.Query().Get("include"), includeCovers) {
+		covers = resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commoditiesOf(commoditiesByID))
+	}
+
 	setPaginationHeaders(w, page, perPage, total)
-	if err := render.Render(w, r, jsonapi.NewCommodityServiceListResponse(rows, total, commoditiesByID)); err != nil {
+	if err := render.Render(w, r, jsonapi.NewCommodityServiceListResponse(rows, total, commoditiesByID, covers)); err != nil {
 		internalServerError(w, r, err)
 	}
 }
@@ -420,6 +427,7 @@ func GroupServices(params Params) func(r chi.Router) {
 	api := &commodityServicesAPI{
 		factorySet:     params.FactorySet,
 		serviceService: services.NewCommodityServiceService(params.FactorySet),
+		coverService:   newCommodityCoverService(params),
 	}
 	return func(r chi.Router) {
 		r.Get("/", api.listGroupServices)

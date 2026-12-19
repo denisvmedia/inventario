@@ -7,6 +7,7 @@ import { http, HttpResponse } from "msw"
 import { WarrantiesListPage } from "@/pages/warranties/WarrantiesListPage"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { initI18n } from "@/i18n"
+import { coverPayload, expectRowInEveryView } from "@/test/itemViews"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 import { apiUrl, commodityHandlers, groupHandlers } from "@/test/handlers"
@@ -166,6 +167,45 @@ describe("<WarrantiesListPage />", () => {
     )
   })
 
+  it("shows each warranty with its photo, status icon, end date and days left in every layout", async () => {
+    const todayPlus30 = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.listByQuery(SLUG, [
+        {
+          ...commodityRes("c-kettle", {
+            name: "Kettle",
+            short_name: "KT-2",
+            warranty_expires_at: todayPlus30,
+          }),
+          cover: coverPayload("c-kettle"),
+        },
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    // The photo card's link reads its facts and status as its description.
+    const card = within(await screen.findByTestId("warranties-row-c-kettle"))
+    expect(card.getByRole("link", { name: "Kettle" })).toHaveAccessibleDescription(
+      /KT-2.*30 days left/
+    )
+    await expectRowInEveryView(user, {
+      prefix: "warranties",
+      rowTestId: "warranties-row-c-kettle",
+      coverId: "c-kettle",
+      texts: ["Kettle", "KT-2", "30 days left"],
+      storageKey: "warranties:viewMode",
+    })
+    const row = screen.getByTestId("warranties-row-c-kettle")
+    // The table shows the short name under the name, in the item's cell.
+    expect(within(row).getAllByRole("cell")[0]).toHaveTextContent("KettleKT-2")
+    expect(within(row).getByRole("img", { name: /expiring soon/i })).toBeInTheDocument()
+    expect(within(row).getByRole("link", { name: "Kettle" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities/c-kettle?tab=warranty`
+    )
+  })
+
   it("preselects the tab matching ?tab=expired", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -222,7 +262,7 @@ describe("<WarrantiesListPage />", () => {
     const list = await screen.findByTestId("warranties-list")
     const ids = within(list)
       .getAllByRole("link")
-      .map((a) => a.getAttribute("data-testid"))
+      .map((a) => a.closest("[data-testid^='warranties-row-']")?.getAttribute("data-testid"))
     expect(ids).toEqual([
       "warranties-row-c-0",
       "warranties-row-c-1",
@@ -240,7 +280,7 @@ describe("<WarrantiesListPage />", () => {
     await user.click(screen.getByTestId("warranties-tab-expiring"))
     const soon = within(await screen.findByTestId("warranties-list"))
       .getAllByRole("link")
-      .map((a) => a.getAttribute("data-testid"))
+      .map((a) => a.closest("[data-testid^='warranties-row-']")?.getAttribute("data-testid"))
     expect(soon).toEqual(["warranties-row-c-0", "warranties-row-c-1", "warranties-row-c-60"])
 
     // Expired lists the most recently lapsed first.
@@ -248,7 +288,7 @@ describe("<WarrantiesListPage />", () => {
     expect(await screen.findByTestId("warranties-row-c-past")).toHaveTextContent("1 day ago")
     const expired = within(screen.getByTestId("warranties-list"))
       .getAllByRole("link")
-      .map((a) => a.getAttribute("data-testid"))
+      .map((a) => a.closest("[data-testid^='warranties-row-']")?.getAttribute("data-testid"))
     expect(expired).toEqual(["warranties-row-c-past", "warranties-row-c-long-ago"])
     await user.click(screen.getByTestId("warranties-tab-none"))
     expect(await screen.findByTestId("warranties-row-c-none")).toHaveTextContent("No date")
@@ -300,7 +340,7 @@ describe("<WarrantiesListPage />", () => {
       expect(
         within(screen.getByTestId("warranties-list"))
           .getAllByRole("link")
-          .map((a) => a.getAttribute("data-testid"))
+          .map((a) => a.closest("[data-testid^='warranties-row-']")?.getAttribute("data-testid"))
       ).toEqual(["warranties-row-z-radio", "warranties-row-z-kettle", "warranties-row-z-lamp"])
       expect(screen.getByTestId("warranties-summary-covered-expiring")).toHaveTextContent(
         "3 end within 60 days"

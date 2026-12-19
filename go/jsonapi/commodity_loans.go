@@ -270,17 +270,20 @@ func (lrr *CommodityLoanReturnRequest) Bind(r *http.Request) error {
 
 var _ render.Binder = (*CommodityLoanReturnRequest)(nil)
 
-// LoanCommodityRef is a tiny, denormalised view of a commodity's
-// public-facing identifiers — name + short_name + cover thumbnail —
-// returned alongside loan rows in group-wide list endpoints so the FE
-// can render a row "name → borrower" without a second round-trip per
-// loan. Cover URL is intentionally omitted on the simple list to keep
-// the payload light; clients that need it call the per-commodity
-// endpoint.
+// LoanCommodityRef is a small, denormalised view of the lent item —
+// name, short name, item type and cover photo — returned alongside loan
+// rows in group-wide list endpoints so the FE can render each row as an
+// item card without a second round-trip per loan.
 type LoanCommodityRef struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	ShortName string `json:"short_name,omitempty"`
+	// Type is the slug of the item's type.
+	Type string `json:"type,omitempty" example:"electronics"`
+	// Cover is the item's cover photo with signed thumbnail URLs, the
+	// same as meta.covers on the item list. Sent only when the request
+	// asks for include=covers and the item has a usable photo.
+	Cover *CommodityCover `json:"cover,omitempty"`
 }
 
 // CommodityLoanListItem is a single row in a paginated, group-wide loan
@@ -301,7 +304,10 @@ type CommodityLoanListResponse struct {
 	Meta CommodityLoansMeta       `json:"meta"`
 }
 
-func NewCommodityLoanListResponse(loans []*models.CommodityLoan, total int, commoditiesByID map[string]*models.Commodity) *CommodityLoanListResponse {
+// NewCommodityLoanListResponse builds the list page. covers holds the
+// resolved cover of each item by item ID; an item missing from it gets no
+// cover.
+func NewCommodityLoanListResponse(loans []*models.CommodityLoan, total int, commoditiesByID map[string]*models.Commodity, covers map[string]CommodityCover) *CommodityLoanListResponse {
 	items := make([]*CommodityLoanListItem, 0, len(loans))
 	for _, l := range loans {
 		item := &CommodityLoanListItem{CommodityLoan: l}
@@ -310,6 +316,8 @@ func NewCommodityLoanListResponse(loans []*models.CommodityLoan, total int, comm
 				ID:        c.ID,
 				Name:      c.Name,
 				ShortName: c.ShortName,
+				Type:      string(c.Type),
+				Cover:     CoverOf(covers, c.ID),
 			}
 		}
 		items = append(items, item)

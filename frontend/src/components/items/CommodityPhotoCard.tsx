@@ -54,6 +54,8 @@ export function CommodityPhotoGrid({
   "data-testid"?: string
   "data-view"?: string
   "aria-busy"?: boolean
+  role?: string
+  "aria-label"?: string
 }) {
   return (
     <div className="@container">
@@ -249,9 +251,11 @@ export function CommodityBadges({
 }
 
 // Placeholder cards while the first page loads, in the photo grid's shape.
-export function CommodityPhotoGridSkeleton() {
+export function CommodityPhotoGridSkeleton({
+  testId = "commodities-loading",
+}: { testId?: string } = {}) {
   return (
-    <CommodityPhotoGrid data-testid="commodities-loading" aria-busy>
+    <CommodityPhotoGrid data-testid={testId} aria-busy>
       {Array.from({ length: 12 }).map((_, i) => (
         <Card key={i} className="gap-0 overflow-hidden py-0">
           <Skeleton className="aspect-[4/3] w-full rounded-none" />

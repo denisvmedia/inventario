@@ -99,7 +99,7 @@ func (api *commoditiesAPI) listCommodities(w http.ResponseWriter, r *http.Reques
 
 	setPaginationHeaders(w, page, perPage, result.Total)
 
-	covers := api.resolveCoversForList(r, regSet.FileRegistry, result.Commodities)
+	covers := resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, result.Commodities)
 
 	digest := listSelectionDigest(r.Context(), regSet, query, offset, result)
 
@@ -294,34 +294,6 @@ func (*commoditiesAPI) listCommodityBrands(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// resolveCoversForList wraps coverService.ResolveMany with the page of
-// commodities and the per-request user, returning the JSON:API-shaped
-// map that NewCommoditiesResponseWithCovers expects. Returns nil (not an
-// empty map) when no covers resolve so the response shape stays clean.
-func (api *commoditiesAPI) resolveCoversForList(r *http.Request, fileReg registry.FileRegistry, commodities []*models.Commodity) map[string]jsonapi.CommodityCover {
-	if api.coverService == nil || len(commodities) == 0 {
-		return nil
-	}
-	ctx := r.Context()
-	user := appctx.UserFromContext(ctx)
-	if user == nil {
-		return nil
-	}
-	resolved := api.coverService.ResolveMany(ctx, fileReg, commodities, user.ID, services.ExtractSessionBinding(r))
-	if len(resolved) == 0 {
-		return nil
-	}
-	out := make(map[string]jsonapi.CommodityCover, len(resolved))
-	for id, cov := range resolved {
-		out[id] = jsonapi.CommodityCover{
-			FileID:     cov.FileID,
-			Thumbnails: cov.Thumbnails,
-			Source:     string(cov.Source),
-		}
-	}
-	return out
-}
-
 // getCommodity gets a commodity by ID.
 // @Summary Get a commodity
 // @Description get commodity by ID
@@ -357,7 +329,7 @@ func (api *commoditiesAPI) getCommodity(w http.ResponseWriter, r *http.Request) 
 }
 
 // resolveCoverForOne is the single-commodity counterpart to
-// resolveCoversForList. Returns nil when the commodity has no usable
+// resolveCommodityCovers. Returns nil when the commodity has no usable
 // photo, or the user context is missing, or signing fails — every path
 // the FE handles via the type-emoji fallback.
 func (api *commoditiesAPI) resolveCoverForOne(r *http.Request, commodity *models.Commodity) *jsonapi.CommodityCover {
@@ -377,11 +349,7 @@ func (api *commoditiesAPI) resolveCoverForOne(r *http.Request, commodity *models
 	if !ok {
 		return nil
 	}
-	return &jsonapi.CommodityCover{
-		FileID:     cov.FileID,
-		Thumbnails: cov.Thumbnails,
-		Source:     string(cov.Source),
-	}
+	return new(commodityCoverDTO(cov))
 }
 
 // createCommodity creates a new commodity.
@@ -904,12 +872,11 @@ func validationError(field, msg string) error {
 // #1399 backfill in production; that drop is a separate follow-up.
 
 func Commodities(params Params) func(r chi.Router) {
-	fileSigningService := services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration)
 	api := &commoditiesAPI{
 		entityService: params.EntityService,
 		trashService:  services.NewTrashService(params.FactorySet, params.UploadLocation),
 		tagService:    services.NewTagService(params.FactorySet),
-		coverService:  services.NewCommodityCoverService(fileSigningService),
+		coverService:  newCommodityCoverService(params),
 		eventService:  services.NewCommodityEventService(params.FactorySet),
 		factorySet:    params.FactorySet,
 	}

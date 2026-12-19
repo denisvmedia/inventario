@@ -109,6 +109,30 @@ func TestInboxService_DefaultSources(t *testing.T) {
 	c.Check(counts, qt.DeepEquals, page.Counts)
 }
 
+// TestInboxService_ItemEntriesCarryTheirItem checks that an entry of kind
+// commodity carries the item its source read, so the API can show the
+// item's type and photo without reading it again, and that a draft of a
+// new item carries none.
+func TestInboxService_ItemEntriesCarryTheirItem(t *testing.T) {
+	c := qt.New(t)
+	f := newDraftFixture(c)
+	svc := services.NewInboxService()
+
+	f.draft(c, "key-saw", "Saw")
+	lamp := f.draftItem(c, "Lamp", models.CommodityStatusInUse)
+
+	page, err := svc.List(f.ctx, f.regs, services.InboxListOptions{Limit: 50})
+	c.Assert(err, qt.IsNil)
+	c.Assert(page.Entries, qt.HasLen, 2)
+	draft, item := page.Entries[0], page.Entries[1]
+	c.Check(draft.Kind, qt.Equals, services.InboxKindDraft)
+	c.Check(draft.Item, qt.IsNil)
+	c.Check(item.Kind, qt.Equals, services.InboxKindCommodity)
+	c.Assert(item.Item, qt.IsNotNil)
+	c.Check(item.Item.ID, qt.Equals, lamp.ID)
+	c.Check(item.Item.Type, qt.Equals, lamp.Type)
+}
+
 func TestInboxService_ReasonFilterAndPages(t *testing.T) {
 	c := qt.New(t)
 	f := newDraftFixture(c)

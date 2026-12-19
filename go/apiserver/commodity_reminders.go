@@ -236,8 +236,9 @@ func GroupReminders(params Params) func(r chi.Router) {
 }
 
 type upcomingAPI struct {
-	service *services.UpcomingService
-	clock   func() time.Time
+	service      *services.UpcomingService
+	coverService *services.CommodityCoverService
+	clock        func() time.Time
 }
 
 // list returns the group-wide Upcoming list.
@@ -249,6 +250,7 @@ type upcomingAPI struct {
 // @Produce json-api
 // @Param groupSlug path string true "Group slug"
 // @Param days query int false "Days ahead to cover (1-365)" default(30)
+// @Param include query string false "Comma-separated extras. 'covers' attaches the cover photo of each item." Enums(covers)
 // @Success 200 {object} jsonapi.UpcomingResponse "OK"
 // @Failure 422 {object} jsonapi.Errors "Invalid days value"
 // @Router /g/{groupSlug}/upcoming [get].
@@ -272,6 +274,16 @@ func (api *upcomingAPI) list(w http.ResponseWriter, r *http.Request) {
 		renderEntityError(w, r, err)
 		return
 	}
+	var covers map[string]jsonapi.CommodityCover
+	if includeHasToken(r.URL.Query().Get("include"), includeCovers) {
+		commodities := make([]*models.Commodity, 0, len(entries))
+		for _, e := range entries {
+			if e.Commodity != nil {
+				commodities = append(commodities, e.Commodity)
+			}
+		}
+		covers = resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commodities)
+	}
 	items := make([]*jsonapi.UpcomingItem, 0, len(entries))
 	for _, e := range entries {
 		item := &jsonapi.UpcomingItem{
@@ -282,11 +294,7 @@ func (api *upcomingAPI) list(w http.ResponseWriter, r *http.Request) {
 			SourceID: e.SourceID,
 		}
 		if e.Commodity != nil {
-			item.Commodity = &jsonapi.MaintenanceCommodityRef{
-				ID:        e.Commodity.ID,
-				Name:      e.Commodity.Name,
-				ShortName: e.Commodity.ShortName,
-			}
+			item.Commodity = jsonapi.NewMaintenanceCommodityRef(e.Commodity, covers)
 		}
 		items = append(items, item)
 	}
@@ -296,8 +304,12 @@ func (api *upcomingAPI) list(w http.ResponseWriter, r *http.Request) {
 }
 
 // Upcoming returns the sub-router mounted at /upcoming.
-func Upcoming() func(r chi.Router) {
-	api := &upcomingAPI{service: services.NewUpcomingService(), clock: time.Now}
+func Upcoming(params Params) func(r chi.Router) {
+	api := &upcomingAPI{
+		service:      services.NewUpcomingService(),
+		coverService: newCommodityCoverService(params),
+		clock:        time.Now,
+	}
 	return func(r chi.Router) {
 		r.Get("/", api.list)
 	}

@@ -1,13 +1,22 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Link, useSearchParams } from "react-router-dom"
+import { useSearchParams } from "react-router-dom"
 
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Badge } from "@/components/ui/badge"
-import { TrackingList } from "@/components/common/TrackingList"
+import { TrackingList, trackingFirstUse } from "@/components/common/TrackingList"
+import {
+  ItemCollection,
+  ItemCollectionRow,
+  ItemFact,
+  ItemViewSkeleton,
+  ItemViewToggle,
+  useStoredItemView,
+} from "@/components/items/ItemCollection"
+import { FOLLOW_UP_VIEW_MODE_KEYS } from "@/features/commodities/viewMode"
 import { Page, PageHeader } from "@/components/ui/page"
 import { useGroupLoans, useLoanTotals } from "@/features/loans/hooks"
-import { daysOverdue, isOpen, type LoanState } from "@/features/loans/api"
+import { daysOverdue, isOpen, type ListedLoan, type LoanState } from "@/features/loans/api"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { formatDate } from "@/lib/intl"
 import { Pagination, pageWithin } from "@/components/common/Pagination"
@@ -19,9 +28,10 @@ function parseState(raw: string | null): LoanState {
 }
 
 // LoansListPage is the dedicated /lent surface — group-wide list of
-// loans with a state filter (open / overdue / returned / all). Each
-// row links to the parent commodity so the user can drill into the
-// Lend tab there to mark a return or update the borrower contact.
+// loans with a state filter (open / overdue / returned / all), in the
+// photo card, compact card or list layout of the Items list. Each row
+// links to the parent commodity so the user can drill into the Lend tab
+// there to mark a return or update the borrower contact.
 const PAGE_SIZE = 50
 
 export function LoansListPage() {
@@ -35,8 +45,9 @@ export function LoansListPage() {
   // rest (#2467).
   const [requestedPage, setPage] = useState(1)
   const totals = useLoanTotals({ history: true })
-  const list = useGroupLoans({ state, page: requestedPage, perPage: PAGE_SIZE })
+  const list = useGroupLoans({ state, page: requestedPage, perPage: PAGE_SIZE, covers: true })
   const { page, totalPages } = pageWithin(requestedPage, setPage, list.data?.total, PAGE_SIZE)
+  const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.loans)
 
   function setState(next: LoanState) {
     const params = new URLSearchParams(searchParams)
@@ -54,7 +65,15 @@ export function LoansListPage() {
   return (
     <Page width="wide" className="max-sm:px-0" data-testid="page-lent">
       <RouteTitle title={t("loans:list.title")} />
-      <PageHeader title={t("loans:list.title")} subtitle={t("loans:list.subtitle")} />
+      <PageHeader
+        title={t("loans:list.title")}
+        subtitle={t("loans:list.subtitle")}
+        actions={
+          trackingFirstUse(state, totals, list) ? null : (
+            <ItemViewToggle value={view} onChange={setView} testIdPrefix="lent" />
+          )
+        }
+      />
 
       <TrackingList
         kind="loans"
@@ -64,6 +83,7 @@ export function LoansListPage() {
         onChange={(v) => setState(parseState(v))}
         totals={totals}
         list={list}
+        loading={<ItemViewSkeleton view={view} testId="lent-loading" />}
         labels={{
           all: t("loans:list.stateAll"),
           open: t("loans:list.stateOpen"),
@@ -71,74 +91,21 @@ export function LoansListPage() {
           returned: t("loans:list.stateReturned"),
         }}
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="lent-table">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-2 py-2 font-medium">{t("loans:list.headerItem")}</th>
-                <th className="px-2 py-2 font-medium">{t("loans:list.headerBorrower")}</th>
-                <th className="px-2 py-2 font-medium">{t("loans:list.headerLentAt")}</th>
-                <th className="px-2 py-2 font-medium">{t("loans:list.headerDueBackAt")}</th>
-                <th className="px-2 py-2 font-medium">{t("loans:list.headerStatus")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(list.data?.loans ?? []).map(({ loan, commodity }) => {
-                const overdueDays = daysOverdue(loan)
-                const open = isOpen(loan)
-                return (
-                  <tr
-                    key={loan.id}
-                    className="border-t border-border"
-                    data-testid={`lent-row-${loan.id}`}
-                  >
-                    <td className="px-2 py-2">
-                      {commodity ? (
-                        <Link
-                          to={`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodity.id)}`}
-                          className="font-medium hover:underline"
-                        >
-                          {commodity.name}
-                        </Link>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      <span>{loan.borrower_name}</span>
-                      {loan.borrower_contact ? (
-                        <span className="ml-1 text-muted-foreground">
-                          ({loan.borrower_contact})
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-2 text-muted-foreground">
-                      {loan.lent_at ? formatDate(loan.lent_at as string) : ""}
-                    </td>
-                    <td className="px-2 py-2 text-muted-foreground">
-                      {loan.due_back_at ? formatDate(loan.due_back_at as string) : "—"}
-                    </td>
-                    <td className="px-2 py-2">
-                      {!open ? (
-                        <Badge variant="secondary">
-                          {t("loans:list.returnedStatus", {
-                            date: loan.returned_at ? formatDate(loan.returned_at as string) : "",
-                          })}
-                        </Badge>
-                      ) : overdueDays > 0 ? (
-                        <Badge variant="destructive">
-                          {t("loans:list.overdueStatus", { count: overdueDays })}
-                        </Badge>
-                      ) : (
-                        <Badge>{t("loans:list.openStatus")}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ItemCollection
+          view={view}
+          rows={list.data?.loans ?? []}
+          rowKey={({ loan }) => loan.id}
+          testId="lent"
+          label={t("loans:list.title")}
+          itemHeader={t("loans:list.headerItem")}
+          columns={[
+            { id: "borrower", header: t("loans:list.headerBorrower") },
+            { id: "lent", header: t("loans:list.headerLentAt") },
+            { id: "due", header: t("loans:list.headerDueBackAt") },
+            { id: "status", header: t("loans:list.headerStatus") },
+          ]}
+          renderRow={(row) => <LoanRow row={row} slug={slug} />}
+        />
         {totalPages > 1 ? (
           <div className="pt-4">
             <Pagination
@@ -151,5 +118,79 @@ export function LoansListPage() {
         ) : null}
       </TrackingList>
     </Page>
+  )
+}
+
+function LoanStatus({ loan }: { loan: ListedLoan["loan"] }) {
+  const { t } = useTranslation(["loans"])
+  const overdueDays = daysOverdue(loan)
+  if (!isOpen(loan)) {
+    return (
+      <Badge variant="secondary">
+        {t("loans:list.returnedStatus", {
+          date: loan.returned_at ? formatDate(loan.returned_at as string) : "",
+        })}
+      </Badge>
+    )
+  }
+  if (overdueDays > 0) {
+    return (
+      <Badge variant="destructive">{t("loans:list.overdueStatus", { count: overdueDays })}</Badge>
+    )
+  }
+  return <Badge>{t("loans:list.openStatus")}</Badge>
+}
+
+function LoanRow({ row: { loan, commodity }, slug }: { row: ListedLoan; slug: string }) {
+  const { t } = useTranslation(["loans", "common"])
+  const lent = loan.lent_at ? formatDate(loan.lent_at as string) : ""
+  const due = loan.due_back_at ? formatDate(loan.due_back_at as string) : "—"
+  const borrower = (
+    <>
+      <span>{loan.borrower_name}</span>
+      {loan.borrower_contact ? (
+        <>
+          {" "}
+          <span className="text-muted-foreground">({loan.borrower_contact})</span>
+        </>
+      ) : null}
+    </>
+  )
+  return (
+    <ItemCollectionRow
+      entry={{
+        name: commodity?.name ?? "—",
+        href: commodity
+          ? `/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodity.id)}`
+          : undefined,
+        cover: commodity?.cover,
+        type: commodity?.type,
+        testId: `lent-row-${loan.id}`,
+        details: [
+          <span key="borrower" className="text-foreground">
+            {borrower}
+          </span>,
+          lent ? (
+            <ItemFact key="lent" label={t("loans:list.headerLentAt")}>
+              {lent}
+            </ItemFact>
+          ) : null,
+          <ItemFact key="due" label={t("loans:list.headerDueBackAt")}>
+            {due}
+          </ItemFact>,
+        ],
+        status: <LoanStatus loan={loan} />,
+      }}
+      cells={[
+        borrower,
+        <span key="lent" className="whitespace-nowrap text-muted-foreground">
+          {lent}
+        </span>,
+        <span key="due" className="whitespace-nowrap text-muted-foreground">
+          {due}
+        </span>,
+        <LoanStatus key="status" loan={loan} />,
+      ]}
+    />
   )
 }

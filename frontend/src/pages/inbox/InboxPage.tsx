@@ -13,7 +13,6 @@ import {
   Inbox,
   ListChecks,
   MapPinOff,
-  Package,
   Paperclip,
   ScanText,
   Tag,
@@ -30,8 +29,16 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Page, PageHeader } from "@/components/ui/page"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  ItemCollection,
+  ItemCollectionRow,
+  ItemViewSkeleton,
+  ItemViewToggle,
+  useStoredItemView,
+} from "@/components/items/ItemCollection"
+import type { CommodityCover } from "@/features/commodities/api"
+import { FOLLOW_UP_VIEW_MODE_KEYS, type ItemViewMode } from "@/features/commodities/viewMode"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { commodityKeys } from "@/features/commodities/keys"
 import { commodityHref } from "@/features/commodities/listContext"
@@ -104,6 +111,7 @@ export function InboxPage() {
     reason: reason === "all" ? undefined : reason,
     page,
     perPage: INBOX_PAGE_SIZE,
+    covers: true,
   })
   // Members who may edit content; nobody while the role is still loading.
   const canWrite = useGroupPermissions().canEditContent
@@ -112,6 +120,11 @@ export function InboxPage() {
   // loads there is none, so the tabs keep the sidebar's count.
   const count = useInboxCount()
   const counts = inbox.data?.counts ?? count.data
+  // An empty inbox has nothing to lay out, so it shows no layout toggle, as
+  // the other follow-up pages before their first record. An empty tab of a
+  // non-empty inbox keeps it.
+  const inboxEmpty = counts?.total === 0
+  const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.inbox)
 
   function setReason(next: string) {
     const params = new URLSearchParams(searchParams)
@@ -136,9 +149,14 @@ export function InboxPage() {
         subtitle={t("inbox:subtitle")}
         subtitleClassName="max-w-prose"
         actions={
-          canWrite && (counts?.reasons.item_draft ?? 0) > 0 ? (
-            <ReviewWalkButton slug={slug} />
-          ) : null
+          <>
+            {inboxEmpty ? null : (
+              <ItemViewToggle value={view} onChange={setView} testIdPrefix="inbox" />
+            )}
+            {canWrite && (counts?.reasons.item_draft ?? 0) > 0 ? (
+              <ReviewWalkButton slug={slug} />
+            ) : null}
+          </>
         }
       />
 
@@ -158,6 +176,7 @@ export function InboxPage() {
         {REASON_FILTERS.map((r) => (
           <TabsContent key={r} value={r} className="mt-4">
             <InboxList
+              view={view}
               slug={slug}
               reason={r}
               page={page}
@@ -232,6 +251,7 @@ function tabLabel(t: TFn, r: ReasonFilter, n: number | null): string {
 }
 
 interface InboxListProps {
+  view: ItemViewMode
   slug: string
   reason: ReasonFilter
   page: number
@@ -241,7 +261,16 @@ interface InboxListProps {
   canWrite: boolean
 }
 
-function InboxList({ slug, reason, page, onPage, onShowAll, inbox, canWrite }: InboxListProps) {
+function InboxList({
+  view,
+  slug,
+  reason,
+  page,
+  onPage,
+  onShowAll,
+  inbox,
+  canWrite,
+}: InboxListProps) {
   const { t } = useTranslation(["inbox"])
   const total = inbox.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / INBOX_PAGE_SIZE))
@@ -261,15 +290,7 @@ function InboxList({ slug, reason, page, onPage, onShowAll, inbox, canWrite }: I
     if (inbox.data && !inbox.isPlaceholderData && page > totalPages) onPage(totalPages)
   }, [inbox.data, inbox.isPlaceholderData, page, totalPages, onPage])
 
-  if (inbox.isPending) {
-    return (
-      <div className="flex flex-col gap-2" data-testid="inbox-loading">
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-      </div>
-    )
-  }
+  if (inbox.isPending) return <ItemViewSkeleton view={view} testId="inbox-loading" />
   if (inbox.isError) {
     return <ListLoadError testId="inbox-error" onRetry={() => void inbox.refetch()} />
   }
@@ -302,23 +323,29 @@ function InboxList({ slug, reason, page, onPage, onShowAll, inbox, canWrite }: I
   }
   return (
     <div className="flex flex-col gap-4">
-      <Card className="overflow-hidden p-0" data-testid="inbox-list">
-        <ul>
-          {entries.map((entry, i) => (
-            <li key={`${entry.kind}-${entry.id}`}>
-              {i > 0 ? <Separator /> : null}
-              <InboxRow
-                entry={entry}
-                slug={slug}
-                canWrite={canWrite}
-                reviewContext={
-                  inbox.isPlaceholderData ? null : inboxReviewContext(slug, reviewPage(i))
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <ItemCollection
+        view={view}
+        rows={entries.map((entry, index) => ({ entry, index }))}
+        rowKey={({ entry }) => `${entry.kind}-${entry.id}`}
+        testId="inbox"
+        label={t("inbox:title")}
+        itemHeader={t("inbox:column.item")}
+        columns={[
+          { id: "reason", header: t("inbox:column.reason") },
+          { id: "details", header: t("inbox:column.details") },
+        ]}
+        actions
+        renderRow={({ entry, index }) => (
+          <InboxRow
+            entry={entry}
+            slug={slug}
+            canWrite={canWrite}
+            reviewContext={
+              inbox.isPlaceholderData ? null : inboxReviewContext(slug, reviewPage(index))
+            }
+          />
+        )}
+      />
       {totalPages > 1 ? (
         <Pagination
           page={page}
@@ -355,7 +382,7 @@ function InboxRow(props: RowProps) {
       return (
         <RowShell
           icon={CircleAlert}
-          title={props.entry.title}
+          name={props.entry.title}
           reasons={props.entry.reasons}
           testId={`inbox-row-${props.entry.kind}-${props.entry.id}`}
         />
@@ -377,33 +404,51 @@ function reasonLabel(t: TFn, reason: string): string {
 }
 
 interface RowShellProps {
-  icon: LucideIcon
-  title: ReactNode
+  // What the record is: an item's photo or item type icon, or the icon of
+  // a record that is not an item yet.
+  icon?: LucideIcon
+  cover?: CommodityCover
+  type?: string
+  name: string
+  title?: ReactNode
+  href?: string
+  linkState?: unknown
+  linkTestId?: string
+  // Badges shown before the reasons.
+  badges?: ReactNode
   reasons: string[]
   meta?: ReactNode
   actions?: ReactNode
   testId: string
 }
 
-// One inbox row: what the record is, why it is listed, and the action.
-function RowShell({ icon: Icon, title, reasons, meta, actions, testId }: RowShellProps) {
+// One inbox row: what the record is, why it is listed, and the action, in
+// the layout picked for the inbox.
+function RowShell({ reasons, badges, meta, ...rest }: RowShellProps) {
   const { t } = useTranslation(["inbox"])
+  const status = (
+    <span className="flex flex-wrap items-center gap-1">
+      {badges}
+      {reasons.map((r) => (
+        <Badge key={r} variant="secondary" data-testid="inbox-reason">
+          {reasonLabel(t, r)}
+        </Badge>
+      ))}
+    </span>
+  )
+  const details = meta ? (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">{meta}</span>
+  ) : null
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4" data-testid={testId}>
-      <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <div className="min-w-0 flex-1 basis-48">
-        <div className="truncate text-sm font-medium">{title}</div>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {reasons.map((r) => (
-            <Badge key={r} variant="secondary" data-testid="inbox-reason">
-              {reasonLabel(t, r)}
-            </Badge>
-          ))}
-          {meta}
-        </div>
-      </div>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-    </div>
+    <ItemCollectionRow
+      entry={{ ...rest, details: [details], status }}
+      cells={[
+        status,
+        <span key="details" className="text-xs text-muted-foreground">
+          {details}
+        </span>,
+      ]}
+    />
   )
 }
 
@@ -446,6 +491,7 @@ function DraftRow({ entry, slug, canWrite }: RowProps) {
     <RowShell
       icon={FilePen}
       testId={`inbox-row-draft-${entry.id}`}
+      name={title}
       title={<span className={cn(!entry.title && "italic text-muted-foreground")}>{title}</span>}
       reasons={entry.reasons}
       meta={
@@ -540,18 +586,13 @@ function ItemRow({ entry, slug, canWrite, reviewContext }: RowProps) {
 
   return (
     <RowShell
-      icon={Package}
+      cover={entry.cover}
+      type={entry.itemType}
       testId={`inbox-row-commodity-${entry.id}`}
-      title={
-        <Link
-          to={href}
-          state={{ background: location }}
-          className="hover:underline"
-          data-testid={`inbox-open-${entry.id}`}
-        >
-          {title}
-        </Link>
-      }
+      name={title}
+      href={href}
+      linkState={{ background: location }}
+      linkTestId={`inbox-open-${entry.id}`}
       reasons={entry.reasons}
       meta={<span>{t("inbox:itemDraftHint")}</span>}
       actions={
@@ -611,12 +652,8 @@ function IntakeRow({ entry, slug, canWrite }: RowProps) {
     <RowShell
       icon={ScanText}
       testId={`inbox-row-intake_session-${entry.id}`}
-      title={
-        <span className="inline-flex flex-wrap items-center gap-2">
-          <span>{title}</span>
-          <StateBadge state={state} />
-        </span>
-      }
+      name={title}
+      badges={<StateBadge state={state} />}
       reasons={entry.reasons}
       meta={
         <span data-testid={`inbox-intake-summary-${entry.id}`}>

@@ -1,6 +1,7 @@
 import { http, HttpResponse, type JsonBodyType } from "msw"
 
 import { apiUrl } from "."
+import { entriesWithCovers } from "./covers"
 
 // MSW fake of the inbox (#2794) with the calls that clear an entry: DELETE
 // /drafts/{id} discards a draft, and PUT /commodities/{id} with draft false
@@ -19,6 +20,9 @@ export interface FakeInboxEntry {
   file_count?: number
   intake?: { state: string; summary: Record<string, number> }
   source?: { name: string; url?: string }
+  // An item's type and photo, sent for entries of kind "commodity".
+  item_type?: string
+  cover?: { file_id: string; thumbnails: Record<string, string>; source: string }
 }
 
 export interface FakeInboxCheck {
@@ -153,7 +157,7 @@ export function backend(slug: string, seed: FakeInboxEntry[] = []): FakeInboxBac
       const kept = reason ? state.entries.filter((e) => e.reasons.includes(reason)) : state.entries
       const start = (page - 1) * perPage
       return HttpResponse.json({
-        data: kept.slice(start, start + perPage),
+        data: entriesWithCovers(url.searchParams, kept.slice(start, start + perPage)),
         meta: { entries: kept.length, counts: counts(state.entries) },
       })
     }),

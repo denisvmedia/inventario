@@ -4,6 +4,7 @@ import { capture } from "@/test/capture"
 import type { Schema } from "@/types"
 
 import { apiUrl } from "."
+import { rowsWithCovers } from "./covers"
 
 type ReminderAttrs = Schema<"jsonapi.CommodityReminderView"> & { id: string }
 type UpcomingItem = Schema<"jsonapi.UpcomingItem">
@@ -72,9 +73,13 @@ export function remove(slug: string, reminderID: string) {
 export function upcoming(slug: string, items: UpcomingItem[] = [], days: number[] = []) {
   return [
     http.get(apiUrl(`/g/${encodeURIComponent(slug)}/upcoming`), ({ request }) => {
-      const n = Number(new URL(request.url).searchParams.get("days") ?? "30")
+      const params = new URL(request.url).searchParams
+      const n = Number(params.get("days") ?? "30")
       days.push(n)
-      return HttpResponse.json({ data: items, meta: { days: n, total: items.length } })
+      return HttpResponse.json({
+        data: rowsWithCovers(params, items),
+        meta: { days: n, total: items.length },
+      })
     }),
   ]
 }

@@ -290,6 +290,12 @@ type ServiceCommodityRef struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	ShortName string `json:"short_name,omitempty"`
+	// Type is the slug of the item's type.
+	Type string `json:"type,omitempty" example:"electronics"`
+	// Cover is the item's cover photo with signed thumbnail URLs, the
+	// same as meta.covers on the item list. Sent only when the request
+	// asks for include=covers and the item has a usable photo.
+	Cover *CommodityCover `json:"cover,omitempty"`
 }
 
 // CommodityServiceListItem is a single row in a paginated, group-wide
@@ -305,7 +311,10 @@ type CommodityServiceListResponse struct {
 	Meta CommodityServicesMeta       `json:"meta"`
 }
 
-func NewCommodityServiceListResponse(services []*models.CommodityService, total int, commoditiesByID map[string]*models.Commodity) *CommodityServiceListResponse {
+// NewCommodityServiceListResponse builds the list page. covers holds the
+// resolved cover of each item by item ID; an item missing from it gets no
+// cover.
+func NewCommodityServiceListResponse(services []*models.CommodityService, total int, commoditiesByID map[string]*models.Commodity, covers map[string]CommodityCover) *CommodityServiceListResponse {
 	items := make([]*CommodityServiceListItem, 0, len(services))
 	for _, s := range services {
 		item := &CommodityServiceListItem{CommodityService: s}
@@ -314,6 +323,8 @@ func NewCommodityServiceListResponse(services []*models.CommodityService, total 
 				ID:        c.ID,
 				Name:      c.Name,
 				ShortName: c.ShortName,
+				Type:      string(c.Type),
+				Cover:     CoverOf(covers, c.ID),
 			}
 		}
 		items = append(items, item)

@@ -35,6 +35,8 @@ export interface ListFixture {
   id: string
   attributes: Record<string, unknown>
   count?: number
+  // The item's photo, returned under meta.covers for each of its rows.
+  cover?: CoverFixture
 }
 
 // The days a warranty counts as ending soon (models.WarrantyExpiringWindowDays).
@@ -108,6 +110,7 @@ export function listByQuery(
       const perPage = Number.isInteger(asked) && asked >= 1 && asked <= 100 ? asked : 50
       const total = matching.reduce((n, f) => n + (f.count ?? 1), 0)
       const data: unknown[] = []
+      const covers: Record<string, CoverFixture> = {}
       let skip = (page - 1) * perPage
       for (const f of matching) {
         if (data.length >= perPage) break
@@ -120,10 +123,14 @@ export function listByQuery(
           const id = count === 1 ? f.id : `${f.id}-${i + 1}`
           const name = count === 1 ? f.attributes.name : `${String(f.attributes.name)} ${i + 1}`
           data.push({ id, type: "commodities", attributes: { ...f.attributes, id, name } })
+          if (f.cover) covers[id] = f.cover
         }
         skip = 0
       }
-      return HttpResponse.json({ data, meta: { commodities: total } })
+      return HttpResponse.json({
+        data,
+        meta: { commodities: total, ...(Object.keys(covers).length > 0 ? { covers } : {}) },
+      })
     }),
   ]
 }

@@ -3971,6 +3971,14 @@ definitions:
     type: object
   jsonapi.InboxEntry:
     properties:
+      cover:
+        allOf:
+        - $ref: '#/definitions/jsonapi.CommodityCover'
+        description: |-
+          Cover is the item's cover photo with signed thumbnail URLs, the same
+          as meta.covers on the item list, for an entry of kind commodity. Sent
+          only when the request asks for include=covers and the item has a
+          usable photo.
       file_count:
         description: |-
           FileCount is the number of live files attached to a draft or dropped
@@ -3986,6 +3994,12 @@ definitions:
         description: |-
           Intake is the progress of a batch of files, the same as on
           /intake/sessions; absent for other kinds.
+      item_type:
+        description: |-
+          ItemType is the slug of the item's type, for an entry of kind
+          commodity; absent for other kinds.
+        example: electronics
+        type: string
       kind:
         enum:
         - draft
@@ -4961,11 +4975,22 @@ definitions:
     type: object
   jsonapi.LoanCommodityRef:
     properties:
+      cover:
+        allOf:
+        - $ref: '#/definitions/jsonapi.CommodityCover'
+        description: |-
+          Cover is the item's cover photo with signed thumbnail URLs, the
+          same as meta.covers on the item list. Sent only when the request
+          asks for include=covers and the item has a usable photo.
       id:
         type: string
       name:
         type: string
       short_name:
+        type: string
+      type:
+        description: Type is the slug of the item's type.
+        example: electronics
         type: string
     type: object
   jsonapi.Location:
@@ -5189,11 +5214,22 @@ definitions:
     type: object
   jsonapi.MaintenanceCommodityRef:
     properties:
+      cover:
+        allOf:
+        - $ref: '#/definitions/jsonapi.CommodityCover'
+        description: |-
+          Cover is the item's cover photo with signed thumbnail URLs, the
+          same as meta.covers on the item list. Sent only when the request
+          asks for include=covers and the item has a usable photo.
       id:
         type: string
       name:
         type: string
       short_name:
+        type: string
+      type:
+        description: Type is the slug of the item's type.
+        example: electronics
         type: string
     type: object
   jsonapi.MaintenanceScheduleDoneRequest:
@@ -5888,11 +5924,22 @@ definitions:
     type: object
   jsonapi.ServiceCommodityRef:
     properties:
+      cover:
+        allOf:
+        - $ref: '#/definitions/jsonapi.CommodityCover'
+        description: |-
+          Cover is the item's cover photo with signed thumbnail URLs, the
+          same as meta.covers on the item list. Sent only when the request
+          asks for include=covers and the item has a usable photo.
       id:
         type: string
       name:
         type: string
       short_name:
+        type: string
+      type:
+        description: Type is the slug of the item's type.
+        example: electronics
         type: string
     type: object
   jsonapi.SignedFileURLResponse:
@@ -14601,9 +14648,10 @@ paths:
         review is not complete (reason item_draft, kind commodity), and batches of files
         that are not finished (reason intake, kind intake_session): a file waits for its
         scan or could not be scanned, or a product waits for a decision or for its draft.
-        A batch carries its progress in intake. Missing information such as no location,
-        no photo or an unknown price does not put an item here. Entries are ordered by
-        their first reason in the order draft, item_draft, intake; drafts most recently
+        A batch carries its progress in intake. An item carries its item_type and, with
+        include=covers and a usable photo, its cover, as on the item list. Missing information such as
+        no location, no photo or an unknown price does not put an item here. Entries are
+        ordered by their first reason in the order draft, item_draft, intake; drafts most recently
         saved first, items most recently added first, batches newest first. meta.entries counts
         the entries the reason filter keeps; meta.counts describes the whole inbox and
         counts each record once in total, whatever its number of reasons. Every member of
@@ -14632,6 +14680,13 @@ paths:
         in: query
         name: per_page
         type: integer
+      - description: Comma-separated extras. 'covers' attaches the cover photo of
+          each item.
+        enum:
+        - covers
+        in: query
+        name: include
+        type: string
       produces:
       - application/vnd.api+json
       responses:
@@ -15377,6 +15432,13 @@ paths:
         in: query
         name: per_page
         type: integer
+      - description: Comma-separated extras. 'covers' attaches the cover photo of
+          each item.
+        enum:
+        - covers
+        in: query
+        name: include
+        type: string
       produces:
       - application/vnd.api+json
       responses:
@@ -15617,6 +15679,13 @@ paths:
         in: query
         name: per_page
         type: integer
+      - description: Comma-separated extras. 'covers' attaches the cover photo of
+          each item.
+        enum:
+        - covers
+        in: query
+        name: include
+        type: string
       produces:
       - application/vnd.api+json
       responses:
@@ -16481,6 +16550,13 @@ paths:
         in: query
         name: per_page
         type: integer
+      - description: Comma-separated extras. 'covers' attaches the cover photo of
+          each item.
+        enum:
+        - covers
+        in: query
+        name: include
+        type: string
       produces:
       - application/vnd.api+json
       responses:
@@ -17289,6 +17365,13 @@ paths:
         in: query
         name: days
         type: integer
+      - description: Comma-separated extras. 'covers' attaches the cover photo of
+          each item.
+        enum:
+        - covers
+        in: query
+        name: include
+        type: string
       produces:
       - application/vnd.api+json
       responses:

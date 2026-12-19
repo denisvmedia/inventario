@@ -1,7 +1,7 @@
 ---
 title: Záruky, zápůjčky a údržba
 description: Sledujte konec záruk, zapůjčujte položky, plánujte pravidelnou údržbu a nastavujte si vlastní připomínky k položkám, s e-mailovými připomínkami před každým termínem.
-sourceHash: "6ac36221e8ca2ac89f2ebd1afd0d117a38051cdb"
+sourceHash: "3e5cc535ec7155a83aec84d7ef33312dc3672964"
 ---
 
 Kromě toho, *co* vlastníte a *kde* to je, vám Inventario pomáhá hlídat věci, ke kterým se váže nějaký termín: záruky, které vyprší, položky, které jste někomu zapůjčili, pravidelnou péči, jako je výměna filtru nebo oleje, a jakékoli další datum, které si chcete u položky pamatovat. Každá z nich má vlastní stránku v sekci **Sledování** postranního panelu, takže máte vše na první pohled, a Inventario vám může před blížícím se termínem poslat připomínku e-mailem.
@@ -15,6 +15,16 @@ Karty položky uvedené níže (**Záruka**, **Zápůjčka**, **Servis**, **Údr
 :::note[Chybí nějaká sekce?]
 Správce skupiny může pro celou skupinu skrýt sekce **Záruky**, **Údržba a opravy**, **Výpůjčky** a **Nadcházející**. Skrytá sekce zmizí z postranního panelu, ze stránky **Sestavy a analýzy** i ze stránek položek a přestanou se posílat její e-maily s připomínkami; položky si data, která už mají, ponechají. Viz [Skrytí sekcí, které skupina nepoužívá](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
 :::
+
+## Karty s fotografiemi, kompaktní karty nebo seznam {#layouts}
+
+Každá stránka sekce **Sledování** v postranním panelu ([Schránka](../inbox/), **Nadcházející**, **Záruky**, **Údržba**, **Zapůjčeno** a **V servisu**) zobrazuje své záznamy ve stejných třech rozvrženích jako **Všechny položky**. Přepínáte je třemi tlačítky vpravo nahoře na stránce:
+
+- **Karty s fotografiemi**, výchozí: jedna karta na záznam s titulní fotografií položky, nebo s ikonou jejího typu, když fotografii nemá, pak název položky, data a podrobnosti dané stránky a stav záznamu.
+- **Kompaktní karty**: stejné údaje vedle malé fotografie, takže se na obrazovku vejde víc záznamů.
+- **Seznam**: tabulka s malou fotografií před názvem položky a jedním sloupcem pro každý údaj.
+
+Každá stránka si zvolené rozvržení pamatuje v tomto zařízení, odděleně od **Všech položek** i od ostatních stránek. Karta otevře svou položku kliknutím kamkoli na ni; v seznamu klikněte na název položky. Tlačítka se objeví, jakmile má stránka co zobrazit: chybí na stránce, která ještě nemá žádný záznam, v prázdné Schránce a na stránce Nadcházející, dokud ve zvoleném období nic nepřipadá.
 
 ## Záruky {#warranties}
 
@@ -74,13 +84,13 @@ překryvu: **Zbývá víc než 60 dní**, **Brzy vyprší**, **Vypršené** a
 **Bez data konce**. Při výchozím skrytí neaktivních položek vyberte první dvě
 a seznam bude obsahovat stejné položky jako **Dnes v záruce**.
 
-Každý řádek ukazuje název položky, její oblast, datum konce a barevný řádek „**zbývá N dnů**“ nebo „**před N dny**“, takže naléhavost poznáte na první pohled. Kliknutím na řádek přejdete přímo na kartu **Záruka** dané položky.
+Každá položka ukazuje svou fotografii, název, krátký název, pokud ho má, oblast, ikonu stavu záruky, datum konce a barevné „**zbývá N dnů**“ nebo „**před N dny**“, takže naléhavost poznáte na první pohled. Kliknutím na položku přejdete přímo na její kartu **Záruka**. Stránka umí zobrazit [karty s fotografiemi, kompaktní karty nebo seznam](#layouts).
 
 ## Zapůjčeno (zápůjčky) {#lent-out-loans}
 
 Když něco zapůjčíte kamarádovi, členovi rodiny nebo kolegovi, můžete si zapsat, kdo věc má a kdy ji má vrátit. Inventario položku ponechá ve vašem inventáři, ale označí ji jako **Zapůjčeno** a může vám připomenout, kdy se má vrátit nebo že je vrácení po termínu.
 
-![Stránka Zapůjčeno s tabulkou zápůjček: položka, vypůjčitel, datum zapůjčení a vrácení a stav u každého řádku](../../../assets/screenshots/lent-out.png)
+![Stránka Zapůjčeno s kartami zapůjčených položek, každá s vypůjčitelem, datem zapůjčení a vrácení a stavem](../../../assets/screenshots/lent-out.png)
 
 :::note
 Stejně jako záruky a údržbu nelze ani zapůjčení sledovat u sady (položky s množstvím větším než 1). Pokud chybí tlačítko **Zapůjčit…**, rozdělte položku na samostatné kusy a zapůjčte jeden z nich.
@@ -124,14 +134,14 @@ Každá karta počítá celou skupinu. Pokud je karta prázdná, zvolte
 **Zobrazit vše** a vrátíte se k historii. Před první zápůjčkou nebo opravou
 vás **Otevřít položky** zavede do aktuální skupiny, kde si vyberete položku.
 
-Pro tabulku všech zápůjček ve skupině otevřete v postranním panelu **Zapůjčeno**. Filtrujte pomocí karet nahoře:
+Pro seznam všech zápůjček ve skupině otevřete v postranním panelu **Zapůjčeno**. Filtrujte pomocí karet nahoře:
 
 - **Vše** – všechny zápůjčky (výchozí).
 - **Otevřené** – všechny dosud nevrácené zápůjčky včetně těch po termínu.
 - **Po termínu** – otevřené zápůjčky, jejichž termín vrácení uplynul.
 - **Vrácené** – uzavřené zápůjčky.
 
-Každý řádek ukazuje položku, vypůjčitele (s kontaktem, pokud jste ho zadali), datum zapůjčení, termín a stav: **Otevřená**, **Po termínu o N dní** nebo **Vráceno** s datem. Kliknutím na název položky ji otevřete a zápůjčku spravujete na její kartě **Zápůjčka**.
+Každá zápůjčka ukazuje fotografii a název položky, vypůjčitele (s kontaktem, pokud jste ho zadali), datum zapůjčení, termín a stav: **Otevřená**, **Po termínu o N dní** nebo **Vráceno** s datem. Kliknutím na zápůjčku otevřete její položku a zápůjčku spravujete na kartě **Zápůjčka**. Stránka umí zobrazit [karty s fotografiemi, kompaktní karty nebo seznam](#layouts).
 
 ## V servisu (opravy) {#in-service-repairs}
 
@@ -164,9 +174,9 @@ Dokončené servisy se přesunou do seznamu **Předchozí servisy** pod kartou.
 ### Stránka V servisu {#the-in-service-page}
 
 Počty v postranním panelu a karty fungují [stejně jako u zápůjček](#the-lent-out-page).
-Při více než 50 záznamech použijte stránkování pod tabulkou.
+Při více než 50 záznamech použijte stránkování pod seznamem.
 
-Pro tabulku všech servisních záznamů ve skupině otevřete v postranním panelu **V servisu**. Tabulka uvádí položku, poskytovatele, důvod, data, náklady a stav: **U poskytovatele**, **Po termínu o N dní**, jakmile uplyne očekávané datum vrácení, nebo **Zpět** s datem vrácení. Karty nahoře zobrazují záznamy **Vše**, **Otevřené**, **Po termínu** nebo **Dokončeno**.
+Pro seznam všech servisních záznamů ve skupině otevřete v postranním panelu **V servisu**. Seznam uvádí fotografii a název položky, poskytovatele, důvod, data, náklady a stav: **U poskytovatele**, **Po termínu o N dní**, jakmile uplyne očekávané datum vrácení, nebo **Zpět** s datem vrácení. Karty nahoře zobrazují záznamy **Vše**, **Otevřené**, **Po termínu** nebo **Dokončeno**. Kliknutím na záznam otevřete jeho položku. Stránka umí zobrazit [karty s fotografiemi, kompaktní karty nebo seznam](#layouts).
 
 ## Plány údržby {#maintenance-schedules}
 
@@ -204,7 +214,7 @@ Karty jsou podbarvené a označené podle naléhavosti: **Po termínu** (s počt
 
 ### Stránka Údržba {#the-maintenance-page}
 
-Pro tabulku všech plánů ve skupině, seřazenou podle příštího termínu, otevřete v postranním panelu **Údržba**. Každý řádek ukazuje položku, název plánu a jeho interval, příští termín (s odznakem **Po termínu** nebo **Brzy splatné**) a kdy byl úkon naposledy proveden. Kliknutím na název položky otevřete její kartu **Údržba**. Řádky po termínu nebo s blížícím se termínem jsou zvýrazněné. Pozastavené plány v seznamu zůstávají. Při více než 100 plánech použijte čísla stránek pod tabulkou.
+Pro seznam všech plánů ve skupině, seřazený podle příštího termínu, otevřete v postranním panelu **Údržba**. Každý plán ukazuje fotografii a název položky, název plánu a jeho interval, příští termín, kdy byl úkon naposledy proveden, a odznak **Po termínu**, **Brzy splatné** nebo **Pozastaveno**. Kliknutím na plán otevřete kartu **Údržba** jeho položky. V rozvržení seznamu jsou řádky po termínu nebo s blížícím se termínem zvýrazněné. Pozastavené plány v seznamu zůstávají. Při více než 100 plánech použijte čísla stránek pod seznamem. Stránka umí zobrazit [karty s fotografiemi, kompaktní karty nebo seznam](#layouts).
 
 ## Připomínky položek {#item-reminders}
 
@@ -240,7 +250,7 @@ Seznam ukazuje jen položky ve stavu **Používá se**. Položka označená konc
 
 ![Stránka Nadcházející se seznamem připomínek k položkám, konců záruk, zápůjček a údržby podle data, s kartami pro jednotlivé druhy a výběrem období](../../../assets/screenshots/upcoming.png)
 
-Kartami (**Vše**, **Připomínky**, **Záruky**, **Zápůjčky**, **Údržba**) seznam zúžíte a výběrem období zvolíte, jak daleko dopředu se díváte: **Příštích 30 dní** (výchozí), **Příštích 90 dní** nebo **Příštích 12 měsíců**. Zápůjčky a údržba po termínu se zobrazují vždy, bez ohledu na období. Každý řádek ukazuje položku, čeho se datum týká, samotné datum a kolik dní zbývá nebo jak dlouho je po termínu; kliknutím otevřete položku na odpovídající kartě.
+Kartami (**Vše**, **Připomínky**, **Záruky**, **Zápůjčky**, **Údržba**) seznam zúžíte a výběrem období zvolíte, jak daleko dopředu se díváte: **Příštích 30 dní** (výchozí), **Příštích 90 dní** nebo **Příštích 12 měsíců**. Zápůjčky a údržba po termínu se zobrazují vždy, bez ohledu na období. Každý záznam ukazuje fotografii a název položky, čeho se datum týká, samotné datum a kolik dní zbývá nebo jak dlouho je po termínu; kliknutím otevřete položku na odpovídající kartě. Stránka umí zobrazit [karty s fotografiemi, kompaktní karty nebo seznam](#layouts).
 
 ## E-maily s připomínkami {#reminder-emails}
 

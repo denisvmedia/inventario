@@ -1,6 +1,9 @@
 import { http, HttpResponse } from "msw"
 
+import type { ItemRefPayload } from "@/features/commodities/api"
+
 import { apiUrl } from "."
+import { rowsWithCovers } from "./covers"
 
 // Loan attributes mirror models.CommodityLoan — `commodity_id`,
 // `borrower_*`, dates, `returned_at` (nullable on open loans).
@@ -16,7 +19,7 @@ type LoanAttrs = {
 }
 
 type LoanWithCommodity = LoanAttrs & {
-  commodity?: { id: string; name: string; short_name?: string }
+  commodity?: ItemRefPayload
 }
 
 // listForCommodity backs GET /commodities/{id}/loans — entities are
@@ -55,7 +58,7 @@ export function listGroup(slug: string, items: LoanWithCommodity[] = []) {
       const start = (Math.max(Number(params.get("page")) || 1, 1) - 1) * perPage
       const paged = records.slice(start, start + perPage)
       return HttpResponse.json({
-        data: paged,
+        data: rowsWithCovers(params, paged),
         meta: { loans: paged.length, total: records.length },
       })
     }),

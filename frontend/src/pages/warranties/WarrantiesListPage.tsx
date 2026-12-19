@@ -12,8 +12,13 @@ import { Badge } from "@/components/ui/badge"
 import { ListLoadError } from "@/components/common/ListLoadError"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Page, PageHeader } from "@/components/ui/page"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  ItemCollection,
+  ItemCollectionRow,
+  ItemViewToggle,
+  useStoredItemView,
+} from "@/components/items/ItemCollection"
+import { FOLLOW_UP_VIEW_MODE_KEYS } from "@/features/commodities/viewMode"
 import { WARRANTY_STATUS_CONFIG } from "@/components/warranty/config"
 import { useAreas } from "@/features/areas/hooks"
 import { useAllCommodities, useCommodities } from "@/features/commodities/hooks"
@@ -180,6 +185,9 @@ export function WarrantiesListPage() {
   // Any failed item read puts the error in place of the list; Retry repeats
   // the reads that failed.
   const failed = [list, anyItem, ...VALID_TABS.map((s) => totals[s])].filter((q) => q.isError)
+  const rowsLoading = list.isPending || list.isPlaceholderData || areas.isLoading
+  const firstUse = anyItem.isSuccess && !anyItem.isPlaceholderData && anyItem.data.total === 0
+  const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.warranties)
 
   function setTab(next: WarrantyTab) {
     const params = new URLSearchParams(searchParams)
@@ -191,9 +199,17 @@ export function WarrantiesListPage() {
   return (
     <Page width="wide" className="max-sm:px-0" data-testid="page-warranties">
       <RouteTitle title={t("warranties:list.title")} />
-      <PageHeader title={t("warranties:list.title")} subtitle={t("warranties:list.subtitle")} />
+      <PageHeader
+        title={t("warranties:list.title")}
+        subtitle={t("warranties:list.subtitle")}
+        actions={
+          firstUse ? null : (
+            <ItemViewToggle value={view} onChange={setView} testIdPrefix="warranties" />
+          )
+        }
+      />
 
-      {anyItem.isSuccess && !anyItem.isPlaceholderData && anyItem.data.total === 0 ? (
+      {firstUse ? (
         <GuidedEmpty
           icon={ShieldCheck}
           title={t("warranties:list.firstTitle")}
@@ -290,13 +306,7 @@ export function WarrantiesListPage() {
             })}
           </div>
 
-          {list.isPending || list.isPlaceholderData || areas.isLoading ? (
-            <div className="flex flex-col gap-2" data-testid="warranties-loading">
-              <Skeleton className="h-14" />
-              <Skeleton className="h-14" />
-              <Skeleton className="h-14" />
-            </div>
-          ) : failed.length > 0 ? (
+          {failed.length > 0 && !rowsLoading ? (
             // Only the item reads. areas just supplies a name lookup that
             // falls back to "", so failing it costs a label, not the rows.
             <ListLoadError
@@ -305,25 +315,25 @@ export function WarrantiesListPage() {
                 for (const q of failed) void q.refetch()
               }}
             />
-          ) : rows.length === 0 ? (
-            <EmptyState tab={tab} slug={slug} />
           ) : (
-            <Card className="overflow-hidden p-0" data-testid="warranties-list">
-              <ul>
-                {rows.map(({ commodity, expiresAt, status }, i) => (
-                  <li key={commodity.id ?? `idx-${i}`}>
-                    {i > 0 ? <Separator /> : null}
-                    <WarrantyRow
-                      commodity={commodity}
-                      expiresAt={expiresAt}
-                      slug={slug}
-                      status={status}
-                      areaName={areaName(commodity.area_id)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </Card>
+            <ItemCollection
+              view={view}
+              rows={rows}
+              rowKey={(row) => row.commodity.id ?? ""}
+              testId="warranties"
+              label={t("warranties:list.title")}
+              loading={rowsLoading}
+              empty={<EmptyState tab={tab} slug={slug} />}
+              itemHeader={t("warranties:list.column.item")}
+              columns={[
+                { id: "area", header: t("warranties:list.column.area") },
+                { id: "ends", header: t("warranties:list.column.ends") },
+                { id: "status", header: t("warranties:list.column.status") },
+              ]}
+              renderRow={(row) => (
+                <WarrantyRow {...row} slug={slug} areaName={areaName(row.commodity.area_id)} />
+              )}
+            />
           )}
         </>
       )}
@@ -372,56 +382,68 @@ function WarrantyRow({ commodity, expiresAt, slug, status, areaName }: WarrantyR
   const Icon = visual.icon
   const days = daysUntil(expiresAt)
   const id = commodity.id ?? ""
-  const subtitle = [
-    commodity.short_name && commodity.short_name !== commodity.name ? commodity.short_name : null,
-    areaName,
-  ]
+  const shortName =
+    commodity.short_name && commodity.short_name !== commodity.name ? commodity.short_name : null
+  const subtitle = [shortName, areaName]
     .filter((part): part is string => Boolean(part && part.length > 0))
     .join(" · ")
-  // `Container` was previously a polymorphic Link|div, which leaked
-  // the `to` prop onto a div. Render the two branches explicitly so
-  // each tag carries only its own props.
-  const className =
-    "flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/50"
-  const inner = (
-    <>
-      <Icon className={cn("size-5 shrink-0", visual.text)} aria-hidden="true" />
-      <div className="flex-1 min-w-0">
-        <p className="truncate text-sm font-medium">{commodity.name}</p>
-        {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
-      </div>
-      <div className="text-right shrink-0">
-        {expiresAt ? (
-          <>
-            <p className="text-sm font-medium">{formatDate(expiresAt)}</p>
-            {days !== null ? (
-              <p className={cn("text-xs", visual.text)}>
-                {days >= 0
-                  ? t("warranties:list.row.daysLeft", { count: days })
-                  : t("warranties:list.row.daysAgo", { count: -days })}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t("warranties:list.row.noDate")}</p>
-        )}
-      </div>
-    </>
+  const date = expiresAt ? formatDate(expiresAt) : null
+  const left =
+    days === null
+      ? null
+      : days >= 0
+        ? t("warranties:list.row.daysLeft", { count: days })
+        : t("warranties:list.row.daysAgo", { count: -days })
+  // The status icon names the status, so the tone is not the only cue.
+  const icon = (
+    <Icon
+      role="img"
+      aria-label={t(visual.i18nKey)}
+      className={cn("size-4 shrink-0", visual.text)}
+      data-status={status}
+      data-testid="warranty-status-icon"
+    />
   )
-  if (id) {
-    return (
-      <Link
-        to={`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(id)}?tab=warranty`}
-        className={className}
-        data-testid={`warranties-row-${id}`}
-      >
-        {inner}
-      </Link>
-    )
-  }
   return (
-    <div className={className} data-testid="warranties-row-unknown">
-      {inner}
-    </div>
+    <ItemCollectionRow
+      entry={{
+        name: commodity.name ?? "",
+        href: id
+          ? `/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(id)}?tab=warranty`
+          : undefined,
+        cover: commodity.cover,
+        type: commodity.type,
+        testId: id ? `warranties-row-${id}` : "warranties-row-unknown",
+        details: [subtitle],
+        // The table has an area column, so its item cell adds only the
+        // short name.
+        subtitle: shortName,
+        status: (
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            {icon}
+            {date ? (
+              <span className="wrap-anywhere">
+                <span className="font-medium">{date}</span>
+                {left ? <span className={visual.text}> · {left}</span> : null}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">{t("warranties:list.row.noDate")}</span>
+            )}
+          </span>
+        ),
+      }}
+      cells={[
+        <span key="area" className="text-muted-foreground">
+          {areaName || "—"}
+        </span>,
+        <span key="ends" className="whitespace-nowrap">
+          {date ?? <span className="text-muted-foreground">{t("warranties:list.row.noDate")}</span>}
+        </span>,
+        <span key="status" className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {icon}
+          {left ? <span className={cn("text-xs", visual.text)}>{left}</span> : null}
+        </span>,
+      ]}
+    />
   )
 }

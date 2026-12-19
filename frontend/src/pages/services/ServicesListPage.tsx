@@ -1,14 +1,29 @@
 import { useState } from "react"
 import { Pagination, pageWithin } from "@/components/common/Pagination"
 import { useTranslation } from "react-i18next"
-import { Link, useSearchParams } from "react-router-dom"
+import { useSearchParams } from "react-router-dom"
 
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Badge } from "@/components/ui/badge"
-import { TrackingList } from "@/components/common/TrackingList"
+import { TrackingList, trackingFirstUse } from "@/components/common/TrackingList"
+import {
+  ItemCollection,
+  ItemCollectionRow,
+  ItemFact,
+  ItemViewSkeleton,
+  ItemViewToggle,
+  useStoredItemView,
+} from "@/components/items/ItemCollection"
+import { FOLLOW_UP_VIEW_MODE_KEYS } from "@/features/commodities/viewMode"
 import { Page, PageHeader } from "@/components/ui/page"
 import { useGroupServices, useServiceTotals } from "@/features/services/hooks"
-import { daysOverdue, hasCost, isOpen, type ServiceState } from "@/features/services/api"
+import {
+  daysOverdue,
+  hasCost,
+  isOpen,
+  type ListedService,
+  type ServiceState,
+} from "@/features/services/api"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { formatDate } from "@/lib/intl"
 
@@ -29,8 +44,9 @@ export function ServicesListPage() {
 
   const [requestedPage, setPage] = useState(1)
   const totals = useServiceTotals({ history: true })
-  const list = useGroupServices({ state, page: requestedPage, perPage: PAGE_SIZE })
+  const list = useGroupServices({ state, page: requestedPage, perPage: PAGE_SIZE, covers: true })
   const { page, totalPages } = pageWithin(requestedPage, setPage, list.data?.total, PAGE_SIZE)
+  const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.services)
 
   function setState(next: ServiceState) {
     const params = new URLSearchParams(searchParams)
@@ -46,7 +62,15 @@ export function ServicesListPage() {
   return (
     <Page width="wide" className="max-sm:px-0" data-testid="page-in-service">
       <RouteTitle title={t("services:list.title")} />
-      <PageHeader title={t("services:list.title")} subtitle={t("services:list.subtitle")} />
+      <PageHeader
+        title={t("services:list.title")}
+        subtitle={t("services:list.subtitle")}
+        actions={
+          trackingFirstUse(state, totals, list) ? null : (
+            <ItemViewToggle value={view} onChange={setView} testIdPrefix="in-service" />
+          )
+        }
+      />
 
       <TrackingList
         kind="services"
@@ -56,6 +80,7 @@ export function ServicesListPage() {
         onChange={(v) => setState(parseState(v))}
         totals={totals}
         list={list}
+        loading={<ItemViewSkeleton view={view} testId="in-service-loading" />}
         labels={{
           all: t("services:list.stateAll"),
           open: t("services:list.stateOpen"),
@@ -63,94 +88,27 @@ export function ServicesListPage() {
           completed: t("services:list.stateCompleted"),
         }}
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="in-service-table">
-            <thead className="whitespace-nowrap text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-2 py-2 font-medium">{t("services:list.headerItem")}</th>
-                <th className="px-2 py-2 font-medium">{t("services:list.headerProvider")}</th>
-                <th className="px-2 py-2 font-medium">{t("services:list.headerReason")}</th>
-                <th className="px-2 py-2 font-medium">{t("services:list.headerSentAt")}</th>
-                <th className="px-2 py-2 font-medium">
-                  {t("services:list.headerExpectedReturnAt")}
-                </th>
-                <th className="px-2 py-2 font-medium">{t("services:list.headerCost")}</th>
-                <th className="px-2 py-2 font-medium">{t("services:list.headerStatus")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(list.data?.services ?? []).map(({ service, commodity }) => {
-                const overdueDays = daysOverdue(service)
-                const open = isOpen(service)
-                return (
-                  <tr
-                    key={service.id}
-                    className="border-t border-border"
-                    data-testid={`in-service-row-${service.id}`}
-                  >
-                    <td className="px-2 py-2">
-                      {commodity ? (
-                        <Link
-                          to={`/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodity.id)}`}
-                          className="font-medium hover:underline"
-                        >
-                          {commodity.name}
-                        </Link>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      <span>{service.provider_name}</span>
-                      {service.provider_contact ? (
-                        <span className="ml-1 text-muted-foreground">
-                          ({service.provider_contact})
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-2 text-muted-foreground">
-                      {service.reason ? service.reason : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
-                      {service.sent_at ? formatDate(service.sent_at as string) : ""}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
-                      {service.expected_return_at
-                        ? formatDate(service.expected_return_at as string)
-                        : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
-                      {hasCost(service) ? (
-                        <>
-                          {service.cost_amount} {service.cost_currency}
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-2 py-2">
-                      {!open ? (
-                        <Badge variant="secondary">
-                          {t("services:list.returnedStatus", {
-                            date: service.returned_at
-                              ? formatDate(service.returned_at as string)
-                              : "",
-                          })}
-                        </Badge>
-                      ) : overdueDays > 0 ? (
-                        <Badge variant="destructive">
-                          {t("services:list.overdueStatus", { count: overdueDays })}
-                        </Badge>
-                      ) : (
-                        <Badge>{t("services:list.openStatus")}</Badge>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <ItemCollection
+          view={view}
+          rows={list.data?.services ?? []}
+          rowKey={({ service }) => service.id}
+          testId="in-service"
+          label={t("services:list.title")}
+          itemHeader={t("services:list.headerItem")}
+          columns={[
+            { id: "provider", header: t("services:list.headerProvider") },
+            { id: "reason", header: t("services:list.headerReason") },
+            { id: "sent", header: t("services:list.headerSentAt"), className: "whitespace-nowrap" },
+            {
+              id: "expected",
+              header: t("services:list.headerExpectedReturnAt"),
+              className: "whitespace-nowrap",
+            },
+            { id: "cost", header: t("services:list.headerCost") },
+            { id: "status", header: t("services:list.headerStatus") },
+          ]}
+          renderRow={(row) => <ServiceRow row={row} slug={slug} />}
+        />
         {totalPages > 1 ? (
           <div className="pt-4">
             <Pagination
@@ -163,5 +121,100 @@ export function ServicesListPage() {
         ) : null}
       </TrackingList>
     </Page>
+  )
+}
+
+function ServiceStatus({ service }: { service: ListedService["service"] }) {
+  const { t } = useTranslation(["services"])
+  const overdueDays = daysOverdue(service)
+  if (!isOpen(service)) {
+    return (
+      <Badge variant="secondary">
+        {t("services:list.returnedStatus", {
+          date: service.returned_at ? formatDate(service.returned_at as string) : "",
+        })}
+      </Badge>
+    )
+  }
+  if (overdueDays > 0) {
+    return (
+      <Badge variant="destructive">
+        {t("services:list.overdueStatus", { count: overdueDays })}
+      </Badge>
+    )
+  }
+  return <Badge>{t("services:list.openStatus")}</Badge>
+}
+
+function ServiceRow({ row: { service, commodity }, slug }: { row: ListedService; slug: string }) {
+  const { t } = useTranslation(["services"])
+  const sent = service.sent_at ? formatDate(service.sent_at as string) : ""
+  const expected = service.expected_return_at
+    ? formatDate(service.expected_return_at as string)
+    : "—"
+  const cost = hasCost(service) ? `${service.cost_amount} ${service.cost_currency}` : null
+  const provider = (
+    <>
+      <span>{service.provider_name}</span>
+      {service.provider_contact ? (
+        <>
+          {" "}
+          <span className="text-muted-foreground">({service.provider_contact})</span>
+        </>
+      ) : null}
+    </>
+  )
+  return (
+    <ItemCollectionRow
+      entry={{
+        name: commodity?.name ?? "—",
+        href: commodity
+          ? `/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodity.id)}`
+          : undefined,
+        cover: commodity?.cover,
+        type: commodity?.type,
+        testId: `in-service-row-${service.id}`,
+        details: [
+          <span key="provider" className="text-foreground">
+            {provider}
+          </span>,
+          service.reason ? (
+            <ItemFact key="reason" label={t("services:list.headerReason")}>
+              {service.reason}
+            </ItemFact>
+          ) : null,
+          sent ? (
+            <ItemFact key="sent" label={t("services:list.headerSentAt")}>
+              {sent}
+            </ItemFact>
+          ) : null,
+          <ItemFact key="expected" label={t("services:list.headerExpectedReturnAt")}>
+            {expected}
+          </ItemFact>,
+          cost ? (
+            <ItemFact key="cost" label={t("services:list.headerCost")}>
+              {cost}
+            </ItemFact>
+          ) : null,
+        ],
+        status: <ServiceStatus service={service} />,
+      }}
+      cells={[
+        provider,
+        <span key="reason" className="text-muted-foreground">
+          {service.reason ? service.reason : "—"}
+        </span>,
+        <span key="sent" className="whitespace-nowrap text-muted-foreground">
+          {sent}
+        </span>,
+        <span key="expected" className="whitespace-nowrap text-muted-foreground">
+          {expected}
+        </span>,
+        <span key="cost" className="whitespace-nowrap text-muted-foreground">
+          {cost ?? "—"}
+        </span>,
+        <ServiceStatus key="status" service={service} />,
+      ]}
+    />
   )
 }

@@ -12,6 +12,7 @@ import { __resetHttpForTests } from "@/lib/http"
 import { UpcomingPage } from "@/pages/upcoming/UpcomingPage"
 import { groupHandlers, reminderHandlers } from "@/test/handlers"
 import { pickRadixSelect } from "@/test/radix"
+import { coverPayload, expectRowInEveryView } from "@/test/itemViews"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 import type { Schema } from "@/types"
@@ -28,7 +29,7 @@ const ITEMS: Schema<"jsonapi.UpcomingItem">[] = [
     days_left: -2,
     title: "Anna",
     source_id: "loan-1",
-    commodity: { id: "c-drill", name: "Drill" },
+    commodity: { id: "c-drill", name: "Drill", type: "equipment", cover: coverPayload("c-drill") },
   },
   {
     kind: "reminder",
@@ -82,8 +83,11 @@ describe("<UpcomingPage />", () => {
     // The top bar and the browser tab name the page.
     await waitFor(() => expect(document.title).toBe("Upcoming · Inventario"))
     const list = await screen.findByTestId("upcoming-list")
+    // Photo cards are the default layout; each card's name links to the item.
     const rows = within(list).getAllByRole("link")
-    expect(rows.map((r) => r.getAttribute("data-testid"))).toEqual([
+    expect(
+      rows.map((r) => r.closest("[data-testid^='upcoming-row-']")?.getAttribute("data-testid"))
+    ).toEqual([
       "upcoming-row-loan-loan-1",
       "upcoming-row-reminder-rem-1",
       "upcoming-row-warranty-c-tv",
@@ -91,9 +95,66 @@ describe("<UpcomingPage />", () => {
     expect(rows[0]).toHaveAttribute("href", `/g/${SLUG}/commodities/c-drill?tab=lend`)
     expect(rows[1]).toHaveAttribute("href", `/g/${SLUG}/commodities/c-car`)
     expect(rows[2]).toHaveAttribute("href", `/g/${SLUG}/commodities/c-tv?tab=warranty`)
-    expect(within(rows[0]).getByText("2 days overdue")).toBeInTheDocument()
-    expect(within(rows[1]).getByText("Reminder · Inspection")).toBeInTheDocument()
-    expect(within(rows[2]).getByText("In 12 days")).toBeInTheDocument()
+    expect(screen.getByTestId("upcoming-row-loan-loan-1")).toHaveTextContent("2 days overdue")
+    expect(screen.getByTestId("upcoming-row-reminder-rem-1")).toHaveTextContent(
+      "Reminder · Inspection"
+    )
+    expect(screen.getByTestId("upcoming-row-warranty-c-tv")).toHaveTextContent("In 12 days")
+  })
+
+  it("shows each date with the item's photo, kind, date and days in every layout", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...reminderHandlers.upcoming(SLUG, ITEMS))
+    const user = userEvent.setup()
+    renderPage()
+    await expectRowInEveryView(user, {
+      prefix: "upcoming",
+      rowTestId: "upcoming-row-loan-loan-1",
+      coverId: "c-drill",
+      texts: ["Drill", "Loan", "Anna", "2 days overdue"],
+      storageKey: "upcoming:viewMode",
+    })
+    // An item without a photo shows its type's icon.
+    expect(
+      within(screen.getByTestId("upcoming-row-reminder-rem-1")).getByTestId("upcoming-thumb")
+    ).toHaveAttribute("data-state", "fallback")
+  })
+
+  it("tells apart two cards of the same item by their facts and date", async () => {
+    const drill = { id: "c-drill", name: "Drill", type: "equipment" }
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...reminderHandlers.upcoming(SLUG, [
+        {
+          kind: "loan",
+          date: "2026-11-23",
+          days_left: -2,
+          title: "Anna",
+          source_id: "loan-1",
+          commodity: drill,
+        },
+        {
+          kind: "reminder",
+          date: "2026-11-30",
+          days_left: 5,
+          title: "Inspection",
+          source_id: "rem-1",
+          commodity: drill,
+        },
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    for (const view of ["grid", "compact"] as const) {
+      if (view === "compact") await user.click(screen.getByTestId("upcoming-view-compact"))
+      const loan = within(await screen.findByTestId("upcoming-row-loan-loan-1"))
+      const reminder = within(screen.getByTestId("upcoming-row-reminder-rem-1"))
+      expect(loan.getByRole("link", { name: "Drill" })).toHaveAccessibleDescription(
+        /Loan due back · Anna.*2 days overdue/
+      )
+      expect(reminder.getByRole("link", { name: "Drill" })).toHaveAccessibleDescription(
+        /Reminder · Inspection.*In 5 days/
+      )
+    }
   })
 
   it("filters by kind and shows the per-kind counts", async () => {
@@ -111,6 +172,16 @@ describe("<UpcomingPage />", () => {
 
     await user.click(screen.getByTestId("upcoming-tab-maintenance"))
     expect(screen.getByTestId("upcoming-empty")).toBeInTheDocument()
+    // Another kind has dates, so the empty tab keeps the layout toggle.
+    expect(screen.getByTestId("upcoming-view-toggle")).toBeInTheDocument()
+  })
+
+  it("hides the layout toggle while nothing is due in the period", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...reminderHandlers.upcoming(SLUG, []))
+    renderPage()
+    expect(await screen.findByTestId("upcoming-empty")).toBeInTheDocument()
+    expect(screen.queryByTestId("upcoming-view-toggle")).not.toBeInTheDocument()
+    expect(screen.getByTestId("upcoming-window")).toBeInTheDocument()
   })
 
   it("asks the server for the chosen period", async () => {

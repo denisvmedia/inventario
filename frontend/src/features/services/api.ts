@@ -1,6 +1,7 @@
 // Pure data-layer functions for the commodity-services feature slice
 // (#1508). Sibling to features/loans — same shape, distinct namespace
 // because the FE renders Lend and Service flows as separate UI surfaces.
+import { normalizeItemRef, type ItemRef, type ItemRefPayload } from "@/features/commodities/api"
 import { http } from "@/lib/http"
 import type { Schema } from "@/types"
 
@@ -9,11 +10,7 @@ export type ServiceState = "all" | "open" | "overdue" | "completed"
 
 // ServiceCommodityRef mirrors the BE's tiny denormalised commodity
 // summary returned alongside service rows on the group-wide endpoint.
-export interface ServiceCommodityRef {
-  id: string
-  name: string
-  short_name?: string
-}
+export type ServiceCommodityRef = ItemRef
 
 export interface ListedService {
   service: ServiceEntity & { id: string }
@@ -38,7 +35,7 @@ interface PerCommodityListEnvelope {
 }
 
 interface GroupListEnvelope {
-  data?: Array<ServiceEntity & { id: string; commodity?: ServiceCommodityRef }>
+  data?: Array<ServiceEntity & { id: string; commodity?: ItemRefPayload }>
   meta?: { services?: number; total?: number }
 }
 
@@ -69,6 +66,9 @@ export interface ListGroupServicesOptions {
   page?: number
   perPage?: number
   state?: ServiceState
+  // Asks for each item's cover photo (include=covers). The list pages set
+  // it; the sidebar counts leave it off so they read no photos.
+  covers?: boolean
   signal?: AbortSignal
 }
 
@@ -79,13 +79,14 @@ export async function listGroupServices(
   if (opts.page !== undefined) params.set("page", String(opts.page))
   if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
   if (opts.state) params.set("state", opts.state)
+  if (opts.covers) params.set("include", "covers")
   const qs = params.toString()
   const path = qs ? `/services?${qs}` : "/services"
   const body = await http.get<GroupListEnvelope>(path, { signal: opts.signal })
   return {
     services: (body.data ?? []).map((row) => {
       const { commodity, ...rest } = row
-      return { service: rest, commodity }
+      return { service: rest, commodity: normalizeItemRef(commodity) }
     }),
     total: body.meta?.total ?? body.data?.length ?? 0,
   }

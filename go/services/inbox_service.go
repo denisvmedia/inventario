@@ -90,6 +90,10 @@ type InboxEntry struct {
 	// made in the app and for other kinds. Only the entries of a page carry
 	// it.
 	Source *InboxEntrySource
+	// Item is the item an entry of kind commodity stands for, as its source
+	// read it, so a caller can show the item's type and photo without
+	// reading it again; nil for other kinds.
+	Item *models.Commodity
 }
 
 // InboxEntrySource names the other system a draft came from and links to
@@ -315,6 +319,9 @@ func mergeInboxEntries(a, b InboxEntry) InboxEntry {
 	if a.Intake == nil {
 		a.Intake = b.Intake
 	}
+	if a.Item == nil {
+		a.Item = b.Item
+	}
 	return a
 }
 
@@ -473,6 +480,7 @@ func (ItemDraftInboxSource) Collect(ctx context.Context, regSet *registry.Set) (
 			ID:      c.ID,
 			Title:   c.Name,
 			Reasons: []InboxReason{InboxReasonItemDraft},
+			Item:    c,
 		})
 	}
 	return out, nil

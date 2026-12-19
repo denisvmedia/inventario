@@ -17,7 +17,13 @@ describe("inbox review list context", () => {
       pathname: "/g/home/inbox",
       search: "reason=item_draft&page=3",
     })
-    expect(inboxReviewOptions(2)).toEqual({ reason: "item_draft", page: 2, perPage: 50 })
+    // The page's own query, covers included, so the walk reads its cache.
+    expect(inboxReviewOptions(2)).toEqual({
+      reason: "item_draft",
+      page: 2,
+      perPage: 50,
+      covers: true,
+    })
   })
 
   it("recognizes only the group's Items to review list", () => {

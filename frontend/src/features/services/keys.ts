@@ -6,6 +6,7 @@ function listKeySuffix(opts: ListGroupServicesOptions | undefined): string {
   if (opts.page !== undefined) params.set("page", String(opts.page))
   if (opts.perPage !== undefined) params.set("limit", String(opts.perPage))
   if (opts.state) params.set("state", opts.state)
+  if (opts.covers) params.set("include", "covers")
   return params.toString()
 }
 

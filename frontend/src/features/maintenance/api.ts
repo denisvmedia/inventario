@@ -2,16 +2,13 @@
 // slice (#1368). Hooks live in `./hooks.ts`. Backed by the
 // `/g/{slug}/maintenance` + `/g/{slug}/commodities/{id}/maintenance`
 // endpoints.
+import { normalizeItemRef, type ItemRef, type ItemRefPayload } from "@/features/commodities/api"
 import { http } from "@/lib/http"
 import type { Schema } from "@/types"
 
 export type MaintenanceScheduleEntity = Schema<"models.MaintenanceSchedule">
 
-export interface MaintenanceCommodityRef {
-  id: string
-  name: string
-  short_name?: string
-}
+export type MaintenanceCommodityRef = ItemRef
 
 export interface ListedMaintenanceSchedule {
   schedule: MaintenanceScheduleEntity & { id: string }
@@ -32,7 +29,7 @@ interface PerCommodityListEnvelope {
 }
 
 interface GroupListEnvelope {
-  data?: Array<MaintenanceScheduleEntity & { id: string; commodity?: MaintenanceCommodityRef }>
+  data?: Array<MaintenanceScheduleEntity & { id: string; commodity?: ItemRefPayload }>
   meta?: { schedules?: number; total?: number }
 }
 
@@ -60,6 +57,9 @@ export interface ListGroupMaintenanceOptions {
   perPage?: number
   dueBefore?: string // YYYY-MM-DD
   enabledOnly?: boolean
+  // Asks for each item's cover photo (include=covers). The list page sets
+  // it.
+  covers?: boolean
   signal?: AbortSignal
 }
 
@@ -71,13 +71,14 @@ export async function listGroupMaintenance(
   if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
   if (opts.dueBefore) params.set("due_before", opts.dueBefore)
   if (opts.enabledOnly) params.set("enabled_only", "true")
+  if (opts.covers) params.set("include", "covers")
   const qs = params.toString()
   const path = qs ? `/maintenance?${qs}` : "/maintenance"
   const body = await http.get<GroupListEnvelope>(path, { signal: opts.signal })
   return {
     schedules: (body.data ?? []).map((row) => {
       const { commodity, ...rest } = row
-      return { schedule: rest, commodity }
+      return { schedule: rest, commodity: normalizeItemRef(commodity) }
     }),
     total: body.meta?.total ?? body.data?.length ?? 0,
   }

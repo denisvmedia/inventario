@@ -12,6 +12,7 @@ import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-co
 import { __resetHttpForTests } from "@/lib/http"
 import { MaintenanceListPage } from "@/pages/maintenance/MaintenanceListPage"
 import { apiUrl, groupHandlers, maintenanceHandlers, memberHandlers } from "@/test/handlers"
+import { coverPayload, expectRowInEveryView } from "@/test/itemViews"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
 import { server } from "@/test/server"
@@ -73,7 +74,7 @@ describe("<MaintenanceListPage />", () => {
     expect(screen.queryByTestId("maintenance-table")).toBeNull()
   })
 
-  it("renders a table with one row per schedule + commodity link", async () => {
+  it("renders one row per schedule + commodity link", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...maintenanceHandlers.listGroup(SLUG, [
@@ -97,6 +98,33 @@ describe("<MaintenanceListPage />", () => {
     expect(link).toBeTruthy()
     expect(link?.getAttribute("href")).toContain("/commodities/c1")
     expect(link?.getAttribute("href")).toContain("tab=maintenance")
+  })
+
+  it("shows each schedule with its photo, cadence, dates and badge in every layout", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...maintenanceHandlers.listGroup(SLUG, [
+        {
+          id: "ms-1",
+          commodity_id: "c1",
+          title: "Replace water filter",
+          interval_days: 180,
+          next_due_at: "2020-01-01",
+          last_done_at: "2019-07-05",
+          enabled: true,
+          commodity: { id: "c1", name: "Fridge", type: "white_goods", cover: coverPayload("c1") },
+        },
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await expectRowInEveryView(user, {
+      prefix: "maintenance",
+      rowTestId: "maintenance-row-ms-1",
+      coverId: "c1",
+      texts: ["Fridge", "Replace water filter", "Every 180 days", "Overdue"],
+      storageKey: "maintenance:viewMode",
+    })
   })
 
   it("explains who can add schedules to a viewer", async () => {

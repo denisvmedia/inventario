@@ -26,7 +26,22 @@ interface TrackingProps<State extends string> {
     retryAll: () => void
   }
   list: { data?: { total: number }; isPending: boolean; isError: boolean; refetch: () => void }
+  // Placeholders while the rows load, in the shape of the page's layout.
+  loading?: ReactNode
+  // The rows of the open tab. They draw their own frame; the error and
+  // the empty tab sit in a card.
   children: ReactNode
+}
+
+// Whether the group has no record of the kind at all, so the page shows
+// the first-use guide in place of the tabs.
+export function trackingFirstUse<State extends string>(
+  state: State,
+  totals: { all?: number },
+  list: { data?: { total: number }; isError: boolean }
+): boolean {
+  const all = state === "all" ? list.data?.total : totals.all
+  return all === 0 && list.data?.total === 0 && !list.isError
 }
 
 // Overdue is a subset of Open. Each tab uses the corresponding server
@@ -40,6 +55,7 @@ export function TrackingList<State extends string>({
   labels,
   totals,
   list,
+  loading: rowsLoading,
   children,
 }: TrackingProps<State>) {
   const { t } = useTranslation(["common", "loans", "services"])
@@ -47,7 +63,7 @@ export function TrackingList<State extends string>({
   const loans = kind === "loans"
   const id = loans ? "lent" : "in-service"
   const all = state === "all" ? list.data?.total : totals.all
-  const loading = (
+  const loading = rowsLoading ?? (
     <div className="flex flex-col gap-2" data-testid={`${id}-loading`}>
       <Skeleton className="h-10" />
       <Skeleton className="h-10" />
@@ -66,7 +82,7 @@ export function TrackingList<State extends string>({
   )
   if (needsHistory && totals.allError) return error
   if (all === undefined && !list.data?.total) return list.isError ? error : loading
-  if (all === 0 && list.data?.total === 0 && !list.isError) {
+  if (trackingFirstUse(state, totals, list)) {
     return (
       <GuidedEmpty
         testId={`${id}-empty`}
@@ -115,14 +131,16 @@ export function TrackingList<State extends string>({
           )
         })}
       </TabsList>
-      <TabsContent value={state}>
-        <Card>
-          <CardContent className="min-w-0">
-            {list.isError ? (
-              error
-            ) : list.isPending || needsHistory ? (
-              loading
-            ) : list.data?.total === 0 ? (
+      <TabsContent value={state} className="min-w-0">
+        {list.isError ? (
+          <Card>
+            <CardContent className="min-w-0">{error}</CardContent>
+          </Card>
+        ) : list.isPending || needsHistory ? (
+          loading
+        ) : list.data?.total === 0 ? (
+          <Card>
+            <CardContent className="min-w-0">
               <div className="space-y-2 text-center" data-testid={`${id}-empty`}>
                 <p className="text-sm text-muted-foreground">
                   {state === "overdue"
@@ -139,11 +157,11 @@ export function TrackingList<State extends string>({
                   {t("common:tracking.showAll")}
                 </Button>
               </div>
-            ) : (
-              children
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        ) : (
+          children
+        )}
       </TabsContent>
     </Tabs>
   )

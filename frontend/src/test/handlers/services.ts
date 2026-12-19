@@ -1,6 +1,9 @@
 import { http, HttpResponse } from "msw"
 
+import type { ItemRefPayload } from "@/features/commodities/api"
+
 import { apiUrl } from "."
+import { rowsWithCovers } from "./covers"
 
 // ServiceAttrs mirrors models.CommodityService — `commodity_id`,
 // `provider_*`, `reason`, dates, optional cost pair, `returned_at`
@@ -19,7 +22,7 @@ type ServiceAttrs = {
 }
 
 type ServiceWithCommodity = ServiceAttrs & {
-  commodity?: { id: string; name: string; short_name?: string }
+  commodity?: ItemRefPayload
 }
 
 export function listForCommodity(slug: string, commodityID: string, items: ServiceAttrs[] = []) {
@@ -54,7 +57,7 @@ export function listGroup(slug: string, items: ServiceWithCommodity[] = []) {
       const start = (Math.max(Number(params.get("page")) || 1, 1) - 1) * perPage
       const paged = records.slice(start, start + perPage)
       return HttpResponse.json({
-        data: paged,
+        data: rowsWithCovers(params, paged),
         meta: { services: paged.length, total: records.length },
       })
     }),

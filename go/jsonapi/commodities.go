@@ -54,6 +54,16 @@ type CommodityCover struct {
 	Source     string            `json:"source" example:"first_photo" enums:"first_photo,explicit"`
 }
 
+// CoverOf returns a copy of the cover covers holds for the item with the
+// given ID, or nil when it holds none.
+func CoverOf(covers map[string]CommodityCover, commodityID string) *CommodityCover {
+	cov, ok := covers[commodityID]
+	if !ok {
+		return nil
+	}
+	return new(cov)
+}
+
 // NewCommodityResponse creates a new CommodityResponse instance. The legacy
 // `meta.{images,manuals,invoices}` arrays were removed under #1421 — the
 // unified `/files?linked_entity_type=commodity&linked_entity_id=<id>` query

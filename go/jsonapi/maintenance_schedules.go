@@ -72,14 +72,33 @@ func (*MaintenanceSchedulesResponse) Render(_ http.ResponseWriter, r *http.Reque
 	return nil
 }
 
-// MaintenanceCommodityRef is a tiny, denormalised view of a commodity
-// — name + short_name — returned alongside schedule rows in group-wide
-// list endpoints so the FE can render "name → next due" without a
-// second round-trip per row.
+// MaintenanceCommodityRef is a small, denormalised view of an item —
+// name, short name, item type and cover photo — returned alongside
+// schedule rows in group-wide list endpoints (and on the Upcoming list)
+// so the FE can render each row as an item card without a second
+// round-trip per row.
 type MaintenanceCommodityRef struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	ShortName string `json:"short_name,omitempty"`
+	// Type is the slug of the item's type.
+	Type string `json:"type,omitempty" example:"electronics"`
+	// Cover is the item's cover photo with signed thumbnail URLs, the
+	// same as meta.covers on the item list. Sent only when the request
+	// asks for include=covers and the item has a usable photo.
+	Cover *CommodityCover `json:"cover,omitempty"`
+}
+
+// NewMaintenanceCommodityRef summarises c, with its cover from covers
+// (keyed by item ID) when there is one.
+func NewMaintenanceCommodityRef(c *models.Commodity, covers map[string]CommodityCover) *MaintenanceCommodityRef {
+	return &MaintenanceCommodityRef{
+		ID:        c.ID,
+		Name:      c.Name,
+		ShortName: c.ShortName,
+		Type:      string(c.Type),
+		Cover:     CoverOf(covers, c.ID),
+	}
 }
 
 // MaintenanceScheduleListItem is a single row in a paginated,
@@ -97,16 +116,15 @@ type MaintenanceScheduleListResponse struct {
 	Meta MaintenanceSchedulesMeta       `json:"meta"`
 }
 
-func NewMaintenanceScheduleListResponse(schedules []*models.MaintenanceSchedule, total int, commoditiesByID map[string]*models.Commodity) *MaintenanceScheduleListResponse {
+// NewMaintenanceScheduleListResponse builds the list page. covers holds
+// the resolved cover of each item by item ID; an item missing from it
+// gets no cover.
+func NewMaintenanceScheduleListResponse(schedules []*models.MaintenanceSchedule, total int, commoditiesByID map[string]*models.Commodity, covers map[string]CommodityCover) *MaintenanceScheduleListResponse {
 	items := make([]*MaintenanceScheduleListItem, 0, len(schedules))
 	for _, s := range schedules {
 		item := &MaintenanceScheduleListItem{MaintenanceSchedule: s}
 		if c, ok := commoditiesByID[s.CommodityID]; ok && c != nil {
-			item.Commodity = &MaintenanceCommodityRef{
-				ID:        c.ID,
-				Name:      c.Name,
-				ShortName: c.ShortName,
-			}
+			item.Commodity = NewMaintenanceCommodityRef(c, covers)
 		}
 		items = append(items, item)
 	}

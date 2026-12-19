@@ -1,17 +1,24 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, renderHook, waitFor } from "@testing-library/react"
+import { http, HttpResponse } from "msw"
 import { type ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { commodityKeys } from "@/features/commodities/keys"
 import { GroupProvider, useCurrentGroup } from "@/features/group/GroupContext"
-import { useDeleteLoan, useReturnLoan, useStartLoan } from "@/features/loans/hooks"
+import {
+  useDeleteLoan,
+  useGroupLoans,
+  useLoanTotals,
+  useReturnLoan,
+  useStartLoan,
+} from "@/features/loans/hooks"
 import { savedViewKeys } from "@/features/saved-views/keys"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
 import { __resetHttpForTests } from "@/lib/http"
-import { groupHandlers, loanHandlers } from "@/test/handlers"
+import { apiUrl, groupHandlers, loanHandlers } from "@/test/handlers"
 import { server } from "@/test/server"
 
 const SLUG = "household"
@@ -96,6 +103,40 @@ describe("features/loans/hooks", () => {
     })
 
     for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+})
+
+// The sidebar reads the loan totals on every page. Covers cost a photo read
+// and a signed URL per item, so only the Lent out page asks for them.
+describe("loan list requests", () => {
+  function recordRequests() {
+    const urls: URL[] = []
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/loans`), ({ request }) => {
+        urls.push(new URL(request.url))
+        return HttpResponse.json({ data: [], meta: { loans: 0, total: 0 } })
+      })
+    )
+    return urls
+  }
+
+  it("leaves covers off for the totals", async () => {
+    const urls = recordRequests()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result } = renderHook(() => useLoanTotals(), { wrapper: makeWrapper(client) })
+    await waitFor(() => expect(result.current.overdue).toBe(0))
+    expect(urls).toHaveLength(2)
+    for (const url of urls) expect(url.searchParams.has("include")).toBe(false)
+  })
+
+  it("asks for covers when the list does", async () => {
+    const urls = recordRequests()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result } = renderHook(() => useGroupLoans({ state: "open", covers: true }), {
+      wrapper: makeWrapper(client),
+    })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(urls.map((url) => url.searchParams.get("include"))).toEqual(["covers"])
   })
 })
 

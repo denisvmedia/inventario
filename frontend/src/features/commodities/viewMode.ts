@@ -20,3 +20,23 @@ export function forgetCommoditiesViewMode(): void {
     // nothing was stored either.
   }
 }
+
+// The three layouts of an item collection: "grid" is the photo card grid,
+// "compact" the cards with a small photo, "list" the table. The Items list
+// and the Follow-up pages share them.
+export type ItemViewMode = "grid" | "compact" | "list"
+
+export function isItemViewMode(value: unknown): value is ItemViewMode {
+  return value === "grid" || value === "compact" || value === "list"
+}
+
+// Each Follow-up page keeps the layout picked on it for this device, under
+// its own key, apart from the Items list and from each other.
+export const FOLLOW_UP_VIEW_MODE_KEYS = {
+  inbox: "inbox:viewMode",
+  upcoming: "upcoming:viewMode",
+  warranties: "warranties:viewMode",
+  maintenance: "maintenance:viewMode",
+  loans: "loans:viewMode",
+  services: "services:viewMode",
+} as const

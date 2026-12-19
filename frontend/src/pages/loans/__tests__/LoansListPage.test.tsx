@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { Route } from "react-router-dom"
@@ -12,6 +12,7 @@ import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-co
 import { __resetHttpForTests } from "@/lib/http"
 import { LoansListPage } from "@/pages/loans/LoansListPage"
 import { groupHandlers, loanHandlers } from "@/test/handlers"
+import { coverPayload, expectRowInEveryView } from "@/test/itemViews"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 import type { Schema } from "@/types"
@@ -72,7 +73,7 @@ describe("<LoansListPage />", () => {
     )
   })
 
-  it("renders the table with one row per loan + commodity link", async () => {
+  it("renders one row per loan + commodity link", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...loanHandlers.listGroup(SLUG, [
@@ -96,13 +97,89 @@ describe("<LoansListPage />", () => {
       ])
     )
     renderPage()
-    expect(await screen.findByTestId("lent-table")).toBeInTheDocument()
+    expect(await screen.findByTestId("lent-list")).toBeInTheDocument()
     const row1 = screen.getByTestId("lent-row-loan-1")
     expect(row1).toHaveTextContent("Cordless Drill")
     expect(row1).toHaveTextContent("Alice")
     const row2 = screen.getByTestId("lent-row-loan-2")
     expect(row2).toHaveTextContent("Camping Tent")
     expect(row2).toHaveTextContent("Bob")
+  })
+
+  it("shows each loan with its photo, borrower, dates and status in every layout", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...loanHandlers.listGroup(SLUG, [
+        {
+          id: "loan-1",
+          commodity_id: "c1",
+          borrower_name: "Alice",
+          borrower_contact: "alice@example.com",
+          lent_at: "2026-04-01",
+          due_back_at: "2026-04-15",
+          returned_at: null,
+          commodity: {
+            id: "c1",
+            name: "Cordless Drill",
+            type: "equipment",
+            cover: coverPayload("c1"),
+          },
+        },
+        {
+          id: "loan-2",
+          commodity_id: "c2",
+          borrower_name: "Bob",
+          lent_at: "2026-03-01",
+          returned_at: "2026-03-10",
+          commodity: { id: "c2", name: "Camping Tent", type: "other" },
+        },
+      ])
+    )
+    const user = userEvent.setup()
+    const { unmount } = renderPage()
+    await expectRowInEveryView(user, {
+      prefix: "lent",
+      rowTestId: "lent-row-loan-1",
+      coverId: "c1",
+      texts: ["Cordless Drill", "Alice", "alice@example.com", "Overdue by"],
+      storageKey: "loans:viewMode",
+    })
+    const returned = screen.getByTestId("lent-row-loan-2")
+    expect(returned).toHaveTextContent("Returned")
+    expect(within(returned).getByTestId("lent-thumb")).toHaveAttribute("data-state", "fallback")
+    expect(within(returned).getByRole("link", { name: "Camping Tent" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities/c2`
+    )
+    // The page opens with the layout picked last on this device.
+    unmount()
+    renderPage()
+    expect(await screen.findByTestId("lent-table")).toBeInTheDocument()
+  })
+
+  it("opens the item from a photo card", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...loanHandlers.listGroup(SLUG, [
+        {
+          id: "loan-1",
+          commodity_id: "c1",
+          borrower_name: "Alice",
+          lent_at: "2026-04-01",
+          returned_at: null,
+          commodity: { id: "c1", name: "Cordless Drill" },
+        },
+      ])
+    )
+    const { container } = renderPage()
+    const card = await screen.findByTestId("lent-row-loan-1")
+    expect(card).toHaveAttribute("data-view", "grid")
+    expect(within(card).getAllByRole("link")).toHaveLength(1)
+    expect(within(card).getByRole("link", { name: "Cordless Drill" })).toHaveAttribute(
+      "href",
+      `/g/${SLUG}/commodities/c1`
+    )
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   const history = [
@@ -138,7 +215,7 @@ describe("<LoansListPage />", () => {
     )
     const user = userEvent.setup()
     renderPage()
-    await screen.findByTestId("lent-table")
+    await screen.findByTestId("lent-list")
     for (const [tab, count] of Object.entries({ all: 54, open: 53, overdue: 1, returned: 1 })) {
       await waitFor(() =>
         expect(screen.getByTestId("lent-state-" + tab)).toHaveTextContent(`(${count})`)

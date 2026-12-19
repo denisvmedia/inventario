@@ -56,8 +56,9 @@ func loanCtx() func(http.Handler) http.Handler {
 }
 
 type commodityLoansAPI struct {
-	factorySet  *registry.FactorySet
-	loanService *services.CommodityLoanService
+	factorySet   *registry.FactorySet
+	loanService  *services.CommodityLoanService
+	coverService *services.CommodityCoverService
 }
 
 // listCommodityLoans returns all loans (open + closed) for the
@@ -300,6 +301,7 @@ func (api *commodityLoansAPI) deleteCommodityLoan(w http.ResponseWriter, r *http
 // @Param state query string false "Filter by state" Enums(all,open,overdue,returned) default(all)
 // @Param page query int false "Page number (1-based)" default(1)
 // @Param per_page query int false "Items per page" default(50)
+// @Param include query string false "Comma-separated extras. 'covers' attaches the cover photo of each item." Enums(covers)
 // @Success 200 {object} jsonapi.CommodityLoanListResponse "OK"
 // @Router /g/{groupSlug}/loans [get].
 func (api *commodityLoansAPI) listGroupLoans(w http.ResponseWriter, r *http.Request) {
@@ -347,8 +349,13 @@ func (api *commodityLoansAPI) listGroupLoans(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
+	var covers map[string]jsonapi.CommodityCover
+	if includeHasToken(r.URL.Query().Get("include"), includeCovers) {
+		covers = resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commoditiesOf(commoditiesByID))
+	}
+
 	setPaginationHeaders(w, page, perPage, total)
-	if err := render.Render(w, r, jsonapi.NewCommodityLoanListResponse(loans, total, commoditiesByID)); err != nil {
+	if err := render.Render(w, r, jsonapi.NewCommodityLoanListResponse(loans, total, commoditiesByID, covers)); err != nil {
 		internalServerError(w, r, err)
 	}
 }
@@ -435,8 +442,9 @@ func CommodityLoans(params Params) func(r chi.Router) {
 // surface — list + bulk counts.
 func GroupLoans(params Params) func(r chi.Router) {
 	api := &commodityLoansAPI{
-		factorySet:  params.FactorySet,
-		loanService: services.NewCommodityLoanService(params.FactorySet),
+		factorySet:   params.FactorySet,
+		loanService:  services.NewCommodityLoanService(params.FactorySet),
+		coverService: newCommodityCoverService(params),
 	}
 	return func(r chi.Router) {
 		r.Get("/", api.listGroupLoans)
