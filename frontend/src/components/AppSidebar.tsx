@@ -369,7 +369,7 @@ function NavViewport({ revealKey, children }: NavViewportProps) {
           OVERFLOW_FADE[overflow]
         )}
       >
-        <div ref={innerRef} className="flex flex-col gap-2">
+        <div ref={innerRef} className="flex flex-col">
           {children}
         </div>
       </SidebarContent>
