@@ -143,7 +143,7 @@ test.describe("Saved views (#2793)", () => {
       .filter({ hasText: name });
     await expect(sidebarRow.getByTestId("sidebar-saved-view-count")).toHaveText("2");
 
-    await page.goto(`/g/${encodeURIComponent(slug)}/reports`);
+    await page.goto(`/g/${encodeURIComponent(slug)}/reports/analytics`);
     const card = page.getByTestId("dashboard-saved-view").filter({ hasText: name });
     await expect(card.getByTestId("dashboard-saved-view-count")).toHaveText("2 items");
     await expect(card.getByTestId("dashboard-saved-view-row")).toHaveCount(2);

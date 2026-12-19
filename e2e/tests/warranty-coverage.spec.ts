@@ -93,8 +93,8 @@ test.describe('Warranty coverage (#3288)', () => {
         ids[name] = (await resp.json()).data.id
       }
 
-      // Reports & Analytics: four covered, three of them end soon.
-      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
+      // Analytics: four covered, three of them end soon.
+      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports/analytics`)
       const covered = page.getByTestId('dashboard-covered-warranties')
       await expect(covered).toContainText('Covered today')
       await expect(covered).toContainText('4')

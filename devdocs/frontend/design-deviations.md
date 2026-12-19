@@ -731,7 +731,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 - **Issue/PR**: #3288
 - **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) shows **Active Warranties** with "N expiring soon" under it, but counts only warranties more than 60 days from their end. [WarrantiesView](../../design-mocks/src/views/WarrantiesView.tsx) has four summary cards and the tabs Expiring, Active, Expired and No Warranty, and [UserProfileView](../../design-mocks/src/views/UserProfileView.tsx) shows Active warranties and Expiring soon. A warranty with 27 days left therefore counted as zero active.
-- **Reality**: Reports, the profile and an area's stats show **Covered today**: warranties that end today or later, those ending within 60 days included, with that part named under it. The Reports card opens a new **Covered** tab on the Warranties page, which lists every covered item in end date order with each row in its own tone; old `?tab=active` links open it. The Warranties page has three disjoint summary cards (**Covered today** with "N end within 60 days", **Expired**, **No end date**) instead of four, and the tabs read Covered, Ending soon, Expired and No end date. **Warranty health** keeps its four rows but labels them as non-overlapping date ranges (More than 60 days left, Ends within 60 days, Expired, No end date), with wider labels; the All Items warranty filter and the saved view chips use the same range names. Every warranty figure, the sidebar count included, counts only the items All Items lists by default (in use, not marked as draft), and the chart description says so.
+- **Reality**: The analytics page, the profile and an area's stats show **Covered today**: warranties that end today or later, those ending within 60 days included, with that part named under it. The analytics card opens a new **Covered** tab on the Warranties page, which lists every covered item in end date order with each row in its own tone; old `?tab=active` links open it. The Warranties page has three disjoint summary cards (**Covered today** with "N end within 60 days", **Expired**, **No end date**) instead of four, and the tabs read Covered, Ending soon, Expired and No end date. **Warranty health** keeps its four rows but labels them as non-overlapping date ranges (More than 60 days left, Ends within 60 days, Expired, No end date), with wider labels; the All Items warranty filter and the saved view chips use the same range names. Every warranty figure, the sidebar count included, counts only the items All Items lists by default (in use, not marked as draft), and the chart description says so.
 - **Why**: A warranty that ends soon still covers the item, and a summary that called it inactive sent people to an empty tab. The chart and the filter keep the disjoint statuses so no item counts twice, and their labels say what each range contains.
 - **Approved by**: user (explicit), 2026-12-17, for the P2 acceptance criteria using the existing visual language.
 - **Reversion plan**: Reconcile when the design mock counts expiring warranties as active.
@@ -740,7 +740,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 - **Issue/PR**: #3248, #3249
 - **Mock**: [DashboardView](../../design-mocks/src/views/DashboardView.tsx) opens the group on statistics.
-- **Reality**: The group index opens the canonical [items list](../../design-mocks/src/views/ItemsView.tsx). Its short summary links to active items without a location and those with expiring warranties. Reports & Analytics holds the insurance report, group totals, a breakdown by type, recent items, warranty cards and saved views.
+- **Reality**: The group index opens the canonical [items list](../../design-mocks/src/views/ItemsView.tsx). Its short summary links to active items without a location and those with expiring warranties. Reports & Analytics opens on tiles for the analytics page and the insurance report; the analytics page holds group totals, a breakdown by type, recent items, warranty cards and saved views.
 - **Why**: People can search and add items immediately. Reports use the entire group and link back to equivalent filters.
 - **Approved by**: user (explicit) for #3247, retaining the existing visual language.
 - **Reversion plan**: Reconcile this surface when the upstream mock includes the same workflow.
@@ -2486,6 +2486,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Follow the mock if `inventario-design` draws tenant actions; otherwise permanent.
 
 ### Reports
+
+#### 2026-12-19 — Reports & Analytics opens on tiles
+
+- **Issue/PR**: PR #3435
+- **Mock**: Not present in mock. `design-mocks/` has no reports landing; the overview follows [DashboardView](../../design-mocks/src/views/DashboardView.tsx) and the report follows [InsuranceReportView](../../design-mocks/src/views/InsuranceReportView.tsx). Fallback: the `Card` and two-column grid patterns of [UIShowcaseView](../../design-mocks/src/views/UIShowcaseView.tsx).
+- **Reality**: `frontend/src/pages/reports/ReportsLandingPage.tsx` shows the page header and a grid of tiles, one column on a phone and two from `sm`: **Analytics**, then **Insurance Report**. Each tile is a `Card` with a primary-tinted icon box, a chevron, the title and a one-line description; a link covers the whole card, so the card opens in a new tab on a middle click, and it lifts on hover. **Analytics** opens `/g/:slug/reports/analytics` (`ReportsAnalyticsPage.tsx`): the overview, in its own lazily loaded chunk, under a `PageHeader` titled **Analytics** with a **Back to reports** link. The insurance report stays at `/g/:slug/reports/insurance`. The sidebar row Reports & Analytics stays current on all three pages.
+- **Why**: not present in mock. A single page that held the report card and the whole overview read as a mix of unrelated parts; the owner asked for tiles that each open their own page, starting with Analytics and the Insurance Report.
+- **Approved by**: user (explicit), 2026-12-19, in chat.
+- **Reversion plan**: Follow the mock once `inventario-design` draws a reports landing.
 
 #### 2026-12-17 — Insurance report on phones
 

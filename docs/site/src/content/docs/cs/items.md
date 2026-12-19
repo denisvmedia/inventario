@@ -1,7 +1,7 @@
 ---
 title: Položky
 description: Přidávání, úpravy a uspořádání věcí, které vlastníte — pole, přidávání ze souborů, koncepty, stav, ceny, stránka s detailem a hromadné akce.
-sourceHash: "873a85f81282168c5a619adfce0a4cb16cddaae3"
+sourceHash: "d79579d5064f95028a6b83fda64cc5e75bee5e8b"
 ---
 
 **Položka** je cokoli, o čem chcete mít přehled: spotřebič, notebook, kus
@@ -81,8 +81,8 @@ chybu.
 
 Když dialog zavřete tlačítkem **Zrušit**, klávesou Escape nebo tlačítkem
 zavření, fokus se vrátí na tlačítko **Přidat položku**, kterým jste dialog
-otevřeli: v postranním panelu, na telefonu na stránce **Sestavy a analýzy**,
-nebo přímo na stránce. Pokud jste dialog otevřeli z jeho webové adresy, fokus
+otevřeli: v postranním panelu, na telefonu na stránce **Analýzy** v části
+Sestavy a analýzy, nebo přímo na stránce. Pokud jste dialog otevřeli z jeho webové adresy, fokus
 přejde na tlačítko **Přidat položku** na stránce **Všechny položky**.
 
 Stejný dialog upravuje existující položku, když ve formuláři úprav položky

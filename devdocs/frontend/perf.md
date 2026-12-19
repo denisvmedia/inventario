@@ -9,7 +9,7 @@ Config: `frontend/.size-limit.json`. Three groups:
 | Group                                   | Limit (gzip) | Why                                                                                              |
 | --------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------ |
 | Initial JS (entry chunk — all eager code) | 230 KB       | First-paint cost. Headroom for items list (#1410) + widgets. |
-| CSS                                     | 25 KB        | About 24.02 KB gzipped with the P2 batch: phone filter sheet and chips, scrolling tab strips, sidebar sections, narrow sign-up and report layouts (#3289, #3290, #3293, #3298, #3301). The previous budget was 24 KB. |
+| CSS                                     | 26 KB        | About 25.11 KB gzipped with the Quick view photo band, the base link, button and text field cursors, and the picker preview footer (#3431, #3432, #3434). The previous budget was 25 KB. |
 | Lazy real pages (InventoryOverview / NotFound / RootRedirect) | 6 KB | Code-split chunks. The reports overview (#3249) loads on demand. Its chunk name is distinct from the dashboard translation files even on case-insensitive file systems. |
 
 Run locally:

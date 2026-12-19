@@ -70,7 +70,7 @@ first such field, and a screen reader reads its error with it.
 
 When you close the dialog with **Cancel**, Escape or the close button, the
 focus goes back to the **Add item** button you opened it with: the one in the
-sidebar, on **Reports & Analytics** on a phone, or on the page. When you opened the dialog from its
+sidebar, on the **Analytics** page of Reports & Analytics on a phone, or on the page. When you opened the dialog from its
 web address, the focus goes to the **Add item** button on **All Items**.
 
 The same dialog edits an existing item when you click **All fields** on the

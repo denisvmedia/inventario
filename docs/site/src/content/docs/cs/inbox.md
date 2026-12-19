@@ -1,7 +1,7 @@
 ---
 title: Schránka
 description: Najděte rozpracované koncepty, položky a dávky souborů a každý záznam dokončete nebo vyřiďte.
-sourceHash: "ec2ffc051cce923bba2a4088b96395272747ca27"
+sourceHash: "759775fe85236d3b2d99be2b05591987d3c7bd78"
 ---
 
 Položky se často přidávají ve spěchu: koncept uložený v telefonu, položka
@@ -14,9 +14,10 @@ postranním panelu. Číslo vedle ní udává, kolik záznamů ve skupině vyža
 pozornost. Když je co kontrolovat, zobrazí se **Schránka** tučně i s počtem. Do Schránky
 se dostanete také ze dvou dalších stránek.
 
-- **Sestavy a analýzy** ukazují kartu **Vyžaduje pozornost** se stejným číslem
-  a jeho složením, například „2 koncepty k dokončení · 1 položka ke kontrole ·
-  1 dávka souborů k dokončení“. Kliknutím na ni otevřete Schránku.
+- Stránka **Analýzy** v části Sestavy a analýzy ukazuje kartu **Vyžaduje
+  pozornost** se stejným číslem a jeho složením, například „2 koncepty
+  k dokončení · 1 položka ke kontrole · 1 dávka souborů k dokončení“.
+  Kliknutím na ni otevřete Schránku.
 - Stránka **Všechny položky** ukazuje řádek s koncepty a položkami ke kontrole
   a tlačítko **Otevřít schránku**. Dávky souborů vynechává, protože je stránka
   uvádí na vlastní kartě **Přidáno ze souborů**.

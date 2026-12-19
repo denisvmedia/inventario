@@ -57,7 +57,7 @@ test.describe('What the estimated value covers (#3303)', () => {
   }) => {
     const auth = await extractApiAuth(page)
     const group = await createGroup(request, auth)
-    const reports = `/g/${encodeURIComponent(group.slug)}/reports`
+    const reports = `/g/${encodeURIComponent(group.slug)}/reports/analytics`
     try {
       const { areaId } = await ensureLocationAndArea(request, auth, group.slug)
 
@@ -175,7 +175,7 @@ test.describe('What the estimated value covers (#3303)', () => {
           })
         })
         await page.setViewportSize({ width: 360, height: 800 })
-        await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
+        await page.goto(`/g/${encodeURIComponent(group.slug)}/reports/analytics`)
         const note = page.getByTestId('dashboard-value-note')
         await expect(note).toContainText(noteText[language])
         await note.scrollIntoViewIfNeeded()
