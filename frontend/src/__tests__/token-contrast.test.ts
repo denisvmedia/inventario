@@ -23,6 +23,7 @@ import {
   token,
   type Layer,
   type Mode,
+  type Vec3,
 } from "@/test/color-contrast"
 
 /*
@@ -1257,8 +1258,21 @@ describe("focus rings and outlines", () => {
   })
 
   // The image viewer is black in both themes, so the white outline of its
-  // thumbnail strip (21:1 there) never sits on a theme surface.
-  const OFF_THEME = new Set(["components/files/ImageStrip.tsx focus-visible:outline-white"])
+  // thumbnail strip (21:1 there) never sits on a theme surface. Quick view's
+  // photo thumbnails sit on a black band over the cover in both themes; the
+  // next test measures their white outline there.
+  const OFF_THEME = new Set([
+    "components/files/ImageStrip.tsx focus-visible:outline-white",
+    "components/items/CommodityPreviewPhotos.tsx focus-visible:outline-white",
+  ])
+
+  // The band is at least 67% black where the outline runs
+  // (CommodityPreviewPhotos.tsx), over a photo that may be pure white.
+  it("the white outline of Quick view's photo thumbnails reaches 3:1 on their band", () => {
+    const white: Vec3 = [1, 1, 1]
+    const band = over([0, 0, 0], 0.67, white)
+    expect(contrast(white, band)).toBeGreaterThanOrEqual(MIN_ICON)
+  })
 
   it("every focus ring or outline reaches 3:1 on each surface it can sit on", () => {
     const first = new Map<string, FocusColor>()

@@ -551,12 +551,17 @@ the dialog uploaded for an item it did not create to the [Trash](../trash/).
 
 ## The item detail page
 
-In **Quick view**, the name, status, cover, **View full details**, and **Edit**
-stay at the top as you scroll. If the item has no area, choose **Place in
-location** to assign one. The × inside the suggestion hides it for this visit.
-The × at the top closes Quick view and returns to the list.
+In **Quick view**, the name and status stay at the top as you scroll. The
+item's photos come first below them: the [cover photo](#the-cover-photo)
+across the panel, uncropped, with small thumbnails of the other photos along
+its bottom edge. **View full details** and **Edit** follow the photo, and stay
+at the top under the name once the photo scrolls away. An item without a
+photo shows its type icon beside the name instead, with **View full details**
+and **Edit** under it. If the item has no area, choose **Place in location**
+to assign one. The × inside the suggestion hides it for this visit. The × at
+the top closes Quick view and returns to the list.
 
-![Quick view with View full details and Edit above the item properties](../../assets/screenshots/item-quick-view.png)
+![Quick view with the cover photo, four more photos as thumbnails along its bottom edge, View full details and Edit under it, and the item properties](../../assets/screenshots/item-quick-view.png)
 
 Choose **View full details** for the full page and all its tabs. Browser
 **Back** then returns to the collection in one step. **Forward** opens the
@@ -823,15 +828,20 @@ isn't available yet. Use your phone's camera app to open a label.
 
 ## The cover photo
 
-The cover photo is the image shown on the item's card on **All Items** and
-beside the details on the item page. If you haven't picked one, Inventario uses
-the first photo you attached. To set or change it, open the **Files** tab, find
-the image you want, and choose to set it as the cover. You can also clear the
-cover to fall back to the first photo.
+The cover photo is the image shown on the item's card on **All Items**, beside
+the details on the item page, and across the top of Quick view. If you haven't
+picked one, Inventario uses the first photo you attached. To set or change it,
+open the **Files** tab, find the image you want, and choose to set it as the
+cover. You can also clear the cover to fall back to the first photo.
 
-In Quick view, click the cover or focus it and press Enter to open the
-[photo gallery](../files-and-photos/#images). Choose a thumbnail to change
-photos. Press Esc to return to Quick view at the same place.
+In Quick view, thumbnails of the item's other photos run along the bottom edge
+of the cover. Swipe the row or use the arrows over its ends when it holds more
+than fit. Click the cover or a thumbnail, or focus it and press Enter, to open
+the [photo gallery](../files-and-photos/#images) at that photo. The cover comes
+first in the gallery and the other photos follow in the same order as the
+thumbnails. With more than 25 photos, the row shows 24 of them and a **+N**
+tile that opens the gallery at the next one. Press Esc to return to Quick view
+at the same place.
 
 Only an image attached to the item as one of its photos can be the cover. An
 image the item holds as a document, for example one first attached to another

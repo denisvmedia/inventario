@@ -115,6 +115,7 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
   test("the cover shows on the card and the item page, and opens the item's photos", async ({
     page,
     request,
+    browserName,
   }) => {
     const name = `Camera ${run}`;
     const id = await create(request, name);
@@ -215,6 +216,62 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
     await expect(trigger).toBeFocused();
     expect(page.url()).toBe(sheetUrl);
     expect(await scrollRegion.evaluate((el) => el.scrollTop)).toBe(scrolled);
+
+    // The cover spans the panel instead of sitting in the header, and the
+    // other photo waits as a thumbnail on its bottom edge, opening the
+    // gallery on itself. View full details and Edit follow the photo.
+    const header = sheet.getByTestId("commodity-preview-header");
+    await expect(header.getByTestId("commodity-detail-thumb")).toHaveCount(0);
+    await expect(header.getByTestId("commodity-detail-view-full")).toHaveCount(0);
+    await scrollRegion.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    const coverBox = await box(trigger);
+    expect(coverBox.right - coverBox.left).toBeGreaterThan(300);
+    const other = sheet.getByTestId("commodity-preview-photo");
+    await expect(other).toHaveCount(1);
+    await expect(other).toHaveAccessibleName("Open photo 2 of 2");
+    const otherBox = await box(other);
+    expect(otherBox.bottom).toBeLessThanOrEqual(coverBox.bottom);
+    expect(otherBox.top).toBeGreaterThan(coverBox.top + (coverBox.bottom - coverBox.top) / 2);
+    expect(otherBox.right - otherBox.left).toBeGreaterThanOrEqual(39);
+    const viewFull = sheet.getByTestId("commodity-detail-view-full");
+    expect((await box(viewFull)).top).toBeGreaterThanOrEqual(coverBox.bottom);
+    // A click on the band beside the thumbnail still opens the cover.
+    await page.mouse.click(otherBox.right + 40, (otherBox.top + otherBox.bottom) / 2);
+    await expect(position).toHaveText("1 / 2");
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    // Once the photo scrolls away, the two buttons stay under the header.
+    await scrollRegion.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(viewFull).toBeInViewport({ ratio: 1 });
+    await expect(sheet.getByTestId("commodity-detail-edit")).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => Math.abs((await box(viewFull)).top - (await box(header)).bottom) < 24)
+      .toBe(true);
+    // Shift+Tab back up through the properties: each control the focus
+    // reaches scrolls clear of the row instead of sliding under it.
+    const actionRow = sheet.getByTestId("commodity-preview-actions");
+    await sheet.getByTestId("commodity-quick-edit-notes").focus();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press(
+        browserName === "webkit" && process.platform === "darwin" ? "Alt+Shift+Tab" : "Shift+Tab",
+      );
+      const focused = page.locator(":focus");
+      if (await actionRow.evaluate((row) => row.contains(document.activeElement))) break;
+      await expect
+        .poll(async () => (await box(focused)).top >= (await box(actionRow)).bottom - 1)
+        .toBe(true);
+    }
+    await other.focus();
+    await page.keyboard.press("Enter");
+    await expect(viewer).toBeVisible();
+    await expect(position).toHaveText("2 / 2");
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(other).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(listUrl);

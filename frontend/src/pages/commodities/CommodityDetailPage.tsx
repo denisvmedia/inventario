@@ -73,6 +73,7 @@ import { UploadFilesDialog } from "@/components/files/UploadFilesDialog"
 import { useFileDropZone } from "@/components/files/useFileDropZone"
 import { AssignLocationBanner } from "@/components/items/AssignLocationBanner"
 import { CommodityCoverPanel } from "@/components/items/CommodityCoverPanel"
+import { CommodityPreviewPhotos } from "@/components/items/CommodityPreviewPhotos"
 import { CommodityEditForm } from "@/components/items/CommodityEditForm"
 import { takePageBackSteps } from "@/components/ui/dialog-phone"
 import { keyboardFocused } from "@/components/ui/focus-recovery"
@@ -98,6 +99,7 @@ import { SuppliesTab } from "@/components/supplies/SuppliesTab"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { useAreas } from "@/features/areas/hooks"
 import { useFiles } from "@/features/files/hooks"
+import { coverHasImage, useCommodityGallery } from "@/features/files/useCommodityGallery"
 import { useLocations } from "@/features/locations/hooks"
 import { formatAssetId } from "@/features/commodities/asset-id"
 import { brandModelText } from "@/features/commodities/brand"
@@ -224,19 +226,34 @@ function parseTab(raw: string | null): TabKey {
 function PageFrame({
   isSheet,
   previewHeader,
+  stickyActions = false,
   className,
   children,
   ...rest
-}: React.ComponentProps<"div"> & { isSheet: boolean; previewHeader?: ReactNode }) {
+}: React.ComponentProps<"div"> & {
+  isSheet: boolean
+  previewHeader?: ReactNode
+  // The action row sticks to the top of the scrolling area (an item with a
+  // photo). A control reached by Tab then scrolls clear of it: the scroll
+  // padding is the row's height (py-3 or py-2, a 2rem button and a border)
+  // and a little room.
+  stickyActions?: boolean
+}) {
   if (isSheet) {
     return (
       <div className={className} {...rest}>
         {previewHeader}
         <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [overflow-wrap:anywhere]"
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 [overflow-wrap:anywhere]",
+            stickyActions && "scroll-pt-18 short:scroll-pt-15"
+          )}
           data-testid="commodity-preview-properties"
         >
-          {children}
+          {/* The top padding lives inside, so a row that sticks to the top
+              of this area meets the header: a sticky box keeps clear of its
+              scroll container's own padding. */}
+          <div className="pt-4">{children}</div>
         </div>
       </div>
     )
@@ -306,6 +323,14 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     { enabled: enabled && !!id }
   )
   const fileCount = filesCount.data?.total ?? 0
+  // Quick view draws the cover with the item's other photos. Ask for them
+  // with the item, so the thumbnails usually arrive with the photo instead
+  // of pushing the properties down after it.
+  useCommodityGallery(id, false, isSheet && enabled)
+  // The cover Quick view could not load, by item, file and thumbnail
+  // addresses. The header then shows the type tile in its place, until the
+  // item comes back with new addresses for the cover.
+  const [brokenCover, setBrokenCover] = useState<string | null>(null)
 
   // Tab selection is mirrored in the `?tab=` query string so deep
   // links from the warranties list / dashboard expiring panel land on
@@ -701,6 +726,8 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       : "#"
   const labelHref = slug && commodity.id ? labelsPageHref(slug, { items: [commodity.id] }) : "#"
   const assetId = formatAssetId(commodity.asset_number)
+  const coverKey = `${commodity.id}/${commodity.cover?.fileId}/${JSON.stringify(commodity.cover?.thumbnails ?? {})}`
+  const previewPhotos = isSheet && coverHasImage(commodity.cover) && brokenCover !== coverKey
 
   // Save from the step-by-step dialog: closes it and the edit form under it.
   async function handleDialogSave(values: UpdateCommodityRequest) {
@@ -976,6 +1003,31 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       {t("commodities:detail.edit")}
     </Button>
   ) : null
+  // Quick view's two ways on: in the header, or under the cover when the
+  // item has one.
+  const previewActions = (
+    <div className="flex items-center gap-2">
+      {detailHref && (
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="min-h-8 h-auto min-w-0 flex-1 gap-1.5 whitespace-normal py-1 text-center"
+        >
+          <Link
+            to={detailHref}
+            replace
+            state={{ fromCollection: true }}
+            data-testid="commodity-detail-view-full"
+          >
+            <Maximize2 className="size-3.5" aria-hidden="true" />
+            {t("commodities:detail.viewFullDetails")}
+          </Link>
+        </Button>
+      )}
+      {editButton}
+    </div>
+  )
   const allFieldsDialog = (
     <CommodityFormDialog
       open={dialogDraft !== null}
@@ -1034,6 +1086,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       {isSheet ? null : <RouteTitle title={t("commodities:detail.documentTitle")} />}
       <PageFrame
         isSheet={isSheet}
+        stickyActions={previewPhotos}
         className={mainWrapperClass}
         data-testid={isSheet ? "sheet-commodity-detail" : "page-commodity-detail"}
         previewHeader={
@@ -1043,23 +1096,17 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               data-testid="commodity-preview-header"
             >
               <div className="flex items-start gap-3 pr-9">
-                <div className="shrink-0 short:[&>*]:!size-12">
-                  {commodity.cover ? (
-                    <CommodityCoverPanel
-                      compact
-                      commodity={commodity}
-                      className="short:[&>*]:!size-12"
-                    />
-                  ) : (
-                    <CommodityThumb
-                      type={type}
-                      icon={itemTypes.get(type)?.Icon}
-                      name={commodity.name}
-                      size={48}
-                      testId="commodity-detail-thumb"
-                    />
-                  )}
-                </div>
+                {/* The cover leads the scrolling area instead; an item
+                    without a photo keeps its type tile here. */}
+                {previewPhotos ? null : (
+                  <CommodityThumb
+                    type={type}
+                    icon={itemTypes.get(type)?.Icon}
+                    name={commodity.name}
+                    size={48}
+                    testId="commodity-detail-thumb"
+                  />
+                )}
                 <div className="min-w-0 space-y-1">
                   <h1
                     className="line-clamp-2 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] short:line-clamp-1 short:text-base"
@@ -1071,27 +1118,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
                   {statusPill}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {detailHref && (
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="outline"
-                    className="min-h-8 h-auto min-w-0 flex-1 gap-1.5 whitespace-normal py-1 text-center"
-                  >
-                    <Link
-                      to={detailHref}
-                      replace
-                      state={{ fromCollection: true }}
-                      data-testid="commodity-detail-view-full"
-                    >
-                      <Maximize2 className="size-3.5" aria-hidden="true" />
-                      {t("commodities:detail.viewFullDetails")}
-                    </Link>
-                  </Button>
-                )}
-                {editButton}
-              </div>
+              {previewPhotos ? null : previewActions}
             </header>
           )
         }
@@ -1102,6 +1129,22 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             label={t("files:entityPanel.dropOverlay_commodity")}
             hint={t("files:entityPanel.dropHint")}
           />
+        ) : null}
+        {previewPhotos ? (
+          <>
+            <CommodityPreviewPhotos
+              commodity={commodity}
+              onCoverError={() => setBrokenCover(coverKey)}
+            />
+            {/* Under the photo, the two ways on stay in reach: the row
+                sticks below the header once the photo scrolls away. */}
+            <div
+              className="sticky top-0 z-10 -mx-5 mb-3 border-b border-border bg-background px-5 py-3 short:py-2"
+              data-testid="commodity-preview-actions"
+            >
+              {previewActions}
+            </div>
+          </>
         ) : null}
         <AssignLocationBanner
           // Key by commodity id so the banner remounts when the user
