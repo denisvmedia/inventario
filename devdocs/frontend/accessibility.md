@@ -53,6 +53,19 @@ the test or weakening the threshold globally.
   `usePageChangeFocus` reports a new path (not a query string or a hash) to
   the focus recovery in `components/ui/focus-recovery.ts`, which waits for
   closing menus and dialogs first. Give every page an `h1` in `<main>`.
+- **A wizard's step change moves the focus to the element that names the
+  new step**, with its number: the Add item dialog's description ("Step 2
+  of 5 — Purchase"), the New export step list's entry for the current step.
+  The person's Continue, Next, Back or a click on the step list asks
+  `useStepFocus` (`src/hooks/useStepFocus.ts`) for the focus on the next
+  step before the step changes, and the hook focuses the element in a
+  layout effect. The
+  element takes `tabIndex={-1}` and `outline-none`, like a page heading. The
+  focus announces the step rather than a live region: VoiceOver drops a
+  live region that speaks while the focus moves, and the focus moves
+  whenever the pressed button leaves with its step. A step change the
+  person did not ask for, such as a failed check opening the step with the
+  error, puts the focus on the field instead.
 - **Toasts pause while they have the focus.** `useToasterFocus`
   (`components/ui/toaster-focus.ts`) holds Sonner's timers while a toast or
   its action has the focus, and Escape on a toast dismisses it.

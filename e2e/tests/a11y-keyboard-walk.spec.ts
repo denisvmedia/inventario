@@ -7,8 +7,9 @@
  * close. Text is typed into the field that has the focus; nothing is clicked
  * or filled through a locator. After each step the spec checks where the
  * focus is: in a dialog that opens, back on the control that opened it when
- * it closes, and on the page heading when an action replaces the control
- * that had it, never on <body>. `tabTo` fails with the path the focus took
+ * it closes, on the page heading when an action replaces the control that
+ * had it, and on the line that names the new step when a wizard changes its
+ * step, never on <body>. `tabTo` fails with the path the focus took
  * when a control cannot be reached or does not show its focus.
  *
  * What a screen reader announces is checked through the accessibility tree:
@@ -74,6 +75,15 @@ async function expectHeadingFocused(page: Page, name: string | RegExp) {
   await expect(heading, `focus is on ${await describeFocus(page)}`).toBeFocused();
   await page.waitForTimeout(300);
   await expect(heading, `focus moved to ${await describeFocus(page)}`).toBeFocused();
+}
+
+/** The New export step list's entry for the step shown has the focus, once everything has settled. */
+async function expectStepFocused(page: Page, step: string) {
+  const current = page.getByTestId('wizard-steps').locator('li[aria-current="step"]');
+  await expect(current).toContainText(step);
+  await expect(current, `focus is on ${await describeFocus(page)}`).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(current, `focus moved to ${await describeFocus(page)}`).toBeFocused();
 }
 
 /**
@@ -337,19 +347,21 @@ test.describe('keyboard-only walk', () => {
     await expect(type).toBeFocused();
 
     const next = dialog.getByTestId('commodity-form-next');
+    const stepLine = dialog.getByTestId('commodity-form-step');
     const filesStep = dialog.getByTestId('commodity-form-files-step');
-    for (let step = 0; step < 5 && !(await filesStep.isVisible()); step++) {
+    for (let step = 2; step <= 5 && !(await filesStep.isVisible()); step++) {
       await tabTo(page, next);
       await press(next, 'Enter');
+      // Continue moves the focus to the line that names the new step, and
+      // Tab goes on into the step.
+      await expect(stepLine).toHaveText(new RegExp(`^Step ${step} of \\d+ — `));
+      await expect(stepLine, `focus is on ${await describeFocus(page)}`).toBeFocused();
     }
     await expect(filesStep).toBeVisible();
-    // Continue is not on the last step: Add item, in its place, has the
-    // focus, and Shift+Tab goes back into the step.
-    await expect(submit, `focus is on ${await describeFocus(page)}`).toBeFocused();
 
     // The drop zone's file input takes the focus, its label shows it, and
     // Space opens the file chooser.
-    await tabTo(page, filesStep.locator('input[type=file]'), { backwards: true });
+    await tabTo(page, filesStep.locator('input[type=file]'));
     const chooser = page.waitForEvent('filechooser');
     await page.keyboard.press('Space');
     await (await chooser).setFiles(PHOTO);
@@ -467,19 +479,19 @@ test.describe('keyboard-only walk', () => {
     const next = page.getByTestId('wizard-next');
     await tabTo(page, next);
     await press(next, 'Enter');
-    // Next goes with step 1.
+    // Next goes with step 1: the step list's entry for step 2 takes the focus.
     await expect(page.getByTestId('wizard-summary-group')).toContainText(g.name);
-    await expectHeadingFocused(page, 'New export');
+    await expectStepFocused(page, 'Step 2 of 2 — Confirm');
 
     // Back and forth: Back goes with step 2 as Next went with step 1.
     const back = page.getByTestId('wizard-back');
     await tabTo(page, back);
     await press(back, 'Enter');
     await expect(page.getByTestId('wizard-scope-legend')).toBeVisible();
-    await expectHeadingFocused(page, 'New export');
+    await expectStepFocused(page, 'Step 1 of 2 — What to export');
     await tabTo(page, next);
     await press(next, 'Enter');
-    await expectHeadingFocused(page, 'New export');
+    await expectStepFocused(page, 'Step 2 of 2 — Confirm');
 
     await tabTo(page, page.getByTestId('wizard-summary-link'));
     const submit = page.getByTestId('wizard-submit');

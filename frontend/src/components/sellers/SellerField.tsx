@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Plus, Sparkles } from "lucide-react"
 
+import { FieldError } from "@/components/FieldError"
 import { PortalEventBoundary } from "@/components/PortalEventBoundary"
 import { SellerFormDialog } from "@/components/sellers/SellerFormDialog"
 import { Button } from "@/components/ui/button"
@@ -192,7 +193,13 @@ export function SellerField({
           if (open) requested.current = false
         }}
       >
-        <SelectTrigger id={id} ref={trigger} className="w-full" aria-invalid={!!error}>
+        <SelectTrigger
+          id={id}
+          ref={trigger}
+          className="w-full"
+          aria-invalid={!!error}
+          aria-describedby={!gone && error?.message ? `${id}-error` : undefined}
+        >
           <SelectValue placeholder={t("commodities:fields.sellerPlaceholder")} />
         </SelectTrigger>
         <SelectContent onCloseAutoFocus={openRequested}>
@@ -212,11 +219,9 @@ export function SellerField({
         <p className="text-xs text-destructive" role="alert" data-testid={`${id}-gone`}>
           {t("commodities:fields.sellerGone")}
         </p>
-      ) : error?.message ? (
-        <p className="text-xs text-destructive" role="alert">
-          {t(error.message)}
-        </p>
-      ) : null}
+      ) : (
+        <FieldError id={`${id}-error`} message={error?.message} />
+      )}
       {suggestion && !value ? (
         <div
           id={`${id}-suggestion`}

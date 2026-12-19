@@ -1229,6 +1229,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2813 by the 2026-11-24 goal to implement the open enhancements
 - **Reversion plan**: Follow the mock once `inventario-design` updates the purchase step.
 
+#### 2026-12-18 — Add item field errors are read with their field, not as alerts
+
+- **Issue/PR**: #3397
+- **Mock**: [`design-mocks/src/components/AddItemDialog.tsx`](../../design-mocks/src/components/AddItemDialog.tsx) L106–L113 draws each field error as `<p role="alert">` with an `AlertCircle` icon.
+- **Reality**: `frontend/src/components/items/CommodityFormDialog.tsx` renders every field error of the Add item and edit item dialog with the shared `FieldError`, and the field points at it with `aria-describedby`; a URL row points at its own error. `BrandModelFields`, `SellerField` and `LocationAreaFields`, which the dialog and the item's edit form share, do the same. A failed Continue, **Add item** or **Save changes** puts the focus on the first field with an error, in the order the step shows them, opening its step first. The error line looks as before: `text-xs text-destructive`, without the mock's icon.
+- **Why**: An alert is read the moment it shows. With validation on blur, leaving an empty Name read "Name is required." instead of the next field, and a failed save read the last alert ("Pick a type.") while the focus was on Name. Linked errors are read with the field that has the focus, as in every other form.
+- **Approved by**: owner (explicit), 2026-12-18, instruction to finish #3397/#3398 without further questions
+- **Reversion plan**: Permanent, unless `inventario-design` drops the alert role from its field errors.
+
 #### 2026-11-27 — Send for service dialog: cost amount and currency
 
 - **Issue/PR**: #2909
@@ -2227,6 +2236,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Why**: Without a place to land, the focus fell to `<body>`: the next Tab started again at the top of the sidebar and a screen reader said nothing. The heading is a starting point, not a control, so it gets no ring, matching the item page.
 - **Approved by**: user (explicit), 2026-12-17, for the #3098 keyboard pass.
 - **Reversion plan**: permanent, unless `inventario-design` defines a focus style for headings.
+
+#### 2026-12-18 — A wizard's step change moves the focus to the step's name
+
+- **Issue/PR**: #3398
+- **Mock**: [`design-mocks/src/components/AddItemDialog.tsx`](../../design-mocks/src/components/AddItemDialog.tsx) L521–L530 shows "Step n of 5 — Label" as the dialog's description and never moves the focus there. The mock has no New export wizard (see Backup & Restore below).
+- **Reality**: Continue, Back and a click on a stepper segment in the Add item dialog, and Next and Back on the New export page, focus the element that names the new step (`frontend/src/hooks/useStepFocus.ts`): the dialog's description, and the export step list's entry for the step shown. Both take `tabindex="-1"` and `outline-none`. A screen reader reads an export step entry as "Step 2 of 2 — Confirm" from a visually hidden line, with the number and title on screen hidden from it; the list is named "Export steps" and its current entry has `aria-current="step"`. On the last step of the Add item dialog the focus goes to the step line, no longer to **Add item**. Nothing changes on screen.
+- **Why**: Continue left the focus on itself and a screen reader said nothing; Next on New export dropped the focus to the page heading, which read the same as on step 1. A focus move is read by every screen reader, and VoiceOver drops a live region that speaks while the focus moves. The step name is a starting point, not a control, so it gets no ring, like a page heading.
+- **Approved by**: owner (explicit), 2026-12-18, instruction to finish #3397/#3398 without further questions
+- **Reversion plan**: Permanent, unless `inventario-design` defines focus for step indicators.
 
 #### 2026-11-27 — Every dialog card is never taller than the screen
 

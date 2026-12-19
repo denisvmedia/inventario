@@ -1,4 +1,13 @@
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 import { Controller, useForm } from "react-hook-form"
@@ -23,6 +32,7 @@ import {
   X,
 } from "lucide-react"
 
+import { FieldError } from "@/components/FieldError"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -81,6 +91,7 @@ import { draftKeys } from "@/features/drafts/keys"
 import { storageKeys } from "@/features/storage/keys"
 import { trashKeys } from "@/features/trash/keys"
 import { useTagAutocomplete, useTagLabel } from "@/features/tags/hooks"
+import { useStepFocus } from "@/hooks/useStepFocus"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { useAppToast } from "@/hooks/useAppToast"
 import { CurrencyCombobox } from "@/components/CurrencyCombobox"
@@ -483,12 +494,14 @@ export function CommodityFormDialog({
   // "adjust state while rendering" pattern), where the notice says why.
   const initialStep: StepKey = mode === "create" && enableAiScan && !resumeId ? "ai" : "basics"
   const [step, setStep] = useState<StepKey>(initialStep)
-  // A step change that removes the control a keyboard user is on (Fill
-  // manually, Continue on the way to the last step) would leave the focus
-  // on the dialog itself, where Shift+Tab does nothing. The focus goes on
-  // to what takes its place: the name on Basics, or the save button.
-  const stepFocusRef = useRef<"name" | "save" | null>(null)
-  const saveButtonRef = useRef<HTMLButtonElement>(null)
+  // Fill manually leaves with the scan, which would leave a keyboard user's
+  // focus on the dialog itself, where Shift+Tab does nothing. The focus goes
+  // on to the name on Basics.
+  const stepFocusRef = useRef<"name" | null>(null)
+  // Continue, Back and the stepper move the focus to the line that names the
+  // new step ("Step 2 of 5 — Purchase"), so a screen reader reads it and Tab
+  // goes on into the step (#3398).
+  const [stepNameRef, requestStepNameFocus] = useStepFocus<HTMLParagraphElement, StepKey>(step)
   // Once the AI step was shown with AI available, the user may be scanning
   // or reviewing a result; a later "off" must not take that away. Only an
   // AI step that never had AI available moves on to Basics.
@@ -685,6 +698,11 @@ export function CommodityFormDialog({
     resolver: zodResolver(schema),
     defaultValues: defaults,
     mode: "onBlur",
+    // A failed check puts the focus on the first field that shows an error
+    // itself (focusFirstInvalid): React Hook Form would pick by the order
+    // the fields registered, before the error is on the page, and cannot
+    // focus the type picker or a URL row.
+    shouldFocusError: false,
   })
   const {
     register,
@@ -704,8 +722,22 @@ export function CommodityFormDialog({
     const target = stepFocusRef.current
     stepFocusRef.current = null
     if (target === "name") setFocus("name")
-    else if (target === "save") saveButtonRef.current?.focus()
   }, [step, setFocus])
+  // After a check that failed (Continue, Add item, Save changes) the focus
+  // goes to the first field that shows an error, in the order the step
+  // shows them, once the error is on the page and linked to the field
+  // (aria-describedby): a screen reader reads the field with its error
+  // (#3397). The step with the error may have opened in the same render.
+  const formRef = useRef<HTMLFormElement>(null)
+  const [invalidFocus, setInvalidFocus] = useState(0)
+  const focusFirstInvalid = () => setInvalidFocus((n) => n + 1)
+  useLayoutEffect(() => {
+    if (invalidFocus === 0) return
+    const fields = formRef.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? []
+    Array.from(fields)
+      .find((field) => !field.matches(":disabled"))
+      ?.focus()
+  }, [invalidFocus])
   // Draft mode: the "Save as draft" switch is on in a form that saves to
   // the server. Save draft is then offered on every step.
   const draftMode = serverMode && !!watch("draft")
@@ -978,8 +1010,11 @@ export function CommodityFormDialog({
     // steps without checking them.
     if (!draftMode) {
       const fields = STEP_FIELDS[step]
-      const ok = await trigger(fields, { shouldFocus: true })
-      if (!ok) return
+      const ok = await trigger(fields)
+      if (!ok) {
+        focusFirstInvalid()
+        return
+      }
     }
     if (step === "ai") {
       // AI is the alternative entry point — Next ("Fill manually")
@@ -988,11 +1023,14 @@ export function CommodityFormDialog({
       return
     }
     const idx = formSteps.indexOf(step)
-    if (idx >= 0 && idx < formSteps.length - 1) {
-      // Continue is not on the last step.
-      if (idx + 1 === formSteps.length - 1 && keyboardFocused()) stepFocusRef.current = "save"
-      setStep(formSteps[idx + 1])
-    }
+    if (idx >= 0 && idx < formSteps.length - 1) goToStep(formSteps[idx + 1])
+  }
+  // goToStep opens another step at the person's request and moves the focus
+  // to the line that names it.
+  function goToStep(next: FormStepKey | "ai") {
+    if (next === step) return
+    requestStepNameFocus(next)
+    setStep(next)
   }
   // Fill manually leaves the scan for Basics.
   function skipToBasics() {
@@ -1006,11 +1044,11 @@ export function CommodityFormDialog({
       // it's available (AI enabled), so a user who picked "Fill manually"
       // can re-open the scanner. Without the AI surface, Basics is the
       // first screen and Back is a no-op.
-      if (aiStepAvailable) setStep("ai")
+      if (aiStepAvailable) goToStep("ai")
       return
     }
     const idx = formSteps.indexOf(step)
-    if (idx > 0) setStep(formSteps[idx - 1])
+    if (idx > 0) goToStep(formSteps[idx - 1])
   }
 
   // requestClose intercepts dismiss intents (Escape / click-outside
@@ -1713,15 +1751,25 @@ export function CommodityFormDialog({
     }
   }
 
-  // Client-side validation failed on Save. In edit mode Save is offered on
-  // every step, so the failing field can sit on another one: open the
-  // first step that has an error.
+  // Client-side validation failed on Save. Save is offered on every step,
+  // so the failing field can sit on another one: open the first step that
+  // has an error.
   function onInvalid(invalid: Record<string, unknown>) {
     const failing = new Set(Object.keys(invalid))
     const target = formSteps.find((s) => STEP_FIELDS[s].some((f) => failing.has(f)))
     if (target && target !== step) setStep(target)
   }
-  const submitForm = () => void handleSubmit(submit, onInvalid)()
+  // checkAndSubmit saves the form, or puts the focus on the first field with
+  // an error once the form shows the errors.
+  async function checkAndSubmit() {
+    let invalid = false
+    await handleSubmit(submit, (errors) => {
+      invalid = true
+      onInvalid(errors)
+    })()
+    if (invalid) focusFirstInvalid()
+  }
+  const submitForm = () => void checkAndSubmit()
 
   // sellerOfferPending tells whether the scan named a seller the group does
   // not have, the item has no seller, and the person has not seen the
@@ -1937,7 +1985,7 @@ export function CommodityFormDialog({
           }
         : undefined,
     onSave: async () => {
-      await handleSubmit(submit, onInvalid)()
+      await checkAndSubmit()
       // The parent navigates on success. Never run a second navigation
       // or dismiss the dialog after validation or server errors.
       return false
@@ -2012,7 +2060,14 @@ export function CommodityFormDialog({
               t("commodities:form.editTitle")
             )}
           </DialogTitle>
-          <DialogDescription>
+          {/* The step line takes the focus on a step change (useStepFocus),
+              as a starting point without a focus ring. */}
+          <DialogDescription
+            ref={stepNameRef}
+            tabIndex={-1}
+            className="outline-none"
+            data-testid="commodity-form-step"
+          >
             {step === "ai"
               ? t("commodities:form.step.ai.description")
               : t("commodities:form.stepCounter", {
@@ -2074,7 +2129,7 @@ export function CommodityFormDialog({
                           aria-disabled={navigable ? undefined : true}
                           disabled={!navigable}
                           onClick={() => {
-                            if (navigable) setStep(s)
+                            if (navigable) goToStep(s)
                           }}
                           className={cn(
                             "h-1.5 w-full rounded-full transition-colors",
@@ -2173,6 +2228,7 @@ export function CommodityFormDialog({
 
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the `<form>` is the natural owner of the form-level Enter shortcut; moving the listener to a wrapper div would lose the implicit-submit semantics RHF relies on, and Radix Select / textarea / chip inputs already swallow Enter so the handler only fires for plain `<input>`s. */}
         <form
+          ref={formRef}
           id="commodity-form"
           // Pressing Enter inside any field on an intermediate step
           // would otherwise trigger this form's submit (browser
@@ -2436,7 +2492,6 @@ export function CommodityFormDialog({
             ) : null}
             {draftMode ? (
               <Button
-                ref={saveButtonRef}
                 type="button"
                 onClick={() => void saveDraftAndClose()}
                 disabled={busy}
@@ -2454,7 +2509,6 @@ export function CommodityFormDialog({
             ) : null}
             {!draftMode ? (
               <Button
-                ref={saveButtonRef}
                 type="button"
                 onClick={submitForm}
                 disabled={resumeLoading || busy}
@@ -2609,8 +2663,9 @@ function BasicsStep(props: any) {
           placeholder={t("commodities:fields.namePlaceholder")}
           {...register("name")}
           aria-invalid={!!errors.name}
+          aria-describedby={errorIdOf(errors.name, "commodity-name-error")}
         />
-        <FieldError error={errors.name} />
+        <FieldError id="commodity-name-error" message={errors.name?.message} />
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -2627,9 +2682,10 @@ function BasicsStep(props: any) {
               onShortNameInput?.(e.target.value),
           })}
           aria-invalid={!!errors.short_name}
+          aria-describedby={errorIdOf(errors.short_name, "commodity-short-name-error")}
         />
-        {errors.short_name ? (
-          <FieldError error={errors.short_name} />
+        {errors.short_name?.message ? (
+          <FieldError id="commodity-short-name-error" message={errors.short_name.message} />
         ) : (
           <p className="text-xs text-muted-foreground">{t("commodities:fields.shortNameHelp")}</p>
         )}
@@ -2660,22 +2716,23 @@ function BasicsStep(props: any) {
           //   - in-place zod (urlOrEmpty refinement) — message is an
           //     i18n key.
           //   - server validation — message is the raw BE string.
-          // Run both through `t()`; i18next returns the input verbatim
-          // when no key matches, so raw BE strings pass through.
+          // FieldError runs both through `t()`; i18next returns the input
+          // verbatim when no key matches, so raw BE strings pass through.
           rowErrors={
             errors.urls && typeof errors.urls === "object"
               ? Object.entries(errors.urls as Record<string, { message?: string }>).reduce<
                   Array<string | undefined>
                 >((acc, [idx, v]) => {
                   const idxNum = Number(idx)
-                  if (Number.isFinite(idxNum) && v?.message) acc[idxNum] = t(v.message)
+                  if (Number.isFinite(idxNum) && v?.message) acc[idxNum] = v.message
                   return acc
                 }, [])
               : undefined
           }
+          listErrorId={errorIdOf(errors.urls, "commodity-urls-error")}
         />
         {/* Top-level (non-indexed) urls errors still fall back here. */}
-        <FieldError error={errors.urls} />
+        <FieldError id="commodity-urls-error" message={errors.urls?.message} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -2697,10 +2754,11 @@ function BasicsStep(props: any) {
                 ariaRequired
                 invalid={!!errors.type}
                 errorMessage={errors.type?.message}
+                ariaDescribedBy={errorIdOf(errors.type, "commodity-type-error")}
               />
             )}
           />
-          <FieldError error={errors.type} />
+          <FieldError id="commodity-type-error" message={errors.type?.message} />
         </div>
         <div className="flex flex-col gap-1.5">
           <FieldLabel htmlFor="commodity-count" required>
@@ -2713,8 +2771,9 @@ function BasicsStep(props: any) {
             aria-required
             {...register("count")}
             aria-invalid={!!errors.count}
+            aria-describedby={errorIdOf(errors.count, "commodity-count-error")}
           />
-          <FieldError error={errors.count} />
+          <FieldError id="commodity-count-error" message={errors.count?.message} />
         </div>
       </div>
 
@@ -2748,7 +2807,11 @@ function BasicsStep(props: any) {
             <SelectTrigger
               id="commodity-status"
               className="w-full"
-              aria-describedby="commodity-status-help"
+              aria-describedby={
+                errors.status?.message
+                  ? "commodity-status-help commodity-status-error"
+                  : "commodity-status-help"
+              }
             >
               <SelectValue />
             </SelectTrigger>
@@ -2763,7 +2826,7 @@ function BasicsStep(props: any) {
           <p id="commodity-status-help" className="text-xs text-muted-foreground">
             {t("commodities:form.statusHelp")}
           </p>
-          <FieldError error={errors.status} />
+          <FieldError id="commodity-status-error" message={errors.status?.message} />
         </div>
       ) : null}
     </div>
@@ -2817,12 +2880,15 @@ function PurchaseStep(props: any) {
         <Input
           id="commodity-purchase-date"
           type="date"
-          aria-describedby="commodity-purchase-date-help"
           {...register("purchase_date")}
           aria-invalid={!!errors.purchase_date}
+          aria-describedby={
+            errorIdOf(errors.purchase_date, "commodity-purchase-date-error") ??
+            "commodity-purchase-date-help"
+          }
         />
-        {errors.purchase_date ? (
-          <FieldError error={errors.purchase_date} />
+        {errors.purchase_date?.message ? (
+          <FieldError id="commodity-purchase-date-error" message={errors.purchase_date.message} />
         ) : (
           <p id="commodity-purchase-date-help" className="text-xs text-muted-foreground">
             {t("commodities:fields.purchaseDateHelp")}
@@ -2873,9 +2939,14 @@ function PurchaseStep(props: any) {
               min={0}
               placeholder="0"
               className={purchasePadClass}
-              aria-describedby="commodity-original-price-help"
               {...register("original_price")}
               aria-invalid={!!errors.original_price}
+              aria-describedby={
+                errorIdOf(errors.original_price, "commodity-original-price-error") ??
+                (errors.original_price_currency?.message
+                  ? undefined
+                  : "commodity-original-price-help")
+              }
             />
           </div>
           <Controller
@@ -2887,15 +2958,23 @@ function PurchaseStep(props: any) {
                 value={field.value ?? ""}
                 onChange={field.onChange}
                 ariaInvalid={!!errors.original_price_currency}
+                ariaDescribedBy={
+                  errors.original_price?.message
+                    ? undefined
+                    : errorIdOf(errors.original_price_currency, "commodity-currency-error")
+                }
                 variant="compact"
               />
             )}
           />
         </div>
-        {errors.original_price ? (
-          <FieldError error={errors.original_price} />
-        ) : errors.original_price_currency ? (
-          <FieldError error={errors.original_price_currency} />
+        {errors.original_price?.message ? (
+          <FieldError id="commodity-original-price-error" message={errors.original_price.message} />
+        ) : errors.original_price_currency?.message ? (
+          <FieldError
+            id="commodity-currency-error"
+            message={errors.original_price_currency.message}
+          />
         ) : (
           <p id="commodity-original-price-help" className="text-xs text-muted-foreground">
             {t("commodities:fields.originalPriceHelp")}
@@ -2942,10 +3021,17 @@ function PurchaseStep(props: any) {
                 className={groupPadClass}
                 {...register("converted_original_price")}
                 aria-invalid={!!errors.converted_original_price}
+                aria-describedby={errorIdOf(
+                  errors.converted_original_price,
+                  "commodity-converted-price-error"
+                )}
               />
             </div>
-            {errors.converted_original_price ? (
-              <FieldError error={errors.converted_original_price} />
+            {errors.converted_original_price?.message ? (
+              <FieldError
+                id="commodity-converted-price-error"
+                message={errors.converted_original_price.message}
+              />
             ) : (
               <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
                 {t("commodities:fields.convertedOriginalPriceHint")}
@@ -2979,10 +3065,14 @@ function PurchaseStep(props: any) {
                 className={groupPadClass}
                 {...register("current_price")}
                 aria-invalid={!!errors.current_price}
+                aria-describedby={errorIdOf(errors.current_price, "commodity-current-price-error")}
               />
             </div>
-            {errors.current_price ? (
-              <FieldError error={errors.current_price} />
+            {errors.current_price?.message ? (
+              <FieldError
+                id="commodity-current-price-error"
+                message={errors.current_price.message}
+              />
             ) : (
               <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
                 {t("commodities:fields.currentPriceHelp")}
@@ -3015,10 +3105,11 @@ function PurchaseStep(props: any) {
               className={groupPadClass}
               {...register("current_price")}
               aria-invalid={!!errors.current_price}
+              aria-describedby={errorIdOf(errors.current_price, "commodity-current-price-error")}
             />
           </div>
-          {errors.current_price ? (
-            <FieldError error={errors.current_price} />
+          {errors.current_price?.message ? (
+            <FieldError id="commodity-current-price-error" message={errors.current_price.message} />
           ) : (
             <p className="text-xs text-muted-foreground">
               {t("commodities:fields.currentPriceHelp")}
@@ -3082,11 +3173,18 @@ function WarrantyStep(props: any) {
           type="date"
           {...register("warranty_expires_at")}
           aria-invalid={!!errors.warranty_expires_at}
+          aria-describedby={errorIdOf(
+            errors.warranty_expires_at,
+            "commodity-warranty-expires-at-error"
+          )}
           disabled={expiresAtDisabled}
           data-testid="commodity-form-warranty-expires-at"
         />
-        {errors.warranty_expires_at ? (
-          <FieldError error={errors.warranty_expires_at} />
+        {errors.warranty_expires_at?.message ? (
+          <FieldError
+            id="commodity-warranty-expires-at-error"
+            message={errors.warranty_expires_at.message}
+          />
         ) : (
           <p className="text-xs text-muted-foreground">
             {isBundle
@@ -3111,10 +3209,11 @@ function WarrantyStep(props: any) {
           placeholder={t("commodities:fields.warrantyNotesPlaceholder")}
           {...register("warranty_notes")}
           aria-invalid={!!errors.warranty_notes}
+          aria-describedby={errorIdOf(errors.warranty_notes, "commodity-warranty-notes-error")}
           disabled={notesDisabled}
           data-testid="commodity-form-warranty-notes"
         />
-        <FieldError error={errors.warranty_notes} />
+        <FieldError id="commodity-warranty-notes-error" message={errors.warranty_notes?.message} />
       </div>
     </div>
   )
@@ -3159,8 +3258,9 @@ function ExtrasStep(props: any) {
           placeholder={t("commodities:fields.commentsPlaceholder")}
           {...register("comments")}
           aria-invalid={!!errors.comments}
+          aria-describedby={errorIdOf(errors.comments, "commodity-comments-error")}
         />
-        <FieldError error={errors.comments} />
+        <FieldError id="commodity-comments-error" message={errors.comments?.message} />
       </div>
       {/* Tags: tinted-card CTA wrapper + inline suggestion chips when
           empty. Conscious deviation from the mock's flat input — see
@@ -3911,10 +4011,12 @@ interface UrlListProps {
   values: string[]
   onChange: (next: string[]) => void
   testId?: string
-  // Server-side per-row validation messages keyed by row index. When
-  // the BE rejects `urls.0` we render the message right below that
-  // input so the user doesn't have to count rows in a banner.
+  // Per-row validation messages keyed by row index, i18n keys or the
+  // server's text. When the BE rejects `urls.0` we render the message right
+  // below that input so the user doesn't have to count rows in a banner.
   rowErrors?: Array<string | undefined>
+  // The id of the list's own error line, which every row points at.
+  listErrorId?: string
   // Fired after each row's input loses focus and any auto-https
   // promotion has been committed. The parent uses it to re-trigger
   // form-wide validation so the in-place "valid URL?" hint shows up
@@ -3941,6 +4043,7 @@ function UrlList({
   onChange,
   testId,
   rowErrors,
+  listErrorId,
   onRowBlur,
 }: UrlListProps) {
   const { t } = useTranslation()
@@ -4016,6 +4119,9 @@ function UrlList({
           const showRemove = displayCount > 1
           const isLeaving = leavingIdx === idx
           const rowError = rowErrors?.[idx]
+          const rowErrorId = `${testId ?? "url-list"}-row-${idx}-error`
+          const describedBy =
+            [rowError ? rowErrorId : undefined, listErrorId].filter(Boolean).join(" ") || undefined
           return (
             <div
               key={idx}
@@ -4039,6 +4145,7 @@ function UrlList({
                     rowError && "border-destructive focus-visible:ring-destructive"
                   )}
                   aria-invalid={!!rowError}
+                  aria-describedby={describedBy}
                   onChange={(e) => update(idx, e.target.value)}
                   onBlur={(e) => {
                     // Auto-prepend `https://` when the user typed a
@@ -4085,11 +4192,7 @@ function UrlList({
                   </button>
                 </div>
               </div>
-              {rowError ? (
-                <p className="text-xs text-destructive" role="alert">
-                  {rowError}
-                </p>
-              ) : null}
+              <FieldError id={rowErrorId} message={rowError} />
             </div>
           )
         })}
@@ -4099,13 +4202,9 @@ function UrlList({
   )
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- RHF FieldError generics noise
-function FieldError({ error }: { error: any }) {
-  const { t } = useTranslation()
-  if (!error?.message) return null
-  return (
-    <p className="text-xs text-destructive" role="alert">
-      {t(error.message)}
-    </p>
-  )
+// errorIdOf is the id of a field's error line for the field's
+// aria-describedby, while the error has a message to show: FieldError renders
+// nothing without one.
+function errorIdOf(error: { message?: unknown } | undefined, id: string): string | undefined {
+  return error?.message ? id : undefined
 }
