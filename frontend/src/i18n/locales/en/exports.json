@@ -190,6 +190,8 @@
     "step1Title": "What to export",
     "step2Title": "Confirm",
     "step3Title": "Export job",
+    "stepCounter": "Step {{current}} of {{total}} — {{label}}",
+    "stepsLabel": "Export steps",
     "submit": "Create export",
     "summary": {
       "drafts": "Drafts of new items",

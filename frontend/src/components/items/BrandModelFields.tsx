@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form"
 
+import { FieldError } from "@/components/FieldError"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { CommodityFormInput } from "@/features/commodities/schemas"
@@ -28,6 +29,8 @@ export function BrandModelFields({
   const { t } = useTranslation()
   const brandId = `${idPrefix}-brand`
   const modelId = `${idPrefix}-model`
+  const brandError = errors.brand?.message
+  const modelError = errors.model?.message
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="flex flex-col gap-1.5">
@@ -44,16 +47,12 @@ export function BrandModelFields({
               onBlur={field.onBlur}
               placeholder={t("commodities:fields.brandPlaceholder")}
               aria-invalid={!!errors.brand}
+              aria-describedby={brandError ? `${brandId}-error` : undefined}
               data-testid="commodity-brand-input"
             />
           )}
         />
-        {errors.brand?.message ? (
-          <p className="text-xs text-destructive" role="alert">
-            {/* eslint-disable-next-line no-restricted-syntax -- the Add item dialog's own error line (design-mocks/src/components/AddItemDialog.tsx) */}
-            {t(errors.brand.message)}
-          </p>
-        ) : null}
+        <FieldError id={`${brandId}-error`} message={brandError} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={modelId}>{t("commodities:fields.model")}</Label>
@@ -63,14 +62,10 @@ export function BrandModelFields({
           placeholder={t("commodities:fields.modelPlaceholder")}
           {...register("model")}
           aria-invalid={!!errors.model}
+          aria-describedby={modelError ? `${modelId}-error` : undefined}
           data-testid="commodity-model-input"
         />
-        {errors.model?.message ? (
-          <p className="text-xs text-destructive" role="alert">
-            {/* eslint-disable-next-line no-restricted-syntax -- the Add item dialog's own error line (design-mocks/src/components/AddItemDialog.tsx) */}
-            {t(errors.model.message)}
-          </p>
-        ) : null}
+        <FieldError id={`${modelId}-error`} message={modelError} />
       </div>
     </div>
   )

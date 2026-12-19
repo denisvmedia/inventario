@@ -191,6 +191,8 @@
     "step1Title": "Что экспортировать",
     "step2Title": "Подтверждение",
     "step3Title": "Задача экспорта",
+    "stepCounter": "Шаг {{current}} из {{total}} — {{label}}",
+    "stepsLabel": "Шаги экспорта",
     "submit": "Создать экспорт",
     "summary": {
       "items": "Выбранные локации",
