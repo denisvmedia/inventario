@@ -35,6 +35,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-19 — Quick view leads with the cover and the other photos
+
+- **Issue/PR**: PR #3431
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) has no photo in the sheet header and shows the photos as a 3-column grid in the files section.
+- **Reality**: The Quick view header keeps the title, status and Close, without the 96px cover (`frontend/src/pages/commodities/CommodityDetailPage.tsx`). The scrolling area starts with the cover across the panel, uncropped (`object-contain` on `bg-muted`, a 4:3 box no taller than 40% of the window), with one row of square thumbnails of the other photos over its bottom edge (`frontend/src/components/items/CommodityPreviewPhotos.tsx`): 40px, or 44px on a touch screen, with a white border on a black band in both themes (`from-black/70`, solid over its lower 70% and fading above), and a white outline for keyboard focus as in the gallery's own strip; the band keeps that outline at 7:1 or more over the brightest photo (`frontend/src/__tests__/token-contrast.test.ts`). The band passes clicks between and above the thumbnails to the cover. The row scrolls sideways, with pointer-only chevrons, as in the item tab strip, over an end that has more; it shows up to 24 photos and a **+N** tile that opens the gallery at the next one. With one photo there is no band. The cover or a thumbnail opens the shared gallery at that photo, the cover first and the rest in the order of the row, and Escape returns the focus to what opened it. **View full details** and **Edit** follow the photo in a row that sticks to the top of the scrolling area, under the header, with the panel background and a bottom border; the area's scroll padding (`scroll-pt-18`, `short:scroll-pt-15`) keeps a control reached by Tab from sliding under it. An item without a photo, or with a cover that fails to load, keeps its 48px type tile and both buttons in the header. The full item page is unchanged.
+- **Why**: The owner found the 96px cover in the header smaller than the thumbnails in the file list and asked for a large main photo with the other photos one click away, then for smaller thumbnails on the photo itself and the two buttons under it. Thumbnails on the photo leave the location and the other properties on the first screen of a laptop and a phone; the sticky row keeps both destinations in reach once the photo scrolls away. The band is black in both themes because it lies on a photo, not on the panel.
+- **Approved by**: user (explicit)
+- **Reversion plan**: Reconcile when the mock draws photos in the item sheet.
+
 #### 2026-12-17 — Change status menu in Quick view and full details
 
 - **Issue/PR**: #3299
@@ -702,7 +711,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 - **Issue/PR**: #3256, #3257, #3258, #3259, #3260
 - **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) scrolls the entire sheet and replaces its contents with the editing form.
-- **Reality**: The sheet keeps the cover, title, status, Close, **View full details** and **Edit** above one scrollable area. The header shrinks on short screens. An unplaced item's prompt wraps and has its own dismiss button. Opening full details or the editor replaces the preview in history. Item pages and the editor retain the originating URL without the generic pager or **Save and next** introduced by #2795. Only Inbox review advances through items.
+- **Reality**: The sheet keeps the title, status and Close above one scrollable area. **View full details** and **Edit** sit in that header for an item without a photo, and under the cover for one with a photo, in a row that sticks under the header as the area scrolls (see "Quick view leads with the cover and the other photos"). The header shrinks on short screens. An unplaced item's prompt wraps and has its own dismiss button. Opening full details or the editor replaces the preview in history. Item pages and the editor retain the originating URL without the generic pager or **Save and next** introduced by #2795. Only Inbox review advances through items.
 - **Why**: Users can reach either destination immediately, edit on a full page, and return to the collection without reopening a preview. The editor asks before losing changes on Back.
 - **Approved by**: user (explicit) for #3247
 - **Reversion plan**: Reconcile the layout when the mock separates preview and editing. Keep the history behavior and the dedicated Inbox review controls.
@@ -2344,6 +2353,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Why**: Same check as the checkbox: the off switch failed WCAG 1.4.11 in both modes, and the owner asked for the switch to be checked with it. `frontend/src/__tests__/token-contrast.test.ts` measures the edge of the off track on the page, a card and a popover in both modes, and the on track.
 - **Approved by**: user (explicit), 2026-12-18
 - **Reversion plan**: The deviation goes away once `inventario-design` gives its off switch a 3:1 edge and the mirror is synced; this entry is then resolved.
+
+#### 2026-12-19 — Links show the hand, buttons the arrow
+
+- **Issue/PR**: PR #3432
+- **Mock**: The mock's buttons keep the browser's arrow (Tailwind v4 preflight) and its links the hand, but several of its links do not show it: `DropdownMenuItem` and `CommandItem` in [`ui/dropdown-menu.tsx`](../../design-mocks/src/components/ui/dropdown-menu.tsx) (L77) and [`ui/command.tsx`](../../design-mocks/src/components/ui/command.tsx) (L150) set `cursor-default`, which overrides the hand of an item rendered as a link. The mock pages in memory, so it has no pager that is a link.
+- **Reality**: The cursor follows what a control does. The base layer of `frontend/src/index.css` gives `a[href]` the hand, `button` and `[role="button"]` the arrow and text fields the I-beam, so Firefox and WebKit show what Chromium shows. A menu or command item that is a link shows the hand (`[&[href]]:cursor-pointer` in both primitives); an item that acts keeps the arrow. The pagers of All Items, the inbox, Files and the back office tables are links to their pages, as are a file card or row on Files, Open and Review of a batch of files, and a saved view in the views menu. Command palette rows, history Back, Start review in the inbox, the group settings and new group entries of the group switcher and View on the invite banner show the hand without being links, because they run a step first or have no address. Controls that act in place lose the hand they had: the sidebar section toggles, the Files category tabs, tag suggestions, tag color swatches, a location's more-actions menu, and a file card or row that opens a panel without changing the address. The mock's own hands on drop zones, the onboarding overlay, the wizard steps and the Save as draft label stay.
+- **Why**: Some controls that open a page showed the arrow and some buttons that act in place showed the hand, side by side on one screen. The owner asked for the desktop convention: links show the hand, buttons the arrow. `e2e/tests/cursor.spec.ts` checks it on the items list; the rule is in [components.md](components.md#cursor-links-show-the-hand-buttons-the-arrow).
+- **Approved by**: user (explicit)
+- **Reversion plan**: Bring the `[&[href]]:cursor-pointer` items into `inventario-design`'s primitives; the rest is app behavior the mock does not cover.
 
 ### Backup & Restore
 

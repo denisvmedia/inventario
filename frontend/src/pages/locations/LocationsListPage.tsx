@@ -589,10 +589,7 @@ function LocationCard({
                 type="button"
                 variant="ghost"
                 size="icon"
-                // `cursor-pointer` is intentional: Tailwind v4 preflight
-                // strips `cursor: pointer` from native <button>; same
-                // workaround pattern as AppSidebar.tsx (sidebar Add-item).
-                className="pointer-events-auto size-8 cursor-pointer opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                className="pointer-events-auto size-8 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
                 aria-label={t("locations:list.actionsLabel", { name: location.name ?? "" })}
                 data-testid="location-card-menu"
               >

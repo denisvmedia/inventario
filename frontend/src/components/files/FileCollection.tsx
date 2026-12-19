@@ -23,7 +23,11 @@ const DEFAULT_GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:gr
 export interface FileCollectionProps {
   items: ListedFile[]
   viewMode: FilesViewMode
-  onOpen: (id: string) => void
+  // Opens a file in a panel over the page; the opener is a button.
+  onOpen?: (id: string) => void
+  // The address of a file, where the page opens files at their own
+  // address; the opener is then a link.
+  openHref?: (id: string) => string
   // Bulk-selection (Files page only) — all optional.
   selectedIds?: Set<string>
   onToggleSelect?: (id: string) => void
@@ -44,6 +48,7 @@ export function FileCollection({
   items,
   viewMode,
   onOpen,
+  openHref,
   selectedIds,
   onToggleSelect,
   allSelectedOnPage = false,
@@ -69,6 +74,7 @@ export function FileCollection({
             selected={selectedIds?.has(file.id)}
             onToggleSelect={onToggleSelect}
             onOpen={onOpen}
+            openHref={openHref?.(file.id)}
             coverState={coverState}
             onSetCover={onSetCover}
             coverBusy={coverBusy}
@@ -125,6 +131,7 @@ export function FileCollection({
             selected={selectedIds?.has(file.id)}
             onToggleSelect={onToggleSelect}
             onOpen={onOpen}
+            openHref={openHref?.(file.id)}
             tagLabel={tagLabel}
           />
         ))}

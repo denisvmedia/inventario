@@ -34,7 +34,9 @@ export function CreateGroupPage() {
               type="button"
               onClick={() => navigate(-1)}
               data-testid="create-group-back"
-              className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+              // Back goes to the previous page, so it shows the hand of a
+              // link; history has no address to put in an href.
+              className="inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
               {t("common:actions.back")}

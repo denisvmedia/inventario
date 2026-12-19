@@ -1,7 +1,7 @@
 ---
 title: Položky
 description: Přidávání, úpravy a uspořádání věcí, které vlastníte — pole, přidávání ze souborů, koncepty, stav, ceny, stránka s detailem a hromadné akce.
-sourceHash: "f3f98894d4ac24ed1529d97c1e7735443cfc099f"
+sourceHash: "873a85f81282168c5a619adfce0a4cb16cddaae3"
 ---
 
 **Položka** je cokoli, o čem chcete mít přehled: spotřebič, notebook, kus
@@ -593,13 +593,17 @@ soubory, které dialog nahrál pro položku, kterou nevytvořil.
 
 ## Stránka s detailem položky {#the-item-detail-page}
 
-V **Rychlém náhledu** zůstávají při posouvání nahoře název, stav, titulní
-fotka, **Zobrazit všechny podrobnosti** a **Upravit**. Pokud položka nemá
-oblast, přiřaďte ji volbou **Umístit do umístění**. Křížek × uvnitř návrhu ho
-pro tuto návštěvu skryje. Křížek × nahoře Rychlý náhled zavře a vrátí vás do
-seznamu.
+V **Rychlém náhledu** zůstávají při posouvání nahoře název a stav. Pod nimi
+jsou nejdřív fotky položky: [titulní fotka](#the-cover-photo) přes celou šířku
+panelu, neoříznutá, s malými náhledy ostatních fotek podél jejího spodního
+okraje. Za fotkou následují **Zobrazit všechny podrobnosti** a **Upravit**,
+které po odjetí fotky zůstanou nahoře pod názvem. Položka bez fotky má místo
+toho vedle názvu ikonu svého typu a pod ní **Zobrazit všechny podrobnosti**
+a **Upravit**. Pokud položka nemá oblast, přiřaďte ji volbou **Umístit do
+umístění**. Křížek × uvnitř návrhu ho pro tuto návštěvu skryje. Křížek ×
+nahoře Rychlý náhled zavře a vrátí vás do seznamu.
 
-![Rychlý náhled s tlačítky Zobrazit všechny podrobnosti a Upravit nad vlastnostmi položky](../../../assets/screenshots/item-quick-view.png)
+![Rychlý náhled s titulní fotkou, náhledy dalších čtyř fotek podél jejího spodního okraje, tlačítky Zobrazit všechny podrobnosti a Upravit pod ní a vlastnostmi položky](../../../assets/screenshots/item-quick-view.png)
 
 Volbou **Zobrazit všechny podrobnosti** otevřete celou stránku se všemi
 kartami. Tlačítko **Zpět** v prohlížeči vás pak jedním krokem vrátí do
@@ -881,16 +885,21 @@ zatím k dispozici není. Štítek otevřete aplikací fotoaparátu v telefonu.
 ## Titulní fotka {#the-cover-photo}
 
 Titulní fotka je obrázek, který se zobrazuje na kartě položky na stránce
-**Všechny položky** a vedle podrobností na stránce položky. Pokud jste žádnou
-nevybrali, Inventario použije první připojenou fotku. Chcete-li ji nastavit
-nebo změnit, otevřete kartu **Soubory**, najděte požadovaný obrázek a nastavte
-ho jako titulní. Titulní fotku můžete také zrušit, a pak se
-použije první fotka.
+**Všechny položky**, vedle podrobností na stránce položky a nahoře v Rychlém
+náhledu. Pokud jste žádnou nevybrali, Inventario použije první připojenou
+fotku. Chcete-li ji nastavit nebo změnit, otevřete kartu **Soubory**, najděte
+požadovaný obrázek a nastavte ho jako titulní. Titulní fotku můžete také
+zrušit, a pak se použije první fotka.
 
-V Rychlém náhledu klikněte na titulní fotku, nebo na ni přejděte a stiskněte
-Enter, a otevře se [galerie fotek](../files-and-photos/#images). Fotky
-přepínáte výběrem miniatury. Klávesou Esc se vrátíte do Rychlého náhledu na
-stejné místo.
+V Rychlém náhledu vedou podél spodního okraje titulní fotky náhledy ostatních
+fotek položky. Když se do řady nevejdou, posuňte ji prstem nebo šipkami na
+jejích koncích.
+Klikněte na titulní fotku nebo na náhled, nebo na ně přejděte a stiskněte
+Enter, a [galerie fotek](../files-and-photos/#images) se otevře na této fotce.
+Titulní fotka je v galerii první a ostatní fotky následují ve stejném pořadí
+jako náhledy. Při více než 25 fotkách řada ukáže 24 z nich a dlaždici **+N**,
+která galerii otevře na další fotce. Klávesou Esc se vrátíte do Rychlého
+náhledu na stejné místo.
 
 Titulní fotkou může být jen obrázek připojený k položce jako jedna z jejích
 fotek. Obrázek, který má položka jako dokument, například obrázek nejdřív

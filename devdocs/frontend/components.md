@@ -225,6 +225,43 @@ not follow, every element that sets `bg-accent` in some state for the
 sets the accent without letting icons follow; see
 [accessibility.md](accessibility.md#color-and-contrast).
 
+## Cursor: links show the hand, buttons the arrow
+
+The cursor follows what a control does, as it does on the desktop.
+
+- A control that opens another page is a link and shows the hand: a page
+  number, an item card, a tag chip, a sidebar entry, a breadcrumb, Open
+  inbox, a menu entry that goes somewhere. Render it as a real `<a href>`:
+  react-router's `<Link>`, `<Button asChild><Link …/></Button>`, or
+  `<DropdownMenuItem asChild><Link …/></DropdownMenuItem>`. A link gets
+  the hand, middle-click and open in a new tab.
+- A control that acts in place is a button and shows the arrow: submit,
+  toggle, select, delete, show hidden items, open a dialog, a menu or a
+  sheet. A button needs no cursor class. A `div` or `Card` with a tab role
+  sets `cursor-default`, or it shows the text cursor over its text.
+- A disabled control shows the arrow and a text field the I-beam.
+
+The base layer of `frontend/src/index.css` sets these cursors: `a[href]`
+gets `cursor: pointer`, `button` and `[role="button"]` get `cursor: default`,
+and text inputs and `textarea` get `cursor: text`. Chromium's own stylesheet
+does the same, but Firefox and WebKit leave some of them at `auto`, and
+Tailwind v4's preflight sets none.
+Utility classes win over the base layer, so `cursor-pointer`,
+`cursor-not-allowed` and `cursor-default` on an element still apply.
+
+`DropdownMenuItem` and `CommandItem` set `cursor-default` for an item that
+acts and `[&[href]]:cursor-pointer` for one rendered as a link, since a
+utility class would otherwise override the link's own hand. A list that
+keeps its page in the URL passes `hrefFor` to `components/common/Pagination`
+and gets links; a list that pages in memory passes `onChange` and gets
+buttons.
+
+Add `cursor-pointer` only to a control that navigates but cannot be a link:
+history Back (`navigate(-1)` has no address), a step that runs the
+unsaved-changes guard or a request first, or a command palette row. Say why
+in a comment next to it. `e2e/tests/cursor.spec.ts` reads the cursor of a
+link, a button, a disabled button and a text field on the items list.
+
 ## Delete triggers
 
 A delete trigger opens a confirmation; the solid red button is the action

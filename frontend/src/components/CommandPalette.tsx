@@ -415,7 +415,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       <p role="status" className="sr-only" data-testid="palette-results-status">
         {heard}
       </p>
-      <CommandList ref={listRef}>
+      {/* Every row opens a page, so every row shows the hand of a link. The
+          rows are cmdk options rather than anchors: closing the palette and
+          the unsaved-changes guard run before the navigation. */}
+      <CommandList ref={listRef} className="[&_[data-slot=command-item]]:cursor-pointer">
         {pagesFirst ? pages : null}
         {trimmedQuery && groupSlug ? (
           <>

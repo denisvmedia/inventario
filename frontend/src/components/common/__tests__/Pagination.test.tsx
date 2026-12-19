@@ -70,6 +70,21 @@ describe("<Pagination />", () => {
     expect(screen.getByTestId("pagination-page-2")).not.toHaveAttribute("aria-current")
   })
 
+  // A list that keeps its page in the URL gets links: the hand cursor,
+  // middle-click and open in a new tab. A disabled arrow stays a button.
+  it("renders links to the pages when the page is in the URL", () => {
+    renderWithProviders({
+      children: <Pagination page={1} totalPages={3} hrefFor={(p) => `/items?page=${p}`} />,
+    })
+    const second = screen.getByTestId("pagination-page-2")
+    expect(second.tagName).toBe("A")
+    expect(second).toHaveAttribute("href", "/items?page=2")
+    expect(screen.getByLabelText("Next page")).toHaveAttribute("href", "/items?page=2")
+    const previous = screen.getByLabelText("Previous page")
+    expect(previous.tagName).toBe("BUTTON")
+    expect(previous).toBeDisabled()
+  })
+
   // A view with two lists needs two sets of selectors.
   it("scopes its test ids", () => {
     renderWithProviders({
