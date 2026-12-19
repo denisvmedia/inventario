@@ -1,4 +1,9 @@
 {
+  "column": {
+    "details": "Podrobnosti",
+    "item": "Záznam",
+    "reason": "Důvod"
+  },
   "continueLabel": "Pokračovat: {{title}}",
   "dashboard": {
     "error": "Počet položek ve schránce se nepodařilo načíst.",

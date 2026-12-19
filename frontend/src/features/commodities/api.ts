@@ -35,7 +35,8 @@ interface CommodityResource {
   attributes: Schema<"models.Commodity">
 }
 
-interface CoverPayload {
+// A cover as the API sends it, in a list's meta or on an item reference.
+export interface CoverPayload {
   file_id?: string
   thumbnails?: Record<string, string>
   source?: string
@@ -333,7 +334,7 @@ export async function listCommodityBrands(
 // or doesn't carry the minimum (`file_id` + at least one thumbnail) the
 // renderer needs — same condition the FE treats as "fall back to type
 // icon", so the absent state is a single `cover === undefined` check.
-function normalizeCover(payload?: CoverPayload): CommodityCover | undefined {
+export function normalizeCover(payload?: CoverPayload): CommodityCover | undefined {
   if (!payload?.file_id || !payload.thumbnails || Object.keys(payload.thumbnails).length === 0) {
     return undefined
   }
@@ -342,6 +343,24 @@ function normalizeCover(payload?: CoverPayload): CommodityCover | undefined {
     thumbnails: payload.thumbnails,
     source: payload.source === "explicit" ? "explicit" : "first_photo",
   }
+}
+
+// ItemRef is the short reference to an item that the Follow-up lists
+// (loans, services, maintenance, upcoming) send with each row: enough to
+// name the item and draw its photo, or its type's icon, without a second
+// request.
+export interface ItemRef {
+  id: string
+  name: string
+  short_name?: string
+  type?: string
+  cover?: CommodityCover
+}
+
+export type ItemRefPayload = Omit<ItemRef, "cover"> & { cover?: CoverPayload }
+
+export function normalizeItemRef(ref?: ItemRefPayload): ItemRef | undefined {
+  return ref && { ...ref, cover: normalizeCover(ref.cover) }
 }
 
 // Fetches a single commodity with its attached file lists (legacy-shape,

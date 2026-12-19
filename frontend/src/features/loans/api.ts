@@ -3,6 +3,7 @@
 // endpoints introduced under #1452. The dedicated /lent page consumes
 // the group-wide list shape; the per-commodity Lend tab consumes the
 // per-commodity list.
+import { normalizeItemRef, type ItemRef, type ItemRefPayload } from "@/features/commodities/api"
 import { http } from "@/lib/http"
 import type { Schema } from "@/types"
 
@@ -11,12 +12,9 @@ export type LoanState = "all" | "open" | "overdue" | "returned"
 
 // LoanCommodityRef mirrors the BE's tiny denormalised view returned
 // alongside loans on the group-wide endpoint so the FE can render
-// "name → borrower" without a second round-trip.
-export interface LoanCommodityRef {
-  id: string
-  name: string
-  short_name?: string
-}
+// "name → borrower" without a second round-trip, with the item's photo
+// (or its type's icon) on the cards.
+export type LoanCommodityRef = ItemRef
 
 export interface ListedLoan {
   loan: LoanEntity & { id: string }
@@ -45,7 +43,7 @@ interface PerCommodityListEnvelope {
 
 // Group-wide envelope: each row carries an optional `commodity` ref.
 interface GroupListEnvelope {
-  data?: Array<LoanEntity & { id: string; commodity?: LoanCommodityRef }>
+  data?: Array<LoanEntity & { id: string; commodity?: ItemRefPayload }>
   meta?: { loans?: number; total?: number }
 }
 
@@ -92,7 +90,10 @@ export async function listGroupLoans(
   return {
     loans: (body.data ?? []).map((row) => {
       const { commodity, ...rest } = row
-      return { loan: rest, commodity }
+      return {
+        loan: rest,
+        commodity: normalizeItemRef(commodity),
+      }
     }),
     total: body.meta?.total ?? body.data?.length ?? 0,
   }

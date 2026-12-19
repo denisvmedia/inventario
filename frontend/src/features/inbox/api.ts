@@ -4,7 +4,12 @@
 // record, with every reason it is there for. The server merges the sources
 // and counts each record once, so the counter never comes from the length
 // of a page.
-import { setCommodityDraftMark, type Commodity } from "@/features/commodities/api"
+import {
+  normalizeCover,
+  setCommodityDraftMark,
+  type Commodity,
+  type CommodityCover,
+} from "@/features/commodities/api"
 import {
   toIntakeState,
   toIntakeSummary,
@@ -46,6 +51,10 @@ export interface InboxEntry {
   // The other system a draft came from (#2809); null for a draft made in
   // the app and for other kinds.
   source: DocumentSource | null
+  // An item's photo and item type; only entries of kind "commodity" have
+  // them.
+  cover?: CommodityCover
+  itemType?: string
 }
 
 export interface InboxCounts {
@@ -95,6 +104,8 @@ export async function listInbox(
         ? { state: toIntakeState(e.intake.state), summary: toIntakeSummary(e.intake.summary) }
         : null,
       source: e.source ? toDocumentSource(e.source.name, null, e.source.url) : null,
+      cover: normalizeCover(e.cover),
+      itemType: e.item_type || undefined,
     })),
     total: body.meta?.entries ?? 0,
     counts: toCounts(body.meta?.counts),

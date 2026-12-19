@@ -1,5 +1,11 @@
 {
   "list": {
+    "column": {
+      "area": "Oblast",
+      "ends": "Konec",
+      "item": "Položka",
+      "status": "Stav"
+    },
     "empty": {
       "covered": "Dnes není v záruce žádná položka.",
       "expired": "Žádná záruka nevypršela.",

@@ -1,7 +1,7 @@
 ---
 title: Schránka
 description: Najděte rozpracované koncepty, položky a dávky souborů a každý záznam dokončete nebo vyřiďte.
-sourceHash: "9a35380ca21fb786cb4e18cb92d8ecc685e1a900"
+sourceHash: "ec2ffc051cce923bba2a4088b96395272747ca27"
 ---
 
 Položky se často přidávají ve spěchu: koncept uložený v telefonu, položka
@@ -42,6 +42,14 @@ jednoho důvodu.
 
 Nejdřív jsou nejnovější koncepty, potom položky a nakonec dávky souborů, vždy
 od nejnovějších. Dlouhý seznam ve Schránce je rozdělený na stránky po 50 řádcích.
+
+Stejně jako ostatní stránky sekce Sledování ukazuje Schránka své řádky jako
+karty s fotografiemi (výchozí), kompaktní karty nebo seznam; přepínáte je třemi
+tlačítky vpravo nahoře na stránce, která si volbu v tomto zařízení pamatuje.
+Položka ke kontrole ukazuje svou titulní fotografii, nebo ikonu svého typu,
+když žádnou nemá; koncept a dávka souborů ukazují ikonu konceptu a souborů.
+Každý řádek má svá tlačítka v každém rozvržení. Viz
+[Karty s fotografiemi, kompaktní karty nebo seznam](../warranties-loans-maintenance/#layouts).
 
 ## Dokončení konceptu {#finish-a-draft}
 

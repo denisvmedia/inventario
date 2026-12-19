@@ -15,6 +15,16 @@ The item tabs named below (**Warranty**, **Lend**, **Service**, **Maintenance**)
 A group administrator can hide **Warranties**, **Maintenance and repairs**, **Loans**, and **Upcoming** for the whole group. A hidden section leaves the sidebar, **Reports & Analytics**, and the item pages, and its reminder emails stop; items keep the data they already hold. See [Hide sections the group doesn't use](../groups-and-sharing/#hide-sections-the-group-doesnt-use).
 :::
 
+## Photo cards, compact cards or a list {#layouts}
+
+Every page in the **Follow-up** section of the sidebar (the [Inbox](../inbox/), **Upcoming**, **Warranties**, **Maintenance**, **Lent out** and **In service**) shows its records in the same three layouts as **All Items**. Switch with the three buttons at the top right of the page:
+
+- **Photo cards**, the default: one card per record with the item's cover photo, or its item type's icon when it has no photo, then the item name, the page's dates and details, and the record's status.
+- **Compact cards**: the same facts beside a small photo, so more records fit on the screen.
+- **List**: a table with a small photo before the item name and one column per detail.
+
+Each page remembers the layout you pick on this device, apart from **All Items** and from the other pages. A card opens its item when you click anywhere on it; in the list, click the item name.
+
 ## Warranties
 
 A warranty is tracked as a single expiry date on an item, plus optional notes. Inventario uses that date to sort your items into status buckets and to send reminders before cover runs out.
@@ -72,13 +82,13 @@ overlap: **More than 60 days left**, **Expiring soon**, **Expired** and
 **No end date**. With the list's default of hiding inactive items, select
 the first two to list the same items as **Covered today**.
 
-Each row shows the item name, its area, the expiry date, and a colored "**N days left**" or "**N days ago**" line so you can see urgency at a glance. Click any row to jump straight to that item's **Warranty** tab.
+Each item shows its photo, its name and area, the warranty status icon, the end date, and a colored "**N days left**" or "**N days ago**" so you can see urgency at a glance. Click an item to jump straight to its **Warranty** tab. The page can show [photo cards, compact cards or a list](#layouts).
 
 ## Lent out (loans)
 
 When you lend something to a friend, family member, or colleague, you can record who has it and when it's due back. Inventario keeps the item in your inventory but marks it as **Lent out**, and can remind you when a return is due or overdue.
 
-![The Lent out page showing a table of loans with item, borrower, lent and due dates, and a status badge per row](../../assets/screenshots/lent-out.png)
+![The Lent out page showing photo cards of lent items, each with the borrower, the lent and due dates, and a status badge](../../assets/screenshots/lent-out.png)
 
 :::note
 Like warranties and maintenance, lending can't be tracked on a bundle (an item with a quantity greater than 1). If the **Lend out…** button is missing, split the item into separate units to lend one out.
@@ -122,14 +132,14 @@ Each tab counts the entire group. If a tab is empty, choose **Show all**
 to return to the history. Before the first loan or repair, **Open items**
 takes you to the current group to choose an item.
 
-Open **Lent out** in the sidebar for a group-wide table of every loan. Filter with the tabs along the top:
+Open **Lent out** in the sidebar for a group-wide list of every loan. Filter with the tabs along the top:
 
 - **All** — every loan (the default).
 - **Open** — every loan not yet returned, overdue ones included.
 - **Overdue** — open loans past the due-back date.
 - **Returned** — closed loans.
 
-Each row shows the item, borrower (with contact if you added one), lent date, due date, and a status badge — **Open**, **Overdue by N days**, or **Returned** on a given date. Click an item name to open it and manage the loan from its **Lend** tab.
+Each loan shows the item's photo and name, the borrower (with contact if you added one), the lent date, the due date, and a status badge: **Open**, **Overdue by N days**, or **Returned** on a given date. Click a loan to open its item and manage the loan from the **Lend** tab. The page can show [photo cards, compact cards or a list](#layouts).
 
 ## In service (repairs)
 
@@ -162,9 +172,9 @@ Finished services move to a **Past services** list below the card.
 ### The In service page
 
 The sidebar counts and tabs work [the same way as for loans](#the-lent-out-page).
-Use the page controls below the table for more than 50 records.
+Use the page controls below the list for more than 50 records.
 
-Open **In service** in the sidebar for a group-wide table of every service record, with the item, provider, reason, dates, cost, and a status: **At provider**, **Overdue by N days** once the expected-back date has passed, or **Back** on the return date. The tabs along the top show **All**, **Open**, **Overdue**, or **Completed** records.
+Open **In service** in the sidebar for a group-wide list of every service record, with the item's photo and name, the provider, reason, dates, cost, and a status: **At provider**, **Overdue by N days** once the expected-back date has passed, or **Back** on the return date. The tabs along the top show **All**, **Open**, **Overdue**, or **Completed** records. Click a record to open its item. The page can show [photo cards, compact cards or a list](#layouts).
 
 ## Maintenance schedules
 
@@ -202,7 +212,7 @@ Cards are tinted and badged by urgency: **Overdue** (with how many days) or **Du
 
 ### The Maintenance page
 
-Open **Maintenance** in the sidebar for a group-wide table of every schedule, sorted by next-due date. Each row shows the item, the schedule title and its interval, the next-due date (with an **Overdue** or **Due soon** badge), and when it was last done. Click an item name to open its **Maintenance** tab. Rows that are overdue or due soon are highlighted. Paused schedules stay in the list. When there are more than 100 schedules, use the page numbers below the table.
+Open **Maintenance** in the sidebar for a group-wide list of every schedule, sorted by next-due date. Each schedule shows the item's photo and name, the schedule title and its interval, the next-due date, when it was last done, and an **Overdue**, **Due soon** or **Paused** badge. Click a schedule to open its item's **Maintenance** tab. In the list layout, rows that are overdue or due soon are highlighted. Paused schedules stay in the list. When there are more than 100 schedules, use the page numbers below the list. The page can show [photo cards, compact cards or a list](#layouts).
 
 ## Item reminders
 
@@ -238,7 +248,7 @@ The list shows only items that are **In Use**. An item marked with an end status
 
 ![The Upcoming page listing item reminders, warranty expiries, loans and maintenance by date, with tabs for each kind and a period selector](../../assets/screenshots/upcoming.png)
 
-Use the tabs (**All**, **Reminders**, **Warranties**, **Loans**, **Maintenance**) to narrow the list, and the period selector to look **Next 30 days** (the default), **Next 90 days**, or **Next 12 months** ahead. Overdue loans and maintenance always show, whatever the period. Each row shows the item, what the date is, the date, and how many days are left or how long it is overdue; click it to open the item on the matching tab.
+Use the tabs (**All**, **Reminders**, **Warranties**, **Loans**, **Maintenance**) to narrow the list, and the period selector to look **Next 30 days** (the default), **Next 90 days**, or **Next 12 months** ahead. Overdue loans and maintenance always show, whatever the period. Each entry shows the item's photo and name, what the date is, the date, and how many days are left or how long it is overdue; click it to open the item on the matching tab. The page can show [photo cards, compact cards or a list](#layouts).
 
 ## Reminder emails
 

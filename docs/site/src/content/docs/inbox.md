@@ -42,6 +42,14 @@ for more than one reason.
 The newest drafts come first, then the items, then the batches of files,
 newest first. A long inbox is split into pages of 50 rows.
 
+Like the other Follow-up pages, the inbox shows its rows as photo cards
+(the default), compact cards or a list; switch with the three buttons at
+the top right of the page, which remembers your choice on this device. An
+item to review shows its cover photo, or its item type's icon when it has
+none; a draft and a batch of files show the draft and file icons. Each row
+keeps its buttons in every layout. See
+[Photo cards, compact cards or a list](../warranties-loans-maintenance/#layouts).
+
 ## Finish a draft
 
 - **Continue** opens the draft in the **Add item** dialog on top of the inbox,

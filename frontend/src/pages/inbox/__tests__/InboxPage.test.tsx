@@ -15,6 +15,7 @@ import { __resetHttpForTests } from "@/lib/http"
 import { InboxPage } from "@/pages/inbox/InboxPage"
 import { toastSpies } from "@/test/global-mocks"
 import { apiUrl, authHandlers, groupHandlers, inboxHandlers } from "@/test/handlers"
+import { coverPayload, expectRowInEveryView } from "@/test/itemViews"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 import type { Schema } from "@/types"
@@ -114,6 +115,36 @@ describe("<InboxPage />", () => {
     expect(screen.getByTestId("inbox-tab-all")).toHaveTextContent("All (3)")
     expect(screen.getByTestId("inbox-tab-draft")).toHaveTextContent("Drafts (2)")
     expect(screen.getByTestId("inbox-tab-item_draft")).toHaveTextContent("Items to review (1)")
+  })
+
+  it("shows each record with its photo or icon, reason and actions in every layout", async () => {
+    const fake = inboxHandlers.backend(SLUG, [
+      inboxHandlers.draft("d1", "Cordless drill", { file_count: 2 }),
+      inboxHandlers.itemDraft("c1", "Bike", { item_type: "equipment", cover: coverPayload("c1") }),
+    ])
+    server.use(
+      ...authHandlers.signedIn(),
+      ...groupHandlers.list(groups),
+      members("user"),
+      ...fake.handlers
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await expectRowInEveryView(user, {
+      prefix: "inbox",
+      rowTestId: "inbox-row-commodity-c1",
+      coverId: "c1",
+      texts: ["Bike", "Marked as draft"],
+      storageKey: "inbox:viewMode",
+    })
+    // A draft is not an item yet: its row shows the draft icon and keeps
+    // its actions in the table.
+    const draftRow = screen.getByTestId("inbox-row-draft-d1")
+    expect(within(draftRow).getByTestId("inbox-thumb")).toHaveAttribute("data-state", "fallback")
+    expect(within(draftRow).getByTestId("inbox-resume-d1")).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId("inbox-row-commodity-c1")).getByTestId("inbox-review-c1")
+    ).toBeInTheDocument()
   })
 
   it("lists the batches of files that are not finished, with their progress", async () => {

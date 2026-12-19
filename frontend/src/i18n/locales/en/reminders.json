@@ -84,6 +84,13 @@
     "updated": "Reminder updated."
   },
   "upcoming": {
+    "column": {
+      "date": "Date",
+      "due": "When",
+      "item": "Item",
+      "kind": "Kind",
+      "title": "Details"
+    },
     "empty": "Nothing coming up in this period.",
     "subtitle": "Reminders, warranty expiries, loans and maintenance across the group, by date.",
     "tabAll": "All",

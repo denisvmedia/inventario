@@ -1,5 +1,7 @@
 import { http, HttpResponse } from "msw"
 
+import type { ItemRefPayload } from "@/features/commodities/api"
+
 import { apiUrl } from "."
 
 // Maintenance schedule attributes mirror models.MaintenanceSchedule —
@@ -17,7 +19,7 @@ type ScheduleAttrs = {
 }
 
 type ScheduleWithCommodity = ScheduleAttrs & {
-  commodity?: { id: string; name: string; short_name?: string }
+  commodity?: ItemRefPayload
 }
 
 // listForCommodity backs GET /commodities/{id}/maintenance — flat

@@ -2035,6 +2035,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2805 by the 2026-11-24 goal to implement the open enhancements
 - **Reversion plan**: Reconcile when the upstream mock adds an Upcoming view.
 
+#### 2026-12-19 — Warranties page: Items card views instead of the row list
+
+- **Issue/PR**: branch `feat/follow-up-list-views`
+- **Mock**: [`WarrantiesView.tsx`](../../design-mocks/src/views/WarrantiesView.tsx) draws the summary cards, the line tab strip, and under each tab one `Card p-0` list whose rows carry a status icon, the item name, a muted area line, and the date with days left on the right.
+- **Reality**: The summary cards and the tabs are drawn as the mock draws them. Under the tabs the page uses the shared Items views (`components/items/ItemCollection.tsx`): photo cards by default, compact cards, or a list table, chosen with the same three-button toggle as All Items in the page header and kept per page in `localStorage` (`warranties:viewMode`). Each card and each list row shows the item's cover photo (or its item type icon), the name, the area, the warranty status icon, and the end date with "N days left" or "N days ago" in the row's tone. A card or the item name opens the item's Warranty tab, as a row did.
+- **Why**: The owner asked for the Follow-up pages to show items the way All Items does, with photos and a choice of layout. A photo identifies an item faster than its name in a row list.
+- **Approved by**: user (explicit), 2026-12-19, at their request.
+- **Reversion plan**: Reconcile when the upstream mock draws the warranties list with item photos or a layout toggle.
+
+#### 2026-12-19 — Follow-up pages the mock does not draw: Items card views
+
+- **Issue/PR**: branch `feat/follow-up-list-views`
+- **Mock**: No view for the Inbox, Upcoming, Maintenance, Lent out or In service pages exists in `design-mocks/src/views/`. The earlier entries here built them from the warranties row list or a `<Table>`.
+- **Reality**: The Lent out page, which the mock does not draw, now uses the Items card views, and so do the Inbox, Upcoming, Maintenance and In service pages. Each keeps its header, tabs, counts, filters, pagination and row actions, and puts the shared `ItemCollection` below them: photo cards by default, compact cards, or a list table with a 36 px photo before the item name, chosen with the All Items toggle in the page header and kept per page in `localStorage` (`inbox:viewMode`, `upcoming:viewMode`, `maintenance:viewMode`, `loans:viewMode`, `services:viewMode`). Cards carry each page's facts (borrower and loan dates, provider and service dates, schedule and due dates, kind and date with days left, inbox reasons) and its status badge; the Inbox keeps its row buttons in every layout, and a draft or a batch of files shows its own icon in place of a photo. The list layout keeps the columns of the old tables. The toggle is hidden before the page has its first record.
+- **Why**: Not present in mock. The owner asked for the Lent out page, then every Follow-up page, to list items like All Items does, with photos and a choice of layout; one shared component keeps the six pages and All Items alike.
+- **Approved by**: user (explicit), 2026-12-19, at their request.
+- **Reversion plan**: Reconcile when the upstream mock adds these views.
+
 ### Empty / Error / Loading states
 
 #### 2026-12-17 — Welcome page without sample figures, with an invitation hint

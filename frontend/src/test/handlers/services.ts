@@ -1,5 +1,7 @@
 import { http, HttpResponse } from "msw"
 
+import type { ItemRefPayload } from "@/features/commodities/api"
+
 import { apiUrl } from "."
 
 // ServiceAttrs mirrors models.CommodityService — `commodity_id`,
@@ -19,7 +21,7 @@ type ServiceAttrs = {
 }
 
 type ServiceWithCommodity = ServiceAttrs & {
-  commodity?: { id: string; name: string; short_name?: string }
+  commodity?: ItemRefPayload
 }
 
 export function listForCommodity(slug: string, commodityID: string, items: ServiceAttrs[] = []) {

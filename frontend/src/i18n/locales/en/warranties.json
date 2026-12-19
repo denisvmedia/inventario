@@ -1,5 +1,11 @@
 {
   "list": {
+    "column": {
+      "area": "Area",
+      "ends": "Ends",
+      "item": "Item",
+      "status": "Status"
+    },
     "empty": {
       "covered": "No item is under warranty today.",
       "expired": "No warranty has expired.",

@@ -1,5 +1,7 @@
 import { http, HttpResponse } from "msw"
 
+import type { ItemRefPayload } from "@/features/commodities/api"
+
 import { apiUrl } from "."
 
 // Loan attributes mirror models.CommodityLoan — `commodity_id`,
@@ -16,7 +18,7 @@ type LoanAttrs = {
 }
 
 type LoanWithCommodity = LoanAttrs & {
-  commodity?: { id: string; name: string; short_name?: string }
+  commodity?: ItemRefPayload
 }
 
 // listForCommodity backs GET /commodities/{id}/loans — entities are

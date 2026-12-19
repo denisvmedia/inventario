@@ -2,12 +2,17 @@
 // Hooks live in `./hooks.ts`. Backed by
 // `/g/{slug}/commodities/{id}/reminders`, `/g/{slug}/reminders/{id}` and
 // `/g/{slug}/upcoming`.
+import { normalizeItemRef, type ItemRef, type ItemRefPayload } from "@/features/commodities/api"
 import { http } from "@/lib/http"
 import type { Schema } from "@/types"
 
 export type ReminderRepeatUnit = Schema<"models.ReminderRepeatUnit">
 export type Reminder = Schema<"jsonapi.CommodityReminderView"> & { id: string }
-export type UpcomingItem = Schema<"jsonapi.UpcomingItem">
+type UpcomingItemPayload = Omit<Schema<"jsonapi.UpcomingItem">, "commodity"> & {
+  commodity?: ItemRefPayload
+}
+// One date of the Upcoming list, with the item's photo on its reference.
+export type UpcomingItem = Omit<UpcomingItemPayload, "commodity"> & { commodity?: ItemRef }
 export type UpcomingKind = NonNullable<UpcomingItem["kind"]>
 
 export const REMINDER_REPEAT_UNITS: readonly ReminderRepeatUnit[] = [
@@ -47,7 +52,7 @@ interface ReminderEnvelope {
 }
 
 interface UpcomingEnvelope {
-  data?: UpcomingItem[]
+  data?: UpcomingItemPayload[]
   meta?: { days?: number; total?: number }
 }
 
@@ -104,5 +109,11 @@ export async function listUpcoming(
   signal?: AbortSignal
 ): Promise<{ items: UpcomingItem[]; days: number }> {
   const body = await http.get<UpcomingEnvelope>(`/upcoming?days=${days}`, { signal })
-  return { items: body.data ?? [], days: body.meta?.days ?? days }
+  return {
+    items: (body.data ?? []).map(({ commodity, ...rest }) => ({
+      ...rest,
+      commodity: normalizeItemRef(commodity),
+    })),
+    days: body.meta?.days ?? days,
+  }
 }

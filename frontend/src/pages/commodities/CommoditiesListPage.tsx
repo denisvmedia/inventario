@@ -25,8 +25,6 @@ import {
   EyeOff,
   FileUp,
   LayoutGrid,
-  LayoutList,
-  List,
   ListFilter,
   MapPinOff,
   Package,
@@ -61,7 +59,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
 import {
   Sheet,
   SheetClose,
@@ -73,7 +70,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { useBelowSm, useCloseOnHistoryBack } from "@/components/ui/dialog-phone"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
   CustomFieldColumnItems,
   CustomFieldColumnsMenu,
@@ -86,7 +82,6 @@ import {
   CommodityPhotoCard,
   CommodityBadges,
   CommodityPhotoGrid,
-  CommodityPhotoGridSkeleton,
   type CommodityCardProps,
 } from "@/components/items/CommodityPhotoCard"
 import { CommodityFormDialog } from "@/components/items/CommodityFormDialog"
@@ -157,7 +152,18 @@ import {
   type CommoditiesPageSize,
 } from "@/features/commodities/listContext"
 import { useCommoditySelection } from "@/features/commodities/selection"
-import { AREA_VIEW_MODE_KEY, COMMODITIES_VIEW_MODE_KEY } from "@/features/commodities/viewMode"
+import {
+  AREA_VIEW_MODE_KEY,
+  COMMODITIES_VIEW_MODE_KEY,
+  isItemViewMode,
+  type ItemViewMode,
+} from "@/features/commodities/viewMode"
+import {
+  CompactCardGrid,
+  ItemViewSkeleton,
+  ItemViewToggleButtons,
+  useItemViewModes,
+} from "@/components/items/ItemCollection"
 import { useGroupMigrationLock } from "@/features/currency-migration/lock"
 import { useOptionalAuth } from "@/features/auth/AuthContext"
 import { addItemSlot } from "@/features/commodities/draft"
@@ -188,11 +194,8 @@ import { Pagination } from "@/components/common/Pagination"
 
 // "grid" is the photo card grid, "compact" the cards with a small
 // thumbnail, "list" the table.
-type ViewMode = "grid" | "compact" | "list"
-
-function isViewMode(value: unknown): value is ViewMode {
-  return value === "grid" || value === "compact" || value === "list"
-}
+type ViewMode = ItemViewMode
+const isViewMode = isItemViewMode
 
 // /commodities — full Items list with server-side pagination, filter,
 // sort, search, bulk select + actions, a photo cards / compact cards / list
@@ -1747,32 +1750,14 @@ function SortMenu(props: ToolbarProps) {
   )
 }
 
-function useViewModes(): { mode: ViewMode; label: string; Icon: LucideIcon }[] {
-  const { t } = useTranslation()
-  return [
-    { mode: "grid", label: t("commodities:list.viewGrid"), Icon: LayoutGrid },
-    { mode: "compact", label: t("commodities:list.viewCompact"), Icon: LayoutList },
-    { mode: "list", label: t("commodities:list.viewList"), Icon: List },
-  ]
-}
-
 function LayoutToggles(props: ToolbarProps) {
-  const modes = useViewModes()
-  return modes.map(({ mode, label, Icon }) => (
-    <Button
-      key={mode}
-      variant={props.viewMode === mode ? "secondary" : "ghost"}
-      size="icon"
-      className="size-8"
-      onClick={() => props.onSetViewMode(mode)}
-      aria-label={label}
-      aria-pressed={props.viewMode === mode}
-      title={label}
-      data-testid={`commodities-view-${mode}`}
-    >
-      <Icon className="size-4" aria-hidden="true" />
-    </Button>
-  ))
+  return (
+    <ItemViewToggleButtons
+      value={props.viewMode}
+      onChange={props.onSetViewMode}
+      testIdPrefix="commodities"
+    />
+  )
 }
 
 // The phone's filter panel: a bottom sheet with the same filter menus as the
@@ -1865,7 +1850,7 @@ function FiltersPanel({
 // usual direction; the order is a choice of its own.
 function ViewOptionsMenu(props: ToolbarProps) {
   const { t } = useTranslation()
-  const modes = useViewModes()
+  const modes = useItemViewModes()
   const sortableFields = (props.customFields ?? []).filter(isSortableField)
   const current = props.customFieldSort ? `cf:${props.customFieldSort}` : props.sort
   // A sort by a field that cannot be picked (a deleted one) still shows.
@@ -1988,50 +1973,7 @@ function ViewOptionsMenu(props: ToolbarProps) {
 // ---- Loading / Empty ----------------------------------------------------
 
 function ListLoading({ viewMode }: { viewMode: ViewMode }) {
-  if (viewMode === "grid") return <CommodityPhotoGridSkeleton />
-  if (viewMode === "list") {
-    return (
-      <Card className="overflow-hidden p-0" data-testid="commodities-loading">
-        <ul>
-          {Array.from({ length: 5 }).map((_, i) => (
-            <li key={i}>
-              {i > 0 ? <Separator /> : null}
-              <div className="flex items-center gap-3 px-5 py-3.5">
-                <Skeleton className="size-9 rounded-lg" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-3 w-full max-w-40" />
-                  <Skeleton className="h-3 w-full max-w-24" />
-                </div>
-                <Skeleton className="h-3 w-full max-w-20" />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    )
-  }
-  return (
-    <div
-      className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3"
-      data-testid="commodities-loading"
-    >
-      {Array.from({ length: 6 }).map((_, i) => (
-        <Card key={i}>
-          <CardHeader>
-            <Skeleton className="size-9 rounded-lg" />
-            <Skeleton className="mt-2 h-4 w-32" />
-            <Skeleton className="h-3 w-full max-w-24" />
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-between">
-              <Skeleton className="h-3 w-full max-w-20" />
-              <Skeleton className="h-3 w-12" />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  )
+  return <ItemViewSkeleton view={viewMode} />
 }
 
 interface EmptyStateProps {
@@ -2153,15 +2095,9 @@ function CommoditiesGrid({
     )
   }
   return (
-    <div className="@container">
-      <div
-        className="grid grid-cols-1 gap-2 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4"
-        data-testid="commodities-grid"
-        data-view="compact"
-      >
-        {cards}
-      </div>
-    </div>
+    <CompactCardGrid data-testid="commodities-grid" data-view="compact">
+      {cards}
+    </CompactCardGrid>
   )
 }
 

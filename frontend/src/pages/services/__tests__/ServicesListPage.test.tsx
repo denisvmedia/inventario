@@ -12,6 +12,7 @@ import { __resetGroupContextForTests, setCurrentGroupSlug } from "@/lib/group-co
 import { __resetHttpForTests } from "@/lib/http"
 import { ServicesListPage } from "@/pages/services/ServicesListPage"
 import { groupHandlers, serviceHandlers } from "@/test/handlers"
+import { coverPayload, expectRowInEveryView } from "@/test/itemViews"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 import type { Schema } from "@/types"
@@ -68,7 +69,7 @@ describe("<ServicesListPage />", () => {
     )
   })
 
-  it("renders the table with one row per service + commodity link + cost", async () => {
+  it("renders one row per service + commodity link + cost", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
       ...serviceHandlers.listGroup(SLUG, [
@@ -112,6 +113,41 @@ describe("<ServicesListPage />", () => {
     // Cost column rendered when both fields set.
     expect(row2).toHaveTextContent("245.00")
     expect(row2).toHaveTextContent("EUR")
+  })
+
+  it("shows each service with its photo, provider, dates and status in every layout", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...serviceHandlers.listGroup(SLUG, [
+        {
+          id: "svc-1",
+          commodity_id: "c1",
+          provider_name: "Apple Service",
+          provider_contact: "+1 800-275-2273",
+          reason: "screen replacement",
+          sent_at: "2026-04-01",
+          expected_return_at: "2026-04-15",
+          returned_at: null,
+          cost_amount: "245.00",
+          cost_currency: "EUR",
+          commodity: {
+            id: "c1",
+            name: "MacBook Pro",
+            type: "electronics",
+            cover: coverPayload("c1"),
+          },
+        },
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await expectRowInEveryView(user, {
+      prefix: "in-service",
+      rowTestId: "in-service-row-svc-1",
+      coverId: "c1",
+      texts: ["MacBook Pro", "Apple Service", "screen replacement", "245.00 EUR", "Overdue by"],
+      storageKey: "services:viewMode",
+    })
   })
 
   it("renders a cost of 0 and leaves a row with no cost blank", async () => {
@@ -202,7 +238,7 @@ describe("<ServicesListPage />", () => {
     )
     const user = userEvent.setup()
     renderPage()
-    await screen.findByTestId("in-service-table")
+    await screen.findByTestId("in-service-list")
     for (const [tab, count] of Object.entries({ all: 54, open: 53, overdue: 1, completed: 1 })) {
       await waitFor(() =>
         expect(screen.getByTestId("in-service-state-" + tab)).toHaveTextContent(`(${count})`)

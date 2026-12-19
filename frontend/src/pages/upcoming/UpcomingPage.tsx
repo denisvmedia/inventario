@@ -16,7 +16,6 @@ import { ScrollableTabsList, ScrollableTabsTrigger } from "@/components/common/S
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Card } from "@/components/ui/card"
 import { Page, PageHeader } from "@/components/ui/page"
 import {
   Select,
@@ -25,8 +24,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  ItemCollection,
+  ItemCollectionRow,
+  ItemViewToggle,
+  useStoredItemView,
+} from "@/components/items/ItemCollection"
+import { FOLLOW_UP_VIEW_MODE_KEYS } from "@/features/commodities/viewMode"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { isSectionHidden, type GroupSection } from "@/features/group/sections"
@@ -117,6 +121,7 @@ export function UpcomingPage() {
   }, [items])
 
   const rows = kind === "all" ? items : items.filter((it) => it.kind === kind)
+  const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.upcoming)
 
   function setParam(name: string, value: string | null) {
     const params = new URLSearchParams(searchParams)
@@ -132,27 +137,30 @@ export function UpcomingPage() {
         title={t("reminders:upcoming.title")}
         subtitle={t("reminders:upcoming.subtitle")}
         actions={
-          <Select
-            value={String(windowDays)}
-            onValueChange={(v) => setParam("days", v === String(DEFAULT_WINDOW) ? null : v)}
-          >
-            <SelectTrigger
-              className="w-40"
-              aria-label={t("reminders:upcoming.windowLabel")}
-              data-testid="upcoming-window"
+          <>
+            <ItemViewToggle value={view} onChange={setView} testIdPrefix="upcoming" />
+            <Select
+              value={String(windowDays)}
+              onValueChange={(v) => setParam("days", v === String(DEFAULT_WINDOW) ? null : v)}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {WINDOW_OPTIONS.map((d) => (
-                <SelectItem key={d} value={String(d)}>
-                  {d === 365
-                    ? t("reminders:upcoming.windowYear")
-                    : t("reminders:upcoming.windowDays", { count: d })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="w-40"
+                aria-label={t("reminders:upcoming.windowLabel")}
+                data-testid="upcoming-window"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WINDOW_OPTIONS.map((d) => (
+                  <SelectItem key={d} value={String(d)}>
+                    {d === 365
+                      ? t("reminders:upcoming.windowYear")
+                      : t("reminders:upcoming.windowDays", { count: d })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
         }
       />
 
@@ -175,44 +183,45 @@ export function UpcomingPage() {
           ))}
         </ScrollableTabsList>
         <TabsContent value={kind}>
-          {upcoming.isPending ? (
-            <div className="flex flex-col gap-2" data-testid="upcoming-loading">
-              <Skeleton className="h-14" />
-              <Skeleton className="h-14" />
-              <Skeleton className="h-14" />
-            </div>
-          ) : upcoming.isError ? (
+          {upcoming.isError ? (
             <ListLoadError testId="upcoming-error" onRetry={() => void upcoming.refetch()} />
-          ) : rows.length === 0 ? (
-            <div
-              className="flex flex-col items-center gap-2 py-12 text-center"
-              data-testid="upcoming-empty"
-            >
-              <CalendarDays className="size-8 text-muted-foreground/30" aria-hidden="true" />
-              <p className="text-sm text-muted-foreground">{t("reminders:upcoming.empty")}</p>
-              {kind !== "all" ? (
-                <Button size="sm" variant="outline" onClick={() => setParam("kind", null)}>
-                  {t("common:tracking.showAll")}
-                </Button>
-              ) : (
-                <Button size="sm" asChild>
-                  <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
-                    {t("common:tracking.openItems")}
-                  </Link>
-                </Button>
-              )}
-            </div>
           ) : (
-            <Card className="overflow-hidden p-0" data-testid="upcoming-list">
-              <ul>
-                {rows.map((it, i) => (
-                  <li key={`${it.kind}-${it.source_id}-${it.date}`}>
-                    {i > 0 ? <Separator /> : null}
-                    <UpcomingRow item={it} slug={slug} />
-                  </li>
-                ))}
-              </ul>
-            </Card>
+            <ItemCollection
+              view={view}
+              rows={rows}
+              rowKey={(it) => `${it.kind}-${it.source_id}-${it.date}`}
+              testId="upcoming"
+              label={t("reminders:upcoming.title")}
+              loading={upcoming.isPending}
+              empty={
+                <div
+                  className="flex flex-col items-center gap-2 py-12 text-center"
+                  data-testid="upcoming-empty"
+                >
+                  <CalendarDays className="size-8 text-muted-foreground/30" aria-hidden="true" />
+                  <p className="text-sm text-muted-foreground">{t("reminders:upcoming.empty")}</p>
+                  {kind !== "all" ? (
+                    <Button size="sm" variant="outline" onClick={() => setParam("kind", null)}>
+                      {t("common:tracking.showAll")}
+                    </Button>
+                  ) : (
+                    <Button size="sm" asChild>
+                      <Link to={`/g/${encodeURIComponent(slug)}/commodities`}>
+                        {t("common:tracking.openItems")}
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              }
+              itemHeader={t("reminders:upcoming.column.item")}
+              columns={[
+                { id: "kind", header: t("reminders:upcoming.column.kind") },
+                { id: "title", header: t("reminders:upcoming.column.title") },
+                { id: "date", header: t("reminders:upcoming.column.date") },
+                { id: "due", header: t("reminders:upcoming.column.due") },
+              ]}
+              renderRow={(it) => <UpcomingRow item={it} slug={slug} />}
+            />
           )}
         </TabsContent>
       </Tabs>
@@ -229,44 +238,54 @@ function UpcomingRow({ item, slug }: { item: UpcomingItem; slug: string }) {
   const overdue = days < 0
   const soon = !overdue && days <= 7
   const commodity = item.commodity
-  const subtitle = [kindLabel(t, kind), item.title].filter(Boolean).join(" · ")
+  const label = kindLabel(t, kind)
+  const subtitle = [label, item.title].filter(Boolean).join(" · ")
   const tab = KIND_TABS[kind]
   const tone = overdue ? "text-destructive" : soon ? "text-primary" : "text-muted-foreground"
-
-  const inner = (
-    <>
-      <Icon className={cn("size-5 shrink-0", tone)} aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
-          {commodity?.name ?? t("reminders:upcoming.unknownItem")}
-        </p>
-        <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-      </div>
-      <div className="shrink-0 text-right">
-        <p className="text-sm font-medium">{item.date ? formatDate(item.date) : "—"}</p>
-        <p className={cn("text-xs", tone)}>
-          {overdue ? t("reminders:days.overdue", { count: -days }) : text.daysLeft(days)}
-        </p>
-      </div>
-    </>
-  )
-  const className =
-    "flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/50"
-  const testId = `upcoming-row-${kind}-${item.source_id ?? "unknown"}`
-  if (!commodity?.id) {
-    return (
-      <div className={className} data-testid={testId}>
-        {inner}
-      </div>
-    )
-  }
-  const href = `/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodity.id)}${
-    tab ? `?tab=${tab}` : ""
-  }`
+  const date = item.date ? formatDate(item.date) : "—"
+  const when = overdue ? t("reminders:days.overdue", { count: -days }) : text.daysLeft(days)
+  const kindIcon = <Icon className={cn("size-4 shrink-0", tone)} aria-hidden="true" />
   return (
-    <Link to={href} className={className} data-testid={testId}>
-      {inner}
-    </Link>
+    <ItemCollectionRow
+      entry={{
+        name: commodity?.name ?? t("reminders:upcoming.unknownItem"),
+        href: commodity?.id
+          ? `/g/${encodeURIComponent(slug)}/commodities/${encodeURIComponent(commodity.id)}${
+              tab ? `?tab=${tab}` : ""
+            }`
+          : undefined,
+        cover: commodity?.cover,
+        type: commodity?.type,
+        // Without an item, the row shows the kind's icon in place of its photo.
+        icon: commodity ? undefined : Icon,
+        testId: `upcoming-row-${kind}-${item.source_id ?? "unknown"}`,
+        details: [subtitle],
+        status: (
+          <span className="inline-flex min-w-0 items-center gap-1.5">
+            {kindIcon}
+            <span className="wrap-anywhere">
+              <span className="font-medium">{date}</span>
+              <span className={tone}> · {when}</span>
+            </span>
+          </span>
+        ),
+      }}
+      cells={[
+        <span key="kind" className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {kindIcon}
+          {label}
+        </span>,
+        <span key="title" className="text-muted-foreground wrap-anywhere">
+          {item.title || "—"}
+        </span>,
+        <span key="date" className="whitespace-nowrap">
+          {date}
+        </span>,
+        <span key="due" className={cn("whitespace-nowrap text-xs", tone)}>
+          {when}
+        </span>,
+      ]}
+    />
   )
 }
 

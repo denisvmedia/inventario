@@ -102,6 +102,13 @@
     "updated": "Připomínka upravena."
   },
   "upcoming": {
+    "column": {
+      "date": "Datum",
+      "due": "Kdy",
+      "item": "Položka",
+      "kind": "Druh",
+      "title": "Podrobnosti"
+    },
     "empty": "V tomto období nic nenastává.",
     "subtitle": "Připomínky, konce záruk, zápůjčky a údržba v celé skupině podle data.",
     "tabAll": "Vše",

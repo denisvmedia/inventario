@@ -30,6 +30,9 @@
       "personalDataExport": "Export osobních dat"
     }
   },
+  "itemCollection": {
+    "actions": "Akce"
+  },
   "listError": {
     "title": "Seznam se nepodařilo načíst",
     "description": "Požadavek selhal, proto se nic nezobrazuje. Neznamená to, že je seznam prázdný."

@@ -19,6 +19,9 @@ export interface FakeInboxEntry {
   file_count?: number
   intake?: { state: string; summary: Record<string, number> }
   source?: { name: string; url?: string }
+  // An item's type and photo, sent for entries of kind "commodity".
+  item_type?: string
+  cover?: { file_id: string; thumbnails: Record<string, string>; source: string }
 }
 
 export interface FakeInboxCheck {
