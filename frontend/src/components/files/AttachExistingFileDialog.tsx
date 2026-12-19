@@ -107,11 +107,12 @@ export function AttachExistingFileDialog({
   }
 
   // The file can be on another page by now, so ask for it by ID: that also
-  // signs a new URL for it.
+  // signs a new URL for it. The page is read again as well, so a row still on
+  // it, whose links the preview shows, agrees with the file.
   async function retryPreview(id: string) {
     const session = previewSession.current
     try {
-      const fresh = await getFile(id)
+      const [fresh] = await Promise.all([getFile(id), query.refetch()])
       if (previewSession.current === session) setPreviewed(fresh)
     } catch {
       // The preview tries its URL again and shows the error with Try again.

@@ -11,11 +11,11 @@ import {
   extractApiAuth,
   resolveActiveGroup,
 } from './includes/commodities-api.js'
-import { expectEntityFilesPanelCount, openFirstFileFromEntityPanel } from './includes/uploads.js'
+import { expectEntityFilesPanelCount } from './includes/uploads.js'
 
 test.use({ hasTouch: true, viewport: { width: 375, height: 812 } })
 
-test('inspect similar files by touch, attach one and remove the last link to an area', async ({
+test('inspect similar files by touch, attach them from the list and a preview, and remove the last links to an area', async ({
   page,
   request,
 }) => {
@@ -82,16 +82,28 @@ test('inspect similar files by touch, attach one and remove the last link to an 
     await picker.getByTestId(`attach-existing-attach-${image}`).tap()
     await expect(picker.getByTestId(`attach-existing-attach-${image}`)).toHaveCount(0)
     await expect(picker.getByTestId(`attach-existing-attach-${pdf}`)).toBeEnabled()
+    // A mouse click on Attach in the preview. WebKit leaves the focus on the
+    // dialog rather than on the button; in no engine does it fall to <body>.
+    await picker.getByTestId(`attach-existing-preview-${pdf}`).tap()
+    await preview.getByTestId('attach-existing-preview-attach').click()
+    await expect(preview.getByTestId('attach-existing-preview-attached')).toBeVisible()
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false)
+    await preview.getByRole('button', { name: 'Close', exact: true }).tap()
     await picker.getByTestId('attach-existing-done').tap()
-    await expectEntityFilesPanelCount(page, 1)
+    await expectEntityFilesPanelCount(page, 2)
     await expect(page.getByTestId('entity-files-panel-attach-existing')).toHaveText(
       'Choose from Files',
     )
-    expect(await openFirstFileFromEntityPanel(page)).toBe(image)
-    await page.getByTestId(`file-link-remove-area-${area.id}`).tap()
-    await page.getByTestId('detach-confirm').tap()
-    await expect(page.getByTestId('detach-dialog')).toBeHidden()
-    await page.keyboard.press('Escape')
+    const sheet = page.getByTestId('file-detail-sheet')
+    for (const id of [image, pdf]) {
+      await page.getByTestId(`file-card-open-${id}`).tap()
+      await expect(sheet).toBeVisible()
+      await sheet.getByTestId(`file-link-remove-area-${area.id}`).tap()
+      await page.getByTestId('detach-confirm').tap()
+      await expect(page.getByTestId('detach-dialog')).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(sheet).toBeHidden()
+    }
     await expect(add).toBeVisible()
     await expectEntityFilesPanelCount(page, 0)
   } finally {

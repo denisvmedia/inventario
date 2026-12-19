@@ -208,7 +208,11 @@ test.describe("One file, several items (#2806)", () => {
     await expand.click();
     const attachHere = preview.getByTestId("attach-existing-preview-attach");
     await expect(attachHere).toBeInViewport({ ratio: 1 });
-    await attachHere.click();
+    // By keyboard: "Attached" takes the focus from the button it replaces.
+    // WebKit does not focus a button on a mouse click; area-file-picker
+    // covers the click.
+    await attachHere.focus();
+    await page.keyboard.press("Enter");
     await expect(
       preview.getByTestId("attach-existing-preview-attached"),
     ).toBeFocused();

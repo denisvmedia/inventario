@@ -114,7 +114,8 @@ export function PickerPreview({
             <Button
               type="button"
               variant="outline"
-              disabled={retrying}
+              // An answer from before an attach finished would drop its link.
+              disabled={retrying || disabled}
               onClick={async () => {
                 setRetrying(true)
                 await retry()
