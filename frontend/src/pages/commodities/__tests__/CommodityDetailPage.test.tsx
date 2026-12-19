@@ -1354,28 +1354,72 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     })
   }
 
-  it.each([1, 2, 48, 64])(
-    "opens %i photos in the sheet and restores focus before a second Escape",
-    async (count) => {
+  // f2 is the cover, last of `count` photos: on the first page up to 48,
+  // beyond it at 64.
+  function servePhotos(count: number) {
+    const ids = [...Array.from({ length: count - 1 }, (_, i) => "other-" + i), "f2"]
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture, coverFixture),
+      ...fileHandlers.detail(
+        SLUG,
+        "f2",
+        { id: "f2", title: "Cover", mime_type: "image/jpeg" },
+        { url: "/download", inline_url: "https://files.example.test/f2/inline" }
+      ),
+      ...photoFiles(ids)
+    )
+  }
+
+  it.each([
+    [1, 0, 0],
+    [2, 1, 0],
+    [30, 24, 5],
+    [48, 24, 23],
+    [64, 24, 39],
+  ])(
+    "leads Quick view with the cover of %i photos and lists %i others (+%i)",
+    async (count, shown, more) => {
       const user = userEvent.setup()
-      const ids = [...Array.from({ length: count - 1 }, (_, i) => "other-" + i), "f2"]
-      server.use(
-        ...groupHandlers.list(groupFixture),
-        ...areaHandlers.list(SLUG, areaFixture),
-        ...commodityHandlers.detail(SLUG, ID, commodityFixture, coverFixture),
-        ...fileHandlers.detail(
-          SLUG,
-          "f2",
-          { id: "f2", title: "Cover", mime_type: "image/jpeg" },
-          { url: "/download", inline_url: "https://files.example.test/f2/inline" }
-        ),
-        ...photoFiles(ids)
-      )
+      servePhotos(count)
       renderSheet()
-      const thumb = await screen.findByTestId("commodity-detail-thumb")
+      const cover = await screen.findByTestId("commodity-detail-cover")
+      // Across the scrolling area, uncropped, instead of a tile in the header.
+      expect(screen.getByTestId("commodity-preview-properties")).toContainElement(cover)
+      const header = screen.getByTestId("commodity-preview-header")
+      expect(within(header).queryByTestId("commodity-detail-thumb")).toBeNull()
+      const thumb = within(cover).getByTestId("commodity-detail-thumb")
       expect(thumb).toHaveAttribute("data-state", "image")
-      expect(thumb.style.width).toBe("96px")
-      const cover = screen.getByTestId("commodity-detail-cover")
+      expect(thumb.style.width).toBe("")
+      const img = within(cover).getByRole("img")
+      expect(img).toHaveClass("object-contain")
+      expect(img.getAttribute("srcset")).toContain("https://files.example.test/f2/large.jpg 600w")
+      expect(img).toHaveAttribute("sizes", "(min-width: 640px) 472px, calc(100vw - 40px)")
+      await waitFor(() =>
+        expect(cover).toHaveAccessibleName(
+          count > 1 ? `View ${count} photos of MacBook Pro 16` : "View photos of MacBook Pro 16"
+        )
+      )
+      const strip = screen.queryByTestId("commodity-preview-photo-strip")
+      if (shown) {
+        expect(strip).toHaveAccessibleName("Other photos of MacBook Pro 16")
+        const photos = within(strip!).getAllByTestId("commodity-preview-photo")
+        expect(photos).toHaveLength(shown)
+        expect(photos[0]).toHaveAccessibleName(`Open photo 2 of ${count}`)
+        expect(photos.at(-1)).toHaveAccessibleName(`Open photo ${shown + 1} of ${count}`)
+      } else {
+        expect(strip).toBeNull()
+      }
+      const rest = screen.queryByTestId("commodity-preview-photo-more")
+      if (more) {
+        expect(rest).toHaveTextContent(`+${more}`)
+        expect(rest).toHaveAccessibleName(`Show ${more} more photos`)
+      } else {
+        expect(rest).toBeNull()
+      }
+
+      // The cover opens the gallery on itself, first of all the photos.
       cover.focus()
       await user.keyboard("{Enter}")
       const viewer = await screen.findByTestId("file-image-viewer")
@@ -1390,10 +1434,12 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
       } else {
         const rail = await within(viewer).findByTestId("image-viewer-track")
         await waitFor(() => expect(within(rail).getAllByRole("button")).toHaveLength(count))
-        expect(rail.querySelectorAll("[aria-current=true]")).toHaveLength(1)
-        const other = within(rail).getAllByRole("button").at(-2)!
-        await user.click(other)
-        expect(other).toHaveAttribute("aria-current", "true")
+        expect(within(viewer).getByTestId("image-viewer-position")).toHaveTextContent(
+          `1 / ${count}`
+        )
+        const last = within(rail).getAllByRole("button").at(-1)!
+        await user.click(last)
+        expect(last).toHaveAttribute("aria-current", "true")
         expect(within(viewer).getByTestId("image-viewer-img")).toHaveAttribute(
           "src",
           "https://files.example.test/other-" + (count - 2) + "/inline"
@@ -1401,11 +1447,94 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
       }
       await user.keyboard("{Escape}")
       await waitFor(() => expect(cover).toHaveFocus())
+      // Paging through every photo for the viewer leaves the strip as it was.
+      expect(screen.queryAllByTestId("commodity-preview-photo")).toHaveLength(shown)
       expect(screen.getByTestId("commodity-detail-sheet")).toBeVisible()
       await user.keyboard("{Escape}")
       await waitFor(() => expect(screen.queryByTestId("commodity-detail-sheet")).toBeNull())
     }
   )
+
+  it("opens the gallery at a thumbnail's photo and returns to that thumbnail", async () => {
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture, coverFixture),
+      ...photoFiles()
+    )
+    const { container } = renderSheet()
+    const cover = await screen.findByTestId("commodity-detail-cover")
+    const strip = await screen.findByTestId("commodity-preview-photo-strip")
+    // The cover leads; the others keep their order.
+    const [first, second] = within(strip).getAllByTestId("commodity-preview-photo")
+    expect(first).toHaveAccessibleName("Open photo 2 of 3")
+    expect(second).toHaveAccessibleName("Open photo 3 of 3")
+    expect(first.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://files.example.test/f1/small.jpg"
+    )
+    expect(await axe(container)).toHaveNoViolations()
+
+    // The photo, then each thumbnail, then the rest of Quick view.
+    cover.focus()
+    await user.tab()
+    expect(first).toHaveFocus()
+    await user.tab()
+    expect(second).toHaveFocus()
+    await user.keyboard("{Enter}")
+    const viewer = await screen.findByTestId("file-image-viewer")
+    expect(within(viewer).getByTestId("image-viewer-position")).toHaveTextContent("3 / 3")
+    expect(within(viewer).getByTestId("image-viewer-img")).toHaveAttribute(
+      "src",
+      "https://files.example.test/f3/inline"
+    )
+    await user.click(within(viewer).getByTestId("image-viewer-prev"))
+    expect(within(viewer).getByTestId("image-viewer-img")).toHaveAttribute(
+      "src",
+      "https://files.example.test/f1/inline"
+    )
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(second).toHaveFocus())
+
+    await user.click(first)
+    expect(await screen.findByTestId("image-viewer-position")).toHaveTextContent("2 / 3")
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(first).toHaveFocus())
+    expect(screen.getByTestId("commodity-detail-sheet")).toBeVisible()
+  })
+
+  it("opens the gallery at the first photo the strip leaves out", async () => {
+    const user = userEvent.setup()
+    servePhotos(30)
+    renderSheet()
+    const rest = await screen.findByTestId("commodity-preview-photo-more")
+    await user.click(rest)
+    const viewer = await screen.findByTestId("file-image-viewer")
+    expect(within(viewer).getByTestId("image-viewer-position")).toHaveTextContent("26 / 30")
+    expect(within(viewer).getByTestId("image-viewer-img")).toHaveAttribute(
+      "src",
+      "https://files.example.test/other-24/inline"
+    )
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(rest).toHaveFocus())
+  })
+
+  it("keeps the type tile in the header and no photo area for an item without photos", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture),
+      ...photoFiles([])
+    )
+    renderSheet()
+    const header = await screen.findByTestId("commodity-preview-header")
+    const thumb = within(header).getByTestId("commodity-detail-thumb")
+    expect(thumb).toHaveAttribute("data-state", "fallback")
+    expect(thumb.style.width).toBe("48px")
+    expect(screen.queryByTestId("commodity-preview-photos")).toBeNull()
+    expect(screen.queryByTestId("commodity-detail-cover")).toBeNull()
+  })
 
   it("switches the sheet's gallery with the item and disables a broken cover", async () => {
     const user = userEvent.setup()
@@ -1460,6 +1589,7 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
   it("still offers the cover download if listing photos and inline preview fail", async () => {
     const user = userEvent.setup()
     serveItems([itemRow(ID, "MacBook Pro 16")])
+    let lists = 0
     server.use(
       ...sellerHandlers.list(SLUG),
       ...commodityHandlers.detail(SLUG, ID, commodityFixture, coverFixture),
@@ -1469,9 +1599,18 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
         { id: "f2", mime_type: "image/jpeg" },
         { url: "/download" }
       ),
-      http.get(apiUrl(`/g/${SLUG}/files`), () => HttpResponse.json({}, { status: 500 }))
+      http.get(apiUrl(`/g/${SLUG}/files`), ({ request }) => {
+        if (new URL(request.url).searchParams.get("category") === "images") lists++
+        return HttpResponse.json({}, { status: 500 })
+      })
     )
     renderSheet()
+    // The photo stays; the thumbnails under it say they failed.
+    const failed = await screen.findByTestId("commodity-preview-photos-error")
+    expect(failed).toHaveTextContent("Couldn't load the other photos.")
+    const before = lists
+    await user.click(within(failed).getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(lists).toBeGreaterThan(before))
     await user.click(await screen.findByTestId("commodity-detail-cover"))
     expect(await screen.findByTestId("image-viewer-download")).toHaveAttribute("href", "/download")
     expect(screen.queryByTestId("image-viewer-open")).toBeNull()

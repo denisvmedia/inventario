@@ -226,9 +226,10 @@ below it to check a long filename, description or list of attachments.
 
 ### Images
 
-Select the image to expand it. You can also open an item's gallery directly
-from its cover in Quick view or on the item page. It opens on the cover,
-including one you picked yourself.
+Select the image to expand it. You can also open an item's gallery from its
+cover on the item page, or from the cover or any photo thumbnail in Quick
+view. The gallery opens on the photo you selected, including a cover you
+picked yourself. In a gallery opened from Quick view, the cover comes first.
 
 ![An item gallery with the cover selected and three thumbnails along the bottom](../../assets/screenshots/item-gallery.png)
 
@@ -242,7 +243,8 @@ including one you picked yourself.
 - **Open in new tab** shows the original in another tab. **Download** saves
   a copy. You can also use your browser's image menu on the preview.
 - Close with **×** or `Esc`. If you opened the gallery from Quick view,
-  you're back in the same panel. Press `Esc` again to return to the list.
+  you're back in the same panel, on the photo you opened it from. Press `Esc`
+  again to return to the list.
 
 ### PDFs
 

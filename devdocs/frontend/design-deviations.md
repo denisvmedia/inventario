@@ -35,6 +35,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Items / Commodities
 
+#### 2026-12-19 — Quick view leads with the cover and the other photos
+
+- **Issue/PR**: branch feat/quick-view-hero-photo
+- **Mock**: [ItemDetail](../../design-mocks/src/components/ItemDetail.tsx) has no photo in the sheet header and shows the photos as a 3-column grid in the files section.
+- **Reality**: The sticky Quick view header keeps the title, status, Close, **View full details** and **Edit**, without the 96px cover; an item without a photo keeps its 48px type tile there (`frontend/src/pages/commodities/CommodityDetailPage.tsx`). The scrolling area starts with the cover across the panel, uncropped (`object-contain` on `bg-muted`, a 4:3 box no taller than 40% of the window), and a row of 64px square thumbnails of the other photos under it (`frontend/src/components/items/CommodityPreviewPhotos.tsx`). The row scrolls sideways, with the pointer-only chevrons of the item tab strip over an end that has more; it shows up to 24 photos and a **+N** tile that opens the gallery at the next one. The cover or a thumbnail opens the shared gallery at that photo, the cover first and the rest in the order of the row, and Escape returns the focus to what opened it. A cover that fails to load gives its place back to the type tile in the header. The full item page is unchanged.
+- **Why**: The owner found the 96px cover in the header smaller than the thumbnails in the file list and asked for a large main photo with the other photos one click away. The header stays short so its actions stay in reach; the row is one line so the location and the other properties still fit on the first screen of a laptop and a phone.
+- **Approved by**: user (explicit)
+- **Reversion plan**: Reconcile when the mock draws photos in the item sheet.
+
 #### 2026-12-17 — Change status menu in Quick view and full details
 
 - **Issue/PR**: #3299

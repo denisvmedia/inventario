@@ -86,9 +86,15 @@
     "assetId": "Asset ID",
     "backToList": "Back to items",
     "cover": {
+      "loadError": "Couldn't load the other photos.",
+      "morePhotos_one": "Show {{count}} more photo",
+      "morePhotos_other": "Show {{count}} more photos",
+      "morePhotosShort": "+{{number}}",
       "open": "View photos of {{name}}",
+      "openPhoto": "Open photo {{number}} of {{total}}",
       "openWithCount_one": "View {{count}} photo of {{name}}",
       "openWithCount_other": "View {{count}} photos of {{name}}",
+      "otherPhotos": "Other photos of {{name}}",
       "photoCount_one": "{{count}} photo",
       "photoCount_other": "{{count}} photos"
     },

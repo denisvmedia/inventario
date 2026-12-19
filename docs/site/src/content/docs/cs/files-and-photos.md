@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "d735959fe7ce9798f9e2401b1fa3046cdf0c0c06"
+sourceHash: "086c46b37fc501bdf713841b5902a2371ce0e429"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -241,9 +241,11 @@ připojení.
 
 ### Obrázky {#images}
 
-Výběrem obrázku jej zvětšíte. Galerii položky můžete také otevřít přímo z její
-titulní fotky v Rychlém náhledu nebo na stránce položky. Otevře se na titulní
-fotce, a to i na takové, kterou jste vybrali sami.
+Výběrem obrázku jej zvětšíte. Galerii položky můžete také otevřít z její
+titulní fotky na stránce položky, nebo z titulní fotky či kteréhokoli náhledu
+fotky v Rychlém náhledu. Galerie se otevře na vybrané fotce, a to i na titulní
+fotce, kterou jste vybrali sami. V galerii otevřené z Rychlého náhledu je
+titulní fotka první.
 
 ![Galerie položky s vybranou titulní fotkou a třemi náhledy dole](../../../assets/screenshots/item-gallery.png)
 
@@ -258,8 +260,8 @@ fotce, a to i na takové, kterou jste vybrali sami.
 - **Otevřít na nové kartě** zobrazí originál na jiné kartě. **Stáhnout** uloží
   kopii. Na náhledu můžete použít také nabídku obrázku ve vašem prohlížeči.
 - Zavřete tlačítkem **×** nebo klávesou `Esc`. Pokud jste galerii otevřeli
-  z Rychlého náhledu, vrátíte se do stejného panelu. Dalším stisknutím `Esc` se
-  vrátíte na seznam.
+  z Rychlého náhledu, vrátíte se do stejného panelu na fotku, ze které jste ji
+  otevřeli. Dalším stisknutím `Esc` se vrátíte na seznam.
 
 ### PDF {#pdfs}
 

@@ -215,6 +215,24 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
     await expect(trigger).toBeFocused();
     expect(page.url()).toBe(sheetUrl);
     expect(await scrollRegion.evaluate((el) => el.scrollTop)).toBe(scrolled);
+
+    // The cover spans the panel instead of sitting in the header, and the
+    // other photo waits as a thumbnail under it, opening the gallery on itself.
+    await expect(
+      sheet.getByTestId("commodity-preview-header").getByTestId("commodity-detail-thumb"),
+    ).toHaveCount(0);
+    const coverBox = await box(trigger);
+    expect(coverBox.right - coverBox.left).toBeGreaterThan(300);
+    const other = sheet.getByTestId("commodity-preview-photo");
+    await expect(other).toHaveCount(1);
+    await expect(other).toHaveAccessibleName("Open photo 2 of 2");
+    await other.focus();
+    await page.keyboard.press("Enter");
+    await expect(viewer).toBeVisible();
+    await expect(position).toHaveText("2 / 2");
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(other).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(listUrl);

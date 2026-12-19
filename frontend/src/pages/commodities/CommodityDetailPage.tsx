@@ -73,6 +73,7 @@ import { UploadFilesDialog } from "@/components/files/UploadFilesDialog"
 import { useFileDropZone } from "@/components/files/useFileDropZone"
 import { AssignLocationBanner } from "@/components/items/AssignLocationBanner"
 import { CommodityCoverPanel } from "@/components/items/CommodityCoverPanel"
+import { CommodityPreviewPhotos } from "@/components/items/CommodityPreviewPhotos"
 import { CommodityEditForm } from "@/components/items/CommodityEditForm"
 import { takePageBackSteps } from "@/components/ui/dialog-phone"
 import { keyboardFocused } from "@/components/ui/focus-recovery"
@@ -98,6 +99,7 @@ import { SuppliesTab } from "@/components/supplies/SuppliesTab"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { useAreas } from "@/features/areas/hooks"
 import { useFiles } from "@/features/files/hooks"
+import { coverHasImage, useCommodityGallery } from "@/features/files/useCommodityGallery"
 import { useLocations } from "@/features/locations/hooks"
 import { formatAssetId } from "@/features/commodities/asset-id"
 import { brandModelText } from "@/features/commodities/brand"
@@ -306,6 +308,13 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
     { enabled: enabled && !!id }
   )
   const fileCount = filesCount.data?.total ?? 0
+  // Quick view draws the cover with the item's other photos. Ask for them
+  // with the item, so the thumbnails usually arrive with the photo instead
+  // of pushing the properties down after it.
+  useCommodityGallery(id, false, isSheet && enabled)
+  // The cover Quick view could not load, by item and file. The header then
+  // shows the type tile in its place.
+  const [brokenCover, setBrokenCover] = useState<string | null>(null)
 
   // Tab selection is mirrored in the `?tab=` query string so deep
   // links from the warranties list / dashboard expiring panel land on
@@ -701,6 +710,8 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       : "#"
   const labelHref = slug && commodity.id ? labelsPageHref(slug, { items: [commodity.id] }) : "#"
   const assetId = formatAssetId(commodity.asset_number)
+  const coverKey = `${commodity.id}/${commodity.cover?.fileId}`
+  const previewPhotos = isSheet && coverHasImage(commodity.cover) && brokenCover !== coverKey
 
   // Save from the step-by-step dialog: closes it and the edit form under it.
   async function handleDialogSave(values: UpdateCommodityRequest) {
@@ -1043,23 +1054,17 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
               data-testid="commodity-preview-header"
             >
               <div className="flex items-start gap-3 pr-9">
-                <div className="shrink-0 short:[&>*]:!size-12">
-                  {commodity.cover ? (
-                    <CommodityCoverPanel
-                      compact
-                      commodity={commodity}
-                      className="short:[&>*]:!size-12"
-                    />
-                  ) : (
-                    <CommodityThumb
-                      type={type}
-                      icon={itemTypes.get(type)?.Icon}
-                      name={commodity.name}
-                      size={48}
-                      testId="commodity-detail-thumb"
-                    />
-                  )}
-                </div>
+                {/* The cover leads the scrolling area instead; an item
+                    without a photo keeps its type tile here. */}
+                {previewPhotos ? null : (
+                  <CommodityThumb
+                    type={type}
+                    icon={itemTypes.get(type)?.Icon}
+                    name={commodity.name}
+                    size={48}
+                    testId="commodity-detail-thumb"
+                  />
+                )}
                 <div className="min-w-0 space-y-1">
                   <h1
                     className="line-clamp-2 text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] short:line-clamp-1 short:text-base"
@@ -1101,6 +1106,13 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
           <DropOverlay
             label={t("files:entityPanel.dropOverlay_commodity")}
             hint={t("files:entityPanel.dropHint")}
+          />
+        ) : null}
+        {previewPhotos ? (
+          <CommodityPreviewPhotos
+            commodity={commodity}
+            onCoverError={() => setBrokenCover(coverKey)}
+            className="mb-1"
           />
         ) : null}
         <AssignLocationBanner
