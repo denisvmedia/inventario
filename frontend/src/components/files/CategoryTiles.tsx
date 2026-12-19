@@ -74,7 +74,9 @@ export function CategoryTiles({ active, counts, loading, onSelect }: CategoryTil
               }
             }}
             className={cn(
-              "group flex cursor-pointer flex-col items-start gap-1.5 p-3 text-left transition-all",
+              // A tab filters in place: the arrow of a button, not a link's
+              // hand, and not the text cursor a div would show.
+              "group flex cursor-default flex-col items-start gap-1.5 p-3 text-left transition-all",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               selected
                 ? "border-primary bg-primary/5 shadow-sm"

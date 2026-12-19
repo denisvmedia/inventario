@@ -615,7 +615,7 @@ describe("<FilesListPage />", () => {
     renderPage(`/g/${SLUG}/files?tags=invoice&view=list`)
     await screen.findByTestId("file-row-f1")
 
-    await user.click(within(screen.getByTestId("file-row-f1")).getByRole("button"))
+    await user.click(within(screen.getByTestId("file-row-f1")).getByRole("link"))
     await screen.findByTestId("file-detail-sheet")
     expect(screen.getByTestId("where")).toHaveTextContent(
       `/g/${SLUG}/files/f1?tags=invoice&view=list`

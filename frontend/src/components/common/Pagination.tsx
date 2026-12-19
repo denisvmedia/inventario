@@ -1,12 +1,21 @@
+import type { ComponentProps } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 
 export interface PaginationProps {
   page: number
   totalPages: number
-  onChange: (page: number) => void
+  /** Changes the page of a list that keeps it in memory. */
+  onChange?: (page: number) => void
+  /**
+   * The address of a page, for a list that keeps its page in the URL. The
+   * page controls are then links, which replace the current history entry
+   * so Back leaves the list rather than stepping through its pages.
+   */
+  hrefFor?: (page: number) => string
   /** Distinguishes the nav and its page buttons when a view has more than one. */
   testId?: string
 }
@@ -15,10 +24,27 @@ export interface PaginationProps {
  * Server-side pager shared by every paginated list (#2467). Renders nothing
  * about the data itself: the caller owns the page state and the query, and
  * hides the whole control when there is only one page.
+ *
+ * A list whose page is in the URL passes `hrefFor`, and each control is a
+ * link with the hand cursor; a list that pages in memory passes `onChange`,
+ * and each control is a button.
  */
-export function Pagination({ page, totalPages, onChange, testId = "pagination" }: PaginationProps) {
+export function Pagination({
+  page,
+  totalPages,
+  onChange,
+  hrefFor,
+  testId = "pagination",
+}: PaginationProps) {
   const { t } = useTranslation()
   const pages = pageRange(page, totalPages)
+
+  function control(target: number) {
+    return {
+      href: hrefFor?.(target),
+      onSelect: () => onChange?.(target),
+    }
+  }
 
   return (
     <nav
@@ -26,46 +52,67 @@ export function Pagination({ page, totalPages, onChange, testId = "pagination" }
       aria-label={t("common:pagination.label")}
       data-testid={testId}
     >
-      <Button
+      <PageControl
+        {...control(page - 1)}
         variant="ghost"
         size="icon"
-        className="size-8"
-        onClick={() => onChange(page - 1)}
         disabled={page <= 1}
         aria-label={t("common:pagination.previous")}
       >
         <ChevronLeft className="size-4" aria-hidden="true" />
-      </Button>
+      </PageControl>
       {pages.map((p, i) =>
         p === "ellipsis" ? (
           <span key={`e-${i}`} className="px-2 text-sm text-muted-foreground" aria-hidden="true">
             …
           </span>
         ) : (
-          <Button
+          <PageControl
             key={p}
+            {...control(p)}
             variant={p === page ? "secondary" : "ghost"}
             size="sm"
-            className="size-8"
-            onClick={() => onChange(p)}
             aria-current={p === page ? "page" : undefined}
             data-testid={`${testId}-page-${p}`}
           >
             {p}
-          </Button>
+          </PageControl>
         )
       )}
-      <Button
+      <PageControl
+        {...control(page + 1)}
         variant="ghost"
         size="icon"
-        className="size-8"
-        onClick={() => onChange(page + 1)}
         disabled={page >= totalPages}
         aria-label={t("common:pagination.next")}
       >
         <ChevronRight className="size-4" aria-hidden="true" />
-      </Button>
+      </PageControl>
     </nav>
+  )
+}
+
+type PageControlProps = Omit<ComponentProps<typeof Button>, "asChild" | "onClick"> & {
+  href: string | undefined
+  onSelect: () => void
+}
+
+// A link to the page when the list keeps its page in the URL, a button
+// otherwise. A disabled control is always a button.
+function PageControl({ href, onSelect, disabled, children, ...props }: PageControlProps) {
+  if (href !== undefined && !disabled) {
+    return (
+      <Button asChild className="size-8" {...props}>
+        <Link to={href} replace>
+          {children}
+        </Link>
+      </Button>
+    )
+  }
+  return (
+    <Button className="size-8" onClick={onSelect} disabled={disabled} {...props}>
+      {children}
+    </Button>
   )
 }
 

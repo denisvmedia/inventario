@@ -45,7 +45,9 @@ export function InviteBanner({ count, viewHref = null }: InviteBannerProps) {
         <Button
           variant="ghost"
           size="sm"
-          className="gap-1.5 h-7 text-xs shrink-0"
+          // Opens the invites after the unsaved-changes guard: the hand of a
+          // link on a button.
+          className="cursor-pointer gap-1.5 h-7 text-xs shrink-0"
           onClick={() => guard(() => navigate(viewHref))}
         >
           {t("common:shell.inviteBannerView")}

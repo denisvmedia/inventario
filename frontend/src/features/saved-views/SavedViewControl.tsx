@@ -235,22 +235,35 @@ export function SavedViewControl({ query, layout, compact = false }: SavedViewCo
               </DropdownMenuLabel>
               <DropdownMenuGroup className="max-h-64 overflow-y-auto">
                 {views.map((view) => {
+                  const href = savedViewHref(slug, view)
+                  const className = cn(view.id === activeId && "font-medium")
+                  // A view opens as a link; one whose query no longer reads
+                  // has no address and stays a disabled item.
+                  if (!href) {
+                    return (
+                      <DropdownMenuItem
+                        key={view.id}
+                        disabled
+                        className={className}
+                        data-testid="saved-views-item"
+                      >
+                        <SavedViewIcon name={view.icon} className="size-4" />
+                        <span className="truncate">{view.name}</span>
+                        {view.queryError ? (
+                          <AlertTriangle
+                            className="ml-auto size-3.5 text-status-expiring in-data-[highlighted]:text-current"
+                            aria-label={t("commodities:savedViews.queryError.short")}
+                          />
+                        ) : null}
+                      </DropdownMenuItem>
+                    )
+                  }
                   return (
-                    <DropdownMenuItem
-                      key={view.id}
-                      onSelect={() => openView(view)}
-                      disabled={!!view.queryError}
-                      className={cn(view.id === activeId && "font-medium")}
-                      data-testid="saved-views-item"
-                    >
-                      <SavedViewIcon name={view.icon} className="size-4" />
-                      <span className="truncate">{view.name}</span>
-                      {view.queryError ? (
-                        <AlertTriangle
-                          className="ml-auto size-3.5 text-status-expiring in-data-[highlighted]:text-current"
-                          aria-label={t("commodities:savedViews.queryError.short")}
-                        />
-                      ) : null}
+                    <DropdownMenuItem key={view.id} asChild className={className}>
+                      <Link to={href} data-testid="saved-views-item">
+                        <SavedViewIcon name={view.icon} className="size-4" />
+                        <span className="truncate">{view.name}</span>
+                      </Link>
                     </DropdownMenuItem>
                   )
                 })}

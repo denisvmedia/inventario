@@ -153,7 +153,7 @@ test.describe('File review', () => {
 
       const listUrl = `/g/${encodeURIComponent(group.slug)}/files?tags=${encodeURIComponent(tag)}`
       await page.goto(listUrl)
-      await page.getByTestId(`file-row-${first}`).getByRole('button').first().click()
+      await page.getByTestId(`file-row-${first}`).getByRole('link').first().click()
       await expect(page.getByTestId('file-detail-sheet')).toBeVisible()
       await page.getByTestId('file-detail-edit').click()
 

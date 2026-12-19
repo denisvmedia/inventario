@@ -8,6 +8,8 @@ import { useCategoryLabel, useLinkSummary, useTagPillLabel } from "@/features/fi
 import { formatBytes, formatDate } from "@/lib/intl"
 import { cn } from "@/lib/utils"
 
+import { FileOpener } from "./FileOpener"
+
 // One row in the Files list-view (the table-style alternate to the
 // FileCard grid). Mirrors design-mocks/src/views/FileBrowserView.tsx
 // rows ~700–765: 5-column desktop layout (icon / Name+meta / Category
@@ -24,7 +26,10 @@ export interface FileListRowProps {
   // checkbox-free entity-detail surfaces (#1966).
   selected?: boolean
   onToggleSelect?: (id: string) => void
-  onOpen: (id: string) => void
+  onOpen?: (id: string) => void
+  // The file's own address, where the page opens files at one; the row
+  // then opens it as a link (see FileOpener).
+  openHref?: string
   // Resolves a stored tag slug to the tag's label (see FileCard).
   tagLabel?: (slug: string) => string
 }
@@ -34,6 +39,7 @@ export function FileListRow({
   selected = false,
   onToggleSelect,
   onOpen,
+  openHref,
   tagLabel,
 }: FileListRowProps) {
   const { t } = useTranslation()
@@ -102,10 +108,10 @@ export function FileListRow({
             className={cn(selected && SELECTED_CHECKBOX)}
           />
         ) : null}
-        <button
-          type="button"
-          onClick={() => onOpen(file.id)}
-          className="col-span-5 grid cursor-pointer grid-cols-subgrid items-center gap-4 py-3 text-left focus-visible:outline-none"
+        <FileOpener
+          href={openHref}
+          onOpen={() => onOpen?.(file.id)}
+          className="col-span-5 grid grid-cols-subgrid items-center gap-4 py-3 text-left focus-visible:outline-none"
         >
           <LeadingIcon
             className={cn(
@@ -157,7 +163,7 @@ export function FileListRow({
           <span className="w-16 text-right text-xs text-muted-foreground tabular-nums in-data-[selected=true]:text-current">
             {sizeStr}
           </span>
-        </button>
+        </FileOpener>
       </div>
 
       {/* Mobile row — card-style collapse. Same Checkbox-outside-button
@@ -178,11 +184,11 @@ export function FileListRow({
             className={cn("mt-0.5", selected && SELECTED_CHECKBOX)}
           />
         ) : null}
-        <button
-          type="button"
-          onClick={() => onOpen(file.id)}
+        <FileOpener
+          href={openHref}
+          onOpen={() => onOpen?.(file.id)}
           className={cn(
-            "flex flex-1 cursor-pointer items-start gap-3 text-left",
+            "flex flex-1 items-start gap-3 text-left",
             "ring-ring focus-visible:outline-none focus-visible:ring-2 in-data-[selected=true]:ring-accent-foreground"
           )}
         >
@@ -228,7 +234,7 @@ export function FileListRow({
               {dateStr}
             </span>
           </div>
-        </button>
+        </FileOpener>
       </div>
     </li>
   )

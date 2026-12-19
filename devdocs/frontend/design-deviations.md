@@ -2327,6 +2327,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit), 2026-12-18
 - **Reversion plan**: The deviation goes away once `inventario-design` gives its off switch a 3:1 edge and the mirror is synced; this entry is then resolved.
 
+#### 2026-12-19 — Links show the hand, buttons the arrow
+
+- **Issue/PR**: branch fix/pointer-cursor
+- **Mock**: The mock's buttons keep the browser's arrow (Tailwind v4 preflight) and its links the hand, but several of its links do not show it: `DropdownMenuItem` and `CommandItem` in [`ui/dropdown-menu.tsx`](../../design-mocks/src/components/ui/dropdown-menu.tsx) (L77) and [`ui/command.tsx`](../../design-mocks/src/components/ui/command.tsx) (L150) set `cursor-default`, which overrides the hand of an item rendered as a link. The mock pages in memory, so it has no pager that is a link.
+- **Reality**: The cursor follows what a control does. A menu or command item that is a link shows the hand (`[&[href]]:cursor-pointer` in both primitives); an item that acts keeps the arrow. The pagers of All Items, the inbox, Files and the back office tables are links to their pages, as are a file card or row on Files, Open and Review of a batch of files, and a saved view in the views menu. Command palette rows, history Back, Start review in the inbox, the group settings and new group entries of the group switcher and View on the invite banner show the hand without being links, because they run a step first or have no address. Controls that act in place lose the hand they had: the sidebar section toggles, the Files category tabs, tag suggestions, tag color swatches, a location's more-actions menu, and a file card or row that opens a panel without changing the address. The mock's own hands on drop zones, the onboarding overlay, the wizard steps and the Save as draft label stay.
+- **Why**: Some controls that open a page showed the arrow and some buttons that act in place showed the hand, side by side on one screen. The owner asked for the desktop convention: links show the hand, buttons the arrow. `e2e/tests/cursor.spec.ts` checks it on the items list; the rule is in [components.md](components.md#cursor-links-show-the-hand-buttons-the-arrow).
+- **Approved by**: user (explicit)
+- **Reversion plan**: Bring the `[&[href]]:cursor-pointer` items into `inventario-design`'s primitives; the rest is app behavior the mock does not cover.
+
 ### Backup & Restore
 
 #### 2026-12-18 — Restore form waits for an uploaded backup to be checked

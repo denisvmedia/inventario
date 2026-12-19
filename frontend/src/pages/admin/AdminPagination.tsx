@@ -1,5 +1,6 @@
-import { useMemo } from "react"
+import { useMemo, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
+import { useLocation } from "react-router-dom"
 
 import {
   Pagination,
@@ -46,8 +47,10 @@ function buildPages(page: number, totalPages: number): number[] {
 // AdminPagination is the shared footer control for the paginated admin
 // tables (tenants list, tenant-detail Users / Groups tabs). It wraps the
 // shadcn <Pagination> primitive: a "showing X–Y of N" summary on the left
-// and prev / numbered / next links on the right. Navigation is delegated
-// to `onPageChange` — the caller persists the page in the URL.
+// and prev / numbered / next links on the right. Each link carries the
+// address of its page, so it shows the hand cursor and opens in a new tab on
+// a middle or modified click; a plain click goes through `onPageChange`,
+// which persists the page in the URL.
 export function AdminPagination({
   page,
   totalPages,
@@ -57,6 +60,21 @@ export function AdminPagination({
 }: AdminPaginationProps) {
   const { t } = useTranslation("admin")
   const pages = useMemo(() => buildPages(page, totalPages), [page, totalPages])
+  const location = useLocation()
+
+  function hrefFor(target: number): string {
+    const params = new URLSearchParams(location.search)
+    if (target <= 1) params.delete("page")
+    else params.set("page", String(target))
+    const search = params.toString()
+    return search ? `${location.pathname}?${search}` : location.pathname
+  }
+
+  function follow(e: MouseEvent<HTMLAnchorElement>, target: number) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    e.preventDefault()
+    onPageChange(target)
+  }
 
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1
   const to = Math.min(page * pageSize, total)
@@ -74,14 +92,13 @@ export function AdminPagination({
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious
-              href="#"
+              href={page <= 1 ? undefined : hrefFor(page - 1)}
               aria-label={t("pagination.previous")}
               label={t("pagination.previousLabel")}
               aria-disabled={page <= 1}
               tabIndex={page <= 1 ? -1 : undefined}
               onClick={(e) => {
-                e.preventDefault()
-                if (page > 1) onPageChange(page - 1)
+                if (page > 1) follow(e, page - 1)
               }}
               className={page <= 1 ? "pointer-events-none opacity-50" : undefined}
             />
@@ -94,12 +111,9 @@ export function AdminPagination({
             ) : (
               <PaginationItem key={p}>
                 <PaginationLink
-                  href="#"
+                  href={hrefFor(p)}
                   isActive={p === page}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    onPageChange(p)
-                  }}
+                  onClick={(e) => follow(e, p)}
                 >
                   {p}
                 </PaginationLink>
@@ -108,14 +122,13 @@ export function AdminPagination({
           )}
           <PaginationItem>
             <PaginationNext
-              href="#"
+              href={page >= totalPages ? undefined : hrefFor(page + 1)}
               aria-label={t("pagination.next")}
               label={t("pagination.nextLabel")}
               aria-disabled={page >= totalPages}
               tabIndex={page >= totalPages ? -1 : undefined}
               onClick={(e) => {
-                e.preventDefault()
-                if (page < totalPages) onPageChange(page + 1)
+                if (page < totalPages) follow(e, page + 1)
               }}
               className={page >= totalPages ? "pointer-events-none opacity-50" : undefined}
             />

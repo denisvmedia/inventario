@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { CheckCircle2, Loader2, ScanText, Trash2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -33,7 +33,6 @@ const MAX_PAGE = 100
 // came of the finished ones. It renders nothing while the group has none.
 export function IntakeCard() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const toast = useAppToast()
   const confirm = useConfirm()
   const summaryText = useIntakeSummaryText()
@@ -47,10 +46,6 @@ export function IntakeCard() {
   const total = sessions.data?.total ?? 0
   if (!slug || total === 0) return null
   const rows = sessions.data?.sessions ?? []
-
-  function open(session: IntakeSession) {
-    navigate(`/g/${encodeURIComponent(slug)}/intake/${encodeURIComponent(session.id)}`)
-  }
 
   async function handleRemove(session: IntakeSession) {
     const ok = await confirm({
@@ -120,16 +115,15 @@ export function IntakeCard() {
                     <span data-testid={`intake-summary-${session.id}`}>{summary}</span>
                   </p>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => open(session)}
-                  data-testid={`intake-open-${session.id}`}
-                >
-                  {session.state === "review" && canWrite
-                    ? t("commodities:intake.review")
-                    : t("commodities:intake.open")}
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    to={`/g/${encodeURIComponent(slug)}/intake/${encodeURIComponent(session.id)}`}
+                    data-testid={`intake-open-${session.id}`}
+                  >
+                    {session.state === "review" && canWrite
+                      ? t("commodities:intake.review")
+                      : t("commodities:intake.open")}
+                  </Link>
                 </Button>
                 {canWrite && session.state !== "processing" ? (
                   <Button

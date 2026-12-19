@@ -134,11 +134,19 @@ export function InboxPage() {
     setSearchParams(params, { replace: true })
   }
 
-  function setPage(next: number) {
+  function pageParams(next: number) {
     const params = new URLSearchParams(searchParams)
     if (next <= 1) params.delete("page")
     else params.set("page", String(next))
-    setSearchParams(params, { replace: true })
+    return params
+  }
+
+  function setPage(next: number) {
+    setSearchParams(pageParams(next), { replace: true })
+  }
+
+  function pageHref(next: number) {
+    return `?${pageParams(next).toString()}`
   }
 
   return (
@@ -181,6 +189,7 @@ export function InboxPage() {
               reason={r}
               page={page}
               onPage={setPage}
+              pageHref={pageHref}
               onShowAll={() => setReason("all")}
               inbox={inbox}
               canWrite={canWrite}
@@ -225,7 +234,14 @@ function ReviewWalkButton({ slug }: { slug: string }) {
   }
 
   return (
-    <Button type="button" onClick={() => void start()} data-testid="inbox-review-walk">
+    // Opens the first item, so it shows the hand of a link; it stays a
+    // button because the first item is only known after a request.
+    <Button
+      type="button"
+      onClick={() => void start()}
+      className="cursor-pointer"
+      data-testid="inbox-review-walk"
+    >
       <ListChecks className="size-4" aria-hidden="true" />
       {t("inbox:walk.start")}
     </Button>
@@ -256,6 +272,7 @@ interface InboxListProps {
   reason: ReasonFilter
   page: number
   onPage: (page: number) => void
+  pageHref: (page: number) => string
   onShowAll: () => void
   inbox: ReturnType<typeof useInbox>
   canWrite: boolean
@@ -267,6 +284,7 @@ function InboxList({
   reason,
   page,
   onPage,
+  pageHref,
   onShowAll,
   inbox,
   canWrite,
@@ -350,7 +368,7 @@ function InboxList({
         <Pagination
           page={page}
           totalPages={totalPages}
-          onChange={onPage}
+          hrefFor={pageHref}
           testId="inbox-pagination"
         />
       ) : null}
@@ -620,7 +638,6 @@ function ItemRow({ entry, slug, canWrite, reviewContext }: RowProps) {
 // not being scanned can be removed here, which keeps the drafts made from it.
 function IntakeRow({ entry, slug, canWrite }: RowProps) {
   const { t } = useTranslation(["inbox", "commodities"])
-  const navigate = useNavigate()
   const toast = useAppToast()
   const confirm = useConfirm()
   const summaryText = useIntakeSummaryText()
@@ -664,17 +681,14 @@ function IntakeRow({ entry, slug, canWrite }: RowProps) {
       }
       actions={
         <>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigate(`/g/${encodeURIComponent(slug)}/intake/${encodeURIComponent(entry.id)}`)
-            }
-            aria-label={t("inbox:intakeActionLabel", { action, title })}
-            data-testid={`inbox-intake-open-${entry.id}`}
-          >
-            {action}
+          <Button asChild variant="outline" size="sm">
+            <Link
+              to={`/g/${encodeURIComponent(slug)}/intake/${encodeURIComponent(entry.id)}`}
+              aria-label={t("inbox:intakeActionLabel", { action, title })}
+              data-testid={`inbox-intake-open-${entry.id}`}
+            >
+              {action}
+            </Link>
           </Button>
           {canWrite && state !== "processing" ? (
             <Button
