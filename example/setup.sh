@@ -121,9 +121,11 @@ ${C_BOLD}Options:${C_RESET}
   --backoffice-email <e>    Back-office (platform operator) email. Default: backoffice@example.com.
   --backoffice-password <p> Back-office password. If omitted, a strong random one
                             is generated and printed once at the end.
-  --ephemeral-secrets       Do NOT persist JWT/file-signing secrets; leave them
-                            empty so the app auto-generates throwaway keys per
-                            restart (fine for local testing, not production).
+  --ephemeral-secrets       Do NOT persist the JWT and file-signing keys; leave
+                            them empty so the app auto-generates throwaway keys
+                            per restart (fine for local testing, not
+                            production). A backup signing key already set is
+                            kept; with none, a new .env leaves it empty too.
   --start                   Bring the stack up after preparing.
   --no-start                Do not start the stack (just prepare files).
                             Default: prompt; with -y defaults to --no-start.
@@ -133,7 +135,8 @@ ${C_BOLD}Options:${C_RESET}
   --no-seed                 Do not seed. Default: prompt when starting; no with -y.
   -y, --yes                 Non-interactive; accept all defaults.
   --force                   Overwrite existing .env/override, backing up the old
-                            file to <file>.bak.<n> first.
+                            file to <file>.bak.<n> first. The backup signing key
+                            the app uses is kept.
   -h, --help                Show this help and exit.
 
 ${C_BOLD}Examples:${C_RESET}
@@ -350,6 +353,191 @@ read_env_value() {
 }
 
 # ---------------------------------------------------------------------------
+# Backup signing key. A backup imports only on a server with the key it was
+# signed with, so the key outlives any one .env or override. setup.sh never
+# replaces the key Compose passes to the app now, wherever it is set: .env in
+# any form Compose reads, the shell, or docker-compose.override.yaml, which
+# write_override is about to replace. With no key set, it takes the key the
+# app printed at its last start (it prints one when none is set), so the
+# backups made since then keep importing; otherwise it generates one.
+# ---------------------------------------------------------------------------
+BACKUP_KEY=""          # the key setup.sh writes to .env, if any
+BACKUP_KEY_SOURCE=""
+BACKUP_KEY_IN_ENV=0    # 1 once .env gives the app a backup key
+CONFIGURED_KEY=""      # the key Compose passes to the app with the current files
+ENV_KEY=""             # the same without docker-compose.override.yaml
+COMPOSE_KEY=""
+LOG_KEY=""
+LOG_ERROR=""
+RUN_OUT=""
+RUN_ERR=""
+
+# Runs a command; sets RUN_OUT to its output and RUN_ERR to the last line of
+# its error output, and returns its status.
+run_capture() {
+  local errf status=0
+  errf="$(mktemp "${TMPDIR:-/tmp}/inventario-run.XXXXXX")"
+  TMP_FILES+=("$errf")
+  RUN_OUT="$("$@" 2>"$errf")" || status=$?
+  RUN_ERR="$(tail -n1 "$errf" 2>/dev/null || true)"
+  rm -f "$errf"
+  return "$status"
+}
+
+# The base file requires ADMIN_PASSWORD and BACKOFFICE_PASSWORD, which do not
+# matter for the backup key. A shell value wins over .env, so supplying them
+# lets Compose read a missing .env, or an old one that lacks them and that
+# --force is about to replace. With ENV_FILE_ONLY=1 a BACKUP_SIGNING_KEY
+# exported in the shell is left out, to see what .env itself holds.
+compose_config() {
+  local -a unset_key=()
+  [ "${ENV_FILE_ONLY:-0}" -eq 1 ] && unset_key=(-u BACKUP_SIGNING_KEY)
+  env ${unset_key[@]+"${unset_key[@]}"} ADMIN_PASSWORD=unused BACKOFFICE_PASSWORD=unused \
+    "${COMPOSE[@]}" "$@" config
+}
+
+# Sets COMPOSE_KEY to the INVENTARIO_RUN_BACKUP_SIGNING_KEY of the inventario
+# service in the configuration Compose resolves with the given arguments.
+# Dies when Compose cannot resolve it: a guess could lose the key.
+compose_backup_key() {
+  local raw
+  if ! run_capture compose_config "$@"; then
+    err "Could not read the Compose configuration to find the backup signing key: ${RUN_ERR}"
+    die "Fix the configuration and re-run. setup.sh does not guess the key, since a wrong one leaves the existing backups unimportable."
+  fi
+  # 'config' prints normalized YAML: two spaces per level, and environment as
+  # a map, quoted where YAML needs it and with '$' written as '$$'.
+  raw="$(printf '%s\n' "$RUN_OUT" | awk '
+    /^[^ ]/ { in_services = ($0 ~ /^services:[[:space:]]*$/); in_app = 0; in_env = 0; next }
+    in_services && /^  [^ ]/ { in_app = ($0 ~ /^  inventario:[[:space:]]*$/); in_env = 0; next }
+    in_app && /^    [^ ]/ { in_env = ($0 ~ /^    environment:[[:space:]]*$/); next }
+    in_env && /^      INVENTARIO_RUN_BACKUP_SIGNING_KEY:/ {
+      sub(/^      INVENTARIO_RUN_BACKUP_SIGNING_KEY:[[:space:]]*/, ""); print; exit
+    }')"
+  case "$raw" in
+    \"*\")
+      raw="${raw#\"}"; raw="${raw%\"}"
+      raw="${raw//\\\"/\"}"; raw="${raw//\\\\/\\}" ;;
+    \'*\')
+      raw="${raw#\'}"; raw="${raw%\'}"
+      raw="${raw//\'\'/\'}" ;;
+    null|'~')
+      raw="" ;;
+  esac
+  COMPOSE_KEY="$(unesc_env "$raw")"
+}
+
+# The app takes 64 hex characters, or a string of exactly 32 bytes.
+valid_backup_key() {
+  case "$1" in
+    *[!0-9a-fA-F]*) ;;
+    *) [ "${#1}" -eq 64 ] && return 0 ;;
+  esac
+  [ "$(printf '%s' "$1" | LC_ALL=C wc -c | tr -d ' ')" -eq 32 ]
+}
+
+# Sets CONFIGURED_KEY and ENV_KEY. Dies when the override sets a key other
+# than the one .env gives, since setup.sh cannot tell which one signed the
+# backups, or when the app would refuse the key.
+read_configured_backup_key() {
+  CONFIGURED_KEY=""
+  ENV_KEY=""
+  [ -f "$ENV_FILE" ] || [ -f "$OVERRIDE_FILE" ] || return 0
+  ENV_FILE_ONLY=1 compose_backup_key -f "$COMPOSE_FILE"
+  ENV_KEY="$COMPOSE_KEY"
+  compose_backup_key
+  CONFIGURED_KEY="$COMPOSE_KEY"
+  if [ -n "$ENV_KEY" ] && [ "$CONFIGURED_KEY" != "$ENV_KEY" ]; then
+    err "docker-compose.override.yaml sets INVENTARIO_RUN_BACKUP_SIGNING_KEY to a key other than BACKUP_SIGNING_KEY in .env,"
+    err "and setup.sh is about to rewrite that file. The app uses the key from the override."
+    die "Put the key your backups were signed with in .env as BACKUP_SIGNING_KEY, remove the other from the override, and re-run."
+  fi
+  if [ -n "$CONFIGURED_KEY" ] && ! valid_backup_key "$CONFIGURED_KEY"; then
+    err "The backup signing key Compose passes to the app is neither 64 hex characters nor 32 bytes,"
+    err "and the app refuses to start on it."
+    die "Fix it where it is set (BACKUP_SIGNING_KEY in .env, or INVENTARIO_RUN_BACKUP_SIGNING_KEY in docker-compose.override.yaml) and re-run."
+  fi
+}
+
+# The app prints the key to stderr, so read both streams of the container.
+container_logs() {
+  docker logs "$@" 2>&1
+}
+
+# Sets LOG_KEY to the backup key the app printed at its last start, or
+# LOG_ERROR to why its log could not be read. The app prints the key once,
+# while it starts and before it serves anything, so only the first match
+# after the last start counts: a later line may come from a request.
+read_logged_backup_key() {
+  local cid started count
+  local pattern='s/^INVENTARIO_RUN_BACKUP_SIGNING_KEY=\([0-9a-fA-F]\{64\}\)[[:space:]]*$/\1/p'
+  LOG_KEY=""
+  LOG_ERROR=""
+  if ! run_capture "${COMPOSE[@]}" ps -a -q inventario; then
+    LOG_ERROR="'${COMPOSE[*]} ps' failed: ${RUN_ERR}"
+    return 0
+  fi
+  cid="$(printf '%s\n' "$RUN_OUT" | head -n1)"
+  if [ -z "$cid" ]; then
+    LOG_ERROR="there is no inventario container"
+    return 0
+  fi
+  if ! run_capture docker inspect -f '{{.State.StartedAt}}' "$cid"; then
+    LOG_ERROR="'docker inspect' failed: ${RUN_ERR}"
+    return 0
+  fi
+  started="$RUN_OUT"
+  if ! run_capture container_logs --since "$started" "$cid"; then
+    LOG_ERROR="'docker logs' failed: $(printf '%s\n' "$RUN_OUT" | tail -n1)"
+    return 0
+  fi
+  LOG_KEY="$(printf '%s\n' "$RUN_OUT" | sed -n "$pattern" | head -n1)"
+  # Each start without a key prints a new one. Another key in the whole log
+  # means the backups made before the last start were signed with it.
+  if run_capture container_logs "$cid"; then
+    count="$(printf '%s\n' "$RUN_OUT" | sed -n "$pattern" | sort -u | grep -cvx "${LOG_KEY:-none}" || true)"
+    if [ "$count" -gt 0 ]; then
+      warn "The app's log holds ${count} backup key(s) from earlier starts: it made a new one at each start without a key."
+      warn "Backups made before its last start were signed with one of those and import only on a server with that key."
+      warn "To keep them importable, find their keys with: docker logs ${cid} 2>&1 | grep INVENTARIO_RUN_BACKUP_SIGNING_KEY="
+    fi
+  fi
+}
+
+# Sets BACKUP_KEY and BACKUP_KEY_SOURCE, after read_configured_backup_key.
+choose_backup_key() {
+  BACKUP_KEY=""
+  if [ -n "$CONFIGURED_KEY" ]; then
+    BACKUP_KEY="$CONFIGURED_KEY"
+    if [ "$CONFIGURED_KEY" = "$ENV_KEY" ]; then
+      BACKUP_KEY_SOURCE="kept the key the app uses now"
+    else
+      BACKUP_KEY_SOURCE="kept the key the app gets from docker-compose.override.yaml or the shell, neither of which keeps it"
+    fi
+    return 0
+  fi
+  if [ "$EPHEMERAL_SECRETS" -eq 1 ]; then
+    BACKUP_KEY_SOURCE="left empty (--ephemeral-secrets), so the app makes a new key at each start"
+    return 0
+  fi
+  if [ -f "$ENV_FILE" ]; then
+    read_logged_backup_key
+    if [ -n "$LOG_KEY" ]; then
+      BACKUP_KEY="$LOG_KEY"
+      BACKUP_KEY_SOURCE="the key the app printed at its last start, so the backups made since then keep importing"
+      return 0
+    fi
+    if [ -n "$LOG_ERROR" ]; then
+      warn "Could not read the app's logs to find the backup key it printed at its last start: ${LOG_ERROR}."
+      warn "If the app ran without a backup key, it signed its backups with a key it printed to its log at each start;"
+      warn "those backups do not import with the key setup.sh generates now."
+    fi
+  fi
+  BACKUP_KEY="$(gen_secret)"
+  BACKUP_KEY_SOURCE="generated, 64-hex"
+}
+
+# ---------------------------------------------------------------------------
 # Back up an existing file to <file>.bak.<n> (lowest free n).
 # ---------------------------------------------------------------------------
 backup_file() {
@@ -368,6 +556,34 @@ backup_file() {
 # .env generation. Reuse an existing .env unless --force.
 # ---------------------------------------------------------------------------
 ENV_REUSED=0
+
+# Self-heal for a reused .env: one from before this version has no backup key,
+# so the app makes a new one at every start and the backups made before a
+# restart stop importing; and a key set in docker-compose.override.yaml is
+# lost when write_override replaces that file. Either way, append the key to
+# .env. An empty BACKUP_SIGNING_KEY= line, which --ephemeral-secrets writes,
+# stays as it is.
+heal_backup_key() {
+  read_configured_backup_key
+  if [ -n "$ENV_KEY" ]; then
+    BACKUP_KEY_IN_ENV=1
+    return 0
+  fi
+  if [ -z "$CONFIGURED_KEY" ] && \
+     grep -qE '^[[:space:]]*(export[[:space:]]+)?BACKUP_SIGNING_KEY[[:space:]]*=' "$ENV_FILE"; then
+    return 0
+  fi
+  choose_backup_key
+  [ -n "$BACKUP_KEY" ] || return 0
+  {
+    printf '\n# Backup signing key — added by setup.sh. Keep it: a backup imports\n'
+    printf '# only on a server with the key it was signed with.\n'
+    printf 'BACKUP_SIGNING_KEY=%s\n' "$(esc_env "$BACKUP_KEY")"
+  } >> "$ENV_FILE"
+  BACKUP_KEY_IN_ENV=1
+  warn "Existing .env lacked BACKUP_SIGNING_KEY — appended one (${BACKUP_KEY_SOURCE})."
+  warn "The app uses it from its next start (${COMPOSE[*]} up -d)."
+}
 
 write_env() {
   section "Environment file (.env)"
@@ -392,9 +608,16 @@ write_env() {
       warn "Existing .env lacked BACKOFFICE_PASSWORD — appended back-office settings (generated password)."
       warn "The operator is auto-created only on first init; on an already-initialized stack, see README 'Upgrading an existing deployment'."
     fi
+    heal_backup_key
     info "Secrets, ports and credentials already in .env are preserved."
     return 0
   fi
+
+  # Unlike the JWT and file-signing keys, a new backup key would leave every
+  # earlier backup unimportable, so --force keeps the one the app uses, also
+  # with --ephemeral-secrets. Read it before anything is backed up or replaced.
+  read_configured_backup_key
+  choose_backup_key
 
   if [ -f "$ENV_FILE" ]; then
     if [ -e "$SCRIPT_DIR/data/init-state/data-initialized" ]; then
@@ -404,7 +627,7 @@ write_env() {
     backup_file "$ENV_FILE"
   fi
 
-  local jwt_secret file_signing_key
+  local jwt_secret file_signing_key backup_signing_key
   if [ "$EPHEMERAL_SECRETS" -eq 1 ]; then
     jwt_secret=""
     file_signing_key=""
@@ -413,6 +636,13 @@ write_env() {
     jwt_secret="$(gen_secret)"
     file_signing_key="$(gen_secret)"
     success "Generated JWT_SECRET and FILE_SIGNING_KEY (64-hex each)."
+  fi
+  backup_signing_key="$BACKUP_KEY"
+  if [ -n "$backup_signing_key" ]; then
+    BACKUP_KEY_IN_ENV=1
+    success "BACKUP_SIGNING_KEY: ${BACKUP_KEY_SOURCE}."
+  else
+    warn "BACKUP_SIGNING_KEY: ${BACKUP_KEY_SOURCE}."
   fi
 
   # User-supplied values may contain '$'; escape them so Compose does not
@@ -426,6 +656,7 @@ write_env() {
   env_bo_email="$(esc_env "$BACKOFFICE_EMAIL")"
   env_bo_name="$(esc_env "$BACKOFFICE_NAME")"
   env_bo_password="$(esc_env "$BACKOFFICE_PASSWORD")"
+  backup_signing_key="$(esc_env "$backup_signing_key")"
 
   # Default DB credentials match .env.example (fine for a single-host example).
   # Subshell with a tight umask so the secrets file is 0600 from the first byte
@@ -434,7 +665,7 @@ write_env() {
   cat > "$ENV_FILE" <<EOF
 # Inventario deployment environment — generated by setup.sh on $(date -u '+%Y-%m-%dT%H:%M:%SZ')
 # This file is gitignored and written mode 0600. It holds CLEARTEXT secrets
-# (JWT/file-signing keys, DB and admin passwords) — keep it private.
+# (JWT/file-signing/backup signing keys, DB and admin passwords) — keep it private.
 #
 # Run mode and image tag are wired through docker-compose.override.yaml.
 
@@ -447,6 +678,11 @@ INVENTARIO_HOST_PORT=${PORT}
 JWT_SECRET=${jwt_secret}
 FILE_SIGNING_KEY=${file_signing_key}
 FILE_URL_EXPIRATION=15m
+
+# Backup signing key. The app signs each backup with it and imports only a
+# backup that it verifies, so keep it, and a copy of it, as long as you keep
+# backups. Empty: a new key at every start, and older backups stop importing.
+BACKUP_SIGNING_KEY=${backup_signing_key}
 
 # Worker limits
 MAX_CONCURRENT_EXPORTS=3
@@ -739,6 +975,10 @@ print_access_info() {
   fi
   info ".env:        $ENV_FILE"
   info "override:    $OVERRIDE_FILE"
+  if [ "$BACKUP_KEY_IN_ENV" -eq 1 ]; then
+    info "Backup key:  BACKUP_SIGNING_KEY in .env. Store a copy with your backups:"
+    info "             a backup imports only on a server with this key."
+  fi
 
   if [ "$started" -eq 1 ]; then
     printf '\n%s\n' "${C_GREEN}${C_BOLD}Inventario is starting.${C_RESET}" >&2

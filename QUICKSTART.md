@@ -36,10 +36,12 @@ cd inventario
 docker-compose up -d
 ```
 
-> **Note:** The default compose leaves `JWT_SECRET` and `FILE_SIGNING_KEY`
-> unset, so the backend auto-generates an ephemeral random key on each start —
-> suitable for local dev only. For any real or network-exposed deployment, set
-> both to your own secrets (`openssl rand -hex 32`) as shown in
+> **Note:** The default compose leaves `JWT_SECRET`, `FILE_SIGNING_KEY` and
+> `BACKUP_SIGNING_KEY` unset, so the backend auto-generates an ephemeral random
+> key on each start — suitable for local dev only. Without a fixed
+> `BACKUP_SIGNING_KEY`, a backup made before a restart no longer imports. For
+> any real or network-exposed deployment, set all three to your own secrets
+> (`openssl rand -hex 32`) as shown in
 > [Next Steps](#change-default-credentials-recommended).
 
 That's it! The first startup will take a few minutes to:
@@ -98,6 +100,7 @@ cp .env.example .env
 # 3. Generate secure secrets
 openssl rand -hex 32  # Copy this for JWT_SECRET
 openssl rand -hex 32  # Copy this for FILE_SIGNING_KEY
+openssl rand -hex 32  # Copy this for BACKUP_SIGNING_KEY
 
 # 4. Edit .env file with your values
 nano .env  # or use your preferred editor
@@ -106,6 +109,7 @@ nano .env  # or use your preferred editor
 Update these critical values in `.env`:
 - `JWT_SECRET` - Secure random value for authentication
 - `FILE_SIGNING_KEY` - Secure random value for file URLs
+- `BACKUP_SIGNING_KEY` - Signs backups; a backup imports only on a server with the same key
 - `ADMIN_EMAIL` - Your admin email
 - `ADMIN_PASSWORD` - Strong password
 - `POSTGRES_PASSWORD` - Database password
@@ -148,6 +152,7 @@ docker-compose down -v
 | `POSTGRES_PASSWORD` | `inventario_password` | PostgreSQL password |
 | `JWT_SECRET` | (see .env.example) | JWT signing secret (32+ chars) |
 | `FILE_SIGNING_KEY` | (see .env.example) | File URL signing key (32+ chars) |
+| `BACKUP_SIGNING_KEY` | (see .env.example) | Backup signing key (exactly 64 hex chars) |
 | `ADMIN_EMAIL` | `admin@example.com` | Initial admin email |
 | `ADMIN_PASSWORD` | `Admin123` | Initial admin password |
 | `DEFAULT_TENANT_NAME` | `Default Organization` | Organization name |
@@ -574,7 +579,7 @@ curl http://localhost:3333/readyz
 
 For production deployment:
 
-- ✅ Generate secure random values for `JWT_SECRET` and `FILE_SIGNING_KEY`
+- ✅ Generate secure random values for `JWT_SECRET`, `FILE_SIGNING_KEY` and `BACKUP_SIGNING_KEY`
 - ✅ Use strong passwords for database users
 - ✅ Change default admin credentials
 - ✅ Use HTTPS with a reverse proxy (nginx, Traefik, Caddy), and set `INVENTARIO_RUN_TRUSTED_PROXIES` to its address so rate limits see each client rather than the proxy

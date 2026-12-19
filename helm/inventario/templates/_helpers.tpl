@@ -280,6 +280,27 @@ true
 {{- end -}}
 {{- end -}}
 
+{{/*
+The backup signing key from secrets.backupSigningKey, or empty when unset. The
+app takes only 64 hex characters or exactly 32 bytes and refuses to start on
+anything else, so the render fails here instead of every pod at startup. With
+secrets.existingSecret the chart renders no Secret, so a value here would be
+dropped without a word; that fails the render too. configmap.yaml includes
+this in every mode, so both checks run with existingSecret as well.
+*/}}
+{{- define "inventario.backupSigningKey" -}}
+{{- $key := toString (default "" .Values.secrets.backupSigningKey) -}}
+{{- if $key -}}
+{{- if .Values.secrets.existingSecret -}}
+{{- fail (printf "secrets.backupSigningKey is ignored with secrets.existingSecret: put INVENTARIO_RUN_BACKUP_SIGNING_KEY in the Secret %s and leave secrets.backupSigningKey empty." .Values.secrets.existingSecret) -}}
+{{- end -}}
+{{- if not (or (regexMatch "^[0-9a-fA-F]{64}$" $key) (eq (len $key) 32)) -}}
+{{- fail (printf "secrets.backupSigningKey must be 64 hex characters (openssl rand -hex 32) or exactly 32 bytes, got %d bytes. Pass it with --set-string." (len $key)) -}}
+{{- end -}}
+{{- $key -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "inventario.demoPostgresName" -}}
 {{- printf "%s-demo-postgres" (include "inventario.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

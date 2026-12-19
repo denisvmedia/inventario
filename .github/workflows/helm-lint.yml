@@ -295,6 +295,79 @@ jobs:
           print("OAuth: knobs in the ConfigMap, credentials in the Secret only when set")
           EOF
 
+      - name: Verify the backup signing key
+        # secrets.backupSigningKey reaches the Secret, and through its envFrom
+        # every app pod, only when set: unset, the app keeps making its own
+        # key, and a key from extraEnvFrom is not shadowed. A value the app
+        # would refuse fails the render, and so does a value next to
+        # secrets.existingSecret, where the chart renders no Secret (#3395).
+        run: |
+          set -euo pipefail
+
+          key=3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b
+          render() {
+            helm template inventario helm/inventario \
+              --set-string secrets.dbDsn='postgres://user:pass@pg-host:5432/inventario?sslmode=require' \
+              --set-string secrets.jwtSecret='testtesttesttesttesttesttesttest' \
+              --set-string secrets.fileSigningKey='testtesttesttesttesttesttesttest' \
+              --set setupJob.initData.adminPassword=test \
+              --set run.all.enabled=false \
+              --set run.apiserver.enabled=true \
+              --set run.workers.archive.enabled=true \
+              "$@"
+          }
+          render > /tmp/inventario-backup-key-off.yaml
+          render --set-string "secrets.backupSigningKey=${key}" > /tmp/inventario-backup-key-on.yaml
+          helm template inventario helm/inventario \
+            --set-string secrets.existingSecret=inventario-runtime \
+            > /tmp/inventario-backup-key-existing.yaml
+
+          python3 - "$key" /tmp/inventario-backup-key-off.yaml /tmp/inventario-backup-key-on.yaml /tmp/inventario-backup-key-existing.yaml <<'EOF'
+          import base64
+          import sys
+
+          key, off, on, existing = sys.argv[1:]
+
+          def docs(path):
+              return open(path).read().split("\n---\n")
+
+          def doc(path, kind, name):
+              found = [d for d in docs(path) if f"\nkind: {kind}\n" in d and f"name: {name}\n" in d]
+              assert len(found) == 1, f"{path}: expected one {kind} {name}, found {len(found)}"
+              return found[0]
+
+          assert "INVENTARIO_RUN_BACKUP_SIGNING_KEY" not in open(off).read(), "unset key: something carries INVENTARIO_RUN_BACKUP_SIGNING_KEY"
+
+          secret = doc(on, "Secret", "inventario-inventario-secret")
+          want = f'INVENTARIO_RUN_BACKUP_SIGNING_KEY: "{base64.b64encode(key.encode()).decode()}"'
+          assert want in secret, "the Secret lacks INVENTARIO_RUN_BACKUP_SIGNING_KEY"
+          ref = "- secretRef:\n                name: inventario-inventario-secret\n"
+          for name in ("inventario-inventario-apiserver", "inventario-inventario-worker-archive"):
+              assert ref in doc(on, "Deployment", name), f"{name} does not load the Secret"
+
+          text = open(existing).read()
+          assert "INVENTARIO_RUN_BACKUP_SIGNING_KEY" not in text, "existingSecret: the chart rendered the key"
+          assert "name: inventario-inventario-secret\n" not in text, "existingSecret: the chart rendered its own Secret"
+          print("backup signing key: in the Secret only when set, and never with existingSecret")
+          EOF
+
+          if helm template inventario helm/inventario \
+            --set-string secrets.existingSecret=inventario-runtime \
+            --set-string "secrets.backupSigningKey=${key}" \
+            > /tmp/inventario-backup-key-existing-value.yaml 2> /tmp/inventario-backup-key-existing-value.log; then
+            echo "Expected helm template to fail on secrets.backupSigningKey with secrets.existingSecret." >&2
+            exit 1
+          fi
+          grep -q 'secrets.backupSigningKey is ignored with secrets.existingSecret' /tmp/inventario-backup-key-existing-value.log
+
+          for bad in "${key}00" not-a-key; do
+            if render --set-string "secrets.backupSigningKey=${bad}" > /tmp/inventario-backup-key-bad.yaml 2> /tmp/inventario-backup-key-bad.log; then
+              echo "Expected helm template to fail on secrets.backupSigningKey=${bad}." >&2
+              exit 1
+            fi
+            grep -q 'secrets.backupSigningKey must be 64 hex characters' /tmp/inventario-backup-key-bad.log
+          done
+
       - name: Verify the admin email can come from the Secret
         # A SETUP_ADMIN_EMAIL key in the Secret wins over adminEmail, in both
         # places that run the init-data script: the setup Job, and the

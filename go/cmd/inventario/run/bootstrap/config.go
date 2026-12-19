@@ -20,7 +20,10 @@ import (
 //
 // A setting that holds a duration as text carries env-empty:"unset": an empty
 // environment variable leaves it to the config file or the default, as it
-// does for a number, and SetDefaults gives an empty value its default.
+// does for a number, and SetDefaults gives an empty value its default. The
+// backup signing key carries it too, for another reason: the Compose files
+// always set its variable, empty when .env has no key, and an empty value
+// must not replace a key kept in the config file.
 type Config struct {
 	Addr           string `yaml:"addr" env:"ADDR" env-default:":3333"`
 	UploadLocation string `yaml:"upload_location" env:"UPLOAD_LOCATION" env-default:""`
@@ -87,7 +90,10 @@ type Config struct {
 	// and its hex printed once to stderr so operators can persist it; a
 	// random seed makes every backup re-signable but means archives signed
 	// before a restart verify only with the public key printed at that boot.
-	BackupSigningKey              string `yaml:"backup_signing_key" env:"BACKUP_SIGNING_KEY" env-default:""`
+	// An empty environment variable leaves the key to the config file
+	// (env-empty:"unset"), since a new key would make every earlier backup
+	// fail verification.
+	BackupSigningKey              string `yaml:"backup_signing_key" env:"BACKUP_SIGNING_KEY" env-default:"" env-empty:"unset"`
 	FileURLExpiration             string `yaml:"file_url_expiration" env:"FILE_URL_EXPIRATION" env-default:"15m" env-empty:"unset"`
 	ImpersonationTTL              string `yaml:"impersonation_ttl" env:"IMPERSONATION_TTL" env-default:"30m" env-empty:"unset"`
 	ThumbnailMaxConcurrentPerUser int    `yaml:"thumbnail_max_concurrent_per_user" env:"THUMBNAIL_MAX_CONCURRENT_PER_USER" env-default:"0"`

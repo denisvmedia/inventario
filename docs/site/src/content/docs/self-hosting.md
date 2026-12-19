@@ -88,21 +88,20 @@ backups it made before. Set a fixed key before anyone relies on backups, and
 store it with your other secrets. A backup made on another server imports only
 when both servers use the same key.
 
-Docker Compose does not pass this setting on from `.env`. Put it in a
-`docker-compose.override.yaml` next to `docker-compose.yaml`, which Compose
-reads together with it, and run `docker-compose up -d` again:
+With Docker Compose, put the key in the `.env` file next to
+`docker-compose.yaml` and run `docker-compose up -d` again:
 
-```yaml
-services:
-  inventario:
-    environment:
-      # 64 hex characters, for example from `openssl rand -hex 32`
-      INVENTARIO_RUN_BACKUP_SIGNING_KEY: "<your key>"
+```bash
+# 64 hex characters, for example from `openssl rand -hex 32`
+BACKUP_SIGNING_KEY=<your key>
 ```
 
-Without Compose, set the `INVENTARIO_RUN_BACKUP_SIGNING_KEY` variable,
-`--backup-signing-key` on `inventario run`, or `backup_signing_key` in the
-`run` section of the config file.
+With the Helm chart, set `secrets.backupSigningKey`, or the
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY` key of the Secret that
+`secrets.existingSecret` names. Otherwise, set the
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY` variable, `--backup-signing-key` on
+`inventario run`, or `backup_signing_key` in the `run` section of the config
+file.
 
 A server without a fixed key prints the key it makes at each start as
 `INVENTARIO_RUN_BACKUP_SIGNING_KEY=...` in its output
