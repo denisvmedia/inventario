@@ -84,8 +84,8 @@ type MaintenanceCommodityRef struct {
 	// Type is the slug of the item's type.
 	Type string `json:"type,omitempty" example:"electronics"`
 	// Cover is the item's cover photo with signed thumbnail URLs, the
-	// same as meta.covers on the item list; absent when the item has no
-	// usable photo.
+	// same as meta.covers on the item list. Sent only when the request
+	// asks for include=covers and the item has a usable photo.
 	Cover *CommodityCover `json:"cover,omitempty"`
 }
 

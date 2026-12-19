@@ -111,6 +111,7 @@ export function InboxPage() {
     reason: reason === "all" ? undefined : reason,
     page,
     perPage: INBOX_PAGE_SIZE,
+    covers: true,
   })
   // Members who may edit content; nobody while the role is still loading.
   const canWrite = useGroupPermissions().canEditContent
@@ -119,6 +120,10 @@ export function InboxPage() {
   // loads there is none, so the tabs keep the sidebar's count.
   const count = useInboxCount()
   const counts = inbox.data?.counts ?? count.data
+  // An empty inbox has nothing to lay out, so it shows no layout toggle, as
+  // the other follow-up pages before their first record. An empty tab of a
+  // non-empty inbox keeps it.
+  const inboxEmpty = counts?.total === 0
   const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.inbox)
 
   function setReason(next: string) {
@@ -145,7 +150,9 @@ export function InboxPage() {
         subtitleClassName="max-w-prose"
         actions={
           <>
-            <ItemViewToggle value={view} onChange={setView} testIdPrefix="inbox" />
+            {inboxEmpty ? null : (
+              <ItemViewToggle value={view} onChange={setView} testIdPrefix="inbox" />
+            )}
             {canWrite && (counts?.reasons.item_draft ?? 0) > 0 ? (
               <ReviewWalkButton slug={slug} />
             ) : null}

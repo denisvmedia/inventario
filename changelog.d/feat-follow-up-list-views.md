@@ -7,4 +7,7 @@
   remembers its own choice on the device. Photo cards are the default. Each
   card keeps the page's details, such as the borrower and due date of a loan,
   the end date and days left of a warranty, or the reason an inbox record
-  waits, and the Inbox keeps its buttons on every card.
+  waits, and the Inbox keeps its buttons on every card. In the API, the group
+  lists behind these pages (`/loans`, `/services`, `/maintenance`, `/upcoming`
+  and `/inbox`) send each item's type, and its cover photo when the request
+  asks for `include=covers`.

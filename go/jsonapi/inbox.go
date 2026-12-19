@@ -35,8 +35,9 @@ type InboxEntry struct {
 	// commodity; absent for other kinds.
 	ItemType string `json:"item_type,omitempty" example:"electronics"`
 	// Cover is the item's cover photo with signed thumbnail URLs, the same
-	// as meta.covers on the item list, for an entry of kind commodity whose
-	// item has a usable photo; absent otherwise.
+	// as meta.covers on the item list, for an entry of kind commodity. Sent
+	// only when the request asks for include=covers and the item has a
+	// usable photo.
 	Cover *CommodityCover `json:"cover,omitempty"`
 }
 

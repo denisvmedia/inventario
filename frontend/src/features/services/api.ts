@@ -66,6 +66,9 @@ export interface ListGroupServicesOptions {
   page?: number
   perPage?: number
   state?: ServiceState
+  // Asks for each item's cover photo (include=covers). The list pages set
+  // it; the sidebar counts leave it off so they read no photos.
+  covers?: boolean
   signal?: AbortSignal
 }
 
@@ -76,6 +79,7 @@ export async function listGroupServices(
   if (opts.page !== undefined) params.set("page", String(opts.page))
   if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
   if (opts.state) params.set("state", opts.state)
+  if (opts.covers) params.set("include", "covers")
   const qs = params.toString()
   const path = qs ? `/services?${qs}` : "/services"
   const body = await http.get<GroupListEnvelope>(path, { signal: opts.signal })

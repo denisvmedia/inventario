@@ -38,9 +38,13 @@ export function isInboxReviewContext(ctx: ListContext, slug: string): boolean {
   )
 }
 
-/** The options of one page of the Items to review list. */
+/**
+ * The options of one page of the Items to review list. They match the
+ * inbox page's own query, covers included, so the review walk reads the
+ * page the user sees from the cache.
+ */
 export function inboxReviewOptions(page: number): InboxListOptions {
-  return { reason: REVIEW_REASON, page, perPage: INBOX_PAGE_SIZE }
+  return { reason: REVIEW_REASON, page, perPage: INBOX_PAGE_SIZE, covers: true }
 }
 
 /** The Items to review list behind a context, as a source for useListNavigation. */

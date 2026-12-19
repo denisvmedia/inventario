@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,9 +26,11 @@ type followUpCard struct {
 
 // TestFollowUpLists_CarryItemTypeAndCover checks that every follow-up list
 // (Lent out, In service, Maintenance, Upcoming, Inbox) returns, for each
-// row, the item's type and its cover photo with signed thumbnail URLs, and
-// no cover for an item without a photo. newParams seeds two items; the
-// first one the registry lists has two photos, the second has none.
+// row, the item's type, and with include=covers its cover photo with signed
+// thumbnail URLs, but no cover for an item without a photo. Without the
+// parameter no row has a cover, so a request that only counts reads no
+// photos. newParams seeds two items; the first one the registry lists has
+// two photos, the second has none.
 func TestFollowUpLists_CarryItemTypeAndCover(t *testing.T) {
 	soon := models.Date(time.Now().UTC().AddDate(0, 0, 5).Format("2006-01-02"))
 
@@ -134,36 +137,54 @@ func TestFollowUpLists_CarryItemTypeAndCover(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			c := qt.New(t)
-			params, testUser, testGroup := newParams()
-			regs := getRegistrySetFromParams(params, testUser)
-			ctx := context.Background()
-			items := must.Must(regs.CommodityRegistry.List(ctx))
-			c.Assert(items, qt.HasLen, 2)
-			withPhoto, withoutPhoto := items[0], items[1]
-			tt.seed(ctx, regs, withPhoto)
-			tt.seed(ctx, regs, withoutPhoto)
+		for _, withCovers := range []bool{true, false} {
+			name, path := tt.name+"/without include", tt.path
+			if withCovers {
+				name, path = tt.name+"/include=covers", withQueryParam(tt.path, "include=covers")
+			}
+			t.Run(name, func(t *testing.T) {
+				c := qt.New(t)
+				params, testUser, testGroup := newParams()
+				regs := getRegistrySetFromParams(params, testUser)
+				ctx := context.Background()
+				items := must.Must(regs.CommodityRegistry.List(ctx))
+				c.Assert(items, qt.HasLen, 2)
+				withPhoto, withoutPhoto := items[0], items[1]
+				tt.seed(ctx, regs, withPhoto)
+				tt.seed(ctx, regs, withoutPhoto)
 
-			handler := apiserver.APIServer(params, &mockRestoreWorker{})
-			rr := doJSON(c, handler, testUser.ID, http.MethodGet, "/api/v1/g/"+testGroup.Slug+tt.path, "")
-			c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf("body=%s", rr.Body.String()))
+				handler := apiserver.APIServer(params, &mockRestoreWorker{})
+				rr := doJSON(c, handler, testUser.ID, http.MethodGet, "/api/v1/g/"+testGroup.Slug+path, "")
+				c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf("body=%s", rr.Body.String()))
 
-			cards := tt.cards(c, rr.Body.Bytes())
-			c.Assert(cards, qt.HasLen, 2)
+				cards := tt.cards(c, rr.Body.Bytes())
+				c.Assert(cards, qt.HasLen, 2)
 
-			photo := cards[withPhoto.ID]
-			c.Check(photo.Type, qt.Equals, string(withPhoto.Type))
-			c.Assert(photo.Cover, qt.IsNotNil)
-			c.Check(photo.Cover.Source, qt.Equals, "first_photo")
-			c.Check(photo.Cover.FileID, qt.Not(qt.Equals), "")
-			c.Check(photo.Cover.Thumbnails, qt.Not(qt.HasLen), 0)
+				photo := cards[withPhoto.ID]
+				c.Check(photo.Type, qt.Equals, string(withPhoto.Type))
+				if withCovers {
+					c.Assert(photo.Cover, qt.IsNotNil)
+					c.Check(photo.Cover.Source, qt.Equals, "first_photo")
+					c.Check(photo.Cover.FileID, qt.Not(qt.Equals), "")
+					c.Check(photo.Cover.Thumbnails, qt.Not(qt.HasLen), 0)
+				} else {
+					c.Check(photo.Cover, qt.IsNil)
+				}
 
-			plain := cards[withoutPhoto.ID]
-			c.Check(plain.Type, qt.Equals, string(withoutPhoto.Type))
-			c.Check(plain.Cover, qt.IsNil)
-		})
+				plain := cards[withoutPhoto.ID]
+				c.Check(plain.Type, qt.Equals, string(withoutPhoto.Type))
+				c.Check(plain.Cover, qt.IsNil)
+			})
+		}
 	}
+}
+
+// withQueryParam appends param to path's query string.
+func withQueryParam(path, param string) string {
+	if strings.Contains(path, "?") {
+		return path + "&" + param
+	}
+	return path + "?" + param
 }
 
 // TestInboxAPI_DraftHasNoItemCard checks that a draft of a new item, which
@@ -175,7 +196,7 @@ func TestInboxAPI_DraftHasNoItemCard(t *testing.T) {
 	rr := env.do(http.MethodPost, "/drafts", draftCreateBody("key-1", "Drill"))
 	c.Assert(rr.Code, qt.Equals, http.StatusCreated, qt.Commentf("body=%s", rr.Body.String()))
 
-	rr = env.do(http.MethodGet, "/inbox?reason=draft", "")
+	rr = env.do(http.MethodGet, "/inbox?reason=draft&include=covers", "")
 	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf("body=%s", rr.Body.String()))
 	inbox := decodeInbox(c, rr.Body.Bytes())
 	c.Assert(inbox.Data, qt.HasLen, 1)

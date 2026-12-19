@@ -8,6 +8,7 @@ function listKeySuffix(opts: InboxListOptions | undefined): string {
   if (opts.reason) params.set("reason", opts.reason)
   if (opts.page !== undefined) params.set("page", String(opts.page))
   if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
+  if (opts.covers) params.set("include", "covers")
   return params.toString()
 }
 

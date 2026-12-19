@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw"
 import type { ItemRefPayload } from "@/features/commodities/api"
 
 import { apiUrl } from "."
+import { rowsWithCovers } from "./covers"
 
 // Maintenance schedule attributes mirror models.MaintenanceSchedule —
 // title + interval_days + next_due_at + nullable last_done_at +
@@ -44,9 +45,9 @@ export function listForCommodity(slug: string, commodityID: string, items: Sched
 // `commodity` denorm block.
 export function listGroup(slug: string, items: ScheduleWithCommodity[] = []) {
   return [
-    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/maintenance`), () =>
+    http.get(apiUrl(`/g/${encodeURIComponent(slug)}/maintenance`), ({ request }) =>
       HttpResponse.json({
-        data: items,
+        data: rowsWithCovers(new URL(request.url).searchParams, items),
         meta: { schedules: items.length, total: items.length },
       })
     ),

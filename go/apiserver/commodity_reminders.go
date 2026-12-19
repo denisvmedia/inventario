@@ -250,6 +250,7 @@ type upcomingAPI struct {
 // @Produce json-api
 // @Param groupSlug path string true "Group slug"
 // @Param days query int false "Days ahead to cover (1-365)" default(30)
+// @Param include query string false "Comma-separated extras. 'covers' attaches the cover photo of each item." Enums(covers)
 // @Success 200 {object} jsonapi.UpcomingResponse "OK"
 // @Failure 422 {object} jsonapi.Errors "Invalid days value"
 // @Router /g/{groupSlug}/upcoming [get].
@@ -273,13 +274,16 @@ func (api *upcomingAPI) list(w http.ResponseWriter, r *http.Request) {
 		renderEntityError(w, r, err)
 		return
 	}
-	commodities := make([]*models.Commodity, 0, len(entries))
-	for _, e := range entries {
-		if e.Commodity != nil {
-			commodities = append(commodities, e.Commodity)
+	var covers map[string]jsonapi.CommodityCover
+	if includeHasToken(r.URL.Query().Get("include"), includeCovers) {
+		commodities := make([]*models.Commodity, 0, len(entries))
+		for _, e := range entries {
+			if e.Commodity != nil {
+				commodities = append(commodities, e.Commodity)
+			}
 		}
+		covers = resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commodities)
 	}
-	covers := resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commodities)
 	items := make([]*jsonapi.UpcomingItem, 0, len(entries))
 	for _, e := range entries {
 		item := &jsonapi.UpcomingItem{

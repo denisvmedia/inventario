@@ -45,7 +45,7 @@ export function LoansListPage() {
   // rest (#2467).
   const [requestedPage, setPage] = useState(1)
   const totals = useLoanTotals({ history: true })
-  const list = useGroupLoans({ state, page: requestedPage, perPage: PAGE_SIZE })
+  const list = useGroupLoans({ state, page: requestedPage, perPage: PAGE_SIZE, covers: true })
   const { page, totalPages } = pageWithin(requestedPage, setPage, list.data?.total, PAGE_SIZE)
   const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.loans)
 

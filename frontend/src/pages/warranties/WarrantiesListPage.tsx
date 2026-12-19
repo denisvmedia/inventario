@@ -382,10 +382,9 @@ function WarrantyRow({ commodity, expiresAt, slug, status, areaName }: WarrantyR
   const Icon = visual.icon
   const days = daysUntil(expiresAt)
   const id = commodity.id ?? ""
-  const subtitle = [
-    commodity.short_name && commodity.short_name !== commodity.name ? commodity.short_name : null,
-    areaName,
-  ]
+  const shortName =
+    commodity.short_name && commodity.short_name !== commodity.name ? commodity.short_name : null
+  const subtitle = [shortName, areaName]
     .filter((part): part is string => Boolean(part && part.length > 0))
     .join(" · ")
   const date = expiresAt ? formatDate(expiresAt) : null
@@ -416,6 +415,9 @@ function WarrantyRow({ commodity, expiresAt, slug, status, areaName }: WarrantyR
         type: commodity.type,
         testId: id ? `warranties-row-${id}` : "warranties-row-unknown",
         details: [subtitle],
+        // The table has an area column, so its item cell adds only the
+        // short name.
+        subtitle: shortName,
         status: (
           <span className="inline-flex min-w-0 items-center gap-1.5">
             {icon}

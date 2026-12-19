@@ -7,6 +7,7 @@ function listKeySuffix(opts: ListGroupMaintenanceOptions | undefined): string {
   if (opts.perPage !== undefined) params.set("limit", String(opts.perPage))
   if (opts.dueBefore) params.set("due_before", opts.dueBefore)
   if (opts.enabledOnly) params.set("enabled_only", "true")
+  if (opts.covers) params.set("include", "covers")
   return params.toString()
 }
 

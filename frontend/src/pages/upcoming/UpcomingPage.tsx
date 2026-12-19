@@ -95,7 +95,7 @@ export function UpcomingPage() {
   const kindFilters = KIND_FILTERS.filter((k) => k === "all" || kindShown(k))
   const kind = parseKind(searchParams.get("kind"), kindFilters)
   const windowDays = parseWindow(searchParams.get("days"))
-  const upcoming = useUpcoming(windowDays)
+  const upcoming = useUpcoming(windowDays, { covers: true })
   const hidden = currentGroup?.hidden_sections
   const items = useMemo(
     () =>
@@ -121,6 +121,10 @@ export function UpcomingPage() {
   }, [items])
 
   const rows = kind === "all" ? items : items.filter((it) => it.kind === kind)
+  // Nothing due in the window leaves nothing to lay out, so the layout
+  // toggle hides, as on the other follow-up pages before their first record.
+  // An empty kind tab keeps it while another kind has dates.
+  const nothingDue = upcoming.isSuccess && !upcoming.isPlaceholderData && items.length === 0
   const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.upcoming)
 
   function setParam(name: string, value: string | null) {
@@ -138,7 +142,9 @@ export function UpcomingPage() {
         subtitle={t("reminders:upcoming.subtitle")}
         actions={
           <>
-            <ItemViewToggle value={view} onChange={setView} testIdPrefix="upcoming" />
+            {nothingDue ? null : (
+              <ItemViewToggle value={view} onChange={setView} testIdPrefix="upcoming" />
+            )}
             <Select
               value={String(windowDays)}
               onValueChange={(v) => setParam("days", v === String(DEFAULT_WINDOW) ? null : v)}

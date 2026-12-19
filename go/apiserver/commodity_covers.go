@@ -10,6 +10,12 @@ import (
 	"go.5x5.cz/inventario/services"
 )
 
+// includeCovers is the `include` token that asks a follow-up list (loans,
+// services, maintenance, upcoming, inbox) for each item's cover photo.
+// Without it the lists read no photos and sign no URLs, so a request that
+// only counts, such as the sidebar's, stays cheap.
+const includeCovers = "covers"
+
 // newCommodityCoverService builds the cover resolver a router uses to put
 // item photos on its responses, signing thumbnail URLs with the server's
 // file signing key and URL lifetime.

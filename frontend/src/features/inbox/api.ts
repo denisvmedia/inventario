@@ -76,6 +76,8 @@ export interface InboxListOptions {
   reason?: InboxReason
   page?: number
   perPage?: number
+  // Asks for the cover photo of each item (include=covers).
+  covers?: boolean
 }
 
 function toCounts(view: InboxCountsView | undefined): InboxCounts {
@@ -90,6 +92,7 @@ export async function listInbox(
   if (opts.reason) params.set("reason", opts.reason)
   if (opts.page !== undefined) params.set("page", String(opts.page))
   if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
+  if (opts.covers) params.set("include", "covers")
   const qs = params.toString()
   const body = await http.get<InboxEnvelope>(qs ? `/inbox?${qs}` : "/inbox", { signal })
   return {

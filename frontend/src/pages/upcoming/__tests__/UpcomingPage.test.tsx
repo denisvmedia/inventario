@@ -119,6 +119,44 @@ describe("<UpcomingPage />", () => {
     ).toHaveAttribute("data-state", "fallback")
   })
 
+  it("tells apart two cards of the same item by their facts and date", async () => {
+    const drill = { id: "c-drill", name: "Drill", type: "equipment" }
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...reminderHandlers.upcoming(SLUG, [
+        {
+          kind: "loan",
+          date: "2026-11-23",
+          days_left: -2,
+          title: "Anna",
+          source_id: "loan-1",
+          commodity: drill,
+        },
+        {
+          kind: "reminder",
+          date: "2026-11-30",
+          days_left: 5,
+          title: "Inspection",
+          source_id: "rem-1",
+          commodity: drill,
+        },
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    for (const view of ["grid", "compact"] as const) {
+      if (view === "compact") await user.click(screen.getByTestId("upcoming-view-compact"))
+      const loan = within(await screen.findByTestId("upcoming-row-loan-loan-1"))
+      const reminder = within(screen.getByTestId("upcoming-row-reminder-rem-1"))
+      expect(loan.getByRole("link", { name: "Drill" })).toHaveAccessibleDescription(
+        /Loan due back · Anna.*2 days overdue/
+      )
+      expect(reminder.getByRole("link", { name: "Drill" })).toHaveAccessibleDescription(
+        /Reminder · Inspection.*In 5 days/
+      )
+    }
+  })
+
   it("filters by kind and shows the per-kind counts", async () => {
     server.use(...groupHandlers.list(groupFixture), ...reminderHandlers.upcoming(SLUG, ITEMS))
     const user = userEvent.setup()
@@ -134,6 +172,16 @@ describe("<UpcomingPage />", () => {
 
     await user.click(screen.getByTestId("upcoming-tab-maintenance"))
     expect(screen.getByTestId("upcoming-empty")).toBeInTheDocument()
+    // Another kind has dates, so the empty tab keeps the layout toggle.
+    expect(screen.getByTestId("upcoming-view-toggle")).toBeInTheDocument()
+  })
+
+  it("hides the layout toggle while nothing is due in the period", async () => {
+    server.use(...groupHandlers.list(groupFixture), ...reminderHandlers.upcoming(SLUG, []))
+    renderPage()
+    expect(await screen.findByTestId("upcoming-empty")).toBeInTheDocument()
+    expect(screen.queryByTestId("upcoming-view-toggle")).not.toBeInTheDocument()
+    expect(screen.getByTestId("upcoming-window")).toBeInTheDocument()
   })
 
   it("asks the server for the chosen period", async () => {

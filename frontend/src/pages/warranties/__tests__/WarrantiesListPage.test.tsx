@@ -173,21 +173,32 @@ describe("<WarrantiesListPage />", () => {
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.listByQuery(SLUG, [
         {
-          ...commodityRes("c-kettle", { name: "Kettle", warranty_expires_at: todayPlus30 }),
+          ...commodityRes("c-kettle", {
+            name: "Kettle",
+            short_name: "KT-2",
+            warranty_expires_at: todayPlus30,
+          }),
           cover: coverPayload("c-kettle"),
         },
       ])
     )
     const user = userEvent.setup()
     renderPage()
+    // The photo card's link reads its facts and status as its description.
+    const card = within(await screen.findByTestId("warranties-row-c-kettle"))
+    expect(card.getByRole("link", { name: "Kettle" })).toHaveAccessibleDescription(
+      /KT-2.*30 days left/
+    )
     await expectRowInEveryView(user, {
       prefix: "warranties",
       rowTestId: "warranties-row-c-kettle",
       coverId: "c-kettle",
-      texts: ["Kettle", "30 days left"],
+      texts: ["Kettle", "KT-2", "30 days left"],
       storageKey: "warranties:viewMode",
     })
     const row = screen.getByTestId("warranties-row-c-kettle")
+    // The table shows the short name under the name, in the item's cell.
+    expect(within(row).getAllByRole("cell")[0]).toHaveTextContent("KettleKT-2")
     expect(within(row).getByRole("img", { name: /expiring soon/i })).toBeInTheDocument()
     expect(within(row).getByRole("link", { name: "Kettle" })).toHaveAttribute(
       "href",

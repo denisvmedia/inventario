@@ -1,4 +1,12 @@
-import { createContext, Fragment, useCallback, useContext, useState, type ReactNode } from "react"
+import {
+  createContext,
+  Fragment,
+  useCallback,
+  useContext,
+  useId,
+  useState,
+  type ReactNode,
+} from "react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 import { LayoutGrid, LayoutList, List, type LucideIcon } from "lucide-react"
@@ -202,7 +210,7 @@ export function ItemViewSkeleton({
 export interface ItemCollectionColumn {
   id: string
   header: ReactNode
-  // Classes for the column's header and cells.
+  // Classes for the column's header and for each row's cell in it.
   className?: string
 }
 
@@ -212,6 +220,10 @@ export interface ItemEntry {
   name: string
   // Shown instead of the name, for a name that needs markup.
   title?: ReactNode
+  // A muted line under the name in the table's item cell, for a fact the
+  // cards show among their details and the table has no column for, such
+  // as the short name.
+  subtitle?: ReactNode
   // Where the row leads. Without it the row is not a link.
   href?: string
   linkState?: unknown
@@ -222,7 +234,9 @@ export interface ItemEntry {
   // An icon that replaces the item type's, for a row that is not an item
   // yet (a draft, a batch of files).
   icon?: LucideIcon
-  // The page's facts on the cards, one line each.
+  // The page's facts on the cards, one line each. With the status they
+  // describe the card's link, so a list of links tells apart two cards of
+  // the same item.
   details?: ReactNode[]
   // The row's state on the cards, under the facts.
   status?: ReactNode
@@ -236,6 +250,7 @@ export interface ItemEntry {
 interface CollectionContext {
   view: ItemViewMode
   testId: string
+  columns: readonly ItemCollectionColumn[]
   actions: boolean
   typeIcon: (type?: string) => LucideIcon | undefined
 }
@@ -284,6 +299,7 @@ export function ItemCollection<Row>({
   const context: CollectionContext = {
     view,
     testId,
+    columns,
     actions,
     typeIcon: (type) => itemTypes.get(type)?.Icon,
   }
@@ -350,13 +366,23 @@ export function ItemFact({ label, children }: { label: ReactNode; children: Reac
 // The row's name. On a card the link covers the whole card (its ::after
 // stretches over it), so the card opens the row with one tab stop and the
 // name as the link's text. The actions sit above it.
-function EntryTitle({ entry, stretched }: { entry: ItemEntry; stretched: boolean }) {
+function EntryTitle({
+  entry,
+  stretched,
+  describedBy,
+}: {
+  entry: ItemEntry
+  stretched: boolean
+  // The ids of the card's facts and status, which describe the link.
+  describedBy?: string
+}) {
   const label = entry.title ?? entry.name
   if (!entry.href) return <>{label}</>
   return (
     <Link
       to={entry.href}
       state={entry.linkState}
+      aria-describedby={describedBy}
       data-testid={entry.linkTestId}
       className={
         stretched
@@ -378,9 +404,13 @@ export function ItemCollectionRow({
   cells?: ReactNode[]
 }) {
   const ctx = useContext(ItemCollectionContext)
+  const id = useId()
   if (!ctx) throw new Error("ItemCollectionRow must be rendered by ItemCollection")
   const icon = entry.icon ?? ctx.typeIcon(entry.type)
   const details = entry.details?.filter((line) => line != null && line !== false && line !== "")
+  const detailsId = details?.length ? `${id}-details` : undefined
+  const statusId = entry.status ? `${id}-status` : undefined
+  const describedBy = [detailsId, statusId].filter(Boolean).join(" ") || undefined
 
   if (ctx.view === "list") {
     return (
@@ -400,11 +430,16 @@ export function ItemCollectionRow({
             />
             <span className="min-w-0">
               <EntryTitle entry={entry} stretched={false} />
+              {entry.subtitle ? (
+                <span className="block text-xs wrap-anywhere text-muted-foreground">
+                  {entry.subtitle}
+                </span>
+              ) : null}
             </span>
           </div>
         </td>
         {cells.map((cell, i) => (
-          <td key={i} className="px-2 py-2">
+          <td key={i} className={cn("px-2 py-2", ctx.columns[i]?.className)}>
             {cell}
           </td>
         ))}
@@ -440,16 +475,20 @@ export function ItemCollectionRow({
         />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm leading-tight font-semibold" title={entry.name}>
-            <EntryTitle entry={entry} stretched />
+            <EntryTitle entry={entry} stretched describedBy={describedBy} />
           </p>
-          {details?.map((line, i) => (
-            <p key={i} className="truncate text-xs text-muted-foreground">
-              {line}
-            </p>
-          ))}
+          {details?.length ? (
+            <div id={detailsId}>
+              {details.map((line, i) => (
+                <p key={i} className="truncate text-xs text-muted-foreground">
+                  {line}
+                </p>
+              ))}
+            </div>
+          ) : null}
         </div>
         {entry.status ? (
-          <div className="flex max-w-full shrink-0 flex-col items-end gap-1 text-xs">
+          <div id={statusId} className="flex max-w-full shrink-0 flex-col items-end gap-1 text-xs">
             {entry.status}
           </div>
         ) : null}
@@ -486,10 +525,10 @@ export function ItemCollectionRow({
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3">
         <p className="truncate text-sm leading-tight font-semibold" title={entry.name}>
-          <EntryTitle entry={entry} stretched />
+          <EntryTitle entry={entry} stretched describedBy={describedBy} />
         </p>
         {details?.length ? (
-          <div className="min-w-0 space-y-0.5 text-xs text-muted-foreground">
+          <div id={detailsId} className="min-w-0 space-y-0.5 text-xs text-muted-foreground">
             {details.map((line, i) => (
               <p key={i} className="wrap-anywhere">
                 {line}
@@ -498,7 +537,9 @@ export function ItemCollectionRow({
           </div>
         ) : null}
         {entry.status ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-1 text-xs">{entry.status}</div>
+          <div id={statusId} className="flex min-w-0 flex-wrap items-center gap-1 text-xs">
+            {entry.status}
+          </div>
         ) : null}
         {entry.actions ? (
           <div className="relative z-10 mt-auto flex flex-wrap items-center gap-2 pt-1">

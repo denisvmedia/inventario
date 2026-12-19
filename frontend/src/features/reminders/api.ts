@@ -104,11 +104,15 @@ export async function deleteReminder(reminderID: string): Promise<void> {
   await http.del<void>(`/reminders/${encodeURIComponent(reminderID)}`)
 }
 
+// listUpcoming reads the Upcoming list. covers asks for each item's cover
+// photo (include=covers).
 export async function listUpcoming(
   days: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  { covers = false }: { covers?: boolean } = {}
 ): Promise<{ items: UpcomingItem[]; days: number }> {
-  const body = await http.get<UpcomingEnvelope>(`/upcoming?days=${days}`, { signal })
+  const include = covers ? "&include=covers" : ""
+  const body = await http.get<UpcomingEnvelope>(`/upcoming?days=${days}${include}`, { signal })
   return {
     items: (body.data ?? []).map(({ commodity, ...rest }) => ({
       ...rest,

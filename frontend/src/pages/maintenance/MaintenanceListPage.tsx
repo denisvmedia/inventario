@@ -38,7 +38,10 @@ export function MaintenanceListPage() {
 
   const { canEditContent } = useGroupPermissions()
   const [requestedPage, setPage] = useState(1)
-  const list = useGroupMaintenance({ page: requestedPage, perPage: PAGE_SIZE }, { enabled: !!slug })
+  const list = useGroupMaintenance(
+    { page: requestedPage, perPage: PAGE_SIZE, covers: true },
+    { enabled: !!slug }
+  )
   const { page, totalPages } = pageWithin(requestedPage, setPage, list.data?.total, PAGE_SIZE)
   const loading = list.isPending || list.isPlaceholderData
   const empty = list.isSuccess && !loading && list.data.total === 0

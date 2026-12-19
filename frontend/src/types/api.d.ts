@@ -9900,8 +9900,8 @@ export type paths = {
          *     review is not complete (reason item_draft, kind commodity), and batches of files
          *     that are not finished (reason intake, kind intake_session): a file waits for its
          *     scan or could not be scanned, or a product waits for a decision or for its draft.
-         *     A batch carries its progress in intake. An item carries its item_type and, when it
-         *     has a usable photo, its cover, as on the item list. Missing information such as
+         *     A batch carries its progress in intake. An item carries its item_type and, with
+         *     include=covers and a usable photo, its cover, as on the item list. Missing information such as
          *     no location, no photo or an unknown price does not put an item here. Entries are
          *     ordered by their first reason in the order draft, item_draft, intake; drafts most recently
          *     saved first, items most recently added first, batches newest first. meta.entries counts
@@ -9920,6 +9920,8 @@ export type paths = {
                     page?: number;
                     /** @description Entries per page (at most 100) */
                     per_page?: number;
+                    /** @description Comma-separated extras. 'covers' attaches the cover photo of each item. */
+                    include?: "covers";
                 };
                 header?: never;
                 path: {
@@ -11130,6 +11132,8 @@ export type paths = {
                     page?: number;
                     /** @description Items per page */
                     per_page?: number;
+                    /** @description Comma-separated extras. 'covers' attaches the cover photo of each item. */
+                    include?: "covers";
                 };
                 header?: never;
                 path: {
@@ -11463,6 +11467,8 @@ export type paths = {
                     page?: number;
                     /** @description Items per page */
                     per_page?: number;
+                    /** @description Comma-separated extras. 'covers' attaches the cover photo of each item. */
+                    include?: "covers";
                 };
                 header?: never;
                 path: {
@@ -12659,6 +12665,8 @@ export type paths = {
                     page?: number;
                     /** @description Items per page */
                     per_page?: number;
+                    /** @description Comma-separated extras. 'covers' attaches the cover photo of each item. */
+                    include?: "covers";
                 };
                 header?: never;
                 path: {
@@ -13959,6 +13967,8 @@ export type paths = {
                 query?: {
                     /** @description Days ahead to cover (1-365) */
                     days?: number;
+                    /** @description Comma-separated extras. 'covers' attaches the cover photo of each item. */
+                    include?: "covers";
                 };
                 header?: never;
                 path: {
@@ -19437,8 +19447,9 @@ export type components = {
         "jsonapi.InboxEntry": {
             /**
              * @description Cover is the item's cover photo with signed thumbnail URLs, the same
-             *     as meta.covers on the item list, for an entry of kind commodity whose
-             *     item has a usable photo; absent otherwise.
+             *     as meta.covers on the item list, for an entry of kind commodity. Sent
+             *     only when the request asks for include=covers and the item has a
+             *     usable photo.
              */
             cover?: components["schemas"]["jsonapi.CommodityCover"];
             /**
@@ -20174,8 +20185,8 @@ export type components = {
         "jsonapi.LoanCommodityRef": {
             /**
              * @description Cover is the item's cover photo with signed thumbnail URLs, the
-             *     same as meta.covers on the item list; absent when the item has no
-             *     usable photo.
+             *     same as meta.covers on the item list. Sent only when the request
+             *     asks for include=covers and the item has a usable photo.
              */
             cover?: components["schemas"]["jsonapi.CommodityCover"];
             id?: string;
@@ -20366,8 +20377,8 @@ export type components = {
         "jsonapi.MaintenanceCommodityRef": {
             /**
              * @description Cover is the item's cover photo with signed thumbnail URLs, the
-             *     same as meta.covers on the item list; absent when the item has no
-             *     usable photo.
+             *     same as meta.covers on the item list. Sent only when the request
+             *     asks for include=covers and the item has a usable photo.
              */
             cover?: components["schemas"]["jsonapi.CommodityCover"];
             id?: string;
@@ -20865,8 +20876,8 @@ export type components = {
         "jsonapi.ServiceCommodityRef": {
             /**
              * @description Cover is the item's cover photo with signed thumbnail URLs, the
-             *     same as meta.covers on the item list; absent when the item has no
-             *     usable photo.
+             *     same as meta.covers on the item list. Sent only when the request
+             *     asks for include=covers and the item has a usable photo.
              */
             cover?: components["schemas"]["jsonapi.CommodityCover"];
             id?: string;

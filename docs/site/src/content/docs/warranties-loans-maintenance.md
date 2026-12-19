@@ -23,7 +23,7 @@ Every page in the **Follow-up** section of the sidebar (the [Inbox](../inbox/), 
 - **Compact cards**: the same facts beside a small photo, so more records fit on the screen.
 - **List**: a table with a small photo before the item name and one column per detail.
 
-Each page remembers the layout you pick on this device, apart from **All Items** and from the other pages. A card opens its item when you click anywhere on it; in the list, click the item name.
+Each page remembers the layout you pick on this device, apart from **All Items** and from the other pages. A card opens its item when you click anywhere on it; in the list, click the item name. The buttons appear once the page has something to show: they are hidden on a page with no records yet, on an empty Inbox, and on Upcoming while nothing is due in the chosen period.
 
 ## Warranties
 
@@ -82,7 +82,7 @@ overlap: **More than 60 days left**, **Expiring soon**, **Expired** and
 **No end date**. With the list's default of hiding inactive items, select
 the first two to list the same items as **Covered today**.
 
-Each item shows its photo, its name and area, the warranty status icon, the end date, and a colored "**N days left**" or "**N days ago**" so you can see urgency at a glance. Click an item to jump straight to its **Warranty** tab. The page can show [photo cards, compact cards or a list](#layouts).
+Each item shows its photo, its name, its short name if it has one, its area, the warranty status icon, the end date, and a colored "**N days left**" or "**N days ago**" so you can see urgency at a glance. Click an item to jump straight to its **Warranty** tab. The page can show [photo cards, compact cards or a list](#layouts).
 
 ## Lent out (loans)
 

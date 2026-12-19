@@ -75,46 +75,35 @@ func inboxEntries(entries []services.InboxEntry) []jsonapi.InboxEntry {
 		if e.Source != nil {
 			entry.Source = &jsonapi.InboxSource{Name: e.Source.Name, URL: e.Source.URL}
 		}
+		if e.Item != nil {
+			entry.ItemType = string(e.Item.Type)
+		}
 		out = append(out, entry)
 	}
 	return out
 }
 
-// addItemDetails fills in the item type and the cover of the entries of
-// kind commodity, reading their items in one GetMany and resolving their
-// covers in one call. An item that is gone or hidden from the caller gets
-// neither; drafts and batches of files are left alone.
-func (api *inboxAPI) addItemDetails(r *http.Request, regSet *registry.Set, entries []jsonapi.InboxEntry) error {
-	ids := make([]string, 0, len(entries))
-	for _, e := range entries {
-		if e.Kind == string(services.InboxKindCommodity) {
-			ids = append(ids, e.ID)
+// addCovers puts the cover photo on the entries of kind commodity whose
+// item has a usable one, resolving them in one call from the items the
+// inbox already read. entries holds the wire form of source, in the same
+// order. A cover that cannot be read is logged and left out, as on the
+// item list.
+func (api *inboxAPI) addCovers(r *http.Request, regSet *registry.Set, source []services.InboxEntry, entries []jsonapi.InboxEntry) {
+	items := make([]*models.Commodity, 0, len(source))
+	for _, e := range source {
+		if e.Item != nil {
+			items = append(items, e.Item)
 		}
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	items, err := regSet.CommodityRegistry.GetMany(r.Context(), ids)
-	if err != nil {
-		return err
-	}
-	byID := make(map[string]*models.Commodity, len(items))
-	for _, c := range items {
-		byID[c.ID] = c
 	}
 	covers := resolveCommodityCovers(r, api.covers, regSet.FileRegistry, items)
-	for i := range entries {
-		if entries[i].Kind != string(services.InboxKindCommodity) {
-			continue
-		}
-		c, ok := byID[entries[i].ID]
-		if !ok {
-			continue
-		}
-		entries[i].ItemType = string(c.Type)
-		entries[i].Cover = jsonapi.CoverOf(covers, c.ID)
+	if covers == nil {
+		return
 	}
-	return nil
+	for i, e := range source {
+		if e.Item != nil {
+			entries[i].Cover = jsonapi.CoverOf(covers, e.Item.ID)
+		}
+	}
 }
 
 // list returns a page of the inbox.
@@ -126,8 +115,8 @@ func (api *inboxAPI) addItemDetails(r *http.Request, regSet *registry.Set, entri
 // @Description review is not complete (reason item_draft, kind commodity), and batches of files
 // @Description that are not finished (reason intake, kind intake_session): a file waits for its
 // @Description scan or could not be scanned, or a product waits for a decision or for its draft.
-// @Description A batch carries its progress in intake. An item carries its item_type and, when it
-// @Description has a usable photo, its cover, as on the item list. Missing information such as
+// @Description A batch carries its progress in intake. An item carries its item_type and, with
+// @Description include=covers and a usable photo, its cover, as on the item list. Missing information such as
 // @Description no location, no photo or an unknown price does not put an item here. Entries are
 // @Description ordered by their first reason in the order draft, item_draft, intake; drafts most recently
 // @Description saved first, items most recently added first, batches newest first. meta.entries counts
@@ -142,6 +131,7 @@ func (api *inboxAPI) addItemDetails(r *http.Request, regSet *registry.Set, entri
 // @Param reason query string false "Keep the entries with this reason" Enums(draft, item_draft, intake)
 // @Param page query int false "Page number"
 // @Param per_page query int false "Entries per page (at most 100)"
+// @Param include query string false "Comma-separated extras. 'covers' attaches the cover photo of each item." Enums(covers)
 // @Success 200 {object} jsonapi.InboxResponse "OK"
 // @Failure 400 {object} jsonapi.Errors "Unknown reason (query.invalid_parameter)"
 // @Router /g/{groupSlug}/inbox [get].
@@ -172,9 +162,8 @@ func (api *inboxAPI) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entries := inboxEntries(result.Entries)
-	if err := api.addItemDetails(r, regSet, entries); err != nil {
-		_ = renderEntityError(w, r, err)
-		return
+	if includeHasToken(r.URL.Query().Get("include"), includeCovers) {
+		api.addCovers(r, regSet, result.Entries, entries)
 	}
 	setPaginationHeaders(w, page, perPage, result.Total)
 	resp := jsonapi.NewInboxResponse(entries, result.Total, inboxCounts(result.Counts))

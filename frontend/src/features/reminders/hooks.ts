@@ -28,12 +28,12 @@ export function useRemindersForCommodity(commodityID: string | undefined) {
   })
 }
 
-export function useUpcoming(days: number) {
+export function useUpcoming(days: number, { covers = false }: { covers?: boolean } = {}) {
   const { currentGroup } = useCurrentGroup()
   const slug = currentGroup?.slug ?? ""
   return useQuery({
-    queryKey: reminderKeys.upcoming(slug, days),
-    queryFn: ({ signal }) => listUpcoming(days, signal),
+    queryKey: reminderKeys.upcoming(slug, days, covers),
+    queryFn: ({ signal }) => listUpcoming(days, signal, { covers }),
     enabled: !!currentGroup,
     placeholderData: (prev) => prev,
   })

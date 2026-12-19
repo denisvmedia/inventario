@@ -7,6 +7,6 @@ export const reminderKeys = {
   group: (slug: string) => [...reminderKeys.all, slug] as const,
   byCommodity: (slug: string, commodityID: string) =>
     [...reminderKeys.group(slug), "byCommodity", commodityID] as const,
-  upcoming: (slug: string, days: number) =>
-    [...reminderKeys.group(slug), "upcoming", days] as const,
+  upcoming: (slug: string, days: number, covers = false) =>
+    [...reminderKeys.group(slug), "upcoming", days, covers] as const,
 }

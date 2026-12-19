@@ -57,6 +57,9 @@ export interface ListGroupMaintenanceOptions {
   perPage?: number
   dueBefore?: string // YYYY-MM-DD
   enabledOnly?: boolean
+  // Asks for each item's cover photo (include=covers). The list page sets
+  // it.
+  covers?: boolean
   signal?: AbortSignal
 }
 
@@ -68,6 +71,7 @@ export async function listGroupMaintenance(
   if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
   if (opts.dueBefore) params.set("due_before", opts.dueBefore)
   if (opts.enabledOnly) params.set("enabled_only", "true")
+  if (opts.covers) params.set("include", "covers")
   const qs = params.toString()
   const path = qs ? `/maintenance?${qs}` : "/maintenance"
   const body = await http.get<GroupListEnvelope>(path, { signal: opts.signal })

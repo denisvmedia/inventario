@@ -44,7 +44,7 @@ export function ServicesListPage() {
 
   const [requestedPage, setPage] = useState(1)
   const totals = useServiceTotals({ history: true })
-  const list = useGroupServices({ state, page: requestedPage, perPage: PAGE_SIZE })
+  const list = useGroupServices({ state, page: requestedPage, perPage: PAGE_SIZE, covers: true })
   const { page, totalPages } = pageWithin(requestedPage, setPage, list.data?.total, PAGE_SIZE)
   const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.services)
 

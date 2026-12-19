@@ -254,6 +254,7 @@ describe("<InboxPage />", () => {
     await waitFor(() => expect(screen.queryByTestId("inbox-row-draft-d1")).not.toBeInTheDocument())
     expect(screen.getByTestId("inbox-row-commodity-c1")).toBeInTheDocument()
     expect(screen.getByTestId("inbox-tab-all")).toHaveTextContent("All (3)")
+    expect(screen.getByTestId("inbox-view-toggle")).toBeInTheDocument()
   })
 
   it("shows no rows of the previous tab while the new tab loads", async () => {
@@ -512,6 +513,8 @@ describe("<InboxPage />", () => {
     // The checks are not unfinished work: four items without a photo leave
     // the inbox empty.
     expect(screen.getByTestId("inbox-tab-all")).toHaveTextContent("All (0)")
+    // An empty inbox has nothing to lay out, so it offers no layout toggle.
+    expect(screen.queryByTestId("inbox-view-toggle")).not.toBeInTheDocument()
     const links: [string, string][] = [
       ["no-photo", "no_photo=1"],
       ["no-purchase-price", "no_purchase_price=1"],
