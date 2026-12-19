@@ -13,6 +13,7 @@ import { GroupProvider } from "@/features/group/GroupContext"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 import { capture } from "@/test/capture"
 import { toastSpies } from "@/test/global-mocks"
+import { animateSlot } from "@/test/radix"
 import { renderWithProviders } from "@/test/render"
 import { WhenRoleKnown } from "@/test/role-known"
 import { server } from "@/test/server"
@@ -1844,6 +1845,96 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
       expect(screen.getByTestId("list-backdrop")).toHaveTextContent(`/g/${SLUG}/commodities`)
     )
     expect(screen.queryByTestId("commodity-detail-sheet")).toBeNull()
+  })
+
+  it.each([
+    ["Escape", (user: ReturnType<typeof userEvent.setup>) => user.keyboard("{Escape}")],
+    [
+      "Close",
+      (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("button", { name: "Close" })),
+    ],
+  ])("keeps the item on the panel while it slides out after %s", async (_, close) => {
+    const exit = animateSlot("sheet-content")
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture)
+    )
+    renderSheet()
+    const panel = await screen.findByTestId("commodity-detail-sheet")
+    expect(await within(panel).findByTestId("commodity-detail-name")).toHaveTextContent(
+      "MacBook Pro 16"
+    )
+    await close(user)
+    // Still mounted, closing, on the item and on its history entry.
+    expect(panel).toBeInTheDocument()
+    expect(panel).toHaveAttribute("data-state", "closed")
+    expect(within(panel).getByTestId("commodity-detail-name")).toHaveTextContent("MacBook Pro 16")
+    expect(screen.queryByTestId("list-backdrop")).toBeNull()
+
+    exit.finish(panel)
+    await waitFor(() =>
+      expect(screen.getByTestId("list-backdrop")).toHaveTextContent(`/g/${SLUG}/commodities`)
+    )
+    expect(screen.queryByTestId("commodity-detail-sheet")).toBeNull()
+  })
+
+  it("leaves Back taken while the panel slides out where it went", async () => {
+    animateSlot("sheet-content")
+    const user = userEvent.setup()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture)
+    )
+    function Back() {
+      const navigate = useNavigate()
+      return <button type="button" data-testid="history-back" onClick={() => navigate(-1)} />
+    }
+    setAccessToken("good-token")
+    renderWithProviders({
+      withAuth: true,
+      initialEntries: [
+        { pathname: `/g/${SLUG}/locations` },
+        { pathname: `/g/${SLUG}/commodities` },
+        {
+          pathname: `/g/${SLUG}/commodities/${ID}`,
+          state: { background: { pathname: `/g/${SLUG}/commodities` } },
+        },
+      ],
+      routes: (
+        <>
+          <Route path="/g/:groupSlug/locations" element={<div data-testid="earlier-page" />} />
+          <Route path="/g/:groupSlug/commodities" element={<div data-testid="list-page" />} />
+          <Route
+            path="/g/:groupSlug/commodities/:id"
+            element={
+              <GroupProvider>
+                <ConfirmProvider>
+                  <WhenRoleKnown>
+                    <Back />
+                    <CommodityDetailSheet />
+                  </WhenRoleKnown>
+                </ConfirmProvider>
+              </GroupProvider>
+            }
+          />
+        </>
+      ),
+    })
+    const panel = await screen.findByTestId("commodity-detail-sheet")
+    await within(panel).findByTestId("commodity-detail-name")
+    await user.keyboard("{Escape}")
+    expect(panel).toHaveAttribute("data-state", "closed")
+    // Back during the slide-out takes the panel with its route, and nothing
+    // pops a second entry after it.
+    fireEvent.click(screen.getByTestId("history-back"))
+    expect(await screen.findByTestId("list-page")).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(screen.getByTestId("list-page")).toBeInTheDocument()
+    expect(screen.queryByTestId("earlier-page")).toBeNull()
   })
 })
 

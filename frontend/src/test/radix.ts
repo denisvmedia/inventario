@@ -1,3 +1,4 @@
+import { onTestFinished, vi } from "vitest"
 import { screen, waitFor, waitForElementToBeRemoved, within } from "@testing-library/react"
 import type userEvent from "@testing-library/user-event"
 
@@ -89,4 +90,31 @@ export async function pickRadixSelect(
 
 function formatLabel(label: RegExp | string): string {
   return label instanceof RegExp ? label.toString() : JSON.stringify(label)
+}
+
+// jsdom runs no CSS animations, so Radix removes a closing dialog or sheet
+// at once. For the rest of the test, elements with the given `data-slot`
+// report an enter or an exit animation as a browser does, and Radix keeps a
+// closing one mounted until `finish` ends its exit animation.
+export function animateSlot(slot: string) {
+  const realGetComputedStyle = window.getComputedStyle.bind(window)
+  const spy = vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+    const style = realGetComputedStyle(element, pseudo)
+    if (!(element instanceof HTMLElement) || element.dataset.slot !== slot) return style
+    return new Proxy(style, {
+      get(target, prop) {
+        if (prop === "animationName") return element.dataset.state === "closed" ? "exit" : "enter"
+        const value: unknown = Reflect.get(target, prop)
+        return typeof value === "function" ? value.bind(target) : value
+      },
+    })
+  })
+  onTestFinished(() => spy.mockRestore())
+  return {
+    finish(element: Element) {
+      const event = new Event("animationend", { bubbles: true })
+      Object.assign(event, { animationName: "exit" })
+      element.dispatchEvent(event)
+    },
+  }
 }

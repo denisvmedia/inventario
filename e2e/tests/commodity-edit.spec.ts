@@ -311,6 +311,66 @@ test.describe('Item editing', () => {
     }
   })
 
+  test('Quick view slides out on Close, Escape and a click outside', async ({ page, request }) => {
+    const s = await seed(page, request, ['A'])
+    try {
+      await page.goto(`/g/${encodeURIComponent(s.group.slug)}/commodities?q=${s.suffix}`)
+      const list = page.url()
+      const trigger = page.getByTestId('commodity-card-link')
+      const sheet = page.getByTestId('commodity-detail-sheet')
+      const name = `Edit A ${s.suffix}`
+      const closers: [string, () => Promise<void>][] = [
+        ['Close', () => sheet.getByRole('button', { name: 'Close', exact: true }).click()],
+        ['Escape', () => page.keyboard.press('Escape')],
+        ['a click outside', () => page.mouse.click(8, 300)],
+      ]
+      for (const [how, close] of closers) {
+        await trigger.click()
+        await expect(sheet.getByTestId('commodity-detail-name')).toHaveText(name)
+        await expect.poll(() => sheet.evaluate((el) => el.getAnimations().length)).toBe(0)
+        // Every frame from the close until the panel is gone.
+        const frames = page.evaluate(
+          () =>
+            new Promise<{ state: string; overlay: string; moving: boolean; name: string; path: string }[]>(
+              (resolve) => {
+                const seen: { state: string; overlay: string; moving: boolean; name: string; path: string }[] = []
+                const giveUp = performance.now() + 5_000
+                const tick = () => {
+                  const panel = document.querySelector('[data-testid="commodity-detail-sheet"]')
+                  const overlay = document.querySelector('[data-slot="sheet-overlay"]')
+                  seen.push({
+                    state: panel?.getAttribute('data-state') ?? 'gone',
+                    overlay: overlay?.getAttribute('data-state') ?? 'gone',
+                    moving: (panel?.getAnimations().length ?? 0) > 0,
+                    name: panel?.querySelector('[data-testid="commodity-detail-name"]')?.textContent ?? '',
+                    path: location.pathname,
+                  })
+                  if (panel && performance.now() < giveUp) requestAnimationFrame(tick)
+                  else resolve(seen)
+                }
+                requestAnimationFrame(tick)
+              },
+            ),
+        )
+        await close()
+        const seen = await frames
+        const closing = seen.filter((frame) => frame.state === 'closed')
+        // The panel stays on the item while it slides out and the overlay
+        // fades, and the list's URL returns once it is gone.
+        expect(closing.length, `${how}: frames while closing`).toBeGreaterThan(0)
+        expect(closing.some((frame) => frame.moving), `${how}: slide-out`).toBe(true)
+        expect(closing.some((frame) => frame.overlay === 'closed'), `${how}: overlay fade`).toBe(true)
+        expect(new Set(closing.map((frame) => frame.name)), `${how}: item shown`).toEqual(new Set([name]))
+        expect(closing.every((frame) => frame.path.includes('/commodities/')), how).toBe(true)
+        expect(seen.at(-1)?.state, how).toBe('gone')
+        await expect(page).toHaveURL(list)
+        await expect(trigger).toBeFocused()
+      }
+    } finally {
+      await cleanup(request, s)
+    }
+  })
+
   test('amount prefixes stay centered across currencies, hints and field states', async ({
     page,
     request,

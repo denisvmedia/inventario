@@ -81,7 +81,12 @@ export function FileDetailSheet({
   const toast = useAppToast()
   const confirm = useConfirm()
   const deleteDescription = useDeleteFileDescription()
-  const query = useFile(fileId ?? undefined, { enabled: open && !!fileId })
+  // Callers clear `fileId` as they close the panel. The panel keeps showing
+  // that file while it slides out, instead of going blank.
+  const [lastFileId, setLastFileId] = useState(fileId)
+  if (fileId && fileId !== lastFileId) setLastFileId(fileId)
+  const shownId = fileId ?? lastFileId
+  const query = useFile(shownId ?? undefined, { enabled: open && !!shownId })
   const deleteMutation = useDeleteFile()
   const tagLabel = useTagLabel("file")
   // Group slug for tag-chip filter links — clicking a tag in the
@@ -104,8 +109,10 @@ export function FileDetailSheet({
   const [detachLinkId, setDetachLinkId] = useState<string>()
   // The Sheet is always mounted by its callers (FilesListPage, EntityFilesPanel,
   // CommodityFilesTab) and just swaps `fileId`, so a fullscreen viewer left open
-  // on one file would otherwise carry over to the next. Reset on file change.
+  // on one file would otherwise carry over to the next. Reset on file change,
+  // but not on closing, while the panel still shows the file.
   useEffect(() => {
+    if (!fileId) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedImage(null)
     setPdfPage(1)

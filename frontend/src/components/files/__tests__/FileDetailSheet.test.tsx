@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
@@ -7,6 +8,7 @@ import userEvent from "@testing-library/user-event"
 import { FileDetailSheet } from "@/components/files/FileDetailSheet"
 import { GroupProvider } from "@/features/group/GroupContext"
 import { ConfirmProvider } from "@/hooks/useConfirm"
+import { animateSlot } from "@/test/radix"
 import { renderWithProviders } from "@/test/render"
 import { server } from "@/test/server"
 import { apiUrl, fileHandlers, groupHandlers } from "@/test/handlers"
@@ -435,6 +437,68 @@ describe("<FileDetailSheet />", () => {
       "href",
       "https://cdn.example/stuff.zip"
     )
+  })
+
+  it("keeps the file on the panel while it slides out", async () => {
+    const exit = animateSlot("sheet-content")
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.detail(
+        SLUG,
+        "f1",
+        {
+          id: "f1",
+          title: "Archive",
+          category: "other",
+          type: "archive",
+          path: "stuff",
+          ext: ".zip",
+          mime_type: "application/zip",
+        },
+        { url: "https://cdn.example/stuff.zip" }
+      )
+    )
+    // The callers clear the file as they close the panel.
+    function Closable() {
+      const [fileId, setFileId] = useState<string | null>("f1")
+      return (
+        <FileDetailSheet
+          fileId={fileId}
+          open={!!fileId}
+          onOpenChange={(next) => {
+            if (!next) setFileId(null)
+          }}
+          onEdit={vi.fn()}
+          canEdit
+        />
+      )
+    }
+    setAccessToken("good-token")
+    renderWithProviders({
+      initialPath: `/g/${SLUG}/files`,
+      routes: (
+        <Route
+          path="/g/:groupSlug/files"
+          element={
+            <GroupProvider>
+              <ConfirmProvider>
+                <Closable />
+              </ConfirmProvider>
+            </GroupProvider>
+          }
+        />
+      ),
+    })
+    const panel = await screen.findByTestId("file-detail-sheet")
+    expect(await within(panel).findByTestId("file-detail-filename")).toHaveTextContent("stuff.zip")
+    await userEvent.setup().keyboard("{Escape}")
+    expect(panel).toHaveAttribute("data-state", "closed")
+    expect(within(panel).getByTestId("file-detail-filename")).toHaveTextContent("stuff.zip")
+    expect(within(panel).getByText("Archive")).toBeInTheDocument()
+    expect(within(panel).getByTestId("file-detail-download")).toBeInTheDocument()
+
+    exit.finish(panel)
+    await waitFor(() => expect(screen.queryByTestId("file-detail-sheet")).toBeNull())
   })
 
   it("delete button renders enabled on the Sheet for non-previewable files", async () => {
