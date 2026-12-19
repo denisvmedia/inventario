@@ -190,7 +190,6 @@ export function BackofficeLoginPage() {
             <PasswordInput
               id="backoffice-login-password"
               autoComplete="current-password"
-              placeholder={t("fields.passwordPlaceholder")}
               disabled={isPending}
               aria-invalid={!!form.formState.errors.password}
               data-testid="backoffice-password"

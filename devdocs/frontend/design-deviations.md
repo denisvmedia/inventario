@@ -1258,6 +1258,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Auth & Profile
 
+#### 2026-12-18 — No placeholder in the sign-in password fields
+
+- **Issue/PR**: #3399
+- **Mock**: [AuthView](../../design-mocks/src/views/AuthView.tsx) gives the sign-in password field the placeholder "••••••••".
+- **Reality**: The password fields of the sign-in page (`frontend/src/pages/auth/LoginPage.tsx`) and of the back-office sign-in (`frontend/src/pages/backoffice/BackofficeLoginPage.tsx`) have no placeholder, so an empty field shows only its lock icon and the eye button. The **Password** label above names the field. The other password fields keep their placeholders, which are words ("At least 8 characters", "Repeat your password"), not dots.
+- **Why**: VoiceOver reads the empty field as "8 characters", a value that is not there. A placeholder cannot be hidden from a screen reader alone.
+- **Approved by**: owner (explicit), 2026-12-18, instruction to finish #3399 without further questions
+- **Reversion plan**: Permanent; the upstream mock can drop the placeholder too.
+
 #### 2026-12-18 — "Service status" link under the sign-in screens
 
 - **Issue/PR**: #2150

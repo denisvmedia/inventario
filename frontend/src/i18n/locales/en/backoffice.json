@@ -2,8 +2,7 @@
   "fields": {
     "email": "Operator email",
     "emailPlaceholder": "operator@company.com",
-    "password": "Password",
-    "passwordPlaceholder": "••••••••"
+    "password": "Password"
   },
   "layout": {
     "brand": "Inventario Platform",

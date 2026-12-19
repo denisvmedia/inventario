@@ -39,6 +39,7 @@ import {
   areaHref,
   areaItemsHref,
   locationItemsHref,
+  commodityHeardSubtitle,
   commodityHref,
   commoditySubtitle,
   fileHref,
@@ -136,6 +137,9 @@ interface ResultRowProps {
   icon: LucideIcon
   title: string
   subtitle?: string
+  // The subtitle as a screen reader hears it, when that differs from the
+  // one shown; "" says nothing after the title.
+  subtitleHeard?: string
   onSelect: () => void
   testId: string
   // A second action on the row: the items in a location or an area, the
@@ -149,10 +153,12 @@ function ResultRow({
   icon: Icon,
   title,
   subtitle,
+  subtitleHeard,
   onSelect,
   testId,
   related,
 }: ResultRowProps) {
+  const heardDiffers = subtitleHeard !== undefined && subtitleHeard !== (subtitle ?? "")
   const row = (
     <CommandItem
       value={value}
@@ -168,10 +174,14 @@ function ResultRow({
       <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2">
         <span className="truncate text-sm font-medium">{title}</span>
         {subtitle ? (
-          <span className="truncate text-xs text-muted-foreground in-data-[selected=true]:text-current">
+          <span
+            className="truncate text-xs text-muted-foreground in-data-[selected=true]:text-current"
+            aria-hidden={heardDiffers ? true : undefined}
+          >
             {subtitle}
           </span>
         ) : null}
+        {heardDiffers && subtitleHeard ? <span className="sr-only">{subtitleHeard}</span> : null}
       </div>
     </CommandItem>
   )
@@ -352,6 +362,18 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   const showResults = searching && !pending && groupSlug !== null
 
+  // What the always-mounted status says once a search has settled: how
+  // many records it found, or why there are none (#3400). It is empty while
+  // the query is short or a search is pending, so each outcome is a change
+  // a screen reader announces, the same count for a new query too. The
+  // visible line above the list repeats the text of an empty outcome and is
+  // hidden from screen readers then, so the text is not read twice.
+  let heard = ""
+  if (showResults) {
+    if (resultCount > 0) heard = t("common:shell.commandResultCount", { count: resultCount })
+    else if (status) heard = status.text
+  }
+
   // The pages the sidebar links to, under the same rules, plus Search
   // (#3294). When the query names one ("lent", "In service"), the pages come
   // first and Enter opens the best of them; otherwise they follow the
@@ -380,17 +402,19 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         value={query}
         onValueChange={setQuery}
       />
-      {/* Outside the listbox, so it is announced as a status rather than
-          read as an option. */}
+      {/* Outside the listbox, so they are not read as options. */}
       {status ? (
         <p
-          role="status"
           className="px-4 pt-3 pb-1 text-xs text-muted-foreground"
+          aria-hidden={heard === status.text ? true : undefined}
           data-testid={status.testId}
         >
           {status.text}
         </p>
       ) : null}
+      <p role="status" className="sr-only" data-testid="palette-results-status">
+        {heard}
+      </p>
       <CommandList ref={listRef}>
         {pagesFirst ? pages : null}
         {trimmedQuery && groupSlug ? (
@@ -413,16 +437,18 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           <CommandGroup heading={t("search:groups.commodities")} data-testid="palette-group-items">
             {items.data.results.map((r) => {
               const title = r.attributes.name ?? r.id
+              const match = primarySearchMatch(items.data?.matches[r.id])
               return (
                 <ResultRow
                   key={r.id}
                   value={`${RESULT_PREFIX}commodity:${r.id}`}
                   icon={Package}
                   title={title}
-                  subtitle={commoditySubtitle(
+                  subtitle={commoditySubtitle(t, r.attributes, match, tagLabel, customFieldName)}
+                  subtitleHeard={commodityHeardSubtitle(
                     t,
                     r.attributes,
-                    primarySearchMatch(items.data?.matches[r.id]),
+                    match,
                     tagLabel,
                     customFieldName
                   )}
