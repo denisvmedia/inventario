@@ -17,11 +17,12 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { ListedFile, FileLinkEntityType } from "@/features/files/api"
+import { getFile, type ListedFile, type FileLinkEntityType } from "@/features/files/api"
 import { useAttachFile, useFiles } from "@/features/files/hooks"
 import type { FilesViewMode } from "@/features/files/useFilesViewMode"
 import { useAppToast } from "@/hooks/useAppToast"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
+import { useOnline } from "@/hooks/useOnline"
 
 const PAGE_SIZE = 20
 
@@ -50,10 +51,17 @@ export function AttachExistingFileDialog({
   const debounced = useDebouncedValue(search)
   const [view, setView] = useState<FilesViewMode>("grid")
   const [selectedId, setSelectedId] = useState<string>()
-  const [previewOpen, setPreviewOpen] = useState(false)
+  // The file shown in the preview: the row it opened from, updated by an
+  // attach and by Try again.
+  const [previewed, setPreviewed] = useState<ListedFile>()
+  // Each preview that opens or closes starts a new session. A retry applies
+  // its answer only to the session that asked, so a late answer neither
+  // reopens a closed preview nor replaces the file of a newer one.
+  const previewSession = useRef(0)
   const opener = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const attach = useAttachFile()
+  const online = useOnline()
   const [pendingId, setPendingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -63,7 +71,8 @@ export function AttachExistingFileDialog({
       setSearch("")
       setPage(1)
       setSelectedId(undefined)
-      setPreviewOpen(false)
+      previewSession.current += 1
+      setPreviewed(undefined)
     }
   }, [open])
 
@@ -79,10 +88,42 @@ export function AttachExistingFileDialog({
   const start = (page - 1) * PAGE_SIZE
 
   const selected = rows.find((row) => row.file.id === selectedId)
+  // Offline, an attach would wait without a word, so Attach is disabled.
+  const busy = pendingId !== null || query.isFetching || query.isPaused || !online
+  // The preview reads the file's links from the current page, so it agrees
+  // with the cards after an attach. Attaching can move the file to another
+  // page, so the preview keeps its own copy, updated from the attach response
+  // and by Try again. That copy also stands in while the page failed to load
+  // again, as its rows can be out of date then. The preview keeps the signed
+  // URL it opened with: every list request signs new URLs, and a new URL
+  // would reload the image or PDF.
+  const row = query.isError ? undefined : rows.find((item) => item.file.id === previewed?.file.id)
+  const previewItem = previewed && {
+    file: row?.file ?? previewed.file,
+    signedUrl: previewed.signedUrl,
+  }
   const noFiles = query.isSuccess && !typing && !search && total === 0
   const destination = entity.name
     ? t("files:attachExisting.titleWithName", { name: entity.name })
     : t("files:attachExisting.title")
+
+  function showPreview(item: ListedFile | undefined) {
+    previewSession.current += 1
+    setPreviewed(item)
+  }
+
+  // The file can be on another page by now, so ask for it by ID: that also
+  // signs a new URL for it. The page is read again as well, so a row still on
+  // it, whose links the preview shows, agrees with the file.
+  async function retryPreview(id: string) {
+    const session = previewSession.current
+    try {
+      const [fresh] = await Promise.all([getFile(id), query.refetch()])
+      if (previewSession.current === session) setPreviewed(fresh)
+    } catch {
+      // The preview tries its URL again and shows the error with Try again.
+    }
+  }
 
   function changeSearch(value: string) {
     setSearch(value)
@@ -102,7 +143,14 @@ export function AttachExistingFileDialog({
   async function onAttach(file: ListedFile["file"]) {
     setPendingId(file.id)
     try {
-      await attach.mutateAsync({ fileId: file.id, entityType: entity.type, entityId: entity.id })
+      const updated = await attach.mutateAsync({
+        fileId: file.id,
+        entityType: entity.type,
+        entityId: entity.id,
+      })
+      setPreviewed((item) =>
+        item?.file.id === file.id ? { ...item, file: { ...item.file, ...updated } } : item
+      )
       const title = file.title || file.path || file.id
       toast.success(
         entity.name
@@ -262,9 +310,9 @@ export function AttachExistingFileDialog({
                       onPreview={(button) => {
                         opener.current = button
                         setSelectedId(item.file.id)
-                        setPreviewOpen(true)
+                        showPreview(item)
                       }}
-                      disabled={pendingId !== null || query.isFetching || query.isPaused}
+                      disabled={busy}
                       onAttach={() => void onAttach(item.file)}
                     />
                   ))}
@@ -292,14 +340,22 @@ export function AttachExistingFileDialog({
             {t("files:attachExisting.done", { defaultValue: "Done" })}
           </Button>
         </DialogFooter>
-        {previewOpen && selected && !query.isError ? (
+        {previewItem ? (
           <PickerPreview
-            item={selected}
+            item={previewItem}
+            entity={entity}
             destination={destination}
-            onClose={() => setPreviewOpen(false)}
-            restoreFocus={() => opener.current?.focus({ preventScroll: true })}
-            retry={query.refetch}
-            refreshing={query.isFetching}
+            onClose={() => showPreview(undefined)}
+            // The file can leave the page after an attach: the list takes the
+            // focus then.
+            restoreFocus={() =>
+              (opener.current?.isConnected ? opener.current : results.current)?.focus({
+                preventScroll: true,
+              })
+            }
+            retry={() => retryPreview(previewItem.file.id)}
+            disabled={busy}
+            onAttach={() => void onAttach(previewItem.file)}
           />
         ) : null}
       </DialogContent>
