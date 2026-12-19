@@ -602,6 +602,36 @@ describe("<AppSidebar /> — sections (#3301)", () => {
     )
   })
 
+  it("folds with motion only when the member toggles a section", async () => {
+    server.use(...authHandlers.signedIn(), ...groupHandlers.list())
+    window.localStorage.setItem(
+      "inventario-sidebar-open-sections",
+      JSON.stringify({ catalog: true, group: false })
+    )
+    const user = userEvent.setup()
+    renderSidebar("/g/household")
+    const catalog = await screen.findByTestId("sidebar-catalog-group")
+    const manage = screen.getByTestId("sidebar-manage-group")
+    const content = (section: HTMLElement) =>
+      section.querySelector<HTMLElement>('[data-slot="collapsible-content"]')!
+    await within(catalog).findByRole("link", { name: "Tags" })
+    // Restored open, without motion.
+    expect(content(catalog).className).not.toMatch(/animate-collapsible/)
+
+    const toggle = within(manage).getByRole("button", { name: "Group" })
+    await user.click(toggle)
+    expect(content(manage)).toHaveAttribute("data-state", "open")
+    expect(content(manage).className).toMatch(/animate-collapsible-down/)
+    expect(content(manage).className).toMatch(/overflow-hidden/)
+
+    await user.click(toggle)
+    expect(content(manage).className).toMatch(/animate-collapsible-up/)
+    // The rail opens the folded section at once.
+    await user.keyboard("{Control>}b{/Control}")
+    expect(content(manage)).toHaveAttribute("data-state", "open")
+    expect(content(manage).className).not.toMatch(/animate-collapsible|overflow-hidden/)
+  })
+
   it("lists every row in the collapsed rail", async () => {
     server.use(...authHandlers.signedIn(), ...groupHandlers.list())
     renderSidebar("/g/household", { collapsed: true })

@@ -177,6 +177,30 @@ async function wheelDown(page: Page, nav: Locator) {
     .toBe(true)
 }
 
+// The most animations the element runs at once while `action` takes effect:
+// sampled every frame until 300 ms after its data-state changes.
+async function animationsDuring(content: Locator, action: () => Promise<void>): Promise<number> {
+  const sampled = content.evaluate(
+    (el) =>
+      new Promise<number>((resolve) => {
+        const from = el.getAttribute('data-state')
+        const giveUp = performance.now() + 5_000
+        let end = Infinity
+        let most = 0
+        const tick = () => {
+          most = Math.max(most, el.getAnimations().length)
+          const now = performance.now()
+          if (end === Infinity && el.getAttribute('data-state') !== from) end = now + 300
+          if (now < end && now < giveUp) requestAnimationFrame(tick)
+          else resolve(most)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+  await action()
+  return sampled
+}
+
 async function expectFixedFooter(page: Page, sidebar: Locator) {
   const footer = await box(sidebar.locator('[data-slot="sidebar-footer"]'))
   const viewport = page.viewportSize()!
@@ -383,6 +407,60 @@ test.describe('Sidebar layout (#3301)', () => {
       await page.reload()
       await expect(sidebar.getByRole('button', { name: 'Catalog', exact: true })).toHaveAttribute('aria-expanded', 'true')
       await expect(sidebar.locator('a[data-nav-id="customFields"]')).toBeVisible()
+    })
+
+    test('a folded section moves only when the member folds it', async ({ page, request }) => {
+      // Every height animation of a folding section, from the first paint on.
+      await page.addInitScript(() => {
+        const w = window as unknown as { foldings: string[] }
+        w.foldings = []
+        document.addEventListener(
+          'animationstart',
+          (event) => {
+            if (event.animationName.startsWith('collapsible')) w.foldings.push(event.animationName)
+          },
+          true,
+        )
+      })
+      const foldings = () => page.evaluate(() => (window as unknown as { foldings: string[] }).foldings.length)
+      const auth = await extractApiAuth(page)
+      const group = await resolveActiveGroup(request, auth)
+      await page.goto(`/g/${encodeURIComponent(group.slug)}/commodities`)
+      await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ catalog: true, group: false })), OPEN_SECTIONS_KEY)
+      await page.reload()
+      await expect(page.getByTestId('commodities-search')).toBeVisible()
+      await expect(page.getByTestId('sidebar-inbox-count')).toBeVisible()
+      const sidebar = page.locator('[data-slot="sidebar"]').first()
+      const catalog = sidebar.getByTestId('sidebar-catalog-group').locator('[data-slot="collapsible-content"]')
+      const toggle = sidebar.getByRole('button', { name: 'Group', exact: true })
+      const content = sidebar.getByTestId('sidebar-manage-group').locator('[data-slot="collapsible-content"]')
+      // A section restored open is there from the start.
+      await expect(catalog).toBeVisible()
+      expect(await foldings()).toBe(0)
+
+      expect(await animationsDuring(content, () => toggle.click())).toBeGreaterThan(0)
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      // The clipping ends with the motion, so the rows' focus rings show.
+      await expect.poll(() => content.evaluate((el) => getComputedStyle(el).overflow)).toBe('visible')
+      expect(await animationsDuring(content, () => toggle.click())).toBeGreaterThan(0)
+      await expect(content).toBeHidden()
+
+      // The rail lists the folded rows at once and leaves them unclipped.
+      const before = await foldings()
+      const trigger = page.locator('[data-slot="sidebar-trigger"]').first()
+      expect(await animationsDuring(content, () => trigger.click())).toBe(0)
+      await expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+      await expect(content).toBeVisible()
+      expect(await content.evaluate((el) => getComputedStyle(el).overflow)).toBe('visible')
+      expect(await animationsDuring(content, () => trigger.click())).toBe(0)
+      await expect(sidebar).toHaveAttribute('data-state', 'expanded')
+      await expect(content).toBeHidden()
+      expect(await foldings()).toBe(before)
+
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      expect(await animationsDuring(content, () => toggle.click())).toBe(0)
+      await expect(content).toBeVisible()
+      expect(await foldings()).toBe(before)
     })
 
     test.describe('in a list the member scrolled', () => {
