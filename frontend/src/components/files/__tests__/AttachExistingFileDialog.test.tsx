@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
+import { onlineManager } from "@tanstack/react-query"
 import { Route } from "react-router-dom"
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -503,6 +504,83 @@ describe("<AttachExistingFileDialog />", () => {
       "src",
       "/image?signed=2"
     )
+  })
+
+  it("disables Attach on the card and in the preview while offline", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(
+        SLUG,
+        [{ id: "photo", attributes: { path: "photo", ext: ".png", mime_type: "image/png" } }],
+        { signed_urls: { photo: { url: "/download", inline_url: "/image" } } }
+      )
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    const card = await screen.findByTestId("attach-existing-attach-photo")
+    expect(card).toBeEnabled()
+    try {
+      act(() => onlineManager.setOnline(false))
+      expect(card).toBeDisabled()
+      await user.click(screen.getByTestId("attach-existing-preview-photo"))
+      const preview = await screen.findByTestId("attach-existing-preview")
+      expect(within(preview).getByTestId("attach-existing-preview-attach")).toBeDisabled()
+    } finally {
+      act(() => onlineManager.setOnline(true))
+    }
+    await waitFor(() => expect(screen.getByTestId("attach-existing-preview-attach")).toBeEnabled())
+    expect(card).toBeEnabled()
+  })
+
+  it("keeps the preview and its retried file when the page fails to load again", async () => {
+    let lists = 0
+    let attached = false
+    const photo = { id: "photo", path: "photo", ext: ".png", mime_type: "image/png" }
+    const links = () =>
+      attached ? [{ id: "l1", entity_type: "commodity", entity_id: "soundbar" }] : []
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      // Only the first page request succeeds.
+      http.get(apiUrl(`/g/${SLUG}/files`), () => {
+        lists += 1
+        if (lists > 1) return new HttpResponse(null, { status: 500 })
+        return HttpResponse.json({
+          data: [{ ...photo, links: [] }],
+          meta: { total: 1, signed_urls: { photo: { url: "/download", inline_url: "/image" } } },
+        })
+      }),
+      http.get(apiUrl(`/g/${SLUG}/files/photo`), () =>
+        HttpResponse.json({
+          id: "photo",
+          type: "files",
+          attributes: { ...photo, links: links() },
+          meta: { signed_urls: { photo: { url: "/download", inline_url: "/image?signed=2" } } },
+        })
+      ),
+      ...fileHandlers.attach(SLUG, "photo", {
+        onBody: () => {
+          attached = true
+        },
+      })
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    fireEvent.error(within(preview).getByRole("img", { name: "photo.png" }))
+    await user.click(within(preview).getByRole("button", { name: "Try again" }))
+    // The page shows its own error and retry behind the preview.
+    expect(await screen.findByText("Couldn’t load files.")).toBeInTheDocument()
+    expect(lists).toBe(2)
+    expect(screen.getByTestId("attach-existing-preview")).toBe(preview)
+    expect(within(preview).getByRole("img", { name: "photo.png" })).toHaveAttribute(
+      "src",
+      "/image?signed=2"
+    )
+    // An attach still shows its result while the page keeps failing.
+    await user.click(within(preview).getByTestId("attach-existing-preview-attach"))
+    expect(await within(preview).findByTestId("attach-existing-preview-attached")).toBeVisible()
+    expect(lists).toBe(3)
   })
 
   it("drops a retry answer once its preview has closed or another has opened", async () => {

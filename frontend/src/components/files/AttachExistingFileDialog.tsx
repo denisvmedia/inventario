@@ -22,6 +22,7 @@ import { useAttachFile, useFiles } from "@/features/files/hooks"
 import type { FilesViewMode } from "@/features/files/useFilesViewMode"
 import { useAppToast } from "@/hooks/useAppToast"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
+import { useOnline } from "@/hooks/useOnline"
 
 const PAGE_SIZE = 20
 
@@ -60,6 +61,7 @@ export function AttachExistingFileDialog({
   const opener = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const attach = useAttachFile()
+  const online = useOnline()
   const [pendingId, setPendingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -86,14 +88,18 @@ export function AttachExistingFileDialog({
   const start = (page - 1) * PAGE_SIZE
 
   const selected = rows.find((row) => row.file.id === selectedId)
-  const busy = pendingId !== null || query.isFetching || query.isPaused
+  // Offline, an attach would wait without a word, so Attach is disabled.
+  const busy = pendingId !== null || query.isFetching || query.isPaused || !online
   // The preview reads the file's links from the current page, so it agrees
   // with the cards after an attach. Attaching can move the file to another
-  // page, so the preview keeps its own copy, updated from the attach response.
-  // It keeps the signed URL it opened with: every list request signs new
-  // URLs, and a new URL would reload the image or PDF.
+  // page, so the preview keeps its own copy, updated from the attach response
+  // and by Try again. That copy also stands in while the page failed to load
+  // again, as its rows can be out of date then. The preview keeps the signed
+  // URL it opened with: every list request signs new URLs, and a new URL
+  // would reload the image or PDF.
+  const row = query.isError ? undefined : rows.find((item) => item.file.id === previewed?.file.id)
   const previewItem = previewed && {
-    file: rows.find((row) => row.file.id === previewed.file.id)?.file ?? previewed.file,
+    file: row?.file ?? previewed.file,
     signedUrl: previewed.signedUrl,
   }
   const noFiles = query.isSuccess && !typing && !search && total === 0
@@ -334,7 +340,7 @@ export function AttachExistingFileDialog({
             {t("files:attachExisting.done", { defaultValue: "Done" })}
           </Button>
         </DialogFooter>
-        {previewItem && !query.isError ? (
+        {previewItem ? (
           <PickerPreview
             item={previewItem}
             entity={entity}
