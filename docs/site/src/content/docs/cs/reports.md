@@ -1,7 +1,7 @@
 ---
 title: Sestavy a analýzy
 description: Prohlédněte si součty skupiny a data záruk, otevřete položky, ze kterých čísla vycházejí, a vytvořte pojistnou zprávu k tisku.
-sourceHash: "54e85f2228539c74b20a254b92b43afc8cf400ea"
+sourceHash: "3975326c4538e27d5b08aaa1ad3928807ce84674"
 ---
 
 V postranním panelu zvolte **Sestavy a analýzy**. Karta **Pojistná zpráva**
@@ -41,8 +41,10 @@ Součty zahrnují všechny položky skupiny, nejen jednu stránku seznamu.
   kolik z nich skončí do 60 dnů. Stejně jako všechny údaje o zárukách počítá
   jen zkontrolované používané položky, tedy ty, které stránka Všechny položky
   ve výchozím stavu zobrazuje; viz [Záruky](../warranties-loans-maintenance/).
-  Kliknutím na tuto kartu nebo na počet vypršelých záruk otevřete stejné
-  položky na stránce Záruky. Seznam **Vypršující záruky** ukazuje nejbližších
+  Kliknutím na tuto kartu otevřete stejné položky na stránce Záruky. Počet
+  vypršelých záruk zahrnuje všechny vypršelé záruky; otevře kartu
+  **Vypršené** na stránce Záruky, která ukazuje ty, které vypršely za
+  posledních 90 dní, a odkazuje na ostatní. Seznam **Vypršující záruky** ukazuje nejbližších
   pět záruk, které skončí do 60 dnů. **Stav záruk** rozděluje položky do
   časových rozsahů, které se nepřekrývají, takže se každá položka počítá
   jednou. Ve skupinách, které sekci Záruky skrývají, jsou skryté i tyto karty.

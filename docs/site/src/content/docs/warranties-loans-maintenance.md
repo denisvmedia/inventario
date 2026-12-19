@@ -5,7 +5,7 @@ description: Track warranty expiry, lend items out, schedule recurring maintenan
 
 Beyond *what* you own and *where* it lives, Inventario helps you stay on top of the things that have a clock attached: warranties that lapse, items you've lent to someone, recurring care like filter or oil changes, and any other date you want to remember about an item. Each of these has its own page in the **Follow-up** section of the sidebar so you can see everything at a glance, and Inventario can email you reminders before a date sneaks up on you.
 
-![The Warranties overview page, with summary cards for covered, expired and undated warranties and tabs for Covered, Expiring soon, Expired and No end date](../../assets/screenshots/warranties.png)
+![The Warranties overview page, with summary cards for covered, recently expired and undated warranties and tabs for Covered, Expiring soon, Expired and No end date](../../assets/screenshots/warranties.png)
 
 This guide covers all of them. They share a pattern: a group-wide overview page in the sidebar for *seeing* what's coming up, and a place on each item for *editing* the details. The [Upcoming](#the-upcoming-page) page puts every dated entry from all of them in one list.
 
@@ -66,21 +66,30 @@ and in none of the counts. **Reports & Analytics**, this page, the sidebar,
 your profile and an area's **Covered today** all count the same way.
 
 Open **Warranties** in the sidebar for a group-wide view. At the top, three
-summary cards add up to those items: **Covered today**, with how many of
-those warranties end within 60 days, **Expired**, and **No end date**.
-Below them, tabs let you focus on one list at a time:
+summary cards count those items: **Covered today**, with how many of those
+warranties end within 60 days, **Expired in the last 90 days**, and
+**No end date**. A warranty that expired more than 90 days ago is in none of
+them. Below them, tabs let you focus on one list at a time:
 
 | Tab | What's in it |
 | --- | --- |
 | **Covered** | Every warranty that covers its item today, the next to end on top. |
 | **Expiring soon** | The covered warranties that end within the next 60 days. This tab opens first. |
-| **Expired** | Warranties whose end date has passed, most-recently-expired on top. |
+| **Expired** | Warranties that expired in the last 90 days, most-recently-expired on top. Its counter counts the same warranties. |
 | **No end date** | Items that don't have a warranty end date set. |
 
 The **Warranty** filter on **All Items** offers the same date ranges without
 overlap: **More than 60 days left**, **Expiring soon**, **Expired** and
 **No end date**. With the list's default of hiding inactive items, select
 the first two to list the same items as **Covered today**.
+
+A warranty that expired more than 90 days ago no longer needs attention, so
+the **Expired** tab leaves it out. When there are such warranties, a line at
+the end of the tab says how many, for example "2 more warranties expired more
+than 90 days ago". Its link, **See all expired warranties in All Items**,
+opens **All Items** with the **Expired** warranty filter, which lists every
+expired warranty, the recent ones included. The line also shows when no
+warranty expired in the last 90 days.
 
 Each item shows its photo, its name, its short name if it has one, its area, the warranty status icon, the end date, and a colored "**N days left**" or "**N days ago**" so you can see urgency at a glance. Click an item to jump straight to its **Warranty** tab. The page can show [photo cards, compact cards or a list](#layouts).
 

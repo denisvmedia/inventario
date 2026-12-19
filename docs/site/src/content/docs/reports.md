@@ -34,8 +34,10 @@ Totals cover all pages in the group.
 - **Covered today** counts the warranties that end today or later, and says
   how many of them end within 60 days. Like every warranty figure, it counts
   only reviewed items in use, the items All Items lists by default; see
-  [Warranties](../warranties-loans-maintenance/). Select it, or the expired
-  count, to open the same items on the Warranties page. The **Expiring
+  [Warranties](../warranties-loans-maintenance/). Select it to open the same
+  items on the Warranties page. The expired count includes every expired
+  warranty; it opens the Warranties page's **Expired** tab, which lists the
+  ones that expired in the last 90 days and links to the rest. The **Expiring
   warranties** list shows the next five warranties that end within 60 days. **Warranty health** splits
   the items into date ranges that do not overlap, so each item counts once.
   Groups that hide Warranties also hide these cards.
