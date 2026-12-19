@@ -869,7 +869,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 #### 2026-12-19 — Attach from the Attach existing preview
 
-- **Issue/PR**: branch feat/attach-from-picker-preview
+- **Issue/PR**: PR #3434
 - **Mock**: No attachment picker in the mock, so no preview of a picker file either. The dialog footer in `design-mocks/src/views/UIShowcaseView.tsx` puts its actions on the right, with a primary `Button` for the main one.
 - **Reality**: The preview opened from a picker card (`frontend/src/components/files/PickerPreview.tsx`) has a `DialogFooter` under the file with a primary **Attach** button, the card's label. For a file already attached to this item, location or area it shows the card's secondary **Attached** badge with a check mark instead. The card and the preview take "attached" from the same helper (`isLinkedTo`) and disable Attach under the same rules: while an attach runs, while the list refreshes and while offline. After an attach the preview stays open, **Attached** replaces the button and takes the focus. The footer stays at the bottom in the normal and the fullscreen preview, on a phone and on a desktop. The error state with **Try again** has no footer. The focus still starts on **Fullscreen**, so Enter on opening never attaches.
 - **Why**: not present in mock. Users decide in the preview which file to attach, and closing it to find the same card again cost a step.
