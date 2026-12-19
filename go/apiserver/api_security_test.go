@@ -56,7 +56,7 @@ func TestAPISecurity_CrossTenantExportAttempt(t *testing.T) {
 		Name:     "Tenant 1 User",
 		IsActive: true,
 	}
-	userTenant1.SetPassword("Password123")
+	userTenant1.SetPassword("Lantern-Pebble-42")
 
 	userTenant2 := &models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{
@@ -67,7 +67,7 @@ func TestAPISecurity_CrossTenantExportAttempt(t *testing.T) {
 		Name:     "Tenant 2 User",
 		IsActive: true,
 	}
-	userTenant2.SetPassword("Password123")
+	userTenant2.SetPassword("Lantern-Pebble-42")
 
 	// registrySet := factorySet.CreateUserRegistrySet()
 	userRegistry := factorySet.UserRegistry
@@ -196,7 +196,7 @@ func TestAPISecurity_InvalidUserContexts(t *testing.T) {
 
 			// Setup user
 			user := tt.setupUser()
-			user.SetPassword("Password123")
+			user.SetPassword("Lantern-Pebble-42")
 			factorySet := memory.NewFactorySet()
 
 			// Add user to registry (even inactive users might be in the registry)

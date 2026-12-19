@@ -103,6 +103,9 @@
     "validation_not_in_invalid": "nesmí být v seznamu",
     "validation_not_nil_required": "je povinné",
     "validation_oauth_provider_invalid": "nepodporovaný poskytovatel OAuth",
+    "validation_password_common": "heslo patří k nejběžnějším heslům, nebo je to jedno z nich s přidanými číslicemi či symboly",
+    "validation_password_pattern": "heslo nesmí být jeden znak nebo skupina znaků stále dokola, posloupnost jako abcdefgh ani řada kláves jako qwertyui",
+    "validation_password_personal": "heslo nesmí být název služby, váš e-mail ani jméno, ani jejich část",
     "validation_password_too_long": "heslo smí mít nejvýše 256 znaků",
     "validation_password_too_short": "heslo musí mít alespoň 8 znaků",
     "validation_required": "nesmí být prázdné"

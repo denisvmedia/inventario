@@ -30,6 +30,7 @@ where to start, not what to read in full.
 | Restore pipeline | `go/backup/restore/` | Start with `README.md`. `worker.go` and `service.go` run jobs; `processor/processor.go` is the entry, `processor_shared.go` the shared steps, and one `processor_<member>.go` per archive member. |
 | Migrations | `go/schema/migrations/_sqldata/` | Generated `<ts>_<name>.up.sql`/`.down.sql` pairs plus `ptah.sum`; never edit by hand. |
 | Schema artifact | `go/schema/schema.hcl` | Derived from the annotations; never edit by hand. |
+| Password rule | `go/models/password_rule.go` | `ValidatePassword` runs the length rule, then `passwordblocklist.Check` (`go/internal/passwordblocklist/`: the embedded common list, the optional `--password-blocklist-file`, the personal and pattern checks). Call sites pass the account's email and name in `PasswordContext`; the API answers a refusal through `passwordRuleError` in `go/apiserver/password_rule.go`. |
 | Postgres in tests | `go/internal/pgtest/pgtest.go` | Uses `POSTGRES_TEST_DSN` when set, otherwise starts an embedded server cached in `~/.embedded-postgres-go`. |
 | CLI | `go/cmd/inventario/` | One directory per subcommand (`run`, `db`, `tenants`, `users`, ...). |
 | OpenAPI notes | `devdocs/backend/openapi.md` | Conventions for the swag annotations. |
@@ -78,6 +79,7 @@ changing anything here; `design-mocks/` is the read-only visual contract.
 | Migration | `./scripts/generate-migration.sh <name>` | A new pair in `go/schema/migrations/_sqldata/`, each file with a statement stating `-- +ptah lock_timeout=` and `-- +ptah statement_timeout=` unless it runs outside a transaction, and a refreshed `ptah.sum`. Needs a local Docker daemon and Go. |
 | `ptah.sum` | Refreshed only by `./scripts/generate-migration.sh`, as its last step | Never rehash it to cover an edited, renamed or rebased migration. After a rebase, regenerate the migration so it sorts after the ones already merged (AGENTS.md, "Database Migrations"). |
 | Schema artifact | `make schema-hcl` | `go/schema/schema.hcl`, through `scripts/generate-schema-hcl.sh` |
+| Common password list | `cd go && go run ./internal/passwordblocklist/generate -o internal/passwordblocklist/common_passwords.txt.gz <sources>` | The embedded list, from the two SecLists files named in `generate/main.go`; attribution in `go/internal/passwordblocklist/NOTICE.md`. No CI check regenerates it. |
 
 CI fails on a stale result of each: Swagger Docs Sync, Frontend Codegen
 Drift, Migrations Lint and Schema Artifact Sync.

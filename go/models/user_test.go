@@ -2,10 +2,12 @@ package models_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/jellydator/validation"
 
 	"go.5x5.cz/inventario/models"
 )
@@ -175,11 +177,26 @@ func TestUser_SetPassword(t *testing.T) {
 				password:    strings.Repeat("x", 257),
 				expectedErr: "password must be at most 256 characters long",
 			},
+			{
+				name:        "common",
+				password:    "Password123",
+				expectedErr: "password is one of the most common passwords",
+			},
+			{
+				name:        "a part of the user's email",
+				password:    "Wombatina1990",
+				expectedErr: "password must not be the service name, your email or your name",
+			},
+			{
+				name:        "the user's name",
+				password:    "Petra Dvořáková",
+				expectedErr: "password must not be the service name, your email or your name",
+			},
 		}
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
 				c := qt.New(t)
-				user := &models.User{}
+				user := &models.User{Email: "wombatina.digs@example.com", Name: "Petra Dvořáková"}
 				err := user.SetPassword(tc.password)
 				c.Assert(err, qt.IsNotNil)
 				c.Assert(err.Error(), qt.Contains, tc.expectedErr)
@@ -215,28 +232,29 @@ func TestUser_CheckPassword(t *testing.T) {
 }
 
 func TestValidatePassword(t *testing.T) {
+	account := models.PasswordContext{Email: "jana.novakova@example.com", Name: "Jana Nováková"}
+
 	// Happy path tests
 	t.Run("valid passwords", func(t *testing.T) {
 		testCases := []struct {
 			name     string
 			password string
 		}{
-			{name: "8 characters", password: "abcdefgh"},
+			{name: "8 characters", password: "k8#Lq2!x"},
 			{name: "lower-case letters only", password: "correct horse battery staple"},
-			{name: "digits only", password: "12345678"},
-			{name: "Czech letters only", password: "žluťoučký"},
-			{name: "Russian letters only", password: "парольпароль"},
+			{name: "Czech letters only", password: "žluťoučký kůň"},
+			{name: "Russian letters only", password: "морошка на болоте"},
 			{
 				// 256 characters, 512 bytes.
 				name:     "256 characters outside ASCII",
-				password: strings.Repeat("ж", 256),
+				password: strings.Repeat("ж", 255) + "ы",
 			},
 		}
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
 				c := qt.New(t)
-				err := models.ValidatePassword(tc.password)
+				err := models.ValidatePassword(tc.password, account)
 				c.Assert(err, qt.IsNil)
 			})
 		}
@@ -245,37 +263,87 @@ func TestValidatePassword(t *testing.T) {
 	// Unhappy path tests
 	t.Run("invalid passwords", func(t *testing.T) {
 		testCases := []struct {
-			name        string
-			password    string
-			expectedErr string
+			name         string
+			password     string
+			expectedCode string
+			expectedErr  string
 		}{
 			{
-				name:        "too short",
-				password:    "Short1",
-				expectedErr: "password must be at least 8 characters long",
+				name:         "too short",
+				password:     "Short1",
+				expectedCode: models.PasswordTooShortCode,
+				expectedErr:  "password must be at least 8 characters long",
 			},
 			{
 				// 6 characters, 9 bytes.
-				name:        "fewer than 8 characters in more than 8 bytes",
-				password:    "Aa1жжж",
-				expectedErr: "password must be at least 8 characters long",
+				name:         "fewer than 8 characters in more than 8 bytes",
+				password:     "Aa1жжж",
+				expectedCode: models.PasswordTooShortCode,
+				expectedErr:  "password must be at least 8 characters long",
 			},
 			{
-				name:        "257 characters",
-				password:    strings.Repeat("ж", 257),
-				expectedErr: "password must be at most 256 characters long",
+				name:         "257 characters",
+				password:     strings.Repeat("ж", 257),
+				expectedCode: models.PasswordTooLongCode,
+				expectedErr:  "password must be at most 256 characters long",
+			},
+			{
+				name:         "a common password with digits added",
+				password:     "Password123",
+				expectedCode: models.PasswordCommonCode,
+				expectedErr:  "password is one of the most common passwords, or one of them with digits or symbols added",
+			},
+			{
+				name:         "a common Russian password typed on the US layout",
+				password:     "gfhjkm2024",
+				expectedCode: models.PasswordCommonCode,
+				expectedErr:  "password is one of the most common passwords, or one of them with digits or symbols added",
+			},
+			{
+				name:         "the service name",
+				password:     "Inventario!",
+				expectedCode: models.PasswordPersonalCode,
+				expectedErr:  "password must not be the service name, your email or your name, or a part of them",
+			},
+			{
+				name:         "a word of the name without accents",
+				password:     "novakova1990",
+				expectedCode: models.PasswordPersonalCode,
+				expectedErr:  "password must not be the service name, your email or your name, or a part of them",
+			},
+			{
+				name:         "one character repeated",
+				password:     strings.Repeat("ж", 256),
+				expectedCode: models.PasswordPatternCode,
+				expectedErr:  "password must not be one character or group of characters repeated, a sequence such as abcdefgh, or a row of keys such as qwertyui",
+			},
+			{
+				name:         "a row of keys",
+				password:     "hjkl;'zx",
+				expectedCode: models.PasswordPatternCode,
+				expectedErr:  "password must not be one character or group of characters repeated, a sequence such as abcdefgh, or a row of keys such as qwertyui",
 			},
 		}
 
 		for _, tc := range testCases {
 			t.Run(tc.name, func(t *testing.T) {
 				c := qt.New(t)
-				err := models.ValidatePassword(tc.password)
-				c.Assert(err, qt.IsNotNil)
-				c.Assert(err.Error(), qt.Contains, tc.expectedErr)
+				err := models.ValidatePassword(tc.password, account)
+				c.Assert(err, qt.ErrorMatches, tc.expectedErr)
+				verr, ok := errors.AsType[validation.Error](err)
+				c.Assert(ok, qt.IsTrue)
+				c.Assert(verr.Code(), qt.Equals, tc.expectedCode)
 			})
 		}
 	})
+}
+
+func TestValidatePasswordLength(t *testing.T) {
+	c := qt.New(t)
+	// Only the length counts: a common password of 8 characters passes.
+	c.Assert(models.ValidatePasswordLength("password"), qt.IsNil)
+	c.Assert(models.ValidatePasswordLength("passwor"), qt.ErrorMatches, "password must be at least 8 characters long")
+	c.Assert(models.ValidatePasswordLength(strings.Repeat("ж", 257)), qt.ErrorMatches, "password must be at most 256 characters long")
 }
 
 func TestUser_UpdateLastLogin(t *testing.T) {

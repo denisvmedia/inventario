@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { useAuth } from "@/features/auth/AuthContext"
+import { passwordRuleMessage } from "@/features/auth/passwordRule"
 import {
   useChangePassword,
   useHasPassword,
@@ -312,6 +313,16 @@ export function EditProfilePage() {
           kind: "validation",
           message: t("settings:profile.password.incorrectCurrent"),
         })
+        return
+      }
+      // A 400 naming the password rule belongs under the new password.
+      const passwordRule = passwordRuleMessage(err)
+      if (passwordRule) {
+        passwordForm.setError(
+          "newPassword",
+          { type: "server", message: passwordRule },
+          { shouldFocus: true }
+        )
         return
       }
       setPasswordError(classifyServerError(err, t("settings:profile.password.errorGeneric")))

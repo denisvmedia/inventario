@@ -19,11 +19,11 @@ func TestBcryptRunsForTesting(t *testing.T) {
 	var user models.User
 
 	before := models.BcryptRunsForTesting()
-	c.Assert(user.SetPassword("Password123"), qt.IsNil)
+	c.Assert(user.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	c.Assert(models.BcryptRunsForTesting()-before, qt.Equals, int64(1), qt.Commentf("SetPassword"))
 
 	before = models.BcryptRunsForTesting()
-	c.Assert(user.CheckPassword("Password123"), qt.IsTrue)
+	c.Assert(user.CheckPassword("Lantern-Pebble-42"), qt.IsTrue)
 	c.Assert(models.BcryptRunsForTesting()-before, qt.Equals, int64(1), qt.Commentf("CheckPassword"))
 
 	before = models.BcryptRunsForTesting()
@@ -40,6 +40,7 @@ func TestBcryptRunsForTesting_RefusedPasswordCountsNothing(t *testing.T) {
 	}{
 		{name: "too short", password: "passwor"},
 		{name: "too long", password: strings.Repeat("x", 257)},
+		{name: "common", password: "Password123"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := qt.New(t)

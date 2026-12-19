@@ -305,7 +305,7 @@ func TestService_DeleteTenant_PurgesDependentsFirst(t *testing.T) {
 
 	user, err := svc.CreateUser(ctx, UserCreateRequest{
 		Email:    "resident@example.com",
-		Password: "Password123",
+		Password: "Lantern-Pebble-42",
 		Name:     "Resident",
 		TenantID: tenant.ID,
 		IsActive: true,
@@ -338,16 +338,16 @@ func TestService_UserLifecycleAndFilters(t *testing.T) {
 	c.Assert(err, qt.IsNil)
 
 	active, err := svc.CreateUser(ctx, UserCreateRequest{
-		Email: "active@example.com", Password: "Password123",
+		Email: "active@example.com", Password: "Lantern-Pebble-42",
 		Name: "Active One", TenantID: tenant.ID, IsActive: true,
 	})
 	c.Assert(err, qt.IsNil)
 	// The password must not survive as plaintext anywhere on the row.
-	c.Assert(active.PasswordHash, qt.Not(qt.Equals), "Password123")
-	c.Assert(active.CheckPassword("Password123"), qt.IsTrue)
+	c.Assert(active.PasswordHash, qt.Not(qt.Equals), "Lantern-Pebble-42")
+	c.Assert(active.CheckPassword("Lantern-Pebble-42"), qt.IsTrue)
 
 	_, err = svc.CreateUser(ctx, UserCreateRequest{
-		Email: "dormant@example.com", Password: "Password123",
+		Email: "dormant@example.com", Password: "Lantern-Pebble-42",
 		Name: "Dormant One", TenantID: tenant.ID, IsActive: false,
 	})
 	c.Assert(err, qt.IsNil)

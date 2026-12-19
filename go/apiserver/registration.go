@@ -199,14 +199,20 @@ func resolveRegistrationMode(ctx context.Context) models.RegistrationMode {
 // @Summary Register a new user
 // @Description Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).
 // @Description The name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters
-// @Description of any kind except U+0000, which no request to the API may carry.
+// @Description of any kind except U+0000, which no request to the API may carry, and is not a common password (also with digits or symbols around four or more characters),
+// @Description the service name, the email or the name or a part of them, or a simple pattern such as aaaaaaaa, abcdefgh or qwertyui.
+// @Description A refused password gets 400 with a JSON:API error whose code names the rule: validation_password_too_short,
+// @Description validation_password_too_long, validation_password_common, validation_password_personal or validation_password_pattern.
+// @Description POST /reset-password and POST /auth/change-password refuse a new password the same way.
+// @Description A plain-text 400 answers an invalid body, an expired or used invite, a name that breaks the rules above,
+// @Description or a registration email (trimmed, case-insensitive) that does not match the invitee email of the invite.
 // @Tags registration
 // @Accept json
 // @Produce json
 // @Param data body RegisterRequest true "Registration data (optionally including invite_token)"
 // @Param Accept-Language header string false "The UI language the account registers in. The first of en, cs or ru it names becomes the new account's language setting, which the verification and welcome emails use."
 // @Success 200 {object} RegisterResponse "OK - registration accepted; status names what the account waits for"
-// @Failure 400 {string} string "Bad Request - invalid body, expired/used invite, a name or password that breaks the rules in the description, or registration email (trim + case-insensitive) does not match invitee email"
+// @Failure 400 {object} jsonapi.Errors "Bad Request - a password the password rule refuses, with the code that names the rule; the other 400s in the description are plain text"
 // @Failure 403 {string} string "Forbidden - registrations are closed and no valid invite was supplied"
 // @Failure 500 {string} string "Internal Server Error"
 // @Failure 503 {string} string "Service Unavailable - registration mode is misconfigured or invite-based registration is not wired"
@@ -257,8 +263,7 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 	// Every check of the submitted values runs before the duplicate check, so
 	// a value the server refuses gets the same answer for a new email and for
 	// one that has an account.
-	if err := validateRegistrationInput(req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if !registrationInputAccepted(w, r, req) {
 		return
 	}
 
@@ -346,20 +351,31 @@ func (api *RegistrationAPI) handleRegister(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, success)
 }
 
-// validateRegistrationInput checks the name by the rules of a stored user,
-// refuses a control character in the email and checks the password rules, so
-// a value the database cannot store, a name the account could not keep or a
-// password outside the length rule is a 400 that names the rule instead of a
-// failed insert.
+// registrationInputAccepted answers a request whose name, email or password
+// breaks a rule with 400 and reports whether the request may go on. The
+// password rule takes the email and the name from the request, never from an
+// account, so its answer does not depend on whether the email has one.
+func registrationInputAccepted(w http.ResponseWriter, r *http.Request, req RegisterRequest) bool {
+	if err := validateRegistrationInput(req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return false
+	}
+	if err := models.ValidatePassword(req.Password, models.PasswordContext{Email: req.Email, Name: req.Name}); err != nil {
+		passwordRuleError(w, r, "password", err)
+		return false
+	}
+	return true
+}
+
+// validateRegistrationInput checks the name by the rules of a stored user and
+// refuses a control character in the email, so a value the database cannot
+// store or a name the account could not keep is a 400 that names the rule
+// instead of a failed insert. The password rule comes after it.
 func validateRegistrationInput(req RegisterRequest) error {
-	err := validation.Errors{
+	return validation.Errors{
 		"email": validation.Validate(req.Email, rules.NoControlCharacters),
 		"name":  validation.Validate(req.Name, models.UserNameRules()...),
 	}.Filter()
-	if err != nil {
-		return err
-	}
-	return models.ValidatePassword(req.Password)
 }
 
 // recordRegistrationLanguage stores the UI language the registration request

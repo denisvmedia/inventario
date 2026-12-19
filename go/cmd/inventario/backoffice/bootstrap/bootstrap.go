@@ -69,6 +69,7 @@ type Command struct {
 	// explicitly set (Flags().Changed), giving precedence
 	// flag > config/env > secure default (nil → true at the service).
 	mfaEnforcedFlag bool
+	blocklist       shared.PasswordBlocklistConfig
 }
 
 // New constructs the command with the supplied database config.
@@ -107,8 +108,12 @@ PASSWORD:
   • If --password is omitted, a strong random password is generated
     and printed ONCE to stdout. Copy it before the terminal scrolls —
     it is NOT stored anywhere and cannot be recovered.
-  • If --password is supplied, it must meet the same rule as
-    models.ValidatePassword: 8 to 256 characters.
+  • If --password is supplied, it must meet the password rule of every
+    account: 8 to 256 characters; not a common password, also with digits
+    or symbols around four or more characters; not "inventario", the
+    email, the name, or a part of them; and not a simple pattern such as
+    aaaaaaaa, abcdefgh or qwertyui. --password-blocklist-file names a file
+    of more passwords to refuse. An operator that already exists is not checked again.
 
 ROLE:
 
@@ -128,7 +133,7 @@ MFA:
 Examples:
   inventario backoffice bootstrap --email admin@example.com --name "Ops Admin"
   inventario backoffice bootstrap --email second@example.com --name "Second" --force
-  inventario backoffice bootstrap --email a@example.com --name "A" --password 'Sup3rSecret!'`,
+  inventario backoffice bootstrap --email a@example.com --name "A" --password 'Lantern-Pebble-42'`,
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return c.run(&c.config, dbConfig)
@@ -136,6 +141,7 @@ Examples:
 	})
 
 	c.registerFlags()
+	shared.RegisterPasswordBlocklistFlags(c.Cmd(), &c.blocklist)
 
 	return c
 }

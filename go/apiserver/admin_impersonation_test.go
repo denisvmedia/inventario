@@ -540,7 +540,7 @@ func TestImpersonate_AuditTrailRecordsImpersonator(t *testing.T) {
 
 	delBody, err := json.Marshal(map[string]any{
 		"confirm_word": group.Name,
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 	})
 	c.Assert(err, qt.IsNil)
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/groups/"+group.ID, bytes.NewReader(delBody))

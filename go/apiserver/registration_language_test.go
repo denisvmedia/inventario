@@ -34,7 +34,7 @@ func registerWithLanguage(c *qt.C, acceptLanguage string) (accountEmailSent, *st
 		SettingsRegistryFactory: settings,
 	}, models.RegistrationModeOpen)
 
-	body := must.Must(json.Marshal(apiserver.RegisterRequest{Email: "new@example.com", Name: "New", Password: "Password123"}))
+	body := must.Must(json.Marshal(apiserver.RegisterRequest{Email: "new@example.com", Name: "New", Password: "Lantern-Pebble-42"}))
 	req := httptest.NewRequest(http.MethodPost, "/register", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept-Language", acceptLanguage)

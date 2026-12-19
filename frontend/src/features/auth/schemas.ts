@@ -1,17 +1,20 @@
 import { z } from "zod"
 
 // Auth form schemas. The server owns the email format rule, so an email field
-// only has to be filled in. A field that sets a password checks the server's
-// whole password rule, so the form refuses what the server would refuse.
+// only has to be filled in. A field that sets a password checks the length
+// part of the server's password rule; the server checks the rest.
 //
 // Messages are i18n keys in the auth namespace; pages translate them at render
 // time, so tests don't need to plumb i18n into the schemas themselves.
 
-// The server stores a password of 8 to 256 characters (models.ValidatePassword,
-// PasswordMinChars and PasswordMaxChars) and asks nothing else of it: any
-// letters, digits, symbols or spaces, in any script. zod's .min() and .max()
-// count code points, as the server counts runes. Sign-in and re-authentication
-// fields only check a password that exists, so they do not carry the rule.
+// The server takes a password of 8 to 256 characters (models.ValidatePassword,
+// PasswordMinChars and PasswordMaxChars) of any kind: letters, digits, symbols
+// or spaces, in any script, with no character class required. It also refuses
+// a common password, the account's email or name, and simple patterns; only
+// the server holds that list, so the forms check the length and show the
+// server's refusal under the field. zod's .min() and .max() count code
+// points, as the server counts runes. Sign-in and re-authentication fields
+// only check a password that exists, so they do not carry the rule.
 export const PASSWORD_MIN_CHARS = 8
 export const PASSWORD_MAX_CHARS = 256
 
