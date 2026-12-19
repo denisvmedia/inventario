@@ -92,10 +92,11 @@ the test or weakening the threshold globally.
 - **Name a field once.** A screen reader reads the placeholder of an empty
   field (VoiceOver says "8 characters" for the dots of a password
   placeholder) and the description on every focus. Leave out a
-  placeholder that only repeats the label or shows a mask such as dots,
-  keep one that adds a short hint (the registration password's "At least 8
-  characters"), and put long help behind a button next to the field, as the
-  All Items search does.
+  placeholder that repeats a visible label or shows a mask such as dots.
+  Keep one that adds a short hint (the registration password's "At least 8
+  characters"), and keep it where it is the only visible cue of a field
+  without a visible label (the All Items search). Put long help behind a
+  button next to the field, as the All Items search does.
 
 ## Labels
 
