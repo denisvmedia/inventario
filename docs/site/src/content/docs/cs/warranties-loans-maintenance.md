@@ -1,7 +1,7 @@
 ---
 title: Záruky, zápůjčky a údržba
 description: Sledujte konec záruk, zapůjčujte položky, plánujte pravidelnou údržbu a nastavujte si vlastní připomínky k položkám, s e-mailovými připomínkami před každým termínem.
-sourceHash: "3e5cc535ec7155a83aec84d7ef33312dc3672964"
+sourceHash: "df3d239b508dcd42480c9cf6927dc35a90e5e346"
 ---
 
 Kromě toho, *co* vlastníte a *kde* to je, vám Inventario pomáhá hlídat věci, ke kterým se váže nějaký termín: záruky, které vyprší, položky, které jste někomu zapůjčili, pravidelnou péči, jako je výměna filtru nebo oleje, a jakékoli další datum, které si chcete u položky pamatovat. Každá z nich má vlastní stránku v sekci **Sledování** postranního panelu, takže máte vše na první pohled, a Inventario vám může před blížícím se termínem poslat připomínku e-mailem.
@@ -24,7 +24,7 @@ Každá stránka sekce **Sledování** v postranním panelu ([Schránka](../inbo
 - **Kompaktní karty**: stejné údaje vedle malé fotografie, takže se na obrazovku vejde víc záznamů.
 - **Seznam**: tabulka s malou fotografií před názvem položky a jedním sloupcem pro každý údaj.
 
-Každá stránka si zvolené rozvržení pamatuje v tomto zařízení, odděleně od **Všech položek** i od ostatních stránek. Karta otevře svou položku kliknutím kamkoli na ni; v seznamu klikněte na název položky. Tlačítka se objeví, jakmile má stránka co zobrazit: chybí na stránce, která ještě nemá žádný záznam, v prázdné Schránce a na stránce Nadcházející, dokud ve zvoleném období nic nepřipadá.
+Každá stránka si zvolené rozvržení pamatuje v tomto zařízení, odděleně od **Všech položek** i od ostatních stránek. Karta otevře svou položku kliknutím kamkoli na ni; v seznamu klikněte na název položky. Ve Schránce koncept a dávka souborů nejsou odkazy: koncept otevřete tlačítkem **Pokračovat** a dávku tlačítkem **Zkontrolovat**. Tlačítka se objeví, jakmile má stránka co zobrazit: chybí na stránce, která ještě nemá žádný záznam, v prázdné Schránce a na stránce Nadcházející, dokud ve zvoleném období nic nepřipadá.
 
 ## Záruky {#warranties}
 
