@@ -29,6 +29,11 @@ function commodityRes(id: string, attrs: Record<string, unknown>) {
   }
 }
 
+// The UTC day offset days from now, as YYYY-MM-DD.
+function isoDaysFromNow(offset: number) {
+  return new Date(Date.now() + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+}
+
 function renderPage(initialPath = `/g/${SLUG}/warranties`) {
   setAccessToken("good-token")
   return renderWithProviders({
@@ -80,14 +85,14 @@ describe("<WarrantiesListPage />", () => {
 
   it("renders one row per commodity bucketed into the default tab + summary counts", async () => {
     // 2099-01-01 → covered, more than 60 days; <today>+30d → covered and
-    // ending soon; 1999-01-01 → expired; no date → none.
+    // ending soon; <today>-30d → expired; no date → none.
     const todayPlus30 = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     server.use(
       ...groupHandlers.list(groupFixture),
       ...commodityHandlers.listByQuery(SLUG, [
         commodityRes("c-active", { name: "Fridge", warranty_expires_at: "2099-01-01" }),
         commodityRes("c-expiring", { name: "Kettle", warranty_expires_at: todayPlus30 }),
-        commodityRes("c-expired", { name: "Toaster", warranty_expires_at: "1999-01-01" }),
+        commodityRes("c-expired", { name: "Toaster", warranty_expires_at: isoDaysFromNow(-30) }),
         commodityRes("c-none", { name: "Lamp" }),
       ])
     )
@@ -97,8 +102,9 @@ describe("<WarrantiesListPage />", () => {
     expect(screen.getByTestId("warranties-row-c-expiring")).toHaveTextContent("Kettle")
     expect(screen.queryByTestId("warranties-row-c-active")).toBeNull()
     expect(screen.queryByTestId("warranties-row-c-expired")).toBeNull()
-    // The summary is disjoint: covered + expired + no end date = 4 items,
-    // and covered says how many of its warranties end soon.
+    // The summary is disjoint: covered + expired + no end date = 4 items
+    // when no warranty expired more than 90 days ago, and covered says how
+    // many of its warranties end soon.
     const covered = screen.getByTestId("warranties-summary-covered")
     expect(within(covered).getByText("2")).toBeInTheDocument()
     expect(covered).toHaveTextContent("Covered today")
@@ -114,6 +120,9 @@ describe("<WarrantiesListPage />", () => {
     expect(screen.getByTestId("warranties-tab-expiring-count")).toHaveTextContent("1")
     expect(screen.getByTestId("warranties-tab-covered-count")).toHaveTextContent("2")
     expect(screen.getByTestId("warranties-tab-expired-count")).toHaveTextContent("1")
+    expect(screen.getByTestId("warranties-summary-expired")).toHaveTextContent(
+      "Expired in the last 90 days"
+    )
   })
 
   it("lists every warranty that covers an item today in the Covered tab", async () => {
@@ -252,7 +261,7 @@ describe("<WarrantiesListPage />", () => {
         commodityRes("c-60", { name: "Day 60", warranty_expires_at: iso(60) }),
         commodityRes("c-1", { name: "Tomorrow", warranty_expires_at: iso(1) }),
         commodityRes("c-0", { name: "Today", warranty_expires_at: iso(0) }),
-        commodityRes("c-long-ago", { name: "Last year", warranty_expires_at: iso(-400) }),
+        commodityRes("c-long-ago", { name: "Last month", warranty_expires_at: iso(-40) }),
         commodityRes("c-past", { name: "Yesterday", warranty_expires_at: iso(-1) }),
         commodityRes("c-none", { name: "No date" }),
       ])
@@ -315,14 +324,14 @@ describe("<WarrantiesListPage />", () => {
           SLUG,
           [
             many("adapter", 9_000, { name: "Adapter" }),
-            many("blender", 6_000, { name: "Blender", warranty_expires_at: "1999-01-01" }),
+            many("blender", 6_000, { name: "Blender", warranty_expires_at: iso(-30) }),
             many("camera", 10_000, { name: "Camera", warranty_expires_at: "2099-01-01" }),
             many("drill", 2_000, { name: "Drill", status: "sold", warranty_expires_at: iso(10) }),
             many("washer", 2_000, { name: "Washer", warranty_expires_at: "2098-01-01" }),
             commodityRes("z-kettle", { name: "Zinc kettle", warranty_expires_at: iso(10) }),
             commodityRes("z-lamp", { name: "Zinc lamp", warranty_expires_at: iso(30) }),
             commodityRes("z-radio", { name: "Zinc radio", warranty_expires_at: iso(5) }),
-            commodityRes("z-toaster", { name: "Zinc toaster", warranty_expires_at: "2020-05-01" }),
+            commodityRes("z-toaster", { name: "Zinc toaster", warranty_expires_at: iso(-60) }),
           ],
           (params) => requests.push(params)
         )
@@ -369,7 +378,7 @@ describe("<WarrantiesListPage />", () => {
             .toISOString()
             .slice(0, 10),
         }),
-        commodityRes("c-expired", { name: "Toaster", warranty_expires_at: "1999-01-01" }),
+        commodityRes("c-expired", { name: "Toaster", warranty_expires_at: isoDaysFromNow(-30) }),
       ])
     )
     server.use(
@@ -389,5 +398,105 @@ describe("<WarrantiesListPage />", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }))
     expect(await screen.findByTestId("warranties-row-c-expiring")).toHaveTextContent("Kettle")
     expect(within(screen.getByTestId("warranties-summary-expired")).getByText("1")).toBeVisible()
+  })
+
+  // The Expired tab and its counts hold the warranties that expired at most
+  // 90 days ago. An older one is left out of both, and a quiet line at the
+  // end of the tab counts it and opens All Items, which lists every expired
+  // warranty.
+  it("lists and counts only the warranties that expired in the last 90 days", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.listByQuery(SLUG, [
+        commodityRes("c-30", { name: "Kettle", warranty_expires_at: isoDaysFromNow(-30) }),
+        commodityRes("c-120", { name: "Toaster", warranty_expires_at: isoDaysFromNow(-120) }),
+        // Not counted anywhere: sold, and an item to review.
+        commodityRes("c-sold", {
+          name: "Sold",
+          status: "sold",
+          warranty_expires_at: isoDaysFromNow(-200),
+        }),
+        commodityRes("c-draft", {
+          name: "To review",
+          draft: true,
+          warranty_expires_at: isoDaysFromNow(-200),
+        }),
+      ])
+    )
+    const user = userEvent.setup()
+    renderPage()
+    expect(
+      await within(screen.getByTestId("warranties-summary-expired")).findByText("1")
+    ).toBeVisible()
+    expect(screen.getByTestId("warranties-tab-expired-count")).toHaveTextContent("1")
+    // The line belongs to the Expired tab only.
+    expect(screen.queryByTestId("warranties-expired-older")).toBeNull()
+
+    await user.click(screen.getByTestId("warranties-tab-expired"))
+    expect(await screen.findByTestId("warranties-row-c-30")).toHaveTextContent("30 days ago")
+    expect(screen.queryByTestId("warranties-row-c-120")).toBeNull()
+    const older = await screen.findByTestId("warranties-expired-older")
+    expect(older).toHaveTextContent(
+      "1 more warranty expired more than 90 days ago. See all expired warranties in All Items"
+    )
+    expect(
+      within(older).getByRole("link", { name: "See all expired warranties in All Items" })
+    ).toHaveAttribute("href", `/g/${SLUG}/commodities?warranty=expired`)
+  })
+
+  // Late in the UTC day, as the server buckets: the warranty that ended 90
+  // days ago is in the window, the one that ended 91 days ago is not.
+  it("keeps the 90th day in the Expired window and leaves out the 91st", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T23:30:00Z") })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const requests: URLSearchParams[] = []
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.listByQuery(
+        SLUG,
+        [
+          commodityRes("c-90", { name: "Day 90", warranty_expires_at: "2025-12-10" }),
+          commodityRes("c-91", { name: "Day 91", warranty_expires_at: "2025-12-09" }),
+        ],
+        (params) => requests.push(params)
+      )
+    )
+    renderPage(`/g/${SLUG}/warranties?tab=expired`)
+    expect(await screen.findByTestId("warranties-row-c-90")).toHaveTextContent("90 days ago")
+    expect(screen.queryByTestId("warranties-row-c-91")).toBeNull()
+    expect(
+      await within(screen.getByTestId("warranties-summary-expired")).findByText("1")
+    ).toBeVisible()
+    expect(screen.getByTestId("warranties-tab-expired-count")).toHaveTextContent("1")
+    expect(await screen.findByTestId("warranties-expired-older")).toHaveTextContent(
+      "1 more warranty expired more than 90 days ago."
+    )
+    // The window and the older count meet at the same day.
+    const expiredReads = requests.filter((p) => p.get("warranty_status") === "expired")
+    expect(expiredReads.map((p) => p.get("warranty_expires_from"))).toContain("2025-12-10")
+    expect(expiredReads.map((p) => p.get("warranty_expires_before"))).toContain("2025-12-10")
+  })
+
+  it("keeps the line in the Expired tab's empty state when only older warranties exist", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...commodityHandlers.listByQuery(SLUG, [
+        commodityRes("c-200", { name: "Toaster", warranty_expires_at: isoDaysFromNow(-200) }),
+        commodityRes("c-400", { name: "Radio", warranty_expires_at: isoDaysFromNow(-400) }),
+      ])
+    )
+    renderPage(`/g/${SLUG}/warranties?tab=expired`)
+    const empty = await screen.findByTestId("warranties-empty")
+    expect(empty).toHaveTextContent("No warranty expired in the last 90 days.")
+    expect(await within(empty).findByTestId("warranties-expired-older")).toHaveTextContent(
+      "2 more warranties expired more than 90 days ago."
+    )
+    expect(
+      within(empty).getByRole("link", { name: "See all expired warranties in All Items" })
+    ).toHaveAttribute("href", `/g/${SLUG}/commodities?warranty=expired`)
+    expect(within(screen.getByTestId("warranties-summary-expired")).getByText("0")).toBeVisible()
+    expect(screen.queryByTestId("warranties-tab-expired-count")).toBeNull()
   })
 })

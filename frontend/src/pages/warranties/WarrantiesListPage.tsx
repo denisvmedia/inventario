@@ -3,7 +3,7 @@ import { GuidedEmpty } from "@/components/common/GuidedEmpty"
 import { Button } from "@/components/ui/button"
 import { useGroupPermissions } from "@/features/group/roles"
 import { useUtcDay } from "@/hooks/useUtcDay"
-import { useMemo } from "react"
+import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useSearchParams } from "react-router-dom"
 
@@ -25,21 +25,24 @@ import { useAllCommodities, useCommodities } from "@/features/commodities/hooks"
 import {
   COVERED_WARRANTY_STATUSES,
   effectiveWarrantyExpiry,
+  recentExpiredStart,
   warrantyStatus,
   type CommodityWarrantyStatus,
 } from "@/features/commodities/constants"
 import type { Commodity, ListCommoditiesOptions } from "@/features/commodities/api"
+import { commodityListHref } from "@/features/commodities/query"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { formatDate } from "@/lib/intl"
 import { cn } from "@/lib/utils"
 
 // The tabs answer two questions: what is covered today ("covered": the
 // warranty ends today or later) and what needs attention ("expiring",
-// the part of covered that ends within 60 days; "expired"; "none", no end
-// date). Covered includes the expiring rows, so the two tabs overlap on
-// purpose; the summary cards above stay disjoint. The default tab is
-// "expiring" (the most actionable list); the URL omits ?tab when on the
-// default so a fresh load looks the same with or without the param.
+// the part of covered that ends within 60 days; "expired", the warranties
+// that ended in the last 90 days; "none", no end date). Covered includes
+// the expiring rows, so the two tabs overlap on purpose; the summary cards
+// above stay disjoint. The default tab is "expiring" (the most actionable
+// list); the URL omits ?tab when on the default so a fresh load looks the
+// same with or without the param.
 const VALID_TABS = ["covered", "expiring", "expired", "none"] as const
 type WarrantyTab = (typeof VALID_TABS)[number]
 
@@ -56,14 +59,17 @@ const TAB_STATUS: Record<WarrantyTab, CommodityWarrantyStatus> = {
   expired: "expired",
   none: "none",
 }
-// Disjoint summary: covered + expired + no end date = every item.
+// Disjoint summary: covered, expired in the last 90 days, and no end date.
+// A warranty that expired earlier is in none of them, so the three add up
+// to every item only when no warranty is that old.
 const SUMMARY_TABS = ["covered", "expired", "none"] as const satisfies readonly WarrantyTab[]
 
 // What each tab reads from the server: the warranty statuses it holds and
 // its order. The server buckets by UTC day with the same 60-day window as
 // warrantyStatus. Covered and Ending soon put the next to end on top,
 // Expired the most recently lapsed; No end date lists by name, as All Items
-// does.
+// does. Expired also keeps only the warranties that ended on the start of
+// its window (recentExpiredStart of today) or later.
 type TabQuery = Pick<ListCommoditiesOptions, "warrantyStatuses" | "sort" | "sortDesc">
 const TAB_QUERY: Record<WarrantyTab, TabQuery> = {
   covered: { warrantyStatuses: [...COVERED_WARRANTY_STATUSES], sort: "warranty_expires_at" },
@@ -77,9 +83,14 @@ const TAB_QUERY: Record<WarrantyTab, TabQuery> = {
 // items All Items lists by default count (in use, not drafts), as
 // everywhere a warranty is counted. The Ending soon read is the one the
 // sidebar count sends, so the two share a cache entry.
-function useTabTotal(tab: WarrantyTab, enabled: boolean) {
+function useTabTotal(tab: WarrantyTab, recentStart: string, enabled: boolean) {
   return useCommodities(
-    { perPage: 1, includeInactive: false, warrantyStatuses: TAB_QUERY[tab].warrantyStatuses },
+    {
+      perPage: 1,
+      includeInactive: false,
+      warrantyStatuses: TAB_QUERY[tab].warrantyStatuses,
+      warrantyExpiresFrom: tab === "expired" ? recentStart : undefined,
+    },
     { enabled }
   )
 }
@@ -114,8 +125,10 @@ function daysUntil(dateStr: string | undefined): number | null {
 // the open tab lists the rows of a read with its filter in its order. The
 // server's day decides the bucket; at UTC midnight the sidebar's
 // useNavigationTotals refetches every item read of the group, these
-// included. The count reads stay mounted, so the badges hold still when the
-// user moves between tabs.
+// included, and the start of the Expired window moves with useUtcDay. The
+// count reads stay mounted, so the badges hold still when the user moves
+// between tabs. Expired ends with a line that counts the warranties that
+// expired before its window and links to All Items, which lists them all.
 export function WarrantiesListPage() {
   const { t } = useTranslation(["warranties", "commodities", "common"])
   const { currentGroup } = useCurrentGroup()
@@ -129,19 +142,39 @@ export function WarrantiesListPage() {
   // GroupProvider's useEffect has populated the slug slot (same
   // pattern useDashboardData uses). Firing before that would 404.
   const enabled = !!currentGroup
+  const today = useUtcDay()
+  const recentStart = recentExpiredStart(today)
   // Whether the group holds any item at all, drafts and items in an end
   // status included: a group without one gets the first-use guide.
   const anyItem = useCommodities({ perPage: 1, includeInactive: true }, { enabled })
   const totals = {
-    covered: useTabTotal("covered", enabled),
-    expiring: useTabTotal("expiring", enabled),
-    expired: useTabTotal("expired", enabled),
-    none: useTabTotal("none", enabled),
+    covered: useTabTotal("covered", recentStart, enabled),
+    expiring: useTabTotal("expiring", recentStart, enabled),
+    expired: useTabTotal("expired", recentStart, enabled),
+    none: useTabTotal("none", recentStart, enabled),
   }
+  // The expired warranties before the Expired window, counted for the
+  // line at the end of that tab.
+  const olderExpired = useCommodities(
+    {
+      perPage: 1,
+      includeInactive: false,
+      warrantyStatuses: ["expired"],
+      warrantyExpiresBefore: recentStart,
+    },
+    { enabled }
+  )
   // The open tab's rows, paged in 100-row batches by useAllCommodities. It
   // stops at 10,000 rows: a tab that holds more lists its first 10,000 in
   // the tab's order, while its count still says how many it holds.
-  const list = useAllCommodities({ includeInactive: false, ...TAB_QUERY[tab] }, { enabled })
+  const list = useAllCommodities(
+    {
+      includeInactive: false,
+      ...TAB_QUERY[tab],
+      warrantyExpiresFrom: tab === "expired" ? recentStart : undefined,
+    },
+    { enabled }
+  )
   const areas = useAreas({ enabled })
   const areaName = useMemo(() => {
     const map = new Map<string, string>()
@@ -153,7 +186,6 @@ export function WarrantiesListPage() {
 
   // Each row keeps its own status for its tone, so a covered row that ends
   // soon reads in the ending soon tone on the Covered tab.
-  const today = useUtcDay()
   const rows = useMemo<BucketRow[]>(() => {
     const now = new Date(today)
     const out = (list.data?.commodities ?? []).map((c) => ({
@@ -182,11 +214,18 @@ export function WarrantiesListPage() {
     expired: totals.expired.data?.total ?? 0,
     none: totals.none.data?.total ?? 0,
   }
+  const olderCount =
+    olderExpired.isSuccess && !olderExpired.isPlaceholderData ? olderExpired.data.total : 0
   // Any failed item read puts the error in place of the list; Retry repeats
   // the reads that failed.
-  const failed = [list, anyItem, ...VALID_TABS.map((s) => totals[s])].filter((q) => q.isError)
+  const failed = [list, anyItem, olderExpired, ...VALID_TABS.map((s) => totals[s])].filter(
+    (q) => q.isError
+  )
   const rowsLoading = list.isPending || list.isPlaceholderData || areas.isLoading
   const firstUse = anyItem.isSuccess && !anyItem.isPlaceholderData && anyItem.data.total === 0
+  // Shown at the end of the Expired list, or in its empty state.
+  const olderNote =
+    tab === "expired" && olderCount > 0 ? <OlderExpiredNote count={olderCount} slug={slug} /> : null
   const [view, setView] = useStoredItemView(FOLLOW_UP_VIEW_MODE_KEYS.warranties)
 
   function setTab(next: WarrantyTab) {
@@ -226,9 +265,10 @@ export function WarrantiesListPage() {
         </GuidedEmpty>
       ) : (
         <>
-          {/* Status summary: three disjoint counts that add up to every
-              item. Covered says how many of its warranties end within 60
-              days, so ending soon never reads as uncovered. */}
+          {/* Status summary: three disjoint counts. Expired counts the
+              last 90 days, as its tab lists them. Covered says how many of
+              its warranties end within 60 days, so ending soon never reads
+              as uncovered. */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="warranties-summary">
             {SUMMARY_TABS.map((tab) => {
               const visual = WARRANTY_STATUS_CONFIG[TAB_STATUS[tab]]
@@ -323,7 +363,7 @@ export function WarrantiesListPage() {
               testId="warranties"
               label={t("warranties:list.title")}
               loading={rowsLoading}
-              empty={<EmptyState tab={tab} slug={slug} />}
+              empty={<EmptyState tab={tab} slug={slug} note={olderNote} />}
               itemHeader={t("warranties:list.column.item")}
               columns={[
                 { id: "area", header: t("warranties:list.column.area") },
@@ -335,13 +375,14 @@ export function WarrantiesListPage() {
               )}
             />
           )}
+          {failed.length === 0 && !rowsLoading && rows.length > 0 ? olderNote : null}
         </>
       )}
     </Page>
   )
 }
 
-function EmptyState({ tab, slug }: { tab: WarrantyTab; slug: string }) {
+function EmptyState({ tab, slug, note }: { tab: WarrantyTab; slug: string; note: ReactNode }) {
   const { t } = useTranslation(["warranties", "common"])
   const visual = WARRANTY_STATUS_CONFIG[TAB_STATUS[tab]]
   const Icon = visual.icon
@@ -352,12 +393,32 @@ function EmptyState({ tab, slug }: { tab: WarrantyTab; slug: string }) {
     >
       <Icon className="size-8 text-muted-foreground/30" aria-hidden="true" />
       <p className="text-sm text-muted-foreground">{t(`warranties:list.empty.${tab}`)}</p>
+      {note}
       <Button variant="outline" size="sm" asChild>
         <Link to={`/g/${encodeURIComponent(slug)}/commodities?inactive=1`}>
           {t("common:tracking.openItems")}
         </Link>
       </Button>
     </div>
+  )
+}
+
+// The quiet line that counts the warranties that expired before the Expired
+// tab's window. Its link opens All Items with the Expired warranty filter,
+// which lists every expired warranty, the recent ones included, with the
+// same scope as the counts (in use, not drafts).
+function OlderExpiredNote({ count, slug }: { count: number; slug: string }) {
+  const { t } = useTranslation("warranties")
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="warranties-expired-older">
+      {t("warranties:list.olderExpired", { count })}{" "}
+      <Link
+        className="text-primary underline-offset-4 hover:underline"
+        to={commodityListHref(slug, { warrantyStatuses: ["expired"] })}
+      >
+        {t("warranties:list.olderExpiredLink")}
+      </Link>
+    </p>
   )
 }
 

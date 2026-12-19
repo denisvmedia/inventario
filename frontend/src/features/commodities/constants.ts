@@ -81,6 +81,24 @@ export type CommodityWarrantyStatus = (typeof COMMODITY_WARRANTY_STATUSES)[numbe
 // FE pill and the BE filter agree on the boundary.
 const WARRANTY_EXPIRING_DAYS = 60
 
+// WARRANTY_RECENT_EXPIRED_DAYS — the Warranties page lists and counts the
+// warranties that expired at most this many days ago. An older one is still
+// expired; All Items lists it under the Expired warranty filter.
+export const WARRANTY_RECENT_EXPIRED_DAYS = 90
+
+// recentExpiredStart returns the first day (YYYY-MM-DD) of the recently
+// expired window: the UTC day of utcDay minus WARRANTY_RECENT_EXPIRED_DAYS.
+// utcDay is a timestamp in that day, as useUtcDay returns it, so the window
+// moves at midnight UTC with the warranty statuses.
+export function recentExpiredStart(utcDay: number): string {
+  const d = new Date(utcDay)
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - WARRANTY_RECENT_EXPIRED_DAYS)
+  )
+    .toISOString()
+    .slice(0, 10)
+}
+
 // warrantyStatus derives the warranty bucket from a commodity's
 // `warranty_expires_at` column (#1367). The pre-#1535 fallback that
 // read the date out of a `warranty:YYYY-MM-DD` tag was removed once
