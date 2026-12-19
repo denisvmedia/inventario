@@ -7,6 +7,8 @@ import (
 	"github.com/go-chi/render"
 
 	"go.5x5.cz/inventario/jsonapi"
+	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/services"
 	"go.5x5.cz/inventario/services/commodityquery"
 )
@@ -24,6 +26,7 @@ const inboxReasonParam = "reason"
 type inboxAPI struct {
 	service *services.InboxService
 	stale   staleDiscards
+	covers  *services.CommodityCoverService
 }
 
 // Inbox mounts /g/{groupSlug}/inbox.
@@ -31,6 +34,7 @@ func Inbox(params Params, groupService *services.GroupService) func(r chi.Router
 	api := &inboxAPI{
 		service: services.NewInboxService(),
 		stale:   staleDiscards{drafts: newCommodityDraftService(params), groups: groupService},
+		covers:  newCommodityCoverService(params),
 	}
 	return func(r chi.Router) {
 		r.Get("/", api.list)
@@ -76,6 +80,43 @@ func inboxEntries(entries []services.InboxEntry) []jsonapi.InboxEntry {
 	return out
 }
 
+// addItemDetails fills in the item type and the cover of the entries of
+// kind commodity, reading their items in one GetMany and resolving their
+// covers in one call. An item that is gone or hidden from the caller gets
+// neither; drafts and batches of files are left alone.
+func (api *inboxAPI) addItemDetails(r *http.Request, regSet *registry.Set, entries []jsonapi.InboxEntry) error {
+	ids := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if e.Kind == string(services.InboxKindCommodity) {
+			ids = append(ids, e.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	items, err := regSet.CommodityRegistry.GetMany(r.Context(), ids)
+	if err != nil {
+		return err
+	}
+	byID := make(map[string]*models.Commodity, len(items))
+	for _, c := range items {
+		byID[c.ID] = c
+	}
+	covers := resolveCommodityCovers(r, api.covers, regSet.FileRegistry, items)
+	for i := range entries {
+		if entries[i].Kind != string(services.InboxKindCommodity) {
+			continue
+		}
+		c, ok := byID[entries[i].ID]
+		if !ok {
+			continue
+		}
+		entries[i].ItemType = string(c.Type)
+		entries[i].Cover = jsonapi.CoverOf(covers, c.ID)
+	}
+	return nil
+}
+
 // list returns a page of the inbox.
 //
 // @Summary List the inbox
@@ -85,9 +126,10 @@ func inboxEntries(entries []services.InboxEntry) []jsonapi.InboxEntry {
 // @Description review is not complete (reason item_draft, kind commodity), and batches of files
 // @Description that are not finished (reason intake, kind intake_session): a file waits for its
 // @Description scan or could not be scanned, or a product waits for a decision or for its draft.
-// @Description A batch carries its progress in intake. Missing information such as no location,
-// @Description no photo or an unknown price does not put an item here. Entries are ordered by
-// @Description their first reason in the order draft, item_draft, intake; drafts most recently
+// @Description A batch carries its progress in intake. An item carries its item_type and, when it
+// @Description has a usable photo, its cover, as on the item list. Missing information such as
+// @Description no location, no photo or an unknown price does not put an item here. Entries are
+// @Description ordered by their first reason in the order draft, item_draft, intake; drafts most recently
 // @Description saved first, items most recently added first, batches newest first. meta.entries counts
 // @Description the entries the reason filter keeps; meta.counts describes the whole inbox and
 // @Description counts each record once in total, whatever its number of reasons. Every member of
@@ -129,8 +171,13 @@ func (api *inboxAPI) list(w http.ResponseWriter, r *http.Request) {
 		_ = renderEntityError(w, r, err)
 		return
 	}
+	entries := inboxEntries(result.Entries)
+	if err := api.addItemDetails(r, regSet, entries); err != nil {
+		_ = renderEntityError(w, r, err)
+		return
+	}
 	setPaginationHeaders(w, page, perPage, result.Total)
-	resp := jsonapi.NewInboxResponse(inboxEntries(result.Entries), result.Total, inboxCounts(result.Counts))
+	resp := jsonapi.NewInboxResponse(entries, result.Total, inboxCounts(result.Counts))
 	if err := render.Render(w, r, resp); err != nil {
 		internalServerError(w, r, err)
 	}

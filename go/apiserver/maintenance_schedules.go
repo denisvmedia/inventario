@@ -65,16 +65,18 @@ func maintenanceScheduleCtx() func(http.Handler) http.Handler {
 }
 
 type maintenanceSchedulesAPI struct {
-	factorySet *registry.FactorySet
-	service    *services.MaintenanceScheduleService
-	clock      func() time.Time
+	factorySet   *registry.FactorySet
+	service      *services.MaintenanceScheduleService
+	coverService *services.CommodityCoverService
+	clock        func() time.Time
 }
 
 func newMaintenanceSchedulesAPI(params Params) *maintenanceSchedulesAPI {
 	return &maintenanceSchedulesAPI{
-		factorySet: params.FactorySet,
-		service:    services.NewMaintenanceScheduleService(params.FactorySet),
-		clock:      time.Now,
+		factorySet:   params.FactorySet,
+		service:      services.NewMaintenanceScheduleService(params.FactorySet),
+		coverService: newCommodityCoverService(params),
+		clock:        time.Now,
 	}
 }
 
@@ -343,8 +345,10 @@ func (api *maintenanceSchedulesAPI) listGroup(w http.ResponseWriter, r *http.Req
 		commoditiesByID[s.CommodityID] = c
 	}
 
+	covers := resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commoditiesOf(commoditiesByID))
+
 	setPaginationHeaders(w, page, perPage, total)
-	if err := render.Render(w, r, jsonapi.NewMaintenanceScheduleListResponse(schedules, total, commoditiesByID)); err != nil {
+	if err := render.Render(w, r, jsonapi.NewMaintenanceScheduleListResponse(schedules, total, commoditiesByID, covers)); err != nil {
 		internalServerError(w, r, err)
 	}
 }

@@ -1035,7 +1035,7 @@ func groupDataRoutes(params Params, restoreStatus RestoreStatusQuerier, groupSer
 		r.With(contentWriteGate).Route("/services", GroupServices(params))
 		r.With(contentWriteGate).Route("/maintenance", GroupMaintenance(params))
 		r.With(contentWriteGate).Route("/reminders", GroupReminders(params))
-		r.Route("/upcoming", Upcoming())
+		r.Route("/upcoming", Upcoming(params))
 		r.With(structuralWriteGate).Route("/exports", Exports(params, restoreStatus))
 		r.With(migrationLock, contentWriteGate).Route("/trash", Trash(params, groupService, auditSvc))
 		r.Route("/settings", Settings())

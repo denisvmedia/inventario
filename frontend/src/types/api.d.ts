@@ -9900,9 +9900,10 @@ export type paths = {
          *     review is not complete (reason item_draft, kind commodity), and batches of files
          *     that are not finished (reason intake, kind intake_session): a file waits for its
          *     scan or could not be scanned, or a product waits for a decision or for its draft.
-         *     A batch carries its progress in intake. Missing information such as no location,
-         *     no photo or an unknown price does not put an item here. Entries are ordered by
-         *     their first reason in the order draft, item_draft, intake; drafts most recently
+         *     A batch carries its progress in intake. An item carries its item_type and, when it
+         *     has a usable photo, its cover, as on the item list. Missing information such as
+         *     no location, no photo or an unknown price does not put an item here. Entries are
+         *     ordered by their first reason in the order draft, item_draft, intake; drafts most recently
          *     saved first, items most recently added first, batches newest first. meta.entries counts
          *     the entries the reason filter keeps; meta.counts describes the whole inbox and
          *     counts each record once in total, whatever its number of reasons. Every member of
@@ -19429,6 +19430,12 @@ export type components = {
         };
         "jsonapi.InboxEntry": {
             /**
+             * @description Cover is the item's cover photo with signed thumbnail URLs, the same
+             *     as meta.covers on the item list, for an entry of kind commodity whose
+             *     item has a usable photo; absent otherwise.
+             */
+            cover?: components["schemas"]["jsonapi.CommodityCover"];
+            /**
              * @description FileCount is the number of live files attached to a draft or dropped
              *     in a batch; 0 for an item.
              * @example 1
@@ -19441,6 +19448,12 @@ export type components = {
              *     /intake/sessions; absent for other kinds.
              */
             intake?: components["schemas"]["jsonapi.InboxIntake"];
+            /**
+             * @description ItemType is the slug of the item's type, for an entry of kind
+             *     commodity; absent for other kinds.
+             * @example electronics
+             */
+            item_type?: string;
             /**
              * @example draft
              * @enum {string}
@@ -20153,9 +20166,20 @@ export type components = {
             trashed?: boolean;
         };
         "jsonapi.LoanCommodityRef": {
+            /**
+             * @description Cover is the item's cover photo with signed thumbnail URLs, the
+             *     same as meta.covers on the item list; absent when the item has no
+             *     usable photo.
+             */
+            cover?: components["schemas"]["jsonapi.CommodityCover"];
             id?: string;
             name?: string;
             short_name?: string;
+            /**
+             * @description Type is the slug of the item's type.
+             * @example electronics
+             */
+            type?: string;
         };
         "jsonapi.Location": {
             address?: string;
@@ -20334,9 +20358,20 @@ export type components = {
             meta?: components["schemas"]["jsonapi.LocationsMeta"];
         };
         "jsonapi.MaintenanceCommodityRef": {
+            /**
+             * @description Cover is the item's cover photo with signed thumbnail URLs, the
+             *     same as meta.covers on the item list; absent when the item has no
+             *     usable photo.
+             */
+            cover?: components["schemas"]["jsonapi.CommodityCover"];
             id?: string;
             name?: string;
             short_name?: string;
+            /**
+             * @description Type is the slug of the item's type.
+             * @example electronics
+             */
+            type?: string;
         };
         "jsonapi.MaintenanceScheduleDoneRequest": {
             data?: components["schemas"]["jsonapi.MaintenanceScheduleDoneRequestDataWrapper"];
@@ -20822,9 +20857,20 @@ export type components = {
             meta?: components["schemas"]["jsonapi.SellersMeta"];
         };
         "jsonapi.ServiceCommodityRef": {
+            /**
+             * @description Cover is the item's cover photo with signed thumbnail URLs, the
+             *     same as meta.covers on the item list; absent when the item has no
+             *     usable photo.
+             */
+            cover?: components["schemas"]["jsonapi.CommodityCover"];
             id?: string;
             name?: string;
             short_name?: string;
+            /**
+             * @description Type is the slug of the item's type.
+             * @example electronics
+             */
+            type?: string;
         };
         "jsonapi.SignedFileURLResponse": {
             /** @description URL data */

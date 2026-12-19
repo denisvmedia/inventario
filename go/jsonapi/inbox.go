@@ -31,6 +31,13 @@ type InboxEntry struct {
 	// Source is the other system a draft came from (#2809); absent for a
 	// draft made in the app and for other kinds.
 	Source *InboxSource `json:"source,omitempty"`
+	// ItemType is the slug of the item's type, for an entry of kind
+	// commodity; absent for other kinds.
+	ItemType string `json:"item_type,omitempty" example:"electronics"`
+	// Cover is the item's cover photo with signed thumbnail URLs, the same
+	// as meta.covers on the item list, for an entry of kind commodity whose
+	// item has a usable photo; absent otherwise.
+	Cover *CommodityCover `json:"cover,omitempty"`
 }
 
 // InboxSource names the other system a draft came from.

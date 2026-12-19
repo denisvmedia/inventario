@@ -8449,7 +8449,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/inbox": {
             "get": {
-                "description": "The records of the group that still need attention, one entry per record with\nevery reason it is there for. The default inbox holds unfinished work only: open\ndrafts of new items (reason draft, kind draft), items marked as draft, whose\nreview is not complete (reason item_draft, kind commodity), and batches of files\nthat are not finished (reason intake, kind intake_session): a file waits for its\nscan or could not be scanned, or a product waits for a decision or for its draft.\nA batch carries its progress in intake. Missing information such as no location,\nno photo or an unknown price does not put an item here. Entries are ordered by\ntheir first reason in the order draft, item_draft, intake; drafts most recently\nsaved first, items most recently added first, batches newest first. meta.entries counts\nthe entries the reason filter keeps; meta.counts describes the whole inbox and\ncounts each record once in total, whatever its number of reasons. Every member of\nthe group can read it. When a member who can edit items reads it, the draft\ndiscards that stopped more than ten minutes ago are finished first, as for\nGET /g/{groupSlug}/drafts: best effort, at most 10 per request, a failure is logged.",
+                "description": "The records of the group that still need attention, one entry per record with\nevery reason it is there for. The default inbox holds unfinished work only: open\ndrafts of new items (reason draft, kind draft), items marked as draft, whose\nreview is not complete (reason item_draft, kind commodity), and batches of files\nthat are not finished (reason intake, kind intake_session): a file waits for its\nscan or could not be scanned, or a product waits for a decision or for its draft.\nA batch carries its progress in intake. An item carries its item_type and, when it\nhas a usable photo, its cover, as on the item list. Missing information such as\nno location, no photo or an unknown price does not put an item here. Entries are\nordered by their first reason in the order draft, item_draft, intake; drafts most recently\nsaved first, items most recently added first, batches newest first. meta.entries counts\nthe entries the reason filter keeps; meta.counts describes the whole inbox and\ncounts each record once in total, whatever its number of reasons. Every member of\nthe group can read it. When a member who can edit items reads it, the draft\ndiscards that stopped more than ten minutes ago are finished first, as for\nGET /g/{groupSlug}/drafts: best effort, at most 10 per request, a failure is logged.",
                 "produces": [
                     "application/vnd.api+json"
                 ],
@@ -19845,6 +19845,14 @@ const docTemplate = `{
         "jsonapi.InboxEntry": {
             "type": "object",
             "properties": {
+                "cover": {
+                    "description": "Cover is the item's cover photo with signed thumbnail URLs, the same\nas meta.covers on the item list, for an entry of kind commodity whose\nitem has a usable photo; absent otherwise.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/jsonapi.CommodityCover"
+                        }
+                    ]
+                },
                 "file_count": {
                     "description": "FileCount is the number of live files attached to a draft or dropped\nin a batch; 0 for an item.",
                     "type": "integer",
@@ -19861,6 +19869,11 @@ const docTemplate = `{
                             "$ref": "#/definitions/jsonapi.InboxIntake"
                         }
                     ]
+                },
+                "item_type": {
+                    "description": "ItemType is the slug of the item's type, for an entry of kind\ncommodity; absent for other kinds.",
+                    "type": "string",
+                    "example": "electronics"
                 },
                 "kind": {
                     "type": "string",
@@ -21153,6 +21166,14 @@ const docTemplate = `{
         "jsonapi.LoanCommodityRef": {
             "type": "object",
             "properties": {
+                "cover": {
+                    "description": "Cover is the item's cover photo with signed thumbnail URLs, the\nsame as meta.covers on the item list; absent when the item has no\nusable photo.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/jsonapi.CommodityCover"
+                        }
+                    ]
+                },
                 "id": {
                     "type": "string"
                 },
@@ -21161,6 +21182,11 @@ const docTemplate = `{
                 },
                 "short_name": {
                     "type": "string"
+                },
+                "type": {
+                    "description": "Type is the slug of the item's type.",
+                    "type": "string",
+                    "example": "electronics"
                 }
             }
         },
@@ -21449,6 +21475,14 @@ const docTemplate = `{
         "jsonapi.MaintenanceCommodityRef": {
             "type": "object",
             "properties": {
+                "cover": {
+                    "description": "Cover is the item's cover photo with signed thumbnail URLs, the\nsame as meta.covers on the item list; absent when the item has no\nusable photo.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/jsonapi.CommodityCover"
+                        }
+                    ]
+                },
                 "id": {
                     "type": "string"
                 },
@@ -21457,6 +21491,11 @@ const docTemplate = `{
                 },
                 "short_name": {
                     "type": "string"
+                },
+                "type": {
+                    "description": "Type is the slug of the item's type.",
+                    "type": "string",
+                    "example": "electronics"
                 }
             }
         },
@@ -22407,6 +22446,14 @@ const docTemplate = `{
         "jsonapi.ServiceCommodityRef": {
             "type": "object",
             "properties": {
+                "cover": {
+                    "description": "Cover is the item's cover photo with signed thumbnail URLs, the\nsame as meta.covers on the item list; absent when the item has no\nusable photo.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/jsonapi.CommodityCover"
+                        }
+                    ]
+                },
                 "id": {
                     "type": "string"
                 },
@@ -22415,6 +22462,11 @@ const docTemplate = `{
                 },
                 "short_name": {
                     "type": "string"
+                },
+                "type": {
+                    "description": "Type is the slug of the item's type.",
+                    "type": "string",
+                    "example": "electronics"
                 }
             }
         },

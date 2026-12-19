@@ -60,6 +60,7 @@ func serviceCtx() func(http.Handler) http.Handler {
 type commodityServicesAPI struct {
 	factorySet     *registry.FactorySet
 	serviceService *services.CommodityServiceService
+	coverService   *services.CommodityCoverService
 }
 
 // listCommodityServices returns all service rows (open + completed) for
@@ -359,8 +360,10 @@ func (api *commodityServicesAPI) listGroupServices(w http.ResponseWriter, r *htt
 		commoditiesByID[s.CommodityID] = c
 	}
 
+	covers := resolveCommodityCovers(r, api.coverService, regSet.FileRegistry, commoditiesOf(commoditiesByID))
+
 	setPaginationHeaders(w, page, perPage, total)
-	if err := render.Render(w, r, jsonapi.NewCommodityServiceListResponse(rows, total, commoditiesByID)); err != nil {
+	if err := render.Render(w, r, jsonapi.NewCommodityServiceListResponse(rows, total, commoditiesByID, covers)); err != nil {
 		internalServerError(w, r, err)
 	}
 }
@@ -420,6 +423,7 @@ func GroupServices(params Params) func(r chi.Router) {
 	api := &commodityServicesAPI{
 		factorySet:     params.FactorySet,
 		serviceService: services.NewCommodityServiceService(params.FactorySet),
+		coverService:   newCommodityCoverService(params),
 	}
 	return func(r chi.Router) {
 		r.Get("/", api.listGroupServices)
