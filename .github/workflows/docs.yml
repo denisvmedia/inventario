@@ -12,6 +12,11 @@ name: Docs
 #   - root /inventario/         -> generated redirect to the default version
 #                                  (latest = highest semver tag, else edge)
 #                                  + versions.json
+#   - /inventario/<locale>/     -> generated redirect per translation locale
+#                                  (cs, ru) to the newest kept tag translated
+#                                  into it, else edge/<locale>/; gen-versions.mjs
+#                                  reads each tag's tree with git, which is
+#                                  why the build checks out every tag
 # Trade-off of branchless: because the artifact is full-replace, every deploy
 # rebuilds edge + the kept tags (cheap now — no tags yet). A tag whose commit
 # has no docs/site is skipped.
@@ -91,7 +96,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 0 # all tags, for the version loop + git worktree
+          fetch-depth: 0 # all tags, for the version loop, git worktree and gen-versions.mjs
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -100,7 +105,8 @@ jobs:
           cache-dependency-path: docs/site/package-lock.json
 
       - name: Self-test the version generator
-        # Pure, dependency-free unit test of the semver/ordering/redirect logic.
+        # Dependency-free unit test of the semver/ordering/redirect logic and
+        # of the git lookup of a version's translations (against HEAD).
         # Runs on every event (incl. PRs) so a regression is caught before deploy.
         run: node docs/site/scripts/gen-versions.mjs --selftest
 

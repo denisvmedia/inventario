@@ -20,11 +20,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TRANSLATION_LOCALES as LOCALES } from '../src/lib/locales.mjs';
 import { gitBlobSha, SOURCE_HASH_PATTERN } from '../src/lib/source-hash.mjs';
-
-// The non-root locales of astro.config.mjs; each is a directory under
-// src/content/docs/.
-const LOCALES = ['cs', 'ru'];
 
 const docsDir = fileURLToPath(new URL('../src/content/docs/', import.meta.url));
 const repoRelDocsDir = 'docs/site/src/content/docs';

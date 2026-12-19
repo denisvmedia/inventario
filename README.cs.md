@@ -1,4 +1,4 @@
-<!-- sourceHash: d17e8d85df600c531e20c956e68cd087350e89ad -->
+<!-- sourceHash: 325456ddc2f902f10080655f7ee808c507e33bc2 -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -9,7 +9,7 @@
 <p align="center"><a href="README.md">English</a> · <b>Čeština</b> · <a href="README.ru.md">Русский</a></p>
 
 <p align="center">
-  <a href="https://denisvmedia.github.io/inventario/edge/cs/">Uživatelská příručka</a> ·
+  <a href="https://denisvmedia.github.io/inventario/cs/">Uživatelská příručka</a> ·
   <a href="#rychlý-start">Rychlý start</a> ·
   <a href="https://github.com/denisvmedia/inventario/releases">Vydání</a> ·
   <a href="CHANGELOG.md">Seznam změn (anglicky)</a>
@@ -99,7 +99,7 @@ Nasazení potřebuje PostgreSQL, adresář nebo objektové úložiště pro soub
 
 ## Dokumentace
 
-- [Uživatelská příručka](https://denisvmedia.github.io/inventario/edge/cs/): práce s aplikací od první položky po zálohy, také v [angličtině](https://denisvmedia.github.io/inventario/) a [ruštině](https://denisvmedia.github.io/inventario/edge/ru/).
+- [Uživatelská příručka](https://denisvmedia.github.io/inventario/cs/): práce s aplikací od první položky po zálohy, také v [angličtině](https://denisvmedia.github.io/inventario/) a [ruštině](https://denisvmedia.github.io/inventario/ru/).
 - [Reference API](https://denisvmedia.github.io/inventario/edge/cs/api/): HTTP API, generované ze specifikace OpenAPI, která je součástí vydání.
 - [Reference CLI (anglicky)](devdocs/cli.md): příkazy `inventario` pro tenanty, uživatele, systémové správce, workery a neúspěšné úlohy.
 - [Provozní příručka pro produkci (anglicky)](PRODUCTION.md): vydání a nasazení do Kubernetes.

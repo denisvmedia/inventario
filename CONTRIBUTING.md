@@ -440,6 +440,12 @@ version lives at its own sub-path:
   tags are dropped.
 - The site root `…/inventario/` is a generated redirect to the **latest
   release** (the highest semver tag, or `edge` while no tag exists).
+- `…/inventario/cs/` and `…/inventario/ru/` are generated redirects to the
+  newest kept release whose guide is translated into that language, or to
+  `edge/cs/` and `edge/ru/` while no release is. A release counts as
+  translated when every English page has a page in that language; the
+  languages come from `docs/site/src/lib/locales.mjs`, which
+  `astro.config.mjs` reads too.
 
 Because the Pages artifact replaces the whole site each deploy, the workflow
 rebuilds edge + the kept tags into one artifact per run; an in-page version
