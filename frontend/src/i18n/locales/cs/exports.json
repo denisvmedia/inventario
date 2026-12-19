@@ -68,7 +68,7 @@
     "dropHint": "Přetáhněte sem soubor zálohy (.inb) nebo klikněte pro výběr.",
     "fileChosen": "Připraveno k nahrání: {{name}} ({{size}}).",
     "fileLabel": "Soubor zálohy",
-    "intro": "Nahrajte existující zálohu Inventario (.inb) a obnovte ji. Soubor se nejprve uloží na server a zkontroluje se až při spuštění obnovy.",
+    "intro": "Nahrajte existující zálohu Inventario (.inb) a obnovte ji. Server soubor po nahrání zkontroluje a obnovu lze spustit, jakmile kontrola projde.",
     "submit": "Nahrát a pokračovat",
     "submitting": "Nahrávání…",
     "success": "Záloha nahrána — nastavte obnovu.",
@@ -111,6 +111,12 @@
     "dryRun": "Zkušební běh",
     "dryRunDescription": "Zobrazí náhled změn bez úpravy dat.",
     "dryRunLabel": "Zkušební běh",
+    "failed": {
+      "exportHint": "Nic z něj obnovit nelze. Vytvořte nový export a obnovte data z něj.",
+      "exportTitle": "Export nebyl dokončen",
+      "importHint": "Nic z něj obnovit nelze. Zálohu lze naimportovat jen na server, který používá podpisový klíč, se kterým vznikla. Server bez nastaveného podpisového klíče záloh si při každém startu vytvoří nový, takže neprojdou ani jeho vlastní starší zálohy. Zkontrolujte klíč a naimportujte zálohu znovu.",
+      "importTitle": "Soubor neprošel kontrolou"
+    },
     "intro": "Obnovte obsah tohoto exportu do aktuální skupiny. Zvolte strategii a nejprve spusťte zkušební běh, abyste si změny prohlédli.",
     "log": {
       "descriptionComplete": "Operace obnovy dokončena. Zkontrolujte záznam níže.",
@@ -141,7 +147,14 @@
     "submitting": "Spouštění obnovy…",
     "success": "Obnova spuštěna.",
     "successDryRun": "Zkušební běh spuštěn — po dokončení zkontrolujte zprávu.",
-    "title": "Obnova z exportu"
+    "title": "Obnova z exportu",
+    "waiting": {
+      "exportDescription": "Možnosti můžete vybrat už teď a obnovu spustit, až bude export dokončen.",
+      "exportTitle": "Export ještě není hotový",
+      "importDescription": "Inventario ověřuje podpis souboru a čte jeho obsah. Možnosti můžete vybrat už teď a obnovu spustit, až kontrola skončí.",
+      "importTitle": "Kontrola souboru zálohy",
+      "ready": "Záloha je připravena. Můžete spustit obnovu."
+    }
   },
   "retention": {
     "description": "Automatické čištění starých exportů zatím není k dispozici — prozatím spravujte uchovávání ručně.",

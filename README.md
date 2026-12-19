@@ -22,10 +22,12 @@ docker-compose up -d
 # Login with credentials from .env.example: admin@example.com / Change-Me-Admin-1
 ```
 
-> The default compose leaves `JWT_SECRET` and `FILE_SIGNING_KEY` unset, so the
-> backend auto-generates an ephemeral random key on each start — fine for local
-> dev only. For any real or network-exposed deployment, set both to your own
-> secrets (`openssl rand -hex 32`).
+> The default compose leaves `JWT_SECRET`, `FILE_SIGNING_KEY` and
+> `BACKUP_SIGNING_KEY` unset, so the backend auto-generates an ephemeral random
+> key on each start — fine for local dev only. Without a fixed
+> `BACKUP_SIGNING_KEY`, a backup made before a restart no longer imports. For
+> any real or network-exposed deployment, set all three to your own secrets
+> (`openssl rand -hex 32`).
 
 **Going to production on Kubernetes?** Follow the [Production Release & Deployment Runbook](PRODUCTION.md) — a step-by-step checklist that cuts a release and deploys to any Kubernetes distribution (k3s, GKE, DigitalOcean DOKS).
 

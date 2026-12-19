@@ -2302,6 +2302,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Backup & Restore
 
+#### 2026-12-18 — Restore form waits for an uploaded backup to be checked
+
+- **Issue/PR**: #3394
+- **Mock**: [`design-mocks/src/views/BackupView.tsx`](../../design-mocks/src/views/BackupView.tsx) L198-L214 adds an imported backup as `completed` at once, and the Restore dialog (L538-L614) opens only from a completed row, so the mock has no restore surface for an export that is still being checked or that failed. Its rows show progress with a spinning `Loader2` and a failure with `XCircle` and the error in the destructive color (L311-L343).
+- **Reality**: `frontend/src/pages/exports/ExportRestorePage.tsx` reads the export's status. While it is pending or in progress, a default `Alert` with `role="status"` and a spinning `Loader2` sits above the options: "Checking the backup file" for an uploaded backup, "The export is not finished yet" otherwise. The options stay editable and the submit button stays disabled, described by the alert, until `useExport` polls the export to completed; a visually hidden polite status line then says "The backup is ready. You can start the restore." A failed export replaces the options with a destructive `Alert` (`XCircle`, "The file did not pass the check" or "The export did not finish", the server's `error_message` and a hint), followed by outline buttons **Import backup** (uploaded backups only) and **Backup & Restore**.
+- **Why**: not present in mock. An uploaded backup is created pending and the import worker completes or fails it after verifying the signature and reading the manifest; the server refuses a restore of an export that is not completed. The states reuse the showcase `Alert` (UIShowcaseView L612-L633) and the mock's row icons, with no new visual language. Agent-suggested: the variant for a regular export that is not finished, the editable options while waiting, and the announcement when the check passes.
+- **Approved by**: owner (explicit), 2026-12-18, instruction to finish #3394 without further questions
+- **Reversion plan**: Follow the mock if `inventario-design` adds a pending or failed import state to the restore dialog; otherwise permanent.
+
 #### 2026-12-17 — Backup wizard names the group and the real scope
 
 - **Issue/PR**: #3300

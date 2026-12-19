@@ -98,7 +98,11 @@ The server accepts only a backup that its own backup signing key verifies, so a 
 3. Optionally add a **Description** so you can find the import in the list later.
 4. Click **Upload and continue**.
 
-After the upload, the server checks the file's signature and reads its summary. A file that fails the check is marked **Failed**, its detail page shows the reason, and nothing can be restored from it. A restore checks the signature again before it changes anything. After a successful upload, Inventario sends you straight to the restore form so you can finish the job. The imported export shows an **Imported** badge in the list and a note on its detail page. **Download** on it saves the backup under the name of the file you uploaded.
+After a successful upload, Inventario sends you straight to the restore form, and the server checks the file in the background: it verifies the signature and reads the file's summary. While the check runs, the form shows **Checking the backup file** and keeps **Preview restore** (or **Restore now**) disabled. You can already pick a strategy and type the description, which the form requires; the button becomes available by itself once the check passes and the description is not blank.
+
+A file that fails the check is marked **Failed**, and nothing can be restored from it. The restore form then shows **The file did not pass the check** with the reason in place of the options, and offers **Import backup** to upload another file and a link back to **Backup & Restore**. The export's detail page shows the same reason. A restore checks the signature again before it changes anything.
+
+The imported export shows an **Imported** badge in the list and a note on its detail page. **Download** on it saves the backup under the name of the file you uploaded.
 
 :::caution[Who can restore a backup]
 A restore writes only into your current group. An export and an uploaded backup belong to the group they were made or uploaded in: other groups don't see them and can't restore from them. The `.inb` file itself is not tied to a group or an account. Anyone who has the file can upload it into a group of their own on a server with the same backup signing key and restore it there, so keep the file as private as the inventory in it.

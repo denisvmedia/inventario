@@ -9,10 +9,12 @@ This document describes how to run Inventario using Docker and Docker Compose wi
    cp .env.example .env
    ```
 
-   > `JWT_SECRET` and `FILE_SIGNING_KEY` are left unset by default, so the
-   > backend auto-generates an ephemeral random key on each start — fine for
-   > local dev only. For any real or network-exposed deployment, set both in
-   > `.env` to your own secrets (`openssl rand -hex 32`).
+   > `JWT_SECRET`, `FILE_SIGNING_KEY` and `BACKUP_SIGNING_KEY` are left unset
+   > by default, so the backend auto-generates an ephemeral random key on each
+   > start — fine for local dev only. Without a fixed `BACKUP_SIGNING_KEY`, a
+   > backup made before a restart no longer imports. For any real or
+   > network-exposed deployment, set all three in `.env` to your own secrets
+   > (`openssl rand -hex 32`).
 
 2. **Start the services**:
    ```bash
