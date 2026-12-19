@@ -91,9 +91,11 @@ the test or weakening the threshold globally.
   status takes `aria-hidden`, so it is not read twice.
 - **Name a field once.** A screen reader reads the placeholder of an empty
   field (VoiceOver says "8 characters" for the dots of a password
-  placeholder) and the description on every focus. Leave the placeholder
-  out where the label names the field, and put long help behind a button
-  next to it, as the All Items search does.
+  placeholder) and the description on every focus. Leave out a
+  placeholder that only repeats the label or shows a mask such as dots,
+  keep one that adds a short hint (the registration password's "At least 8
+  characters"), and put long help behind a button next to the field, as the
+  All Items search does.
 
 ## Labels
 
