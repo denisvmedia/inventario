@@ -74,3 +74,10 @@ jobs:
       - name: Check the changelog fragments
         if: ${{ !cancelled() }}
         run: ./.github/scripts/changelog-assemble.sh --check
+
+      # README.cs.md and README.ru.md record the README.md they were
+      # translated from; a change to README.md updates them in the same pull
+      # request. Like the step above, it runs after a markdownlint failure.
+      - name: Check the README translations
+        if: ${{ !cancelled() }}
+        run: ./.github/scripts/readme-translations.sh
