@@ -564,8 +564,8 @@ try {
     }
   }
 
-  // Reports (#1370) — landing + the insurance report (item + location
-  // modes, light + dark). The report defaults its selection to the first
+  // Reports (#1370) — the landing tiles, the analytics overview and the
+  // insurance report (item + location modes, light + dark). The report defaults its selection to the first
   // item / first location when the query carries no id, so plain mode
   // URLs are enough to surface a populated report.
   const slugForReports = slugFromUrl() ?? slug
@@ -576,6 +576,13 @@ try {
     })
     await settle()
     await shoot("60-reports-landing")
+
+    console.log("-> analytics")
+    await page.goto(`${BASE_URL}/g/${slugForReports}/reports/analytics`, {
+      waitUntil: "domcontentloaded",
+    })
+    await settle()
+    await shoot("65-reports-analytics")
 
     const itemReportUrl = `${BASE_URL}/g/${slugForReports}/reports/insurance?mode=item`
     const locationReportUrl = `${BASE_URL}/g/${slugForReports}/reports/insurance?mode=location`

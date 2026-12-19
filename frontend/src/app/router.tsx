@@ -224,11 +224,14 @@ const ExportImportPage = lazy(() =>
 const ExportRestorePage = lazy(() =>
   import("@/pages/exports/ExportRestorePage").then((m) => ({ default: m.ExportRestorePage }))
 )
-// Reports subtree (#1370). Landing is a normal Shell page; the insurance
-// report is a print-capable page (toolbar hidden under @media print)
-// mounted inside the Shell like CommodityPrintPage.
+// Reports subtree (#1370). The landing and the analytics overview are
+// normal Shell pages; the insurance report is a print-capable page (toolbar
+// hidden under @media print) mounted inside the Shell like CommodityPrintPage.
 const ReportsLandingPage = lazy(() =>
   import("@/pages/reports/ReportsLandingPage").then((m) => ({ default: m.ReportsLandingPage }))
+)
+const ReportsAnalyticsPage = lazy(() =>
+  import("@/pages/reports/ReportsAnalyticsPage").then((m) => ({ default: m.ReportsAnalyticsPage }))
 )
 const InsuranceReportPage = lazy(() =>
   import("@/pages/reports/InsuranceReportPage").then((m) => ({ default: m.InsuranceReportPage }))
@@ -522,10 +525,11 @@ export function AppRoutes() {
               {/* Inbox (#2794): drafts and items marked as draft, the
                   group's unfinished work, with the step that clears each. */}
               <Route path="inbox" element={<InboxPage />} />
-              {/* Reports (#1370). Landing + the print-capable insurance
-                  report. The report reads its selection (mode / item /
-                  location) from the query string. */}
+              {/* Reports (#1370). Landing tiles, the analytics overview and
+                  the print-capable insurance report. The report reads its
+                  selection (mode / item / location) from the query string. */}
               <Route path="reports" element={<ReportsLandingPage />} />
+              <Route path="reports/analytics" element={<ReportsAnalyticsPage />} />
               <Route path="reports/insurance" element={<InsuranceReportPage />} />
               {/* /backup is a soft alias for /exports — the design mock's
                   "BackupView" landing page. Sidebar still labels the entry

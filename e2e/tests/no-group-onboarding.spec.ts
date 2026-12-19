@@ -136,7 +136,7 @@ test.describe('No-group screen before the first group (#3296)', () => {
       await expect(userPage.getByTestId('no-group-view')).toHaveCount(0)
 
       // The group's overview waits for real items instead of showing figures.
-      await userPage.goto(`/g/${slug}/reports`)
+      await userPage.goto(`/g/${slug}/reports/analytics`)
       await expect(userPage.getByTestId('analytics-empty')).toBeVisible()
       await expect(userPage.getByTestId('dashboard-total-value')).toHaveCount(0)
     } finally {

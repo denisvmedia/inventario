@@ -3,13 +3,19 @@ title: Reports & Analytics
 description: See group totals and warranty dates, open the items behind the numbers and generate a printable insurance report.
 ---
 
-Choose **Reports & Analytics** in the sidebar. The **Insurance Report**
-card at the top opens the printable report. Everything below it belongs
-to the group overview and stays out of printouts and PDFs.
+Choose **Reports & Analytics** in the sidebar. The page opens with one
+tile for each report: **Analytics** opens the group overview, and
+**Insurance Report** opens the printable report. Each tile is a link, so
+you can also open it in a new tab.
 
-![Reports and analytics with the insurance report and group totals](../../assets/screenshots/reports-landing.png)
+![Reports & Analytics with the Analytics and Insurance Report tiles](../../assets/screenshots/reports-landing.png)
 
 ## Explore the group overview
+
+The **Analytics** tile opens the group overview. **Back to reports** above
+its title returns to the tiles.
+
+![The Analytics page with group totals, warranty cards and recently added items](../../assets/screenshots/reports-analytics.png)
 
 The item count includes items marked as draft, inactive items and items
 without a location.
@@ -157,4 +163,4 @@ A few tips for a clean result:
 - **Unknown prices.** An item whose price you don't know shows **—** for it, and a free item shows a zero. Totals leave out unknown prices instead of counting them as zero; see [Unknown is not zero](../items/#unknown-is-not-zero).
 - **Items you no longer have** (sold, lost, disposed, written off, donated, or stolen) are left out of the location report and of every total, which only cover items you currently own. They are omitted from the regular list of choices, but the **Insurance Report** button on such an item's page still opens its single-item report with the item's details, prices, warranty and photos. That report does not show the item's status, its date or its note.
 - **Share a report.** Saving as a PDF (above) is the simplest way to hand a copy to an insurer. To export your underlying data instead, see [Backup & restore](../backup-and-restore/).
-- **More report types** can appear on the Reports page over time; the Insurance Report is the one available today.
+- **More report types** can appear on Reports & Analytics over time as new tiles; today it offers Analytics and the Insurance Report.

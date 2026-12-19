@@ -1,4 +1,8 @@
 {
+  "analytics": {
+    "back": "Back to reports",
+    "title": "Analytics"
+  },
   "insurance": {
     "back": "Back to reports",
     "cards": {
@@ -59,7 +63,9 @@
     }
   },
   "landing": {
-    "description": "Explore this group’s inventory and prepare printable reports.",
+    "analyticsCardDescription": "Group totals, items by type, recently added items and saved views.",
+    "analyticsCardTitle": "Analytics",
+    "description": "Open the group’s analytics or prepare a printable insurance report.",
     "insuranceCardDescription": "A printable inventory report for a single item or a whole location — values, warranty, and photos.",
     "insuranceCardTitle": "Insurance Report",
     "title": "Reports & Analytics"

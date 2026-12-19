@@ -1,4 +1,8 @@
 {
+  "analytics": {
+    "back": "Zpět na sestavy",
+    "title": "Analýzy"
+  },
   "insurance": {
     "back": "Zpět na sestavy",
     "cards": {
@@ -65,7 +69,9 @@
     }
   },
   "landing": {
-    "description": "Prohlédněte si inventář této skupiny a připravte sestavy k tisku.",
+    "analyticsCardDescription": "Součty skupiny, položky podle typu, naposledy přidané položky a uložené pohledy.",
+    "analyticsCardTitle": "Analýzy",
+    "description": "Otevřete analýzy skupiny nebo připravte pojistnou zprávu k tisku.",
     "insuranceCardDescription": "Tisknutelný inventární výkaz pro jednu položku nebo celé umístění — hodnoty, záruka a fotografie.",
     "insuranceCardTitle": "Pojistná zpráva",
     "title": "Sestavy a analýzy"

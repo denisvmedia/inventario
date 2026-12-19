@@ -1,16 +1,22 @@
 ---
 title: Sestavy a analýzy
 description: Prohlédněte si součty skupiny a data záruk, otevřete položky, ze kterých čísla vycházejí, a vytvořte pojistnou zprávu k tisku.
-sourceHash: "a93f28beb8ffe61d1ed6a80308d552c5f5b95a73"
+sourceHash: "82dbbc9ada9f2ba716facf409fd51023f54a40c1"
 ---
 
-V postranním panelu zvolte **Sestavy a analýzy**. Karta **Pojistná zpráva**
-nahoře otevře zprávu k tisku. Vše pod ní patří k přehledu skupiny a do výtisků
-ani do PDF se nedostane.
+V postranním panelu zvolte **Sestavy a analýzy**. Stránka nabídne pro každou
+sestavu jednu dlaždici: **Analýzy** otevřou přehled skupiny a **Pojistná
+zpráva** otevře zprávu k tisku. Každá dlaždice je odkaz, takže ji můžete
+otevřít i na nové kartě.
 
-![Sestavy a analýzy s pojistnou zprávou a součty skupiny](../../../assets/screenshots/reports-landing.png)
+![Sestavy a analýzy s dlaždicemi Analýzy a Pojistná zpráva](../../../assets/screenshots/reports-landing.png)
 
 ## Přehled skupiny {#explore-the-group-overview}
+
+Dlaždice **Analýzy** otevře přehled skupiny. Odkaz **Zpět na sestavy** nad
+nadpisem vás vrátí k dlaždicím.
+
+![Stránka Analýzy se součty skupiny, kartami záruk a naposledy přidanými položkami](../../../assets/screenshots/reports-analytics.png)
 
 Počet položek zahrnuje položky označené jako koncept, neaktivní položky
 a položky bez umístění.
@@ -239,5 +245,5 @@ Několik tipů pro čistý výsledek:
 - **Sdílení zprávy.** Uložení do PDF (viz výše) je nejjednodušší způsob, jak
   kopii předat pojišťovně. Chcete-li místo toho exportovat podkladová data,
   viz [Zálohování a obnovení](../backup-and-restore/).
-- **Další typy sestav** mohou na stránce Sestavy a analýzy časem přibýt;
-  zatím je k dispozici pojistná zpráva.
+- **Další typy sestav** mohou na stránce Sestavy a analýzy časem přibýt jako
+  nové dlaždice; zatím nabízí analýzy a pojistnou zprávu.
