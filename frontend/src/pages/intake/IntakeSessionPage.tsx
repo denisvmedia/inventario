@@ -431,8 +431,9 @@ function SourceThumb({ source }: { source: IntakeSource }) {
       <img
         src={thumb}
         alt=""
-        className="size-10 shrink-0 rounded-md border object-cover"
+        className="size-10 shrink-0 rounded-md border bg-muted object-cover"
         loading="lazy"
+        data-testid={`intake-source-thumb-${source.id}`}
       />
     )
   }

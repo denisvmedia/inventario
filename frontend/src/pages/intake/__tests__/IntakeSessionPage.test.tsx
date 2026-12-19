@@ -95,6 +95,24 @@ describe("<IntakeSessionPage />", () => {
     expect(await screen.findByTestId("intake-create-drafts")).toHaveTextContent("Create 3 drafts")
   })
 
+  it("draws a file's thumbnail on the muted tile", async () => {
+    // The server answers with a transparent "generating" GIF until the
+    // thumbnail exists; the tile behind it keeps the theme's muted color.
+    const session = receiptSession()
+    session.sources[0].thumbnails = { small: "/thumbs/receipt-small.jpg" }
+    const fake = intakeHandlers.backend(SLUG, [session])
+    server.use(
+      ...authHandlers.signedIn(),
+      ...groupHandlers.list(groups),
+      members("user"),
+      ...fake.handlers
+    )
+    renderPage(session.id)
+    const thumb = await screen.findByTestId(`intake-source-thumb-${session.id}-receipt`)
+    expect(thumb).toHaveAttribute("src", "/thumbs/receipt-small.jpg")
+    expect(thumb).toHaveClass("bg-muted")
+  })
+
   it("creates drafts for the kept products only and reports the outcome", async () => {
     const session = receiptSession()
     const fake = intakeHandlers.backend(SLUG, [session])
