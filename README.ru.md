@@ -1,4 +1,4 @@
-<!-- sourceHash: d17e8d85df600c531e20c956e68cd087350e89ad -->
+<!-- sourceHash: 325456ddc2f902f10080655f7ee808c507e33bc2 -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -9,7 +9,7 @@
 <p align="center"><a href="README.md">English</a> · <a href="README.cs.md">Čeština</a> · <b>Русский</b></p>
 
 <p align="center">
-  <a href="https://denisvmedia.github.io/inventario/edge/ru/">Руководство пользователя</a> ·
+  <a href="https://denisvmedia.github.io/inventario/ru/">Руководство пользователя</a> ·
   <a href="#быстрый-старт">Быстрый старт</a> ·
   <a href="https://github.com/denisvmedia/inventario/releases">Релизы</a> ·
   <a href="CHANGELOG.md">Список изменений (на английском)</a>
@@ -99,7 +99,7 @@ cd inventario/example
 
 ## Документация
 
-- [Руководство пользователя](https://denisvmedia.github.io/inventario/edge/ru/): работа с приложением от первого предмета до резервных копий, также на [английском](https://denisvmedia.github.io/inventario/) и [чешском](https://denisvmedia.github.io/inventario/edge/cs/).
+- [Руководство пользователя](https://denisvmedia.github.io/inventario/ru/): работа с приложением от первого предмета до резервных копий, также на [английском](https://denisvmedia.github.io/inventario/) и [чешском](https://denisvmedia.github.io/inventario/cs/).
 - [Справочник API](https://denisvmedia.github.io/inventario/edge/ru/api/): HTTP API, сгенерированный из спецификации OpenAPI, которая входит в релиз.
 - [Справочник CLI (на английском)](devdocs/cli.md): команды `inventario` для тенантов, пользователей, системных администраторов, воркеров и неудавшихся задач.
 - [Руководство по продакшену (на английском)](PRODUCTION.md): выпуск релиза и развёртывание в Kubernetes.

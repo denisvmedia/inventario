@@ -98,7 +98,7 @@ A deployment needs PostgreSQL, a directory or an object store for files, and a m
 
 ## Documentation
 
-- [User guide](https://denisvmedia.github.io/inventario/): using the app, from the first item to backups, also in [Czech](https://denisvmedia.github.io/inventario/edge/cs/) and [Russian](https://denisvmedia.github.io/inventario/edge/ru/).
+- [User guide](https://denisvmedia.github.io/inventario/): using the app, from the first item to backups, also in [Czech](https://denisvmedia.github.io/inventario/cs/) and [Russian](https://denisvmedia.github.io/inventario/ru/).
 - [API reference](https://denisvmedia.github.io/inventario/edge/api/): the HTTP API, generated from the shipped OpenAPI spec.
 - [CLI reference](devdocs/cli.md): the `inventario` commands for tenants, users, system administrators, workers and failed jobs.
 - [Production runbook](PRODUCTION.md): cut a release and deploy it to Kubernetes.
