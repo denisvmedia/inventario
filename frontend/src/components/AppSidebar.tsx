@@ -162,6 +162,16 @@ function NavSectionGroup({
   children,
 }: NavSectionGroupProps) {
   const label = useNavSectionLabel(section.id)
+  // Only the member's own toggle folds the section with motion. A section
+  // restored open on load, one that opens for the current page and the
+  // rail's open sections change at once. The clipping the motion needs is
+  // lifted once the section has opened, so focus rings show in full.
+  const [animating, setAnimating] = useState(false)
+  const [railSeen, setRailSeen] = useState(rail)
+  if (rail !== railSeen) {
+    setRailSeen(rail)
+    setAnimating(false)
+  }
   const menu = (
     <SidebarGroupContent>
       <SidebarMenu>
@@ -191,7 +201,14 @@ function NavSectionGroup({
   // The label is the toggle, as in shadcn's collapsible sidebar group. In
   // the rail it is hidden, so it leaves the tab order there too.
   return (
-    <Collapsible open={rail || open} onOpenChange={onOpenChange} className="group/collapsible">
+    <Collapsible
+      open={rail || open}
+      onOpenChange={(next) => {
+        setAnimating(true)
+        onOpenChange(next)
+      }}
+      className="group/collapsible"
+    >
       <SidebarGroup data-testid={section.testId}>
         <SidebarGroupLabel asChild>
           <CollapsibleTrigger
@@ -201,11 +218,29 @@ function NavSectionGroup({
             {label}
             <ChevronRight
               aria-hidden="true"
-              className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none"
+              className="ml-auto transition-transform duration-200 ease-out group-data-[state=open]/collapsible:rotate-90 motion-reduce:transition-none"
             />
           </CollapsibleTrigger>
         </SidebarGroupLabel>
-        <CollapsibleContent>{menu}</CollapsibleContent>
+        {/* The height keyframes come from tw-animate-css and read the
+            height Radix measures. Only the end of an opening clears the
+            flag: Radix hides a closing section when its animation ends,
+            and dropping the animation first would show the rows again for
+            a frame. */}
+        <CollapsibleContent
+          onAnimationEnd={(event) => {
+            const content = event.currentTarget
+            if (event.target === content && content.dataset.state === "open") {
+              setAnimating(false)
+            }
+          }}
+          className={cn(
+            animating &&
+              "motion-safe:overflow-hidden motion-safe:data-[state=closed]:animate-collapsible-up motion-safe:data-[state=open]:animate-collapsible-down"
+          )}
+        >
+          {menu}
+        </CollapsibleContent>
       </SidebarGroup>
       {children}
     </Collapsible>

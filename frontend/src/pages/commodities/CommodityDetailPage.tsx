@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import {
   Link,
   useLocation,
@@ -2709,13 +2717,43 @@ export function CommodityDetailPage() {
 //
 // The preview is pushed over the originating collection. Pop it when
 // dismissed so repeated opens do not stack duplicate list entries.
+//
+// The router renders the panel only while the history entry carries a
+// background, so popping the entry removes the panel at once. Close,
+// Escape and a click outside therefore close the Sheet first, and the
+// entry is popped once Radix has played the slide-out and removed the
+// panel, which keeps showing the item until then.
 export function CommodityDetailSheet() {
   const { t } = useTranslation()
   const { id = "" } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [open, setOpen] = useState(true)
+  // Another preview pushed while this one slides out opens again.
+  const [entry, setEntry] = useState(location.key)
+  if (entry !== location.key) {
+    setEntry(location.key)
+    setOpen(true)
+  }
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  function popEntry() {
+    if (open) return
+    // Back or a link taken while the panel slides out has left the entry
+    // already and unmounts this route together with the panel. The check
+    // waits for the end of that commit, when the route's cleanup has run.
+    queueMicrotask(() => {
+      if (mounted.current) navigate(-1)
+    })
+  }
 
   return (
-    <Sheet open onOpenChange={(open) => !open && navigate(-1)}>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent
         side="right"
         className="w-full sm:max-w-lg flex flex-col gap-0 overflow-hidden p-0 [&>button]:right-2 [&>button]:top-2 [&>button]:grid [&>button]:size-8 [&>button]:place-items-center"
@@ -2733,7 +2771,17 @@ export function CommodityDetailSheet() {
           <SheetDescription>{t("commodities:detail.sheetDescriptionFallback")}</SheetDescription>
         </SheetHeader>
         <CommodityDetailContent id={id} variant="sheet" />
+        <OnUnmount run={popEntry} />
       </SheetContent>
     </Sheet>
   )
+}
+
+// Renders nothing and calls `run` when it unmounts. Radix keeps a closing
+// panel's content mounted until its exit animation ends, so inside the
+// content this marks the moment the panel has left the screen.
+function OnUnmount({ run }: { run: () => void }) {
+  const latest = useEffectEvent(run)
+  useEffect(() => () => latest(), [])
+  return null
 }
