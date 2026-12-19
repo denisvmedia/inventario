@@ -154,7 +154,9 @@ export function WarrantiesListPage() {
     none: useTabTotal("none", recentStart, enabled),
   }
   // The expired warranties before the Expired window, counted for the
-  // line at the end of that tab.
+  // line at the end of that tab and read only while it is open. Like the
+  // area names, the count is extra: when the read fails, the line is left
+  // out and the rows stay.
   const olderExpired = useCommodities(
     {
       perPage: 1,
@@ -162,7 +164,7 @@ export function WarrantiesListPage() {
       warrantyStatuses: ["expired"],
       warrantyExpiresBefore: recentStart,
     },
-    { enabled }
+    { enabled: enabled && tab === "expired" }
   )
   // The open tab's rows, paged in 100-row batches by useAllCommodities. It
   // stops at 10,000 rows: a tab that holds more lists its first 10,000 in
@@ -218,9 +220,7 @@ export function WarrantiesListPage() {
     olderExpired.isSuccess && !olderExpired.isPlaceholderData ? olderExpired.data.total : 0
   // Any failed item read puts the error in place of the list; Retry repeats
   // the reads that failed.
-  const failed = [list, anyItem, olderExpired, ...VALID_TABS.map((s) => totals[s])].filter(
-    (q) => q.isError
-  )
+  const failed = [list, anyItem, ...VALID_TABS.map((s) => totals[s])].filter((q) => q.isError)
   const rowsLoading = list.isPending || list.isPlaceholderData || areas.isLoading
   const firstUse = anyItem.isSuccess && !anyItem.isPlaceholderData && anyItem.data.total === 0
   // Shown at the end of the Expired list, or in its empty state.
