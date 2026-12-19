@@ -254,7 +254,7 @@ You add `services.ErrFooBar`, return it from the service, write a test, and the 
 
 ### 5. Memory backend for tenant/user CLI commands
 
-`inventario tenants create` and `inventario users create` work **only against Postgres**, per `README.md`. They write rows that the in-memory backend has no place to keep across process restarts. CI's `cli_workflow_integration_test.go` is the canonical reference.
+`inventario tenants create` and `inventario users create` work **only against Postgres**, per `devdocs/cli.md`. They write rows that the in-memory backend has no place to keep across process restarts. CI's `cli_workflow_integration_test.go` is the canonical reference.
 
 ### 6. Hand-writing SQL migrations
 
@@ -285,7 +285,7 @@ The Inventario doc surface lives in three tiers. Whenever you change a Go file, 
 | Tier | Location | Examples of what belongs there |
 | ---- | -------- | ------------------------------- |
 | **Developer / architectural** | `devdocs/` (`backend/`, `frontend/`, `CSRF_PROTECTION.md`, `REFRESH_TOKEN_SYSTEM.md`, `SYSTEM_DESIGN.md`), `AGENTS.md` at repo root, godoc on exported APIs | Registry contract, error model, swagger workflow, migration policy, advisory-lock semantics, tenant resolution, JWT/refresh-token lifecycle, files-backfill design |
-| **General / operator** | top-level `README.md`, `QUICKSTART.md`, `DEPLOYMENT.md`, `DOCKER.md`, `helm/`, `k8s/` | Deploy flow, env vars, CLI commands (`inventario users create`, `inventario tenants create`), Docker compose layout, Helm values, runtime modes (`run-backend` vs `run-backend-postgres`) |
+| **General / operator** | top-level `README.md` (with `README.cs.md` and `README.ru.md`), `devdocs/cli.md`, `QUICKSTART.md`, `DEPLOYMENT.md`, `DOCKER.md`, `helm/`, `k8s/` | Deploy flow, env vars, CLI commands (`inventario users create`, `inventario tenants create`), Docker compose layout, Helm values, runtime modes (`run-backend` vs `run-backend-postgres`) |
 | **User-facing / API contract** | `go/docs/swagger.{yaml,json}` (generated), `frontend/src/types/api.d.ts` (generated), JSON:API `Code` values declared in `apiserver/errors.go` | Every public REST endpoint, request/response shapes, JSON:API error codes the FE branches on |
 
 ### When you change code, check these
@@ -293,7 +293,7 @@ The Inventario doc surface lives in three tiers. Whenever you change a Go file, 
 - **New / changed endpoint** → swagger annotations + `make swagger` (regenerates `go/docs/` + `frontend/src/types/`). If the endpoint introduces a new high-level capability (an auth flow, a new resource family, a new tenant-level operation), open `devdocs/backend/openapi.md` to see if narrative docs need an update too.
 - **New / changed sentinel + JSON:API `Code`** → update any catalog that lists those codes. If `devdocs/backend/` has a doc that enumerates them, edit it; if `apiserver/errors.go` has explanatory doc-comments, keep them honest. If a FE doc lists codes it branches on, flag that as a cross-repo follow-up to the user.
 - **New middleware, auth flow, or tenant invariant** → check `devdocs/CSRF_PROTECTION.md`, `devdocs/REFRESH_TOKEN_SYSTEM.md`, `devdocs/SYSTEM_DESIGN.md`, and `AGENTS.md`'s "Multi-Tenancy" / "Authentication" sections.
-- **New CLI command, new env var, new deploy step** → check `README.md`, `QUICKSTART.md`, `DEPLOYMENT.md`, `DOCKER.md`, and Helm chart README if it exists.
+- **New CLI command, new env var, new deploy step** → check `devdocs/cli.md`, `README.md`, `QUICKSTART.md`, `DEPLOYMENT.md`, `DOCKER.md`, and Helm chart README if it exists.
 - **New background worker or job** → check `devdocs/backend/` for an existing workers overview and `AGENTS.md` for operational notes; update or extend whichever covers it.
 - **New model field or migration** → if any `devdocs/backend/` file describes the schema for that entity, update it; the migration SQL itself is self-documenting via the generator.
 

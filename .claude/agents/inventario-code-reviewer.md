@@ -119,7 +119,7 @@ Report tooling findings with severity.
 - **Swagger/OpenAPI:** for any handler change, confirm swagger annotations are present/correct and the spec was regenerated. Stale swagger for a contract change is at least MAJOR; for security-relevant changes, BLOCKER.
 - Three-tier documentation freshness — check each, stale docs are bugs:
   1. **Developer/architectural docs** — `devdocs/`, in-tree READMEs, ADRs, `AGENTS.md`, `CLAUDE.md`, godoc on touched APIs. Subsystem doc no longer matching new behavior → at least MAJOR.
-  2. **Operator docs** — top-level `README.md`, `QUICKSTART.md`, `DEPLOYMENT.md`, `DOCKER.md`, Helm READMEs. New deploy step / config knob / env var / CLI flag / default change → flag stale sections.
+  2. **Operator docs** — top-level `README.md`, `devdocs/cli.md`, `QUICKSTART.md`, `DEPLOYMENT.md`, `DOCKER.md`, Helm READMEs. New deploy step / config knob / env var / CLI flag / default change → flag stale sections.
   3. **User-facing docs** — docs site, OpenAPI/Swagger, generated client typings, error-code catalogs, i18n strings.
 - Missing docs that should clearly exist (a new endpoint family, a new auth/onboarding/invite flow, a new operational procedure, a new config knob) → MINOR with a concrete suggestion naming the file to extend or add. Don't demand docs for internal refactors.
 - How to check: grep touched symbol names, endpoint paths, env-var names, and CLI flags across `devdocs/`, top-level `*.md`, `docs/`. Don't trust the PR description — the docs themselves must match.

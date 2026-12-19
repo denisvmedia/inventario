@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  Source of .github/readme/social-preview.png, the repository's social preview
+  (Settings > General > Social preview). e2e/readme-screenshots.mjs renders it
+  at 1280x640 after it has written logo.svg and items-light.png, which this
+  page loads by relative path. Open it in a browser to preview a change.
+  Colors are sRGB hex: the mark's amber and near-black, and two warm grays.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inventario social preview</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        background: #16100c;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #fbf7f0;
+      }
+      .text {
+        position: absolute;
+        left: 72px;
+        top: 0;
+        bottom: 0;
+        width: 470px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .name {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        font-size: 64px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .name img {
+        width: 80px;
+        height: 80px;
+      }
+      .pitch {
+        margin: 32px 0 0;
+        font-size: 31px;
+        line-height: 1.3;
+        color: #e8dfd2;
+      }
+      .repo {
+        margin-top: 40px;
+        font-size: 22px;
+        color: #b5a797;
+      }
+      .shot {
+        position: absolute;
+        left: 600px;
+        top: 100px;
+        width: 864px;
+        height: 540px;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+      }
+      .shot img {
+        width: 864px;
+        height: 540px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="text">
+      <div class="name"><img id="logo" src="../../.github/readme/logo.svg" alt="" />Inventario</div>
+      <p class="pitch">
+        A self-hosted inventory of everything you own, with photos, receipts, warranties and where each thing
+        is.
+      </p>
+      <div class="repo">github.com/denisvmedia/inventario</div>
+    </div>
+    <div class="shot"><img id="hero" src="../../.github/readme/items-light.png" alt="" /></div>
+  </body>
+</html>
