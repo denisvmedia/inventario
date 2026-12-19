@@ -14,6 +14,923 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
+A summary of this release is in
+[the v0.7.0 release notes](.github/release-notes/v0.7.0.md).
+
+### Added
+
+- The sign-in, sign-up and password reset screens can link to a status page for
+  the server, so a user who cannot sign in can check whether the server is down.
+  The operator sets its address with `--status-page-url`
+  (`INVENTARIO_RUN_STATUS_PAGE_URL`, `STATUS_PAGE_URL` in the Docker Compose
+  `.env`, or the Helm value `app.statusPageUrl`), and the screens then show a
+  **Service status** link that opens it in a new tab, also while the database
+  is down. The address must be an absolute `http` or `https` URL without a user
+  name or password, or the server refuses to start; empty shows no link. The self-hosting guide has a new
+  section, "Monitoring your instance", on what `/healthz` and `/readyz` report,
+  watching them with an external monitor and getting the alert
+  ([#2150](https://github.com/denisvmedia/inventario/issues/2150)).
+- Choose **Original file metadata** in a file preview to read photo dimensions,
+  camera details and capture time, or a PDF's page count, title, author and
+  dates. GPS coordinates stay hidden until you choose to show them
+  ([#3275](https://github.com/denisvmedia/inventario/issues/3275)).
+- The Compose files pass `BACKUP_SIGNING_KEY` from `.env` to the app as
+  `INVENTARIO_RUN_BACKUP_SIGNING_KEY`, and both `.env.example` files list it
+  with the command that makes one. `example/setup.sh` generates it with the
+  other secrets and never replaces the key the app uses, `--force` and
+  `--ephemeral-secrets` included
+  ([#3395](https://github.com/denisvmedia/inventario/issues/3395)).
+- The Helm chart takes the backup signing key as `secrets.backupSigningKey`,
+  or as `INVENTARIO_RUN_BACKUP_SIGNING_KEY` in `secrets.existingSecret`. The
+  chart writes the key to its Secret only when the value is set, and refuses
+  a value that is not 64 hex characters or 32 bytes, and any value together
+  with `secrets.existingSecret`
+  ([#3395](https://github.com/denisvmedia/inventario/issues/3395)).
+- The Inbox, Upcoming, Warranties, Maintenance, Lent out and In service pages
+  show their records like **All Items**: as photo cards with each item's cover
+  photo, as compact cards, or as a list with a small photo before the item
+  name. The three buttons at the top right switch the layout, and each page
+  remembers its own choice on the device. Photo cards are the default. Each
+  card keeps the page's details, such as the borrower and due date of a loan,
+  the end date and days left of a warranty, or the reason an inbox record
+  waits, and the Inbox keeps its buttons on every card. In the API, the group
+  lists behind these pages (`/loans`, `/services`, `/maintenance`, `/upcoming`
+  and `/inbox`) send each item's type, and its cover photo when the request
+  asks for `include=covers`
+  ([#3414](https://github.com/denisvmedia/inventario/pull/3414)).
+- `--password-blocklist-file`, the `INVENTARIO_PASSWORD_BLOCKLIST_FILE`
+  variable or the top-level `password_blocklist_file` config key names a file
+  of more passwords to refuse: UTF-8, one per line, read as gzip when the
+  name ends in `.gz`. `inventario run` and the commands that set passwords
+  read it at start and log how many passwords it holds; a file that cannot be
+  read stops the command
+  ([#3412](https://github.com/denisvmedia/inventario/pull/3412)).
+- `GET /g/{slug}/commodities/values` also returns `draft_count` and
+  `inactive_count`, the items no total includes. With `valued_count` and
+  `unvalued_count` they add up to every item of the group. Each entry of
+  `location_totals` and `area_totals` carries the same four counts, and a
+  location or area is listed as soon as it holds any item
+  ([#3303](https://github.com/denisvmedia/inventario/issues/3303)).
+- `POST /api/v1/register` and `GET /api/v1/verify-email` answer with a
+  `status` next to the English `message`: `verification_required`,
+  `approval_required` or `active` for a registration, and `verified` or
+  `already_verified` for a verification
+  ([#3291](https://github.com/denisvmedia/inventario/issues/3291)).
+- A **Skip to main content** link is the first stop of Tab on every page of
+  the app and of the back office. It shows in the top left corner while it has
+  the focus, and Enter moves the focus past the sidebar and the top bar to the
+  start of the page
+  ([#3320](https://github.com/denisvmedia/inventario/issues/3320)).
+- A verification link that expired or was replaced by a newer one is no
+  longer a dead end: the page it opens offers **Request new link**, which asks
+  for the address and sends a new link. When sign-in refuses an account that
+  is not active, the sign-in page says so in your language instead of the
+  server's English text and offers **Send a new verification link**. The page
+  answers every address the same way
+  ([#3343](https://github.com/denisvmedia/inventario/issues/3343)).
+- The item list API sorts by warranty end date with
+  `sort=warranty_expires_at` (items without one last)
+  ([#3362](https://github.com/denisvmedia/inventario/issues/3362)).
+- `GET /g/{slug}/commodities/counts` returns the group's item counts per type
+  (every item outside Trash, drafts and inactive items included) and per
+  warranty status (the items the list shows with `include_inactive=false`,
+  bucketed like its `warranty_status` filter)
+  ([#3367](https://github.com/denisvmedia/inventario/issues/3367)).
+
+### Changed
+
+- Groups open on **All Items** with search, add actions and links to matching
+  items. **Reports & Analytics** brings together the insurance report, saved
+  views, value, item types and warranties
+  ([#3248](https://github.com/denisvmedia/inventario/issues/3248),
+  [#3249](https://github.com/denisvmedia/inventario/issues/3249)).
+- The sidebar shows what needs attention in the Inbox, warranties, loans and
+  repairs. Each tracking tab counts the whole group. Empty histories link to
+  items and the Inbox hides checks with no matches
+  ([#3276](https://github.com/denisvmedia/inventario/issues/3276),
+  [#3277](https://github.com/denisvmedia/inventario/issues/3277),
+  [#3278](https://github.com/denisvmedia/inventario/issues/3278),
+  [#3281](https://github.com/denisvmedia/inventario/issues/3281)).
+
+- Empty lists explain how to add the first record or where to look next.
+  Trash distinguishes deleted items from deleted files, and Backup offers
+  write actions in the list only to owners and administrators
+  ([#3280](https://github.com/denisvmedia/inventario/issues/3280)).
+- Compact cards fit more items on screen. Select the status icons to see
+  the full name, area, value, and status
+  ([#3252](https://github.com/denisvmedia/inventario/issues/3252)).
+- Areas and All Items now share photo cards, compact cards, list rows, search
+  help, and bulk actions. Choose **Details** to open the full item page or
+  tap the card for Quick view. Adding an item inside an area files it there
+  ([#3253](https://github.com/denisvmedia/inventario/issues/3253),
+  [#3255](https://github.com/denisvmedia/inventario/issues/3255)).
+- Quick view keeps the item name and actions visible as you scroll. Edit opens
+  one full-page form. Save finishes that item, and the Inbox still lets you
+  review drafts one by one
+  ([#3257](https://github.com/denisvmedia/inventario/issues/3257),
+  [#3259](https://github.com/denisvmedia/inventario/issues/3259),
+  [#3260](https://github.com/denisvmedia/inventario/issues/3260)).
+- Open the photo gallery from an item's Quick view or full details. Every photo
+  starts in Fit, and a scrollable strip reaches photos beyond the first 48.
+  Zoom from 10% to 300% and drag to inspect the corners
+  ([#3263](https://github.com/denisvmedia/inventario/issues/3263),
+  [#3264](https://github.com/denisvmedia/inventario/issues/3264),
+  [#3265](https://github.com/denisvmedia/inventario/issues/3265)).
+- File Quick view fits the whole image or PDF page, keeps your page when you
+  expand the reader and shows a smaller expand icon over photos
+  ([#3267](https://github.com/denisvmedia/inventario/issues/3267),
+  [#3268](https://github.com/denisvmedia/inventario/issues/3268)).
+- Compare files in a grid or list and preview photos and PDFs before attaching
+  them. The preview remembers the file, search and scroll position
+  ([#3271](https://github.com/denisvmedia/inventario/issues/3271)).
+- Use **Add files** on a location or area to upload a new file or link an
+  existing one. Empty file lists now suggest examples and offer a next step,
+  including clearing a search or starting the first upload
+  ([#3274](https://github.com/denisvmedia/inventario/issues/3274),
+  [#3284](https://github.com/denisvmedia/inventario/issues/3284)).
+- Select a tag or its count to see all matching items or files. Edit and
+  delete actions stay visible for members who can use them
+  ([#3279](https://github.com/denisvmedia/inventario/issues/3279)).
+- The first maintenance schedule starts with **Open items** in Maintenance
+  and **Add schedule** on the item. The overview keeps paused schedules
+  and lets you page through long lists
+  ([#3282](https://github.com/denisvmedia/inventario/issues/3282)).
+- The Custom fields page explains how a group field works, where to enter its value
+  on an item and how to clear a search with no matches
+  ([#3283](https://github.com/denisvmedia/inventario/issues/3283)).
+- Quick view and the item page group the status changes under one
+  **Change status** menu, so the location, warranty and identification come
+  first. The menu names the current status and gives each status its own
+  icon. **Revert to In Use** has moved into the same menu
+  ([#3299](https://github.com/denisvmedia/inventario/issues/3299)).
+- The sidebar groups its pages into **Inventory** (All Items, Locations,
+  Files, Reports & Analytics), **Follow-up** (Inbox, Upcoming, Warranties,
+  Maintenance, Lent out, In service, then saved views), **Catalog**, **Group**
+  and **Personal**. **Catalog** and **Group** fold away, remember whether you
+  opened them and open for a page that belongs to them. A faded edge and a
+  **More** button show when the list scrolls, and the current page stays in
+  sight. The group's settings link reads **Group settings**, and the user menu
+  offers **Preferences** next to **Profile**
+  ([#3301](https://github.com/denisvmedia/inventario/issues/3301)).
+- **Add item** is on every step of the **Add item** dialog, so a simple item
+  can be saved from **Basics** in one action. **Continue** still leads through
+  Purchase, Warranty, Extras and Files. Saving checks every step and opens the
+  first one with a missing or invalid value, or Purchase when a scan read a
+  seller your group does not have yet. When AI scanning is unavailable,
+  a short note below the **Basics** fields says so in place of the notice
+  above the name
+  ([#3297](https://github.com/denisvmedia/inventario/issues/3297)).
+- On a phone, All Items and an area's item list keep the search box and one
+  row of buttons above the items, so the first item shows without scrolling.
+  **Filters** opens a panel with every filter and shows how many apply, chips
+  under the search box name the applied filters and remove them one at a
+  time, and one menu holds the sort, its order, the layout and the columns
+  ([#3298](https://github.com/denisvmedia/inventario/issues/3298)).
+- The backup wizard names the group it backs up and calls the whole-group
+  scope **Full group backup** instead of "Full database". It says what each
+  scope holds: a full group backup has every file, standalone files included,
+  and the drafts of new items; a selection has the locations you pick with
+  their areas, items and files, and no standalone files or drafts. No backup holds the Trash, item history,
+  saved views or your other groups. The confirmation, the export's page and the
+  Backup list name the group too
+  ([#3300](https://github.com/denisvmedia/inventario/issues/3300)).
+- A backup created without a description is named after its group, for example
+  "Backup · Family · Full group backup · 2026-12-17 10:42 UTC", and its file
+  downloads as `inventario-family-full-group-backup-2026-12-17-1042.inb`.
+  Backups made before keep their names
+  ([#3300](https://github.com/denisvmedia/inventario/issues/3300)).
+- An empty `INVENTARIO_RUN_BACKUP_SIGNING_KEY` counts as unset, as an empty
+  number or duration variable does, so `backup_signing_key` from the config
+  file applies. The Compose files pass the variable empty when `.env` has no
+  key, and a key kept in the config file still applies
+  ([#3395](https://github.com/denisvmedia/inventario/issues/3395)).
+- A password needs 8 to 256 characters and nothing else: no upper-case
+  letter, lower-case letter or digit is required, and the limit counts
+  characters, not bytes, so a Czech or Russian password is as long as an
+  English one may be. A longer password is refused with 400; one over 72
+  bytes failed with 500 before. The hint under the field and the forms'
+  check before sending follow the same rule. This holds at sign-up, password
+  reset, password change, in the `inventario users` and `backoffice
+  bootstrap` commands, in `example/setup.sh` and for the initial admin
+  password. Existing passwords keep working
+  ([#3333](https://github.com/denisvmedia/inventario/issues/3333),
+  [#3355](https://github.com/denisvmedia/inventario/issues/3355),
+  [#3405](https://github.com/denisvmedia/inventario/pull/3405)).
+- A new password is refused when it is easy to guess: one of about 144,000
+  common passwords, also typed with the keyboard set to another layout (US,
+  Russian or Czech, including the Czech number row without Shift, so
+  `heslo+ěš` counts as `heslo123`) or written without accents; the word
+  "inventario", the account's email or name, or a part of them; or one
+  character or group of characters repeated, a sequence such as `abcdefgh`,
+  or a row of keys such as `qwertyui`. Digits or symbols added at the start
+  or the end do not help when at least four characters remain: `Password123`
+  is refused, `cat2024!!` is not. Full-width letters and invisible characters
+  such as a zero-width space do not hide a refused password either. This
+  holds at sign-up, password reset, password change and set password, in the
+  `inventario users create`, `users update`, `backoffice bootstrap` and
+  `db migrate data` commands, and for the initial admin password. Existing
+  passwords keep working. The list joins the 100,000 most frequent passwords
+  of Mark Burnett's 10 million (SecLists) and the 100,000 the UK NCSC
+  published from Have I Been Pwned
+  ([#3412](https://github.com/denisvmedia/inventario/pull/3412)).
+- The API refuses such a password with 400 and a JSON:API error whose code
+  names the rule: `validation_password_common`,
+  `validation_password_personal` or `validation_password_pattern`, and
+  `validation_password_too_short` or `validation_password_too_long` for the
+  length rule, which was a plain-text 400. The sign-up, password reset,
+  change password and set password forms show the reason under the password
+  field
+  ([#3412](https://github.com/denisvmedia/inventario/pull/3412)).
+- The documented default admin password is `Change-Me-Admin-1` instead of
+  `Admin123`, which the new rule refuses: in `docker-compose.yaml`,
+  `.env.example`, the `inventario db migrate data` default, the kind dev
+  stack, QUICKSTART and the README. A new install signs in with it; an
+  install that already has an admin keeps that admin's password
+  ([#3412](https://github.com/denisvmedia/inventario/pull/3412)).
+- `POST /api/v1/g/{groupSlug}/exports` ignores `include_file_data`. Every
+  backup holds the contents of the files in its scope, so the server stores and
+  returns `true` whatever the request sends; before, it stored and returned
+  `false` although the backup held the files anyway. Clients that still send
+  the attribute keep working. An export created before keeps the value it was
+  stored with; its `binary_data_size` says whether the backup holds file
+  contents
+  ([#3360](https://github.com/denisvmedia/inventario/issues/3360)).
+### Removed
+
+- The wizard's **Include attached files** checkbox. Turning it off never made
+  a smaller backup: every backup holds the contents of the files in its scope.
+  The export's page now says whether its backup holds file contents from what
+  the archive took in
+  ([#3300](https://github.com/denisvmedia/inventario/issues/3300)).
+- The restore form's **Restore attached files** switch. Turning it off never
+  left the files out: a restore always brings back the files the backup holds
+  with the records. The restore API drops the `include_file_data` option from
+  its responses and ignores it in a request, so older clients that send it
+  keep working
+  ([#3325](https://github.com/denisvmedia/inventario/issues/3325)).
+
+### Fixed
+
+- With VoiceOver in Safari, a save started with VO+Space no longer leaves the
+  focus nowhere. The focus goes back to the button when the save ends, as it
+  does for Enter, or, when the button goes away, the heading of the page
+  takes it: on
+  the **Edit profile** page, in the **Add location** and bulk **Tags**
+  dialogs, and after creating a group or an export
+  ([#3323](https://github.com/denisvmedia/inventario/issues/3323)).
+- VoiceOver names the file picker on the **Files** step of the **Add item**
+  dialog, no longer meets the profile photo's **Upload photo** button twice in
+  a row on the **Edit profile** page, and no longer calls the empty
+  description of a restore invalid before anything is typed in it
+  ([#3323](https://github.com/denisvmedia/inventario/issues/3323)).
+- Locations stays highlighted inside an area. On small screens the group
+  selector stays clear of the list during scrolling
+  ([#3254](https://github.com/denisvmedia/inventario/issues/3254)).
+- The service list reaches records after the first 50. Loans and repairs
+  become overdue at midnight UTC after the due date
+  ([#3278](https://github.com/denisvmedia/inventario/issues/3278)).
+- Item rows wrap long values and show extra fields below the row when space
+  is tight. The search hint fits beside the filters in all three languages
+  ([#3250](https://github.com/denisvmedia/inventario/issues/3250),
+  [#3251](https://github.com/denisvmedia/inventario/issues/3251)).
+- Back from full details returns directly to your place in the item list.
+  Dismissing a location suggestion leaves Quick view open
+  ([#3256](https://github.com/denisvmedia/inventario/issues/3256),
+  [#3258](https://github.com/denisvmedia/inventario/issues/3258)).
+- Editable fields stand out in both themes. Currency symbols stay centered
+  beside their amounts even when help text wraps
+  ([#3261](https://github.com/denisvmedia/inventario/issues/3261),
+  [#3262](https://github.com/denisvmedia/inventario/issues/3262)).
+- Opening a supported photo in a new tab displays it in the browser. Download
+  still saves the original
+  ([#3266](https://github.com/denisvmedia/inventario/issues/3266)).
+- Insurance reports show larger, uncropped thumbnails and use sharper copies
+  on high-density screens and in print
+  ([#3269](https://github.com/denisvmedia/inventario/issues/3269)).
+- On a phone, reaching the last tab of an item or the last Upcoming filter no
+  longer scrolls the whole page sideways. The row of tabs scrolls on its own,
+  keeps the selected tab in view, and shows an arrow where more tabs are. The
+  arrow keys, Home and End move between the tabs
+  ([#3289](https://github.com/denisvmedia/inventario/issues/3289)).
+- The search window offers every page of the sidebar under **Pages**,
+  including Inbox, Upcoming, Maintenance, Lent out, In service and Reports &
+  Analytics, and follows the group's hidden sections. Typing a page's name
+  puts it first, so `Enter` opens it instead of searching
+  ([#3294](https://github.com/denisvmedia/inventario/issues/3294)).
+- Closing the **Add item** dialog returns the keyboard focus to the
+  **Add item** button that opened it, in the sidebar or on the page, instead of
+  the start of the page. A new item opens with the focus on its name
+  ([#3302](https://github.com/denisvmedia/inventario/issues/3302)).
+- A **Selected items** backup holds the areas and items of the locations you
+  pick, with their files. It held only the locations themselves and their own
+  files, without any area or item
+  ([#3300](https://github.com/denisvmedia/inventario/issues/3300)).
+- A file whose name has letters outside ASCII, such as a Czech or Russian
+  group's backup, downloads under a readable ASCII name in clients that do not
+  read the encoded name, such as `curl -OJ`. Browsers keep the full name
+  ([#3300](https://github.com/denisvmedia/inventario/issues/3300)).
+- The Density setting, in Preferences and in the top bar, now changes the
+  interface. Cozy and Compact make text, buttons and spacing smaller, so more
+  fits on the screen: text that is 16 px in Comfortable, the default, is
+  15 px in Cozy and 14 px in Compact at the browser's default text size.
+  Printed reports keep the default size
+  ([#3379](https://github.com/denisvmedia/inventario/issues/3379)).
+- A toast no longer traps the keyboard. After a save, Tab from the last
+  control reached the toast and then went back to that control instead of
+  leaving the page; it now goes on, and Shift+Tab still goes back
+  ([#3098](https://github.com/denisvmedia/inventario/issues/3098)).
+- The keyboard focus no longer drops to the start of the page after an
+  action. Closing a dialog, side panel or drawer returns it to the button or
+  menu that opened it, or to the control that had it before. When that button
+  is gone, or an action removes the focused control, as a link to another
+  page, a page chosen from the menu on a phone, a step of the backup wizard, a
+  new group or a command palette result does, the page's heading takes the
+  focus. A form that locks itself while it saves gives the focus back to the
+  field or button that had it, so a refused sign-in leaves you in the password
+  field. With the keyboard, **Edit** on an item's page puts the focus in the
+  name field, **Fill manually** in the **Add item** dialog puts it on the name,
+  and the last step of the dialog puts it on **Add item**
+  ([#3098](https://github.com/denisvmedia/inventario/issues/3098)).
+- The drop zone on the **Files** step of the **Add item** dialog shows when it
+  has the keyboard focus. Screen readers now hear how many items a search or a
+  filter of the item list found, how many items are selected, and how far an
+  upload has come
+  ([#3098](https://github.com/denisvmedia/inventario/issues/3098)).
+- On PostgreSQL, thumbnails are made for several users at once, and for as
+  many files of one user at once as the per-user cap allows (5 by default).
+  Every concurrency slot got the same empty id, so the whole installation
+  could hold one slot: thumbnails were made one at a time across all users
+  and tenants, and a slot left behind held up the thumbnails of every user,
+  not only its owner's
+  ([#3143](https://github.com/denisvmedia/inventario/issues/3143)).
+- In dark mode, the check mark of the selected option stays visible when the
+  option is highlighted: in the group switchers, the currency picker and every
+  select it takes the option's text color instead of falling to 1.75:1 or
+  1.28:1 on the amber highlight. Red delete buttons on rows (tags, sellers,
+  item types, custom fields, supplies, reminders, maintenance schedules,
+  exports, the inbox, intake and the file preview) hover on a red tint instead
+  of the amber one, so the red icon keeps a 3:1 contrast in dark mode
+  ([#3148](https://github.com/denisvmedia/inventario/issues/3148)).
+- The password strength meter shows its hint, such as "Add more words that
+  are less common.", in the app's language wherever you choose a password. In
+  Czech and Russian the hint was in English
+  ([#3327](https://github.com/denisvmedia/inventario/issues/3327)).
+- Removing a file attachment asks for confirmation, warns when the photo
+  is the cover and offers **Reattach** in the file panel
+  ([#3270](https://github.com/denisvmedia/inventario/issues/3270)).
+- **Attach existing** now lets you browse past the first 20 files and search
+  by full filename even after editing the title. Exact matches come first,
+  with unattached files first among equal matches
+  ([#3272](https://github.com/denisvmedia/inventario/issues/3272),
+  [#3273](https://github.com/denisvmedia/inventario/issues/3273)).
+- The insurance report now keeps the selected item, its photos and the printed
+  details together, including when you open a draft or an inactive item
+  ([#3285](https://github.com/denisvmedia/inventario/issues/3285)).
+- **All Items** now tells you when all matches are hidden, including a first
+  item saved as a draft. Choose **Show hidden items** to find it and
+  **Mark as reviewed** on the item to finish it
+  ([#3286](https://github.com/denisvmedia/inventario/issues/3286)).
+- On phones, a long group name no longer pushes the page title, theme
+  button and Add item controls off screen. Open the group selector to
+  read the full name
+  ([#3287](https://github.com/denisvmedia/inventario/issues/3287)).
+- A warranty that ends within 60 days now counts as covered. Reports, the
+  Warranties page, your profile and area stats show **Covered today** with how
+  many of those warranties end soon, and the Reports card opens a **Covered**
+  tab listing the same items. **Warranty health** and the warranty filter
+  name their date ranges so none of them overlap. Every warranty figure,
+  the sidebar count included, counts only the items All Items lists by
+  default, so a sold item or one waiting for review no longer counts as
+  covered
+  ([#3288](https://github.com/denisvmedia/inventario/issues/3288)).
+- The estimated total value no longer shows $0 for a group or an area whose
+  items all wait for review or are no longer in use. Reports, your profile
+  and an area show **—** until an item has a known value, say how many items
+  the total adds up, and name the items to review and the items not in use it
+  leaves out, with links to review or open them
+  ([#3303](https://github.com/denisvmedia/inventario/issues/3303)).
+- The welcome page for a signed-in user without a group no longer shows
+  example figures that read as the user's own, or the claim that most users
+  start with 5 to 20 items. It says how to join a group with an invitation
+  link instead
+  ([#3296](https://github.com/denisvmedia/inventario/issues/3296)).
+- On a 320 to 390 px phone, the sign-up form fits the screen in every
+  language and at larger text sizes. The consent sentence and its links wrap
+  ([#3290](https://github.com/denisvmedia/inventario/issues/3290)).
+- The screens after sign-up and email verification show the next step in
+  the language you use, and an account that waits for approval says so.
+  The verified screen's button reads **Sign in**, which is where it leads
+  ([#3291](https://github.com/denisvmedia/inventario/issues/3291)).
+- The insurance report's Print / Save PDF button keeps its name for screen
+  readers on phones, where it shows only the printer icon
+  ([#3292](https://github.com/denisvmedia/inventario/issues/3292)).
+- On a phone or a tablet, the insurance report shows the full generation
+  date and long names instead of clipping them. Amounts stay on one line
+  on screen and on paper, up to 9,999,999.99 with a currency code
+  ([#3293](https://github.com/denisvmedia/inventario/issues/3293)).
+- You can choose a currency and inventory type before creating your first
+  group, including when you start an item before signing in. The item keeps
+  its purchase currency and asks you to review values that need a different
+  currency ([#3295](https://github.com/denisvmedia/inventario/issues/3295)).
+- A page opened from the sidebar, from a section's own links, or from a menu
+  of the sidebar such as the group switcher or the account menu now takes the
+  focus to its heading, so a screen reader names the new page and the next Tab
+  goes on in it. Before, the focus stayed on the link and a screen reader said
+  nothing. Filters, sorting, pages of results and tabs still leave the focus
+  where it is
+  ([#3321](https://github.com/denisvmedia/inventario/issues/3321)).
+- A toast no longer disappears while it or its action has the keyboard focus;
+  its time runs on once the focus leaves it. Escape on a toast dismisses it
+  ([#3322](https://github.com/denisvmedia/inventario/issues/3322)).
+- On a phone, the back gesture and the browser's Back button close the item
+  list's filter panel and keep the filters picked in it. Before, Back left the
+  list ([#3326](https://github.com/denisvmedia/inventario/issues/3326)).
+- Items selected on All Items or in an area stay selected after opening an
+  item's full page and coming back with Back, except an item that was deleted
+  or no longer matches. A new search, filter or sort, or opening the list
+  again from the sidebar, still starts without a selection
+  ([#3329](https://github.com/denisvmedia/inventario/issues/3329)).
+- `inventario init-config` writes its keys with underscores (`db_dsn`,
+  `upload_location`, `max_concurrent_exports`), the spelling the config reader
+  accepts, and the `config.yaml` example in `DEPLOYMENT.md` uses the same
+  spelling. The startup warnings about generated secrets and the help of
+  `inventario users`, `tenants` and `db migrate` now name config keys and
+  environment variables that work: `jwt_secret`, `file_signing_key`,
+  `backup_signing_key`, `oauth_state_key`, `db_dsn` and `INVENTARIO_DB_DSN`
+  ([#3328](https://github.com/denisvmedia/inventario/issues/3328)).
+- A NUL character anywhere in an API request, such as in an item name, a tag,
+  a note, a user name or an id in the address, is refused with 400 and the
+  code `request.nul_character` before the request reaches the database. Most
+  such requests failed with 500, because PostgreSQL cannot store NUL in text;
+  a custom field name or option with a NUL got 422
+  `custom_field_invalid_character` and now gets the same 400. A password
+  with a NUL, which only a hand-made API request could set, no longer signs
+  in; a password reset replaces it. Document deliveries from other systems
+  keep their 422 that names the field. An address or a query that decodes to
+  bytes that are not UTF-8, such as `/commodities/%FF`, is refused the same
+  way with the code `request.invalid_utf8` instead of 500
+  ([#3332](https://github.com/denisvmedia/inventario/issues/3332)).
+- A user name with a control character, such as a tab or a line break, is
+  refused with 400 at sign-up and on the profile, and a sign-up refuses it
+  the same way whether the email has an account or not. A name from Google,
+  GitHub or single sign-on has such characters replaced by spaces and is cut
+  to 100 characters, instead of failing the sign-up
+  ([#3332](https://github.com/denisvmedia/inventario/issues/3332)).
+- Secondary text and icons stay readable on a highlighted row of a menu, a
+  select or the command palette: the currency names and symbols of the
+  currency picker, the subtitles and section names of the command palette,
+  the role descriptions of the invite dialog, the tag counts of the tag
+  filter, the menu icons and the group switcher's icon take the row's text
+  color instead of falling to 1.28:1 in dark mode and 3.76:1 in light mode.
+  The include and exclude marks of the tag filter show their check and ban
+  icons in the mark's own color, and the header group switcher, the page
+  numbers of the PDF viewer and the item type icon picker keep their text
+  readable on the amber highlight
+  ([#3335](https://github.com/denisvmedia/inventario/issues/3335)).
+- A value in `config.yaml` now wins over the built-in default also when it is
+  `false`, `0` or an empty string. Before, the default replaced it, so
+  `smtp_use_tls: false`, `enable_api_docs: false`,
+  `magic_link_login_enabled: false` and `feature_currency_migration: false`
+  left those settings on, and `weekly_digest_send_hour_utc: 0` kept the
+  default hour
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- A value in `config.yaml` that cannot be parsed, such as `smtp_port: "abc"`,
+  a key written twice, or a file that is not valid YAML now stops the command
+  with an error that names the file and the key or line. Before, the bad key,
+  or the whole file, was dropped without a word. The same goes for a section
+  written as nested keys (`backoffice:` with `bootstrap:` under it), which was
+  ignored: a command's section is one top-level key with dots in it,
+  `backoffice.bootstrap:`
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- The back office showed an account that signed up without approval and has
+  not confirmed its email address as **Blocked** and offered only
+  **Unblock user**. It now shows **Waiting for email confirmation** and offers
+  **Activate without confirmation** and **Block user**. The admin API returns
+  the state as `awaits_email_confirmation`, and `inventario users get` and
+  `inventario users list` print it
+  ([#3344](https://github.com/denisvmedia/inventario/issues/3344)).
+- `inventario users list -o json` printed each user without the tenant the
+  command adds to it; the tenant is now included
+  ([#3344](https://github.com/denisvmedia/inventario/issues/3344)).
+- A selected row of the file list keeps its title, attachment, date, size,
+  tags and category readable on the amber highlight: all of them take the
+  row's dark text, where the muted details were 1.28:1 in dark mode and
+  3.76:1 in light mode. In dark mode a selected file in the Attach existing
+  picker takes a lighter tint, so its details stay readable; the text and
+  icons of a borderless (ghost) button turn light on hover instead of dark,
+  6.42:1 instead of 2.82:1, and red delete buttons stay red; and the exclude
+  mark of the tag filter takes a darker red, so its white icon reaches 5.99:1
+  instead of 2.89:1
+  ([#3347](https://github.com/denisvmedia/inventario/issues/3347)).
+- In dark mode the label of an outline button stays readable on hover: it
+  turns light, 14.04:1 on a card instead of 1.29:1, and red delete buttons
+  stay red. On a selected row of the file list the keyboard focus ring and
+  a checked checkbox take the row's dark text color, so they stand out on
+  the amber highlight: the focus ring was 1.01:1 in dark mode and 2.04:1 in
+  light mode, and the checkbox 1.75:1 in dark mode; both are now 8.02:1 or
+  more ([#3352](https://github.com/denisvmedia/inventario/issues/3352)).
+- The two-factor authentication copy no longer offers to regenerate backup
+  codes, which no control does. It says how to get a new set: turn two-factor
+  authentication off and set it up again. The **Two-factor authentication**
+  row warns when three or fewer of the ten backup codes are left, not after
+  the first one is used
+  ([#3358](https://github.com/denisvmedia/inventario/issues/3358)).
+- Deleting a location whose areas hold no items asks for a plain confirmation
+  that names the areas it removes, instead of offering a choice for "0 items".
+  When a location or area holds items, the delete dialog says how many of them
+  are inactive, which the item counts on the location pages leave out
+  ([#3356](https://github.com/denisvmedia/inventario/issues/3356)).
+- Group settings offer **Delete group** only to an owner, the only role the
+  server lets delete a group. An admin no longer gets a button that fails
+  after the confirmation: the **Management** section tells admins and other
+  members that only an owner can delete the group
+  ([#3357](https://github.com/denisvmedia/inventario/issues/3357)).
+- Help text about reminder emails for warranties and maintenance no longer
+  names fixed days: it points to the days you set in **Preferences →
+  Notifications**
+  ([#3361](https://github.com/denisvmedia/inventario/issues/3361)).
+- A warranty that ends within 60 days is called **Expiring soon**, as on its
+  badge, on the Warranties tab, in the warranty filter, saved view chips,
+  **Warranty health** and your profile. Your profile shows the estimated
+  value without cents, as Reports does
+  ([#3361](https://github.com/denisvmedia/inventario/issues/3361)).
+- Labels and help text name the controls they mean: **Try again** after a
+  failed save, **Images** for the file category, **Attach an existing file**
+  and **Choose from Files** when you detach a file, **Converted original
+  price** in the item form and **Display name** on **Edit profile**. The
+  Settings page no longer shows development notes, and the language setting
+  says that it applies on every device and to your emails
+  ([#3361](https://github.com/denisvmedia/inventario/issues/3361)).
+- **Weekly digest** in Preferences showed as on for a user who had never set
+  it, while the server treats it as off and sends no digest. The settings API
+  now returns the value the server applies for every notification switch, so
+  Preferences shows the weekly digest off until you switch it on
+  ([#3359](https://github.com/denisvmedia/inventario/issues/3359)).
+- **Upcoming** no longer misses an overdue loan or a warranty that ends first
+  in a group with many of them. It read the 500 newest open loans, and the
+  first 500 warranties by item name, before it looked at their dates, so an
+  older loan that was overdue, or a warranty ending soon on an item whose name
+  sorted late, could be left out. It now reads them earliest date first, so
+  overdue entries always show and the limit drops only the latest dates
+  ([#3362](https://github.com/denisvmedia/inventario/issues/3362)).
+- The **Expiring warranties** and **Recently added** lists on **Reports &
+  Analytics** ask the server for the five warranties that end next and the
+  five items added last, so they are complete in a group of any size. They
+  used to pick them from the first 10,000 items
+  ([#3362](https://github.com/denisvmedia/inventario/issues/3362)).
+- **Items by type**, **Covered today**, **Expired warranties** and
+  **Warranty health** on **Reports & Analytics**, and the warranty figures on
+  your profile, are complete in a group of any size. They used to count only
+  the first 10,000 items. The server now counts them, so opening the overview
+  or your profile no longer loads every item of the group
+  ([#3367](https://github.com/denisvmedia/inventario/issues/3367)).
+- The **Warranties** page counted and listed only the first 10,000 items of a
+  group by name, so in a larger group its tabs and summary cards left items
+  out. Each tab now reads its count and its items from the server with the
+  tab's filter, so the counts take in every item. A tab that holds more than
+  10,000 items lists the first 10,000 in the tab's order, while its count
+  still says how many it holds
+  ([#3371](https://github.com/denisvmedia/inventario/issues/3371)).
+- The keyboard focus ring is easy to see on every control. It was a
+  half-transparent amber, 1.60:1 to 1.71:1 against the page or a card in
+  light mode and about 2.7:1 in dark mode; it is now solid and reaches
+  3.40:1 or more in light mode and 6.29:1 or more in dark mode, on cards,
+  menus, tab bars and the sidebar alike. An invalid field shows a solid red
+  ring when it has the focus. The outline of an unchecked checkbox, a radio
+  button and a switch that is off is darker too, like the border of a text
+  field: 3.23:1 or more instead of 1.25:1 to 1.61:1
+  ([#3383](https://github.com/denisvmedia/inventario/issues/3383)).
+- After **Import backup**, the restore form waits while the server checks the
+  uploaded file. It says **Checking the backup file** and keeps **Preview
+  restore** and **Restore now** disabled until the check passes, instead of
+  letting a restore start early and fail. A file that fails the check shows the
+  reason on the form, with **Import backup** to try another file
+  ([#3394](https://github.com/denisvmedia/inventario/issues/3394)).
+- Screen readers no longer lose a toast that shows while the focus moves, such
+  as "Location created." when the **Add location** dialog closes or
+  "2 items updated." after the bulk **Tags** dialog. Every toast is now said
+  once, a moment after the focus has settled, so it follows the name of the
+  control or heading the focus moved to; if the focus keeps moving, the toast
+  is said three seconds after it shows
+  ([#3396](https://github.com/denisvmedia/inventario/issues/3396)).
+- The password field of the sign-in page and of the back-office sign-in no
+  longer has a placeholder of dots, which VoiceOver read as "8 characters" in
+  an empty field
+  ([#3399](https://github.com/denisvmedia/inventario/issues/3399)).
+- The command palette tells screen readers how many results a search found,
+  or that it found none, once the typing settles. A result whose short name is
+  the same as its name no longer reads the name twice, in the palette and on
+  the search page. The search field on **All Items** no longer reads the whole
+  list of searchable fields each time it gets the focus; the question mark
+  button next to it still shows them
+  ([#3400](https://github.com/denisvmedia/inventario/issues/3400)).
+- Screen readers read an error of the **Add item** dialog with its field
+  instead of announcing it as an alert. Leaving an empty field no longer
+  interrupts the next one, and when **Continue**, **Add item** or
+  **Save changes** finds a field to fix, the focus goes to the first such
+  field and its error is read with it
+  ([#3397](https://github.com/denisvmedia/inventario/issues/3397)).
+- A step change in the **Add item** dialog and the **New export** wizard is
+  announced. **Continue**, **Next**, **Back** and the step bar put the focus
+  on the line that names the new step, such as "Step 2 of 5 — Purchase", and
+  Tab goes on into the step. The **New export** step list is named in the
+  interface language and marks the current step
+  ([#3398](https://github.com/denisvmedia/inventario/issues/3398)).
+- A back-office sign-in, its two-factor step and a back-office session renewal
+  now check the operator account again once the session is stored. The session
+  is refused when the account was deactivated or its password changed
+  meanwhile, and a renewal also when the operator's sessions were ended
+  meanwhile
+  ([#3385](https://github.com/denisvmedia/inventario/pull/3385)).
+- An access token issued in the same second in which all of a user's
+  sessions were ended, by a password change, a block or a similar change, is
+  now refused like an older one. A sign-in in that second, or an
+  administrator's impersonation of the user started in it, waits for the next
+  one, at most a second, so the new session is not refused
+  ([#3385](https://github.com/denisvmedia/inventario/pull/3385)).
+- A two-factor challenge, on the sign-in page or the back-office sign-in, now
+  completes one sign-in. Entering another valid code with the same challenge
+  afterwards is refused; signing in again starts with the password
+  ([#3385](https://github.com/denisvmedia/inventario/pull/3385)).
+- On a PostgreSQL server or database whose default transaction isolation is
+  not `READ COMMITTED`, ending a user's sessions now also ends a session
+  renewal that was under way at that moment
+  ([#3385](https://github.com/denisvmedia/inventario/pull/3385)).
+- A request for a new verification link now gets its answer after the same
+  work for every address. The link is stored and sent after the answer, and
+  when two requests overlap, one link stays valid
+  ([#3385](https://github.com/denisvmedia/inventario/pull/3385)).
+- The Groups tab of your profile names roles as the Members page does:
+  **User** and **Administrator** instead of Member and Admin
+  ([#3377](https://github.com/denisvmedia/inventario/issues/3377)).
+- The dialog that disables two-factor authentication says that it also signs
+  you out on every device and revokes your API tokens
+  ([#3378](https://github.com/denisvmedia/inventario/issues/3378)).
+- When the session is renewed while you work in several tabs, a request that
+  waited for the renewal goes to the group it was made in even if you have
+  switched groups since, and is not sent as another user who signed in
+  meanwhile. Saving no longer fails in a tab that had been idle for over an
+  hour while another tab renewed the session
+  ([#3376](https://github.com/denisvmedia/inventario/pull/3376)).
+- Warranty and maintenance reminder emails reach the group's owners as well as
+  its admins. A group with an owner and an admin sent them only to the admin,
+  and a group whose only owner or admin was the owner sent them to whoever
+  added the item
+  ([#3369](https://github.com/denisvmedia/inventario/issues/3369)).
+- Changing or resetting a password, or suspending a tenant, now also ends a
+  sign-in that was under way at that moment, and a sign-in that waits for its
+  two-factor code no longer completes once the password has changed. A
+  session renewal that runs while the account's sessions are being ended now
+  ends with them
+  ([#3375](https://github.com/denisvmedia/inventario/pull/3375)).
+- Deactivating a user or setting their password with `inventario users
+  update` now ends the user's sessions and API tokens, as blocking the user in
+  the back office does. After a new password, an access token the user already
+  holds keeps working until it expires, at most 15 minutes, or 30 for an
+  administrator's impersonation session of the user
+  ([#3375](https://github.com/denisvmedia/inventario/pull/3375)).
+- A two-factor code step of a sign-in completes once. When two requests with
+  codes for the same sign-in arrive at the same moment, in the app or in the
+  back office, one signs in and the other is refused, as a code step that was
+  already used is
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- A session renewal uses its refresh token once. When two renewals with the
+  same refresh token run at the same moment, in the app or in the back
+  office, one gets the new session and the other is refused, without ending
+  the session. If storing the renewal fails, the old refresh token stays
+  valid
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- When a refresh token that was already replaced is used again, the sessions
+  of the account end as before, and the access tokens issued to it are now
+  refused at once too, in the app and in the back office
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- Requests for a password reset link and for a sign-in link now answer after
+  the same work for every address, as a request for a new verification link
+  does, and store and send the link afterwards. When requests for one
+  account overlap, only the newest link stays valid
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- Editing a tenant and changing its status at the same moment no longer undo
+  each other. An edit made in the back office or with `inventario tenants
+  update` writes only the fields it changes, so a suspension made meanwhile
+  stays, and suspending or reactivating a tenant no longer reverts an edit
+  made meanwhile
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
+- In the dark theme, a photo whose thumbnail is still being made shows a gray
+  spinner on the dark tile instead of a bright light-gray square
+  ([#3413](https://github.com/denisvmedia/inventario/pull/3413)).
+- Signing in, saving your profile, changing your password or profile photo,
+  and joining or leaving a group no longer overwrite account changes an
+  administrator made at the same moment. Blocking, unblocking or editing a
+  user no longer undoes a password or profile change the user made at the
+  same moment
+  ([#3373](https://github.com/denisvmedia/inventario/pull/3373)).
+- A sign-in or session renewal that runs while an administrator blocks the
+  account now ends with the block
+  ([#3373](https://github.com/denisvmedia/inventario/pull/3373)).
+
+### Security
+
+- Registering an email that already has an account no longer answers about
+  80 ms sooner than registering a new one. The server skipped the password
+  hash for a known email, so the response time told anyone sending the
+  request that the email has an account; it now hashes the password either
+  way
+  ([#3324](https://github.com/denisvmedia/inventario/issues/3324)).
+- Signing in with a password to an account that has none, such as one
+  created through Google or GitHub, now pays the same password check as a
+  wrong password or an unknown email. It was answered at once, which marked
+  the email as such an account
+  ([#3324](https://github.com/denisvmedia/inventario/issues/3324)).
+- Confirming an email address no longer changes whether a deactivated or
+  approval-pending account can sign in. Such an account stays inactive until
+  an administrator activates it, and a request for a new verification link
+  sends it nothing
+  ([#3342](https://github.com/denisvmedia/inventario/pull/3342)).
+
+### Operators
+
+- `/healthz` and `/readyz` answer `HEAD` requests. Before, a `HEAD` request
+  reached the app's start page and got `200` even when the server was not
+  ready, so an uptime monitor that checks with `HEAD`, as UptimeRobot does by
+  default, never saw an outage
+  ([#2150](https://github.com/denisvmedia/inventario/issues/2150)).
+- A server without a backup signing key makes a new one at every start, and
+  a backup made before the restart no longer imports. To keep the backups
+  made since the last start, pin the key the server printed then, before the
+  next restart. Take the line `INVENTARIO_RUN_BACKUP_SIGNING_KEY=<key>` from
+  the app's log (`docker compose logs inventario`, or `kubectl logs` of the
+  combined Deployment or of the `archive` worker in split mode). With
+  Compose, put `BACKUP_SIGNING_KEY=<key>` in `.env` and run
+  `docker compose up -d`. `example/setup.sh` adds the line by itself when it
+  reuses a `.env` from which Compose gives the app no key: with a key set in
+  its `docker-compose.override.yaml`, else with the key the app printed at
+  its last start, else with a new one. It warns when the log holds keys from
+  earlier starts, which signed the backups made before, and when it cannot
+  read the log; it stops when Compose cannot resolve the configuration or
+  when the override and `.env` set different keys. With Helm, set
+  `secrets.backupSigningKey`, or the key in `secrets.existingSecret`, and
+  restart the app's Deployments: a changed Secret does not restart them. A key set in your own override of the root
+  `docker-compose.yaml` or through the chart's `extraEnvFrom` keeps working
+  and wins over the new settings. A backup signed with another key imports
+  after `inventario backup resign <file>` signs it again under the current
+  key ([#3395](https://github.com/denisvmedia/inventario/issues/3395)).
+- An admin that already exists keeps its password: `db migrate data` applies
+  the whole password rule only when it creates the admin, so a deploy that
+  runs it again with a refused admin password still succeeds. On a new
+  install, an `ADMIN_PASSWORD`, `INVENTARIO_MIGRATE_DATA_ADMIN_PASSWORD` or
+  `setupJob.initData.adminPassword` that the rule refuses stops the setup step
+  with the reason in its log, and so does `backoffice bootstrap --password`
+  for a new operator
+  ([#3412](https://github.com/denisvmedia/inventario/pull/3412)).
+- On PostgreSQL, thumbnail generation now runs as many jobs at once as the
+  per-user cap allows, `INVENTARIO_RUN_THUMBNAIL_MAX_CONCURRENT_PER_USER`
+  (Helm `app.thumbnailMaxConcurrentPerUser`, 5 by default), for each user.
+  Before, the whole installation ran one at a time. Each job decodes and
+  resizes one image, so on worker pods with a tight CPU limit you may want to
+  lower the cap; across all users, a worker takes up to
+  `--thumbnail-batch-size` jobs (10 by default) per batch
+  ([#3143](https://github.com/denisvmedia/inventario/issues/3143)).
+- `INVENTARIO_RUN_THUMBNAIL_SLOT_DURATION` (Helm `app.thumbnailSlotDuration`)
+  is removed. PostgreSQL never read it, the server now ignores it, and the
+  chart, the compose files and the example setup no longer set it. A job holds
+  its concurrency slot until its run ends; the thumbnail cleanup removes the
+  slot of a run that died once the slot is twice
+  `--detached-thumbnail-job-timeout` old, and at least 70 seconds older than
+  that timeout (4 minutes by default)
+  ([#3143](https://github.com/denisvmedia/inventario/issues/3143)).
+- A `config.yaml` written by `inventario init-config` or copied from the
+  `DEPLOYMENT.md` example spelled its keys with dashes, and Inventario ignored
+  every such key without a warning; only `addr` applied. The ignored keys were
+  `db-dsn` (the server ran on the in-memory database), and under `run`:
+  `upload-location`, `public-url`, `jwt-secret`, `file-signing-key`,
+  `file-url-expiration`, `allowed-origins`, `token-blacklist-redis-url`,
+  `csrf-redis-url`, `email-provider`, `email-from`, `smtp-host`, `smtp-port`,
+  `smtp-username`, `smtp-use-tls`, `max-concurrent-exports`,
+  `max-concurrent-imports`, `max-concurrent-restores`, the
+  `*-poll-interval` keys, `refresh-token-cleanup-interval`, the `thumbnail-*`
+  keys and `detached-thumbnail-job-timeout`. Settings passed as environment
+  variables or flags were not affected. To make such a key work, write it with
+  underscores (`db_dsn`, `upload_location`); a key with dashes is still
+  ignored. Because none of these values ever took effect, check each one
+  before you rename it, and delete the keys you do not mean to set. The
+  `upload_location` that `init-config` wrote points to an `uploads` directory
+  under the directory it ran in, which need not be where your server keeps its
+  files ([#3328](https://github.com/denisvmedia/inventario/issues/3328)).
+- The back-office bootstrap setting in `config.yaml` (under the top-level
+  `backoffice.bootstrap:` key) is now `mfa_enforced`, like every other key. A
+  file that still says `mfa-enforced: false` creates an operator who has to
+  enroll MFA. The `--mfa-enforced` flag and the Helm chart are unchanged
+  ([#3328](https://github.com/denisvmedia/inventario/issues/3328)).
+- `inventario users update` refuses to change a user whose stored name has a
+  tab, a line break or another control character, which sign-up, the profile
+  and single sign-on could save before this release, until the same call
+  sets a new name with `--name`. The error names the field. Blocking such a
+  user in the back office is not affected
+  ([#3332](https://github.com/denisvmedia/inventario/issues/3332)).
+- Check `config.yaml` for `false`, `0` and `""` values before you upgrade:
+  each one now takes effect and means what the same value in the environment
+  variable means. `smtp_use_tls: false` turns TLS off,
+  `enable_api_docs: false` stops serving `/swagger`,
+  `magic_link_login_enabled: false` turns magic-link sign-in off,
+  `feature_currency_migration: false` turns currency migration off,
+  `weekly_digest_send_hour_utc: 0` sends the digest at midnight UTC,
+  `email_queue_max_retries: 0` stops retrying failed emails,
+  `ai_vision_rate_limit_per_hour: 0` removes the hourly scan limit, and
+  `db_dsn: ""` no longer means `memory://`, so `inventario run` stops with
+  "unknown registry". Settings in environment variables and flags are not
+  affected
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- Every `inventario` and `inventool` command, help and shell completion
+  aside, now refuses to start when `config.yaml` has a value that cannot be
+  parsed, a key written twice, a command section written as nested keys or
+  invalid YAML, or when an environment variable read by any command cannot be
+  parsed, for example `INVENTARIO_RUN_SMTP_PORT=abc`. Before, such a file
+  value was ignored, and such a variable was logged while the settings read
+  after it in the same section lost their environment variables and defaults.
+  The error names the key or the variable to fix. A variable set to an empty
+  string is not such a value: for a number, true/false or duration setting
+  it now counts as unset, so the file value or the default applies, where
+  before it had the same effect as `abc`. A duration setting held as text,
+  such as `INVENTARIO_RUN_EXPORT_POLL_INTERVAL`, also counts as unset when
+  empty, where before it meant the built-in default even over a value in the
+  file. The Helm chart now renders its integer settings as plain integers, so
+  a large value such as `app.globalRateLimit: 1000000` reaches the server as
+  `1000000` rather than `1e+06`, and a null one as empty, so the built-in
+  default applies; a number with a fraction, such as `email.smtp.port: 587.5`,
+  or a true/false value fails the render instead of becoming another number
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- `--max-upload-bytes=0` now means the default limit of 1 GiB, as a 0 in
+  `max_upload_bytes` or `INVENTARIO_RUN_MAX_UPLOAD_BYTES` already did. Before,
+  the flag at 0 turned the limit off; pass a negative value for that
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- `docker-compose.yaml` now passes `INVENTARIO_UPLOAD_LOCATION` from `.env`
+  to the server as `INVENTARIO_RUN_UPLOAD_LOCATION`. Before, it was passed
+  under a name the server does not read, so uploads stayed in `/app/uploads`
+  whatever `.env` said. If your `.env` sets `INVENTARIO_UPLOAD_LOCATION` to
+  anything else, copy the files from `.docker/inventario/uploads` there
+  before you upgrade, or remove the line from `.env`
+  ([#3336](https://github.com/denisvmedia/inventario/issues/3336)).
+- An account that registered in `open` mode before the upgrade finished and
+  has not confirmed its email address yet is not activated by its
+  confirmation link and gets no new link. An administrator activates it:
+  **Unblock user** in the back office, or
+  `inventario users update <email> --active=true`
+  ([#3342](https://github.com/denisvmedia/inventario/pull/3342)).
+- A password set or changed on this release is stored in a new form (bcrypt
+  of an HMAC-SHA-256 of the password, marked `hmac-sha256:`), and an earlier
+  release cannot check it. Going back to an earlier release locks out every
+  user who signed up, reset or changed a password after the upgrade, until
+  they reset it again; during a rolling upgrade, a sign-in that reaches a pod
+  of the earlier release fails for them the same way. Passwords stored before
+  the upgrade keep working on both releases
+  ([#3405](https://github.com/denisvmedia/inventario/pull/3405)).
+- `inventario backoffice mfa disable` and `inventario backoffice mfa setup
+  --force` now end the operator's back-office sessions: their refresh tokens
+  are revoked, and when the server keeps its token blacklist in Redis (the
+  server's `run.token_blacklist_redis_url` setting, or the command's
+  `--token-blacklist-redis-url` flag), the back-office access tokens they
+  hold are refused at once. Without a Redis blacklist, such a token keeps
+  working until it expires, at most 15 minutes. When ending the sessions
+  fails, the command reports it after the change was made
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- `inventario users update --tenant` now stamps the moved user in the
+  server's token blacklist as `--password` does, so the access tokens they
+  hold are refused at once when the server keeps the blacklist in Redis
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- A command that stamps the server's token blacklist prints a warning when
+  the clock of its host differs from the clock of the blacklist's Redis by
+  more than a second: a stamp carries the time of the host the command runs
+  on, and the server compares it with the issue time of the access tokens
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- `inventario tenants update --settings` now writes only the keys its JSON
+  names, and `null` removes a key; a key the JSON does not name keeps its
+  value, where before the whole settings object was replaced. JSON that names
+  `ai_vision` is refused: the AI scan settings are edited in the back office
+  ([#3386](https://github.com/denisvmedia/inventario/pull/3386)).
+- `inventario users mfa-reset` now signs the user out everywhere, as turning
+  two-factor authentication off in the app does: their refresh tokens and
+  personal API tokens are revoked
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
+- `inventario users update --active=false` and `--password`, `inventario users
+  mfa-reset`, and a status change away from active made with `inventario
+  tenants update` now stamp the users in the server's token blacklist when the
+  server keeps it in Redis, so the access tokens those users hold are refused
+  at once. The commands read the server's own setting
+  (`INVENTARIO_RUN_TOKEN_BLACKLIST_REDIS_URL` or
+  `run.token_blacklist_redis_url`) or take `--token-blacklist-redis-url`.
+  When the blacklist does not answer, the command still makes the change and
+  ends the sessions, then exits with an error saying the access tokens were
+  not stamped. Without a Redis blacklist, an access token a user already holds
+  keeps working until it expires, at most 15 minutes (30 for an impersonation
+  session)
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
+- `inventario tenants update --status=suspended` on a tenant that is already
+  suspended ends its users' sessions again, as Suspend in the back office
+  does
+  ([#3384](https://github.com/denisvmedia/inventario/pull/3384)).
+
 ## [0.6.0] - 2026-12-13
 
 A summary of this release is in
@@ -2362,7 +3279,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/denisvmedia/inventario/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/denisvmedia/inventario/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/denisvmedia/inventario/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/denisvmedia/inventario/compare/v0.4.2...v0.5.0
