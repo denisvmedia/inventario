@@ -1598,6 +1598,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Navigation & App shell
 
+#### 2026-12-19 — Tighter sidebar sections
+
+- **Issue/PR**: PR #3433
+- **Mock**: [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) uses the shadcn sidebar groups vendored in [`design-mocks/src/components/ui/sidebar.tsx`](../../design-mocks/src/components/ui/sidebar.tsx): `p-2` on each `SidebarGroup`, `gap-2` between groups and a 32 px `SidebarGroupLabel` with no space below it. The last row of a section ends 24 px above the next label, and two labels with no rows between them are 56 px apart.
+- **Reality**: `frontend/src/components/ui/sidebar.tsx` gives `SidebarGroup` `px-2 py-1.5`, `SidebarGroupLabel` a height of `max(1.5rem, 24px)` (and the same negative margin in the icon rail), `SidebarGroupContent` `pt-1`, and centers `SidebarGroupAction` on the shorter label. `AppSidebar.tsx` has no gap between its sections. At the default density rows keep their 36 px step, the last row of a section ends 12 px above the next label, a label is 24 px tall with 4 px to its first row, and folded sections such as Catalog and Group stack 36 px apart. The rail has 16 px between its groups of icons instead of 24 px. The primitive changed, not the app's classes, because only the app sidebar uses these parts and the label height, the rail margin and the action offset depend on each other.
+- **Why**: The owner found the gaps too large: the folded Catalog, Group and Personal labels read as empty space, and a section break was wider than anything else in the list. The 24 px floor keeps the labels that fold Catalog and Group a WCAG 2.5.8 target at the Cozy and Compact densities, where 1.5rem is 22.5 and 21 px.
+- **Approved by**: user (explicit), 2026-12-19.
+- **Reversion plan**: Follow the mock if `inventario-design` changes the spacing of its sidebar groups.
+
 #### 2026-12-17 — Skip link to the main content
 
 - **Issue/PR**: #3320
