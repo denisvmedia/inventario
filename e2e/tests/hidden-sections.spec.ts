@@ -52,7 +52,7 @@ test.describe('Hidden sections (#1607)', () => {
       await createCommodityViaAPI(request, auth, group.slug, { name: 'Table', areaId })
 
       // Shown by default.
-      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
+      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports/analytics`)
       await expect(followUpNav(page).getByRole('link', { name: 'Warranties' })).toBeVisible()
       await expect(page.getByTestId('dashboard-warranty-health')).toBeVisible()
 
@@ -60,7 +60,7 @@ test.describe('Hidden sections (#1607)', () => {
       expect(await toggleWarranties(page, group)).toEqual(['warranties'])
       await expect(page.getByTestId('sections-toggle-warranties')).not.toBeChecked()
 
-      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
+      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports/analytics`)
       await expect(page.getByTestId('dashboard-commodities-count')).toBeVisible()
       await expect(followUpNav(page).getByRole('link', { name: 'Warranties' })).toHaveCount(0)
       await expect(page.getByTestId('dashboard-warranty-health')).toHaveCount(0)
@@ -81,7 +81,7 @@ test.describe('Hidden sections (#1607)', () => {
       await expect(page.getByTestId('sections-card')).toBeVisible()
       expect(await toggleWarranties(page, group)).toEqual([])
 
-      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`)
+      await page.goto(`/g/${encodeURIComponent(group.slug)}/reports/analytics`)
       await expect(followUpNav(page).getByRole('link', { name: 'Warranties' })).toBeVisible()
       await expect(page.getByTestId('dashboard-warranty-health')).toBeVisible()
 

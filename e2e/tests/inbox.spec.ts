@@ -177,8 +177,8 @@ test.describe("Inbox (#2794)", () => {
     const before = await inboxTotal(request, auth, slug);
     expect(before).toBeGreaterThanOrEqual(2);
 
-    // The dashboard and the sidebar show the count and lead to the inbox.
-    await page.goto(`/g/${encodeURIComponent(slug)}/reports`);
+    // The analytics overview and the sidebar show the count and lead to the inbox.
+    await page.goto(`/g/${encodeURIComponent(slug)}/reports/analytics`);
     await expect(page.getByTestId("dashboard-needs-attention")).toContainText("Needs attention", {
       timeout: 15000,
     });

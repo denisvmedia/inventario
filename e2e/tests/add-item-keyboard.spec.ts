@@ -296,11 +296,11 @@ test.describe('Add a simple item on a phone (#3297)', () => {
   }
 
   test('Escape returns to the dashboard Add item', async ({ page }) => {
-    await page.goto(`/g/${encodeURIComponent(group.slug)}/reports`);
+    await page.goto(`/g/${encodeURIComponent(group.slug)}/reports/analytics`);
     const cta = page.getByTestId('dashboard-mobile-add-item');
     await openWith(page, cta);
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(/\/reports$/);
+    await expect(page).toHaveURL(/\/reports\/analytics$/);
     await expectClosedOnto(page, cta);
   });
 

@@ -29,7 +29,8 @@ test.describe('Home Page', () => {
       ['locations', 'locations-add-button'],
       ['inbox', 'inbox-tabs'],
       ['warranties', 'warranties-tabs'],
-      ['reports', 'dashboard-total-value'],
+      ['reports', 'reports-card-analytics'],
+      ['reports/analytics', 'dashboard-total-value'],
     ]) {
       await page.goto(root + '/' + route);
       await expect(page.getByTestId(ready)).toBeVisible();
@@ -67,10 +68,20 @@ test.describe('Home Page', () => {
     await expect(page).toHaveURL(group + '/commodities?q=tool');
   });
 
-  test('shows inventory statistics beside the insurance report', async ({ page }) => {
-    await page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' }).click();
+  test('opens Reports & Analytics on its tiles and the statistics on Analytics', async ({ page }) => {
+    const reportsLink = page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' });
+    await reportsLink.click();
     await expect(page.locator('h1')).toHaveText('Reports & Analytics');
-    await expect(page.getByTestId('reports-card-insurance')).toBeVisible();
+    const tiles = page.getByTestId('reports-tiles').getByRole('link');
+    await expect(tiles).toHaveCount(2);
+    await expect(tiles.nth(0)).toHaveAccessibleName('Analytics');
+    await expect(tiles.nth(1)).toHaveAccessibleName('Insurance Report');
+    await expect(page.getByTestId('page-dashboard')).toHaveCount(0);
+
+    await tiles.nth(0).click();
+    await expect(page).toHaveURL(/\/reports\/analytics$/);
+    await expect(page.locator('h1')).toHaveText('Analytics');
+    await expect(reportsLink).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('[data-testid="dashboard-commodities-count"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-covered-warranties"]')).toBeVisible();
     await expect(page.locator('[data-testid="dashboard-expired-warranties"]')).toBeVisible();
@@ -85,9 +96,10 @@ test.describe('Home Page', () => {
     // pages own their own e2e specs; this test only pins the routing
     // contract.
     await page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' }).click();
-    await expect(page).toHaveURL(/\/reports$/);
+    await page.getByTestId('reports-card-analytics').getByRole('link').click();
+    await expect(page).toHaveURL(/\/reports\/analytics$/);
     const startUrl = page.url();
-    const groupPath = new URL(startUrl).pathname.replace(/\/reports$/, "");
+    const groupPath = new URL(startUrl).pathname.replace(/\/reports\/analytics$/, "");
 
     await page.locator('[data-testid="dashboard-commodities-count"]').click();
     await expect(page).toHaveURL(`${groupPath}/commodities?inactive=1`);

@@ -461,9 +461,9 @@ const SCREENS = {
     await settle(page)
   },
 
-  // Reports & Analytics: the group overview.
+  // Reports & Analytics: the group overview on its Analytics page.
   async reports(page, data) {
-    await page.goto(`/g/${data.slug}/reports`)
+    await page.goto(`/g/${data.slug}/reports/analytics`)
     await page.getByRole("heading", { level: 1 }).first().waitFor()
     await settle(page)
   },

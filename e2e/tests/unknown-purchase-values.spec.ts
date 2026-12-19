@@ -170,6 +170,7 @@ test.describe('Unknown purchase date and prices', () => {
 
       await navigateTo(page, recorder, TO_HOME)
       await page.getByTestId("sidebar-inventory-group").getByRole("link", { name: "Reports & Analytics" }).click()
+      await page.getByTestId("reports-card-analytics").getByRole("link").click()
       // Other specs share the group, so the count is at least the gift.
       await expect(page.getByTestId('dashboard-total-value')).toContainText(
         /Excludes \d+ items? without a value/,

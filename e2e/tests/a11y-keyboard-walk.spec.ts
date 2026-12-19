@@ -537,7 +537,7 @@ test.describe('keyboard-only walk', () => {
       draft: true,
       originalPrice: 25,
     });
-    await page.goto(groupPath(g, 'reports'));
+    await page.goto(groupPath(g, 'reports/analytics'));
     const note = page.getByTestId('dashboard-value-note');
     await expect(note).toHaveRole('note');
 

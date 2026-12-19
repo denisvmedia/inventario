@@ -675,6 +675,12 @@ const ROUTES: RouteCase[] = [
   { route: '/g/:groupSlug/inbox', plane: 'tenant', url: inGroup('/inbox'), ready: testId('page-inbox') },
   { route: '/g/:groupSlug/reports', plane: 'tenant', url: inGroup('/reports'), ready: testId('page-reports') },
   {
+    route: '/g/:groupSlug/reports/analytics',
+    plane: 'tenant',
+    url: inGroup('/reports/analytics'),
+    ready: testId('page-dashboard'),
+  },
+  {
     route: '/g/:groupSlug/reports/insurance',
     plane: 'tenant',
     url: inGroup('/reports/insurance'),
