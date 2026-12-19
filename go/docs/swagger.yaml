@@ -12990,7 +12990,8 @@ paths:
         in: query
         name: warranty_expires_before
         type: string
-      - description: Warranty expires on or after YYYY-MM-DD
+      - description: Warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before
+          when both are set
         in: query
         name: warranty_expires_from
         type: string
@@ -16336,7 +16337,8 @@ paths:
         name: warranty_expires_before
         type: string
       - description: 'Commodities only: restrict to items whose warranty expires on
-          or after YYYY-MM-DD'
+          or after YYYY-MM-DD; must be before warranty_expires_before when both are
+          set'
         in: query
         name: warranty_expires_from
         type: string

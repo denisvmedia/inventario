@@ -6008,7 +6008,7 @@ export type paths = {
                     warranty_status?: string[];
                     /** @description Warranty expires strictly before YYYY-MM-DD */
                     warranty_expires_before?: string;
-                    /** @description Warranty expires on or after YYYY-MM-DD */
+                    /** @description Warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before when both are set */
                     warranty_expires_from?: string;
                     /** @description Filter by current loan state */
                     lent_out?: boolean;
@@ -12366,7 +12366,7 @@ export type paths = {
                     warranty_status?: string[];
                     /** @description Commodities only: restrict to items whose warranty expires strictly before YYYY-MM-DD */
                     warranty_expires_before?: string;
-                    /** @description Commodities only: restrict to items whose warranty expires on or after YYYY-MM-DD */
+                    /** @description Commodities only: restrict to items whose warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before when both are set */
                     warranty_expires_from?: string;
                     /** @description Commodities only: true = only items currently lent, false = only items not lent */
                     lent_out?: boolean;

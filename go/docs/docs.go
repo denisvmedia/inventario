@@ -4772,7 +4772,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Warranty expires on or after YYYY-MM-DD",
+                        "description": "Warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before when both are set",
                         "name": "warranty_expires_from",
                         "in": "query"
                     },
@@ -10791,7 +10791,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Commodities only: restrict to items whose warranty expires on or after YYYY-MM-DD",
+                        "description": "Commodities only: restrict to items whose warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before when both are set",
                         "name": "warranty_expires_from",
                         "in": "query"
                     },

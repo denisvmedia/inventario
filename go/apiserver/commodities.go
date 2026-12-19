@@ -171,7 +171,7 @@ func listSelectionDigest(ctx context.Context, regSet *registry.Set, query commod
 // @Param include_inactive query bool false "Include drafts and non-in_use commodities (default true)"
 // @Param warranty_status query []string false "Filter by computed warranty status" collectionFormat(multi)
 // @Param warranty_expires_before query string false "Warranty expires strictly before YYYY-MM-DD"
-// @Param warranty_expires_from query string false "Warranty expires on or after YYYY-MM-DD"
+// @Param warranty_expires_from query string false "Warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before when both are set"
 // @Param lent_out query bool false "Filter by current loan state"
 // @Param trashed query bool false "Count the items in Trash instead of the live ones (default false); cannot be combined with lent_out"
 // @Param tags query []string false "Validated as for GET /commodities, then set aside for the counts" collectionFormat(multi)
