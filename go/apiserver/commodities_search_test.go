@@ -147,8 +147,11 @@ func TestCommoditySearch_SharedContract(t *testing.T) {
 	// days with warranty_status=expired and warranty_expires_from, and
 	// counts the older ones with warranty_expires_before.
 	c.Run("warranty end dates bound the expired items", func(c *qt.C) {
+		// One reference time keeps the fixtures and the queries on the same
+		// day when the test runs across UTC midnight.
+		now := time.Now().UTC()
 		day := func(offset int) string {
-			return time.Now().UTC().AddDate(0, 0, offset).Format(time.DateOnly)
+			return now.AddDate(0, 0, offset).Format(time.DateOnly)
 		}
 		ids := map[int]string{}
 		for offset, name := range map[int]string{-120: "Kettle old", -90: "Kettle edge", -30: "Kettle recent", 10: "Kettle covered"} {
