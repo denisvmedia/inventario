@@ -416,7 +416,6 @@ describe("<LocationsListPage />", () => {
     renderList()
     const card = await screen.findByTestId("location-card")
     const trigger = within(card).getByTestId("location-card-menu")
-    expect(trigger.className).toMatch(/(?:^|\s)cursor-pointer(?:\s|$)/)
     expect(trigger.className).toMatch(/(?:^|\s)pointer-events-auto(?:\s|$)/)
     // Wrapper must be positioned + elevated so the trigger paints
     // above the overlay Link.

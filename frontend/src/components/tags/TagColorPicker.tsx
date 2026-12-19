@@ -58,7 +58,7 @@ export function TagColorPicker({
               "relative size-7 rounded-full ring-1 ring-border transition",
               SWATCH[color],
               selected ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : "",
-              disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:scale-110"
+              disabled ? "cursor-not-allowed opacity-50" : "hover:scale-110"
             )}
           >
             {selected ? (

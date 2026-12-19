@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ChevronLeft, ChevronRight, Files, Search, Tag, Trash2, Upload, X } from "lucide-react"
 
 import { GuidedEmpty } from "@/components/common/GuidedEmpty"
@@ -173,6 +173,13 @@ export function FilesListPage() {
       return out
     })
     setSelected(new Set())
+  }
+
+  // The address of another page of the list, for the pager's links.
+  function pageHref(target: number): string {
+    const out = new URLSearchParams(searchParams)
+    out.set("page", String(target))
+    return `?${out.toString()}`
   }
 
   function setViewMode(mode: FilesViewMode) {
@@ -618,7 +625,7 @@ export function FilesListPage() {
         <FileCollection
           items={items}
           viewMode={viewMode}
-          onOpen={(id) => navigate(inList(filesUrl(groupSlug, id)))}
+          openHref={(id) => inList(filesUrl(groupSlug, id))}
           selectedIds={canEdit ? selected : undefined}
           onToggleSelect={canEdit ? toggleOne : undefined}
           allSelectedOnPage={allSelectedOnPage}
@@ -641,27 +648,23 @@ export function FilesListPage() {
             })}
           </p>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => patchParams({ page: String(page - 1) })}
-              aria-label={t("files:list.previousPage")}
+            <PageLink
+              to={page <= 1 ? null : pageHref(page - 1)}
+              onFollow={() => setSelected(new Set())}
+              label={t("files:list.previousPage")}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
-            </Button>
+            </PageLink>
             <span className="text-sm">
               {page} / {totalPages}
             </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => patchParams({ page: String(page + 1) })}
-              aria-label={t("files:list.nextPage")}
+            <PageLink
+              to={page >= totalPages ? null : pageHref(page + 1)}
+              onFollow={() => setSelected(new Set())}
+              label={t("files:list.nextPage")}
             >
               <ChevronRight className="size-4" aria-hidden="true" />
-            </Button>
+            </PageLink>
           </div>
         </nav>
       ) : null}
@@ -747,4 +750,41 @@ function bytesForKey(key: FileCategoryTile, counts: FileCategoryCounts): number 
     case "other":
       return bytes.other ?? 0
   }
+}
+
+// Previous or Next in the pager: a link to the page, or a disabled button at
+// either end of the list. A plain click also clears the selection, which
+// covers one page only; a click that opens a new tab leaves it.
+function PageLink({
+  to,
+  onFollow,
+  label,
+  children,
+}: {
+  to: string | null
+  onFollow: () => void
+  label: string
+  children: ReactNode
+}) {
+  if (to === null) {
+    return (
+      <Button variant="outline" size="sm" disabled aria-label={label}>
+        {children}
+      </Button>
+    )
+  }
+  return (
+    <Button asChild variant="outline" size="sm">
+      <Link
+        to={to}
+        aria-label={label}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+          onFollow()
+        }}
+      >
+        {children}
+      </Link>
+    </Button>
+  )
 }

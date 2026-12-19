@@ -107,8 +107,10 @@ export function GroupSelector() {
             ))}
             <DropdownMenuSeparator />
             {currentGroup?.id ? (
+              // Opens a page after the unsaved-changes guard, so it shows the
+              // hand of a link while staying a plain menu item.
               <DropdownMenuItem
-                className="gap-2 p-2 text-muted-foreground"
+                className="cursor-pointer gap-2 p-2 text-muted-foreground"
                 data-testid="group-selector-settings"
                 onSelect={() => {
                   setOpen(false)
@@ -124,7 +126,7 @@ export function GroupSelector() {
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem
-              className="gap-2 p-2 text-muted-foreground"
+              className="cursor-pointer gap-2 p-2 text-muted-foreground"
               onSelect={() => {
                 setOpen(false)
                 // /groups/new is path-clean; pin the active group as

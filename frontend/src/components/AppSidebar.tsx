@@ -195,7 +195,7 @@ function NavSectionGroup({
       <SidebarGroup data-testid={section.testId}>
         <SidebarGroupLabel asChild>
           <CollapsibleTrigger
-            className="w-full cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:invisible"
+            className="w-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:invisible"
             data-testid={`${section.testId}-toggle`}
           >
             {label}

@@ -602,7 +602,7 @@ describe("<InboxPage />", () => {
     renderPage()
     expect(await screen.findByTestId("inbox-row-draft-d1")).toBeInTheDocument()
     const pager = screen.getByTestId("inbox-pagination")
-    await user.click(within(pager).getByRole("button", { name: "2" }))
+    await user.click(within(pager).getByRole("link", { name: "2" }))
     expect(await screen.findByTestId("inbox-row-draft-d51")).toBeInTheDocument()
     expect(screen.queryByTestId("inbox-row-draft-d1")).not.toBeInTheDocument()
   })
@@ -633,7 +633,7 @@ describe("<InboxPage />", () => {
       })
     )
     await user.click(
-      within(screen.getByTestId("inbox-pagination")).getByRole("button", { name: "2" })
+      within(screen.getByTestId("inbox-pagination")).getByRole("link", { name: "2" })
     )
     await user.click(screen.getByTestId("inbox-open-c1"))
     const loc = await screen.findByTestId("loc")

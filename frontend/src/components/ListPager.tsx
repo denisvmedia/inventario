@@ -102,10 +102,13 @@ function PagerButton({
   }
   if (onNavigate) {
     return (
+      // Opens the neighbor after the caller's own step (a save): the hand of
+      // a link on a button.
       <Button
         type="button"
         variant="outline"
         size="icon-sm"
+        className="cursor-pointer"
         onClick={() => onNavigate(target)}
         aria-label={label}
         data-testid={testId}

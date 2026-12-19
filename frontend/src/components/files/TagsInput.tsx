@@ -375,7 +375,7 @@ export function TagsInput({
                 }}
                 onMouseEnter={() => setActiveIndex(i)}
                 className={cn(
-                  "block w-full cursor-pointer px-2 py-1 text-left hover:bg-accent hover:text-accent-foreground",
+                  "block w-full px-2 py-1 text-left hover:bg-accent hover:text-accent-foreground",
                   i === activeClamped && "bg-accent text-accent-foreground"
                 )}
                 role="option"

@@ -676,7 +676,8 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
           <AlertTitle>{t("commodities:detail.errorTitle")}</AlertTitle>
           <AlertDescription>{t("commodities:detail.errorDescription")}</AlertDescription>
         </Alert>
-        <Button variant="ghost" className="mt-4 gap-1" onClick={() => navigate(-1)}>
+        {/* Back to the previous page: the hand of a link, without an href. */}
+        <Button variant="ghost" className="mt-4 cursor-pointer gap-1" onClick={() => navigate(-1)}>
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t("commodities:detail.backToList")}
         </Button>
@@ -692,7 +693,9 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
             <CardDescription>{t("commodities:detail.notFoundDescription")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate(-1)}>{t("commodities:detail.backToList")}</Button>
+            <Button className="cursor-pointer" onClick={() => navigate(-1)}>
+              {t("commodities:detail.backToList")}
+            </Button>
           </CardContent>
         </Card>
       </PageFrame>

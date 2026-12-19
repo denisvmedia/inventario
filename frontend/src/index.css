@@ -280,6 +280,37 @@
   body {
     @apply bg-background text-foreground;
   }
+  /*
+    The cursor follows what a control does: a link shows the hand, a button
+    the arrow, a text field the I-beam (devdocs/frontend/components.md).
+    Chromium's own stylesheet already does this, but Firefox and WebKit
+    leave some of them at `auto`, so the rules are spelled out. Utilities
+    win over this layer: `cursor-pointer` on a button that navigates,
+    `cursor-not-allowed` on a disabled field, and the menu items'
+    `[&[href]]:cursor-pointer` keep working.
+  */
+  a[href] {
+    cursor: pointer;
+  }
+  button,
+  [role="button"] {
+    cursor: default;
+  }
+  input:not(
+    [type="button"],
+    [type="checkbox"],
+    [type="color"],
+    [type="file"],
+    [type="hidden"],
+    [type="image"],
+    [type="radio"],
+    [type="range"],
+    [type="reset"],
+    [type="submit"]
+  ),
+  textarea {
+    cursor: text;
+  }
 }
 
 /*

@@ -21,6 +21,8 @@ import { useCategoryLabel, useLinkSummary, useTagPillLabel } from "@/features/fi
 import { formatBytes, formatDate } from "@/lib/intl"
 import { cn } from "@/lib/utils"
 
+import { FileOpener } from "./FileOpener"
+
 // `coverState` mirrors the resolved cover for the parent commodity
 // (issue #1451 option B). When the parent supplies it, photo files
 // gain a star button overlay that sets / clears `cover_file_id`.
@@ -56,7 +58,10 @@ export interface FileCardProps {
   signedUrl?: URLData
   selected?: boolean
   onToggleSelect?: (id: string) => void
-  onOpen: (id: string) => void
+  onOpen?: (id: string) => void
+  // The file's own address, where the page opens files at one; the card
+  // then opens it as a link (see FileOpener).
+  openHref?: string
   // Cover-toggle props (issue #1451 option B). Both must be supplied
   // together to enable the star button; absent props keep the card
   // read-only on global pages.
@@ -77,6 +82,7 @@ export function FileCard({
   selected = false,
   onToggleSelect,
   onOpen,
+  openHref,
   coverState,
   onSetCover,
   coverBusy = false,
@@ -143,7 +149,7 @@ export function FileCard({
       data-category={file.category}
       data-mime-group={visual.group}
       className={cn(
-        "group relative flex h-full cursor-pointer flex-col overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-md focus-within:ring-2 focus-within:ring-ring",
+        "group relative flex h-full flex-col overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-md focus-within:ring-2 focus-within:ring-ring",
         selected && "ring-2 ring-primary"
       )}
     >
@@ -181,11 +187,11 @@ export function FileCard({
         </Button>
       ) : null}
       {/* Named by the text it shows (WCAG 2.5.3, label in name). */}
-      <button
-        type="button"
-        onClick={() => onOpen(file.id)}
-        data-testid={`file-card-open-${file.id}`}
-        className="flex flex-1 cursor-pointer flex-col text-left focus-visible:outline-none"
+      <FileOpener
+        href={openHref}
+        onOpen={() => onOpen?.(file.id)}
+        testId={`file-card-open-${file.id}`}
+        className="flex flex-1 flex-col text-left focus-visible:outline-none"
       >
         {/* bg-muted shows only while a thumbnail loads; a file without one
             draws its tint over the card, as the mock does, so the category
@@ -271,7 +277,7 @@ export function FileCard({
             </div>
           ) : null}
         </div>
-      </button>
+      </FileOpener>
     </Card>
   )
 }

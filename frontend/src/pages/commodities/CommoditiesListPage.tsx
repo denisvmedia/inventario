@@ -587,8 +587,10 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
     }
     updateParams((p) => p.set("view", mode), { keepPage: true })
   }
-  function goToPage(p: number) {
-    updateParams((params) => params.set("page", String(p)), { keepPage: true })
+  function pageHref(p: number) {
+    const next = new URLSearchParams(searchParams)
+    next.set("page", String(p))
+    return `?${next.toString()}`
   }
   // A new page size keeps the first item of the current page in view.
   function setPageSize(size: CommoditiesPageSize) {
@@ -997,7 +999,7 @@ export function CommodityBrowser({ fixedAreaId, summary }: CommodityBrowserProps
             <Pagination
               page={page}
               totalPages={totalPages}
-              onChange={goToPage}
+              hrefFor={pageHref}
               testId="commodities-pagination"
             />
           ) : null}
