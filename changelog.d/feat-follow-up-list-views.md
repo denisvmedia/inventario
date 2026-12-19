@@ -10,4 +10,5 @@
   waits, and the Inbox keeps its buttons on every card. In the API, the group
   lists behind these pages (`/loans`, `/services`, `/maintenance`, `/upcoming`
   and `/inbox`) send each item's type, and its cover photo when the request
-  asks for `include=covers`.
+  asks for `include=covers`
+  ([#3414](https://github.com/denisvmedia/inventario/pull/3414)).
