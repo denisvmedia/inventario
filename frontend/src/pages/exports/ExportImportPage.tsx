@@ -71,9 +71,10 @@ export function ExportImportPage() {
         source_file_name: file.name,
       })
       toast.success(t("exports:importView.success"))
-      // Imported exports always start at status=completed (the BE inflates
-      // metadata synchronously). Send the user straight to the restore form
-      // — the only meaningful next step is to actually run the restore.
+      // An imported export starts as pending: the import worker verifies
+      // the signature and reads the manifest before it marks the export
+      // completed or failed. The restore form waits for that and shows a
+      // failed check, so the user goes there straight away.
       navigate(`/g/${encodeURIComponent(slug)}/exports/${encodeURIComponent(created.id)}/restore`)
     } catch (err) {
       if (getServerErrorCode(err) === PERSONAL_DATA_EXPORT_RESTORE_CODE) {
