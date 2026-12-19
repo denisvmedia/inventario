@@ -13,9 +13,10 @@ sidebar. The number next to it is how many records in the group need
 attention. A bold **Inbox** and its count appear when there is work to review.
 You can also reach the inbox from two other pages.
 
-- **Reports & Analytics** shows a **Needs attention** card with the same number and what
-  it is made of, for example "2 drafts to finish · 1 item to review · 1 batch
-  of files to finish". Click it to open the inbox.
+- The **Analytics** page of Reports & Analytics shows a **Needs attention**
+  card with the same number and what it is made of, for example "2 drafts to
+  finish · 1 item to review · 1 batch of files to finish". Click it to open
+  the inbox.
 - The **All Items** page shows a line with the drafts and the items to review
   and an **Open inbox** button. It leaves out the batches of files, which the
   page lists in its own **Added from files** card.
