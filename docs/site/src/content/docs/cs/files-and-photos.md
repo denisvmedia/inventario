@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "0edb06d1c9829c552a0e9ab7b8238db702e8525b"
+sourceHash: "2054cdb083e1aa81bfb203329d5772258808442a"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -72,10 +72,12 @@ cíle.
 
 Přepínejte mezi **Zobrazení v mřížce** s náhledy a **Zobrazení v seznamu**,
 kde snáz porovnáte názvy souborů, velikosti a propojení. Kliknutím na
-**Náhled** u obrázku nebo PDF si soubor prohlédnete, aniž byste jej připojili.
-**Celá obrazovka** náhled zvětší. Klávesa Escape nejprve ukončí režim celé
-obrazovky, pak zavře náhled a vrátí fokus na stejný soubor. Ostatní typy
-souborů ukazují své údaje bez náhledu.
+**Náhled** u obrázku nebo PDF si soubor prohlédnete dřív, než jej připojíte.
+**Celá obrazovka** náhled zvětší. Tlačítko **Připojit** dole v náhledu, i na
+celé obrazovce, soubor připojí a náhled nechá otevřený. Pak se na jeho místě
+ukáže **Připojeno**, stejně jako u souboru, který už tam připojený je.
+Klávesa Escape nejprve ukončí režim celé obrazovky, pak zavře náhled a vrátí
+fokus na stejný soubor. Ostatní typy souborů ukazují své údaje bez náhledu.
 
 ![Výběr fotky pro obývací pokoj se samostatnými ovládacími prvky Náhled a Připojit](../../../assets/screenshots/area-picker.png)
 

@@ -240,6 +240,15 @@ export function ordinaryLinks(file: Pick<FileEntity, "links">): FileLink[] {
   return (file.links ?? []).filter((l) => l.entity_type !== "export")
 }
 
+// True when the file is already attached to the entity. The Attach existing
+// picker shows "Attached" instead of the Attach action for such a file.
+export function isLinkedTo(
+  file: Pick<FileEntity, "links">,
+  entity: { type: FileLinkEntityType; id: string }
+): boolean {
+  return ordinaryLinks(file).some((l) => l.entity_type === entity.type && l.entity_id === entity.id)
+}
+
 /**
  * True when the server takes the file as the item's cover: the file is linked
  * to the item as a photo, and it is an image in the images category

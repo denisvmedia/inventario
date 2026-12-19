@@ -4,7 +4,7 @@ import { Check, Eye, File as FileIcon, FileImage, FileText } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ordinaryLinks, type ListedFile } from "@/features/files/api"
+import { isLinkedTo, ordinaryLinks, type ListedFile } from "@/features/files/api"
 import { isInlineImage } from "@/features/files/gallery"
 import { isPdfMime } from "@/features/files/constants"
 import { useLinkName, useLinkSummary } from "@/features/files/labels"
@@ -34,7 +34,7 @@ export function PickerFile({
   const linkSummary = useLinkSummary()
   const linkName = useLinkName()
   const links = ordinaryLinks(file)
-  const already = links.some((l) => l.entity_type === entity.type && l.entity_id === entity.id)
+  const already = isLinkedTo(file, entity)
   const filename = appendExt(file.path ?? "", file.ext)
   const title = file.title || filename || file.id
   const label = filename && filename !== title ? title + " · " + filename : title

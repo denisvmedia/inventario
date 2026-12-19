@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { http, HttpResponse } from "msw"
 import { Route } from "react-router-dom"
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { AttachExistingFileDialog } from "@/components/files/AttachExistingFileDialog"
@@ -161,6 +161,190 @@ describe("<AttachExistingFileDialog />", () => {
     expect(link).not.toHaveBeenCalled()
   })
 
+  it("attaches from the preview and shows the refreshed link", async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    let attached = false
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.attach(SLUG, "photo", {
+        onBody: (attrs) => {
+          bodies.push(attrs)
+          attached = true
+        },
+      }),
+      http.get(apiUrl(`/g/${SLUG}/files`), () => {
+        const links = attached ? [{ entity_type: "commodity", entity_id: "soundbar" }] : []
+        return HttpResponse.json({
+          data: [{ id: "photo", path: "photo", ext: ".png", mime_type: "image/png", links }],
+          // Every list request signs new URLs.
+          meta: {
+            total: 1,
+            signed_urls: { photo: { url: "/download", inline_url: `/image?v=${bodies.length}` } },
+          },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    const action = within(preview).getByTestId("attach-existing-preview-attach")
+    await user.click(action)
+    const status = await within(preview).findByTestId("attach-existing-preview-attached")
+    expect(bodies).toEqual([{ entity_type: "commodity", entity_id: "soundbar" }])
+    expect(status).toHaveTextContent("Attached")
+    expect(status).toHaveFocus()
+    expect(within(preview).queryByTestId("attach-existing-preview-attach")).toBeNull()
+    // The preview keeps the image it opened with.
+    expect(within(preview).getByRole("img", { name: "photo.png" })).toHaveAttribute(
+      "src",
+      "/image?v=0"
+    )
+    expect(screen.queryByTestId("attach-existing-attach-photo")).toBeNull()
+    expect(screen.getByTestId("attach-existing-row-photo")).toHaveTextContent("Attached")
+  })
+
+  it("starts the preview on Fullscreen so Enter does not attach", async () => {
+    const link = vi.fn()
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(
+        SLUG,
+        [{ id: "photo", attributes: { path: "photo", ext: ".png", mime_type: "image/png" } }],
+        { signed_urls: { photo: { url: "/download", inline_url: "/image" } } }
+      ),
+      ...fileHandlers.attach(SLUG, "photo", { onBody: link })
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    ;(await screen.findByTestId("attach-existing-preview-photo")).focus()
+    await user.keyboard("{Enter}")
+    const preview = await screen.findByTestId("attach-existing-preview")
+    const expand = within(preview).getByTestId("attach-existing-expand")
+    await waitFor(() => expect(expand).toHaveFocus())
+    expect(within(preview).getByTestId("attach-existing-preview-attach")).not.toHaveFocus()
+    await user.keyboard("{Enter}")
+    expect(expand).toHaveTextContent("Exit fullscreen")
+    expect(within(preview).getByTestId("attach-existing-preview-attach")).toBeEnabled()
+    expect(link).not.toHaveBeenCalled()
+  })
+
+  it("shows Attached in the preview of a file attached here", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(
+        SLUG,
+        [
+          {
+            id: "photo",
+            attributes: {
+              path: "photo",
+              ext: ".png",
+              mime_type: "image/png",
+              links: [{ id: "l1", entity_type: "commodity", entity_id: "soundbar" }],
+            },
+          },
+        ],
+        { signed_urls: { photo: { url: "/download", inline_url: "/image" } } }
+      )
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    expect(within(preview).getByTestId("attach-existing-preview-attached")).toHaveTextContent(
+      "Attached"
+    )
+    expect(within(preview).queryByTestId("attach-existing-preview-attach")).toBeNull()
+  })
+
+  it("disables the preview's Attach while attaching and stays open when the file leaves the page", async () => {
+    let attached = false
+    let release!: () => void
+    const answered = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const photo = { id: "photo", path: "photo", ext: ".png", mime_type: "image/png" }
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      http.post(apiUrl(`/g/${SLUG}/files/photo/links`), async () => {
+        await answered
+        attached = true
+        return HttpResponse.json(
+          {
+            id: "photo",
+            attributes: { links: [{ id: "l1", entity_type: "commodity", entity_id: "soundbar" }] },
+          },
+          { status: 201 }
+        )
+      }),
+      // Attached files rank after the others: the photo moves to page 2.
+      http.get(apiUrl(`/g/${SLUG}/files`), () =>
+        HttpResponse.json({
+          data: attached ? [{ id: "other", title: "Other" }] : [photo],
+          meta: {
+            total: attached ? 21 : 1,
+            signed_urls: { photo: { url: "/download", inline_url: "/image" } },
+          },
+        })
+      )
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    const action = within(preview).getByTestId("attach-existing-preview-attach")
+    await user.click(action)
+    await waitFor(() => expect(action).toBeDisabled())
+    release()
+    expect(await within(preview).findByTestId("attach-existing-preview-attached")).toHaveFocus()
+    expect(await screen.findByTestId("attach-existing-row-other")).toBeInTheDocument()
+    expect(screen.getByTestId("attach-existing-preview")).toHaveTextContent("photo.png")
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.getByTestId("attach-existing-results")).toHaveFocus())
+  })
+
+  it("leaves the focus on the preview when the file was clicked during the attach", async () => {
+    let attached = false
+    let release!: () => void
+    const answered = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      http.post(apiUrl(`/g/${SLUG}/files/photo/links`), async () => {
+        await answered
+        attached = true
+        return HttpResponse.json({ id: "photo", attributes: {} }, { status: 201 })
+      }),
+      http.get(apiUrl(`/g/${SLUG}/files`), () =>
+        HttpResponse.json({
+          data: [
+            {
+              id: "photo",
+              path: "photo",
+              ext: ".png",
+              mime_type: "image/png",
+              links: attached ? [{ entity_type: "commodity", entity_id: "soundbar" }] : [],
+            },
+          ],
+          meta: { total: 1, signed_urls: { photo: { url: "/download", inline_url: "/image" } } },
+        })
+      )
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    await user.click(within(preview).getByTestId("attach-existing-preview-attach"))
+    // A click on the file itself focuses the dialog.
+    await user.click(within(preview).getByRole("img", { name: "photo.png" }))
+    expect(preview).toHaveFocus()
+    release()
+    expect(await within(preview).findByTestId("attach-existing-preview-attached")).not.toHaveFocus()
+    expect(preview).toHaveFocus()
+  })
+
   it("shows a retry on a broken preview while retaining a readable filename", async () => {
     const user = userEvent.setup()
     server.use(
@@ -178,6 +362,12 @@ describe("<AttachExistingFileDialog />", () => {
           },
         ],
         { signed_urls: { photo: { url: "/download", inline_url: "/image" } } }
+      ),
+      ...fileHandlers.detail(
+        SLUG,
+        "photo",
+        { path: "photo", ext: ".jpg", mime_type: "image/jpeg", category: "images" },
+        { url: "/download", inline_url: "/image?signed=2" }
       )
     )
     renderDialog()
@@ -190,8 +380,187 @@ describe("<AttachExistingFileDialog />", () => {
     await user.click(within(preview).getByRole("button", { name: "Try again" }))
     expect(await within(preview).findByRole("img", { name: "photo.jpg" })).toHaveAttribute(
       "src",
-      "/image"
+      "/image?signed=2"
     )
+  })
+
+  it("retries a file that left the page by asking for it by ID", async () => {
+    let attached = false
+    const photo = { id: "photo", path: "photo", ext: ".png", mime_type: "image/png" }
+    const links = [{ id: "l1", entity_type: "commodity", entity_id: "soundbar" }]
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.attach(SLUG, "photo", {
+        onBody: () => {
+          attached = true
+        },
+      }),
+      // Attached files rank after the others: the photo moves to page 2.
+      http.get(apiUrl(`/g/${SLUG}/files`), () =>
+        HttpResponse.json({
+          data: attached ? [{ id: "other", title: "Other" }] : [photo],
+          meta: {
+            total: attached ? 21 : 1,
+            signed_urls: { photo: { url: "/download", inline_url: "/image" } },
+          },
+        })
+      ),
+      ...fileHandlers.detail(
+        SLUG,
+        "photo",
+        { ...photo, links },
+        { url: "/download", inline_url: "/image?signed=2" }
+      )
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    await user.click(within(preview).getByTestId("attach-existing-preview-attach"))
+    await within(preview).findByTestId("attach-existing-preview-attached")
+    await screen.findByTestId("attach-existing-row-other")
+    fireEvent.error(within(preview).getByRole("img", { name: "photo.png" }))
+    await user.click(within(preview).getByRole("button", { name: "Try again" }))
+    expect(await within(preview).findByRole("img", { name: "photo.png" })).toHaveAttribute(
+      "src",
+      "/image?signed=2"
+    )
+    expect(within(preview).getByTestId("attach-existing-preview-attached")).toBeInTheDocument()
+  })
+
+  it("keeps Try again disabled while an attach runs", async () => {
+    let release!: () => void
+    const answered = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(
+        SLUG,
+        [{ id: "photo", attributes: { path: "photo", ext: ".png", mime_type: "image/png" } }],
+        { signed_urls: { photo: { url: "/download", inline_url: "/image" } } }
+      ),
+      http.post(apiUrl(`/g/${SLUG}/files/photo/links`), async () => {
+        await answered
+        return HttpResponse.json({ id: "photo", attributes: {} }, { status: 201 })
+      })
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    await user.click(within(preview).getByTestId("attach-existing-preview-attach"))
+    fireEvent.error(within(preview).getByRole("img", { name: "photo.png" }))
+    const retry = within(preview).getByRole("button", { name: "Try again" })
+    expect(retry).toBeDisabled()
+    release()
+    await waitFor(() => expect(retry).toBeEnabled())
+  })
+
+  it("shows a link added elsewhere after Try again while the row is on the page", async () => {
+    let linked = false
+    let lists = 0
+    const photo = { id: "photo", path: "photo", ext: ".png", mime_type: "image/png" }
+    const links = () =>
+      linked ? [{ id: "l1", entity_type: "commodity", entity_id: "soundbar" }] : []
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      // Every list request signs new URLs.
+      http.get(apiUrl(`/g/${SLUG}/files`), () => {
+        lists += 1
+        return HttpResponse.json({
+          data: [{ ...photo, links: links() }],
+          meta: {
+            total: 1,
+            signed_urls: { photo: { url: "/download", inline_url: `/image?list=${lists}` } },
+          },
+        })
+      }),
+      http.get(apiUrl(`/g/${SLUG}/files/photo`), () =>
+        HttpResponse.json({
+          id: "photo",
+          type: "files",
+          attributes: { ...photo, links: links() },
+          meta: { signed_urls: { photo: { url: "/download", inline_url: "/image?signed=2" } } },
+        })
+      )
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(await screen.findByTestId("attach-existing-preview-photo"))
+    const preview = await screen.findByTestId("attach-existing-preview")
+    expect(within(preview).getByTestId("attach-existing-preview-attach")).toBeInTheDocument()
+    // Someone else attaches the file to the item meanwhile.
+    linked = true
+    fireEvent.error(within(preview).getByRole("img", { name: "photo.png" }))
+    await user.click(within(preview).getByRole("button", { name: "Try again" }))
+    expect(await within(preview).findByTestId("attach-existing-preview-attached")).toBeVisible()
+    expect(within(preview).queryByTestId("attach-existing-preview-attach")).toBeNull()
+    expect(screen.getByTestId("attach-existing-row-photo")).toHaveTextContent("Attached")
+    // The preview keeps the URL its retry signed, not the list's newer one.
+    expect(lists).toBe(2)
+    expect(within(preview).getByRole("img", { name: "photo.png" })).toHaveAttribute(
+      "src",
+      "/image?signed=2"
+    )
+  })
+
+  it("drops a retry answer once its preview has closed or another has opened", async () => {
+    const gates: Array<() => void> = []
+    let answered = 0
+    const image = (id: string) => ({
+      id,
+      attributes: { path: id, ext: ".png", mime_type: "image/png" },
+    })
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...fileHandlers.list(SLUG, [image("photo"), image("other")], {
+        signed_urls: {
+          photo: { url: "/download", inline_url: "/photo" },
+          other: { url: "/download", inline_url: "/other" },
+        },
+      }),
+      http.get(apiUrl(`/g/${SLUG}/files/photo`), async () => {
+        await new Promise<void>((resolve) => gates.push(resolve))
+        answered += 1
+        return HttpResponse.json({
+          id: "photo",
+          type: "files",
+          attributes: image("photo").attributes,
+          meta: { signed_urls: { photo: { url: "/download", inline_url: "/photo?signed=2" } } },
+        })
+      })
+    )
+    const user = userEvent.setup()
+    renderDialog()
+    async function show(id: string) {
+      await user.click(await screen.findByTestId(`attach-existing-preview-${id}`))
+      return screen.findByTestId("attach-existing-preview")
+    }
+    async function retryAndClose(count: number) {
+      const preview = await show("photo")
+      fireEvent.error(within(preview).getByRole("img", { name: "photo.png" }))
+      await user.click(within(preview).getByRole("button", { name: "Try again" }))
+      await waitFor(() => expect(gates).toHaveLength(count))
+      await user.click(within(preview).getByRole("button", { name: "Close" }))
+      expect(screen.queryByTestId("attach-existing-preview")).toBeNull()
+    }
+    async function answer(count: number) {
+      gates[count - 1]()
+      await waitFor(() => expect(answered).toBe(count))
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    }
+
+    await retryAndClose(1)
+    await answer(1)
+    expect(screen.queryByTestId("attach-existing-preview")).toBeNull()
+
+    await retryAndClose(2)
+    await show("other")
+    await answer(2)
+    const preview = screen.getByTestId("attach-existing-preview")
+    expect(preview).toHaveTextContent("other.png")
+    expect(preview).not.toHaveTextContent("photo.png")
   })
 
   it("offers a direct upload for an empty library", async () => {
