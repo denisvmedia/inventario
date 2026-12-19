@@ -23,7 +23,7 @@ Every page in the **Follow-up** section of the sidebar (the [Inbox](../inbox/), 
 - **Compact cards**: the same facts beside a small photo, so more records fit on the screen.
 - **List**: a table with a small photo before the item name and one column per detail.
 
-Each page remembers the layout you pick on this device, apart from **All Items** and from the other pages. A card opens its item when you click anywhere on it; in the list, click the item name. The buttons appear once the page has something to show: they are hidden on a page with no records yet, on an empty Inbox, and on Upcoming while nothing is due in the chosen period.
+Each page remembers the layout you pick on this device, apart from **All Items** and from the other pages. A card opens its item when you click anywhere on it; in the list, click the item name. In the Inbox, a draft and a batch of files are not links. A member who can edit opens a draft with **Continue**; a viewer sees the draft without it. A batch opens with **Review** when it waits for your decision and you can edit, and with **Open** otherwise, for example while its files are scanned. The buttons appear once the page has something to show: they are hidden on a page with no records yet, on an empty Inbox, and on Upcoming while nothing is due in the chosen period.
 
 ## Warranties
 
