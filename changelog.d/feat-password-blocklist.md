@@ -1,13 +1,15 @@
 ### Changed
 
 - A new password is refused when it is easy to guess: one of about 144,000
-  common passwords, typed with the keyboard set to another layout (US,
-  Russian or Czech) or written without accents; the word "inventario", the
-  account's email or name, or a part of them; or one character or group of
-  characters repeated, a sequence such as `abcdefgh`, or a row of keys such
-  as `qwertyui`. Digits or symbols added at the start or the end do not help
-  when at least four characters remain: `Password123` is refused,
-  `cat2024!!` is not. This
+  common passwords, also typed with the keyboard set to another layout (US,
+  Russian or Czech, including the Czech number row without Shift, so
+  `heslo+ěš` counts as `heslo123`) or written without accents; the word
+  "inventario", the account's email or name, or a part of them; or one
+  character or group of characters repeated, a sequence such as `abcdefgh`,
+  or a row of keys such as `qwertyui`. Digits or symbols added at the start
+  or the end do not help when at least four characters remain: `Password123`
+  is refused, `cat2024!!` is not. Full-width letters and invisible characters
+  such as a zero-width space do not hide a refused password either. This
   holds at sign-up, password reset, password change and set password, in the
   `inventario users create`, `users update`, `backoffice bootstrap` and
   `db migrate data` commands, and for the initial admin password. Existing

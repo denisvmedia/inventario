@@ -150,6 +150,12 @@ services:
 With the Helm chart, mount it with `extraVolumes` and `extraVolumeMounts`, and
 set the variable through a ConfigMap in `extraEnvFrom`.
 
+`extraEnvFrom` reaches only the server's Deployments, and the override above
+only the `inventario` service. The setup steps (the setup Jobs of the chart,
+`inventario-init-data` in Compose) run without the extra list; they only
+create the admin and the back-office operator from passwords you set
+yourself, and the built-in list still applies to those.
+
 ## Monitoring your instance
 
 Your users find out first when the server is down, and they cannot tell an

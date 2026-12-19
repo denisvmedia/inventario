@@ -1,10 +1,11 @@
 // Command generate writes common_passwords.txt.gz, the list of common
 // passwords that package passwordblocklist embeds, from the source lists
 // named on the command line. The list in the repository is the union of two
-// SecLists files (see ../NOTICE.md for their licenses):
+// SecLists files at commit 5f007371eecc99c4a2c335b806f78cf5fc03cf57 (see
+// ../NOTICE.md for their licenses):
 //
-//	https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt
-//	https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt
+//	https://raw.githubusercontent.com/danielmiessler/SecLists/5f007371eecc99c4a2c335b806f78cf5fc03cf57/Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt
+//	https://raw.githubusercontent.com/danielmiessler/SecLists/5f007371eecc99c4a2c335b806f78cf5fc03cf57/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt
 //
 // Download both, then run from the go directory:
 //
@@ -14,10 +15,10 @@
 //
 // Each source is UTF-8 text with one password per line. A line is taken as it
 // is, without its line ending: blank lines are skipped, and so are lines that
-// are not valid UTF-8. Every entry is put in Unicode NFC and then in lower
-// case, the form passwordblocklist.Normalize gives a password; duplicates are
-// dropped and the rest are sorted bytewise, one per line. The gzip header
-// carries no file name and no time, so the same sources give the same bytes.
+// are not valid UTF-8. Every entry goes through passwordblocklist.Normalize,
+// the form the rule compares a password in; duplicates are dropped and the
+// rest are sorted bytewise, one per line. The gzip header carries no file
+// name and no time, so the same sources give the same bytes.
 package main
 
 import (
@@ -32,7 +33,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
+	"go.5x5.cz/inventario/internal/passwordblocklist"
 )
 
 func main() {
@@ -105,9 +106,9 @@ func readSource(path string, seen map[string]struct{}) (taken, skipped int, err 
 			skipped++
 			continue
 		}
-		// The same steps as passwordblocklist.Normalize; a test of that
-		// package checks that every embedded entry is in this form.
-		seen[strings.ToLower(norm.NFC.String(line))] = struct{}{}
+		// A test of passwordblocklist checks that every embedded entry is
+		// in this form.
+		seen[passwordblocklist.Normalize(line)] = struct{}{}
 		taken++
 	}
 	if err := sc.Err(); err != nil {

@@ -276,9 +276,9 @@ describe("<RegisterPage /> success copy", () => {
   })
 })
 
-// The server stores a password of 8 to 256 characters and asks nothing else of
-// it. A long Russian or Czech password with no capital letter and no digit is
-// sent as typed.
+// The server takes a password of 8 to 256 characters with no character class
+// required. A long Russian or Czech password with no capital letter and no
+// digit is sent as typed, and a refusal from the server shows under the field.
 describe("<RegisterPage /> password rule", () => {
   it("sends a long password with no capital letter or digit", async () => {
     let sent: unknown

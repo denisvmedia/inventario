@@ -1336,7 +1336,7 @@ func (api *AuthAPI) applyDefaultGroupUpdate(w http.ResponseWriter, r *http.Reque
 // @Produce json
 // @Param data body ChangePasswordRequest true "Change password request"
 // @Success 200 {object} map[string]string "OK"
-// @Failure 400 {string} string "Bad Request - a missing field, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register"
+// @Failure 400 {object} jsonapi.Errors "Bad Request - a new password the password rule refuses, with the code that names the rule (as on POST /register); a missing field is a plain-text 400"
 // @Failure 401 {string} string "Unauthorized"
 // @Router /auth/change-password [post]
 func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request) {

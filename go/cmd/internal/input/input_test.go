@@ -463,7 +463,7 @@ func TestIsValidPassword(t *testing.T) {
 		{name: "password over 256 characters", password: strings.Repeat("ж", 257), expected: false},
 		{name: "common password with digits added", password: "Password123", expected: false},
 		{name: "the account's name", password: "Novakova2024", expected: false},
-		{name: "a row of keys", password: "ывапролджэ", expected: false},
+		{name: "a row of keys", password: "hjkl;'zx", expected: false},
 	}
 
 	for _, tt := range tests {

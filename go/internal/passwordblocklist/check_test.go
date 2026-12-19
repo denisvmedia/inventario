@@ -25,6 +25,14 @@ func TestCheck_RefusesCommonPasswords(t *testing.T) {
 		"Czech with diacritics":             "Kočička1",
 		"Czech QWERTZ with y and z swapped": "qwertz12",
 		"composed and decomposed alike":     "He\u0301slo123",
+		"Czech number row without Shift":    "heslo+ěš",
+		"the core of a Czech variant":       "monkey+ěščřžýá",
+		"a fullwidth letter":                "Ｐassword123",
+		"all fullwidth":                     "ｐａｓｓｗｏｒｄ",
+		"a zero-width space inside":         "pa\u200bssword",
+		"a soft hyphen inside":              "pass\u00adword1",
+		"a Russian row, as the US one":      "ывапролджэ",
+		"the Czech number row as digits":    "+ěščřžýá",
 	}
 	for name, password := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -57,6 +65,12 @@ func TestCheck_RefusesPersonalPasswords(t *testing.T) {
 	}
 }
 
+func TestCheck_RefusesTheLocalPartWithoutSeparators(t *testing.T) {
+	c := qt.New(t)
+	// The core jananovakova is the local part jana.novakova without the dot.
+	c.Assert(passwordblocklist.Check("janaNovakova1", "jana.novakova@example.cz", ""), qt.Equals, passwordblocklist.Personal)
+}
+
 func TestCheck_RefusesPatterns(t *testing.T) {
 	cases := map[string]string{
 		"one character repeated":       "zzzzzzzzzzzzz",
@@ -69,10 +83,10 @@ func TestCheck_RefusesPatterns(t *testing.T) {
 		"a row of keys":                "l;'zxcvb",
 		"a row of keys backward":       "oiuytrew",
 		"a run across two rows":        "iop[]\\asd",
-		"a Russian row of keys":        "ывапролджэ",
-		"a Czech top row":              "+ěščřžýá",
+		"a Russian row of keys":        "щзхъ\\фыва",
+		"a Czech row of keys":          "rtzuiopú",
 		"shifted digits":               "@#$%^&*(",
-		"a core that is a row of keys": "!!ывапролджэ!!",
+		"a core that is a row of keys": "!!щзхъ\\фыва!!",
 		"a core that is a sequence":    "77klmnop77",
 		"a core that repeats":          "!!kxnkxn!!",
 	}
@@ -147,4 +161,6 @@ func TestNormalize(t *testing.T) {
 	c := qt.New(t)
 	c.Assert(passwordblocklist.Normalize("He\u0301SLO"), qt.Equals, "héslo")
 	c.Assert(passwordblocklist.Normalize("ПАРОЛЬ"), qt.Equals, "пароль")
+	c.Assert(passwordblocklist.Normalize("ＰＡＳＳ"), qt.Equals, "pass")
+	c.Assert(passwordblocklist.Normalize("pa\u200bss\u2060word\ufeff"), qt.Equals, "password")
 }

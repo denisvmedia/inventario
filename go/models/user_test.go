@@ -319,7 +319,7 @@ func TestValidatePassword(t *testing.T) {
 			},
 			{
 				name:         "a row of keys",
-				password:     "ывапролджэ",
+				password:     "hjkl;'zx",
 				expectedCode: models.PasswordPatternCode,
 				expectedErr:  "password must not be one character or group of characters repeated, a sequence such as abcdefgh, or a row of keys such as qwertyui",
 			},

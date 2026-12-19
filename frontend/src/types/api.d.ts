@@ -2766,13 +2766,13 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request - a missing field, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register */
+                /** @description Bad Request - a new password the password rule refuses, with the code that names the rule (as on POST /register); a missing field is a plain-text 400 */
                 400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": string;
+                        "application/json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
                 /** @description Unauthorized */
@@ -15855,6 +15855,8 @@ export type paths = {
          *     A refused password gets 400 with a JSON:API error whose code names the rule: validation_password_too_short,
          *     validation_password_too_long, validation_password_common, validation_password_personal or validation_password_pattern.
          *     POST /reset-password and POST /auth/change-password refuse a new password the same way.
+         *     A plain-text 400 answers an invalid body, an expired or used invite, a name that breaks the rules above,
+         *     or a registration email (trimmed, case-insensitive) that does not match the invitee email of the invite.
          */
         post: {
             parameters: {
@@ -15882,13 +15884,13 @@ export type paths = {
                         "application/json": components["schemas"]["apiserver.RegisterResponse"];
                     };
                 };
-                /** @description Bad Request - invalid body, expired/used invite, a name or password that breaks the rules in the description, or registration email (trim + case-insensitive) does not match invitee email */
+                /** @description Bad Request - a password the password rule refuses, with the code that names the rule; the other 400s in the description are plain text */
                 400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": string;
+                        "application/json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
                 /** @description Forbidden - registrations are closed and no valid invite was supplied */
@@ -16019,13 +16021,13 @@ export type paths = {
                         };
                     };
                 };
-                /** @description Bad Request - missing, invalid, or expired token, or a new password the password rule refuses: a JSON:API error whose code names the rule, as on POST /register */
+                /** @description Bad Request - a new password the password rule refuses, with the code that names the rule (as on POST /register); a missing, invalid or expired token is a plain-text 400 */
                 400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": string;
+                        "application/json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
                 /** @description Internal Server Error */

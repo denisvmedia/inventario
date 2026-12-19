@@ -427,7 +427,7 @@ func TestHandleRegister_RefusedPasswordDoesNotRevealExistingAccount(t *testing.T
 		{name: "over 256 characters", password: strings.Repeat("x", 257), code: models.PasswordTooLongCode},
 		{name: "common", password: "Password123", code: models.PasswordCommonCode},
 		{name: "the email", password: "someone@example.com", code: models.PasswordPersonalCode},
-		{name: "a row of keys", password: "ывапролджэ", code: models.PasswordPatternCode},
+		{name: "a row of keys", password: "hjkl;'zx", code: models.PasswordPatternCode},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := qt.New(t)

@@ -36,30 +36,23 @@ func hash(s string) uint64 {
 	return maphash.String(seed, s)
 }
 
-var (
-	embeddedOnce   sync.Once
-	embeddedHashes []uint64
-
-	// externalHashes holds the list LoadFile read, or nil.
-	externalHashes atomic.Pointer[[]uint64]
-)
+// externalHashes holds the list LoadFile read, or nil.
+var externalHashes atomic.Pointer[[]uint64]
 
 // embedded returns the hashes of the embedded list, decoding it on the
-// first call.
-func embedded() []uint64 {
-	embeddedOnce.Do(func() {
-		zr, err := gzip.NewReader(bytes.NewReader(commonPasswordsGz))
-		if err != nil {
-			panic(fmt.Sprintf("passwordblocklist: the embedded list does not decode: %v", err))
-		}
-		hashes, err := readHashes(zr, false)
-		if err != nil {
-			panic(fmt.Sprintf("passwordblocklist: the embedded list does not decode: %v", err))
-		}
-		embeddedHashes = hashes
-	})
-	return embeddedHashes
-}
+// first call. The list is part of the binary, so one that does not decode
+// is a broken build: every call panics, never only the first.
+var embedded = sync.OnceValue(func() []uint64 {
+	zr, err := gzip.NewReader(bytes.NewReader(commonPasswordsGz))
+	if err != nil {
+		panic(fmt.Sprintf("passwordblocklist: the embedded list does not decode: %v", err))
+	}
+	hashes, err := readHashes(zr, false)
+	if err != nil {
+		panic(fmt.Sprintf("passwordblocklist: the embedded list does not decode: %v", err))
+	}
+	return hashes
+})
 
 // inList reports whether s, already normalized, is on the embedded list or
 // on the list LoadFile read.

@@ -2295,7 +2295,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 			{name: "common", password: "Password123", code: models.PasswordCommonCode},
 			{name: "the user's email", password: "test@example.com!", code: models.PasswordPersonalCode},
 			{name: "the user's name", password: "Test User 1990", code: models.PasswordPersonalCode},
-			{name: "a pattern", password: "ывапролджэ", code: models.PasswordPatternCode},
+			{name: "a pattern", password: "hjkl;'zx", code: models.PasswordPatternCode},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				c := qt.New(t)

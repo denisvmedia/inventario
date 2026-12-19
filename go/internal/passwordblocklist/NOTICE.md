@@ -1,10 +1,12 @@
 # Common password list
 
 `common_passwords.txt.gz` is the union of two lists from
-[SecLists](https://github.com/danielmiessler/SecLists), each entry put in
-Unicode NFC and lower case, with duplicates removed and the rest sorted. The
-`generate` command in this directory builds it from the two source files; its
-header names their URLs.
+[SecLists](https://github.com/danielmiessler/SecLists) at commit
+`5f007371eecc99c4a2c335b806f78cf5fc03cf57`, each entry put in the form
+`passwordblocklist.Normalize` gives (Unicode NFKC without format characters,
+lower case), with duplicates removed and the rest sorted. The `generate`
+command in this directory builds it from the two source files; its header
+names their URLs.
 
 - `Passwords/Common-Credentials/xato-net-10-million-passwords-100000.txt`:
   the 100,000 most frequent passwords of the 10 million passwords Mark

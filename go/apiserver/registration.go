@@ -204,13 +204,15 @@ func resolveRegistrationMode(ctx context.Context) models.RegistrationMode {
 // @Description A refused password gets 400 with a JSON:API error whose code names the rule: validation_password_too_short,
 // @Description validation_password_too_long, validation_password_common, validation_password_personal or validation_password_pattern.
 // @Description POST /reset-password and POST /auth/change-password refuse a new password the same way.
+// @Description A plain-text 400 answers an invalid body, an expired or used invite, a name that breaks the rules above,
+// @Description or a registration email (trimmed, case-insensitive) that does not match the invitee email of the invite.
 // @Tags registration
 // @Accept json
 // @Produce json
 // @Param data body RegisterRequest true "Registration data (optionally including invite_token)"
 // @Param Accept-Language header string false "The UI language the account registers in. The first of en, cs or ru it names becomes the new account's language setting, which the verification and welcome emails use."
 // @Success 200 {object} RegisterResponse "OK - registration accepted; status names what the account waits for"
-// @Failure 400 {string} string "Bad Request - invalid body, expired/used invite, a name or password that breaks the rules in the description, or registration email (trim + case-insensitive) does not match invitee email"
+// @Failure 400 {object} jsonapi.Errors "Bad Request - a password the password rule refuses, with the code that names the rule; the other 400s in the description are plain text"
 // @Failure 403 {string} string "Forbidden - registrations are closed and no valid invite was supplied"
 // @Failure 500 {string} string "Internal Server Error"
 // @Failure 503 {string} string "Service Unavailable - registration mode is misconfigured or invite-based registration is not wired"

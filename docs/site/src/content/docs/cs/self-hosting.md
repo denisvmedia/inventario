@@ -1,7 +1,7 @@
 ---
 title: Vlastní hosting
 description: Provozujte vlastní instanci Inventaria pomocí Docker Compose a najděte odkazy na příručky pro provozovatele.
-sourceHash: "aed5a059df83098c415d353c25da57e3d6e4ecf9"
+sourceHash: "e7a0ee79aca19713c1c89e1eae8012620a5e4d0b"
 ---
 
 Inventario je open source, takže ho můžete provozovat na vlastním počítači nebo serveru a mít svůj inventář zcela pod kontrolou. Tato stránka vám pomůže začít a odkáže vás na podrobnější příručky pro provozovatele.
@@ -154,6 +154,12 @@ services:
 
 S Helm chartem ho připojte přes `extraVolumes` a `extraVolumeMounts`
 a proměnnou nastavte přes ConfigMap v `extraEnvFrom`.
+
+`extraEnvFrom` dosáhne jen na Deploymenty serveru a výše uvedený override
+jen na službu `inventario`. Kroky nastavení (setup Joby chartu,
+`inventario-init-data` v Compose) běží bez doplňkového seznamu; jen vytvářejí
+administrátora a operátora back office z hesel, která sami nastavíte,
+a zabudovaný seznam se na ně dál vztahuje.
 
 ## Sledování instance {#monitoring-your-instance}
 

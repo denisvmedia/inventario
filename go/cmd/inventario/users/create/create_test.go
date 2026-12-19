@@ -482,6 +482,42 @@ func TestCommand_CreateRefusesCommonAndPersonalPasswords(t *testing.T) {
 	}
 }
 
+// A dry run refuses a password the creation would refuse, with the email and
+// name the creation would use, instead of saying it would create the user.
+func TestCommand_DryRunRefusesAPasswordTheCreationWouldRefuse(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		password string
+		message  string
+	}{
+		{name: "common", password: "Password123", message: "password is one of the most common passwords, or one of them with digits or symbols added"},
+		{name: "personal", password: "Wombatina-1990", message: "password must not be the service name, your email or your name, or a part of them"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			setupMemoryAsPostgresWithTenant(c)
+			cmd := create.New(&shared.DatabaseConfig{DBDSN: "postgres://test:test@localhost/test"})
+			cobraCmd := cmd.Cmd()
+			var out strings.Builder
+			cobraCmd.SetOut(&out)
+			cobraCmd.SetErr(io.Discard)
+			cobraCmd.SetArgs([]string{
+				"--dry-run",
+				"--email=wombatina@example.com",
+				"--name=Test User",
+				"--tenant=test-tenant",
+				"--no-interactive",
+				"--password=" + tc.password,
+			})
+
+			err := cobraCmd.Execute()
+
+			c.Assert(err, qt.ErrorMatches, `password refused: `+tc.message)
+			c.Assert(out.String(), qt.Not(qt.Contains), "Would create user")
+		})
+	}
+}
+
 func TestPasswordValidation_Function_HappyPath(t *testing.T) {
 	tests := []struct {
 		name     string

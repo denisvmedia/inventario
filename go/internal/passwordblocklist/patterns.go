@@ -50,8 +50,24 @@ func otherLayout(s string) string {
 	}, s)
 }
 
-// czechLayout returns s with y and z swapped, as typed on a Czech QWERTZ
-// keyboard by someone who meant the US one, or the other way round.
+// czechNumberRowKeys are the characters the number row of a Czech QWERTZ
+// keyboard types without Shift, in the order of the digits 1234567890 on
+// the same keys.
+const czechNumberRowKeys = "+ěščřžýáíé"
+
+// czechDigits maps a character of the Czech number row to the digit on its
+// key.
+var czechDigits = func() map[rune]rune {
+	m := map[rune]rune{}
+	for i, r := range []rune(czechNumberRowKeys) {
+		m[r] = rune("1234567890"[i])
+	}
+	return m
+}()
+
+// czechLayout returns s as typed on a Czech QWERTZ layout by someone who
+// meant the US one, or the other way round: y and z swapped, and the number
+// row read as digits.
 func czechLayout(s string) string {
 	return strings.Map(func(r rune) rune {
 		switch r {
@@ -59,6 +75,21 @@ func czechLayout(s string) string {
 			return 'z'
 		case 'z':
 			return 'y'
+		}
+		if d, ok := czechDigits[r]; ok {
+			return d
+		}
+		return r
+	}, s)
+}
+
+// czechNumberRow returns s with only the number row read as digits, as
+// typed by someone who uses the Czech layout and types digits without
+// Shift: heslo+ěš becomes heslo123.
+func czechNumberRow(s string) string {
+	return strings.Map(func(r rune) rune {
+		if d, ok := czechDigits[r]; ok {
+			return d
 		}
 		return r
 	}, s)

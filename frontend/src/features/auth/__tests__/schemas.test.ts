@@ -120,9 +120,10 @@ describe("password length limit", () => {
   )
 })
 
-// The server stores a password of 8 to 256 characters and asks nothing else of
-// it (models.ValidatePassword). Every form that sets a password refuses what
-// the server would, and nothing more.
+// The server takes a password of 8 to 256 characters with no character class
+// required (models.ValidatePassword). Every form that sets a password checks
+// that length and nothing more; the server's refusal of a common, personal or
+// patterned password shows under the field.
 describe("password rule", () => {
   const fieldIssues = (
     { schema, values, field }: PasswordCase,

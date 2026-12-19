@@ -11,8 +11,9 @@ import (
 // PasswordMinChars and PasswordMaxChars bound a new password, counted in
 // characters (Unicode code points). No character class is asked for: letters
 // of any script, digits, symbols and spaces are all fine, in any mix. The
-// upper bound only limits what a client can make the server hash; at up to 4
-// bytes a character it also fits the 1024 bytes a sign-in request may carry.
+// upper bound only limits what a client can make the server hash; a sign-in
+// request takes up to 3072 bytes of password (loginPasswordMaxLen in
+// apiserver), which fits 256 characters in any canonically equivalent form.
 const (
 	PasswordMinChars = 8
 	PasswordMaxChars = 256

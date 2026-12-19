@@ -153,8 +153,13 @@ func (c *Command) createUser(cfg *Config, dbConfig *shared.DatabaseConfig) error
 		return fmt.Errorf("failed to collect user information: %w", err)
 	}
 
-	// 4. Handle dry run
+	// 4. Handle dry run. A dry run checks the password as the creation would,
+	// with the same email and name, so it does not promise a user the
+	// creation would refuse.
 	if cfg.DryRun {
+		if err := models.ValidatePassword(userReq.Password, models.PasswordContext{Email: userReq.Email, Name: userReq.Name}); err != nil {
+			return fmt.Errorf("password refused: %w", err)
+		}
 		fmt.Fprintln(out, "Would create user:")
 		c.printUserRequest(userReq)
 		fmt.Fprintln(out, "\n💡 To perform the actual creation, run the command without --dry-run")
