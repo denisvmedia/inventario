@@ -18,7 +18,9 @@
 // reads the tag's tree with `git ls-tree`, so it runs inside a clone that has
 // the tags (the Docs workflow checks out with fetch-depth: 0). A partial
 // translation does not count: v0.6.0 has two Czech pages, and its other Czech
-// URLs show the English page with a "not translated" note.
+// URLs show the English page with a "not translated" note. The script warns
+// (a workflow annotation in CI) when git cannot read a built tag and when a
+// locale redirects to a tag older than the latest release.
 //
 // It is idempotent: running it repeatedly on the same tree yields byte-identical
 // output. Node built-ins only — no dependencies.
@@ -183,7 +185,8 @@ function renderVersionsJson(index) {
  * Generate versions.json, index.html and `<locale>/index.html` into `dir`
  * from its version subfolders. `contentFiles(tag)` lists the guide's content
  * files at a tag, or returns null (see gitContentFiles); the self-test passes
- * its own. Returns the computed index and locale targets for logging/testing.
+ * its own. Returns the computed index, the locale targets and the tags whose
+ * files could not be read, for logging/testing.
  */
 export function generate(
   dir,
@@ -208,7 +211,27 @@ export function generate(
     mkdirSync(join(dir, locale), { recursive: true });
     writeFileSync(join(dir, locale, 'index.html'), renderRedirectHtml(`${slug}/${locale}`));
   }
-  return { index, localeTargets };
+  const unreadable = [...files].filter(([, list]) => list === null).map(([tag]) => tag);
+  return { index, localeTargets, unreadable };
+}
+
+/**
+ * Warnings about a generate() result. A built tag whose guide git cannot read
+ * counts as untranslated, which is right only for a local run against
+ * made-up folders. A locale whose redirect lands on a tag older than the
+ * latest release means that release is not fully translated, and the
+ * redirect falls further behind with each such release.
+ */
+export function warnings({ index, localeTargets, unreadable }) {
+  const out = unreadable.map((tag) => `cannot read the guide of ${tag} with git; counting it as untranslated`);
+  for (const [locale, slug] of Object.entries(localeTargets)) {
+    if (slug !== EDGE && slug !== index.default) {
+      out.push(
+        `${index.default} is not fully translated into ${locale} (node docs/site/scripts/translation-status.mjs lists the missing pages); ${PAGES_PREFIX}/${locale}/ redirects to ${slug}`,
+      );
+    }
+  }
+  return out;
 }
 
 // --- self-test --------------------------------------------------------------
@@ -277,6 +300,11 @@ function selftest() {
   );
   assert(targets.cs === 'v1.0.0', 'newest translated tag wins even when a newer tag is not translated');
   assert(targets.ru === 'edge', 'no translated tag -> edge');
+  const behind = warnings({ index: buildIndex(['edge', 'v1.0.0', 'v1.2.0']), localeTargets: targets, unreadable: [] });
+  assert(
+    behind.length === 1 && behind[0].includes('into cs') && behind[0].includes('redirects to v1.0.0'),
+    'warns when a locale redirects to a tag older than the latest release, not when it falls back to edge',
+  );
   assert(computeLocaleTargets(['edge'], locales, () => true).cs === 'edge', 'no tags -> edge');
   assert(
     computeLocaleTargets(['edge', 'v1.2.0', 'v1.10.0'], locales, () => true).cs === 'v1.10.0',
@@ -293,9 +321,10 @@ function selftest() {
     'translation locales come from src/lib/locales.mjs without root',
   );
 
-  // Idempotent filesystem round-trip on a sample {edge, v1.0.0, v1.2.0}:
-  // Czech is translated in both tags, Russian in neither (partial in v1.2.0,
-  // unreadable in v1.0.0), so cs goes to v1.2.0 and ru to edge.
+  // Idempotent filesystem round-trip on a sample {edge, v0.9.0, v1.0.0,
+  // v1.2.0}: Czech is translated in v1.0.0 and v1.2.0, Russian in no tag
+  // (partial in v1.2.0, absent in v1.0.0, and git cannot read v0.9.0), so
+  // cs goes to v1.2.0 and ru to edge.
   const contentFiles = (tag) =>
     ({
       'v1.2.0': [...english, ...csComplete, ...ruPartial],
@@ -303,7 +332,7 @@ function selftest() {
     })[tag] ?? null;
   const tmp = mkdtempSync(join(tmpdir(), 'gen-versions-'));
   try {
-    for (const v of ['edge', 'v1.0.0', 'v1.2.0', '_astro', 'assets']) {
+    for (const v of ['edge', 'v0.9.0', 'v1.0.0', 'v1.2.0', '_astro', 'assets']) {
       mkdirSync(join(tmp, v));
     }
     const read = () =>
@@ -312,6 +341,9 @@ function selftest() {
     assert(first.index.default === 'v1.2.0', 'fs sample default v1.2.0');
     assert(first.localeTargets.cs === 'v1.2.0', 'fs sample cs -> v1.2.0');
     assert(first.localeTargets.ru === 'edge', 'fs sample ru -> edge');
+    assert(first.unreadable.join() === 'v0.9.0', 'fs sample: v0.9.0 unreadable');
+    const notes = warnings(first);
+    assert(notes.length === 1 && notes[0].includes('v0.9.0'), 'warns about the unreadable tag only');
     const [json1, html1, cs1, ru1] = read();
     assert(html1.includes('/inventario/v1.2.0/'), 'redirect points at default');
     assert(!json1.includes('_astro') && !json1.includes('assets'), 'non-version dirs ignored');
@@ -329,7 +361,7 @@ function selftest() {
     const second = read();
     assert([json1, html1, cs1, ru1].every((text, i) => text === second[i]), 'idempotent on re-run');
 
-    console.log('versions.json for {edge, v1.0.0, v1.2.0}:');
+    console.log('versions.json for {edge, v0.9.0, v1.0.0, v1.2.0}:');
     console.log(json1);
     console.log('index.html redirect target: /inventario/v1.2.0/');
     console.log('cs/index.html redirect target: /inventario/v1.2.0/cs/ (translated in v1.2.0)');
@@ -358,10 +390,15 @@ function main() {
     process.exitCode = 2;
     return;
   }
-  const { index, localeTargets } = generate(arg);
+  const result = generate(arg);
+  const { index, localeTargets } = result;
   console.log(`wrote ${join(arg, 'versions.json')} (default=${index.default}, versions=${index.versions.map((v) => v.slug).join(', ')})`);
   for (const [locale, slug] of Object.entries(localeTargets)) {
     console.log(`wrote ${join(arg, locale, 'index.html')} (redirect to ${PAGES_PREFIX}/${slug}/${locale}/)`);
+  }
+  // A workflow annotation in GitHub Actions; the deploy goes on regardless.
+  for (const note of warnings(result)) {
+    console.warn(process.env.GITHUB_ACTIONS === 'true' ? `::warning::${note}` : `warning: ${note}`);
   }
 }
 
