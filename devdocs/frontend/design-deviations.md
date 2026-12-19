@@ -2489,7 +2489,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 #### 2026-12-19 — Reports & Analytics opens on tiles
 
-- **Issue/PR**: branch feat/reports-landing-tiles
+- **Issue/PR**: PR #3435
 - **Mock**: Not present in mock. `design-mocks/` has no reports landing; the overview follows [DashboardView](../../design-mocks/src/views/DashboardView.tsx) and the report follows [InsuranceReportView](../../design-mocks/src/views/InsuranceReportView.tsx). Fallback: the `Card` and two-column grid patterns of [UIShowcaseView](../../design-mocks/src/views/UIShowcaseView.tsx).
 - **Reality**: `frontend/src/pages/reports/ReportsLandingPage.tsx` shows the page header and a grid of tiles, one column on a phone and two from `sm`: **Analytics**, then **Insurance Report**. Each tile is a `Card` with a primary-tinted icon box, a chevron, the title and a one-line description; a link covers the whole card, so the card opens in a new tab on a middle click, and it lifts on hover. **Analytics** opens `/g/:slug/reports/analytics` (`ReportsAnalyticsPage.tsx`): the overview, in its own lazily loaded chunk, under a `PageHeader` titled **Analytics** with a **Back to reports** link. The insurance report stays at `/g/:slug/reports/insurance`. The sidebar row Reports & Analytics stays current on all three pages.
 - **Why**: not present in mock. A single page that held the report card and the whole overview read as a mix of unrelated parts; the owner asked for tiles that each open their own page, starting with Analytics and the Insurance Report.
