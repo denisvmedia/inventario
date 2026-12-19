@@ -25,10 +25,11 @@ func SavedParams() []string {
 }
 
 // ParseSaved reads the query string of a saved view (without the leading
-// "?"). It is Parse limited to SavedParams: warranty_expires_before is an
-// absolute date, which a view that is meant to stay current must not keep
-// (warranty_status is computed on every run instead), and lent_out=false has
-// no control on the list. Both are an Error, as is anything Parse refuses.
+// "?"). It is Parse limited to SavedParams: warranty_expires_before and
+// warranty_expires_from are absolute dates, which a view that is meant to
+// stay current must not keep (warranty_status is computed on every run
+// instead), and lent_out=false has no control on the list. Each is an Error,
+// as is anything Parse refuses.
 func ParseSaved(rawQuery string) (Query, error) {
 	values, err := DecodeQuery(rawQuery)
 	if err != nil {

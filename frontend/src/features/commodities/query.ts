@@ -473,6 +473,9 @@ export function listOptionsToParams(opts: ListCommoditiesOptions): URLSearchPara
   if (opts.warrantyExpiresBefore?.trim()) {
     params.set("warranty_expires_before", opts.warrantyExpiresBefore.trim())
   }
+  if (opts.warrantyExpiresFrom?.trim()) {
+    params.set("warranty_expires_from", opts.warrantyExpiresFrom.trim())
+  }
   if (opts.lentOut !== undefined) params.set("lent_out", opts.lentOut ? "true" : "false")
   if (opts.unassigned) params.set("unassigned", "true")
   for (const id of sorted(opts.sellerIds)) params.append("seller_id", id)

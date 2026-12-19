@@ -19,6 +19,10 @@ func TestCommodityCountsContract_Memory(t *testing.T) {
 	registrytest.RunCommodityCountsContract(t, newMemorySearchEnv)
 }
 
+func TestCommodityWarrantyDatesContract_Memory(t *testing.T) {
+	registrytest.RunCommodityWarrantyDatesContract(t, newMemorySearchEnv)
+}
+
 // newMemorySearchEnv returns an empty group with one area.
 func newMemorySearchEnv(t *testing.T) registrytest.CommoditySearchEnv {
 	c := qt.New(t)

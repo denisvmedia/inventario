@@ -4176,6 +4176,12 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "type": "string",
+                        "description": "Restrict to commodities whose warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before when both are set",
+                        "name": "warranty_expires_from",
+                        "in": "query"
+                    },
+                    {
                         "type": "boolean",
                         "description": "Filter by current loan state: true = only currently lent (open loan), false = only currently not-lent",
                         "name": "lent_out",
@@ -4762,6 +4768,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Warranty expires strictly before YYYY-MM-DD",
                         "name": "warranty_expires_before",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Warranty expires on or after YYYY-MM-DD",
+                        "name": "warranty_expires_from",
                         "in": "query"
                     },
                     {
@@ -10775,6 +10787,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Commodities only: restrict to items whose warranty expires strictly before YYYY-MM-DD",
                         "name": "warranty_expires_before",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Commodities only: restrict to items whose warranty expires on or after YYYY-MM-DD",
+                        "name": "warranty_expires_from",
                         "in": "query"
                     },
                     {

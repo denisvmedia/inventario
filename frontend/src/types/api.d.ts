@@ -5341,6 +5341,8 @@ export type paths = {
                     warranty_status?: string[];
                     /** @description Restrict to commodities whose warranty expires strictly before YYYY-MM-DD */
                     warranty_expires_before?: string;
+                    /** @description Restrict to commodities whose warranty expires on or after YYYY-MM-DD; must be before warranty_expires_before when both are set */
+                    warranty_expires_from?: string;
                     /** @description Filter by current loan state: true = only currently lent (open loan), false = only currently not-lent */
                     lent_out?: boolean;
                     /** @description true lists the items in Trash instead of the live ones (default false); cannot be combined with lent_out */
@@ -6006,6 +6008,8 @@ export type paths = {
                     warranty_status?: string[];
                     /** @description Warranty expires strictly before YYYY-MM-DD */
                     warranty_expires_before?: string;
+                    /** @description Warranty expires on or after YYYY-MM-DD */
+                    warranty_expires_from?: string;
                     /** @description Filter by current loan state */
                     lent_out?: boolean;
                     /** @description Count the items in Trash instead of the live ones (default false); cannot be combined with lent_out */
@@ -12362,6 +12366,8 @@ export type paths = {
                     warranty_status?: string[];
                     /** @description Commodities only: restrict to items whose warranty expires strictly before YYYY-MM-DD */
                     warranty_expires_before?: string;
+                    /** @description Commodities only: restrict to items whose warranty expires on or after YYYY-MM-DD */
+                    warranty_expires_from?: string;
                     /** @description Commodities only: true = only items currently lent, false = only items not lent */
                     lent_out?: boolean;
                     /** @description Commodities only: true searches the items in Trash instead of the live ones (default false); cannot be combined with lent_out */

@@ -796,22 +796,36 @@ func commodityMatches(c *models.Commodity, opts registry.CommodityListOptions, t
 	if !opts.Tags.Matches(c.Tags) {
 		return false
 	}
+	if !commodityMatchesWarranty(c, opts, now) {
+		return false
+	}
+	if !matchesLentOut(c, opts.LentOut, sets.open) {
+		return false
+	}
+	return commodityMatchesMissing(c, opts, sets.photos)
+}
+
+// commodityMatchesWarranty applies the warranty filters: the status computed
+// at now, and the end date bounds. An item without an end date (missing or
+// empty) is outside every bound.
+func commodityMatchesWarranty(c *models.Commodity, opts registry.CommodityListOptions, now time.Time) bool {
 	if len(opts.WarrantyStatuses) > 0 {
 		st := models.ComputeWarrantyStatus(c.WarrantyExpiresAt, now)
 		if !slices.Contains(opts.WarrantyStatuses, registry.WarrantyStatusFilter(st)) {
 			return false
 		}
 	}
-	if opts.WarrantyExpiresBefore != "" {
-		exp := pdateString(c.WarrantyExpiresAt)
-		if exp == "" || exp >= opts.WarrantyExpiresBefore {
-			return false
-		}
+	if opts.WarrantyExpiresBefore == "" && opts.WarrantyExpiresFrom == "" {
+		return true
 	}
-	if !matchesLentOut(c, opts.LentOut, sets.open) {
+	exp := pdateString(c.WarrantyExpiresAt)
+	if exp == "" {
 		return false
 	}
-	return commodityMatchesMissing(c, opts, sets.photos)
+	if opts.WarrantyExpiresBefore != "" && exp >= opts.WarrantyExpiresBefore {
+		return false
+	}
+	return opts.WarrantyExpiresFrom == "" || exp >= opts.WarrantyExpiresFrom
 }
 
 // commodityMatchesMissing applies the missing-data filters: no photo (by

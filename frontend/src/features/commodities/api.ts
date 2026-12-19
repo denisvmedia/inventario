@@ -150,6 +150,10 @@ export interface ListCommoditiesOptions {
   // Restricts to commodities whose `warranty_expires_at` is strictly
   // before this YYYY-MM-DD date. Combined with warrantyStatuses via AND.
   warrantyExpiresBefore?: string
+  // Restricts to commodities whose `warranty_expires_at` is on or after
+  // this YYYY-MM-DD date. Combined with the other filters via AND; with
+  // warrantyExpiresBefore it must be the earlier day (the BE answers 400).
+  warrantyExpiresFrom?: string
   // Lent-out filter (#1510). undefined = no filter, true = only items
   // currently on an open loan, false = only items NOT currently lent.
   // The toolbar chip toggles between undefined and true.

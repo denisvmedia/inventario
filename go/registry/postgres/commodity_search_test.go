@@ -14,6 +14,10 @@ func TestCommodityCountsContract_Postgres(t *testing.T) {
 	registrytest.RunCommodityCountsContract(t, newPostgresSearchEnv)
 }
 
+func TestCommodityWarrantyDatesContract_Postgres(t *testing.T) {
+	registrytest.RunCommodityWarrantyDatesContract(t, newPostgresSearchEnv)
+}
+
 // newPostgresSearchEnv returns the first group of a fresh fixture, which
 // holds one area and no items.
 func newPostgresSearchEnv(t *testing.T) registrytest.CommoditySearchEnv {

@@ -746,6 +746,15 @@ func commodityWhere(opts registry.CommodityListOptions, tables commodityTables) 
 			cond.LessThan("warranty_expires_at", opts.WarrantyExpiresBefore),
 		))
 	}
+	if opts.WarrantyExpiresFrom != "" {
+		// '' sorts before every date, so `>= start` leaves it out on its
+		// own; the guards keep the two date bounds alike.
+		add(cond.And(
+			"warranty_expires_at IS NOT NULL",
+			"warranty_expires_at <> ''",
+			cond.GreaterEqualThan("warranty_expires_at", opts.WarrantyExpiresFrom),
+		))
+	}
 	add(lentOutExpr(opts.LentOut, tables.commodities, tables.loans))
 	if opts.NoPhoto {
 		add(noPhotoExpr(cond, tables))

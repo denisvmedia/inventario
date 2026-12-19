@@ -143,10 +143,47 @@ func TestCommoditySearch_SharedContract(t *testing.T) {
 		c.Check(string(body), qt.Not(qt.Contains), `"matches"`)
 	})
 
+	// The Warranties page lists the warranties that expired in the last 90
+	// days with warranty_status=expired and warranty_expires_from, and
+	// counts the older ones with warranty_expires_before.
+	c.Run("warranty end dates bound the expired items", func(c *qt.C) {
+		day := func(offset int) string {
+			return time.Now().UTC().AddDate(0, 0, offset).Format(time.DateOnly)
+		}
+		ids := map[int]string{}
+		for offset, name := range map[int]string{-120: "Kettle old", -90: "Kettle edge", -30: "Kettle recent", 10: "Kettle covered"} {
+			created := must.Must(commodityReg.Create(ctx, models.Commodity{
+				Name:                  name,
+				ShortName:             name,
+				Type:                  models.CommodityTypeOther,
+				OriginalPriceCurrency: models.Currency("USD"),
+				Count:                 1,
+				Status:                models.CommodityStatusInUse,
+				WarrantyExpiresAt:     models.ToPDate(models.Date(day(offset))),
+			}))
+			ids[offset] = created.ID
+		}
+
+		recent := "warranty_status=expired&warranty_expires_from=" + day(-90)
+		for _, path := range []string{"/commodities?" + recent, "/search?type=commodities&q=kettle&" + recent} {
+			code, body := get(c, path)
+			c.Assert(code, qt.Equals, http.StatusOK, qt.Commentf("body: %s", body))
+			c.Check(body, checkers.JSONPathMatches("$.data[*].id", qt.ContentEquals), []any{ids[-90], ids[-30]},
+				qt.Commentf("GET %s", path))
+		}
+
+		code, body := get(c, "/commodities?warranty_status=expired&warranty_expires_before="+day(-90))
+		c.Assert(code, qt.Equals, http.StatusOK, qt.Commentf("body: %s", body))
+		c.Check(body, checkers.JSONPathMatches("$.data[*].id", qt.ContentEquals), []any{ids[-120]})
+		c.Check(body, checkers.JSONPathEquals("$.meta.commodities"), float64(1))
+	})
+
 	for _, tc := range []struct {
 		name, path, param string
 	}{
 		{"list refuses an unknown parameter", "/commodities?colour=red", "colour"},
+		{"list refuses a malformed warranty start", "/commodities?warranty_expires_from=2026-13-01", "warranty_expires_from"},
+		{"search refuses an empty warranty range", "/search?type=commodities&q=x&warranty_expires_from=2026-03-01&warranty_expires_before=2026-03-01", "warranty_expires_from"},
 		{"list refuses no_tags with tags", "/commodities?no_tags=true&tags=shed", "no_tags"},
 		{"tag counts refuse pagination", "/commodities/tag-counts?page=2", "page"},
 		{"tag counts refuse a value they cannot decode", "/commodities/tag-counts?status=%ZZ", "status"},

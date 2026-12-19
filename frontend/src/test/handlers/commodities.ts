@@ -58,7 +58,9 @@ function serverWarrantyStatus(date: unknown, now: Date): string {
 // listByQuery answers GET /commodities as the server does for the parameters
 // below, and ignores the others. include_inactive=false keeps the items in
 // use that are not drafts; warranty_status (repeatable, OR-ed) keeps the
-// items in those warranty buckets; sort=[-]warranty_expires_at orders by end
+// items in those warranty buckets; warranty_expires_before keeps the items
+// whose warranty ends before that day and warranty_expires_from those whose
+// warranty ends on that day or later; sort=[-]warranty_expires_at orders by end
 // date with items without one last in both directions, sort=[-]name by name
 // ignoring case, ties by id in the same direction; page and per_page (1 to
 // 100, else 50) cut the page; meta.commodities is the number of items the
@@ -77,9 +79,14 @@ export function listByQuery(
       const now = new Date()
       const listedOnly = params.get("include_inactive") === "false"
       const statuses = params.getAll("warranty_status")
+      const before = params.get("warranty_expires_before")
+      const from = params.get("warranty_expires_from")
       let matching = fixtures.filter((f) => {
         const a = f.attributes
         if (listedOnly && (a.draft === true || (a.status ?? "in_use") !== "in_use")) return false
+        const ends = typeof a.warranty_expires_at === "string" ? a.warranty_expires_at : ""
+        if (before && (ends === "" || ends >= before)) return false
+        if (from && (ends === "" || ends < from)) return false
         return (
           statuses.length === 0 ||
           statuses.includes(serverWarrantyStatus(a.warranty_expires_at, now))
