@@ -1,7 +1,7 @@
 ---
 title: Vlastní hosting
 description: Provozujte vlastní instanci Inventaria pomocí Docker Compose a najděte odkazy na příručky pro provozovatele.
-sourceHash: "8eeaaa324f18eaee60aab259af818384004c6c61"
+sourceHash: "6116266d37f1db2f30d8e0b41b24caac51d03be9"
 ---
 
 Inventario je open source, takže ho můžete provozovat na vlastním počítači nebo serveru a mít svůj inventář zcela pod kontrolou. Tato stránka vám pomůže začít a odkáže vás na podrobnější příručky pro provozovatele.
@@ -90,21 +90,20 @@ vytvořil dřív, pak odmítá. Nastavte pevný klíč dřív, než se někdo za
 zálohy spoléhat, a uložte ho k ostatním tajným klíčům. Záloha vytvořená na
 jiném serveru se naimportuje jen tehdy, když oba servery používají stejný klíč.
 
-Docker Compose toto nastavení z `.env` nepředává. Zapište ho do souboru
-`docker-compose.override.yaml` vedle `docker-compose.yaml`, který Compose
-načte spolu s ním, a znovu spusťte `docker-compose up -d`:
+Při použití Docker Compose zapište klíč do souboru `.env` vedle
+`docker-compose.yaml` a znovu spusťte `docker-compose up -d`:
 
-```yaml
-services:
-  inventario:
-    environment:
-      # 64 hexadecimálních znaků, například z `openssl rand -hex 32`
-      INVENTARIO_RUN_BACKUP_SIGNING_KEY: "<váš klíč>"
+```bash
+# 64 hexadecimálních znaků, například z `openssl rand -hex 32`
+BACKUP_SIGNING_KEY=<váš klíč>
 ```
 
-Bez Compose nastavte proměnnou `INVENTARIO_RUN_BACKUP_SIGNING_KEY`,
-`--backup-signing-key` u příkazu `inventario run` nebo `backup_signing_key`
-v sekci `run` konfiguračního souboru.
+V Helm chartu nastavte `secrets.backupSigningKey` nebo klíč
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY` v Secretu, na který odkazuje
+`secrets.existingSecret`. Jinak nastavte proměnnou
+`INVENTARIO_RUN_BACKUP_SIGNING_KEY`, `--backup-signing-key` u příkazu
+`inventario run` nebo `backup_signing_key` v sekci `run` konfiguračního
+souboru.
 
 Server bez pevného klíče při každém spuštění vypíše klíč, který si vytvořil,
 jako `INVENTARIO_RUN_BACKUP_SIGNING_KEY=...` do svého výstupu

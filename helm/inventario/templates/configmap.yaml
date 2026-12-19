@@ -1,3 +1,5 @@
+{{- /* Validates secrets.backupSigningKey in every mode; secret.yaml renders it. */}}
+{{- $_ := include "inventario.backupSigningKey" . }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

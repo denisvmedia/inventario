@@ -62,14 +62,16 @@ In **image** mode the override sets `image:` and removes the `build:` section fr
 | `--tenant-slug <slug>` | `default` | Initial tenant slug. |
 | `--backoffice-email <email>` | `backoffice@example.com` | Back-office (platform operator) email. |
 | `--backoffice-password <pw>` | generated | Back-office password. If omitted, a strong random one is generated and printed once. |
-| `--ephemeral-secrets` | off | Do **not** persist `JWT_SECRET` / `FILE_SIGNING_KEY`. They are left empty, so the app auto-generates throwaway keys per restart (fine for local testing, not for production). |
+| `--ephemeral-secrets` | off | Do **not** persist `JWT_SECRET` / `FILE_SIGNING_KEY`. They are left empty, so the app auto-generates throwaway keys per restart (fine for local testing, not for production). A backup signing key the app already uses is kept; with none, a new `.env` leaves `BACKUP_SIGNING_KEY` empty too. |
 | `--start` / `--no-start` | interactive prompt; `--no-start` with `-y` | Bring the stack up after preparing the files. |
 | `--seed` / `--no-seed` | interactive prompt when starting; no with `-y` | After start, seed demo data so the app isn't empty. Enables the seed endpoint only for the seeding step, then disables it. `--seed` implies `--start`. |
 | `-y`, `--yes` | off | Non-interactive; accept all defaults (mode `image`, no start). |
-| `--force` | off | Overwrite an existing `.env`/override. The old file is backed up to `<file>.bak.<n>` first. |
+| `--force` | off | Overwrite an existing `.env`/override. The old file is backed up to `<file>.bak.<n>` first. The backup signing key the app uses is kept, also with `--ephemeral-secrets`. |
 | `-h`, `--help` | — | Show usage. |
 
-By default the script generates 64-hex secrets (`openssl rand -hex 32`, with a `/dev/urandom` fallback) for `JWT_SECRET` and `FILE_SIGNING_KEY` and writes them to `.env`. With `--ephemeral-secrets` those keys are left empty.
+By default the script generates 64-hex secrets (`openssl rand -hex 32`, with a `/dev/urandom` fallback) for `JWT_SECRET`, `FILE_SIGNING_KEY` and `BACKUP_SIGNING_KEY` and writes them to `.env`. With `--ephemeral-secrets` the first two are left empty, and so is `BACKUP_SIGNING_KEY` unless the app already uses one.
+
+The app signs each backup with `BACKUP_SIGNING_KEY` and imports only a backup that this key verifies, so the script never replaces the backup key the app uses, `--force` and `--ephemeral-secrets` included. It reads that key from `docker compose config`, so it finds it in any form Compose reads from `.env` (`export BACKUP_SIGNING_KEY=…`, spaces around `=`, the last of several lines) and in `docker-compose.override.yaml`, which the script rewrites. When the Compose configuration cannot be read, or when the override and `.env` set different keys, the script stops and says what to fix. When the app uses no key, the script takes the key the app printed to its log at its last start, so the backups made since then keep importing; it warns when that log holds keys from earlier starts, which signed the backups made before, and when it cannot read the log. Otherwise it generates a new key. When it reuses a `.env`, it appends the key it picked. Keep a copy of the key with your backups; a backup imports only on a server with the same key.
 
 ## Manual setup (advanced)
 
@@ -82,11 +84,12 @@ If you want full control instead of the script, configure the two files by hand.
    chmod 600 .env          # it will hold cleartext secrets
    ```
 
-2. **Generate both secrets** and put them in `.env`. The placeholder values in `.env.example` are rejected at startup (the app refuses to boot on a public example secret), so you must replace them. Leaving a secret unset/commented makes the app auto-generate an ephemeral key per restart — fine for local testing, not for production.
+2. **Generate the secrets** and put them in `.env`. The placeholder values in `.env.example` are rejected at startup (the app refuses to boot on a public example secret), so you must replace them. Leaving a secret unset/commented makes the app auto-generate an ephemeral key per restart — fine for local testing, not for production. For `BACKUP_SIGNING_KEY` that means a backup made before a restart no longer imports.
 
    ```bash
    openssl rand -hex 32   # -> JWT_SECRET
    openssl rand -hex 32   # -> FILE_SIGNING_KEY
+   openssl rand -hex 32   # -> BACKUP_SIGNING_KEY (uncomment it in .env)
    ```
 
    Also set a strong **`ADMIN_PASSWORD`** in `.env` (8 to 256 characters). `.env.example` ships it empty and the base compose **fails closed** — `docker compose config`/`up` errors until you set it. Change the default `POSTGRES_PASSWORD` / `POSTGRES_MIGRATOR_PASSWORD` too before production.
@@ -212,6 +215,7 @@ example/
 | `JWT_SECRET` | (required) | JWT signing secret; generate with `openssl rand -hex 32`. The example placeholder is rejected at startup; leaving it unset auto-generates an ephemeral key per restart. |
 | `FILE_SIGNING_KEY` | (required) | Signing key for signed file URLs; generate with `openssl rand -hex 32`. Same placeholder-rejection / ephemeral behavior as `JWT_SECRET`. Wired into the app only via the override. |
 | `FILE_URL_EXPIRATION` | `15m` | Lifetime of signed file URLs. |
+| `BACKUP_SIGNING_KEY` | generated / unset | Key the app signs backups with; it imports only a backup this key verifies. Exactly 64 hex characters (`openssl rand -hex 32`). `setup.sh` generates it; `.env.example` ships it commented out. Unset, the app makes a new key at every start and a backup made before a restart no longer imports. |
 | `MAX_CONCURRENT_EXPORTS` | `3` | Maximum concurrent export jobs. |
 | `MAX_CONCURRENT_IMPORTS` | `1` | Maximum concurrent import jobs. |
 | `THUMBNAIL_MAX_CONCURRENT_PER_USER` | `5` | Max concurrent thumbnail generations per user. |
@@ -242,6 +246,7 @@ example/
 1. **Change default passwords** (database users and the admin account) before production.
 2. **Use a strong `JWT_SECRET`** (`openssl rand -hex 32`). The example placeholder is rejected at boot; an unset value auto-generates an ephemeral throwaway key per restart.
 3. **Set a strong `FILE_SIGNING_KEY`** (`openssl rand -hex 32`) and wire it via the override (`INVENTARIO_RUN_FILE_SIGNING_KEY`) — the base compose does not. Without it, signed file URLs are unavailable/insecure. `FILE_URL_EXPIRATION` (default `15m`) controls their lifetime.
+   Set `BACKUP_SIGNING_KEY` (`openssl rand -hex 32`) and keep a copy with your backups: a backup imports only on a server with the key it was signed with.
 4. **PostgreSQL and Redis are internal only** (no host port exposure).
 5. **File uploads are persistent** but stored on the local filesystem (consider MinIO migration for scale).
 6. **Use an HTTPS reverse proxy** for production (nginx, Traefik, etc.).

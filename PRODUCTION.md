@@ -177,18 +177,21 @@ cert-manager.
 
 ### B2. Generate and store secrets
 
-- [ ] Generate two **stable** signing secrets (and optionally a backup signing key):
+- [ ] Generate three **stable** signing keys:
 
   ```bash
   openssl rand -hex 32   # → JWT secret
   openssl rand -hex 32   # → file signing key
+  openssl rand -hex 32   # → backup signing key
   ```
 
   ⚠️ **Keep these constant forever.** Rotating the JWT secret invalidates **all
   sessions and every MFA enrollment** (MFA secrets are HKDF-derived from it; see
   `DEPLOYMENT.md` → MFA). A rotating file signing key breaks every outstanding signed
-  download URL. If either is left empty, the app auto-generates an ephemeral one at
-  boot and logs it — never rely on that in production.
+  download URL. The app imports or restores only a backup that its backup signing key
+  verifies, so a new backup key leaves every earlier backup unimportable; store a copy
+  of it next to your backups. If any is left empty, the app auto-generates an
+  ephemeral one at boot and logs it — never rely on that in production.
 - [ ] Decide how secrets reach the cluster. This runbook uses an **existing Secret**
   (`secrets.existingSecret`) you create out-of-band — clean for GitOps and for a
   secrets manager (sops / sealed-secrets / external-secrets). The full key list is in
@@ -834,8 +837,9 @@ Use independent layers — at least the first two are required:
   > Velero matters most when you self-host the data tier in-cluster (e.g. CloudNativePG +
   > MinIO on PVCs). On GKE/DOKS you can lean on Cloud SQL / DO Managed DB snapshots instead.
 - [ ] **App-level backups (optional)**: the signed `.inb` backup/export feature (#534) lets
-  an operator export the full dataset; store the Ed25519 backup signing key stably if you
-  rely on it.
+  an operator export the full dataset. A backup imports only under the key that signed
+  it: keep `INVENTARIO_RUN_BACKUP_SIGNING_KEY` in the runtime Secret (Appendix B), or
+  `secrets.backupSigningKey`, stable, and store a copy next to the backups.
 
 ### B12. Post-go-live smoke test
 
@@ -952,6 +956,7 @@ kubectl -n inventario create secret generic inventario-runtime \
   --from-literal=MIGRATOR_DB_DSN='postgres://inventario_migrator:PASS@PGHOST:5432/inventario?sslmode=require' \
   --from-literal=INVENTARIO_RUN_JWT_SECRET='<openssl rand -hex 32>' \
   --from-literal=INVENTARIO_RUN_FILE_SIGNING_KEY='<openssl rand -hex 32>' \
+  --from-literal=INVENTARIO_RUN_BACKUP_SIGNING_KEY='<openssl rand -hex 32>' \
   --from-literal=INVENTARIO_RUN_METRICS_TOKEN='<openssl rand -hex 32>' \
   --from-literal=SETUP_ADMIN_PASSWORD='<initial admin password>' \
   --from-literal=INVENTARIO_RUN_SMTP2GO_API_KEY='<smtp2go api key>' \
