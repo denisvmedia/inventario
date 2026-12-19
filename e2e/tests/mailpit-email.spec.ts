@@ -124,7 +124,7 @@ test.describe('Mailpit — email delivery', () => {
   // matches "expir" anywhere; the two messages are disjoint now.
   test('register → activates user via the emailed verification link', async ({ request, page }) => {
     const email = freshEmail('verify');
-    const password = 'Password123!';
+    const password = 'Lantern-Pebble-42!';
     const name = 'Mailpit Verify';
 
     await registerUser(request, email, password, name);
@@ -158,7 +158,7 @@ test.describe('Mailpit — email delivery', () => {
 
   test('verification flow also delivers a welcome email', async ({ request }) => {
     const email = freshEmail('welcome');
-    const password = 'Password123!';
+    const password = 'Lantern-Pebble-42!';
     const name = 'Mailpit Welcome';
 
     await registerUser(request, email, password, name);
@@ -177,7 +177,7 @@ test.describe('Mailpit — email delivery', () => {
 
   test('forgot-password → reset-password rotates the password and notifies the user', async ({ request }) => {
     const email = freshEmail('reset');
-    const oldPassword = 'Password123!';
+    const oldPassword = 'Lantern-Pebble-42!';
     const newPassword = 'BrandNewPassword456!';
     const name = 'Mailpit Reset';
 
@@ -227,7 +227,7 @@ test.describe('Mailpit — email delivery', () => {
 
   test('outgoing mail carries the configured From and both text + HTML parts', async ({ request }) => {
     const email = freshEmail('headers');
-    const password = 'Password123!';
+    const password = 'Lantern-Pebble-42!';
     const name = 'Mailpit Headers';
 
     await registerUser(request, email, password, name);
@@ -270,7 +270,7 @@ test.describe('Mailpit — email delivery', () => {
     // Scoped to this test's unique email so the assertion is independent
     // of what parallel workers are delivering for other addresses.
     const email = freshEmail('dup');
-    const password = 'Password123!';
+    const password = 'Lantern-Pebble-42!';
     const name = 'Mailpit Duplicate';
 
     await registerUser(request, email, password, name);
@@ -305,7 +305,7 @@ test.describe('Mailpit — email delivery', () => {
     // the same envelope back. Catches regressions in the helper without
     // relying on a full auth flow.
     const email = freshEmail('smoke');
-    await registerUser(request, email, 'Password123!', 'Mailpit Smoke');
+    await registerUser(request, email, 'Lantern-Pebble-42!', 'Mailpit Smoke');
     const msg = await waitForEmailTo(request, email);
 
     const round = await fetchMessage(request, msg.ID);

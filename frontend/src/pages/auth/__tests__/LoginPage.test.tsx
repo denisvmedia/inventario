@@ -81,6 +81,15 @@ describe("<LoginPage />", () => {
     expect(screen.getByTestId("password-error")).toBeInTheDocument()
   })
 
+  it("gives the password field a label and no placeholder (#3399)", () => {
+    renderLogin()
+    const password = screen.getByLabelText("Password", { selector: "input" })
+    expect(password).toBe(screen.getByTestId("password"))
+    // A screen reader read the dots of a placeholder as a value of 8
+    // characters in an empty field.
+    expect(password).not.toHaveAttribute("placeholder")
+  })
+
   it("renders the session message when ?reason=session_expired is present", () => {
     renderLogin("/login?reason=session_expired")
     expect(screen.getByTestId("session-message")).toHaveTextContent(/session has expired/i)

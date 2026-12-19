@@ -372,6 +372,60 @@ describe("<CommandPalette /> from the TopBar", () => {
     )
   })
 
+  it("says how many results a search found once it has settled (#3400)", async () => {
+    useHandlers()
+    const user = userEvent.setup()
+    renderTopBar()
+    const palette = await openFromHeader(user)
+    const status = within(palette).getByRole("status")
+    expect(status).toHaveAttribute("data-testid", "palette-results-status")
+    // On the page and empty before the first search, so a screen reader
+    // notices the count when it arrives.
+    expect(status).toBeEmptyDOMElement()
+    await typeQuery(user, palette, "g")
+    expect(status).toBeEmptyDOMElement()
+
+    await typeQuery(user, palette, "arage")
+    await waitFor(() => expect(status).toHaveTextContent(/^5 results$/))
+    // The visible hint is no live region of its own.
+    expect(within(palette).getAllByRole("status")).toHaveLength(1)
+
+    const input = within(palette).getByRole("combobox")
+    await user.clear(input)
+    expect(status).toBeEmptyDOMElement()
+    await user.type(input, "zzzz")
+    await waitFor(() => expect(status).toHaveTextContent('No results for "zzzz".'))
+    // The line on screen says the same, and is not read a second time.
+    expect(within(palette).getByTestId("palette-no-results")).toHaveAttribute("aria-hidden", "true")
+  })
+
+  it("reads an item's name once when its short name is the same (#3400)", async () => {
+    useHandlers()
+    server.use(
+      msw.get(api("/g/household/search"), ({ request }) => {
+        const url = new URL(request.url)
+        const type = url.searchParams.get("type")
+        const data =
+          type === "commodities" && url.searchParams.get("q") === "lamp"
+            ? [{ id: "c2", name: "Beta lamp", short_name: "Beta lamp", asset_number: 2 }]
+            : []
+        return HttpResponse.json({ data, meta: { total: data.length, entity_type: type } })
+      })
+    )
+    const user = userEvent.setup()
+    renderTopBar()
+    const palette = await openFromHeader(user)
+    await typeQuery(user, palette, "lamp")
+
+    const option = await within(palette).findByTestId("palette-result-commodity-c2")
+    // The screen keeps the short name; a screen reader hears the name once.
+    expect(option).toHaveTextContent("A-0002 · Beta lamp")
+    expect(option).toHaveAccessibleName(/^Beta lamp\s*A-0002$/)
+    await waitFor(() =>
+      expect(within(palette).getByTestId("palette-results-status")).toHaveTextContent(/^1 result$/)
+    )
+  })
+
   it("has no axe violations with results on screen", async () => {
     useHandlers()
     const user = userEvent.setup()

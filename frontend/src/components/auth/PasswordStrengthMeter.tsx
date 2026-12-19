@@ -25,8 +25,8 @@ interface PasswordStrengthMeterProps {
 // once zxcvbn arrives than show 0 while typing. Length is the dominant
 // signal, with extra points for character-class diversity. The classes take
 // letters and digits of any script, so a Czech or Russian letter counts as a
-// letter, not as a symbol. The server asks only for 8 to 256 characters; the
-// score is advice.
+// letter, not as a symbol. The server asks for 8 to 256 characters and
+// refuses common, personal and patterned passwords; the score is advice.
 export function scorePassword(password: string): 0 | 1 | 2 | 3 | 4 {
   if (!password) return 0
   let score = 0

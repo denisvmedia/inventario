@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"unicode"
+	"unicode/utf8"
+
+	"go.5x5.cz/inventario/models"
 )
 
 // PasswordField represents a password input field
@@ -68,16 +72,24 @@ func (f *PasswordField) MinLength(length int) *PasswordField {
 }
 
 // ValidateStrength creates a new PasswordField that refuses a password the
-// server would not store (models.ValidatePassword)
-func (f *PasswordField) ValidateStrength() *PasswordField {
+// server would not store (models.ValidatePassword) for the account pc
+// describes, and says which rule the password breaks.
+func (f *PasswordField) ValidateStrength(pc models.PasswordContext) *PasswordField {
 	newField := *f
 	newField.validator = func(password string) error {
-		if !IsValidPassword(password) {
-			return NewAnswerError("Password must be 8 to 256 characters long")
+		if err := models.ValidatePassword(password, pc); err != nil {
+			return NewAnswerError(sentenceCase(err.Error()))
 		}
 		return nil
 	}
 	return &newField
+}
+
+// sentenceCase returns msg with its first letter in upper case, the way the
+// prompt prints its messages.
+func sentenceCase(msg string) string {
+	r, size := utf8.DecodeRuneInString(msg)
+	return string(unicode.ToUpper(r)) + msg[size:]
 }
 
 // ValidateCustom creates a new PasswordField with custom validation

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"go.5x5.cz/inventario/apiserver"
+	"go.5x5.cz/inventario/internal/checkers"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/memory"
@@ -124,9 +126,9 @@ func TestHandleRegister_MissingRequiredFieldsReturns400(t *testing.T) {
 		name    string
 		payload map[string]string
 	}{
-		{name: "missing email", payload: map[string]string{"name": "Someone", "password": "Password123"}},
+		{name: "missing email", payload: map[string]string{"name": "Someone", "password": "Lantern-Pebble-42"}},
 		{name: "missing password", payload: map[string]string{"email": "x@example.com", "name": "Someone"}},
-		{name: "missing name", payload: map[string]string{"email": "x@example.com", "password": "Password123"}},
+		{name: "missing name", payload: map[string]string{"email": "x@example.com", "password": "Lantern-Pebble-42"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -174,7 +176,7 @@ func TestHandleRegister_DuplicateEmailReturns200WithoutSideEffects(t *testing.T)
 		Name:     "Existing",
 		IsActive: true,
 	}
-	c.Assert(existing.SetPassword("Original123"), qt.IsNil)
+	c.Assert(existing.SetPassword("Lantern-Pebble-43"), qt.IsNil)
 	before := *existing
 	userReg := &registrationUserRegistry{mockUserRegistryForAuth: &mockUserRegistryForAuth{users: map[string]*models.User{existing.ID: existing}}}
 	emailSvc := &blockingEmailService{verificationCh: make(chan asyncEmailObservation, 1)}
@@ -188,7 +190,7 @@ func TestHandleRegister_DuplicateEmailReturns200WithoutSideEffects(t *testing.T)
 	w := postRegister(c, r, map[string]string{
 		"email":    existing.Email,
 		"name":     "Someone Else",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
@@ -224,7 +226,7 @@ func TestHandleRegister_CreateRaceErrEmailAlreadyExistsReturns200(t *testing.T) 
 	w := postRegister(c, r, map[string]string{
 		"email":    "race@example.com",
 		"name":     "Race",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
@@ -313,7 +315,7 @@ func TestHandleRegister_AnswerDoesNotRevealExistingAccount(t *testing.T) {
 				payload := map[string]string{
 					"email":    email,
 					"name":     "Someone",
-					"password": "Password123",
+					"password": "Lantern-Pebble-42",
 				}
 				if m.invite {
 					payload["invite_token"] = f.mintInvite(c)
@@ -395,21 +397,48 @@ func assertSameRefusal(c *qt.C, answers map[string]string, message string) {
 	}
 }
 
-// ValidatePassword refuses a password over the length limit before the hash
-// and before the duplicate check: a new email and a known one get the same
-// 400.
-func TestHandleRegister_OverlongPasswordDoesNotRevealExistingAccount(t *testing.T) {
-	c := qt.New(t)
-	const email = "someone@example.com"
-	password := strings.Repeat("x", 257)
-	c.Assert(models.ValidatePassword(password), qt.IsNotNil)
+// assertSamePasswordRefusal checks that every variant got the same 400 the
+// fresh email got, and that it is the JSON:API error naming the password rule
+// by code, so the answer does not tell whether the email has an account.
+func assertSamePasswordRefusal(c *qt.C, answers map[string]string, code string) {
+	c.Helper()
+	fresh := answers["fresh"]
+	status, body, ok := strings.Cut(fresh, " ")
+	c.Assert(ok, qt.IsTrue)
+	c.Assert(status, qt.Equals, strconv.Itoa(http.StatusBadRequest))
+	c.Assert([]byte(body), checkers.JSONPathEquals("$.errors[0].code"), code)
+	c.Assert([]byte(body), checkers.JSONPathEquals("$.errors[0].error.errorCodes.password.code"), code)
+	for name, answer := range answers {
+		c.Assert(answer, qt.Equals, fresh, qt.Commentf("the %s answer", name))
+	}
+}
 
-	answers := refusedRegistrationAnswers(c, email, map[string]string{
-		"email":    email,
-		"name":     "Someone",
-		"password": password,
-	})
-	assertSameRefusal(c, answers, "password must be at most 256 characters long")
+// ValidatePassword refuses a password before the hash and before the
+// duplicate check: a new email and a known one get the same 400. The
+// personal rule takes the email and the name from the request, not from an
+// account, so it cannot tell them apart either.
+func TestHandleRegister_RefusedPasswordDoesNotRevealExistingAccount(t *testing.T) {
+	const email = "someone@example.com"
+	for _, tc := range []struct {
+		name     string
+		password string
+		code     string
+	}{
+		{name: "over 256 characters", password: strings.Repeat("x", 257), code: models.PasswordTooLongCode},
+		{name: "common", password: "Password123", code: models.PasswordCommonCode},
+		{name: "the email", password: "someone@example.com", code: models.PasswordPersonalCode},
+		{name: "a row of keys", password: "hjkl;'zx", code: models.PasswordPatternCode},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := qt.New(t)
+			answers := refusedRegistrationAnswers(c, email, map[string]string{
+				"email":    email,
+				"name":     "Someone",
+				"password": tc.password,
+			})
+			assertSamePasswordRefusal(c, answers, tc.code)
+		})
+	}
 }
 
 // A name the account could not keep is refused with a field error before the
@@ -432,7 +461,7 @@ func TestHandleRegister_InvalidNameDoesNotRevealExistingAccount(t *testing.T) {
 			answers := refusedRegistrationAnswers(c, email, map[string]string{
 				"email":    email,
 				"name":     tc.userName,
-				"password": "Password123",
+				"password": "Lantern-Pebble-42",
 			})
 			assertSameRefusal(c, answers, tc.message)
 		})
@@ -456,7 +485,7 @@ func TestHandleRegister_ApprovalModeCreatesPendingUserNoEmail(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":    "pending@example.com",
 		"name":     "Pending",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 
 	c.Assert(w.Code, qt.Equals, http.StatusOK)

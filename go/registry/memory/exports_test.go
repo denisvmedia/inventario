@@ -39,7 +39,7 @@ func TestExportRegistry_Memory_DeleteClearsRestorePipeline(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 
 	serviceRegistrySet := factorySet.CreateServiceRegistrySet()
 	createdUser, err := serviceRegistrySet.UserRegistry.Create(context.Background(), testUser)

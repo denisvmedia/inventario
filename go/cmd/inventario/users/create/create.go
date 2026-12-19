@@ -19,7 +19,8 @@ import (
 type Command struct {
 	command.Base
 
-	config Config
+	config    Config
+	blocklist shared.PasswordBlocklistConfig
 }
 
 // New creates the user creation command
@@ -53,6 +54,14 @@ INTERACTIVE MODE:
 
 PASSWORD REQUIREMENTS:
   • 8 to 256 characters, of any kind
+  • Not a common password, also when typed on another keyboard layout
+    (US, Russian, Czech) or without accents, and also with digits or
+    symbols at the start or the end when four or more characters remain
+  • Not "inventario", the email, the name, or a part of them
+  • Not one character or group of characters repeated, a sequence such
+    as abcdefgh or 12345678, or a row of keys such as qwertyui
+  • --password-blocklist-file (INVENTARIO_PASSWORD_BLOCKLIST_FILE) names a
+    file of more passwords to refuse, one per line
 
 VALIDATION:
   • Email format validation
@@ -71,13 +80,14 @@ Examples:
   inventario users create --dry-run --email="test@example.com" --tenant="acme"
 
   # Non-interactive mode
-  inventario users create --no-interactive --email="user@corp.com" --password="SecurePass123" --tenant="corp"`,
+  inventario users create --no-interactive --email="user@corp.com" --password="Lantern-Pebble-42" --tenant="corp"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return c.createUser(&c.config, dbConfig)
 		},
 	})
 
 	c.registerFlags()
+	shared.RegisterPasswordBlocklistFlags(c.Cmd(), &c.blocklist)
 
 	return c
 }
@@ -143,8 +153,13 @@ func (c *Command) createUser(cfg *Config, dbConfig *shared.DatabaseConfig) error
 		return fmt.Errorf("failed to collect user information: %w", err)
 	}
 
-	// 4. Handle dry run
+	// 4. Handle dry run. A dry run checks the password as the creation would,
+	// with the same email and name, so it does not promise a user the
+	// creation would refuse.
 	if cfg.DryRun {
+		if err := models.ValidatePassword(userReq.Password, models.PasswordContext{Email: userReq.Email, Name: userReq.Name}); err != nil {
+			return fmt.Errorf("password refused: %w", err)
+		}
 		fmt.Fprintln(out, "Would create user:")
 		c.printUserRequest(userReq)
 		fmt.Fprintln(out, "\n💡 To perform the actual creation, run the command without --dry-run")
@@ -176,7 +191,7 @@ func (c *Command) collectUserRequest(cfg *Config, adminService *admin.Service) (
 		return nil, err
 	}
 
-	password, err := c.collectPassword(cfg)
+	password, err := c.collectPassword(cfg, models.PasswordContext{Email: email, Name: name})
 	if err != nil {
 		return nil, err
 	}
@@ -247,14 +262,16 @@ func (c *Command) collectName(cfg *Config) (string, error) {
 	return name, nil
 }
 
-// collectPassword collects password from config or prompts user
-func (c *Command) collectPassword(cfg *Config) (string, error) {
+// collectPassword collects password from config or prompts user. The prompt
+// refuses a password the server would not store for the account pc
+// describes; a password from the config is checked when the user is created.
+func (c *Command) collectPassword(cfg *Config, pc models.PasswordContext) (string, error) {
 	password := cfg.Password
 	if password == "" {
 		ctx := context.Background()
 		reader := input.NewReader(os.Stdin, c.Cmd().OutOrStdout())
 		passwordField := input.NewPasswordField("Password", reader).
-			ValidateStrength()
+			ValidateStrength(pc)
 
 		value, err := passwordField.Prompt(ctx)
 		if err != nil {

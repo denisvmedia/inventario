@@ -12,6 +12,8 @@ import { GroupProvider } from "@/features/group/GroupContext"
 import { ConfirmProvider } from "@/hooks/useConfirm"
 import { stubImageLoading } from "@/test/image"
 import { renderWithProviders } from "@/test/render"
+import { passwordRuleRefusal } from "@/test/handlers/auth"
+import enAuth from "@/i18n/locales/en/auth.json"
 import { server } from "@/test/server"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
@@ -229,6 +231,29 @@ describe("<EditProfilePage />", () => {
     expect(await screen.findByTestId("password-server-error")).toHaveTextContent(
       /current password is incorrect/i
     )
+  })
+
+  it("shows the server's refusal of the new password under the new password field", async () => {
+    server.use(
+      ...baseUserHandlers,
+      msw.post(api("/auth/change-password"), () =>
+        HttpResponse.json(passwordRuleRefusal("new_password", "validation_password_common"), {
+          status: 400,
+        })
+      )
+    )
+    const user = userEvent.setup()
+    renderEdit()
+    await user.click(await screen.findByTestId("password-toggle"))
+    await user.type(await screen.findByTestId("current-password"), "old-pw-1")
+    await user.type(screen.getByTestId("new-password"), "New-secure-pw-1")
+    await user.type(screen.getByTestId("confirm-password"), "New-secure-pw-1")
+    await user.click(screen.getByTestId("change-password-submit"))
+
+    expect(await screen.findByTestId("new-password-error")).toHaveTextContent(
+      enAuth.validation.passwordCommon
+    )
+    expect(screen.queryByTestId("password-server-error")).not.toBeInTheDocument()
   })
 })
 

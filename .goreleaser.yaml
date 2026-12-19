@@ -41,6 +41,8 @@ archives:
     files:
       - LICENSE
       - README.md
+      - README.cs.md
+      - README.ru.md
 
 # Docker images are built by .github/workflows/docker.yml (matrix build on
 # native amd64/arm64 runners + buildx imagetools merge). Goreleaser keeps

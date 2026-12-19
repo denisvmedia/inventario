@@ -1,7 +1,7 @@
 ---
 title: Nastavení a účet
 description: Spravujte svůj profil v Inventariu, předvolby, heslo, dvoufaktorové ověření, relace, API tokeny a propojené způsoby přihlášení a stáhněte si kopii svých dat.
-sourceHash: "a9726582e47186d1f06dfd2582b828f0cc37e9ef"
+sourceHash: "c5b3cd12370b95894f14cdd6b0855347450b0273"
 ---
 
 Vše o vašem účtu, předvolbách a zabezpečení najdete na jednom místě. Na
@@ -272,7 +272,8 @@ formuláře pro heslo, který je na stránce **Upravit profil**.
 3. Do pole **Současné heslo** zadejte stávající heslo, do pole **Nové heslo**
    nové a potvrďte je. Ukazatel síly hesla vám pomůže zvolit silné heslo. Nové
    heslo se řídí [pravidly pro registraci](../getting-started/#create-your-account):
-   8 až 256 libovolných znaků.
+   8 až 256 libovolných znaků, a nesmí to být běžné heslo, vaše e-mailová
+   adresa ani jméno nebo jednoduchý vzor jako `abcdefgh`.
 4. Uložte je kliknutím na **Změnit heslo**.
 
 :::caution

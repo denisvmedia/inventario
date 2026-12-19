@@ -146,6 +146,8 @@
     "commandHint": "Type at least 2 characters to search.",
     "commandNoResults": "No results for \"{{query}}\".",
     "commandPlaceholder": "Type a command or search…",
+    "commandResultCount_one": "{{count}} result",
+    "commandResultCount_other": "{{count}} results",
     "commandSearchHandoff": "Search \"{{query}}\" across items, locations, files…",
     "commandTitle": "Command palette",
     "createGroup": "Create new group",

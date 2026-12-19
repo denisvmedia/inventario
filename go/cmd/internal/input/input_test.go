@@ -10,6 +10,7 @@ import (
 	qt "github.com/frankban/quicktest"
 
 	"go.5x5.cz/inventario/cmd/internal/input"
+	"go.5x5.cz/inventario/models"
 )
 
 func TestBoolField_Prompt(t *testing.T) {
@@ -434,54 +435,6 @@ func TestPatterns(t *testing.T) {
 			function: input.IsValidSlug,
 			expected: false,
 		},
-		{
-			name:     "valid password",
-			inputStr: "TestPassword123",
-			function: input.IsValidPassword,
-			expected: true,
-		},
-		{
-			name:     "invalid password",
-			inputStr: "weak",
-			function: input.IsValidPassword,
-			expected: false,
-		},
-		{
-			name:     "lower-case password",
-			inputStr: "testpassword",
-			function: input.IsValidPassword,
-			expected: true,
-		},
-		{
-			name:     "Czech password",
-			inputStr: "Žluťoučký7",
-			function: input.IsValidPassword,
-			expected: true,
-		},
-		{
-			name:     "Russian password",
-			inputStr: "Пароль2024",
-			function: input.IsValidPassword,
-			expected: true,
-		},
-		{
-			name:     "Russian password of 256 characters",
-			inputStr: strings.Repeat("ж", 256),
-			function: input.IsValidPassword,
-			expected: true,
-		},
-		{
-			name:     "password of fewer than 8 characters in more than 8 bytes",
-			inputStr: "Aa1жжж",
-			function: input.IsValidPassword,
-			expected: false,
-		},
-		{
-			name:     "password over 256 characters",
-			inputStr: strings.Repeat("ж", 257),
-			function: input.IsValidPassword,
-			expected: false,
-		},
 	}
 
 	for _, tt := range tests {
@@ -489,6 +442,34 @@ func TestPatterns(t *testing.T) {
 			c := qt.New(t)
 			result := tt.function(tt.inputStr)
 			c.Assert(result, qt.Equals, tt.expected)
+		})
+	}
+}
+
+func TestIsValidPassword(t *testing.T) {
+	account := models.PasswordContext{Email: "jana.novakova@example.com", Name: "Jana Nováková"}
+	tests := []struct {
+		name     string
+		password string
+		expected bool
+	}{
+		{name: "valid password", password: "TestPassword123", expected: true},
+		{name: "too short", password: "weak", expected: false},
+		{name: "lower-case password", password: "testpassword", expected: true},
+		{name: "Czech password", password: "Žluťoučký kůň 7", expected: true},
+		{name: "Russian password", password: "Морошка на болоте", expected: true},
+		{name: "Russian password of 256 characters", password: strings.Repeat("ж", 255) + "ы", expected: true},
+		{name: "password of fewer than 8 characters in more than 8 bytes", password: "Aa1жжж", expected: false},
+		{name: "password over 256 characters", password: strings.Repeat("ж", 257), expected: false},
+		{name: "common password with digits added", password: "Password123", expected: false},
+		{name: "the account's name", password: "Novakova2024", expected: false},
+		{name: "a row of keys", password: "hjkl;'zx", expected: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := qt.New(t)
+			c.Assert(input.IsValidPassword(tt.password, account), qt.Equals, tt.expected)
 		})
 	}
 }

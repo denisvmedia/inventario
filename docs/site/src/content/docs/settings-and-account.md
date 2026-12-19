@@ -273,7 +273,8 @@ except the password form, which is on the **Edit profile** page.
 3. Enter your **Current password**, then a **New password**, and confirm it. A
    strength meter helps you pick something strong. The new password follows
    the [sign-up rules](../getting-started/#create-your-account): 8 to 256
-   characters of any kind.
+   characters of any kind, and not a common password, your email address or
+   name, or a simple pattern such as `abcdefgh`.
 4. Click **Change password** to save.
 
 :::caution

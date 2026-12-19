@@ -13,9 +13,8 @@ KIND_CACHE_DIR="${KIND_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/inventario-kin
 KEEP_CLUSTER="${KEEP_CLUSTER:-false}"
 DELETE_EXISTING_CLUSTER="${DELETE_EXISTING_CLUSTER:-true}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
-# Must match k8s/dev/inventario/secret.yaml's INVENTARIO_MIGRATE_DATA_ADMIN_PASSWORD —
-# bumped from `admin123` after #1577 added password complexity rules.
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-Admin123}"
+# Must match k8s/dev/inventario/secret.yaml's INVENTARIO_MIGRATE_DATA_ADMIN_PASSWORD.
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-Change-Me-Admin-1}"
 EXPECTED_LOCATION_NAME="${EXPECTED_LOCATION_NAME:-Home}"
 
 PORT_FORWARD_LOG="$ARTIFACTS_DIR/inventario-port-forward.log"

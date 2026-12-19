@@ -29,7 +29,7 @@ import (
 // administrator's block that commits in between does, and check that the
 // request's own write leaves the block in place.
 
-const selfServicePassword = "Password123"
+const selfServicePassword = "Lantern-Pebble-42"
 
 // blockAfterRead deactivates an account right after a read of it returns,
 // once blockNextRead named it, and then revokes the account's refresh tokens
@@ -325,10 +325,10 @@ func TestChangePassword_BlockAfterAuthenticationStays(t *testing.T) {
 	env.gate.blockNextRead(env.user.ID)
 
 	rr := env.asOwner(c, http.MethodPost, "/change-password",
-		map[string]string{"current_password": selfServicePassword, "new_password": "NewPassword456"})
+		map[string]string{"current_password": selfServicePassword, "new_password": "Orchard-Velvet-27"})
 
 	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
 	stored := env.stored(c)
-	c.Assert(stored.CheckPassword("NewPassword456"), qt.IsTrue)
+	c.Assert(stored.CheckPassword("Orchard-Velvet-27"), qt.IsTrue)
 	c.Assert(stored.IsActive, qt.IsFalse)
 }

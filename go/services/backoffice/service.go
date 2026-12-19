@@ -234,7 +234,7 @@ func (s *Service) Bootstrap(ctx context.Context, req BootstrapRequest) (*Bootstr
 		generated = gp
 	}
 
-	if err := models.ValidatePassword(password); err != nil {
+	if err := models.ValidatePassword(password, models.PasswordContext{Email: email, Name: name}); err != nil {
 		return nil, errxtrace.Wrap("password validation failed", err)
 	}
 

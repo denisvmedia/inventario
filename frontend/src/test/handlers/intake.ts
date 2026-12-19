@@ -33,6 +33,8 @@ export interface FakeIntakeSource {
   wait_reason?: string
   error_code?: string
   file_ids: string[]
+  // Thumbnail URLs by size, given to every file of the source.
+  thumbnails?: Record<string, string>
 }
 
 export interface FakeIntakeSession {
@@ -148,11 +150,16 @@ function detail(s: FakeIntakeSession, status = 200, meta?: Record<string, number
         type: "intake_sessions",
         attributes: {
           ...sessionView(s),
-          sources: s.sources.map((src) => ({
+          sources: s.sources.map(({ thumbnails, ...src }) => ({
             ...src,
             session_id: s.id,
             attempts: 0,
-            files: src.file_ids.map((id) => ({ id, title: `${id}.jpg`, mime_type: "image/jpeg" })),
+            files: src.file_ids.map((id) => ({
+              id,
+              title: `${id}.jpg`,
+              mime_type: "image/jpeg",
+              thumbnails,
+            })),
           })),
           candidates: s.candidates.map((c) => ({ ...c, session_id: s.id })),
         },

@@ -49,7 +49,7 @@ if err != nil {
 email := value.(string)
 
 passwordField := input.NewPasswordField("Password", reader).
-    ValidateStrength()
+    ValidateStrength(models.PasswordContext{Email: email, Name: name})
 
 pwValue, err := passwordField.Prompt(ctx)
 if err != nil {
@@ -137,7 +137,7 @@ Accepted answers: `y`/`Y`/`yes`/`Yes`/`YES` for true, `n`/`N`/`no`/`No`/`NO` for
 ```go
 field := input.NewPasswordField("Password", reader).
     MinLength(8).
-    ValidateStrength()
+    ValidateStrength(models.PasswordContext{Email: email, Name: name})
 ```
 
 Passwords are **required and confirmed by default**.
@@ -146,7 +146,7 @@ Passwords are **required and confirmed by default**.
 - `Required()` / `Optional()` — set field requirement
 - `WithConfirmation()` / `NoConfirmation()` — enable/disable the confirmation prompt
 - `MinLength(n)` — minimum length
-- `ValidateStrength()` — require 8 to 256 characters
+- `ValidateStrength(models.PasswordContext)` — the server's password rule (`models.ValidatePassword`): 8 to 256 characters, and not a common password, the email or the name of the account, or a simple pattern. The prompt names the rule a refused password breaks
 - `ValidateCustom(func(string) error)` — custom validation
 - `SetReader(*Reader)` — swap the reader (used in tests)
 
@@ -173,7 +173,7 @@ Validation is attached per field via the `Validate*` methods listed above. Under
 
 - `IsValidEmail(string) bool`
 - `IsValidSlug(string) bool`
-- `IsValidPassword(string) bool` (8 to 256 characters)
+- `IsValidPassword(string, models.PasswordContext) bool` (`models.ValidatePassword`)
 
 A failed validation surfaces as an `AnswerError` (see `errors.go`), which the field's `Prompt` loop catches and re-prompts on. A missing required field surfaces as a `RequiredFieldError`.
 

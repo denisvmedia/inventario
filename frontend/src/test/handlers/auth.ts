@@ -62,3 +62,22 @@ export function transientServerError() {
     ),
   ]
 }
+
+// passwordRuleRefusal is the 400 body the server sends when the password rule
+// (models.ValidatePassword) refuses a new password: a JSON:API error whose
+// code names the rule, with the same code on the field it refused.
+export function passwordRuleRefusal(field: string, code: string, message = "password refused") {
+  return {
+    errors: [
+      {
+        status: "Bad Request",
+        code,
+        error: {
+          type: "validation.Errors",
+          error: { [field]: message },
+          errorCodes: { [field]: { code } },
+        },
+      },
+    ],
+  }
+}

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { useResetPassword } from "@/features/auth/hooks"
 import { resetPasswordSchema, type ResetPasswordInput } from "@/features/auth/schemas"
+import { passwordRuleMessage } from "@/features/auth/passwordRule"
 import { parseServerError } from "@/lib/server-error"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { FieldError } from "@/components/FieldError"
@@ -51,6 +52,11 @@ export function ResetPasswordPage() {
       })
       setSuccessMessage(message || t("auth:reset.successFallback"))
     } catch (err) {
+      const passwordRule = passwordRuleMessage(err)
+      if (passwordRule) {
+        form.setError("password", { type: "server", message: passwordRule }, { shouldFocus: true })
+        return
+      }
       setServerError(parseServerError(err, t("auth:reset.errorGeneric")))
     }
   }

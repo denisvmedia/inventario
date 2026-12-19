@@ -273,7 +273,8 @@ setup / init-data Job reads it via `secretKeyRef` to run
 + longevity, with `mfaEnforced=false` so the operator can sign in password-only
 (a Helm Job can't complete interactive TOTP enrollment, and an MFA-enforced
 operator with no secret row fails closed with HTTP 501 at login). Same
-rule as the admin password (8 to 256 characters).
+rule as the admin password (8 to 256 characters, and not a common password,
+the operator's email or name, or a simple pattern).
 Per-PR previews inline a dev value (`setupJob.initData.backofficeUserPassword`)
 in `applicationset-pr.yaml` instead. Leave `backoffice.password` empty only if
 you do NOT want a back-office operator on these envs — the Job's bootstrap step
@@ -476,7 +477,7 @@ chmod 600 infra/vm/secrets/secrets.local.yaml
 #    (step 2b) ONLY to get a PR comment when a preview does not come up.
 #    Fill backoffice.password (step 4 above) ONLY for the demo/preview
 #    /backoffice/login operator on master + longevity (8 to 256
-#    characters); leave it empty to skip the back-office operator there
+#    characters, not a common password); leave it empty to skip the back-office operator there
 #    (per-PR previews inline their own via setupJob.initData.backofficeUserPassword).
 #    Fill anthropic.api_key (step 7 above) ONLY to turn the AI-vision feature
 #    on for master + longevity — and mind the boot-ordering hazard noted there.

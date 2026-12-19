@@ -285,7 +285,7 @@ func TestHandleRegister_VerificationEmailIsSentAfterRequestCancellation(t *testi
 	body, err := json.Marshal(map[string]string{
 		"email":    "new-user@example.com",
 		"name":     "New User",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 	c.Assert(err, qt.IsNil)
 

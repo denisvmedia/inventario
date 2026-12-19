@@ -20,6 +20,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"go.5x5.cz/inventario/apiserver"
+	"go.5x5.cz/inventario/internal/checkers"
 	"go.5x5.cz/inventario/jsonapi"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
@@ -584,8 +585,8 @@ func TestAuthAPI_Login(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	// Set password hash for "Password123"
-	testUser.SetPassword("Password123")
+	// Set password hash for "Lantern-Pebble-42"
+	testUser.SetPassword("Lantern-Pebble-42")
 
 	userRegistry := &mockUserRegistryForAuth{
 		users: map[string]*models.User{
@@ -612,7 +613,7 @@ func TestAuthAPI_Login(t *testing.T) {
 			name: "successful login",
 			requestBody: map[string]string{
 				"email":    "test@example.com",
-				"password": "Password123",
+				"password": "Lantern-Pebble-42",
 			},
 			expectedStatus: http.StatusOK,
 			checkResponse: func(t *testing.T, resp *httptest.ResponseRecorder) {
@@ -640,7 +641,7 @@ func TestAuthAPI_Login(t *testing.T) {
 			name: "invalid email",
 			requestBody: map[string]string{
 				"email":    "nonexistent@example.com",
-				"password": "Password123",
+				"password": "Lantern-Pebble-42",
 			},
 			expectedStatus: http.StatusUnauthorized,
 		},
@@ -655,7 +656,7 @@ func TestAuthAPI_Login(t *testing.T) {
 		{
 			name: "missing email",
 			requestBody: map[string]string{
-				"password": "Password123",
+				"password": "Lantern-Pebble-42",
 			},
 			expectedStatus: http.StatusBadRequest,
 		},
@@ -723,7 +724,7 @@ func TestAuthAPI_Login_FailuresPayTheSameHashingWork(t *testing.T) {
 		Name:     "Password User",
 		IsActive: true,
 	}
-	c.Assert(withPassword.SetPassword("Password123"), qt.IsNil)
+	c.Assert(withPassword.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	oauthOnly := &models.User{
 		TenantAwareEntityID: models.TenantAwareEntityID{
 			EntityID: models.EntityID{ID: "user-oauth-only"},
@@ -2185,7 +2186,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 
 		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
 			CurrentPassword: "OldPassword123",
-			NewPassword:     "NewPassword456",
+			NewPassword:     "Orchard-Velvet-27",
 		})
 
 		router := chi.NewRouter()
@@ -2197,7 +2198,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		// Verify the password was actually updated in the registry.
 		updated, err := userRegistry.Get(context.Background(), "user-123")
 		c.Assert(err, qt.IsNil)
-		c.Assert(updated.CheckPassword("NewPassword456"), qt.IsTrue)
+		c.Assert(updated.CheckPassword("Orchard-Velvet-27"), qt.IsTrue)
 		c.Assert(updated.CheckPassword("OldPassword123"), qt.IsFalse)
 	})
 
@@ -2210,7 +2211,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 
 		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
 			CurrentPassword: "WrongPassword999",
-			NewPassword:     "NewPassword456",
+			NewPassword:     "Orchard-Velvet-27",
 		})
 
 		router := chi.NewRouter()
@@ -2278,10 +2279,47 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		router.ServeHTTP(resp, req)
 
 		c.Assert(resp.Code, qt.Equals, http.StatusBadRequest)
-		c.Assert(resp.Body.String(), qt.Equals, "password must be at most 256 characters long\n")
+		c.Assert(resp.Body.Bytes(), checkers.JSONPathEquals("$.errors[0].code"), models.PasswordTooLongCode)
+		c.Assert(resp.Body.Bytes(), checkers.JSONPathEquals("$.errors[0].error.error.new_password"), "password must be at most 256 characters long")
 		stored, err := userRegistry.Get(context.Background(), "user-123")
 		c.Assert(err, qt.IsNil)
 		c.Assert(stored.CheckPassword("OldPassword123"), qt.IsTrue)
+	})
+
+	t.Run("new password that the password rule refuses is rejected with its code", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			password string
+			code     string
+		}{
+			{name: "common", password: "Password123", code: models.PasswordCommonCode},
+			{name: "the user's email", password: "test@example.com!", code: models.PasswordPersonalCode},
+			{name: "the user's name", password: "Test User 1990", code: models.PasswordPersonalCode},
+			{name: "a pattern", password: "hjkl;'zx", code: models.PasswordPatternCode},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				c := qt.New(t)
+				testUser := setupUser(t)
+				userRegistry := &mockUserRegistryForAuth{users: map[string]*models.User{"user-123": testUser}}
+				authHandler := apiserver.Auth(apiserver.AuthParams{UserRegistry: userRegistry, JWTSecret: jwtSecret})
+
+				req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
+					CurrentPassword: "OldPassword123",
+					NewPassword:     tc.password,
+				})
+
+				router := chi.NewRouter()
+				authHandler(router)
+				router.ServeHTTP(resp, req)
+
+				c.Assert(resp.Code, qt.Equals, http.StatusBadRequest)
+				c.Assert(resp.Body.Bytes(), checkers.JSONPathEquals("$.errors[0].code"), tc.code)
+				c.Assert(resp.Body.Bytes(), checkers.JSONPathEquals("$.errors[0].error.errorCodes.new_password.code"), tc.code)
+				stored, err := userRegistry.Get(context.Background(), "user-123")
+				c.Assert(err, qt.IsNil)
+				c.Assert(stored.CheckPassword("OldPassword123"), qt.IsTrue)
+			})
+		}
 	})
 
 	t.Run("missing current password", func(t *testing.T) {
@@ -2291,7 +2329,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		authHandler := apiserver.Auth(apiserver.AuthParams{UserRegistry: userRegistry, JWTSecret: jwtSecret})
 
 		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
-			NewPassword: "NewPassword456",
+			NewPassword: "Orchard-Velvet-27",
 		})
 
 		router := chi.NewRouter()
@@ -2325,7 +2363,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 
 		req, resp := makeRequest(t, "", apiserver.ChangePasswordRequest{
 			CurrentPassword: "OldPassword123",
-			NewPassword:     "NewPassword456",
+			NewPassword:     "Orchard-Velvet-27",
 		})
 
 		router := chi.NewRouter()
@@ -2352,7 +2390,7 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 
 		req, resp := makeRequest(t, makeToken(t), apiserver.ChangePasswordRequest{
 			CurrentPassword: "OldPassword123",
-			NewPassword:     "NewPassword456",
+			NewPassword:     "Orchard-Velvet-27",
 		})
 
 		router := chi.NewRouter()

@@ -1,7 +1,7 @@
 ---
 title: Vlastní hosting
 description: Provozujte vlastní instanci Inventaria pomocí Docker Compose a najděte odkazy na příručky pro provozovatele.
-sourceHash: "6116266d37f1db2f30d8e0b41b24caac51d03be9"
+sourceHash: "98273a0c547e001e549e80819dc73a8e1fc6bfa1"
 ---
 
 Inventario je open source, takže ho můžete provozovat na vlastním počítači nebo serveru a mít svůj inventář zcela pod kontrolou. Tato stránka vám pomůže začít a odkáže vás na podrobnější příručky pro provozovatele.
@@ -49,7 +49,7 @@ mimo něj.
 
    První spuštění trvá několik minut: sestaví se obraz, připraví PostgreSQL, proběhnou migrace a vytvoří se výchozí uživatel s rolí správce.
 
-3. Otevřete `http://localhost:3333` a přihlaste se výchozími přihlašovacími údaji (`admin@example.com` / `Admin123`).
+3. Otevřete `http://localhost:3333` a přihlaste se výchozími přihlašovacími údaji (`admin@example.com` / `Change-Me-Admin-1`).
 
 Úplný návod, včetně konfiguračních proměnných, umístění dat, upgradů a řešení problémů, najdete v souboru [QUICKSTART.md](https://github.com/denisvmedia/inventario/blob/master/QUICKSTART.md) v repozitáři.
 
@@ -112,6 +112,53 @@ posledního spuštění, nastavte klíč, který server tehdy vypsal. Zálohu
 podepsanou jiným klíčem naimportujete, když ji aktuálním klíčem znovu
 podepíšete příkazem `inventario backup resign <soubor>`, který potřebuje jen
 aktuální klíč; znovu podepisujte jen soubor, kterému důvěřujete.
+
+## Odmítání dalších hesel {#refuse-more-passwords}
+
+Inventario odmítá [běžná hesla](../getting-started/#create-your-account) podle
+zabudovaného seznamu asi 144 000 hesel: 100 000 nejčastějších hesel z uniklého
+souboru 10 milionů hesel, který shromáždil Mark Burnett, a 100 000 hesel, která
+britské National Cyber Security Centre zveřejnilo z Have I Been Pwned. Chcete-li
+odmítat další, třeba název vaší organizace a jejích produktů nebo větší
+uniklý seznam, dejte serveru jejich soubor:
+
+- proměnná `INVENTARIO_PASSWORD_BLOCKLIST_FILE`, `--password-blocklist-file`
+  nebo klíč `password_blocklist_file` na nejvyšší úrovni konfiguračního
+  souboru;
+- text v UTF-8, jedno heslo na řádek. Prázdné řádky se přeskakují a na
+  velikosti písmen nezáleží. Soubor, jehož název končí na `.gz`, se čte jako
+  gzip.
+
+Soubor doplňuje zabudovaný seznam a na jeho položky se vztahují stejné
+varianty: položka `acme` odmítne i `Acme2024!` a `acme` napsané s klávesnicí
+přepnutou na ruštinu. Položka kratší než čtyři znaky se neuplatní nikdy:
+heslo má aspoň 8 znaků a číslice nebo symboly pravidlo pomine, jen když
+zbudou aspoň čtyři. `inventario run` soubor načte při spuštění a do logu
+zapíše, kolik hesel obsahuje; každé zabere 8 bajtů paměti, takže 10 milionů
+zabere asi 80 MB. Soubor, který nejde přečíst, server zastaví. Stejné nastavení
+berou i příkazy, které nastavují hesla: `inventario users create`,
+`users update`, `backoffice bootstrap` a `db migrate data`.
+
+S Docker Compose soubor připojte a proměnnou nastavte v
+`docker-compose.override.yaml`:
+
+```yaml
+services:
+  inventario:
+    volumes:
+      - ./password-blocklist.txt.gz:/etc/inventario/password-blocklist.txt.gz:ro
+    environment:
+      INVENTARIO_PASSWORD_BLOCKLIST_FILE: /etc/inventario/password-blocklist.txt.gz
+```
+
+S Helm chartem ho připojte přes `extraVolumes` a `extraVolumeMounts`
+a proměnnou nastavte přes ConfigMap v `extraEnvFrom`.
+
+`extraEnvFrom` dosáhne jen na Deploymenty serveru a výše uvedený override
+jen na službu `inventario`. Kroky nastavení (setup Joby chartu,
+`inventario-init-data` v Compose) běží bez doplňkového seznamu; jen vytvářejí
+administrátora a operátora back office z hesel, která sami nastavíte,
+a zabudovaný seznam se na ně dál vztahuje.
 
 ## Sledování instance {#monitoring-your-instance}
 

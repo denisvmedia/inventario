@@ -72,7 +72,7 @@ func (f *moverPGFixture) newUser(c *qt.C, email string) *models.User {
 		Name:                email,
 		IsActive:            true,
 	}
-	c.Assert(u.SetPassword("Password123"), qt.IsNil)
+	c.Assert(u.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	created, err := f.fs.UserRegistry.Create(f.ctx, u)
 	c.Assert(err, qt.IsNil)
 	return created
@@ -158,7 +158,7 @@ func TestUserTenantMover_Postgres_MovesAnEmptyUser(t *testing.T) {
 	c.Assert(moved.DefaultGroupID, qt.IsNil)
 	c.Assert(moved.AvatarPath, qt.IsNotNil)
 	c.Assert(*moved.AvatarPath, qt.Equals, photo)
-	c.Assert(moved.CheckPassword("Password123"), qt.IsTrue)
+	c.Assert(moved.CheckPassword("Lantern-Pebble-42"), qt.IsTrue)
 	c.Assert(f.storedTenant(c, user), qt.Equals, f.to)
 
 	c.Assert(f.sessions(c, user), qt.Equals, 0)

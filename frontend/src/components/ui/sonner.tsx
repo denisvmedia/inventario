@@ -12,6 +12,8 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 import { useTheme } from "@/components/theme-provider"
 import { TOAST_BOTTOM_INSET_PROPERTY } from "@/components/ui/dialog-phone"
+import { LiveAnnouncer } from "@/components/ui/live-announcer"
+import { announceToasts } from "@/components/ui/toast-announcer"
 import { useToasterFocus } from "@/components/ui/toaster-focus"
 
 // Below `sm` a full-screen dialog sets this property to the height of its
@@ -26,29 +28,35 @@ const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme()
   useToasterFocus()
 
+  // The toasts are said through the LiveAnnouncer, once the focus has
+  // settled; see announceToasts.
   return (
-    <Sonner
-      theme={theme as ToasterProps["theme"]}
-      className="toaster group"
-      offset={offset}
-      mobileOffset={mobileOffset}
-      icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
-      }}
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as CSSProperties
-      }
-      {...props}
-    />
+    <>
+      <LiveAnnouncer />
+      <Sonner
+        ref={announceToasts}
+        theme={theme as ToasterProps["theme"]}
+        className="toaster group"
+        offset={offset}
+        mobileOffset={mobileOffset}
+        icons={{
+          success: <CircleCheckIcon className="size-4" />,
+          info: <InfoIcon className="size-4" />,
+          warning: <TriangleAlertIcon className="size-4" />,
+          error: <OctagonXIcon className="size-4" />,
+          loading: <Loader2Icon className="size-4 animate-spin" />,
+        }}
+        style={
+          {
+            "--normal-bg": "var(--popover)",
+            "--normal-text": "var(--popover-foreground)",
+            "--normal-border": "var(--border)",
+            "--border-radius": "var(--radius)",
+          } as CSSProperties
+        }
+        {...props}
+      />
+    </>
   )
 }
 

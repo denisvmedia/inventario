@@ -140,7 +140,7 @@ func TestHandleRegister_ClosedModeNoInviteReturns403(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":    "no-invite@example.com",
 		"name":     "No Invite",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 	c.Assert(w.Code, qt.Equals, http.StatusForbidden)
 	c.Assert(userReg.users, qt.HasLen, 0, qt.Commentf("no user should be created when registration is closed"))
@@ -171,7 +171,7 @@ func TestHandleRegister_ClosedModeValidInviteCreatesActiveUser(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":        "invitee@example.com",
 		"name":         "Invitee",
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 		"invite_token": token,
 	})
 
@@ -229,7 +229,7 @@ func TestHandleRegister_ClosedModeExpiredInviteReturns400(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":        "expired@example.com",
 		"name":         "Expired",
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 		"invite_token": token,
 	})
 
@@ -255,7 +255,7 @@ func TestHandleRegister_ClosedModeUsedInviteReturns400(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":        "used@example.com",
 		"name":         "Used",
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 		"invite_token": token,
 	})
 
@@ -281,7 +281,7 @@ func TestHandleRegister_ClosedModeUnknownInviteReturns400(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":        "unknown@example.com",
 		"name":         "Unknown",
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 		"invite_token": "this-token-does-not-exist",
 	})
 
@@ -326,7 +326,7 @@ func TestHandleRegister_CrossTenantModeIsolation(t *testing.T) {
 	closedResp := postRegister(c, closedRouter, map[string]string{
 		"email":    "user-a@example.com",
 		"name":     "User A",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 	c.Assert(closedResp.Code, qt.Equals, http.StatusForbidden,
 		qt.Commentf("tenant in closed mode must reject no-invite registration"))
@@ -334,7 +334,7 @@ func TestHandleRegister_CrossTenantModeIsolation(t *testing.T) {
 	openResp := postRegister(c, openRouter, map[string]string{
 		"email":    "user-b@example.com",
 		"name":     "User B",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 	c.Assert(openResp.Code, qt.Equals, http.StatusOK,
 		qt.Commentf("tenant in open mode must accept no-invite registration"))
@@ -363,7 +363,7 @@ func TestHandleRegister_OpenModeWithoutInviteStillWorks(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":    "open@example.com",
 		"name":     "Open",
-		"password": "Password123",
+		"password": "Lantern-Pebble-42",
 	})
 	c.Assert(w.Code, qt.Equals, http.StatusOK)
 	c.Assert(registerStatus(c, w), qt.Equals, apiserver.RegistrationStatusVerificationRequired)
@@ -399,7 +399,7 @@ func TestHandleRegister_ClosedModeInviteWithMatchingEmailCreatesActiveUser(t *te
 	w := postRegister(c, r, map[string]string{
 		"email":        "Match@Example.com",
 		"name":         "Matching Invitee",
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 		"invite_token": token,
 	})
 
@@ -436,7 +436,7 @@ func TestHandleRegister_ClosedModeInviteWithMismatchEmailRejected(t *testing.T) 
 	w := postRegister(c, r, map[string]string{
 		"email":        "other@example.com",
 		"name":         "Wrong Invitee",
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 		"invite_token": token,
 	})
 
@@ -473,7 +473,7 @@ func TestHandleRegister_ClosedModeLegacyInviteIgnoresEmail(t *testing.T) {
 	w := postRegister(c, r, map[string]string{
 		"email":        "whoever@example.com",
 		"name":         "Whoever",
-		"password":     "Password123",
+		"password":     "Lantern-Pebble-42",
 		"invite_token": token,
 	})
 

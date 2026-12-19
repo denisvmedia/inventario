@@ -7,6 +7,8 @@ import userEvent from "@testing-library/user-event"
 import { ResetPasswordPage } from "@/pages/auth/ResetPasswordPage"
 import { AuthProvider } from "@/features/auth/AuthContext"
 import { renderWithProviders } from "@/test/render"
+import { passwordRuleRefusal } from "@/test/handlers/auth"
+import enAuth from "@/i18n/locales/en/auth.json"
 import { server } from "@/test/server"
 import { clearAuth } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
@@ -77,5 +79,25 @@ describe("<ResetPasswordPage />", () => {
     await waitFor(() =>
       expect(screen.getByTestId("reset-success")).toHaveTextContent(/password updated/i)
     )
+  })
+
+  it("shows the server's refusal of the new password under the password field", async () => {
+    server.use(
+      msw.post(api("/reset-password"), () =>
+        HttpResponse.json(passwordRuleRefusal("new_password", "validation_password_personal"), {
+          status: 400,
+        })
+      )
+    )
+    const user = userEvent.setup()
+    renderReset("/reset-password?token=tok-1")
+    await user.type(screen.getByTestId("password"), "LongEnough123")
+    await user.type(screen.getByTestId("confirm-password"), "LongEnough123")
+    await user.click(screen.getByTestId("submit-button"))
+
+    expect(await screen.findByTestId("password-error")).toHaveTextContent(
+      enAuth.validation.passwordPersonal
+    )
+    expect(screen.queryByTestId("reset-success")).not.toBeInTheDocument()
   })
 })

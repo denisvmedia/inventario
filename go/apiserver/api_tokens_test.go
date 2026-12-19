@@ -32,7 +32,7 @@ import (
 // token's scope and group, the owner's live role, CSRF for sessions, rate
 // limits and the audit rows.
 
-const apiTokenTestPassword = "Password123"
+const apiTokenTestPassword = "Lantern-Pebble-42"
 
 type apiTokenEnv struct {
 	c       *qt.C

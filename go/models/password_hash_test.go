@@ -77,7 +77,8 @@ func TestComparePassword_BareBcryptHash(t *testing.T) {
 func TestUser_SetPassword_LongPassword(t *testing.T) {
 	models.SetBcryptCostForTesting(t, bcrypt.MinCost)
 	c := qt.New(t)
-	password := strings.Repeat("пароль ", 30) // 210 characters, 390 bytes
+	// 156 characters, 285 bytes.
+	password := "длинная фраза из простых русских слов, которую трудно угадать, но легко запомнить, если повторять её каждый день по дороге на работу и обратно домой вечером"
 	user := &models.User{}
 
 	c.Assert(user.SetPassword(password), qt.IsNil)

@@ -35,7 +35,7 @@ func TestRestoreService_ClearExistingData_RecursiveDelete(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	_, err := registrySet.UserRegistry.Create(c.Context(), testUser)
 	c.Assert(err, qt.IsNil)
 
@@ -147,7 +147,7 @@ func TestRestoreService_ClearExistingData_MultipleLocations(t *testing.T) {
 		Name:     "Test User",
 		IsActive: true,
 	}
-	testUser.SetPassword("Password123")
+	testUser.SetPassword("Lantern-Pebble-42")
 	tUser, err := factorySet.UserRegistry.Create(c.Context(), testUser)
 	c.Assert(err, qt.IsNil)
 	ctx := appctx.WithUser(c.Context(), tUser)

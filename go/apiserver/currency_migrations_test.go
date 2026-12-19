@@ -481,7 +481,7 @@ func TestCurrencyMigrations_NonAdmin_Returns403(t *testing.T) {
 		Name:                "Member User",
 		IsActive:            true,
 	}
-	must.Assert(memberTemplate.SetPassword("Password123"))
+	must.Assert(memberTemplate.SetPassword("Lantern-Pebble-42"))
 	memberUser := must.Must(params.FactorySet.UserRegistry.Create(context.Background(), memberTemplate))
 	must.Must(params.FactorySet.GroupMembershipRegistry.Create(context.Background(), models.GroupMembership{
 		TenantAwareEntityID: models.TenantAwareEntityID{TenantID: tenantID},

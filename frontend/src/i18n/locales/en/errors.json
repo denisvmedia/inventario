@@ -103,6 +103,9 @@
     "validation_not_in_invalid": "must not be in list",
     "validation_not_nil_required": "is required",
     "validation_oauth_provider_invalid": "unsupported OAuth provider",
+    "validation_password_common": "password is one of the most common passwords, or one of them with digits or symbols added",
+    "validation_password_pattern": "password must not be one character or group of characters repeated, a sequence such as abcdefgh, or a row of keys such as qwertyui",
+    "validation_password_personal": "password must not be the service name, your email or your name, or a part of them",
     "validation_password_too_long": "password must be at most 256 characters long",
     "validation_password_too_short": "password must be at least 8 characters long",
     "validation_required": "cannot be blank"

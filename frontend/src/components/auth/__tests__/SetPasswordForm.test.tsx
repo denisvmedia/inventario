@@ -7,6 +7,8 @@ import userEvent from "@testing-library/user-event"
 import { SetPasswordForm } from "@/components/auth/SetPasswordForm"
 import { AuthProvider } from "@/features/auth/AuthContext"
 import { renderWithProviders } from "@/test/render"
+import { passwordRuleRefusal } from "@/test/handlers/auth"
+import enAuth from "@/i18n/locales/en/auth.json"
 import { server } from "@/test/server"
 import { clearAuth, setAccessToken } from "@/lib/auth-storage"
 import { __resetGroupContextForTests } from "@/lib/group-context"
@@ -88,5 +90,25 @@ describe("<SetPasswordForm />", () => {
     await user.type(screen.getByTestId("set-confirm-password"), "Super-strong-pw1")
     await user.click(screen.getByTestId("set-password-submit"))
     expect(await screen.findByTestId("set-password-server-error")).toBeInTheDocument()
+  })
+
+  it("shows the server's refusal of the new password under the password field", async () => {
+    server.use(
+      msw.post(api("/auth/change-password"), () =>
+        HttpResponse.json(passwordRuleRefusal("new_password", "validation_password_pattern"), {
+          status: 400,
+        })
+      )
+    )
+    renderForm()
+    const user = userEvent.setup()
+    await user.type(await screen.findByTestId("set-new-password"), "Super-strong-pw1")
+    await user.type(screen.getByTestId("set-confirm-password"), "Super-strong-pw1")
+    await user.click(screen.getByTestId("set-password-submit"))
+
+    expect(await screen.findByTestId("set-new-password-error")).toHaveTextContent(
+      enAuth.validation.passwordPattern
+    )
+    expect(screen.queryByTestId("set-password-server-error")).not.toBeInTheDocument()
   })
 })

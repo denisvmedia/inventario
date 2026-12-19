@@ -34,6 +34,14 @@
 # Other databases use fallback implementations with reduced performance
 db_dsn: "{{.Database.DSN}}"
 
+# A file of passwords to refuse besides the built-in list of common
+# passwords, for 'inventario run' and the commands that set passwords
+# (users create, users update, backoffice bootstrap, db migrate data).
+# UTF-8, one password per line; a name ending in .gz is read as gzip.
+# A file that cannot be read stops the command.
+# The variable is INVENTARIO_PASSWORD_BLOCKLIST_FILE.
+# password_blocklist_file: "/etc/inventario/password-blocklist.txt.gz"
+
 run:
   # Network address and port where the server will listen
   # Format: "[host]:port" (e.g., ":8080", "localhost:3333", "0.0.0.0:8080")

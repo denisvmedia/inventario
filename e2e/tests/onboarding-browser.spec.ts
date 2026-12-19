@@ -69,7 +69,7 @@ test.describe('Onboarding through the browser', () => {
     request,
   }) => {
     const email = freshEmail();
-    const password = 'Password123!';
+    const password = 'Lantern-Pebble-42!';
     const name = 'Studio camera';
     const serial = 'SNC8286';
 
@@ -157,7 +157,7 @@ test.describe('Onboarding through the browser', () => {
     request,
   }) => {
     const email = freshEmail();
-    const firstPassword = 'Password123!';
+    const firstPassword = 'Lantern-Pebble-42!';
     const secondPassword = 'BrandNewPassword456!';
     const name = 'Onboarding Browser';
 

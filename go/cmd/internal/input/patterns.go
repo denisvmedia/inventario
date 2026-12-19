@@ -23,8 +23,8 @@ func IsValidSlug(slug string) bool {
 }
 
 // IsValidPassword reports whether password meets the rules the server
-// stores a password by (models.ValidatePassword), so the prompt refuses
-// exactly what the command would.
-func IsValidPassword(password string) bool {
-	return models.ValidatePassword(password) == nil
+// stores a password by (models.ValidatePassword) for the account pc
+// describes, so the prompt refuses exactly what the command would.
+func IsValidPassword(password string, pc models.PasswordContext) bool {
+	return models.ValidatePassword(password, pc) == nil
 }

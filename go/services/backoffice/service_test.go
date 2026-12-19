@@ -2,11 +2,14 @@ package backoffice_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/jellydator/validation"
 
 	"go.5x5.cz/inventario/cmd/inventario/shared"
+	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/memory"
 	"go.5x5.cz/inventario/services/backoffice"
@@ -213,6 +216,77 @@ func TestService_BootstrapRejectsForceAndEnsure(t *testing.T) {
 	c.Assert(err.Error(), qt.Contains, "mutually exclusive")
 
 	// The contradiction is rejected before any write — the table stays empty.
+	users, err := fs.BackofficeUserRegistry.List(ctx)
+	c.Assert(err, qt.IsNil)
+	c.Assert(users, qt.HasLen, 0)
+}
+
+// TestService_BootstrapSameEmailDoesNotCheckThePassword pins that a re-run for
+// an operator that exists never reaches the password rule: Helm and Compose
+// run bootstrap on every deploy, and a configured password the rule refuses
+// must not stop a deploy whose operator was created before.
+func TestService_BootstrapSameEmailDoesNotCheckThePassword(t *testing.T) {
+	c := qt.New(t)
+	setupMemoryAsPostgres(c)
+	svc := newService(c)
+	ctx := context.Background()
+
+	_, err := svc.Bootstrap(ctx, backoffice.BootstrapRequest{
+		Email: "admin@example.com",
+		Name:  "Ops Admin",
+	})
+	c.Assert(err, qt.IsNil)
+
+	res, err := svc.Bootstrap(ctx, backoffice.BootstrapRequest{
+		Email:    "admin@example.com",
+		Name:     "Ops Admin",
+		Password: "Admin123",
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(res.AlreadyExisted, qt.IsTrue)
+}
+
+// TestService_BootstrapEnsureDoesNotCheckThePassword pins the same for Ensure
+// with another operator in place: the no-op answer comes before the rule.
+func TestService_BootstrapEnsureDoesNotCheckThePassword(t *testing.T) {
+	c := qt.New(t)
+	setupMemoryAsPostgres(c)
+	svc := newService(c)
+	ctx := context.Background()
+
+	_, err := svc.Bootstrap(ctx, backoffice.BootstrapRequest{
+		Email: "existing@example.com",
+		Name:  "Existing Op",
+	})
+	c.Assert(err, qt.IsNil)
+
+	res, err := svc.Bootstrap(ctx, backoffice.BootstrapRequest{
+		Email:    "operator@inventario.example",
+		Name:     "Chart Operator",
+		Password: "Admin123",
+		Ensure:   true,
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(res.EnsuredExisting, qt.IsTrue)
+}
+
+// TestService_BootstrapRefusesACommonPasswordForANewOperator pins that a new
+// operator goes through the password rule, and that nothing is written.
+func TestService_BootstrapRefusesACommonPasswordForANewOperator(t *testing.T) {
+	c := qt.New(t)
+	fs := setupMemoryAsPostgres(c)
+	svc := newService(c)
+	ctx := context.Background()
+
+	_, err := svc.Bootstrap(ctx, backoffice.BootstrapRequest{
+		Email:    "operator@inventario.example",
+		Name:     "Chart Operator",
+		Password: "Password123",
+	})
+	verr, ok := errors.AsType[validation.Error](err)
+	c.Assert(ok, qt.IsTrue, qt.Commentf("error: %v", err))
+	c.Assert(verr.Code(), qt.Equals, models.PasswordCommonCode)
+
 	users, err := fs.BackofficeUserRegistry.List(ctx)
 	c.Assert(err, qt.IsNil)
 	c.Assert(users, qt.HasLen, 0)

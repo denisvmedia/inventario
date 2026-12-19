@@ -70,6 +70,34 @@ the test or weakening the threshold globally.
   (`components/ui/toaster-focus.ts`) holds Sonner's timers while a toast or
   its action has the focus, and Escape on a toast dismisses it.
 
+## Announcements
+
+- **Toasts are said through the app's live region.** `LiveAnnouncer`
+  (`components/ui/live-announcer.tsx`), mounted with the `Toaster` in
+  both shells, is one polite region that is on the page before anything
+  is said in it. `announceToasts` (`components/ui/toast-announcer.ts`)
+  turns Sonner's own region off and passes it every toast. A toast is
+  said once the focus has been on one control, not `<body>`, for half a
+  second, and three seconds after it showed at the latest. VoiceOver drops
+  a toast said at the moment a closing dialog moves the focus (#3396);
+  said later, it follows the name of the new focus target.
+- **A message that comes with a focus move goes through `announce()`.**
+  Mounting a live region together with its text, or changing it as the
+  focus moves, is the bug above again.
+- **A status that changes in place is on the page before its text.** A
+  result count is a `role="status"` element mounted empty, emptied while
+  a search runs and filled when it settles, so each outcome is a change,
+  as in the command palette. A visible line that says the same as the
+  status takes `aria-hidden`, so it is not read twice.
+- **Name a field once.** A screen reader reads the placeholder of an empty
+  field (VoiceOver says "8 characters" for the dots of a password
+  placeholder) and the description on every focus. Leave out a
+  placeholder that repeats a visible label or shows a mask such as dots.
+  Keep one that adds a short hint (the registration password's "At least 8
+  characters"), and keep it where it is the only visible cue of a field
+  without a visible label (the All Items search). Put long help behind a
+  button next to the field, as the All Items search does.
+
 ## Labels
 
 - **Every form field has a programmatic label.** Either:

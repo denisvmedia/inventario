@@ -1324,7 +1324,6 @@ function Toolbar(props: ToolbarProps) {
 
 function SearchBox(props: ToolbarProps) {
   const { t } = useTranslation()
-  const searchHelp = useId()
   return (
     <search
       aria-label={t("commodities:list.searchLabel")}
@@ -1337,16 +1336,15 @@ function SearchBox(props: ToolbarProps) {
       <Input
         type="search"
         aria-label={t("commodities:list.searchLabel")}
-        aria-describedby={searchHelp}
         placeholder={t("commodities:list.searchPlaceholder")}
         value={props.searchInput}
         onChange={(e) => props.onSearchInput(e.target.value)}
         className="pr-10 pl-9"
         data-testid="commodities-search"
       />
-      <span id={searchHelp} className="sr-only">
-        {t("commodities:list.searchFields")}
-      </span>
+      {/* The searchable fields are in the help, the next stop after the
+          field, and not in the field's description, which a screen reader
+          reads every time the field gets the focus (#3400). */}
       <Popover>
         <PopoverTrigger asChild>
           <Button

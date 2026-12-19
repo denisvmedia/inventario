@@ -1336,7 +1336,7 @@ func (api *AuthAPI) applyDefaultGroupUpdate(w http.ResponseWriter, r *http.Reque
 // @Produce json
 // @Param data body ChangePasswordRequest true "Change password request"
 // @Success 200 {object} map[string]string "OK"
-// @Failure 400 {string} string "Bad Request - a missing field, or a new password that is not 8 to 256 characters"
+// @Failure 400 {object} jsonapi.Errors "Bad Request - a new password the password rule refuses, with the code that names the rule (as on POST /register); a missing field is a plain-text 400"
 // @Failure 401 {string} string "Unauthorized"
 // @Router /auth/change-password [post]
 func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -1392,10 +1392,10 @@ func (api *AuthAPI) handleChangePassword(w http.ResponseWriter, r *http.Request)
 	}
 
 	// The new password must meet the password rule.
-	if err := models.ValidatePassword(req.NewPassword); err != nil {
+	if err := models.ValidatePassword(req.NewPassword, models.PasswordContext{Email: user.Email, Name: user.Name}); err != nil {
 		errMsg := "new password does not meet the password rule"
 		api.logAuth(r.Context(), auditAction, &user.ID, &user.TenantID, false, r, &errMsg)
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		passwordRuleError(w, r, "new_password", err)
 		return
 	}
 

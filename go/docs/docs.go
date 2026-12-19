@@ -2159,9 +2159,9 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request - a missing field, or a new password that is not 8 to 256 characters",
+                        "description": "Bad Request - a new password the password rule refuses, with the code that names the rule (as on POST /register); a missing field is a plain-text 400",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/jsonapi.Errors"
                         }
                     },
                     "401": {
@@ -13725,7 +13725,7 @@ const docTemplate = `{
         },
         "/register": {
             "post": {
-                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters\nof any kind except U+0000, which no request to the API may carry.",
+                "description": "Create a user. Valid invite_token: account active, no email verification (caller still POSTs /invites/{token}/accept after login). Without an invite: mode decides (open, approval, or 403 closed).\nThe name has 1 to 100 characters and no control characters such as a tab or a line break. The password has 8 to 256 characters\nof any kind except U+0000, which no request to the API may carry, and is not a common password (also with digits or symbols around four or more characters),\nthe service name, the email or the name or a part of them, or a simple pattern such as aaaaaaaa, abcdefgh or qwertyui.\nA refused password gets 400 with a JSON:API error whose code names the rule: validation_password_too_short,\nvalidation_password_too_long, validation_password_common, validation_password_personal or validation_password_pattern.\nPOST /reset-password and POST /auth/change-password refuse a new password the same way.\nA plain-text 400 answers an invalid body, an expired or used invite, a name that breaks the rules above,\nor a registration email (trimmed, case-insensitive) that does not match the invitee email of the invite.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13761,9 +13761,9 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request - invalid body, expired/used invite, a name or password that breaks the rules in the description, or registration email (trim + case-insensitive) does not match invitee email",
+                        "description": "Bad Request - a password the password rule refuses, with the code that names the rule; the other 400s in the description are plain text",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/jsonapi.Errors"
                         }
                     },
                     "403": {
@@ -13865,9 +13865,9 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request - missing, invalid, or expired token, or a new password that is not 8 to 256 characters",
+                        "description": "Bad Request - a new password the password rule refuses, with the code that names the rule (as on POST /register); a missing, invalid or expired token is a plain-text 400",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/jsonapi.Errors"
                         }
                     },
                     "500": {

@@ -404,7 +404,7 @@ The chart at `helm/inventario` is the same one shipped to production users (it's
 | `run.all.enabled: true`, `replicaCount: 1` | Combined-mode Deployment (apiserver + workers in one pod). Single replica is right for ephemeral state. |
 | `demo.{postgresql,redis,minio}.enabled: true` | In-cluster sidecars instead of external databases. No persistence — preview wipes on rebuild by design. |
 | `setupJob.argocdMode: true` | See "argocdMode" below. |
-| `setupJob.initData.adminPassword: PreviewAdmin123` | Bypasses the binary's rejection of the chart's default `admin123`, which is under the 8-character minimum. Tailnet-gated so this isn't a public credential. |
+| `setupJob.initData.adminPassword: PreviewAdmin123` | The chart has no default admin password, and the binary refuses one that breaks the password rule (`models.ValidatePassword`). Tailnet-gated so this isn't a public credential. |
 | `setupJob.initData.seedDatabase: true` | Seed demo locations/areas/commodities so the preview is interesting to click through. |
 | `service.type: ClusterIP`, port 3333; `ingress.enabled: true`, `className: tailscale`, `http-redirect: true` | Exposed via the Tailscale Ingress, not LoadBalancer. |
 

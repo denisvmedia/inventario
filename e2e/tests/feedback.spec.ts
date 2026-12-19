@@ -41,8 +41,11 @@ test.describe('Send feedback dialog (#1387)', () => {
     await expect(dialog).toBeHidden();
 
     // Success toast (sonner) confirms the BE accepted the submission.
-    // The toast copy is in en/feedback.json → toasts.success.
-    await expect(page.getByText('Thanks — your feedback was sent.')).toBeVisible();
+    // The toast copy is in en/feedback.json → toasts.success. The live
+    // region that announces it holds the same text, so look in the toasts.
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: 'Thanks — your feedback was sent.' }),
+    ).toBeVisible();
     await recorder.takeScreenshot('feedback-02-success-toast');
   });
 });

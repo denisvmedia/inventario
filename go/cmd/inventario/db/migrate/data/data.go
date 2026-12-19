@@ -20,7 +20,8 @@ import (
 type Command struct {
 	command.Base
 
-	config Config
+	config    Config
+	blocklist shared.PasswordBlocklistConfig
 }
 
 // New creates the initial dataset setup command
@@ -46,6 +47,14 @@ This command performs the following operations:
 IMPORTANT: This is a one-time setup that should be run after applying
 the database schema migrations that add tenant_id and user_id columns.
 
+The admin password must be 8 to 256 characters on every run. When this
+command creates the admin, the whole password rule applies too: not a
+common password, not "inventario", the admin's email or name, and not a
+simple pattern such as aaaaaaaa, abcdefgh or qwertyui. An admin that
+already exists keeps its password, so a password stored before the rule
+does not stop a later run. --password-blocklist-file names a file of more
+passwords to refuse.
+
 The setup is atomic - if any step fails, all changes are rolled back.
 
 Examples:
@@ -60,7 +69,7 @@ Examples:
     --default-tenant-name="Acme Corp" \
     --default-tenant-slug="acme" \
     --admin-email="admin@acme.com" \
-    --admin-password="secure-password" \
+    --admin-password="Lantern-Pebble-42" \
     --admin-name="System Administrator"`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return c.setupData(&c.config, dbConfig)
@@ -68,6 +77,7 @@ Examples:
 	})
 
 	c.registerFlags()
+	shared.RegisterPasswordBlocklistFlags(c.Cmd(), &c.blocklist)
 
 	return c
 }

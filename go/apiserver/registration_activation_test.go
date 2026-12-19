@@ -21,7 +21,7 @@ import (
 // confirmation, the back-office approval and sign-in, so the account states
 // they check are the ones a real request sequence produces.
 
-const activationTestPassword = "Password123"
+const activationTestPassword = "Lantern-Pebble-42"
 
 // welcomeRecorder records the welcome and verification emails the server
 // sends.

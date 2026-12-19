@@ -268,7 +268,7 @@ func (f *oauthFixture) seedUser(email string, isActive bool) *models.User {
 		Name:     "Test User",
 		IsActive: isActive,
 	}
-	if err := u.SetPassword("Password123"); err != nil {
+	if err := u.SetPassword("Lantern-Pebble-42"); err != nil {
 		f.t.Fatalf("seed user: set password: %v", err)
 	}
 	created, err := f.userRegistry.Create(context.Background(), u)
@@ -1156,7 +1156,7 @@ func (f *oauthFixture) seedUserInTenant(tenantID, email string, isActive bool) *
 		Name:     "Cross Tenant",
 		IsActive: isActive,
 	}
-	if err := u.SetPassword("Password123"); err != nil {
+	if err := u.SetPassword("Lantern-Pebble-42"); err != nil {
 		f.t.Fatalf("seed user in tenant: set password: %v", err)
 	}
 	created, err := f.userRegistry.Create(context.Background(), u)

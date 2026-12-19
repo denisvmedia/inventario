@@ -168,6 +168,8 @@ describe("<SearchPage />", () => {
     const card = await screen.findByTestId("result-commodity-c1")
     expect(card).toHaveTextContent("Drill")
     expect(card).toHaveTextContent("A-0042 · drill")
+    // The short name is the name again: a screen reader hears it once (#3400).
+    expect(card).toHaveAccessibleName(/^Drill\s*A-0042$/)
   })
 
   it("renders the no-results card when every section is empty", async () => {

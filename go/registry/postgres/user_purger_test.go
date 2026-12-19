@@ -68,7 +68,7 @@ func TestUserPurger_Postgres_PurgesAuthRowsKeepsContent(t *testing.T) {
 		Name:                "Other User",
 		IsActive:            true,
 	}
-	c.Assert(otherUserModel.SetPassword("Password123"), qt.IsNil)
+	c.Assert(otherUserModel.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	otherUser, err := fs.UserRegistry.Create(ctx, otherUserModel)
 	c.Assert(err, qt.IsNil)
 
@@ -185,7 +185,7 @@ func TestUserPurger_Postgres_HandsOverDeliveredDocuments(t *testing.T) {
 		Name:                "Integrator",
 		IsActive:            true,
 	}
-	c.Assert(memberModel.SetPassword("Password123"), qt.IsNil)
+	c.Assert(memberModel.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	member, err := fx.factorySet.UserRegistry.Create(ctx, memberModel)
 	c.Assert(err, qt.IsNil)
 	memberships := fx.factorySet.GroupMembershipRegistry
@@ -268,7 +268,7 @@ func TestUserPurger_Postgres_ClearsGroupInvitesAuditReferences(t *testing.T) {
 		Name:                "Audit Other",
 		IsActive:            true,
 	}
-	c.Assert(otherModel.SetPassword("Password123"), qt.IsNil)
+	c.Assert(otherModel.SetPassword("Lantern-Pebble-42"), qt.IsNil)
 	other, err := fs.UserRegistry.Create(ctx, otherModel)
 	c.Assert(err, qt.IsNil)
 
