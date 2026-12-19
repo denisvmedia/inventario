@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "086c46b37fc501bdf713841b5902a2371ce0e429"
+sourceHash: "0edb06d1c9829c552a0e9ab7b8238db702e8525b"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -242,8 +242,8 @@ připojení.
 ### Obrázky {#images}
 
 Výběrem obrázku jej zvětšíte. Galerii položky můžete také otevřít z její
-titulní fotky na stránce položky, nebo z titulní fotky či kteréhokoli náhledu
-fotky v Rychlém náhledu. Galerie se otevře na vybrané fotce, a to i na titulní
+titulní fotky na stránce položky, nebo v Rychlém náhledu z titulní fotky či
+kteréhokoli náhledu podél jejího spodního okraje. Galerie se otevře na vybrané fotce, a to i na titulní
 fotce, kterou jste vybrali sami. V galerii otevřené z Rychlého náhledu je
 titulní fotka první.
 

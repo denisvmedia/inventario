@@ -24,6 +24,14 @@ const STRIP_LIMIT = 24
 const focusRing =
   "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
 
+// The thumbnails sit on a dark band over the photo in either theme, so they
+// mark focus in white, as the gallery's own strip does.
+const bandFocus = "focus-visible:outline-2 focus-visible:outline-white"
+
+// 40px for a mouse, the 44px touch target of the accessibility brief on a
+// touch screen, the size of the gallery's thumbnails.
+const tileSize = "size-10 pointer-coarse:size-[max(2.75rem,44px)]"
+
 export interface CommodityPreviewPhotosProps {
   commodity: Commodity
   // The cover failed to load. Quick view then shows the type tile instead.
@@ -31,9 +39,10 @@ export interface CommodityPreviewPhotosProps {
   className?: string
 }
 
-// Quick view's photos: the cover across the panel, uncropped, and the
-// other photos as thumbnails under it. Each opens the item's gallery at
-// that photo, with the cover first, and Escape returns to what opened it.
+// Quick view's photos: the cover across the panel, uncropped, with the
+// other photos as small thumbnails along its bottom edge. Each opens the
+// item's gallery at that photo, with the cover first, and Escape returns to
+// what opened it.
 //
 // Keyed by item and cover, so switching items cannot carry an open viewer
 // over to another item.
@@ -70,76 +79,89 @@ function PreviewPhotos({ commodity, onCoverError, className }: CommodityPreviewP
 
   return (
     <div className={cn("space-y-2", className)} data-testid="commodity-preview-photos">
-      <button
-        type="button"
-        onErrorCapture={onCoverError}
-        onClick={(event) => show(gallery[0], event.currentTarget)}
-        aria-label={
-          count > 1
-            ? t("commodities:detail.cover.openWithCount", { name, count })
-            : t("commodities:detail.cover.open", { name })
-        }
-        className={cn(
-          "relative block aspect-[4/3] max-h-[40dvh] w-full cursor-zoom-in overflow-hidden rounded-xl border bg-muted",
-          focusRing
-        )}
-        data-testid="commodity-detail-cover"
-      >
-        <CommodityThumb
-          fill
-          cover={cover}
-          type={commodity.type}
-          icon={itemTypes.get(commodity.type)?.Icon}
-          name={name}
-          sizes={HERO_SIZES}
-          className="rounded-none"
-          imgClassName="object-contain"
-          iconClassName="size-12"
-          testId="commodity-detail-thumb"
-        />
-      </button>
-      {others.length ? (
-        <PhotoStrip
-          label={t("commodities:detail.cover.otherPhotos", { name })}
-          size={others.length + (hidden > 0 ? 1 : 0)}
+      {/* The thumbnails cannot sit inside the cover's button, so the cover
+          fills the box and the band lies over its bottom edge. The band lets
+          a click through to the cover everywhere but on a thumbnail. */}
+      <div className="relative aspect-[4/3] max-h-[40dvh] w-full">
+        <button
+          type="button"
+          onErrorCapture={onCoverError}
+          onClick={(event) => show(gallery[0], event.currentTarget)}
+          aria-label={
+            count > 1
+              ? t("commodities:detail.cover.openWithCount", { name, count })
+              : t("commodities:detail.cover.open", { name })
+          }
+          className={cn(
+            "absolute inset-0 block cursor-zoom-in overflow-hidden rounded-xl border bg-muted",
+            focusRing
+          )}
+          data-testid="commodity-detail-cover"
         >
-          {others.map((photo, i) => (
-            <li key={photo.id} className="shrink-0">
-              <button
-                type="button"
-                onClick={(event) => show(photo, event.currentTarget)}
-                aria-label={t("commodities:detail.cover.openPhoto", {
-                  number: i + 2,
-                  total: count,
-                })}
-                className={cn(
-                  "relative flex size-16 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg border bg-muted transition-opacity hover:opacity-80",
-                  focusRing
-                )}
-                data-testid="commodity-preview-photo"
-              >
-                <StripImage photo={photo} />
-              </button>
-            </li>
-          ))}
-          {hidden > 0 ? (
-            <li className="shrink-0">
-              <button
-                type="button"
-                onClick={(event) => show(gallery[others.length + 1], event.currentTarget)}
-                aria-label={t("commodities:detail.cover.morePhotos", { count: hidden })}
-                className={cn(
-                  "flex size-16 cursor-zoom-in items-center justify-center rounded-lg border bg-muted text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
-                  focusRing
-                )}
-                data-testid="commodity-preview-photo-more"
-              >
-                {t("commodities:detail.cover.morePhotosShort", { number: hidden })}
-              </button>
-            </li>
-          ) : null}
-        </PhotoStrip>
-      ) : retry && !total ? (
+          <CommodityThumb
+            fill
+            cover={cover}
+            type={commodity.type}
+            icon={itemTypes.get(commodity.type)?.Icon}
+            name={name}
+            sizes={HERO_SIZES}
+            className="rounded-none"
+            imgClassName="object-contain"
+            iconClassName="size-12"
+            testId="commodity-detail-thumb"
+          />
+        </button>
+        {others.length ? (
+          <div
+            className="pointer-events-none absolute inset-x-px bottom-px overflow-hidden rounded-b-xl bg-linear-to-t from-black/75 via-black/45 to-transparent px-1.5 pt-6 pb-1"
+            data-testid="commodity-preview-photo-band"
+          >
+            <PhotoStrip
+              label={t("commodities:detail.cover.otherPhotos", { name })}
+              size={others.length + (hidden > 0 ? 1 : 0)}
+            >
+              {others.map((photo, i) => (
+                <li key={photo.id} className="pointer-events-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={(event) => show(photo, event.currentTarget)}
+                    aria-label={t("commodities:detail.cover.openPhoto", {
+                      number: i + 2,
+                      total: count,
+                    })}
+                    className={cn(
+                      tileSize,
+                      "relative flex cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-white/60 bg-black/40 transition-opacity hover:opacity-80",
+                      bandFocus
+                    )}
+                    data-testid="commodity-preview-photo"
+                  >
+                    <StripImage photo={photo} />
+                  </button>
+                </li>
+              ))}
+              {hidden > 0 ? (
+                <li className="pointer-events-auto shrink-0">
+                  <button
+                    type="button"
+                    onClick={(event) => show(gallery[others.length + 1], event.currentTarget)}
+                    aria-label={t("commodities:detail.cover.morePhotos", { count: hidden })}
+                    className={cn(
+                      tileSize,
+                      "flex cursor-zoom-in items-center justify-center rounded-md border border-white/60 bg-black/60 text-xs font-medium text-white transition-colors hover:bg-black/80",
+                      bandFocus
+                    )}
+                    data-testid="commodity-preview-photo-more"
+                  >
+                    {t("commodities:detail.cover.morePhotosShort", { number: hidden })}
+                  </button>
+                </li>
+              ) : null}
+            </PhotoStrip>
+          </div>
+        ) : null}
+      </div>
+      {others.length ? null : retry && !total ? (
         <p
           className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
           data-testid="commodity-preview-photos-error"
@@ -166,12 +188,19 @@ function PreviewPhotos({ commodity, onCoverError, className }: CommodityPreviewP
 }
 
 // A thumbnail of the strip. The server answers with an animated placeholder
-// while it makes the thumbnail; a photo without one shows an icon.
+// while it makes the thumbnail; a photo without one shows an icon. The icon
+// stands for the address that failed: a refetch signs a new one, which loads.
 function StripImage({ photo }: { photo: GalleryImage }) {
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
   const src = photo.thumbnail || photo.url
-  if (!src || failed) {
-    return <ImageOff className="size-5 text-muted-foreground" aria-hidden="true" />
+  if (!src || failed === src) {
+    return (
+      <ImageOff
+        className="size-4 text-white/80"
+        aria-hidden="true"
+        data-testid="commodity-preview-photo-failed"
+      />
+    )
   }
   return (
     <FadeInImage
@@ -180,7 +209,7 @@ function StripImage({ photo }: { photo: GalleryImage }) {
       draggable={false}
       loading="lazy"
       className="size-full object-cover"
-      onError={() => setFailed(true)}
+      onError={() => setFailed(src)}
     />
   )
 }
@@ -188,7 +217,8 @@ function StripImage({ photo }: { photo: GalleryImage }) {
 // One row of thumbnails that scrolls sideways on its own. As with the item
 // tabs (ScrollableTabs), a button over each end that has more pages the row
 // for a mouse; the keyboard reaches every thumbnail through the row itself,
-// and the browser scrolls the focused one into view.
+// and the browser scrolls the focused one into view. The row takes no clicks
+// of its own: the gaps between thumbnails belong to the cover under it.
 function PhotoStrip({
   label,
   size,
@@ -222,22 +252,21 @@ function PhotoStrip({
     if (!el) return
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
     el.scrollBy({
-      left: direction * Math.max(64, el.clientWidth - 64),
+      left: direction * Math.max(48, el.clientWidth - 48),
       behavior: reduced ? "auto" : "smooth",
     })
   }
 
   const edge =
-    "absolute inset-y-0 flex w-8 items-center justify-center bg-background/90 text-muted-foreground hover:text-foreground"
+    "pointer-events-auto absolute inset-y-0 flex w-7 items-center justify-center bg-black/70 text-white/80 hover:text-white"
   return (
-    // The padding leaves room for a focused thumbnail's ring; the negative
-    // margin lines the thumbnails up with the photo above.
-    <div className="relative -m-1">
+    <div className="relative w-fit max-w-full">
+      {/* The padding leaves room for a focused thumbnail's outline. */}
       <ul
         ref={track}
         onScroll={measure}
         aria-label={label}
-        className="flex gap-2 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-1.5 overflow-x-auto overscroll-x-contain p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         data-testid="commodity-preview-photo-strip"
       >
         {children}

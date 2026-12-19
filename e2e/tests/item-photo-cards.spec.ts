@@ -217,15 +217,39 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
     expect(await scrollRegion.evaluate((el) => el.scrollTop)).toBe(scrolled);
 
     // The cover spans the panel instead of sitting in the header, and the
-    // other photo waits as a thumbnail under it, opening the gallery on itself.
-    await expect(
-      sheet.getByTestId("commodity-preview-header").getByTestId("commodity-detail-thumb"),
-    ).toHaveCount(0);
+    // other photo waits as a thumbnail on its bottom edge, opening the
+    // gallery on itself. View full details and Edit follow the photo.
+    const header = sheet.getByTestId("commodity-preview-header");
+    await expect(header.getByTestId("commodity-detail-thumb")).toHaveCount(0);
+    await expect(header.getByTestId("commodity-detail-view-full")).toHaveCount(0);
+    await scrollRegion.evaluate((el) => {
+      el.scrollTop = 0;
+    });
     const coverBox = await box(trigger);
     expect(coverBox.right - coverBox.left).toBeGreaterThan(300);
     const other = sheet.getByTestId("commodity-preview-photo");
     await expect(other).toHaveCount(1);
     await expect(other).toHaveAccessibleName("Open photo 2 of 2");
+    const otherBox = await box(other);
+    expect(otherBox.bottom).toBeLessThanOrEqual(coverBox.bottom);
+    expect(otherBox.top).toBeGreaterThan(coverBox.top + (coverBox.bottom - coverBox.top) / 2);
+    expect(otherBox.right - otherBox.left).toBeGreaterThanOrEqual(39);
+    const viewFull = sheet.getByTestId("commodity-detail-view-full");
+    expect((await box(viewFull)).top).toBeGreaterThanOrEqual(coverBox.bottom);
+    // A click on the band beside the thumbnail still opens the cover.
+    await page.mouse.click(otherBox.right + 40, (otherBox.top + otherBox.bottom) / 2);
+    await expect(position).toHaveText("1 / 2");
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    // Once the photo scrolls away, the two buttons stay under the header.
+    await scrollRegion.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect(viewFull).toBeInViewport({ ratio: 1 });
+    await expect(sheet.getByTestId("commodity-detail-edit")).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => Math.abs((await box(viewFull)).top - (await box(header)).bottom) < 24)
+      .toBe(true);
     await other.focus();
     await page.keyboard.press("Enter");
     await expect(viewer).toBeVisible();

@@ -227,9 +227,10 @@ below it to check a long filename, description or list of attachments.
 ### Images
 
 Select the image to expand it. You can also open an item's gallery from its
-cover on the item page, or from the cover or any photo thumbnail in Quick
-view. The gallery opens on the photo you selected, including a cover you
-picked yourself. In a gallery opened from Quick view, the cover comes first.
+cover on the item page, or in Quick view from the cover or any of the
+thumbnails along its bottom edge. The gallery opens on the photo you selected,
+including a cover you picked yourself. In a gallery opened from Quick view,
+the cover comes first.
 
 ![An item gallery with the cover selected and three thumbnails along the bottom](../../assets/screenshots/item-gallery.png)
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { Link, Route, useLocation, useNavigate } from "react-router-dom"
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe } from "jest-axe"
 import { http, HttpResponse } from "msw"
@@ -220,8 +220,9 @@ const coverFixture = {
   source: "explicit" as const,
 }
 
-// Three photos linked to the item; f2 is the cover.
-function photoFiles(ids: string[] = ["f1", "f2", "f3"]) {
+// Three photos linked to the item; f2 is the cover. A version marks the
+// thumbnail addresses of a later signing.
+function photoFiles(ids: string[] = ["f1", "f2", "f3"], version = "") {
   const photos = ids.map((id) => ({
     id,
     attributes: {
@@ -239,7 +240,9 @@ function photoFiles(ids: string[] = ["f1", "f2", "f3"]) {
       {
         url: `https://files.example.test/${p.id}/raw`,
         inline_url: `https://files.example.test/${p.id}/inline`,
-        thumbnails: { small: `https://files.example.test/${p.id}/small.jpg` },
+        thumbnails: {
+          small: `https://files.example.test/${p.id}/small.jpg${version ? "?v=" + version : ""}`,
+        },
       },
     ])
   )
@@ -1401,8 +1404,23 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
           count > 1 ? `View ${count} photos of MacBook Pro 16` : "View photos of MacBook Pro 16"
         )
       )
+      // The two ways on follow the photo, in a row that sticks under the
+      // header once the photo scrolls away.
+      const actions = screen.getByTestId("commodity-preview-actions")
+      expect(actions).toHaveClass("sticky", "top-0")
+      for (const id of ["view-full", "edit"]) {
+        const control = screen.getByTestId("commodity-detail-" + id)
+        expect(actions).toContainElement(control)
+        expect(header).not.toContainElement(control)
+      }
+      expect(cover.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       const strip = screen.queryByTestId("commodity-preview-photo-strip")
+      const band = screen.queryByTestId("commodity-preview-photo-band")
       if (shown) {
+        // Over the bottom edge of the photo, beside its button, not inside it.
+        expect(cover.parentElement).toContainElement(band)
+        expect(cover).not.toContainElement(band)
+        expect(band).toContainElement(strip)
         expect(strip).toHaveAccessibleName("Other photos of MacBook Pro 16")
         const photos = within(strip!).getAllByTestId("commodity-preview-photo")
         expect(photos).toHaveLength(shown)
@@ -1410,6 +1428,7 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
         expect(photos.at(-1)).toHaveAccessibleName(`Open photo ${shown + 1} of ${count}`)
       } else {
         expect(strip).toBeNull()
+        expect(band).toBeNull()
       }
       const rest = screen.queryByTestId("commodity-preview-photo-more")
       if (more) {
@@ -1482,6 +1501,10 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     expect(first).toHaveFocus()
     await user.tab()
     expect(second).toHaveFocus()
+    await user.tab()
+    expect(screen.getByTestId("commodity-detail-view-full")).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(second).toHaveFocus()
     await user.keyboard("{Enter}")
     const viewer = await screen.findByTestId("file-image-viewer")
     expect(within(viewer).getByTestId("image-viewer-position")).toHaveTextContent("3 / 3")
@@ -1520,6 +1543,33 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     await waitFor(() => expect(rest).toHaveFocus())
   })
 
+  it("tries a failed thumbnail again when the photos come back with new addresses", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture, coverFixture),
+      ...photoFiles()
+    )
+    const { queryClient } = renderSheet()
+    const strip = await screen.findByTestId("commodity-preview-photo-strip")
+    const [first, second] = within(strip).getAllByTestId("commodity-preview-photo")
+    fireEvent.error(first.querySelector("img")!)
+    // The failed address shows an icon; the other thumbnail keeps its image.
+    expect(within(first).getByTestId("commodity-preview-photo-failed")).toBeInTheDocument()
+    expect(first.querySelector("img")).toBeNull()
+    expect(second.querySelector("img")).not.toBeNull()
+
+    server.use(...photoFiles(["f1", "f2", "f3"], "2"))
+    await act(() => queryClient.invalidateQueries())
+    await waitFor(() =>
+      expect(first.querySelector("img")).toHaveAttribute(
+        "src",
+        "https://files.example.test/f1/small.jpg?v=2"
+      )
+    )
+    expect(within(first).queryByTestId("commodity-preview-photo-failed")).toBeNull()
+  })
+
   it("keeps the type tile in the header and no photo area for an item without photos", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -1534,6 +1584,10 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     expect(thumb.style.width).toBe("48px")
     expect(screen.queryByTestId("commodity-preview-photos")).toBeNull()
     expect(screen.queryByTestId("commodity-detail-cover")).toBeNull()
+    // Without a photo the two ways on stay in the header.
+    expect(within(header).getByTestId("commodity-detail-view-full")).toBeInTheDocument()
+    expect(within(header).getByTestId("commodity-detail-edit")).toBeInTheDocument()
+    expect(screen.queryByTestId("commodity-preview-actions")).toBeNull()
   })
 
   it("switches the sheet's gallery with the item and disables a broken cover", async () => {
@@ -1584,6 +1638,11 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     fireEvent.error(screen.getByTestId("commodity-detail-thumb-img"))
     expect(screen.queryByTestId("commodity-detail-cover")).toBeNull()
     expect(screen.getByTestId("commodity-detail-thumb")).toHaveAttribute("data-state", "fallback")
+    // The type tile and the two ways on are back in the header.
+    const header = screen.getByTestId("commodity-preview-header")
+    expect(header).toContainElement(screen.getByTestId("commodity-detail-thumb"))
+    expect(header).toContainElement(screen.getByTestId("commodity-detail-view-full"))
+    expect(screen.queryByTestId("commodity-preview-actions")).toBeNull()
   })
 
   it("still offers the cover download if listing photos and inline preview fail", async () => {
@@ -2152,6 +2211,38 @@ describe("<CommodityDetailPage /> review from the inbox", () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
     expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1?`)
     expect(screen.getByTestId("reminder-title-input")).toHaveValue("Check the tires")
+  })
+
+  it("stays on the item when its photo gallery was opened while the next item was looked up", async () => {
+    const user = userEvent.setup()
+    serveReview([draftRow("c1", "Bike"), draftRow("c2", "Lamp")])
+    server.use(
+      ...commodityHandlers.detail(SLUG, "c1", draftRow("c1", "Bike"), coverFixture),
+      ...photoFiles()
+    )
+    renderReview(`/g/${SLUG}/commodities/c1?${FROM_INBOX}`)
+    const mark = await screen.findByTestId("commodity-review-mark")
+    await waitFor(() => expect(mark).toBeEnabled())
+    const lookup = gate()
+    let reads = 0
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/inbox`), async () => {
+        reads += 1
+        if (reads >= 2) await lookup.promise
+        return undefined
+      })
+    )
+    await user.click(mark)
+    await waitFor(() => expect(reads).toBe(2))
+    await user.click(await screen.findByTestId("commodity-detail-cover"))
+    const viewer = await screen.findByTestId("file-image-viewer")
+    lookup.release()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByTestId("location-probe")).toHaveTextContent(`/g/${SLUG}/commodities/c1?`)
+    expect(viewer).toBeVisible()
+    // Closed, the gallery lets go: the next review moves on again.
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByTestId("file-image-viewer")).toBeNull())
   })
 
   it("keeps the tab and the Files chip on the next item", async () => {

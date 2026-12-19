@@ -551,15 +551,17 @@ the dialog uploaded for an item it did not create to the [Trash](../trash/).
 
 ## The item detail page
 
-In **Quick view**, the name, status, **View full details**, and **Edit** stay
-at the top as you scroll. The item's photos come first below them: the
-[cover photo](#the-cover-photo) across the panel, uncropped, and the other
-photos as thumbnails under it. An item without a photo shows its type icon
-beside the name instead. If the item has no area, choose **Place in location**
+In **Quick view**, the name and status stay at the top as you scroll. The
+item's photos come first below them: the [cover photo](#the-cover-photo)
+across the panel, uncropped, with small thumbnails of the other photos along
+its bottom edge. **View full details** and **Edit** follow the photo, and stay
+at the top under the name once the photo scrolls away. An item without a
+photo shows its type icon beside the name instead, with **View full details**
+and **Edit** under it. If the item has no area, choose **Place in location**
 to assign one. The × inside the suggestion hides it for this visit. The × at
 the top closes Quick view and returns to the list.
 
-![Quick view with View full details and Edit above the cover photo, four more photos as thumbnails, and the item properties](../../assets/screenshots/item-quick-view.png)
+![Quick view with the cover photo, four more photos as thumbnails along its bottom edge, View full details and Edit under it, and the item properties](../../assets/screenshots/item-quick-view.png)
 
 Choose **View full details** for the full page and all its tabs. Browser
 **Back** then returns to the collection in one step. **Forward** opens the
@@ -832,10 +834,10 @@ picked one, Inventario uses the first photo you attached. To set or change it,
 open the **Files** tab, find the image you want, and choose to set it as the
 cover. You can also clear the cover to fall back to the first photo.
 
-In Quick view, the item's other photos follow the cover as thumbnails. Swipe
-the row or use the arrows over its ends when it holds more than fit. Click the
-cover or a thumbnail, or focus it and press Enter, to open the
-[photo gallery](../files-and-photos/#images) at that photo. The cover comes
+In Quick view, thumbnails of the item's other photos run along the bottom edge
+of the cover. Swipe the row or use the arrows over its ends when it holds more
+than fit. Click the cover or a thumbnail, or focus it and press Enter, to open
+the [photo gallery](../files-and-photos/#images) at that photo. The cover comes
 first in the gallery and the other photos follow in the same order as the
 thumbnails. With more than 25 photos, the row shows 24 of them and a **+N**
 tile that opens the gallery at the next one. Press Esc to return to Quick view

@@ -235,10 +235,13 @@ function PageFrame({
       <div className={className} {...rest}>
         {previewHeader}
         <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [overflow-wrap:anywhere]"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 [overflow-wrap:anywhere]"
           data-testid="commodity-preview-properties"
         >
-          {children}
+          {/* The top padding lives inside, so a row that sticks to the top
+              of this area meets the header: a sticky box keeps clear of its
+              scroll container's own padding. */}
+          <div className="pt-4">{children}</div>
         </div>
       </div>
     )
@@ -987,6 +990,31 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       {t("commodities:detail.edit")}
     </Button>
   ) : null
+  // Quick view's two ways on: in the header, or under the cover when the
+  // item has one.
+  const previewActions = (
+    <div className="flex items-center gap-2">
+      {detailHref && (
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="min-h-8 h-auto min-w-0 flex-1 gap-1.5 whitespace-normal py-1 text-center"
+        >
+          <Link
+            to={detailHref}
+            replace
+            state={{ fromCollection: true }}
+            data-testid="commodity-detail-view-full"
+          >
+            <Maximize2 className="size-3.5" aria-hidden="true" />
+            {t("commodities:detail.viewFullDetails")}
+          </Link>
+        </Button>
+      )}
+      {editButton}
+    </div>
+  )
   const allFieldsDialog = (
     <CommodityFormDialog
       open={dialogDraft !== null}
@@ -1076,27 +1104,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
                   {statusPill}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {detailHref && (
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="outline"
-                    className="min-h-8 h-auto min-w-0 flex-1 gap-1.5 whitespace-normal py-1 text-center"
-                  >
-                    <Link
-                      to={detailHref}
-                      replace
-                      state={{ fromCollection: true }}
-                      data-testid="commodity-detail-view-full"
-                    >
-                      <Maximize2 className="size-3.5" aria-hidden="true" />
-                      {t("commodities:detail.viewFullDetails")}
-                    </Link>
-                  </Button>
-                )}
-                {editButton}
-              </div>
+              {previewPhotos ? null : previewActions}
             </header>
           )
         }
@@ -1109,11 +1117,20 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
           />
         ) : null}
         {previewPhotos ? (
-          <CommodityPreviewPhotos
-            commodity={commodity}
-            onCoverError={() => setBrokenCover(coverKey)}
-            className="mb-1"
-          />
+          <>
+            <CommodityPreviewPhotos
+              commodity={commodity}
+              onCoverError={() => setBrokenCover(coverKey)}
+            />
+            {/* Under the photo, the two ways on stay in reach: the row
+                sticks below the header once the photo scrolls away. */}
+            <div
+              className="sticky top-0 z-10 -mx-5 mb-3 border-b border-border bg-background px-5 py-3 short:py-2"
+              data-testid="commodity-preview-actions"
+            >
+              {previewActions}
+            </div>
+          </>
         ) : null}
         <AssignLocationBanner
           // Key by commodity id so the banner remounts when the user

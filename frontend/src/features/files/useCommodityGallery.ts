@@ -3,6 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query"
 
 import type { CommodityCover } from "@/features/commodities/api"
 import { useCurrentGroup } from "@/features/group/GroupContext"
+import { useHoldItem } from "@/hooks/useItemHold"
 import { listFiles } from "./api"
 import { galleryImage, galleryImages, type GalleryImage } from "./gallery"
 import { useFile } from "./hooks"
@@ -65,7 +66,9 @@ export interface CoverGalleryOptions {
 // The item's photos for the viewer, the cover among them. An older pinned
 // cover may lie beyond the loaded pages: until it shows up there, the viewer
 // takes it from its own file record, read only while the viewer is open.
-// Never open a thumbnail URL as the original.
+// Never open a thumbnail URL as the original. While the viewer is open it
+// holds the item page on this item, so a finished Mark as reviewed does not
+// move on under it.
 export function useCoverGallery(
   id: string,
   cover: CommodityCover | undefined,
@@ -73,6 +76,7 @@ export function useCoverGallery(
   { open, coverFirst = false }: CoverGalleryOptions
 ) {
   const { photos, total, loading, retry } = useCommodityGallery(id, open, true)
+  useHoldItem(open)
   const fileId = cover?.fileId
   const listed = photos.find((photo) => photo.id === fileId)
   const detail = useFile(fileId, {
