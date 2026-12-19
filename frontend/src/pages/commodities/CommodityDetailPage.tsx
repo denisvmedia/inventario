@@ -226,16 +226,28 @@ function parseTab(raw: string | null): TabKey {
 function PageFrame({
   isSheet,
   previewHeader,
+  stickyActions = false,
   className,
   children,
   ...rest
-}: React.ComponentProps<"div"> & { isSheet: boolean; previewHeader?: ReactNode }) {
+}: React.ComponentProps<"div"> & {
+  isSheet: boolean
+  previewHeader?: ReactNode
+  // The action row sticks to the top of the scrolling area (an item with a
+  // photo). A control reached by Tab then scrolls clear of it: the scroll
+  // padding is the row's height (py-3 or py-2, a 2rem button and a border)
+  // and a little room.
+  stickyActions?: boolean
+}) {
   if (isSheet) {
     return (
       <div className={className} {...rest}>
         {previewHeader}
         <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 [overflow-wrap:anywhere]"
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 [overflow-wrap:anywhere]",
+            stickyActions && "scroll-pt-18 short:scroll-pt-15"
+          )}
           data-testid="commodity-preview-properties"
         >
           {/* The top padding lives inside, so a row that sticks to the top
@@ -315,8 +327,9 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
   // with the item, so the thumbnails usually arrive with the photo instead
   // of pushing the properties down after it.
   useCommodityGallery(id, false, isSheet && enabled)
-  // The cover Quick view could not load, by item and file. The header then
-  // shows the type tile in its place.
+  // The cover Quick view could not load, by item, file and thumbnail
+  // addresses. The header then shows the type tile in its place, until the
+  // item comes back with new addresses for the cover.
   const [brokenCover, setBrokenCover] = useState<string | null>(null)
 
   // Tab selection is mirrored in the `?tab=` query string so deep
@@ -713,7 +726,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       : "#"
   const labelHref = slug && commodity.id ? labelsPageHref(slug, { items: [commodity.id] }) : "#"
   const assetId = formatAssetId(commodity.asset_number)
-  const coverKey = `${commodity.id}/${commodity.cover?.fileId}`
+  const coverKey = `${commodity.id}/${commodity.cover?.fileId}/${JSON.stringify(commodity.cover?.thumbnails ?? {})}`
   const previewPhotos = isSheet && coverHasImage(commodity.cover) && brokenCover !== coverKey
 
   // Save from the step-by-step dialog: closes it and the edit form under it.
@@ -1073,6 +1086,7 @@ export function CommodityDetailContent({ id, variant = "page" }: CommodityDetail
       {isSheet ? null : <RouteTitle title={t("commodities:detail.documentTitle")} />}
       <PageFrame
         isSheet={isSheet}
+        stickyActions={previewPhotos}
         className={mainWrapperClass}
         data-testid={isSheet ? "sheet-commodity-detail" : "page-commodity-detail"}
         previewHeader={

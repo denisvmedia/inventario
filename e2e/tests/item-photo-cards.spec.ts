@@ -115,6 +115,7 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
   test("the cover shows on the card and the item page, and opens the item's photos", async ({
     page,
     request,
+    browserName,
   }) => {
     const name = `Camera ${run}`;
     const id = await create(request, name);
@@ -250,6 +251,20 @@ test.describe("Item photos on cards and on the item page (#2797)", () => {
     await expect
       .poll(async () => Math.abs((await box(viewFull)).top - (await box(header)).bottom) < 24)
       .toBe(true);
+    // Shift+Tab back up through the properties: each control the focus
+    // reaches scrolls clear of the row instead of sliding under it.
+    const actionRow = sheet.getByTestId("commodity-preview-actions");
+    await sheet.getByTestId("commodity-quick-edit-notes").focus();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press(
+        browserName === "webkit" && process.platform === "darwin" ? "Alt+Shift+Tab" : "Shift+Tab",
+      );
+      const focused = page.locator(":focus");
+      if (await actionRow.evaluate((row) => row.contains(document.activeElement))) break;
+      await expect
+        .poll(async () => (await box(focused)).top >= (await box(actionRow)).bottom - 1)
+        .toBe(true);
+    }
     await other.focus();
     await page.keyboard.press("Enter");
     await expect(viewer).toBeVisible();

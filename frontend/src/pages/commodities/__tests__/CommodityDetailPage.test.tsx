@@ -1408,6 +1408,11 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
       // header once the photo scrolls away.
       const actions = screen.getByTestId("commodity-preview-actions")
       expect(actions).toHaveClass("sticky", "top-0")
+      // Focus moved by Tab scrolls clear of the row.
+      expect(screen.getByTestId("commodity-preview-properties")).toHaveClass(
+        "scroll-pt-18",
+        "short:scroll-pt-15"
+      )
       for (const id of ["view-full", "edit"]) {
         const control = screen.getByTestId("commodity-detail-" + id)
         expect(actions).toContainElement(control)
@@ -1570,6 +1575,37 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     expect(within(first).queryByTestId("commodity-preview-photo-failed")).toBeNull()
   })
 
+  it("tries a failed cover again when the item comes back with new addresses for it", async () => {
+    server.use(
+      ...groupHandlers.list(groupFixture),
+      ...areaHandlers.list(SLUG, areaFixture),
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture, coverFixture),
+      ...photoFiles()
+    )
+    const { queryClient } = renderSheet()
+    await screen.findByTestId("commodity-detail-cover")
+    fireEvent.error(screen.getByTestId("commodity-detail-thumb-img"))
+    expect(screen.queryByTestId("commodity-detail-cover")).toBeNull()
+    const header = screen.getByTestId("commodity-preview-header")
+    expect(within(header).getByTestId("commodity-detail-thumb")).toHaveAttribute(
+      "data-state",
+      "fallback"
+    )
+
+    const signed = (size: string) => `https://files.example.test/f2/${size}.jpg?v=2`
+    server.use(
+      ...commodityHandlers.detail(SLUG, ID, commodityFixture, {
+        ...coverFixture,
+        thumbnails: { small: signed("small"), medium: signed("medium"), large: signed("large") },
+      })
+    )
+    await act(() => queryClient.invalidateQueries())
+    const cover = await screen.findByTestId("commodity-detail-cover")
+    expect(within(cover).getByRole("img").getAttribute("srcset")).toContain(signed("large"))
+    expect(within(header).queryByTestId("commodity-detail-thumb")).toBeNull()
+    expect(screen.getByTestId("commodity-preview-properties")).toHaveClass("scroll-pt-18")
+  })
+
   it("keeps the type tile in the header and no photo area for an item without photos", async () => {
     server.use(
       ...groupHandlers.list(groupFixture),
@@ -1588,6 +1624,7 @@ describe("<CommodityDetailSheet /> (#1546 modal-routes overlay)", () => {
     expect(within(header).getByTestId("commodity-detail-view-full")).toBeInTheDocument()
     expect(within(header).getByTestId("commodity-detail-edit")).toBeInTheDocument()
     expect(screen.queryByTestId("commodity-preview-actions")).toBeNull()
+    expect(screen.getByTestId("commodity-preview-properties")).not.toHaveClass("scroll-pt-18")
   })
 
   it("switches the sheet's gallery with the item and disables a broken cover", async () => {

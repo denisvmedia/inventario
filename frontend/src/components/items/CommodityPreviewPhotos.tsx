@@ -25,7 +25,10 @@ const focusRing =
   "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
 
 // The thumbnails sit on a dark band over the photo in either theme, so they
-// mark focus in white, as the gallery's own strip does.
+// mark focus in white, as the gallery's own strip does. The band is 70% black
+// over its lower 70% and fades above, so the outline's top edge (20px of fade,
+// 4px of the row's padding, 2px of outline) lies on 67% black or more: 7:1
+// over the brightest photo (src/__tests__/token-contrast.test.ts).
 const bandFocus = "focus-visible:outline-2 focus-visible:outline-white"
 
 // 40px for a mouse, the 44px touch target of the accessibility brief on a
@@ -113,7 +116,7 @@ function PreviewPhotos({ commodity, onCoverError, className }: CommodityPreviewP
         </button>
         {others.length ? (
           <div
-            className="pointer-events-none absolute inset-x-px bottom-px overflow-hidden rounded-b-xl bg-linear-to-t from-black/75 via-black/45 to-transparent px-1.5 pt-6 pb-1"
+            className="pointer-events-none absolute inset-x-px bottom-px overflow-hidden rounded-b-xl bg-linear-to-t from-black/70 from-70% to-transparent px-1.5 pt-5 pb-1"
             data-testid="commodity-preview-photo-band"
           >
             <PhotoStrip
@@ -131,7 +134,7 @@ function PreviewPhotos({ commodity, onCoverError, className }: CommodityPreviewP
                     })}
                     className={cn(
                       tileSize,
-                      "relative flex cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-white/60 bg-black/40 transition-opacity hover:opacity-80",
+                      "relative flex cursor-zoom-in items-center justify-center overflow-hidden rounded-md border border-white/60 bg-black/70 transition-opacity hover:opacity-80",
                       bandFocus
                     )}
                     data-testid="commodity-preview-photo"
@@ -148,7 +151,7 @@ function PreviewPhotos({ commodity, onCoverError, className }: CommodityPreviewP
                     aria-label={t("commodities:detail.cover.morePhotos", { count: hidden })}
                     className={cn(
                       tileSize,
-                      "flex cursor-zoom-in items-center justify-center rounded-md border border-white/60 bg-black/60 text-xs font-medium text-white transition-colors hover:bg-black/80",
+                      "flex cursor-zoom-in items-center justify-center rounded-md border border-white/60 bg-black/70 text-xs font-medium text-white transition-opacity hover:opacity-80",
                       bandFocus
                     )}
                     data-testid="commodity-preview-photo-more"
