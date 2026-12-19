@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { useTranslation } from "react-i18next"
 import { Plus } from "lucide-react"
 
+import { FieldError } from "@/components/FieldError"
 import { PortalEventBoundary } from "@/components/PortalEventBoundary"
 import { AreaFormDialog } from "@/components/locations/AreaFormDialog"
 import { LocationFormDialog } from "@/components/locations/LocationFormDialog"
@@ -245,6 +246,7 @@ export function LocationAreaFields({
             ref={areaTrigger}
             className="w-full"
             aria-invalid={!!areaError}
+            aria-describedby={areaError?.message ? `${idPrefix}-area-error` : undefined}
           >
             <SelectValue
               placeholder={
@@ -269,11 +271,7 @@ export function LocationAreaFields({
             ) : null}
           </SelectContent>
         </Select>
-        {areaError?.message ? (
-          <p className="text-xs text-destructive" role="alert">
-            {t(areaError.message)}
-          </p>
-        ) : null}
+        <FieldError id={`${idPrefix}-area-error`} message={areaError?.message} />
       </div>
       {canCreate ? (
         <CreateDialogs

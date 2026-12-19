@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight } from "lucide-react"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, type RefObject, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 
@@ -20,6 +20,7 @@ import {
 } from "@/features/export/scope"
 import { useCurrentGroup } from "@/features/group/GroupContext"
 import { useAppToast } from "@/hooks/useAppToast"
+import { useStepFocus } from "@/hooks/useStepFocus"
 import { parseServerError } from "@/lib/server-error"
 import { capCodePoints } from "@/lib/text-length"
 import { cn } from "@/lib/utils"
@@ -60,10 +61,15 @@ export function ExportNewPage() {
   const [state, setState] = useState<WizardState>(initialState)
   const [scopeError, setScopeError] = useState<string | null>(null)
   const step = parseStep(searchParams.get("step"))
+  // Next and Back leave with their step: the focus goes to the step list's
+  // entry for the new step, which a screen reader reads as "Step 2 of 2 —
+  // Confirm" (#3398).
+  const [currentStepRef, requestStepFocus] = useStepFocus<HTMLLIElement, WizardStep>(step)
 
   const createMutation = useCreateExport()
 
   function patchStepInUrl(next: WizardStep) {
+    requestStepFocus(next)
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev)
@@ -135,7 +141,7 @@ export function ExportNewPage() {
         }
       />
 
-      <WizardSteps step={step} />
+      <WizardSteps step={step} currentRef={currentStepRef} />
 
       {step === 1 && (
         <Step1
@@ -161,7 +167,17 @@ export function ExportNewPage() {
   )
 }
 
-function WizardSteps({ step }: { step: WizardStep }) {
+// WizardSteps lists the steps. Each entry reads as "Step 1 of 2 — What to
+// export"; the number and the title on screen are hidden from screen
+// readers, which read that line instead. The current entry is marked
+// aria-current="step" and takes the focus on a step change (useStepFocus).
+function WizardSteps({
+  step,
+  currentRef,
+}: {
+  step: WizardStep
+  currentRef: RefObject<HTMLLIElement | null>
+}) {
   const { t } = useTranslation(["exports"])
   const items: Array<{ index: WizardStep; titleKey: string }> = [
     { index: 1, titleKey: "exports:wizard.step1Title" },
@@ -171,14 +187,22 @@ function WizardSteps({ step }: { step: WizardStep }) {
     <ol
       className="flex flex-wrap items-center gap-2 text-sm"
       data-testid="wizard-steps"
-      aria-label="wizard"
+      aria-label={t("exports:wizard.stepsLabel")}
     >
       {items.map((item, idx) => {
         const active = item.index === step
         const done = item.index < step
+        const title = t(item.titleKey)
         return (
-          <li key={item.index} className="flex items-center gap-2">
+          <li
+            key={item.index}
+            ref={active ? currentRef : undefined}
+            tabIndex={active ? -1 : undefined}
+            aria-current={active ? "step" : undefined}
+            className="flex items-center gap-2 outline-none"
+          >
             <span
+              aria-hidden="true"
               className={cn(
                 "inline-flex size-6 items-center justify-center rounded-full border text-xs font-semibold",
                 active && "border-primary bg-primary text-primary-foreground",
@@ -190,8 +214,18 @@ function WizardSteps({ step }: { step: WizardStep }) {
             >
               {item.index}
             </span>
-            <span className={cn("text-sm", active ? "font-medium" : "text-muted-foreground")}>
-              {t(item.titleKey)}
+            <span
+              aria-hidden="true"
+              className={cn("text-sm", active ? "font-medium" : "text-muted-foreground")}
+            >
+              {title}
+            </span>
+            <span className="sr-only">
+              {t("exports:wizard.stepCounter", {
+                current: item.index,
+                total: items.length,
+                label: title,
+              })}
             </span>
             {idx < items.length - 1 && (
               <span aria-hidden="true" className="px-2 text-muted-foreground">

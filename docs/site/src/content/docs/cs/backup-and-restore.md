@@ -1,7 +1,7 @@
 ---
 title: Zálohování a obnovení
 description: Exportujte inventář jako podepsanou zálohu .inb a pak ji bezpečně naimportujte a obnovte do své skupiny.
-sourceHash: "1c6324b7c9f9190d07022d92b663232844825c16"
+sourceHash: "737117ec40f4e78270b91c09be05176bf4ba6ac8"
 ---
 
 Inventario umí zabalit váš inventář do zálohy ke stažení, abyste měli vždy vlastní kopii, a tuto kopii později zase nahrát zpět, ať už kvůli nápravě chyby, nebo při přesunu dat do jiné instance Inventaria. Vše najdete pod položkou **Záloha** v postranním panelu, na stránce s nadpisem **Záloha a obnova**.
@@ -47,7 +47,7 @@ Záloha obsahuje jednu skupinu: tu, ve které jste při jejím vytvoření. Vaš
    - **Vybrané položky** – vyberte umístění, která chcete zálohovat; najdete je pomocí pole hledání. Každé vybrané umístění se zálohuje se všemi svými oblastmi a položkami. Musíte vybrat alespoň jedno umístění. Samostatné soubory a koncepty zahrnuty nejsou, protože nemají nadřazený záznam, se kterým by se zálohovaly.
 
    Pod volbou průvodce uvádí, co záloha s daným rozsahem obsahuje a co neobsahuje žádná záloha, a odkazuje na část [Co záloha obsahuje](#what-a-backup-includes).
-3. Kliknutím na **Další** přejdete na krok **Potvrzení**. Ten uvádí skupinu, rozsah, které soubory záloha obsahuje, zda jsou v ní koncepty a co záloha nikdy neobsahuje. Případně přidejte **Popis**, podle kterého export později poznáte. Když ho necháte prázdný, Inventario export pojmenuje podle skupiny, rozsahu a času v UTC, například „Backup · Family · Full group backup · 2026-12-17 10:42 UTC“. Popis, který zadáte, zůstane tak, jak jste ho napsali.
+3. Kliknutím na **Další** přejdete na krok **Potvrzení**. Ten uvádí skupinu, rozsah, které soubory záloha obsahuje, zda jsou v ní koncepty a co záloha nikdy neobsahuje. Případně přidejte **Popis**, podle kterého export později poznáte. Když ho necháte prázdný, Inventario export pojmenuje podle skupiny, rozsahu a času v UTC, například „Backup · Family · Full group backup · 2026-12-17 10:42 UTC“. Popis, který zadáte, zůstane tak, jak jste ho napsali. **Další** přesune fokus na seznam kroků nahoře, který čtečka obrazovky přečte jako „Krok 2 z 2 — Potvrzení“; **Zpět** totéž udělá pro první krok.
 4. Klikněte na **Vytvořit export**.
 
 Úloha exportu běží na pozadí. Inventario vás přesměruje na stránku podrobností exportu, kde se odznak stavu sám aktualizuje: **Čeká**, potom **Probíhá** a nakonec **Dokončeno**. Stránka podrobností ukazuje skupinu, rozsah, zda záloha obsahuje obsah souborů, velikost souboru, velikost příloh a počty zahrnutých umístění, oblastí, položek a souborů. Pod nimi je řádek, který uvádí, zda jsou v záloze samostatné soubory a koncepty.
