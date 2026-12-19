@@ -4,7 +4,8 @@
   `warranty_expires_from=YYYY-MM-DD`, which keeps the items whose warranty ends
   on that day or later. Together with `warranty_expires_before` it must be the
   earlier day. A saved view cannot keep it, as it cannot keep
-  `warranty_expires_before`.
+  `warranty_expires_before`
+  ([#3437](https://github.com/denisvmedia/inventario/pull/3437)).
 
 ### Changed
 
@@ -16,4 +17,5 @@
   summary cards then no longer add up to every item. The expired warranties
   card on Reports & Analytics still counts every expired warranty and now opens
   All Items with the Expired warranty filter. The sidebar count and the
-  warranty badge of an item are unchanged.
+  warranty badge of an item are unchanged
+  ([#3437](https://github.com/denisvmedia/inventario/pull/3437)).
