@@ -455,9 +455,11 @@ describe("<InventoryOverview />", () => {
       "href",
       `/g/${SLUG}/warranties?tab=covered`
     )
+    // Expired counts every expired warranty, so it opens All Items with the
+    // warranty filter; the Warranties page lists only the last 90 days.
     expect(screen.getByTestId("dashboard-expired-warranties").closest("a")).toHaveAttribute(
       "href",
-      `/g/${SLUG}/warranties?tab=expired`
+      `/g/${SLUG}/commodities?warranty=expired`
     )
   })
 

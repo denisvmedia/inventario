@@ -13,5 +13,7 @@
   now reads "Expired in the last 90 days". When a warranty expired earlier, a
   line at the end of the Expired tab says how many did and links to All Items
   with the Expired warranty filter, which lists every expired warranty. The
-  summary cards then no longer add up to every item. Reports, the sidebar count
-  and the warranty badge of an item are unchanged.
+  summary cards then no longer add up to every item. The expired warranties
+  card on Reports & Analytics still counts every expired warranty and now opens
+  All Items with the Expired warranty filter. The sidebar count and the
+  warranty badge of an item are unchanged.
