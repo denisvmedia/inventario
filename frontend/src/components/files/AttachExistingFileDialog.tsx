@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { ListedFile, FileLinkEntityType } from "@/features/files/api"
+import { getFile, type ListedFile, type FileLinkEntityType } from "@/features/files/api"
 import { useAttachFile, useFiles } from "@/features/files/hooks"
 import type { FilesViewMode } from "@/features/files/useFilesViewMode"
 import { useAppToast } from "@/hooks/useAppToast"
@@ -50,8 +50,13 @@ export function AttachExistingFileDialog({
   const debounced = useDebouncedValue(search)
   const [view, setView] = useState<FilesViewMode>("grid")
   const [selectedId, setSelectedId] = useState<string>()
-  // The file shown in the preview, as it was when the preview opened.
+  // The file shown in the preview: the row it opened from, updated by an
+  // attach and by Try again.
   const [previewed, setPreviewed] = useState<ListedFile>()
+  // Each preview that opens or closes starts a new session. A retry applies
+  // its answer only to the session that asked, so a late answer neither
+  // reopens a closed preview nor replaces the file of a newer one.
+  const previewSession = useRef(0)
   const opener = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const attach = useAttachFile()
@@ -64,6 +69,7 @@ export function AttachExistingFileDialog({
       setSearch("")
       setPage(1)
       setSelectedId(undefined)
+      previewSession.current += 1
       setPreviewed(undefined)
     }
   }, [open])
@@ -95,10 +101,21 @@ export function AttachExistingFileDialog({
     ? t("files:attachExisting.titleWithName", { name: entity.name })
     : t("files:attachExisting.title")
 
-  async function retryPreview() {
-    const { data } = await query.refetch()
-    const fresh = data?.files.find((row) => row.file.id === previewed?.file.id)
-    if (fresh) setPreviewed(fresh)
+  function showPreview(item: ListedFile | undefined) {
+    previewSession.current += 1
+    setPreviewed(item)
+  }
+
+  // The file can be on another page by now, so ask for it by ID: that also
+  // signs a new URL for it.
+  async function retryPreview(id: string) {
+    const session = previewSession.current
+    try {
+      const fresh = await getFile(id)
+      if (previewSession.current === session) setPreviewed(fresh)
+    } catch {
+      // The preview tries its URL again and shows the error with Try again.
+    }
   }
 
   function changeSearch(value: string) {
@@ -286,7 +303,7 @@ export function AttachExistingFileDialog({
                       onPreview={(button) => {
                         opener.current = button
                         setSelectedId(item.file.id)
-                        setPreviewed(item)
+                        showPreview(item)
                       }}
                       disabled={busy}
                       onAttach={() => void onAttach(item.file)}
@@ -321,7 +338,7 @@ export function AttachExistingFileDialog({
             item={previewItem}
             entity={entity}
             destination={destination}
-            onClose={() => setPreviewed(undefined)}
+            onClose={() => showPreview(undefined)}
             // The file can leave the page after an attach: the list takes the
             // focus then.
             restoreFocus={() =>
@@ -329,8 +346,7 @@ export function AttachExistingFileDialog({
                 preventScroll: true,
               })
             }
-            retry={retryPreview}
-            refreshing={query.isFetching}
+            retry={() => retryPreview(previewItem.file.id)}
             disabled={busy}
             onAttach={() => void onAttach(previewItem.file)}
           />

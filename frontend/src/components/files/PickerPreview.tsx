@@ -32,7 +32,6 @@ export function PickerPreview({
   onClose,
   restoreFocus,
   retry,
-  refreshing,
   disabled,
   onAttach,
 }: {
@@ -42,7 +41,6 @@ export function PickerPreview({
   onClose: () => void
   restoreFocus: () => void
   retry: () => Promise<unknown>
-  refreshing: boolean
   disabled: boolean
   onAttach: () => void
 }) {
@@ -50,6 +48,7 @@ export function PickerPreview({
   const [full, setFull] = useState(false)
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState("")
+  const [retrying, setRetrying] = useState(false)
   const fail = useCallback(() => setFailed(true), [])
   const pdf = isPdfMime(file.mime_type)
   const url = pdf ? signedUrl?.url : inlinePreviewUrl(file.mime_type, signedUrl)
@@ -66,11 +65,13 @@ export function PickerPreview({
   useToastBottomInset(true, full ? footer : null, full ? 16 : 0)
 
   // Attach turns into "Attached" once the list has the new link. The button
-  // goes away with the focus it had, so "Attached" takes the focus. A focus
-  // the person moved elsewhere in the meantime stays where it is.
+  // loses the focus to <body> when it turns disabled or goes away, so
+  // "Attached" takes it from there. A focus the person moved elsewhere in the
+  // meantime stays where it is, also on the dialog itself after a click on
+  // the file.
   useLayoutEffect(() => {
     const active = document.activeElement
-    const lost = !active || active === document.body || active.getAttribute("role") === "dialog"
+    const lost = !active || active === document.body
     if (attached && !wasAttached.current && lost) status.current?.focus()
     wasAttached.current = attached
   }, [attached])
@@ -113,9 +114,11 @@ export function PickerPreview({
             <Button
               type="button"
               variant="outline"
-              disabled={refreshing}
+              disabled={retrying}
               onClick={async () => {
+                setRetrying(true)
                 await retry()
+                setRetrying(false)
                 setLoaded("")
                 setFailed(false)
               }}
