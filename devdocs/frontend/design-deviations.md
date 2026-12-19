@@ -1609,7 +1609,7 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 #### 2026-12-19 — Sidebar sections fold with motion
 
-- **Issue/PR**: branch fix/smooth-panel-and-sidebar
+- **Issue/PR**: PR #3436
 - **Mock**: The [showcase](../../design-mocks/src/views/UIShowcaseView.tsx) Collapsible, vendored in [`design-mocks/src/components/ui/collapsible.tsx`](../../design-mocks/src/components/ui/collapsible.tsx), opens and closes at once. Only the [accordion](../../design-mocks/src/components/ui/accordion.tsx) animates its height (`animate-accordion-down` and `animate-accordion-up`, 200 ms ease-out). [AppSidebar](../../design-mocks/src/components/AppSidebar.tsx) has no folding sections.
 - **Reality**: When the member opens or closes **Catalog** or **Group** with its label, `frontend/src/components/AppSidebar.tsx` animates the height of the rows with the tw-animate-css `animate-collapsible-down` and `animate-collapsible-up` keyframes, 200 ms ease-out, and the chevron turns in the same 200 ms. The rows are clipped only while a section opens or closes, so the focus rings of the rows show in full once it is open. A section restored open on load, one that opens for the current page and the sections the icon rail opens change at once. Under `prefers-reduced-motion: reduce` nothing moves (the animation and the clipping use `motion-safe:`, since a `motion-reduce:animate-none` loses to the `data-[state=…]` variants on specificity).
 - **Why**: The owner found the folding abrupt next to the sliding panels and asked for motion.
