@@ -59,7 +59,7 @@
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/readme/reports-dark.png">
-        <img src=".github/readme/reports-light.png" alt="Screenshot of Reports and Analytics: the insurance report link, the items to review, and totals for items, warranty cover, expired warranties and estimated value.">
+        <img src=".github/readme/reports-light.png" alt="Screenshot of Analytics: what needs attention, totals for items, warranty cover, expired warranties and estimated value, and the items by type.">
       </picture>
     </td>
     <td width="50%">

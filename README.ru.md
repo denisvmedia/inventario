@@ -1,4 +1,4 @@
-<!-- sourceHash: 325456ddc2f902f10080655f7ee808c507e33bc2 -->
+<!-- sourceHash: ac4c7e2a728bb5a86694ab4fbb54427f7ecbf90d -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -60,7 +60,7 @@
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/readme/reports-dark.png">
-        <img src=".github/readme/reports-light.png" alt="Снимок экрана «Отчёты и аналитика»: ссылка на страховой отчёт, предметы на проверку и итоги по числу предметов, гарантийному покрытию, истёкшим гарантиям и оценочной стоимости.">
+        <img src=".github/readme/reports-light.png" alt="Снимок экрана «Аналитика»: что требует внимания, итоги по числу предметов, гарантийному покрытию, истёкшим гарантиям и оценочной стоимости, предметы по типам.">
       </picture>
     </td>
     <td width="50%">

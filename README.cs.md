@@ -1,4 +1,4 @@
-<!-- sourceHash: 325456ddc2f902f10080655f7ee808c507e33bc2 -->
+<!-- sourceHash: ac4c7e2a728bb5a86694ab4fbb54427f7ecbf90d -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -60,7 +60,7 @@
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/readme/reports-dark.png">
-        <img src=".github/readme/reports-light.png" alt="Snímek obrazovky Sestavy a analýzy: odkaz na pojistnou zprávu, položky ke kontrole a součty položek, krytí zárukou, prošlých záruk a odhadované hodnoty.">
+        <img src=".github/readme/reports-light.png" alt="Snímek obrazovky Analýzy: co vyžaduje pozornost, součty položek, krytí zárukou, prošlých záruk a odhadované hodnoty a položky podle typu.">
       </picture>
     </td>
     <td width="50%">
