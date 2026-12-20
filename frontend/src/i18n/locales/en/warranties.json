@@ -8,13 +8,16 @@
     },
     "empty": {
       "covered": "No item is under warranty today.",
-      "expired": "No warranty has expired.",
+      "expired": "No warranty expired in the last 90 days.",
       "expiring": "No warranties end within the next 60 days.",
       "none": "Every item has a warranty end date."
     },
     "firstGuide": "Add an item, such as a laptop, and enter its warranty end date to see when coverage expires.",
     "firstTitle": "No items to track yet",
     "firstViewer": "Once someone adds an item, you can check its warranty here.",
+    "olderExpired_one": "{{count}} more warranty expired more than 90 days ago.",
+    "olderExpired_other": "{{count}} more warranties expired more than 90 days ago.",
+    "olderExpiredLink": "See all expired warranties in All Items",
     "row": {
       "daysAgo_one": "{{count}} day ago",
       "daysAgo_other": "{{count}} days ago",
@@ -27,7 +30,7 @@
       "covered": "Covered today",
       "coveredExpiring_one": "{{count}} ends within 60 days",
       "coveredExpiring_other": "{{count}} end within 60 days",
-      "expired": "Expired",
+      "expired": "Expired in the last 90 days",
       "none": "No end date"
     },
     "tab": {

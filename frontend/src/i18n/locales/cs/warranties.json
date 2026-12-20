@@ -8,7 +8,7 @@
     },
     "empty": {
       "covered": "Dnes není v záruce žádná položka.",
-      "expired": "Žádná záruka nevypršela.",
+      "expired": "Za posledních 90 dní nevypršela žádná záruka.",
       "expiring": "V příštích 60 dnech neskončí žádná záruka.",
       "none": "Každá položka má datum konce záruky."
     },
@@ -40,8 +40,13 @@
       "coveredExpiring_many": "{{count}} končí do 60 dnů",
       "coveredExpiring_one": "{{count}} končí do 60 dnů",
       "coveredExpiring_other": "{{count}} končí do 60 dnů",
-      "expired": "Vypršené",
+      "expired": "Vypršené za posledních 90 dní",
       "none": "Bez data konce"
-    }
+    },
+    "olderExpired_one": "Další {{count}} záruka vypršela před více než 90 dny.",
+    "olderExpired_few": "Další {{count}} záruky vypršely před více než 90 dny.",
+    "olderExpired_many": "Dalších {{count}} záruky vypršelo před více než 90 dny.",
+    "olderExpired_other": "Dalších {{count}} záruk vypršelo před více než 90 dny.",
+    "olderExpiredLink": "Všechny vypršené záruky najdete ve Všech položkách"
   }
 }

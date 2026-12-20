@@ -2,12 +2,15 @@
  * E2E coverage for first-class warranty tracking (#1367). Walks the
  * acceptance criterion in the issue:
  *
- *   1. Seed three commodities via the API — one expiring 65 days out
+ *   1. Seed four commodities via the API — one expiring 65 days out
  *      (status=active), one expiring 30 days out (status=expiring),
- *      one expiring last week (status=expired).
+ *      one expired last week and one expired 120 days ago
+ *      (status=expired).
  *   2. Open the dedicated /g/:slug/warranties page → assert each row
  *      lands on the right tab (Covered lists the active and the
- *      expiring row, Expiring soon only the expiring one).
+ *      expiring row, Expiring soon only the expiring one, Expired only
+ *      the one from last week, with a line that counts the older ones
+ *      and opens All Items, which lists both).
  *   3. Open one commodity's detail page, click the Warranty tab,
  *      and check the status pill matches the seeded date.
  *
@@ -57,6 +60,7 @@ test.describe('Warranties — list view + detail surface', () => {
       const activeName = `Warranty Active ${suffix}`
       const expiringName = `Warranty Expiring ${suffix}`
       const expiredName = `Warranty Expired ${suffix}`
+      const olderName = `Warranty Expired Long Ago ${suffix}`
 
       const { id: activeId } = await createCommodityViaAPI(
         request,
@@ -97,6 +101,19 @@ test.describe('Warranties — list view + detail surface', () => {
       )
       seededIDs.push(expiredId)
 
+      const { id: olderId } = await createCommodityViaAPI(
+        request,
+        auth,
+        group.slug,
+        {
+          name: olderName,
+          areaId,
+          warrantyExpiresAt: dateOffsetISO(-120),
+        },
+        group.groupCurrency,
+      )
+      seededIDs.push(olderId)
+
       // 1) /warranties default tab is "Expiring" (#1529 polish — the
       //    "all" tab was dropped). Only the expiring row is visible
       //    on first paint; the active + expired rows live behind their
@@ -135,11 +152,31 @@ test.describe('Warranties — list view + detail surface', () => {
       await expect(page.getByTestId(`warranties-row-${expiringId}`)).toBeVisible()
       await expect(page.locator(`[data-testid="warranties-row-${expiredId}"]`)).toHaveCount(0)
 
-      // 3) "Expired" tab — hits warranty_status=expired.
+      // 3) "Expired" tab — hits warranty_status=expired with
+      //    warranty_expires_from 90 days back, so the warranty that
+      //    ended 120 days ago is left out and counted on the line at
+      //    the end of the tab. The group's seed data may hold older
+      //    expired warranties too, so the count is not pinned.
       await page.getByTestId('warranties-tab-expired').click()
       await expect(page.getByTestId(`warranties-row-${expiredId}`)).toBeVisible({ timeout: 15000 })
       await expect(page.locator(`[data-testid="warranties-row-${activeId}"]`)).toHaveCount(0)
       await expect(page.locator(`[data-testid="warranties-row-${expiringId}"]`)).toHaveCount(0)
+      await expect(page.locator(`[data-testid="warranties-row-${olderId}"]`)).toHaveCount(0)
+      const older = page.getByTestId('warranties-expired-older')
+      await expect(older).toContainText(/\d+ more warrant(y|ies) expired more than 90 days ago\./)
+      const allExpired = older.getByRole('link', { name: 'See all expired warranties in All Items' })
+      await expect(allExpired).toHaveAttribute(
+        'href',
+        `/g/${encodeURIComponent(group.slug)}/commodities?warranty=expired`,
+      )
+      // All Items lists every expired warranty, the recent one included.
+      await allExpired.click()
+      await expect(page).toHaveURL(/\/commodities\?warranty=expired$/)
+      await expect(page.getByText(olderName, { exact: true }).first()).toBeVisible({
+        timeout: 15000,
+      })
+      await expect(page.getByText(expiredName, { exact: true }).first()).toBeVisible()
+      await expect(page.getByText(activeName, { exact: true })).toHaveCount(0)
 
       // 4) Detail page — Warranty tab shows the computed pill. Use the
       //    new `?tab=warranty` deep-link path (#1545) so we exercise

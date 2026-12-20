@@ -2080,6 +2080,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2805 by the 2026-11-24 goal to implement the open enhancements
 - **Reversion plan**: Reconcile when the upstream mock adds an Upcoming view.
 
+#### 2026-12-19 — Warranties page: Expired holds the last 90 days, with a line for older ones
+
+- **Issue/PR**: PR #3437
+- **Mock**: [`WarrantiesView.tsx`](../../design-mocks/src/views/WarrantiesView.tsx) lists every expired item on the Expired tab, counts all of them on the tab's badge and on the Expired summary card, and ends the list with the last row. Its summary cards add up to every item.
+- **Reality**: The Expired tab, its badge and the Expired summary card hold only the warranties that expired at most 90 days ago (`WARRANTY_RECENT_EXPIRED_DAYS` in `features/commodities/constants.ts`, counted from the UTC day). The card's label reads **Expired in the last 90 days** and the empty tab reads "No warranty expired in the last 90 days.". When older expired warranties exist, one line in `text-sm text-muted-foreground` follows the list, or sits in the empty state under its text: "N more warranties expired more than 90 days ago." with the link **See all expired warranties in All Items**, styled as the `link` button variant of the showcase (`text-primary underline-offset-4 hover:underline`, as on All Items' summary line). It opens All Items with the Expired warranty filter (`?warranty=expired`), which lists every expired warranty. The summary cards no longer add up to every item when such warranties exist.
+- **Why**: Not present in mock. An expired warranty stops needing attention after a while, and a long Expired list buried the recent ones. The owner chose the window, the counters that follow it, and the link for the rest.
+- **Approved by**: user (explicit), 2026-12-19.
+- **Reversion plan**: Reconcile when the upstream mock limits the Expired tab or adds a link to older warranties.
+
 #### 2026-12-19 — Warranties page: Items card views instead of the row list
 
 - **Issue/PR**: PR #3414

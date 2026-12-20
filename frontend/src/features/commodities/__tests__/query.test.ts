@@ -326,6 +326,17 @@ describe("listOptionsToParams", () => {
     expect(params.toString()).toBe("include_inactive=false&sort=name")
   })
 
+  it("sends both warranty end date bounds", () => {
+    const params = listOptionsToParams({
+      warrantyStatuses: ["expired"],
+      warrantyExpiresFrom: " 2026-09-20 ",
+      warrantyExpiresBefore: "2026-12-19",
+    })
+    expect(params.toString()).toBe(
+      "warranty_status=expired&warranty_expires_before=2026-12-19&warranty_expires_from=2026-09-20"
+    )
+  })
+
   it("produces one string for options that select the same items", () => {
     const a = listOptionsToParams({ types: ["b", "a"], tags: ["y", "x"] }).toString()
     const b = listOptionsToParams({ types: ["a", "b"], tags: ["x", "y"] }).toString()

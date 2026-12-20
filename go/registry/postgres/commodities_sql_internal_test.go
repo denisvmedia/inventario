@@ -228,6 +228,23 @@ func TestCommodityListSQL(t *testing.T) {
 			args: []any{false, "in_use", "2026-03-01", 24, 0},
 		},
 		{
+			// The start is inclusive and takes the same guards, so the two
+			// bounds of an expired window read alike.
+			name: "WarrantyExpiresFrom keeps the start day and ANDs with the status and the end",
+			opts: registry.CommodityListOptions{
+				WarrantyStatuses:      []registry.WarrantyStatusFilter{"expired"},
+				WarrantyExpiresFrom:   "2025-12-10",
+				WarrantyExpiresBefore: "2026-03-01",
+				WarrantyNow:           time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC),
+			},
+			want: selectPrefix + "draft = $1 AND status = $2 AND " +
+				"((warranty_expires_at IS NOT NULL AND warranty_expires_at <> '' AND warranty_expires_at < $3)) AND " +
+				"(warranty_expires_at IS NOT NULL AND warranty_expires_at <> '' AND warranty_expires_at < $4) AND " +
+				"(warranty_expires_at IS NOT NULL AND warranty_expires_at <> '' AND warranty_expires_at >= $5) " +
+				"ORDER BY LOWER(name) ASC, id ASC LIMIT $6 OFFSET $7",
+			args: []any{false, "in_use", "2026-03-10", "2026-03-01", "2025-12-10", 24, 0},
+		},
+		{
 			// The subquery's outer reference is qualified with the table name
 			// passed in, so a TableNames override reaches it.
 			name: "LentOut true becomes EXISTS",

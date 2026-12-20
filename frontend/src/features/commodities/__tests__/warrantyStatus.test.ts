@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   coveredWarrantyCount,
   isWarrantyCovered,
+  recentExpiredStart,
   warrantyStatus,
   type CommodityWarrantyStatus,
 } from "@/features/commodities/constants"
@@ -47,5 +48,15 @@ describe("warrantyStatus", () => {
     // Covered today: everything that has not ended, the expiring ones
     // included.
     expect(coveredWarrantyCount({ active: 1, expiring: 3, expired: 1, none: 1 })).toBe(4)
+  })
+})
+
+describe("recentExpiredStart", () => {
+  // The window starts 90 UTC days before today, late in the UTC day or not,
+  // and across a month and a year boundary.
+  it("counts 90 days back from the UTC day", () => {
+    expect(recentExpiredStart(Date.parse("2026-03-10T23:30:00Z"))).toBe("2025-12-10")
+    expect(recentExpiredStart(Date.parse("2026-03-10T00:00:00Z"))).toBe("2025-12-10")
+    expect(recentExpiredStart(Date.parse("2026-12-19T12:00:00Z"))).toBe("2026-09-20")
   })
 })

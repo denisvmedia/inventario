@@ -91,8 +91,9 @@ test.describe('Home Page', () => {
   test('hero stat cards drill into the matching list pages (#1390)', async ({ page }) => {
     // Click each hero card and assert the resulting URL pathname +
     // query — the cards must land the user on the surface the issue
-    // promises (items → /commodities, warranties → /warranties with
-    // the right tab pre-selected, value → /commodities). The list
+    // promises (items → /commodities, covered warranties → the
+    // Warranties page's Covered tab, expired warranties → /commodities
+    // with the Expired warranty filter, value → /commodities). The list
     // pages own their own e2e specs; this test only pins the routing
     // contract.
     await page.getByTestId('sidebar-inventory-group').getByRole('link', { name: 'Reports & Analytics' }).click();
@@ -110,7 +111,7 @@ test.describe('Home Page', () => {
 
     await page.goto(startUrl);
     await page.locator('[data-testid="dashboard-expired-warranties"]').click();
-    await expect(page).toHaveURL(`${groupPath}/warranties?tab=expired`);
+    await expect(page).toHaveURL(`${groupPath}/commodities?warranty=expired`);
 
     await page.goto(startUrl);
     await page.locator('[data-testid="dashboard-total-value"]').click();

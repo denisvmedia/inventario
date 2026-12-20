@@ -38,6 +38,7 @@ const (
 	ParamIncludeInactive       = "include_inactive"
 	ParamWarrantyStatus        = "warranty_status"
 	ParamWarrantyExpiresBefore = "warranty_expires_before"
+	ParamWarrantyExpiresFrom   = "warranty_expires_from"
 	ParamLentOut               = "lent_out"
 	ParamTags                  = "tags"
 	ParamTagMode               = "tag_mode"
@@ -86,9 +87,12 @@ type Query struct {
 	IncludeInactive bool
 	// WarrantyStatuses keeps items whose computed warranty status is in the
 	// list; WarrantyExpiresBefore (YYYY-MM-DD) keeps items whose warranty
-	// ends strictly before that day.
+	// ends strictly before that day, and WarrantyExpiresFrom (YYYY-MM-DD)
+	// those whose warranty ends on that day or later. With both set, From
+	// must come before Before.
 	WarrantyStatuses      []registry.WarrantyStatusFilter
 	WarrantyExpiresBefore string
+	WarrantyExpiresFrom   string
 	// LentOut, when set, keeps items that are (true) or are not (false)
 	// on an open loan.
 	LentOut *bool
@@ -147,7 +151,7 @@ func paramError(param, value, reason string) *Error {
 var filterParams = []string{
 	ParamText, ParamType, ParamStatus, ParamAreaID, ParamLocationID, ParamUnassigned,
 	ParamSellerID, ParamIncludeInactive, ParamWarrantyStatus, ParamWarrantyExpiresBefore,
-	ParamLentOut, ParamTags, ParamTagMode, ParamTagsExclude, ParamNoTags,
+	ParamWarrantyExpiresFrom, ParamLentOut, ParamTags, ParamTagMode, ParamTagsExclude, ParamNoTags,
 	ParamNoPhoto, ParamNoPurchasePrice, ParamNoPurchaseDate,
 	ParamCustomField, ParamTrashed, ParamSort,
 }
@@ -414,17 +418,34 @@ func (p parser) warranty(q *Query) error {
 			q.WarrantyStatuses = append(q.WarrantyStatuses, s)
 		}
 	}
-	v, err := p.single(ParamWarrantyExpiresBefore)
+	before, err := p.date(ParamWarrantyExpiresBefore)
 	if err != nil {
 		return err
 	}
+	from, err := p.date(ParamWarrantyExpiresFrom)
+	if err != nil {
+		return err
+	}
+	if from != "" && before != "" && from >= before {
+		return paramError(ParamWarrantyExpiresFrom, from, "must be before warranty_expires_before")
+	}
+	q.WarrantyExpiresBefore = before
+	q.WarrantyExpiresFrom = from
+	return nil
+}
+
+// date reads a single YYYY-MM-DD value; absent is "".
+func (p parser) date(name string) (string, error) {
+	v, err := p.single(name)
+	if err != nil {
+		return "", err
+	}
 	if v != "" {
 		if _, err := time.Parse(time.DateOnly, v); err != nil {
-			return paramError(ParamWarrantyExpiresBefore, v, "must be a date as YYYY-MM-DD")
+			return "", paramError(name, v, "must be a date as YYYY-MM-DD")
 		}
 	}
-	q.WarrantyExpiresBefore = v
-	return nil
+	return v, nil
 }
 
 // slugs reads a tag list (comma-separated, repeatable) and normalizes every
@@ -530,6 +551,9 @@ func (q Query) Values() url.Values {
 	if q.WarrantyExpiresBefore != "" {
 		v.Set(ParamWarrantyExpiresBefore, q.WarrantyExpiresBefore)
 	}
+	if q.WarrantyExpiresFrom != "" {
+		v.Set(ParamWarrantyExpiresFrom, q.WarrantyExpiresFrom)
+	}
 	if q.LentOut != nil {
 		v.Set(ParamLentOut, fmt.Sprint(*q.LentOut))
 	}
@@ -587,6 +611,7 @@ func (q Query) ListOptions() registry.CommodityListOptions {
 		SortDesc:              q.SortDesc,
 		WarrantyStatuses:      q.WarrantyStatuses,
 		WarrantyExpiresBefore: q.WarrantyExpiresBefore,
+		WarrantyExpiresFrom:   q.WarrantyExpiresFrom,
 		LentOut:               q.LentOut,
 		NoPhoto:               q.NoPhoto,
 		NoPurchasePrice:       q.NoPurchasePrice,

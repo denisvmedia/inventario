@@ -20,7 +20,7 @@ Features that select items (header search, bulk "select all N matching", the inb
 | What a search term and a tag filter match, how tags are counted | `go/registry/commodity_search.go` (`SplitSearchTerms`, `MatchCommoditySearch`, `CommodityTagFilter`, `CountCommodityTags`) | — |
 | Custom field filters, sort and search | `go/services/commodityquery/custom_fields.go` (`cf`, resolving against the group's fields), `go/registry/custom_field_query.go` (`CustomFieldFilter`, `CustomFieldSort`, `CustomFieldSearch`) | — |
 | Backends | `go/registry/postgres/commodities.go` and `commodity_custom_fields.go` (SQL), `go/registry/memory/commodities.go` (Go) | — |
-| Behavior both backends must share | `go/registry/registrytest/commodity_search.go`, `commodity_counts.go` and `custom_fields.go` (run by the memory and postgres test packages) | `features/commodities/__tests__/query.test.ts` |
+| Behavior both backends must share | `go/registry/registrytest/commodity_search.go`, `commodity_counts.go`, `commodity_warranty_dates.go` (`RunCommodityWarrantyDatesContract`) and `custom_fields.go` (run by the memory and postgres test packages) | `features/commodities/__tests__/query.test.ts` |
 
 Handlers do not read filter parameters themselves. They decode the raw query string with `commodityquery.DecodeQuery`, which refuses a pair that `url.URL.Query` would drop (a malformed `%` escape, a `;` separator), and call `commodityquery.Parse` with the names they handle on their own (pagination on the list; `type`, `limit`, `offset` on `/search`; none on `/commodities/tag-counts`, which refuses `page`) and pass the result to `commodityquery.List` or `commodityquery.TagCounts`.
 
@@ -40,6 +40,7 @@ API names, as `GET /commodities` and `GET /search?type=commodities` read them:
 | `include_inactive` | `true`/`false`, default `true` | `false` hides drafts and, unless `status` is set, items that are not in use. |
 | `warranty_status` | repeatable: `active`, `expiring`, `expired`, `none` | Computed warranty status is one of the values. |
 | `warranty_expires_before` | `YYYY-MM-DD` | Warranty ends before that day. |
+| `warranty_expires_from` | `YYYY-MM-DD` | Warranty ends on that day or later. With `warranty_expires_before`, it must be the earlier day. The Warranties page lists the warranties that expired in the last 90 days with `warranty_status=expired` and this parameter. |
 | `lent_out` | `true`/`false` | Item is (or is not) on an open loan. |
 | `tags` | slugs, comma-separated or repeated, at most 50 | Tags the item must carry, see `tag_mode`. |
 | `tag_mode` | `all` (default) or `any` | `all`: every tag in `tags`; `any`: at least one. |
@@ -152,7 +153,7 @@ Next to these members, `error` carries the message as for any API error. The ite
 
 ## Saved views
 
-A saved view stores a query string of this contract, in the API names, without paging. `commodityquery.ParseSaved` reads it: `Parse` limited to `SavedParams`, the filters and the sort the items list shows and edits. It refuses `warranty_expires_before`, an absolute date that a view meant to stay current must not keep (`warranty_status` is computed on every run instead), and `lent_out=false`, which the list has no control for. A view opens as the items list, so a condition the list cannot show would either be dropped on the way, which broadens the view, or stay invisible to the person looking at it.
+A saved view stores a query string of this contract, in the API names, without paging. `commodityquery.ParseSaved` reads it: `Parse` limited to `SavedParams`, the filters and the sort the items list shows and edits. It refuses `warranty_expires_before` and `warranty_expires_from`, absolute dates that a view meant to stay current must not keep (`warranty_status` is computed on every run instead), and `lent_out=false`, which the list has no control for. A view opens as the items list, so a condition the list cannot show would either be dropped on the way, which broadens the view, or stay invisible to the person looking at it.
 
 The service validates the query on every write and stores `Query.Encode()`, the canonical form (sorted keys, and sorted values in the set-like lists: types, statuses, warranty statuses, included and excluded tags, custom field conditions and the options of an `in` condition), with a query version (`models.SavedViewQueryVersion`). A stored query that no longer parses, or carries another version, is reported per view as `query_error` with the parameter and the reason; such a view has no count and is never run, so a contract change cannot silently broaden or change a view. The counts endpoint counts the views the requesting member placed in their sidebar or on their dashboard with `commodityquery.CountEach`: each query goes through `Resolve` and the WHERE clause of the items list (`CommodityRegistry.CountEach`), in one transaction and without reading rows, so the sidebar badge, the dashboard card and the opened list agree.
 

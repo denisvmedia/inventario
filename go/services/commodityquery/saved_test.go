@@ -77,6 +77,7 @@ func TestParseSaved_Refuses(t *testing.T) {
 		name, raw, param string
 	}{
 		{"an absolute warranty date", "warranty_expires_before=2026-12-31", "warranty_expires_before"},
+		{"an absolute warranty start date", "warranty_expires_from=2026-09-20", "warranty_expires_from"},
 		{"items that are not lent out", "lent_out=false", "lent_out"},
 		{"the items in Trash", "trashed=true", "trashed"},
 		{"a parameter of the page", "page=2", "page"},
@@ -118,6 +119,7 @@ func TestFilterParams_AreSavedOrLeftOutOnPurpose(t *testing.T) {
 	c := qt.New(t)
 	leftOut := map[string]string{
 		commodityquery.ParamWarrantyExpiresBefore: "an absolute date; a view uses warranty_status, computed on every run",
+		commodityquery.ParamWarrantyExpiresFrom:   "an absolute date; a view uses warranty_status, computed on every run",
 		commodityquery.ParamTrashed:               "Trash is its own page, not a list a view opens",
 	}
 	saved := commodityquery.SavedParams()

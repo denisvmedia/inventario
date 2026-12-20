@@ -104,6 +104,35 @@ func TestCommodityRegistry_ListPaginated_WarrantyFilter(t *testing.T) {
 			},
 			expect: []string{"expired", "expiring"},
 		},
+		{
+			name: "expires_from start is kept",
+			opts: registry.CommodityListOptions{
+				IncludeInactive:     true,
+				WarrantyExpiresFrom: "2026-06-15",
+				WarrantyNow:         now,
+			},
+			expect: []string{"expiring", "active"},
+		},
+		{
+			name: "expired since a start day",
+			opts: registry.CommodityListOptions{
+				IncludeInactive:     true,
+				WarrantyStatuses:    []registry.WarrantyStatusFilter{registry.WarrantyStatusFilterExpired},
+				WarrantyExpiresFrom: "2026-04-01",
+				WarrantyNow:         now,
+			},
+			expect: []string{"expired"},
+		},
+		{
+			name: "expired before a start day",
+			opts: registry.CommodityListOptions{
+				IncludeInactive:     true,
+				WarrantyStatuses:    []registry.WarrantyStatusFilter{registry.WarrantyStatusFilterExpired},
+				WarrantyExpiresFrom: "2026-04-02",
+				WarrantyNow:         now,
+			},
+			expect: []string{},
+		},
 	}
 	for _, tc := range tests {
 		c.Run(tc.name, func(c *qt.C) {
@@ -181,6 +210,18 @@ func TestCommodityRegistry_ListPaginated_WarrantyFilter_EmptyStringNotExpired(t 
 	for _, it := range beforeCutoff {
 		c.Assert(it.Name, qt.Not(qt.Equals), "empty-warranty",
 			qt.Commentf("empty-string warranty leaked into warranty_expires_before filter"))
+	}
+
+	// Nor `warranty_expires_at >= start`, whatever the start.
+	fromStart, _, err := regSet.CommodityRegistry.ListPaginated(ctx, 0, 100, registry.CommodityListOptions{
+		IncludeInactive:     true,
+		WarrantyExpiresFrom: "0001-01-01",
+		WarrantyNow:         now,
+	})
+	c.Assert(err, qt.IsNil)
+	for _, it := range fromStart {
+		c.Assert(it.Name, qt.Not(qt.Equals), "empty-warranty",
+			qt.Commentf("empty-string warranty leaked into warranty_expires_from filter"))
 	}
 }
 

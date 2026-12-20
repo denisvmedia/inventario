@@ -102,6 +102,7 @@ func assertNoCommodities(c *qt.C, set *registry.Set, ctx context.Context, payloa
 		{Types: []models.CommodityType{models.CommodityType(payload)}, IncludeInactive: true},
 		{Statuses: []models.CommodityStatus{models.CommodityStatus(payload)}},
 		{WarrantyExpiresBefore: payload},
+		{WarrantyExpiresFrom: payload},
 	} {
 		got, total, err := set.CommodityRegistry.ListPaginated(ctx, 0, 10, opts)
 		c.Assert(err, qt.IsNil)

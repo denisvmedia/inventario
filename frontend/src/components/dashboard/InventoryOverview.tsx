@@ -37,12 +37,17 @@ export function InventoryOverview() {
   const canAddItems = useGroupPermissions().canEditContent
   const addItemHref =
     slug && canAddItems ? `/g/${encodeURIComponent(slug)}/commodities/new` : undefined
-  // Warranty stat cards drill into the dedicated WarrantiesListPage with
-  // the tab that lists the same items preselected — `?tab=covered|expired`
-  // matches the param the page reads in `parseTab(searchParams.get("tab"))`.
-  const warrantiesHref = slug ? `/g/${encodeURIComponent(slug)}/warranties` : undefined
-  const coveredWarrantiesHref = warrantiesHref ? `${warrantiesHref}?tab=covered` : undefined
-  const expiredWarrantiesHref = warrantiesHref ? `${warrantiesHref}?tab=expired` : undefined
+  // Each warranty stat card opens a list of the items it counts. Covered
+  // opens the Covered tab of the Warranties page (`?tab=covered`, the param
+  // `parseTab` reads). Expired counts every expired warranty, and the
+  // Warranties page lists only the last 90 days of them, so it opens All
+  // Items filtered to Warranty: Expired.
+  const coveredWarrantiesHref = slug
+    ? `/g/${encodeURIComponent(slug)}/warranties?tab=covered`
+    : undefined
+  const expiredWarrantiesHref = slug
+    ? commodityListHref(slug, { warrantyStatuses: ["expired"] })
+    : undefined
   // formatValueStat drops the cents and switches to K/M/B notation from
   // 1e7, as the profile does. With no known value at all the card shows
   // "—" instead of 0, and the caption says whether nothing counts yet or

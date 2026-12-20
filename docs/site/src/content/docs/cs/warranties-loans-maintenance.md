@@ -1,12 +1,12 @@
 ---
 title: Záruky, zápůjčky a údržba
 description: Sledujte konec záruk, zapůjčujte položky, plánujte pravidelnou údržbu a nastavujte si vlastní připomínky k položkám, s e-mailovými připomínkami před každým termínem.
-sourceHash: "55b2da2838c68db4c409ac15da18eabfb70e5bd2"
+sourceHash: "862beb123e475a2b2a3dabe70bdf3c4d30c1542f"
 ---
 
 Kromě toho, *co* vlastníte a *kde* to je, vám Inventario pomáhá hlídat věci, ke kterým se váže nějaký termín: záruky, které vyprší, položky, které jste někomu zapůjčili, pravidelnou péči, jako je výměna filtru nebo oleje, a jakékoli další datum, které si chcete u položky pamatovat. Každá z nich má vlastní stránku v sekci **Sledování** postranního panelu, takže máte vše na první pohled, a Inventario vám může před blížícím se termínem poslat připomínku e-mailem.
 
-![Stránka Záruky se souhrnnými kartami pro platné, vypršené a nedatované záruky a kartami V záruce, Brzy vyprší, Vypršené a Bez data konce](../../../assets/screenshots/warranties.png)
+![Stránka Záruky se souhrnnými kartami pro platné, nedávno vypršené a nedatované záruky a kartami V záruce, Brzy vyprší, Vypršené a Bez data konce](../../../assets/screenshots/warranties.png)
 
 Tento návod popisuje všechny. Mají společný princip: v postranním panelu je přehledová stránka pro celou skupinu, kde *vidíte*, co se blíží, a u každé položky je místo, kde údaje *upravujete*. Stránka [Nadcházející](#the-upcoming-page) spojuje všechny datované záznamy do jednoho seznamu.
 
@@ -68,21 +68,31 @@ analýzy**, tato stránka, postranní panel, váš profil i údaj **Dnes v záru
 v oblasti počítají stejně.
 
 Pro přehled celé skupiny otevřete v postranním panelu **Záruky**. Nahoře jsou
-tři souhrnné karty, jejichž součet odpovídá těmto položkám: **Dnes v záruce**
-s počtem záruk, které skončí do 60 dnů, **Vypršené** a **Bez data konce**.
-Pod nimi jsou karty, pomocí kterých se můžete soustředit vždy na jeden seznam:
+tři souhrnné karty, které tyto položky počítají: **Dnes v záruce** s počtem
+záruk, které skončí do 60 dnů, **Vypršené za posledních 90 dní** a
+**Bez data konce**. Záruka, která vypršela před více než 90 dny, není v žádné
+z nich. Pod nimi jsou karty, pomocí kterých se můžete soustředit vždy na
+jeden seznam:
 
 | Karta | Co obsahuje |
 | --- | --- |
 | **V záruce** | Všechny záruky, které dnes kryjí svou položku; nahoře ta, která skončí nejdřív. |
 | **Brzy vyprší** | Platné záruky, které skončí v příštích 60 dnech. Tato karta se otevře jako první. |
-| **Vypršené** | Záruky, jejichž datum konce uplynulo; nahoře ty, které vypršely naposledy. |
+| **Vypršené** | Záruky, které vypršely za posledních 90 dní; nahoře ty, které vypršely naposledy. Počítadlo karty počítá stejné záruky. |
 | **Bez data konce** | Položky, které nemají nastavené datum konce záruky. |
 
 Filtr **Záruka** na stránce **Všechny položky** nabízí stejná období bez
 překryvu: **Zbývá víc než 60 dní**, **Brzy vyprší**, **Vypršené** a
 **Bez data konce**. Při výchozím skrytí neaktivních položek vyberte první dvě
 a seznam bude obsahovat stejné položky jako **Dnes v záruce**.
+
+Záruka, která vypršela před více než 90 dny, už pozornost nepotřebuje, a
+karta **Vypršené** ji proto nezobrazuje. Pokud takové záruky existují, na
+konci karty je řádek s jejich počtem, například „Další 2 záruky vypršely před
+více než 90 dny“. Jeho odkaz **Všechny vypršené záruky najdete ve Všech
+položkách** otevře **Všechny položky** s filtrem záruky **Vypršené**, který
+ukáže všechny vypršené záruky včetně těch nedávných. Řádek se zobrazí i tehdy,
+když za posledních 90 dní žádná záruka nevypršela.
 
 Každá položka ukazuje svou fotografii, název, krátký název, pokud ho má, oblast, ikonu stavu záruky, datum konce a barevné „**zbývá N dnů**“ nebo „**před N dny**“, takže naléhavost poznáte na první pohled. Kliknutím na položku přejdete přímo na její kartu **Záruka**. Stránka umí zobrazit [karty s fotografiemi, kompaktní karty nebo seznam](#layouts).
 

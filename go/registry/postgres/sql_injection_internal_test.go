@@ -114,6 +114,7 @@ func listQueries() []listQuery {
 				Types:                 []models.CommodityType{models.CommodityType(v)},
 				Statuses:              []models.CommodityStatus{models.CommodityStatus(v)},
 				WarrantyExpiresBefore: v,
+				WarrantyExpiresFrom:   v,
 				SearchCustomFields:    searchCustomFields(v, v),
 				CustomFields: []registry.CustomFieldFilter{
 					{FieldID: v, Type: models.CustomFieldTypeText, Op: registry.CustomFieldOpContains, Text: v},

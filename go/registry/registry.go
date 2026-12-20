@@ -251,6 +251,12 @@ type CommodityListOptions struct {
 	// YYYY-MM-DD (matching PDate's wire format) and the comparison is
 	// lexicographic, which is correct for ISO dates.
 	WarrantyExpiresBefore string
+	// WarrantyExpiresFrom filters out commodities whose
+	// WarrantyExpiresAt is before the given date, so the date itself is
+	// kept. Empty = no filter. Combined with WarrantyStatuses and
+	// WarrantyExpiresBefore via AND. Same YYYY-MM-DD format and
+	// lexicographic comparison as WarrantyExpiresBefore.
+	WarrantyExpiresFrom string
 	// WarrantyNow is the server clock used by warranty filters. Pass
 	// time.Time{} to mean "use real now"; tests pass a frozen value so
 	// status computations are deterministic. Implementations only
