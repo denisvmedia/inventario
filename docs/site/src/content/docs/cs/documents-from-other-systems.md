@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "71898e367dbae2c7c1b8ea9327b1916e7c66ff1e"
+sourceHash: "93f7901d9e62f68ca35b61db60305025fc2e581f"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -93,15 +93,17 @@ pole od Paperless-ngx 3.4.0. Ve starší verzi `amount` vynechte a cenu zadejte
 až v konceptu: starší verze tuto hodnotu nedoplní a Paperless-ngx pak pošle
 požadavek bez `amount` i bez parametrů uvedených za ním.
 
-Paperless-ngx čeká na odpověď pět sekund a nesleduje přesměrování, proto
-použijte adresu, na které Inventario odpovídá. Pokud je odpovědí chybový
-stav, včetně odmítnutí, zkusí to znovu až třikrát, ale ne tehdy, když
-vypršel časový limit požadavku nebo se nepodařilo připojit: v takovém případě chybu jen
-zapíše do logu. Velký dokument na pomalém připojení může trvat déle než pět
-sekund. Když Paperless-ngx zapíše do logu vypršení časového limitu,
-zkontrolujte Schránku, a pokud koncept chybí, pošlete dokument znovu. Opětovné
-odeslání dokumentu se stejnými poli druhý koncept nevytvoří, viz
-[Opětovné odeslání dokumentu](#sending-a-document-again).
+Paperless-ngx čeká na odpověď pět sekund. Použijte adresu, na které
+Inventario odpovídá přímo, protože webhook nesleduje přesměrování. Po
+chybové odpovědi může Paperless-ngx požadavek zopakovat až třikrát.
+Vypršení časového limitu a chyby připojení pouze zapíše do protokolu.
+
+Jakmile Inventario přijme celý požadavek a uloží případnou přílohu, má na
+dokončení doručení až dvě minuty, i když Paperless-ngx už na odpověď nečeká. Při
+přerušení nahrávání koncept nevznikne. Pokud Paperless-ngx ohlásí vypršení
+časového limitu, zkontrolujte Schránku. Jestli tam koncept stále chybí,
+pošlete dokument znovu. Stejná pole a soubor druhý koncept nevytvoří.
+Viz [Opětovné odeslání dokumentu](#sending-a-document-again).
 
 ## Pole {#fields}
 
