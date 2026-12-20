@@ -4144,20 +4144,15 @@ definitions:
         example: "117"
         type: string
       document_type:
-        description: DocumentType is case insensitive. It sets the kind tag if a file
-          is attached.
-        enum:
-        - invoice
-        - receipt
-        - manual
-        - warranty
-        - photo
-        - other
+        description: |-
+          DocumentType is case insensitive. It sets the kind tag if a file is attached.
+          Accepted kinds are invoice, receipt, manual, warranty, photo and other.
         example: warranty
         type: string
       notes:
+        description: Notes becomes the draft's Notes. The item editor allows 1,000
+          UTF-16 code units.
         example: Keep with the drill
-        maxLength: 1000
         type: string
       purchase_date:
         example: "2024-03-14"
@@ -4170,7 +4165,7 @@ definitions:
         example: Hardware Store
         type: string
       serial_number:
-        description: SerialNumber and Notes become the draft's serial number and Notes.
+        description: SerialNumber becomes the draft's serial number.
         example: A-0042
         type: string
       source_instance:

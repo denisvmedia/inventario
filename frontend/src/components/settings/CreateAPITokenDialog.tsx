@@ -140,8 +140,8 @@ function CreateForm({
     },
     mode: "onSubmit",
   })
-  const { register, control, handleSubmit, formState } = form
-  const { errors } = formState
+  const { register, control, handleSubmit, trigger, formState } = form
+  const { errors, isSubmitted } = formState
   const intake = useWatch({ control, name: "scope" }) === "intake"
 
   async function onSubmit(values: CreateAPITokenFormInput) {
@@ -207,7 +207,10 @@ function CreateForm({
           render={({ field }) => (
             <RadioGroup
               value={field.value}
-              onValueChange={field.onChange}
+              onValueChange={(scope) => {
+                field.onChange(scope)
+                if (isSubmitted) void trigger("groupId")
+              }}
               aria-labelledby={`${formId}-scope-label`}
               className="grid gap-2"
               disabled={pending}

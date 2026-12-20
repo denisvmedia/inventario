@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "9327decb2e8a2185f7288593cf805d4b2252a68c"
+sourceHash: "c8383ce3ced487dd618b48e1fa166bae4992ea9b"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -201,7 +201,7 @@ jako jejich číslice.
 | `currency` | ne | Třípísmenný kód, například `EUR`. Pokud `amount` začíná kódem, musí se oba shodovat. |
 | `warranty_expires_at` | ne | Datum ve formátu `YYYY-MM-DD` nebo RFC 3339. Uloží se pouze datum. |
 | `serial_number` | ne | Sériové číslo položky jako text. |
-| `notes` | ne | Až 1 000 znaků podle počítání v editoru položky. |
+| `notes` | ne | Až 1 000 kódových jednotek UTF-16 podle počítání v editoru položky. |
 | `document_type` | ne | `invoice`, `receipt`, `manual`, `warranty`, `photo` nebo `other`. Na velikosti písmen nezáleží. Účtenka dostane štítek faktury. Volba `other` nepřidá štítek. Štítek se použije pouze u přílohy. |
 | `file` | ne | Dokument, jen ve vícedílném formuláři. Jakýkoli typ souboru, který aplikace přijímá při nahrávání, až do limitu nahrávání na serveru. |
 

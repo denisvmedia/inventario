@@ -16,6 +16,7 @@ import (
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
+	"github.com/google/uuid"
 	"github.com/jellydator/validation"
 	"github.com/shopspring/decimal"
 
@@ -350,6 +351,35 @@ func (n normalizedDelivery) candidate() (models.IntakeCandidate, error) {
 	return models.IntakeCandidate{Fields: fields, Selected: true, AcceptedFields: accepted, Quantity: 1}, nil
 }
 
+// validateDraftSize checks the draft before a serial number can reserve the
+// delivery identity. Escaping the serial number can inflate its encoded size
+// beyond the separate field budget. Check both seller variants without a
+// lookup so the result remains valid if a seller is added or removed.
+func (n normalizedDelivery) validateDraftSize(ctx context.Context) error {
+	if n.SerialNumber == "" {
+		return nil
+	}
+	candidate, err := n.candidate()
+	if err != nil {
+		return err
+	}
+	delete(candidate.Fields, aivision.FieldNameSeller)
+	values, err := intakeDraftValues(ctx, intakeDraftInput{}, &candidate)
+	if err != nil {
+		return err
+	}
+	if n.Seller != "" {
+		values[IntakeDraftSellerNameKey] = n.Seller
+		if err := models.ValidateCommodityDraftValues(values); err != nil {
+			return err
+		}
+		delete(values, IntakeDraftSellerNameKey)
+		// An existing seller is stored as a UUID in the draft.
+		values["seller_id"] = uuid.Nil.String()
+	}
+	return models.ValidateCommodityDraftValues(values)
+}
+
 // Deliver turns a document another system delivered into a draft in the
 // group's inbox (#2809). No AI scan runs: the values come from the other
 // system, and what it does not send stays unknown. The file, when there is
@@ -371,6 +401,9 @@ func (n normalizedDelivery) candidate() (models.IntakeCandidate, error) {
 func (s *IntakeService) Deliver(ctx context.Context, in IntakeDelivery, file *IntakeDeliveredFile) (*IntakeDeliveryResult, error) {
 	n, err := normalizeIntakeDelivery(in, file)
 	if err != nil {
+		return nil, err
+	}
+	if err := n.validateDraftSize(ctx); err != nil {
 		return nil, err
 	}
 	set, err := s.factorySet.CreateUserRegistrySet(ctx)

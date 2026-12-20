@@ -19583,11 +19583,14 @@ export type components = {
             document_id: string;
             /**
              * @description DocumentType is case insensitive. It sets the kind tag if a file is attached.
+             *     Accepted kinds are invoice, receipt, manual, warranty, photo and other.
              * @example warranty
-             * @enum {string}
              */
-            document_type?: "invoice" | "receipt" | "manual" | "warranty" | "photo" | "other";
-            /** @example Keep with the drill */
+            document_type?: string;
+            /**
+             * @description Notes becomes the draft's Notes. The item editor allows 1,000 UTF-16 code units.
+             * @example Keep with the drill
+             */
             notes?: string;
             /** @example 2024-03-14 */
             purchase_date?: string;
@@ -19599,7 +19602,7 @@ export type components = {
              */
             seller?: string;
             /**
-             * @description SerialNumber and Notes become the draft's serial number and Notes.
+             * @description SerialNumber becomes the draft's serial number.
              * @example A-0042
              */
             serial_number?: string;

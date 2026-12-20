@@ -203,7 +203,7 @@ read as their digits.
 | `currency` | no | A three-letter code such as `EUR`. When `amount` starts with a code, the two must agree. |
 | `warranty_expires_at` | no | A date as `YYYY-MM-DD` or RFC 3339. Only the date is kept. |
 | `serial_number` | no | The item's serial number as text. |
-| `notes` | no | Up to 1,000 characters, as counted by the item editor. |
+| `notes` | no | Up to 1,000 UTF-16 code units, as counted by the item editor. |
 | `document_type` | no | `invoice`, `receipt`, `manual`, `warranty`, `photo`, or `other`, regardless of case. A receipt uses the invoice tag. Choose `other` to skip tagging. A delivery without a file has no file to tag. |
 | `file` | no | The document, in a multipart form only. Any file type the app accepts as an upload, up to the server's upload limit. |
 

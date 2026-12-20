@@ -108,8 +108,10 @@ type IntakeDeliveryRequest struct {
 	// WarrantyExpiresAt is a date in YYYY-MM-DD or RFC 3339.
 	WarrantyExpiresAt string `json:"warranty_expires_at" example:"2028-07-14"`
 	// DocumentType is case insensitive. It sets the kind tag if a file is attached.
-	DocumentType string `json:"document_type" example:"warranty" enums:"invoice,receipt,manual,warranty,photo,other"`
-	// SerialNumber and Notes become the draft's serial number and Notes.
+	// Accepted kinds are invoice, receipt, manual, warranty, photo and other.
+	DocumentType string `json:"document_type" example:"warranty"`
+	// SerialNumber becomes the draft's serial number.
 	SerialNumber string `json:"serial_number" example:"A-0042"`
-	Notes        string `json:"notes" example:"Keep with the drill" maxLength:"1000"`
+	// Notes becomes the draft's Notes. The item editor allows 1,000 UTF-16 code units.
+	Notes string `json:"notes" example:"Keep with the drill"`
 }

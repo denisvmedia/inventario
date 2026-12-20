@@ -324,6 +324,25 @@ func TestIntakeDeliver_KindWithoutFile(t *testing.T) {
 	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
 }
 
+func TestIntakeDeliver_OversizedSerialNumberCanBeCorrected(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	delivery := paperlessDelivery("117")
+	// Escaping these characters makes the encoded draft exceed its limit.
+	delivery.SerialNumber = strings.Repeat("<", models.CommodityDraftValuesMaxBytes/6+1)
+
+	result, err := f.intake.Deliver(f.ctx, delivery, nil)
+	c.Assert(result, qt.IsNil)
+	c.Assert(err, qt.ErrorMatches, ".*draft values must not exceed.*")
+	documents := must.Must(f.factorySet.IntakeDocumentRegistryFactory.CreateUserRegistry(f.ctx))
+	c.Assert(must.Must(documents.List(f.ctx)), qt.HasLen, 0)
+	c.Assert(f.drafts(c), qt.HasLen, 0)
+
+	delivery.SerialNumber = "SN-117"
+	c.Assert(f.deliver(c, delivery, nil).Created, qt.IsTrue)
+	c.Assert(f.drafts(c)[0].Values["serial_number"], qt.Equals, "SN-117")
+}
+
 // TestIntakeDeliver_Validation: a malformed value is refused with the field
 // it belongs to, and nothing is stored.
 func TestIntakeDeliver_Validation(t *testing.T) {

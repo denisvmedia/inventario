@@ -20142,21 +20142,13 @@ const docTemplate = `{
                     "example": "117"
                 },
                 "document_type": {
-                    "description": "DocumentType is case insensitive. It sets the kind tag if a file is attached.",
+                    "description": "DocumentType is case insensitive. It sets the kind tag if a file is attached.\nAccepted kinds are invoice, receipt, manual, warranty, photo and other.",
                     "type": "string",
-                    "enum": [
-                        "invoice",
-                        "receipt",
-                        "manual",
-                        "warranty",
-                        "photo",
-                        "other"
-                    ],
                     "example": "warranty"
                 },
                 "notes": {
+                    "description": "Notes becomes the draft's Notes. The item editor allows 1,000 UTF-16 code units.",
                     "type": "string",
-                    "maxLength": 1000,
                     "example": "Keep with the drill"
                 },
                 "purchase_date": {
@@ -20169,7 +20161,7 @@ const docTemplate = `{
                     "example": "Hardware Store"
                 },
                 "serial_number": {
-                    "description": "SerialNumber and Notes become the draft's serial number and Notes.",
+                    "description": "SerialNumber becomes the draft's serial number.",
                     "type": "string",
                     "example": "A-0042"
                 },
