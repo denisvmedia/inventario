@@ -84,6 +84,7 @@ func (r *DocumentReference) ValidateWithContext(ctx context.Context) error {
 
 func (r *DocumentReference) ValidateFields(ctx context.Context) error {
 	return validation.ValidateStructWithContext(ctx, r,
+		// Bound the bytes of the stored URI after escaping the member's address.
 		validation.Field(&r.URL, rules.NotEmpty, validation.Length(1, documentReferenceMaxURIBytes), IntakeSourceURLRule),
 		validation.Field(&r.Title, rules.NotEmpty, validation.RuneLength(1, DocumentReferenceTitleMaxRunes), referenceTextRule),
 	)
