@@ -55,9 +55,16 @@ func (w *inbWalker) applyCommodityStrategy(ctx context.Context, commodity, exist
 	// The strategy counts a created item, in a dry run too, and nothing else.
 	if w.stats.CreatedCount == createdBefore {
 		w.keepItemRecords(c, existing)
-		return nil
+	} else if err := w.restoreItemRecords(c); err != nil {
+		return err
 	}
-	return w.restoreItemRecords(c)
+	if w.existing.TrashedCommodities[c.ID] == "" {
+		if w.referenceItems == nil {
+			w.referenceItems = map[string]bool{}
+		}
+		w.referenceItems[c.ID] = true
+	}
+	return nil
 }
 
 // keepItemRecords counts the records of an archived item the restore did

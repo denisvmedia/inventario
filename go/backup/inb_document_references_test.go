@@ -5,6 +5,7 @@ package backup_test
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	qt "github.com/frankban/quicktest"
 	"github.com/go-extras/go-kit/must"
@@ -56,4 +57,49 @@ func TestINBRoundTrip_DocumentReferences(t *testing.T) {
 	c.Check(stored[0].CommodityIDs, qt.ContentEquals, []string{
 		f.commodityByUUID(c, first.UUID).ID, f.commodityByUUID(c, secondUUID).ID,
 	})
+}
+
+func TestINBRestore_DocumentReferenceMergeAndPreview(t *testing.T) {
+	c := qt.New(t)
+	signer := testSigner(c)
+	f := newInbFixture(c)
+	items := must.Must(f.fs.CommodityRegistryFactory.CreateUserRegistry(f.ctx))
+	first := must.Must(items.List(f.ctx))[0]
+	second := f.commodityByUUID(c, f.addUnassignedCommodity(c, "Second linked item"))
+	c.Assert(first.AreaID, qt.IsNotNil)
+	second.AreaID = first.AreaID
+	second = must.Must(items.Update(f.ctx, *second))
+	refs := must.Must(f.fs.DocumentReferenceRegistryFactory.CreateUserRegistry(f.ctx))
+	ref := must.Must(models.NewDocumentReference(f.ctx, "https://docs.example/documents/32/", "Shared invoice"))
+	link, _, err := refs.AttachAll(f.ctx, []string{first.ID, second.ID}, *ref)
+	c.Assert(err, qt.IsNil)
+	blobKey, _ := f.runExport(c, signer)
+
+	check := func(strategy types.RestoreStrategy, dryRun bool, reason string) {
+		op, err := restoreInbWithOptions(c, f, signer, blobKey, models.RestoreOptions{
+			Strategy: string(strategy),
+			DryRun:   dryRun,
+		})
+		c.Assert(err, qt.IsNil)
+		c.Assert(op.Status, qt.Equals, models.RestoreStatusCompleted, qt.Commentf("errors: %v", op.ErrorMessage))
+		step := restoreStep(f, op.ID, "Document references")
+		c.Assert(step, qt.IsNotNil)
+		c.Check(step.Reason, qt.Equals, reason)
+	}
+	const kept = "0 restored, 1 kept as they were, 0 failed"
+	const restored = "1 restored, 0 kept as they were, 0 failed"
+	check(types.RestoreStrategyMergeAdd, false, kept)
+	check(types.RestoreStrategyMergeAdd, true, kept)
+
+	c.Assert(refs.Detach(f.ctx, second.ID, link.Reference.ID), qt.IsNil)
+	check(types.RestoreStrategyMergeAdd, true, restored)
+	c.Check(must.Must(refs.ListByCommodities(f.ctx, second.ID)), qt.HasLen, 0)
+	check(types.RestoreStrategyMergeAdd, false, restored)
+	c.Check(must.Must(refs.ListByCommodities(f.ctx, second.ID)), qt.HasLen, 1)
+
+	must.Must(items.Trash(f.ctx, first.ID, f.user.ID, time.Now()))
+	must.Must(items.Trash(f.ctx, second.ID, f.user.ID, time.Now()))
+	check(types.RestoreStrategyMergeAdd, true, kept)
+	check(types.RestoreStrategyMergeAdd, false, kept)
+	check(types.RestoreStrategyFullReplace, true, restored)
 }

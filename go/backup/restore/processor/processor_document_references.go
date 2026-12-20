@@ -6,6 +6,7 @@ import (
 	"archive/tar"
 	"errors"
 	"io"
+	"slices"
 
 	"go.5x5.cz/inventario/backup/restore/types"
 	"go.5x5.cz/inventario/models"
@@ -33,13 +34,25 @@ func (w *inbWalker) restoreDocumentReferences() error {
 	if err != nil {
 		return err
 	}
+	known := make(map[string][]string)
+	if w.options.Strategy != types.RestoreStrategyFullReplace {
+		existing, err := reg.List(w.ctx)
+		if err != nil {
+			return err
+		}
+		for _, reference := range existing {
+			known[reference.Reference.URL] = reference.CommodityIDs
+		}
+	}
 	refs := w.documentReferences.References
 	return w.restoreRecords("Document references", "document reference", len(refs), func(i int) (bool, error) {
-		return w.applyDocumentReference(reg, refs[i])
+		return w.applyDocumentReference(reg, refs[i], known)
 	})
 }
 
-func (w *inbWalker) applyDocumentReference(reg registry.DocumentReferenceRegistry, entry types.INBDocumentReference) (bool, error) {
+func (w *inbWalker) applyDocumentReference(
+	reg registry.DocumentReferenceRegistry, entry types.INBDocumentReference, known map[string][]string,
+) (bool, error) {
 	ref, err := models.RestoreDocumentReference(w.ctx, entry.URL, entry.Title)
 	if err != nil {
 		// Avoid echoing an archived URL, which could be a share link.
@@ -49,21 +62,27 @@ func (w *inbWalker) applyDocumentReference(reg registry.DocumentReferenceRegistr
 	if err != nil {
 		return false, errors.New("invalid document reference timestamp")
 	}
-	if w.options.DryRun {
-		return len(entry.CommodityIDs) != 0, nil
-	}
+	linked := known[ref.URL]
 	ids := make([]string, 0, len(entry.CommodityIDs))
 	for _, alias := range entry.CommodityIDs {
-		if id := w.idMapping.Commodities[alias]; id != "" {
+		id := w.idMapping.Commodities[alias]
+		if !w.referenceItems[alias] || slices.Contains(linked, id) {
+			continue
+		}
+		if w.options.DryRun {
+			return true, nil
+		}
+		if id != "" {
 			ids = append(ids, id)
 		}
 	}
 	if len(ids) == 0 {
 		return false, nil
 	}
-	_, _, err = reg.AttachAll(w.ctx, ids, *ref)
+	stored, _, err := reg.AttachAll(w.ctx, ids, *ref)
 	if err != nil {
 		return false, errors.New("failed to restore document reference links")
 	}
+	known[ref.URL] = stored.CommodityIDs
 	return true, nil
 }
