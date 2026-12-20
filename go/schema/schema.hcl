@@ -2714,6 +2714,14 @@ table "intake_documents" {
     type = TEXT
     null = true
   }
+  column "draft_revision" {
+    type = INTEGER
+    null = true
+  }
+  column "file_metadata" {
+    type = TEXT
+    default = ""
+  }
   column "commodity_id" {
     type = TEXT
     null = true

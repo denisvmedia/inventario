@@ -27,12 +27,6 @@ import (
 	"go.5x5.cz/inventario/registry"
 )
 
-// ErrIntakeDocumentChanged is returned when another system delivers a
-// document the group already has with different values or a different file.
-// The first delivery stands: the draft or item it made is not changed, and no
-// second draft is made.
-var ErrIntakeDocumentChanged = errx.NewSentinel("the document was delivered before with different values")
-
 // ErrIntakeDocumentConflict is returned when an intake session or a draft
 // the group's record of the document did not make carries the document: the
 // record of the delivery that made it is gone. Nothing is made.
@@ -91,13 +85,16 @@ type IntakeDeliveredFile struct {
 
 // IntakeDeliveryResult is the outcome of IntakeService.Deliver.
 type IntakeDeliveryResult struct {
-	Document *models.IntakeDocument
-	State    models.IntakeDocumentState
+	Document      *models.IntakeDocument
+	State         models.IntakeDocumentState
+	Delivery      models.IntakeDeliveryOutcome
+	IgnoredReason models.IntakeDeliveryIgnoredReason
 	// Created reports that this call stored the document; a replay finds it.
 	Created bool
 	// File is the file of the group the delivered blob became, nil when the
 	// blob was not used. The caller deletes a blob that was not used.
-	File *models.FileEntity
+	File     *models.FileEntity
+	prepared bool
 }
 
 // normalizedDelivery is a delivery checked and put in canonical form. Its
@@ -387,12 +384,10 @@ func (n normalizedDelivery) validateDraftSize(ctx context.Context) error {
 //
 // The document's identity is the source system, its instance and the
 // document id, unique in the group. A repeated delivery with the same values
-// and file is a replay: it returns the document and makes nothing. A delivery
-// with other values gets ErrIntakeDocumentChanged and changes nothing, also
-// when the first one failed half way: the first values finish it. The
-// document record outlives the intake session and the draft, so a replay
-// after the member deleted the session, discarded the draft or finished the
-// item still makes nothing.
+// and file is a replay. New values can finish a pending delivery or update
+// the untouched draft it left. The document record outlives the intake
+// session and the draft, so a delivery never recreates work the member
+// already finished or removed.
 //
 // Every step can be repeated: the file and the session are recorded on the
 // document once made, and the draft carries a client key that follows from
@@ -423,13 +418,18 @@ func (s *IntakeService) Deliver(ctx context.Context, in IntakeDelivery, file *In
 	if err != nil {
 		return nil, err
 	}
-	result := &IntakeDeliveryResult{Document: doc, Created: created}
-	if !created && doc.PayloadHash != delivered.PayloadHash {
-		return result, errxtrace.Classify(ErrIntakeDocumentChanged, errx.Attrs("entity_id", doc.ID))
+	result := &IntakeDeliveryResult{Document: doc, Created: created, Delivery: models.IntakeDeliveryUnchanged}
+	if created {
+		result.Delivery = models.IntakeDeliveryCreated
 	}
-	if result.Document.DraftID == nil {
+	if result.Document.DraftID == nil && result.Document.CommodityID == nil {
 		if err := s.finishDelivery(ctx, set, n, file, result); err != nil {
 			return result, dropRefusedRecord(ctx, set, result, err)
+		}
+	}
+	if !result.prepared && result.Document.PayloadHash != delivered.PayloadHash {
+		if err := s.reviseDelivery(ctx, set, n, file, delivered.PayloadHash, result); err != nil {
+			return result, err
 		}
 	}
 	if err := s.dropExtraSession(ctx, set, result.Document); err != nil {
@@ -510,28 +510,6 @@ func (s *IntakeService) dropExtraSession(ctx context.Context, set *registry.Set,
 	return nil
 }
 
-// recordDeliveredFile stores the delivered file as a file of the group and
-// records it on the document.
-func (s *IntakeService) recordDeliveredFile(ctx context.Context, set *registry.Set, n normalizedDelivery, file *IntakeDeliveredFile, result *IntakeDeliveryResult) error {
-	stored, err := s.storeDeliveredFile(ctx, set, n, file)
-	if err != nil {
-		return err
-	}
-	doc, err := set.IntakeDocumentRegistry.RecordProgress(ctx, result.Document.ID, registry.IntakeDocumentProgress{FileID: &stored.ID})
-	if err == nil {
-		result.Document = doc
-		if *doc.FileID == stored.ID {
-			result.File = stored
-			return nil
-		}
-	}
-	// Recording failed or a concurrent delivery won. Give cleanup its own
-	// short budget in case recording failed because delivery timed out.
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), intakeDeliveryCleanupTimeout)
-	defer cancel()
-	return errors.Join(err, dropDeliveredFile(cleanupCtx, set, stored, result))
-}
-
 // dropDeliveredFile deletes a file entity the delivery made and does not
 // use. When that fails the file stays, so result keeps it and the caller
 // keeps its blob.
@@ -547,8 +525,24 @@ func dropDeliveredFile(ctx context.Context, set *registry.Set, stored *models.Fi
 // group, the intake session and the draft, and records each on it.
 func (s *IntakeService) finishDelivery(ctx context.Context, set *registry.Set, n normalizedDelivery, file *IntakeDeliveredFile, result *IntakeDeliveryResult) error {
 	session, err := s.deliverySession(ctx, set, result)
-	if errors.Is(err, errNoDeliverySession) {
+	for errors.Is(err, errNoDeliverySession) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		session, err = s.newDeliverySession(ctx, set, n, file, result)
+		if errors.Is(err, registry.ErrRevisionConflict) && result.File == nil {
+			current, lookupErr := set.IntakeDocumentRegistry.Get(ctx, result.Document.ID)
+			if lookupErr != nil {
+				return lookupErr
+			}
+			result.Document = current
+			if current.DraftID != nil || current.CommodityID != nil {
+				return nil
+			}
+			// Another caller selected the pending payload. Finish that
+			// session before considering a revision of its draft.
+			session, err = s.deliverySession(ctx, set, result)
+		}
 	}
 	switch {
 	case errors.Is(err, errDeliveryFinished):
@@ -605,7 +599,13 @@ func finishWithoutSession(ctx context.Context, set *registry.Set, result *Intake
 // recordDraft records the draft on the document. A failed write leaves
 // result as it was.
 func recordDraft(ctx context.Context, set *registry.Set, result *IntakeDeliveryResult, draftID string) error {
-	doc, err := set.IntakeDocumentRegistry.RecordProgress(ctx, result.Document.ID, registry.IntakeDocumentProgress{DraftID: &draftID})
+	progress := registry.IntakeDocumentProgress{DraftID: &draftID}
+	if draftID != "" {
+		// Record the revision created by delivery, even if a member saved it
+		// before this call or in the gap after an interrupted delivery.
+		progress.DraftRevision = new(1)
+	}
+	doc, err := set.IntakeDocumentRegistry.RecordProgress(ctx, result.Document.ID, progress)
 	if err != nil {
 		return err
 	}
@@ -651,14 +651,14 @@ func recordPromotion(ctx context.Context, set *registry.Set, result *IntakeDeliv
 	return nil
 }
 
-// storeDeliveredFile creates the file entity of a delivered blob.
-func (s *IntakeService) storeDeliveredFile(ctx context.Context, set *registry.Set, n normalizedDelivery, file *IntakeDeliveredFile) (*models.FileEntity, error) {
+// deliveredFile describes the blob for the registry transaction that accepts it.
+func (s *IntakeService) deliveredFile(n normalizedDelivery, file *IntakeDeliveredFile) *models.FileEntity {
 	title := filekit.DisplayName(file.Name)
 	if title == "" {
 		title = n.Title
 	}
 	title = truncateRunes(title, intakeDocumentTitleMaxRunes)
-	now := s.now()
+	now := s.now().Truncate(time.Microsecond)
 	entity := models.FileEntity{
 		Title:       title,
 		Description: "",
@@ -677,17 +677,9 @@ func (s *IntakeService) storeDeliveredFile(ctx context.Context, set *registry.Se
 		},
 	}
 	if tag, ok := IntakeDocumentTypeTag(n.DocumentType); ok {
-		tags, err := NewTagService(s.factorySet).NormalizeAndEnsureSlugs(ctx, models.TagKindFile, []string{tag})
-		if err != nil {
-			return nil, errxtrace.Wrap("failed to prepare the delivered file tag", err)
-		}
-		entity.Tags = tags
+		entity.Tags = []string{tag}
 	}
-	stored, err := set.FileRegistry.Create(ctx, entity)
-	if err != nil {
-		return nil, errxtrace.Wrap("failed to store the delivered file", err)
-	}
-	return stored, nil
+	return &entity
 }
 
 // errDeliverySessionGone reports that the intake session recorded on a
@@ -734,12 +726,8 @@ func (s *IntakeService) deliverySession(ctx context.Context, set *registry.Set, 
 // scanned: it carries the external identity, the delivered file and the
 // product the delivery describes.
 //
-// A draft with the document's key can be there without a session: a restore
-// brings back the record and the draft, not the session, and the draft is
-// the record's. On a record this call made, the draft is the one of an
-// earlier delivery whose record the group no longer has. What that delivery
-// held is not known, so the delivery is refused rather than take the draft
-// over.
+// A restored document already names its draft. An unnamed draft with no
+// recorded session belongs to an earlier delivery whose record is missing.
 func (s *IntakeService) newDeliverySession(ctx context.Context, set *registry.Set, n normalizedDelivery, file *IntakeDeliveredFile, result *IntakeDeliveryResult) (*models.IntakeSession, error) {
 	draft, err := set.CommodityDraftRegistry.GetByClientKey(ctx, result.Document.DraftClientKey())
 	if err != nil && !errors.Is(err, registry.ErrNotFound) {
@@ -759,51 +747,14 @@ func (s *IntakeService) newDeliverySession(ctx context.Context, set *registry.Se
 		return nil, errDeliveryFinished
 	case result.Document.SessionID != nil:
 		return s.deliverySession(ctx, set, result)
-	case draft != nil && result.Created:
-		return nil, errxtrace.Classify(ErrIntakeDocumentConflict, errx.Attrs("entity_id", result.Document.ID))
 	case draft != nil:
-		if err := recordDraft(ctx, set, result, draft.ID); err != nil {
-			return nil, err
-		}
-		return nil, errDeliveryFinished
+		return nil, errxtrace.Classify(ErrIntakeDocumentConflict, errx.Attrs("entity_id", result.Document.ID))
 	}
-	if file != nil && result.Document.FileID == nil {
-		if err := s.recordDeliveredFile(ctx, set, n, file, result); err != nil {
-			return nil, err
-		}
-		if result.Document.SessionID != nil {
-			return s.deliverySession(ctx, set, result)
-		}
-	}
-	doc := result.Document
-	cand, err := n.candidate()
-	if err != nil {
-		return nil, err
-	}
-	var fileIDs []string
-	if doc.FileID != nil {
-		fileIDs = []string{*doc.FileID}
-	}
-	reg := set.IntakeRegistry
-	clientKey := models.IntakeDeliverySessionKeyPrefix + doc.ID
-	session, _, err := reg.CreateSession(ctx,
-		models.IntakeSession{ClientKey: clientKey, Origin: models.IntakeOriginExternal},
-		[]registry.IntakeSourceInput{{
-			FileIDs:            fileIDs,
-			OneItem:            true,
-			ExternalSystem:     doc.ExternalSystem,
-			ExternalInstance:   doc.ExternalInstance,
-			ExternalDocumentID: doc.ExternalDocumentID,
-			Delivered:          &registry.IntakeScan{Candidates: []models.IntakeCandidate{cand}},
-		}},
-		0)
+	session, err := s.prepareDeliverySession(ctx, set, n, file, result)
 	if errors.Is(err, registry.ErrAlreadyExists) {
-		// A source with the identity appeared since the look-up.
-		src, err := reg.GetSourceByExternalID(ctx, doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID)
-		if err != nil {
-			return nil, errxtrace.Wrap("failed to look up the source of the document", err)
-		}
-		return sessionOfSource(ctx, reg, src, clientKey, doc)
+		// A legacy session or a different record can own the source. It
+		// must be recovered with the payload it already carries.
+		return s.deliverySession(ctx, set, result)
 	}
 	return session, err
 }

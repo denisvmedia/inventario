@@ -579,10 +579,11 @@ func (r *CommodityRegistry) rewriteTags(fn func(models.ValuerSlice[string]) (boo
 
 // rewriteTags applies fn to the tags of every visible file, live or in
 // Trash, under the write lock, and returns how many live files changed.
-// Only the tags change, as in the postgres registry.
+// The metadata timestamp advances along with the tags.
 func (r *FileRegistry) rewriteTags(fn func(models.StringSlice) (bool, models.StringSlice)) int {
 	r.lock.Lock()
 	defer r.lock.Unlock()
+	now := time.Now().UTC()
 	live := 0
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		f := pair.Value
@@ -595,6 +596,7 @@ func (r *FileRegistry) rewriteTags(fn func(models.StringSlice) (bool, models.Str
 		}
 		next := *f
 		next.Tags = tags
+		next.UpdatedAt = now
 		r.items.Set(f.ID, &next)
 		if !f.IsTrashed() {
 			live++

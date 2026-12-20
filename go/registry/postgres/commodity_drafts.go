@@ -495,6 +495,14 @@ func (r *CommodityDraftRegistry) recordItemOnDocumentsInTx(ctx context.Context, 
 // between. The link is written with the file registry's statements on this
 // transaction; no other registry opens a transaction of its own.
 func (r *CommodityDraftRegistry) AttachFile(ctx context.Context, draftID string, link models.FileLink) (*models.FileLink, bool, error) {
+	return r.attachFile(ctx, draftID, "", link)
+}
+
+func (r *CommodityDraftRegistry) AttachDeliveredFile(ctx context.Context, draftID, documentID string, link models.FileLink) (*models.FileLink, bool, error) {
+	return r.attachFile(ctx, draftID, documentID, link)
+}
+
+func (r *CommodityDraftRegistry) attachFile(ctx context.Context, draftID, documentID string, link models.FileLink) (*models.FileLink, bool, error) {
 	if r.service {
 		return nil, false, errxtrace.Classify(registry.ErrFieldRequired, errx.Attrs("field_name", "GroupID"))
 	}
@@ -517,8 +525,18 @@ func (r *CommodityDraftRegistry) AttachFile(ctx context.Context, draftID string,
 			}
 			return errxtrace.Wrap("failed to read commodity draft", err)
 		}
+		doc, err := r.lockDeliveredAttachment(ctx, tx, documentID, link.FileID)
+		if err != nil {
+			return err
+		}
+		if doc != nil && doc.HasDeliveredDraftLink() {
+			return nil
+		}
 		if err := checkOpen(&draft); err != nil {
 			return err
+		}
+		if doc != nil && doc.DraftID != nil {
+			return nil
 		}
 		file, err := files.lockFileForShare(ctx, tx, link.FileID)
 		if err != nil {
@@ -528,12 +546,32 @@ func (r *CommodityDraftRegistry) AttachFile(ctx context.Context, draftID string,
 			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "file", "entity_id", link.FileID))
 		}
 		stored, created, err = files.insertLink(ctx, tx, file, link)
+		if err != nil || !created || doc == nil || doc.FileMetadata == "" {
+			return err
+		}
+		update := fmt.Sprintf(`UPDATE %s SET file_metadata = $1 WHERE id = $2`, r.tableNames.IntakeDocuments())
+		_, err = tx.ExecContext(ctx, update, models.IntakeDraftFileMetadata(doc.FileMetadata, *stored), documentID)
 		return err
 	})
 	if err != nil {
 		return nil, false, errxtrace.Wrap("failed to attach file to commodity draft", err)
 	}
 	return stored, created, nil
+}
+
+func (r *CommodityDraftRegistry) lockDeliveredAttachment(ctx context.Context, tx *sqlx.Tx, documentID, fileID string) (*models.IntakeDocument, error) {
+	if documentID == "" {
+		return nil, nil
+	}
+	docs := &IntakeDocumentRegistry{tableNames: r.tableNames, groupID: r.groupID}
+	doc := new(models.IntakeDocument)
+	if err := docs.lockDeliveryDocument(ctx, tx, documentID, doc); err != nil {
+		return nil, err
+	}
+	if doc.FileID == nil || *doc.FileID != fileID {
+		return nil, registry.ErrNotFound
+	}
+	return doc, nil
 }
 
 // MarkDiscarding begins the discard of an open draft; see the interface doc.

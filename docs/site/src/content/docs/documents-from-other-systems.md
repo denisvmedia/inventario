@@ -77,12 +77,11 @@ address. Inventario stores the delivered fields and any attached file.
    document, clear the option to ignore those filters. The document list
    applies them by default.
 
-Use **Document Added** if the metadata is already correct when the document
-arrives and you want to send it immediately. Editing its fields later and
-sending it again returns HTTP 409. See
-[Sending a document again](#sending-a-document-again). **Consumption Started** offers
-filters for a file name, path, or mail rule before Paperless-ngx reads the
-document metadata.
+Use **Document Added** to deliver when a document arrives. Use **Document
+Updated** to keep an untouched draft current when you correct values in
+Paperless-ngx. [Sending a document again](#sending-a-document-again) explains
+which edits Inventario applies. **Consumption Started** offers filters for a
+file name, path, or mail rule before Paperless-ngx reads the document metadata.
 
 ### Configure the webhook
 
@@ -144,8 +143,8 @@ the names of your Paperless-ngx custom fields and document types.
 Paperless-ngx 3.6.2 keeps an identifier such as `A-0042`. In a long-text test
 it replaced slashes and colons with dashes, removed line breaks and kept
 the first 255 characters. Use a short note or finish editing it in Inventario.
-Adding these fields to a workflow changes previously delivered values.
-A repeat with the new fields can get HTTP 409. See
+Adding these fields to a workflow can update an untouched draft the next
+time Paperless-ngx sends the document. See
 [Sending a document again](#sending-a-document-again).
 
 ### Keep a copy or deliver a link
@@ -223,25 +222,33 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
 
 ## Sending a document again
 
-`source_system`, `source_instance` and `document_id` identify the document in
-the group. Inventario remembers each document it received, so a document makes
-one draft at most:
+`source_system`, `source_instance` and `document_id` identify the document
+in the group. One identity makes at most one draft. The response includes a
+`delivery` value:
 
-- The same document with the same fields and the same file again answers
-  **200** with what became of it and makes nothing. A first delivery answers
-  **201**.
-- The same document with other fields or another file is refused with **409**
-  `intake.document_changed`, and nothing changes. Edit the draft or the item
-  in Inventario instead. This is what happens when a Paperless-ngx workflow
-  with a **Document Updated** trigger sends a document after you edited it
-  there.
-- A delivery that failed half way, for example because the connection broke,
-  is finished by sending the document again with the same fields and file,
-  without a second draft or a second copy of the file. Other fields are
-  refused then too: the first delivery stands for the values it sent.
-- This holds after the draft was discarded, after the draft became an item,
-  and after the item was deleted. To have a document make a new draft, send
-  it with another `source_instance`.
+| Delivery | HTTP status | What Inventario did |
+| --- | --- | --- |
+| `created` | 201 | Created a draft for the first delivery. |
+| `unchanged` | 200 | Recognized a repeat with the same fields and file. A pending delivery can finish on a repeat. |
+| `updated` | 200 | Applied the new fields to an untouched draft or finished a pending delivery with the new fields. |
+| `ignored` | 200 | Kept the previous delivery. `ignored_reason` explains what prevented the update. |
+
+Only an open draft that still has the revision, attachment links, and file
+details left by the last delivery can be updated. Fields omitted from the new
+delivery are cleared. A different file replaces the delivered attachment,
+and the previous file moves to Trash if nothing else links it. A delivery
+without a file keeps the current attachment. If the same file is sent with
+a corrected document type, Inventario updates its tag. When other records
+also use that file, they keep the original and the draft gets the corrected copy.
+
+If someone has the draft open when an update lands, the dialog reports a
+stale revision on their next save. A draft restored from a backup that has
+no delivery revision is treated as edited.
+
+The `ignored_reason` is `draft_edited` for changes to the draft or its file,
+`item` once the draft became an item, or `removed` once the draft or item was
+removed. A repeated ignored payload still answers `ignored`. To start a new
+draft for the same document, send a different `source_instance`.
 
 The answer's `state` says what became of the document: `pending` while the
 delivery has not made its draft yet, `draft` while its draft waits in the
@@ -265,7 +272,6 @@ there for what each restore strategy does with it.
 | 403 | `api_token.read_only` | The token may only read. |
 | 403 | `api_token.group_not_allowed` | The token is limited to another group. |
 | 403 | | The token's account has the **Viewer** role in the group. |
-| 409 | `intake.document_changed` | The document was received before with other fields or another file. |
 | 409 | `intake.document_conflict` | A batch in the inbox or a draft carries the document, but the group has no record of the delivery that made it. The refused delivery keeps nothing, the file it carried included. Delete that batch and discard that draft, then send the document again, or send it with another `source_instance`. |
 | 413 | | The document or the fields are larger than allowed. |
 | 415 | | The body is not a form, a multipart form or JSON. |

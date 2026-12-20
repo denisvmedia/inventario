@@ -14,7 +14,9 @@ import (
 // draft was discarded or the item deleted.
 type IntakeDocumentView struct {
 	*models.IntakeDocument
-	State models.IntakeDocumentState `json:"state" example:"draft" enums:"pending,draft,item,removed"`
+	State         models.IntakeDocumentState         `json:"state" example:"draft" enums:"pending,draft,item,removed"`
+	Delivery      models.IntakeDeliveryOutcome       `json:"delivery,omitempty" enums:"created,unchanged,updated,ignored"`
+	IgnoredReason models.IntakeDeliveryIgnoredReason `json:"ignored_reason,omitempty" enums:"draft_edited,item,removed,scanned"`
 }
 
 // IntakeDocumentResponseData is the resource object of a delivered document.
@@ -107,8 +109,9 @@ type IntakeDeliveryRequest struct {
 	Currency     string `json:"currency" example:"EUR"`
 	// WarrantyExpiresAt is a date in YYYY-MM-DD or RFC 3339.
 	WarrantyExpiresAt string `json:"warranty_expires_at" example:"2028-07-14"`
-	// DocumentType is case insensitive. It sets the kind tag if a file is attached.
-	// Accepted kinds are invoice, receipt, manual, warranty, photo and other.
+	// DocumentType is case insensitive and applies only to attached files.
+	// The kinds invoice, manual, warranty and photo use the corresponding tag.
+	// The kind receipt uses invoice. The kind other and omission skip tagging.
 	DocumentType string `json:"document_type" example:"warranty"`
 	// SerialNumber becomes the draft's serial number.
 	SerialNumber string `json:"serial_number" example:"A-0042"`
