@@ -561,6 +561,15 @@ For the complete default surface, see `helm/inventario/values.yaml`.
 
   The CLI `--workers-only` / `--workers-exclude` flags still accept the old family names (`exports`, `imports`, `restores`, `thumbnails`, `token-cleanup`) for one release and log a deprecation warning; Helm values surface only the group keys.
 
+### Upgrading to chart 0.8.0 (release v0.8.0)
+
+No values need to change. Complete the rollout before turning on scanning of
+delivered documents or moving or purging items with linked documents. After
+v0.8.0 creates document references, going back to v0.7.0 with all cleanup
+operations supported requires restoring the pre-upgrade backup. That restore
+discards later database changes, including new document links. See the
+Operators section of the [v0.8.0 changelog](../../CHANGELOG.md#080---2026-12-21).
+
 ### Upgrading to chart 0.7.0 (release v0.7.0)
 
 Set a backup signing key before you upgrade: `secrets.backupSigningKey` (generate one with `openssl rand -hex 32`), or `INVENTARIO_RUN_BACKUP_SIGNING_KEY` in `secrets.existingSecret`. Without a key, every pod makes its own at each start, and a backup made before a restart, or by another pod, does not import. If the app ran without a key, take the line `INVENTARIO_RUN_BACKUP_SIGNING_KEY=<key>` it printed at its last start from `kubectl logs` of the combined Deployment, or of the `archive` worker in split mode, and set that key, so the backups made since then still import. A `helm upgrade` that changes only the Secret does not restart the app's pods: restart them (`kubectl rollout restart`).
