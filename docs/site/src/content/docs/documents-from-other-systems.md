@@ -94,14 +94,17 @@ enter the price on the draft: there the value cannot be filled in, and
 Paperless-ngx sends the request without `amount` and without the parameters
 listed after it.
 
-Paperless-ngx waits five seconds for an answer and does not follow redirects,
-so use the address Inventario answers on. It tries again up to three times when
-the answer is an error status, a refusal included, but not when the request
-timed out or could not connect: then it only logs the error. A large document
-on a slow link can take longer than five seconds, so check the inbox when
-Paperless-ngx logs a timeout, and send the document again if its draft is
-missing. Sending a document again with the same fields makes no second
-draft, see [Sending a document again](#sending-a-document-again).
+Paperless-ngx waits five seconds for an answer. Use the address that serves
+Inventario directly, since the webhook does not follow redirects. An error
+status can trigger up to three retries. Paperless-ngx logs timeouts and
+connection errors without retrying.
+
+Once Inventario has received the complete request and stored any attached
+file, it has up to two minutes to finish the delivery, even if Paperless-ngx
+stops waiting. An interrupted upload creates no draft. If Paperless-ngx logs a
+timeout, check the inbox and resend the document if its draft is still
+missing. Sending the same fields and file again makes no second draft.
+See [Sending a document again](#sending-a-document-again).
 
 ## Fields
 
