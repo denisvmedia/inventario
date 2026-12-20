@@ -10075,6 +10075,7 @@ export type paths = {
          *     The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
          *     Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
          *     No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+         *     The optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.
          *     source_system, source_instance and document_id identify the document in the group.
          *     Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
          *     Delivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.
@@ -19576,6 +19577,14 @@ export type components = {
              * @example 117
              */
             document_id: string;
+            /**
+             * @description DocumentType is case insensitive. It sets the kind tag if a file is attached.
+             * @example warranty
+             * @enum {string}
+             */
+            document_type?: "invoice" | "receipt" | "manual" | "warranty" | "photo" | "other";
+            /** @example Keep with the drill */
+            notes?: string;
             /** @example 2024-03-14 */
             purchase_date?: string;
             /**
@@ -19585,6 +19594,11 @@ export type components = {
              * @example Hardware Store
              */
             seller?: string;
+            /**
+             * @description SerialNumber and Notes become the draft's serial number and Notes.
+             * @example A-0042
+             */
+            serial_number?: string;
             /**
              * @description SourceInstance tells installations of one system apart. Optional.
              * @example home
@@ -19612,6 +19626,11 @@ export type components = {
              * @example Invoice 2024-117
              */
             title: string;
+            /**
+             * @description WarrantyExpiresAt is a date in YYYY-MM-DD or RFC 3339.
+             * @example 2028-07-14
+             */
+            warranty_expires_at?: string;
         };
         "jsonapi.IntakeDocumentResponse": {
             data?: components["schemas"]["jsonapi.IntakeDocumentResponseData"];

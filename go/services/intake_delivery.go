@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/go-extras/errx"
@@ -39,6 +40,10 @@ var ErrIntakeDocumentConflict = errx.NewSentinel("another intake session or draf
 // intakeDocumentTitleMaxRunes is the draft's limit on a title.
 const intakeDocumentTitleMaxRunes = 255
 
+// Keep delivered notes within the editor's limit, measured in UTF-16
+// code units by its JavaScript string validator.
+const intakeDocumentNotesMaxLength = 1000
+
 // IntakeDelivery is a document another system sends to the intake endpoint
 // (#2809), as the raw strings of the request. Empty means absent.
 type IntakeDelivery struct {
@@ -60,6 +65,12 @@ type IntakeDelivery struct {
 	PurchaseDate string
 	Amount       string
 	Currency     string
+	// Optional metadata from the sender. DocumentType determines the
+	// file's kind tag; the other fields become draft values.
+	WarrantyExpiresAt string
+	DocumentType      string
+	SerialNumber      string
+	Notes             string
 }
 
 // IntakeDeliveredFile is the file of a delivery, already stored as a blob by
@@ -99,6 +110,12 @@ type normalizedDelivery struct {
 	Amount         string `json:"amount"`
 	Currency       string `json:"currency"`
 	FileSHA256     string `json:"file_sha256"`
+	// Missing fields must keep the original fingerprint for already
+	// delivered documents. Add optional values at the end and omit blanks.
+	WarrantyExpiresAt string `json:"warranty_expires_at,omitempty"`
+	DocumentType      string `json:"document_type,omitempty"`
+	SerialNumber      string `json:"serial_number,omitempty"`
+	Notes             string `json:"notes,omitempty"`
 }
 
 // intakeSourceSystemPattern is the form of a source system name once
@@ -163,6 +180,7 @@ func normalizeIntakeDelivery(in IntakeDelivery, file *IntakeDeliveredFile) (norm
 	} else {
 		n.PurchaseDate = date
 	}
+	n.normalizeDocumentMetadata(in, errs)
 	if n.Currency != "" && !models.Currency(n.Currency).IsValid() {
 		errs["currency"] = validation.NewError("validation_intake_currency", "unknown currency code")
 	}
@@ -184,21 +202,49 @@ func normalizeIntakeDelivery(in IntakeDelivery, file *IntakeDeliveredFile) (norm
 	return n, nil
 }
 
+// normalizeDocumentMetadata validates the optional metadata from the sender.
+func (n *normalizedDelivery) normalizeDocumentMetadata(in IntakeDelivery, errs validation.Errors) {
+	n.DocumentType = strings.ToLower(strings.TrimSpace(in.DocumentType))
+	n.SerialNumber = strings.TrimSpace(in.SerialNumber)
+	n.Notes = strings.TrimSpace(in.Notes)
+	if date, err := normalizeIntakeDate(in.WarrantyExpiresAt); err != nil {
+		errs["warranty_expires_at"] = err
+	} else {
+		n.WarrantyExpiresAt = date
+	}
+	if n.DocumentType != "" && !slices.Contains(aivision.FileDocumentTypes, n.DocumentType) {
+		errs["document_type"] = validation.NewError("validation_intake_document_type", "must be one of {{.types}}").
+			SetParams(map[string]any{"types": strings.Join(aivision.FileDocumentTypes, ", ")})
+	}
+	notesLength := 0
+	for _, char := range n.Notes {
+		notesLength += utf16.RuneLen(char)
+	}
+	if notesLength > intakeDocumentNotesMaxLength {
+		errs["notes"] = validation.NewError("validation_intake_notes_length", "notes must be at most {{.max}} characters").
+			SetParams(map[string]any{"max": intakeDocumentNotesMaxLength})
+	}
+}
+
 // checkIntakeText refuses a field that is not UTF-8 text or that holds a NUL
 // character, which the database cannot store.
 func checkIntakeText(in IntakeDelivery) error {
 	errs := validation.Errors{}
 	for name, value := range map[string]string{
-		"title":           in.Title,
-		"source_system":   in.SourceSystem,
-		"source_instance": in.SourceInstance,
-		"document_id":     in.DocumentID,
-		"source_url":      in.SourceURL,
-		"source_name":     in.SourceName,
-		"seller":          in.Seller,
-		"purchase_date":   in.PurchaseDate,
-		"amount":          in.Amount,
-		"currency":        in.Currency,
+		"title":               in.Title,
+		"source_system":       in.SourceSystem,
+		"source_instance":     in.SourceInstance,
+		"document_id":         in.DocumentID,
+		"source_url":          in.SourceURL,
+		"source_name":         in.SourceName,
+		"seller":              in.Seller,
+		"purchase_date":       in.PurchaseDate,
+		"amount":              in.Amount,
+		"currency":            in.Currency,
+		"warranty_expires_at": in.WarrantyExpiresAt,
+		"document_type":       in.DocumentType,
+		"serial_number":       in.SerialNumber,
+		"notes":               in.Notes,
 	} {
 		if !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
 			errs[name] = validation.NewError("validation_intake_text", "must be UTF-8 text without NUL characters")
@@ -272,6 +318,15 @@ func (n normalizedDelivery) candidate() (models.IntakeCandidate, error) {
 	}
 	if n.PurchaseDate != "" {
 		fields[aivision.FieldNamePurchaseDate] = models.IntakeFieldGuess{Value: n.PurchaseDate, Confidence: 1}
+	}
+	if n.WarrantyExpiresAt != "" {
+		fields[aivision.FieldNameWarrantyExpiresAt] = models.IntakeFieldGuess{Value: n.WarrantyExpiresAt, Confidence: 1}
+	}
+	if n.SerialNumber != "" {
+		fields[aivision.FieldNameSerialNumber] = models.IntakeFieldGuess{Value: n.SerialNumber, Confidence: 1}
+	}
+	if n.Notes != "" {
+		fields[aivision.FieldNameComments] = models.IntakeFieldGuess{Value: n.Notes, Confidence: 1}
 	}
 	if n.Amount != "" {
 		amount, err := decimal.NewFromString(n.Amount)
@@ -583,6 +638,13 @@ func (s *IntakeService) storeDeliveredFile(ctx context.Context, set *registry.Se
 			SizeBytes:    file.Size,
 			SHA256:       file.SHA256,
 		},
+	}
+	if tag, ok := IntakeDocumentTypeTag(n.DocumentType); ok {
+		tags, err := NewTagService(s.factorySet).NormalizeAndEnsureSlugs(ctx, models.TagKindFile, []string{tag})
+		if err != nil {
+			return nil, errxtrace.Wrap("failed to prepare the delivered file tag", err)
+		}
+		entity.Tags = tags
 	}
 	stored, err := set.FileRegistry.Create(ctx, entity)
 	if err != nil {

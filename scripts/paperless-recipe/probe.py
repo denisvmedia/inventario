@@ -102,13 +102,14 @@ def test_pdf():
     return bytes(document)
 
 
-def upload(paperless, tag, fields):
+def upload(paperless, tag, fields, document_type):
     boundary = uuid.uuid4().hex
     parts = []
     for key, value in {
         "title": FIXTURE_TITLE,
         "tags": str(tag),
         "created": f"{PURCHASE_DATE}T12:00:00Z",
+        "document_type": str(document_type),
         "custom_fields": json.dumps(fields),
     }.items():
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"'
@@ -289,14 +290,19 @@ def check_with_url(receiver, paperless):
         field = paperless("POST", "/custom_fields/", {"name": name, "data_type": kind})
         fields[str(field["id"])] = value
     tag = paperless("POST", "/tags/", {"name": "inventario-home"})["id"]
+    kind = paperless("POST", "/document_types/", {"name": "Warranty"})["id"]
     params = {
         "title": "{{doc_title}}", "document_id": "{{doc_id}}", "source_system": "paperless-ngx",
         "source_instance": "home", "source_name": "Paperless-ngx", "source_url": "{{doc_url}}",
         "purchase_date": "{{created}}",
         "amount": '{{ custom_fields | get_cf_value("Price", "") }}',
+        "warranty_expires_at": '{{ custom_fields | get_cf_value("Warranty until", "") }}',
+        "document_type": '{% if document_type == "Warranty" %}warranty{% endif %}',
+        "serial_number": '{{ custom_fields | get_cf_value("Asset ID", "") }}',
+        "notes": '{{ custom_fields | get_cf_value("Inventario notes", "") }}',
     }
     workflow(paperless, "copy", DOCUMENT_ADDED, params, token=token, attach=True, tag=tag)
-    upload(paperless, tag, fields)
+    upload(paperless, tag, fields, kind)
     status, wire, file, result = receiver.await_requests("copy")[0]
     require(status == 201 and file and result, f"Expected a copied file and HTTP 201, got {status}")
     document = find_document(paperless)["id"]
@@ -313,19 +319,23 @@ def check_with_url(receiver, paperless):
             "Configured PAPERLESS_URL did not reach the webhook")
     passed("Configured PAPERLESS_URL produces an absolute document link")
 
-    extra = {**params, "source_instance": "references",
-             "warranty_date": '{{ custom_fields | get_cf_value("Warranty until", "") }}',
-             "asset_id": '{{ custom_fields | get_cf_value("Asset ID", "") }}',
-             "notes": '{{ custom_fields | get_cf_value("Inventario notes", "") }}'}
-    run_manual(paperless, workflow(paperless, "fields", MANUAL, extra, use_json=True), document)
-    _, wire, _, _ = receiver.await_requests("fields")[0]
-    require(wire.get("warranty_date") == WARRANTY_DATE, "Date custom field format changed")
-    passed("Date custom field renders YYYY-MM-DD")
-    require(wire.get("asset_id") == "A-0042", "String custom field changed the asset ID")
+    require(wire.get("warranty_expires_at") == WARRANTY_DATE
+            and values.get("warranty_expires_at") == WARRANTY_DATE, "Warranty end date did not round-trip")
+    passed("Date custom field renders YYYY-MM-DD and fills in the warranty end date")
+    require(wire.get("serial_number") == "A-0042"
+            and values.get("serial_number") == "A-0042", "String custom field did not round-trip")
     notes = wire.get("notes", "")
     require(notes.startswith("Serial - bay- 4") and "\n" not in notes and len(notes) == 255,
             f"Unexpected long-text sanitization: prefix {notes[:20]!r}, length {len(notes)}")
-    passed("Asset ID stays A-0042. Long text replaces / and :, removes line breaks and stops at 255 characters")
+    require(values.get("comments") == notes, "Sanitized notes did not reach the draft")
+    passed("Serial number and sanitized notes reach the draft. Long text is limited to 255 characters")
+    record = result["attributes"]
+    attached = api("GET", f"{group_url}/files?linked_entity_type=draft&linked_entity_id={record['draft_id']}",
+                   headers)["data"]
+    require(len(attached) == 1 and attached[0]["id"] == record["file_id"]
+            and attached[0]["tags"] == ["warranty"]
+            and attached[0]["category"] == "documents", "The document kind did not tag the attached PDF")
+    passed("A Paperless document type assigns the warranty tag to the original PDF")
 
     manual = workflow(paperless, "reference", MANUAL, {**params, "source_instance": "references"},
                       token=token, use_json=True, tag=tag)

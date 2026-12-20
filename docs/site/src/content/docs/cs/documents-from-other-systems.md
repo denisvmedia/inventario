@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "27a3bb7b3d61ef157141e2838178986c1b5c03ac"
+sourceHash: "ccb809f08f3fd6681dce39554a8260cc51e3f64e"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -24,6 +24,10 @@ systém pro něj vůbec nemusí být dosažitelný.
 | `seller` | Prodejcem konceptu: nastaví se, pokud už skupina prodejce s tímto názvem má, jinak se nabídne v kroku **Nákup** konceptu, kde ho můžete vytvořit. |
 | `purchase_date` | Datem nákupu. |
 | `amount`, `currency` | Původní cenou a její měnou. |
+| `warranty_expires_at` | Datem konce záruky. |
+| `serial_number` | Sériovým číslem. |
+| `notes` | Polem **Poznámky** v konceptu. |
+| `document_type` | Štítkem druhu přílohy. Kategorie souboru se určuje podle typu MIME. |
 | `file` | Samotným dokumentem, připojeným ke konceptu jako soubor skupiny. |
 
 Pole, které odesláno není, zůstane v konceptu neznámé. Na dokumentu se
@@ -122,6 +126,26 @@ Chcete-li poslat cenu z peněžního vlastního pole **Price**, přidejte
 `amount` s hodnotou `{{ custom_fields | get_cf_value("Price", "") }}`.
 Hodnota se doručí společně s měnou, například `EUR12.30`.
 
+Další parametry přidejte za povinná pole. Použijte vlastní názvy polí
+a typů dokumentů z Paperless-ngx.
+
+- Pro `warranty_expires_at` použijte datumové pole, například
+  **Warranty until**, s hodnotou
+  `{{ custom_fields | get_cf_value("Warranty until", "") }}`.
+- Pro `document_type` přiřaďte názvům typů podporované druhy, například
+  `{% if document_type == "Invoice" %}invoice{% elif document_type == "Warranty" %}warranty{% elif document_type == "Manual" %}manual{% endif %}`.
+- Pro `serial_number` použijte textové pole **Serial number** a hodnotu
+  `{{ custom_fields | get_cf_value("Serial number", "") }}`.
+- Pro `notes` použijte dlouhé textové pole **Inventario notes** a hodnotu
+  `{{ custom_fields | get_cf_value("Inventario notes", "") }}`.
+  Vestavěné poznámky dokumentu nemají v Paperless-ngx vlastní zástupnou hodnotu.
+
+Paperless-ngx 3.6.2 zachová identifikátor jako `A-0042`. Při ověření dlouhého
+textu nahradil lomítka a dvojtečky pomlčkami, odstranil nové řádky a ponechal
+prvních 255 znaků. Použijte krátkou poznámku nebo ji dopište v Inventariu.
+Přidání těchto polí změní údaje už doručených dokumentů. Nové odeslání
+může skončit odpovědí HTTP 409. Viz [Opětovné odeslání dokumentu](#sending-a-document-again).
+
 ### Kopie souboru nebo odkaz {#keep-a-copy-or-deliver-a-link}
 
 Při zapnutém **Include document** obsahuje koncept kopii původního souboru.
@@ -174,6 +198,10 @@ jako jejich číslice.
 | `purchase_date` | ne | `YYYY-MM-DD` nebo datum a čas ve formátu RFC 3339, ze kterého se zachová datum. |
 | `amount` | ne | Číslo nula nebo větší, s nejvýše 13 číslicemi před desetinnou tečkou a nejvýše dvěma za ní, například `129.90`, volitelně za kódem měny (`EUR129.90`). |
 | `currency` | ne | Třípísmenný kód, například `EUR`. Pokud `amount` začíná kódem, musí se oba shodovat. |
+| `warranty_expires_at` | ne | Datum ve formátu `YYYY-MM-DD` nebo RFC 3339. Uloží se pouze datum. |
+| `serial_number` | ne | Sériové číslo položky jako text. |
+| `notes` | ne | Až 1 000 znaků podle počítání v editoru položky. |
+| `document_type` | ne | `invoice`, `receipt`, `manual`, `warranty`, `photo` nebo `other`. Na velikosti písmen nezáleží. Účtenka dostane štítek faktury. Volba `other` nepřidá štítek. Štítek se použije pouze u přílohy. |
 | `file` | ne | Dokument, jen ve vícedílném formuláři. Jakýkoli typ souboru, který aplikace přijímá při nahrávání, až do limitu nahrávání na serveru. |
 
 Každé pole je text bez znaků NUL. Písmena, číslice a znaky běžného ASCII

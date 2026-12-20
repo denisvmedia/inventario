@@ -105,4 +105,11 @@ type IntakeDeliveryRequest struct {
 	PurchaseDate string `json:"purchase_date" example:"2024-03-14"`
 	Amount       string `json:"amount" example:"129.90"`
 	Currency     string `json:"currency" example:"EUR"`
+	// WarrantyExpiresAt is a date in YYYY-MM-DD or RFC 3339.
+	WarrantyExpiresAt string `json:"warranty_expires_at" example:"2028-07-14"`
+	// DocumentType is case insensitive. It sets the kind tag if a file is attached.
+	DocumentType string `json:"document_type" example:"warranty" enums:"invoice,receipt,manual,warranty,photo,other"`
+	// SerialNumber and Notes become the draft's serial number and Notes.
+	SerialNumber string `json:"serial_number" example:"A-0042"`
+	Notes        string `json:"notes" example:"Keep with the drill" maxLength:"1000"`
 }

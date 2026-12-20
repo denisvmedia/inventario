@@ -23,6 +23,10 @@ address, and it does not need to reach the other system at all.
 | `seller` | The draft's seller: set when the group already has a seller of that name, otherwise offered on the **Purchase** step of the draft, where you can create it. |
 | `purchase_date` | The purchase date. |
 | `amount`, `currency` | The original price and its currency. |
+| `warranty_expires_at` | The warranty end date. |
+| `serial_number` | The serial number. |
+| `notes` | The draft's **Notes**. |
+| `document_type` | The kind tag on the attached file. The file category comes from its MIME type. |
 | `file` | The document itself, attached to the draft as a file of the group. |
 
 A field that is not sent stays unknown on the draft. No AI scan runs on the
@@ -124,6 +128,27 @@ To deliver a price from a monetary custom field named **Price**, add
 `amount` with the value `{{ custom_fields | get_cf_value("Price", "") }}`.
 The value arrives with its currency, for example `EUR12.30`.
 
+To send more fields, add these parameters after the required ones. Match
+the names of your Paperless-ngx custom fields and document types.
+
+- For `warranty_expires_at`, use a date field such as **Warranty until**
+  with `{{ custom_fields | get_cf_value("Warranty until", "") }}`.
+- For `document_type`, map your document type names to the accepted kinds.
+  For example, use
+  `{% if document_type == "Invoice" %}invoice{% elif document_type == "Warranty" %}warranty{% elif document_type == "Manual" %}manual{% endif %}`.
+- For `serial_number`, use a text field such as **Serial number** with
+  `{{ custom_fields | get_cf_value("Serial number", "") }}`.
+- For `notes`, use a long-text field such as **Inventario notes** with
+  `{{ custom_fields | get_cf_value("Inventario notes", "") }}`.
+  Paperless-ngx has no workflow placeholder for its built-in document notes.
+
+Paperless-ngx 3.6.2 keeps an identifier such as `A-0042`. In a long-text test
+it replaced slashes and colons with dashes, removed line breaks and kept
+the first 255 characters. Use a short note or finish editing it in Inventario.
+Adding these fields to a workflow changes previously delivered values.
+A repeat with the new fields can get HTTP 409. See
+[Sending a document again](#sending-a-document-again).
+
 ### Keep a copy or deliver a link
 
 With **Include document** on, the draft contains a copy of the original file.
@@ -176,6 +201,10 @@ read as their digits.
 | `purchase_date` | no | `YYYY-MM-DD`, or a date and time in RFC 3339 form, of which the date is kept. |
 | `amount` | no | A number of zero or more with up to 13 digits before the decimal point and up to two after it, for example `129.90`, optionally after a currency code (`EUR129.90`). |
 | `currency` | no | A three-letter code such as `EUR`. When `amount` starts with a code, the two must agree. |
+| `warranty_expires_at` | no | A date as `YYYY-MM-DD` or RFC 3339. Only the date is kept. |
+| `serial_number` | no | The item's serial number as text. |
+| `notes` | no | Up to 1,000 characters, as counted by the item editor. |
+| `document_type` | no | `invoice`, `receipt`, `manual`, `warranty`, `photo`, or `other`, regardless of case. A receipt uses the invoice tag. Choose `other` to skip tagging. A delivery without a file has no file to tag. |
 | `file` | no | The document, in a multipart form only. Any file type the app accepts as an upload, up to the server's upload limit. |
 
 Every field is text without NUL characters. A byte is one character for the

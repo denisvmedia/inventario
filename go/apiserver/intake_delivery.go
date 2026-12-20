@@ -65,16 +65,20 @@ var (
 // intakeDeliveryFields maps each field of a delivery to its place in
 // services.IntakeDelivery.
 var intakeDeliveryFields = map[string]func(*services.IntakeDelivery) *string{
-	"title":           func(d *services.IntakeDelivery) *string { return &d.Title },
-	"source_system":   func(d *services.IntakeDelivery) *string { return &d.SourceSystem },
-	"source_instance": func(d *services.IntakeDelivery) *string { return &d.SourceInstance },
-	"document_id":     func(d *services.IntakeDelivery) *string { return &d.DocumentID },
-	"source_url":      func(d *services.IntakeDelivery) *string { return &d.SourceURL },
-	"source_name":     func(d *services.IntakeDelivery) *string { return &d.SourceName },
-	"seller":          func(d *services.IntakeDelivery) *string { return &d.Seller },
-	"purchase_date":   func(d *services.IntakeDelivery) *string { return &d.PurchaseDate },
-	"amount":          func(d *services.IntakeDelivery) *string { return &d.Amount },
-	"currency":        func(d *services.IntakeDelivery) *string { return &d.Currency },
+	"title":               func(d *services.IntakeDelivery) *string { return &d.Title },
+	"source_system":       func(d *services.IntakeDelivery) *string { return &d.SourceSystem },
+	"source_instance":     func(d *services.IntakeDelivery) *string { return &d.SourceInstance },
+	"document_id":         func(d *services.IntakeDelivery) *string { return &d.DocumentID },
+	"source_url":          func(d *services.IntakeDelivery) *string { return &d.SourceURL },
+	"source_name":         func(d *services.IntakeDelivery) *string { return &d.SourceName },
+	"seller":              func(d *services.IntakeDelivery) *string { return &d.Seller },
+	"purchase_date":       func(d *services.IntakeDelivery) *string { return &d.PurchaseDate },
+	"amount":              func(d *services.IntakeDelivery) *string { return &d.Amount },
+	"currency":            func(d *services.IntakeDelivery) *string { return &d.Currency },
+	"warranty_expires_at": func(d *services.IntakeDelivery) *string { return &d.WarrantyExpiresAt },
+	"document_type":       func(d *services.IntakeDelivery) *string { return &d.DocumentType },
+	"serial_number":       func(d *services.IntakeDelivery) *string { return &d.SerialNumber },
+	"notes":               func(d *services.IntakeDelivery) *string { return &d.Notes },
 }
 
 // intakeDeliveryAPI serves POST /g/{groupSlug}/intake: another system, such
@@ -98,6 +102,7 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 // @Description The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
 // @Description Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
 // @Description No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+// @Description The optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.
 // @Description source_system, source_instance and document_id identify the document in the group.
 // @Description Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
 // @Description Delivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.

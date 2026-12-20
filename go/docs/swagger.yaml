@@ -4140,6 +4140,22 @@ definitions:
         description: DocumentID is the document's id in the other system.
         example: "117"
         type: string
+      document_type:
+        description: DocumentType is case insensitive. It sets the kind tag if a file
+          is attached.
+        enum:
+        - invoice
+        - receipt
+        - manual
+        - warranty
+        - photo
+        - other
+        example: warranty
+        type: string
+      notes:
+        example: Keep with the drill
+        maxLength: 1000
+        type: string
       purchase_date:
         example: "2024-03-14"
         type: string
@@ -4149,6 +4165,10 @@ definitions:
           purchase data the other system knows. Each is optional; what is left
           out stays unknown. Amount may start with a currency code ("EUR12.30").
         example: Hardware Store
+        type: string
+      serial_number:
+        description: SerialNumber and Notes become the draft's serial number and Notes.
+        example: A-0042
         type: string
       source_instance:
         description: SourceInstance tells installations of one system apart. Optional.
@@ -4173,6 +4193,10 @@ definitions:
       title:
         description: Title becomes the draft's name.
         example: Invoice 2024-117
+        type: string
+      warranty_expires_at:
+        description: WarrantyExpiresAt is a date in YYYY-MM-DD or RFC 3339.
+        example: "2028-07-14"
         type: string
     required:
     - document_id
@@ -14774,6 +14798,7 @@ paths:
         The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
         Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
         No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+        The optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.
         source_system, source_instance and document_id identify the document in the group.
         Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
         Delivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.

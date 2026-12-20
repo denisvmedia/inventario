@@ -31,8 +31,9 @@ records the webhook payload and forwards delivery cases to Inventario.
 | **Document Added**, form parameters and Include document | Paperless sends a multipart request with the PDF in `file`. Inventario answers 201 and creates a draft with one attached file. |
 | **Manual**, JSON without an attachment | Paperless sends the fields as JSON. Inventario answers 201 and creates a separate reference draft with no attached file. |
 | Monetary custom field | `EUR12.30` reaches the webhook unchanged. The draft's amount is `12.30` and its currency is `EUR`. |
-| Date custom field | The value arrives as `YYYY-MM-DD`. |
-| String and long-text custom fields | `A-0042` survives. In the test value, slashes and colons became dashes, the line break was removed, and the result was limited to 255 characters. These transformations happen before Inventario receives the text. |
+| Date custom field | The value arrives as `YYYY-MM-DD` and fills the draft's warranty end date. |
+| String and long-text custom fields | `A-0042` becomes the draft's serial number. Slashes and colons in the notes became dashes, the line break was removed, and the result was limited to 255 characters. Paperless performs those transformations before sending the text. |
+| Paperless document type | The original PDF receives the Warranty tag, which appears in the group's tag catalog. The PDF remains in the Documents file category. |
 | JSON and Include document both enabled | The request carries the PDF without the parameters. |
 | Invalid date sent through the forwarding listener | Inventario answers 422. Paperless makes four attempts in total. |
 | Successful delivery with its response withheld for up to seven seconds | Inventario creates the draft. Paperless closes its connection before the listener sends a response. It makes no retry. |
