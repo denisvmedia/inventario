@@ -142,6 +142,8 @@ func TestIntakeDelivery_JSONAndReplay(t *testing.T) {
 	c.Assert(rr.Code, qt.Equals, http.StatusCreated, qt.Commentf(rr.Body.String()))
 	doc := decodeIntakeDocument(c, rr)
 	c.Assert(doc.Type, qt.Equals, "intake_documents")
+	c.Assert(doc.Attributes.Delivery, qt.Equals, models.IntakeDeliveryCreated)
+	c.Assert(doc.Attributes.IgnoredReason, qt.Equals, models.IntakeDeliveryIgnoredReason(""))
 	c.Assert(doc.Attributes.State, qt.Equals, models.IntakeDocumentDraft)
 	c.Assert(doc.Attributes.ExternalDocumentID, qt.Equals, "117")
 	c.Assert(doc.Attributes.DraftID, qt.IsNotNil)
@@ -151,14 +153,29 @@ func TestIntakeDelivery_JSONAndReplay(t *testing.T) {
 	rr = env.withToken(token, http.MethodPost, path, body)
 	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
 	c.Assert(decodeIntakeDocument(c, rr).ID, qt.Equals, doc.ID)
+	c.Assert(decodeIntakeDocument(c, rr).Attributes.Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
 	c.Assert(env.openDrafts(), qt.HasLen, 1)
 
 	body["title"] = "Invoice 117 corrected"
 	rr = env.withToken(token, http.MethodPost, path, body)
-	c.Assert(rr.Code, qt.Equals, http.StatusConflict, qt.Commentf(rr.Body.String()))
-	c.Assert(errorCode(c, rr), qt.Equals, apiserver.IntakeDocumentChangedCode)
-	c.Assert(rr.Body.String(), qt.Contains, doc.ID)
-	c.Assert(rr.Body.String(), qt.Contains, *doc.Attributes.DraftID)
+	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
+	updated := decodeIntakeDocument(c, rr)
+	c.Assert(updated.ID, qt.Equals, doc.ID)
+	c.Assert(updated.Attributes.DraftID, qt.DeepEquals, doc.Attributes.DraftID)
+	c.Assert(updated.Attributes.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+
+	draft := env.openDrafts()[0]
+	_, err := env.groupRegistries().CommodityDraftRegistry.SaveValues(
+		env.groupCtx(), draft.ID, draft.Revision, models.CommodityDraftValues{"name": "Member edit"},
+	)
+	c.Assert(err, qt.IsNil)
+	body["title"] = "Another correction"
+	rr = env.withToken(token, http.MethodPost, path, body)
+	c.Assert(rr.Code, qt.Equals, http.StatusOK)
+	ignored := decodeIntakeDocument(c, rr)
+	c.Assert(ignored.Attributes.Delivery, qt.Equals, models.IntakeDeliveryIgnored)
+	c.Assert(ignored.Attributes.IgnoredReason, qt.Equals, models.IntakeDeliveryDraftEdited)
+	c.Assert(env.openDrafts()[0].Values["name"], qt.Equals, "Member edit")
 
 	// The draft and the item find the document.
 	rr = env.withToken(token, http.MethodGet, env.groupPath(env.group, "/intake/documents?draft_id="+*doc.Attributes.DraftID+",other"), nil)
@@ -263,17 +280,35 @@ func TestIntakeDelivery_MultipartWithFile(t *testing.T) {
 	c.Assert(must.Must(regs.FileRegistry.List(ctx)), qt.HasLen, files)
 	c.Assert(blobCount(c, bucket), qt.Equals, blobs)
 
-	// Another file under the same document is a change; its blob goes too.
+	// Another file replaces the attachment and the old blob stays in Trash.
 	contentType, body = multipartDelivery(c, paperlessForm("117"), "file", "Invoice 117.pdf", append(bytes.Clone(pdf), '\n'))
 	rr = env.raw(token, path, contentType, body)
-	c.Assert(rr.Code, qt.Equals, http.StatusConflict, qt.Commentf(rr.Body.String()))
-	c.Assert(blobCount(c, bucket), qt.Equals, blobs)
+	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
+	updated := decodeIntakeDocument(c, rr)
+	c.Assert(updated.Attributes.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+	c.Assert(updated.Attributes.FileID, qt.IsNotNil)
+	c.Assert(*updated.Attributes.FileID, qt.Not(qt.Equals), file.ID)
+	c.Assert(must.Must(regs.FileRegistry.GetTrashed(ctx, file.ID)).ID, qt.Equals, file.ID)
+	c.Assert(blobCount(c, bucket), qt.Equals, blobs+1)
+
+	// A member's file edit blocks replacement. Its unused upload is removed.
+	replacement := must.Must(regs.FileRegistry.Get(ctx, *updated.Attributes.FileID))
+	replacement.Title = "Reviewed invoice"
+	_, err := regs.FileRegistry.Update(ctx, *replacement)
+	c.Assert(err, qt.IsNil)
+	contentType, body = multipartDelivery(c, paperlessForm("117"), "file", "Invoice 117.pdf", append(bytes.Clone(pdf), '\t'))
+	rr = env.raw(token, path, contentType, body)
+	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
+	ignored := decodeIntakeDocument(c, rr)
+	c.Assert(ignored.Attributes.Delivery, qt.Equals, models.IntakeDeliveryIgnored)
+	c.Assert(ignored.Attributes.IgnoredReason, qt.Equals, models.IntakeDeliveryDraftEdited)
+	c.Assert(blobCount(c, bucket), qt.Equals, blobs+1)
 
 	// A file in another part is refused and not kept.
 	contentType, body = multipartDelivery(c, paperlessForm("118"), "document", "invoice-118.pdf", pdf)
 	rr = env.raw(token, path, contentType, body)
 	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity, qt.Commentf(rr.Body.String()))
-	c.Assert(blobCount(c, bucket), qt.Equals, blobs)
+	c.Assert(blobCount(c, bucket), qt.Equals, blobs+1)
 
 	// A malformed field after the file leaves no blob behind.
 	fields := paperlessForm("119")
@@ -281,7 +316,7 @@ func TestIntakeDelivery_MultipartWithFile(t *testing.T) {
 	contentType, body = multipartDelivery(c, fields, "file", "invoice-119.pdf", pdf)
 	rr = env.raw(token, path, contentType, body)
 	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity, qt.Commentf(rr.Body.String()))
-	c.Assert(blobCount(c, bucket), qt.Equals, blobs)
+	c.Assert(blobCount(c, bucket), qt.Equals, blobs+1)
 	c.Assert(env.openDrafts(), qt.HasLen, 1)
 }
 

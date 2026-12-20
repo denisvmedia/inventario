@@ -61,6 +61,7 @@ func (w *inbWalker) applyDraft(a *types.INBDraft) (created bool, err error) {
 	if err := draft.ValidateFields(w.ctx); err != nil {
 		return false, errxtrace.Wrap("invalid draft", err, errx.Attrs("draft_id", a.ID))
 	}
+	w.draftArchiveID[a.ClientKey] = a.ID
 
 	reg, err := w.proc.factorySet.CommodityDraftRegistryFactory.CreateUserRegistry(w.ctx)
 	if err != nil {

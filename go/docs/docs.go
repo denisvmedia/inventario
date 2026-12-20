@@ -8586,7 +8586,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/intake": {
             "post": {
-                "description": "Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.\nThe fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part \"file\" carries the document.\nSwagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.\nNo AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.\nThe optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.\nsource_system, source_instance and document_id identify the document in the group.\nDelivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.\nDelivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.\nA delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.",
+                "description": "Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.\nThe fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part \"file\" carries the document.\nSwagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.\nNo AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.\nThe optional warranty_expires_at, serial_number and notes fields populate the draft.\nFor an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.\nsource_system, source_instance and document_id identify the document in the group.\nDelivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.\nDelivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.\nA delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.",
                 "consumes": [
                     "application/json",
                     "application/x-www-form-urlencoded",
@@ -8619,7 +8619,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "The document was delivered before; nothing was made",
+                        "description": "The delivery was unchanged, updated or ignored",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.IntakeDocumentResponse"
                         }
@@ -8643,7 +8643,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "intake.document_changed: the document was delivered before with other values; intake.document_conflict: an intake session or a draft carries the document without a record of its delivery",
+                        "description": "intake.document_conflict: an intake session or a draft carries the document without a record of its delivery",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -20142,7 +20142,7 @@ const docTemplate = `{
                     "example": "117"
                 },
                 "document_type": {
-                    "description": "DocumentType is case insensitive. It sets the kind tag if a file is attached.\nAccepted kinds are invoice, receipt, manual, warranty, photo and other.",
+                    "description": "DocumentType is case insensitive and applies only to attached files.\nThe kinds invoice, manual, warranty and photo use the corresponding tag.\nThe kind receipt uses invoice. The kind other and omission skip tagging.",
                     "type": "string",
                     "example": "warranty"
                 },
@@ -20233,6 +20233,19 @@ const docTemplate = `{
                 "created_at": {
                     "type": "string"
                 },
+                "delivery": {
+                    "enum": [
+                        "created",
+                        "unchanged",
+                        "updated",
+                        "ignored"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.IntakeDeliveryOutcome"
+                        }
+                    ]
+                },
                 "draft_id": {
                     "type": "string",
                     "x-nullable": "true"
@@ -20253,6 +20266,19 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "string"
+                },
+                "ignored_reason": {
+                    "enum": [
+                        "draft_edited",
+                        "item",
+                        "removed",
+                        "scanned"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/models.IntakeDeliveryIgnoredReason"
+                        }
+                    ]
                 },
                 "session_id": {
                     "description": "SessionID is the intake session that carried the delivery. The\nsession can be deleted, so there is no foreign key.",
@@ -24469,6 +24495,36 @@ const docTemplate = `{
                 "IntakeCandidateCreated",
                 "IntakeCandidateSkipped",
                 "IntakeCandidateFailed"
+            ]
+        },
+        "models.IntakeDeliveryIgnoredReason": {
+            "type": "string",
+            "enum": [
+                "draft_edited",
+                "item",
+                "removed",
+                "scanned"
+            ],
+            "x-enum-varnames": [
+                "IntakeDeliveryDraftEdited",
+                "IntakeDeliveryItem",
+                "IntakeDeliveryRemoved",
+                "IntakeDeliveryScanned"
+            ]
+        },
+        "models.IntakeDeliveryOutcome": {
+            "type": "string",
+            "enum": [
+                "created",
+                "unchanged",
+                "updated",
+                "ignored"
+            ],
+            "x-enum-varnames": [
+                "IntakeDeliveryCreated",
+                "IntakeDeliveryUnchanged",
+                "IntakeDeliveryUpdated",
+                "IntakeDeliveryIgnored"
             ]
         },
         "models.IntakeDocumentState": {

@@ -514,9 +514,9 @@ type INBIntakeDocumentsDoc struct {
 // of the draft the delivery made when the archive carries that draft, and
 // CommodityID the UUID of the item the draft became when the archive carries
 // that item. DraftMade is set once the delivery made its draft, so a restore
-// that brings back neither still knows not to make one again. The file and
-// the intake session of the delivery are not carried: sessions are not
-// backed up, and the file is a file of the draft or the item.
+// that brings back neither still knows not to make one again. FileID refers
+// to the delivered file when the archive carries it. Intake sessions are not
+// backed up.
 type INBIntakeDocument struct {
 	ID                 string `json:"id"`
 	ExternalSystem     string `json:"externalSystem"`
@@ -527,6 +527,9 @@ type INBIntakeDocument struct {
 	PayloadHash        string `json:"payloadHash"`
 	DraftMade          bool   `json:"draftMade,omitempty"`
 	DraftID            string `json:"draftId,omitempty"`
+	DraftRevision      *int   `json:"draftRevision,omitempty"`
+	FileID             string `json:"fileId,omitempty"`
+	FileMetadata       string `json:"fileMetadata,omitempty"`
 	CommodityID        string `json:"commodityId,omitempty"`
 	CreatedAt          string `json:"createdAt,omitempty"`
 	UpdatedAt          string `json:"updatedAt,omitempty"`

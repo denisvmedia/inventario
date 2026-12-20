@@ -20,15 +20,23 @@ import (
 // member.
 const intakeDocumentsStep = "Delivered documents"
 
-// handleIntakeDocumentsMember decodes the delivered documents (format 3.7)
-// and recreates the record of each. It comes after the items and the drafts,
-// so the ones a document names are mapped.
+// handleIntakeDocumentsMember decodes the delivered documents (format 3.7).
+// The records are restored after their item, draft and file IDs are mapped.
 func (w *inbWalker) handleIntakeDocumentsMember(hdr *tar.Header, r io.Reader) error {
+	if w.intakeDocuments != nil {
+		return errx.Classify(fmt.Errorf("duplicate delivered documents member"), ErrMalformedEntity)
+	}
 	var doc types.INBIntakeDocumentsDoc
 	if err := decodeJSONMember(hdr, r, "delivered documents", &doc); err != nil {
 		return err
 	}
-	if w.proc.factorySet.IntakeDocumentRegistryFactory == nil {
+	w.intakeDocuments = &doc
+	return nil
+}
+
+func (w *inbWalker) restoreIntakeDocuments() error {
+	doc := w.intakeDocuments
+	if doc == nil || w.proc.factorySet.IntakeDocumentRegistryFactory == nil {
 		return nil
 	}
 	return w.restoreRecords(intakeDocumentsStep, "delivered document", len(doc.Documents), func(i int) (bool, error) {
@@ -64,6 +72,9 @@ func (w *inbWalker) applyIntakeDocument(a *types.INBIntakeDocument) (bool, error
 		return false, fmt.Errorf("delivered document %s has no payload hash", a.ID)
 	}
 	w.mapIntakeDocumentWork(a, &doc)
+	if err := w.rebindDeliveryFile(a.FileMetadata, &doc); err != nil {
+		return false, err
+	}
 
 	reg, err := w.proc.factorySet.IntakeDocumentRegistryFactory.CreateUserRegistry(w.ctx)
 	if err != nil {
@@ -97,6 +108,30 @@ func (w *inbWalker) applyIntakeDocument(a *types.INBIntakeDocument) (bool, error
 	}
 	w.stats.CreatedCount++
 	return true, nil
+}
+
+func (w *inbWalker) rebindDeliveryFile(metadata string, doc *models.IntakeDocument) error {
+	if w.options.DryRun || metadata == "" || doc.FileID == nil || doc.DraftID == nil || doc.DraftRevision == nil {
+		return nil
+	}
+	reg, err := w.proc.factorySet.FileRegistryFactory.CreateUserRegistry(w.ctx)
+	if err != nil {
+		return errxtrace.Wrap("failed to create delivered file registry", err)
+	}
+	files, err := reg.ListByLinkedEntity(w.ctx, models.FileLinkDraft, *doc.DraftID)
+	if err != nil {
+		return errxtrace.Wrap("failed to list restored draft attachments", err)
+	}
+	if len(files) != 1 || files[0].ID != *doc.FileID || models.IntakeFileMetadata(files[0]) != metadata {
+		return nil
+	}
+	for _, link := range files[0].Links {
+		if link.EntityType == models.FileLinkDraft && link.EntityID == *doc.DraftID {
+			doc.FileMetadata = models.IntakeDraftFileMetadata(metadata, link)
+			break
+		}
+	}
+	return nil
 }
 
 // keepIntakeDocument keeps the group's record of a document. A record whose
@@ -147,19 +182,31 @@ func (w *inbWalker) recordPromotedDraft(reg registry.IntakeDocumentRegistry, doc
 // and one being discarded leaves the document removed.
 func (w *inbWalker) mapIntakeDocumentWork(a *types.INBIntakeDocument, doc *models.IntakeDocument) {
 	var kept *models.CommodityDraft
-	if a.DraftID != "" {
-		if id := w.draftIDs[a.DraftID]; id != "" {
+	draftID := a.DraftID
+	if draftID == "" && !a.DraftMade {
+		draftID = w.draftArchiveID[doc.DraftClientKey()]
+	}
+	if draftID != "" {
+		if id := w.draftIDs[draftID]; id != "" {
 			doc.DraftID = new(id)
-		} else if kept = w.keptDrafts[a.DraftID]; kept != nil {
+			if a.DraftID != "" {
+				doc.DraftRevision = a.DraftRevision
+			}
+		} else if kept = w.keptDrafts[draftID]; kept != nil {
 			doc.DraftID = new(kept.ID)
 		}
+	}
+	if id := w.idMapping.Files[a.FileID]; a.FileID != "" && id != "" {
+		doc.FileID = new(id)
+	} else if a.FileID != "" {
+		doc.DraftRevision = nil
 	}
 	if id := w.idMapping.Commodities[a.CommodityID]; a.CommodityID != "" && id != "" {
 		doc.CommodityID = new(id)
 	} else if kept != nil && kept.PromotedCommodityID != nil {
 		doc.CommodityID = new(*kept.PromotedCommodityID)
 	}
-	if a.DraftMade && doc.DraftID == nil {
+	if (a.DraftMade || draftID != "") && doc.DraftID == nil {
 		doc.DraftID = new("")
 	}
 }

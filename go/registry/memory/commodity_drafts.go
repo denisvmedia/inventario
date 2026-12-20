@@ -407,6 +407,14 @@ func (r *CommodityDraftRegistry) Promote(ctx context.Context, id string, revisio
 // AttachFile mirrors the postgres method. The draft check and the link are
 // made under the writes lock, which promotion and discard hold too.
 func (r *CommodityDraftRegistry) AttachFile(ctx context.Context, draftID string, link models.FileLink) (*models.FileLink, bool, error) {
+	return r.attachFile(ctx, draftID, "", link)
+}
+
+func (r *CommodityDraftRegistry) AttachDeliveredFile(ctx context.Context, draftID, documentID string, link models.FileLink) (*models.FileLink, bool, error) {
+	return r.attachFile(ctx, draftID, documentID, link)
+}
+
+func (r *CommodityDraftRegistry) attachFile(ctx context.Context, draftID, documentID string, link models.FileLink) (*models.FileLink, bool, error) {
 	if err := r.requireGroup(); err != nil {
 		return nil, false, err
 	}
@@ -416,20 +424,57 @@ func (r *CommodityDraftRegistry) AttachFile(ctx context.Context, draftID string,
 	if err != nil {
 		return nil, false, errxtrace.Wrap("failed to attach file to commodity draft", err)
 	}
-	if err := checkOpen(draft); err != nil {
-		return nil, false, errxtrace.Wrap("failed to attach file to commodity draft", err)
-	}
 	files, err := r.factory.fileFactory.createUserFileRegistry(ctx)
 	if err != nil {
 		return nil, false, errxtrace.Wrap("failed to create file registry", err)
+	}
+	link.EntityType = models.FileLinkDraft
+	link.EntityID = draftID
+	if documentID != "" {
+		return r.attachDeliveredDraftFile(ctx, files, draft, documentID, link)
+	}
+	if err := checkOpen(draft); err != nil {
+		return nil, false, errxtrace.Wrap("failed to attach file to commodity draft", err)
 	}
 	// A file in Trash takes no new links; Get does not see it.
 	if _, err := files.Get(ctx, link.FileID); err != nil {
 		return nil, false, errxtrace.Wrap("failed to attach file to commodity draft", err)
 	}
-	link.EntityType = models.FileLinkDraft
-	link.EntityID = draftID
 	return files.AddLink(ctx, link)
+}
+
+func (r *CommodityDraftRegistry) attachDeliveredDraftFile(
+	ctx context.Context, files *FileRegistry, draft *models.CommodityDraft, documentID string, link models.FileLink,
+) (*models.FileLink, bool, error) {
+	docs := r.factory.intakeDocuments
+	if docs == nil {
+		return nil, false, registry.ErrNotFound
+	}
+	docs.writes.Lock()
+	defer docs.writes.Unlock()
+	docs.base.lock.Lock()
+	defer docs.base.lock.Unlock()
+	doc, ok := docs.base.items.Get(documentID)
+	if !ok || doc.GroupID != r.groupID || doc.FileID == nil || *doc.FileID != link.FileID {
+		return nil, false, registry.ErrNotFound
+	}
+	if doc.HasDeliveredDraftLink() {
+		return nil, false, nil
+	}
+	if err := checkOpen(draft); err != nil {
+		return nil, false, err
+	}
+	if doc.DraftID != nil {
+		return nil, false, nil
+	}
+	stored, created, err := files.AddLink(ctx, link)
+	if err != nil || !created || doc.FileMetadata == "" {
+		return stored, created, err
+	}
+	next := new(*doc)
+	next.FileMetadata = models.IntakeDraftFileMetadata(doc.FileMetadata, *stored)
+	docs.base.items.Set(documentID, next)
+	return stored, created, nil
 }
 
 // MarkDiscarding mirrors the postgres method.

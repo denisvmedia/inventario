@@ -187,14 +187,14 @@ func (r *IntakeDocumentRegistry) CreateOrGet(ctx context.Context, doc models.Int
 		insert := fmt.Sprintf(`
 			INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id,
 				external_system, external_instance, external_document_id, source_name, source_url,
-				payload_hash, file_id, session_id, draft_id, commodity_id, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+				payload_hash, file_id, session_id, draft_id, commodity_id, created_at, updated_at, draft_revision, file_metadata)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 			ON CONFLICT (group_id, external_system, external_instance, external_document_id) DO NOTHING
 			RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 		err := tx.QueryRowxContext(ctx, insert,
 			doc.ID, doc.UUID, doc.TenantID, doc.GroupID, doc.CreatedByUserID,
 			doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID, doc.SourceName, doc.SourceURL,
-			doc.PayloadHash, doc.FileID, doc.SessionID, doc.DraftID, doc.CommodityID, doc.CreatedAt, doc.UpdatedAt,
+			doc.PayloadHash, doc.FileID, doc.SessionID, doc.DraftID, doc.CommodityID, doc.CreatedAt, doc.UpdatedAt, doc.DraftRevision, doc.FileMetadata,
 		).StructScan(&stored)
 		if err == nil {
 			created = true
@@ -266,8 +266,10 @@ func (r *IntakeDocumentRegistry) RecordProgress(ctx context.Context, id string, 
 		query := fmt.Sprintf(`
 			UPDATE %s SET
 				file_id = COALESCE(file_id, $1),
+				file_metadata = CASE WHEN file_id IS NULL AND $1::text IS NOT NULL THEN $9 ELSE file_metadata END,
 				session_id = COALESCE(session_id, $2),
 				draft_id = COALESCE(draft_id, $3),
+				draft_revision = CASE WHEN draft_id IS NULL AND $3::text IS NOT NULL THEN $10 ELSE draft_revision END,
 				commodity_id = COALESCE(commodity_id, $4, CASE WHEN draft_id IS NULL THEN $5::text END),
 				updated_at = CASE
 					WHEN (file_id IS NULL AND $1::text IS NOT NULL)
@@ -279,6 +281,7 @@ func (r *IntakeDocumentRegistry) RecordProgress(ctx context.Context, id string, 
 			RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 		err := tx.QueryRowxContext(ctx, query,
 			progress.FileID, progress.SessionID, progress.DraftID, progress.CommodityID, promotedItem, time.Now().UTC(), id, r.groupID,
+			progress.FileMetadata, progress.DraftRevision,
 		).StructScan(&doc)
 		if errors.Is(err, sql.ErrNoRows) {
 			return intakeDocumentNotFound(id)

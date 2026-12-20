@@ -71,6 +71,14 @@ func (f *IntakeRegistryFactory) MustCreateUserRegistry(ctx context.Context) regi
 }
 
 func (f *IntakeRegistryFactory) CreateUserRegistry(ctx context.Context) (registry.IntakeRegistry, error) {
+	reg, err := f.createUserRegistry(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return reg, nil
+}
+
+func (f *IntakeRegistryFactory) createUserRegistry(ctx context.Context) (*IntakeRegistry, error) {
 	user, err := appctx.RequireUserFromContext(ctx)
 	if err != nil {
 		return nil, errxtrace.Wrap("failed to get user from context", err)

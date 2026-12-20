@@ -26,6 +26,8 @@ type IntakeDocumentRegistryFactory struct {
 	// drafts is set by CommodityDraftRegistryFactory.SetIntakeDocumentFactory.
 	// Recording a draft reads whether it is promoted.
 	drafts *CommodityDraftRegistryFactory
+	intake *IntakeRegistryFactory
+	tags   *TagRegistryFactory
 }
 
 // IntakeDocumentRegistry is the context-aware in-memory registry of the
@@ -258,6 +260,12 @@ func (r *IntakeDocumentRegistry) RecordProgress(_ context.Context, id string, pr
 	// A copy takes the change: a reader may still hold the stored document.
 	doc := new(*stored)
 	setsDraft := doc.DraftID == nil && progress.DraftID != nil
+	if doc.FileID == nil && progress.FileID != nil {
+		doc.FileMetadata = progress.FileMetadata
+	}
+	if setsDraft && progress.DraftRevision != nil {
+		doc.DraftRevision = new(*progress.DraftRevision)
+	}
 	changed := false
 	for _, f := range []struct {
 		dst **string

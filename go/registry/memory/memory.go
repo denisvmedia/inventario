@@ -32,6 +32,8 @@ func NewFactorySet() *registry.FactorySet {
 	commodityDraftFactory := NewCommodityDraftRegistryFactory(commodityFactory, fileFactory)
 	intakeFactory := NewIntakeRegistryFactory(fileFactory, commodityDraftFactory)
 	intakeDocumentFactory := NewIntakeDocumentRegistryFactory()
+	intakeDocumentFactory.intake = intakeFactory
+	intakeDocumentFactory.tags = tagFactory
 	commodityDraftFactory.SetIntakeDocumentFactory(intakeDocumentFactory)
 	sellerFactory := NewSellerRegistryFactory(commodityFactory)
 	itemTypeFactory := NewItemTypeRegistryFactory(commodityFactory)

@@ -34,9 +34,6 @@ const (
 	// IntakeAPITokenRequiredCode: the endpoint takes an API token, not a
 	// browser session.
 	IntakeAPITokenRequiredCode = "intake.api_token_required"
-	// IntakeDocumentChangedCode: the group has the document from an earlier
-	// delivery with other values or another file. Nothing was changed.
-	IntakeDocumentChangedCode = "intake.document_changed"
 	// IntakeDocumentConflictCode: an intake session the group's record of the
 	// document did not make carries the document. Nothing was made.
 	IntakeDocumentConflictCode = "intake.document_conflict"
@@ -108,10 +105,11 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 // @Description The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
 // @Description Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
 // @Description No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
-// @Description The optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.
+// @Description The optional warranty_expires_at, serial_number and notes fields populate the draft.
+// @Description For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
 // @Description source_system, source_instance and document_id identify the document in the group.
 // @Description Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
-// @Description Delivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.
+// @Description Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.
 // @Description A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
 // @Tags intake
 // @Accept json
@@ -121,10 +119,10 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 // @Param groupSlug path string true "Group slug"
 // @Param request body jsonapi.IntakeDeliveryRequest true "The delivered document"
 // @Success 201 {object} jsonapi.IntakeDocumentResponse "The document was delivered and its draft made"
-// @Success 200 {object} jsonapi.IntakeDocumentResponse "The document was delivered before; nothing was made"
+// @Success 200 {object} jsonapi.IntakeDocumentResponse "The delivery was unchanged, updated or ignored"
 // @Failure 401 {object} jsonapi.Errors "Unauthorized"
 // @Failure 403 {object} jsonapi.Errors "No API token, an incompatible scope or group, or a role that cannot edit items"
-// @Failure 409 {object} jsonapi.Errors "intake.document_changed: the document was delivered before with other values; intake.document_conflict: an intake session or a draft carries the document without a record of its delivery"
+// @Failure 409 {object} jsonapi.Errors "intake.document_conflict: an intake session or a draft carries the document without a record of its delivery"
 // @Failure 413 {object} jsonapi.Errors "The file or the fields are too large"
 // @Failure 415 {object} jsonapi.Errors "Unsupported Media Type"
 // @Failure 422 {object} jsonapi.Errors "A field is missing, unknown or malformed"
@@ -178,7 +176,7 @@ func (api *intakeDeliveryAPI) deliver(w http.ResponseWriter, r *http.Request) {
 		stored = result.File
 	}
 	if err != nil {
-		renderIntakeDeliveryError(w, r, result, err)
+		renderIntakeDeliveryError(w, r, err)
 		return
 	}
 	if stored != nil {
@@ -189,6 +187,8 @@ func (api *intakeDeliveryAPI) deliver(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 	}
 	resp := jsonapi.NewIntakeDocumentResponse(result.Document, result.State).WithStatusCode(status)
+	resp.Data.Attributes.Delivery = result.Delivery
+	resp.Data.Attributes.IgnoredReason = result.IgnoredReason
 	if err := render.Render(w, r, resp); err != nil {
 		_ = internalServerError(w, r, err)
 	}
@@ -443,25 +443,9 @@ func renderIntakeDeliveryReadError(w http.ResponseWriter, r *http.Request, err e
 	renderUploadError(w, r, err)
 }
 
-func renderIntakeDeliveryError(w http.ResponseWriter, r *http.Request, result *services.IntakeDeliveryResult, err error) {
+func renderIntakeDeliveryError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, services.ErrIntakeDocumentConflict) {
 		_ = codedConflictError(w, r, err, IntakeDocumentConflictCode, nil)
-		return
-	}
-	if errors.Is(err, services.ErrIntakeDocumentChanged) {
-		// The group may have no record of the first delivery to name.
-		var meta map[string]any
-		if result != nil && result.Document != nil {
-			doc := result.Document
-			meta = map[string]any{"document_id": doc.ID}
-			if doc.DraftID != nil {
-				meta["draft_id"] = *doc.DraftID
-			}
-			if doc.CommodityID != nil {
-				meta["commodity_id"] = *doc.CommodityID
-			}
-		}
-		_ = codedConflictError(w, r, err, IntakeDocumentChangedCode, meta)
 		return
 	}
 	if _, ok := errors.AsType[validation.Errors](err); ok {
