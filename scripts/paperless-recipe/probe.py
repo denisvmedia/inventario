@@ -15,7 +15,7 @@ from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 PAPERLESS = "http://localhost:8000"
 INVENTARIO = "http://inventario:3333/api/v1"
@@ -33,6 +33,16 @@ PRICE = "EUR12.30"
 NOTES = "Serial / bay: 4\n" + "x" * 280
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, new_url):
+        raise HTTPError(req.full_url, code, msg, headers, fp)
+
+
+# Requests carry credentials for the Compose services. Keep the connection
+# direct and treat a redirect as a response from the original service.
+OPENER = build_opener(ProxyHandler({}), NoRedirect())
+
+
 def require(condition, label):
     if not condition:
         raise RuntimeError(label)
@@ -45,7 +55,7 @@ def exchange(method, url, headers=None, data=None, timeout=15):
         headers.setdefault("Content-Type", "application/json")
     request = Request(url, method=method, headers=headers, data=data)
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with OPENER.open(request, timeout=timeout) as response:
             return response.status, response.read()
     except HTTPError as error:
         with error:
