@@ -49,21 +49,9 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 		if fileID != nil {
 			fileIDs = []string{*fileID}
 		}
-		intake := &IntakeRegistry{
-			tableNames: r.tableNames, tenantID: r.tenantID, groupID: r.groupID, createdByUserID: r.createdByUserID,
-		}
-		start := models.IntakeSession{ClientKey: models.IntakeDeliverySessionKeyPrefix + doc.ID, Origin: models.IntakeOriginExternal}
-		input := registry.IntakeSourceInput{
-			FileIDs: fileIDs, OneItem: true, ExternalSystem: doc.ExternalSystem,
-			ExternalInstance: doc.ExternalInstance, ExternalDocumentID: doc.ExternalDocumentID,
-			Delivered: &registry.IntakeScan{Candidates: []models.IntakeCandidate{prepare.Candidate}},
-		}
-		var created bool
-		if err := intake.createSessionInTx(ctx, tx, start, []registry.IntakeSourceInput{input}, 0, &session, &created); err != nil {
+		scan := prepare.ScanQueueLimit > 0
+		if err := r.startDeliveredSession(ctx, tx, &doc, prepare, fileIDs, &session); err != nil {
 			return err
-		}
-		if !created {
-			return registry.ErrAlreadyExists
 		}
 		var metadata string
 		if fileID != nil {
@@ -80,11 +68,11 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 			return err
 		}
 		update := fmt.Sprintf(`
-			UPDATE %s SET payload_hash = $1, source_name = $2, source_url = $3,
-				session_id = $4, file_id = $5, file_metadata = $6, updated_at = $7
-			WHERE id = $8 AND group_id = $9 RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
-		err = tx.QueryRowxContext(ctx, update, prepare.PayloadHash, prepare.SourceName, prepare.SourceURL,
-			session.ID, fileID, metadata, session.CreatedAt, id, r.groupID).StructScan(&doc)
+			UPDATE %s SET payload_hash = $1, source_name = $2, source_url = $3, source_title = $4,
+				session_id = $5, file_id = $6, file_metadata = $7, updated_at = $8, scanned = $9
+			WHERE id = $10 AND group_id = $11 RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
+		err = tx.QueryRowxContext(ctx, update, prepare.PayloadHash, prepare.SourceName, prepare.SourceURL, prepare.SourceTitle,
+			session.ID, fileID, metadata, session.CreatedAt, scan, id, r.groupID).StructScan(&doc)
 		prepared = err == nil
 		return err
 	})
@@ -97,6 +85,41 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 		return nil, errxtrace.Wrap("failed to prepare delivered document", err)
 	}
 	return &registry.IntakeDeliveryWrite{Document: &doc, Session: &session, File: storedFile}, nil
+}
+
+func (r *IntakeDocumentRegistry) startDeliveredSession(
+	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, prepare registry.IntakeDeliveryPreparation,
+	fileIDs []string, session *models.IntakeSession,
+) error {
+	intake := &IntakeRegistry{
+		tableNames: r.tableNames, tenantID: r.tenantID, groupID: r.groupID, createdByUserID: r.createdByUserID,
+	}
+	scan := prepare.ScanQueueLimit > 0
+	start := models.IntakeSession{
+		ClientKey: models.IntakeDeliverySessionKeyPrefix + doc.ID,
+		Origin:    models.IntakeOriginExternal,
+	}
+	input := registry.IntakeSourceInput{
+		FileIDs: fileIDs, OneItem: !scan, ExternalSystem: doc.ExternalSystem,
+		ExternalInstance: doc.ExternalInstance, ExternalDocumentID: doc.ExternalDocumentID,
+		Delivered: &registry.IntakeScan{Candidates: []models.IntakeCandidate{prepare.Candidate}},
+	}
+	if scan {
+		input.Delivered = nil
+		input.DeliveredFields = prepare.Candidate.Fields
+		start.SourceName = prepare.SourceName
+		if start.SourceName == "" {
+			start.SourceName = doc.ExternalSystem
+		}
+	}
+	var created bool
+	if err := intake.createSessionInTx(ctx, tx, start, []registry.IntakeSourceInput{input}, prepare.ScanQueueLimit, session, &created); err != nil {
+		return err
+	}
+	if !created {
+		return registry.ErrAlreadyExists
+	}
+	return nil
 }
 
 func (r *IntakeDocumentRegistry) trashReplacedPendingDeliveryFile(ctx context.Context, tx *sqlx.Tx, previous, next *string, now time.Time) error {
@@ -271,6 +294,9 @@ func (r *IntakeDocumentRegistry) editDelivery(
 	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, draft models.CommodityDraft,
 	edit registry.IntakeDeliveryEdit, now time.Time,
 ) error {
+	if err := r.reviseDeliveryReference(ctx, tx, doc, draft.ID, edit); err != nil {
+		return err
+	}
 	updateDraft := fmt.Sprintf(`
 		UPDATE %s SET form_values = $1, revision = revision + 1, updated_at = $2
 		WHERE id = $3 AND revision = $4 RETURNING revision`, r.tableNames.CommodityDrafts())
@@ -283,11 +309,11 @@ func (r *IntakeDocumentRegistry) editDelivery(
 	}
 	updateDoc := fmt.Sprintf(`
 		UPDATE %s SET payload_hash = $1, source_name = $2, source_url = $3, draft_revision = $4,
-			file_id = $5, file_metadata = $6, updated_at = $7
-		WHERE id = $8 AND group_id = $9 AND payload_hash = $10 RETURNING %s`,
+			file_id = $5, file_metadata = $6, updated_at = $7, source_title = $8, reference_synced = true
+		WHERE id = $9 AND group_id = $10 AND payload_hash = $11 RETURNING %s`,
 		r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 	err := tx.QueryRowxContext(ctx, updateDoc, edit.PayloadHash, edit.SourceName, edit.SourceURL, revision,
-		doc.FileID, doc.FileMetadata, now, doc.ID, r.groupID, edit.ExpectedHash).StructScan(doc)
+		doc.FileID, doc.FileMetadata, now, edit.SourceTitle, doc.ID, r.groupID, edit.ExpectedHash).StructScan(doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return registry.ErrRevisionConflict
 	}

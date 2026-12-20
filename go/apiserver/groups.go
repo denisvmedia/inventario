@@ -60,6 +60,7 @@ type groupsAPI struct {
 	// aiVision backs the group's AI scan settings (#3169). Nil when the
 	// server turned tenant and group providers off.
 	aiVision *services.AIVisionSettingsService
+	scan     *services.CommodityScanService
 }
 
 func groupFromContext(ctx context.Context) *models.LocationGroup {
@@ -324,6 +325,7 @@ func Groups(params Params, groupService *services.GroupService, auditService ser
 		fileSigningService: services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration),
 		factorySet:         params.FactorySet,
 		aiVision:           params.AIVisionSettingsService,
+		scan:               params.CommodityScanService,
 	}
 	return func(r chi.Router) {
 		r.Use(apiTokenAllowlist(groupsAPITokenRoutes()))
@@ -356,6 +358,8 @@ func Groups(params Params, groupService *services.GroupService, auditService ser
 				r.Put("/hidden-sections", api.setHiddenSections)
 				r.Get("/ai-vision", api.getGroupAIVision)
 				r.Put("/ai-vision", api.putGroupAIVision)
+				r.Get("/ai-vision/delivered-documents", api.getDeliveredDocumentScan)
+				r.Put("/ai-vision/delivered-documents", api.putDeliveredDocumentScan)
 				r.Post("/ai-vision/test", api.testGroupAIVision)
 				r.Post("/ai-vision/models", api.listGroupAIModels)
 				r.Post("/collection-set", api.addCollectionSet)

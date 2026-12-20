@@ -66,6 +66,7 @@ func NewFactorySet(dbx *sqlx.DB) *registry.FactorySet {
 	fs.CommodityDraftRegistryFactory = NewCommodityDraftRegistry(dbx)
 	fs.IntakeRegistryFactory = NewIntakeRegistry(dbx)
 	fs.IntakeDocumentRegistryFactory = NewIntakeDocumentRegistry(dbx)
+	fs.DocumentReferenceRegistryFactory = NewDocumentReferenceRegistry(dbx)
 	fs.SellerRegistryFactory = NewSellerRegistry(dbx)
 	fs.ItemTypeRegistryFactory = NewItemTypeRegistry(dbx)
 	fs.CustomFieldRegistryFactory = NewCustomFieldRegistry(dbx)

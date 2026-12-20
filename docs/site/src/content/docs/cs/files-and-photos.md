@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "2054cdb083e1aa81bfb203329d5772258808442a"
+sourceHash: "cf24e4b3859e292170b5baca3f04097ea528f37e"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -144,6 +144,30 @@ rovnou připojené. Soubory nahrané na globální stránce Soubory (viz níže)
 připojené k ničemu konkrétnímu, dokud je nepřipojíte pomocí **Připojit
 existující soubor**.
 :::
+
+## Odkaz na externí dokument {#link-an-external-document}
+
+1. Na kartě **Soubory** položky v části **Odkazy na dokumenty** klikněte na **Přidat odkaz na dokument**.
+2. Vložte adresu dokumentu HTTP nebo HTTPS. Pro nový odkaz můžete zadat
+   vlastní název. Pokud skupina adresu už používá, Inventario zobrazí stávající
+   název a počet propojených položek.
+3. Klikněte na **Přidat odkaz na dokument**. Kliknutím na jeho název jej
+   otevřete na nové kartě. **Také u položek** odkazuje na další položky se stejným dokumentem.
+
+[Doručený dokument](../documents-from-other-systems/) s adresou zdroje se
+tu zobrazí automaticky po dokončení konceptu. Přes **Také u položek** najdete
+další položky se stejnou adresou.
+
+![Položka s odkazem na dokument Paperless-ngx, který používá i jiná položka](../../../assets/screenshots/item-linked-documents.png)
+
+Soubor zůstane v původním systému. Ke sdílené adrese z Paperless má přístup
+každý, kdo adresu zná. Běžná adresa vyžaduje přístup k dokumentu v Paperless.
+
+Volba **Přejmenovat** změní název u všech souvisejících položek skupiny.
+Volba **Odebrat odkaz** jej odebere u této položky. Po odebrání posledního
+odkazu zmizí i skupinový záznam o dokumentu a soubor zůstane na svém místě.
+V koši můžete odkazy položky zobrazit v části **Odkazy na dokumenty**.
+Položku obnovte, pokud chcete odkazy upravit.
 
 ## Stránka Soubory {#the-files-page}
 

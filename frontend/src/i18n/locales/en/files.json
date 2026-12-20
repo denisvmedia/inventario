@@ -132,6 +132,38 @@
     "errorTitle": "Couldn't load files",
     "title": "Files"
   },
+  "linkedDocuments": {
+    "actions": "Actions for {{title}}",
+    "add": "Link a document",
+    "addDescription": "Paste a document address from Paperless-ngx or another system. The file stays there.",
+    "alsoOn": "Also on",
+    "empty": "No linked documents yet.",
+    "existing_one": "“{{title}}” is already linked to {{count}} item. This uses the same document link.",
+    "existing_other": "“{{title}}” is already linked to {{count}} items. This uses the same document link.",
+    "heading": "Linked documents",
+    "inTrash": "in Trash",
+    "loadError": "Couldn't load linked documents.",
+    "loading": "Loading linked documents…",
+    "optionalTitle": "Title (optional)",
+    "remove": "Remove link",
+    "removeDescription": "This removes the link from this item. Other items keep their links, and the original document stays where it is.",
+    "removeError": "Couldn't remove the document link.",
+    "removeLastDescription": "This is the last link in the group. Removing it also removes the group's reference. The original document stays where it is.",
+    "removeTitle": "Remove document link?",
+    "rename": "Rename",
+    "renameDescription": "The title changes wherever this document is linked in the group.",
+    "renameTitle": "Rename linked document",
+    "saveError": "Couldn't save the document link.",
+    "shareWarning": "Anyone with this Paperless share address can open the document.",
+    "titleLabel": "Title",
+    "trashDescription": "Restore this item to edit its document links.",
+    "url": "Document address",
+    "validation": {
+      "titleLength": "Use 255 characters or fewer.",
+      "titleRequired": "Enter a title.",
+      "url": "Enter a full HTTP or HTTPS address without credentials, up to 2,048 characters."
+    }
+  },
   "links": {
     "coverError": "Couldn’t check the cover. Close this dialog and try again.",
     "coverWarning": "This photo is the cover. Detaching it clears the cover choice.",

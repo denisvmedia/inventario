@@ -128,7 +128,13 @@ export function useItemSource(commodityId: string | null | undefined) {
     queryKey: intakeKeys.itemDocuments(slug, commodityId ?? ""),
     queryFn: async ({ signal }) => {
       const docs = await listIntakeDocuments({ commodityIds: [commodityId ?? ""] }, signal)
-      return docs.find((d) => d.commodityId === commodityId)?.source ?? null
+      return (
+        docs.find(
+          (d) =>
+            (d.commodityId === commodityId && d.draftId !== null) ||
+            d.scannedCommodityIds?.includes(commodityId ?? "")
+        )?.source ?? null
+      )
     },
     enabled: !!slug && !!commodityId,
     staleTime: 5 * 60_000,

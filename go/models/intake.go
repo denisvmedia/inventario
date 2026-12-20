@@ -198,6 +198,10 @@ type IntakeSession struct {
 	//ptah:schema:field name="origin" type="TEXT" not_null="true" default="upload"
 	Origin IntakeOrigin `json:"origin" db:"origin" userinput:"false"`
 
+	// SourceName identifies the sender in the review list of an external batch.
+	//ptah:schema:field name="source_name" type="TEXT" not_null="true" default=""
+	SourceName string `json:"source_name,omitempty" db:"source_name" userinput:"false"`
+
 	//ptah:schema:field name="created_at" type="TIMESTAMP" not_null="true" default_expr="CURRENT_TIMESTAMP"
 	CreatedAt time.Time `json:"created_at" db:"created_at" userinput:"false"`
 
@@ -271,6 +275,10 @@ type IntakeSource struct {
 	// product.
 	//ptah:schema:field name="one_item" type="BOOLEAN" not_null="true" default="false"
 	OneItem bool `json:"one_item" db:"one_item"`
+
+	// DeliveredFields are values the sender supplied before an optional AI scan.
+	//ptah:schema:field name="delivered_fields" type="JSONB"
+	DeliveredFields IntakeFields `json:"-" db:"delivered_fields" userinput:"false"`
 
 	//ptah:schema:field name="status" type="TEXT" not_null="true" default="pending"
 	Status IntakeSourceStatus `json:"status" db:"status" userinput:"false"`
@@ -554,7 +562,7 @@ func IntakeDeliveredDraftClientKey(system, instance, documentID string) string {
 // DraftClientKey is the client key of the draft made for a product of the
 // source: one key per delivered document, one per product otherwise.
 func (s *IntakeSource) DraftClientKey(cand *IntakeCandidate) string {
-	if s.HasExternalIdentity() {
+	if s.HasExternalIdentity() && len(s.DeliveredFields) == 0 {
 		return IntakeDeliveredDraftClientKey(s.ExternalSystem, s.ExternalInstance, s.ExternalDocumentID)
 	}
 	return cand.DraftClientKey()

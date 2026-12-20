@@ -103,6 +103,22 @@ API keys are stored encrypted and never shown again; only their last four charac
 
 If the organization does not let groups choose, the section says so and the group uses the organization's setting. An administrator of the Inventario server allows it on the organization's **AI** tab in the back office. A group's own setting is kept when that permission is taken back, and applies again when it is given.
 
+When a provider is available, **Scan documents from other systems** lets the
+group send compatible attachments from external deliveries to its AI
+provider. The switch is off by default and applies to new deliveries.
+Turning it off leaves already queued scans in place. Backups omit this
+setting, so it starts off in a newly created group used for a restore.
+See [Scan delivered documents](../documents-from-other-systems/#scan-delivered-documents).
+
+![The AI section of group settings with the switch for scanning delivered documents](../../assets/screenshots/group-delivered-document-scan.png)
+
+## Set up document delivery
+
+Members who can add items can open **Group settings → Documents from other
+systems** to set up a delivery from Paperless-ngx. The section provides a
+group-restricted token, copyable webhook parameters, and when your delivery
+tokens were last used. See [Set it up](../documents-from-other-systems/#set-it-up).
+
 ## Add the Collection set
 
 The **Collection set** fits a group that keeps a collection. Adding it creates these [item types](../item-types/):

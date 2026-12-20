@@ -97,6 +97,15 @@ func (f *IntakeDocumentRegistryFactory) promoted(groupID, draftID, draftKey, com
 		if doc.GroupID != groupID {
 			continue
 		}
+		if doc.Scanned {
+			if slices.Contains(doc.ScanDraftIDs, draftID) && !slices.Contains(doc.ScanCommodityIDs, commodityID) {
+				cp := new(*doc)
+				cp.ScanCommodityIDs = append(slices.Clone(doc.ScanCommodityIDs), commodityID)
+				cp.UpdatedAt = now
+				pair.Value = cp
+			}
+			continue
+		}
 		names := doc.DraftID != nil && *doc.DraftID == draftID
 		unrecorded := doc.DraftID == nil && doc.SessionID != nil && keyed && doc.DraftClientKey() == draftKey
 		if names || unrecorded {
@@ -291,15 +300,68 @@ func (r *IntakeDocumentRegistry) RecordProgress(_ context.Context, id string, pr
 	return new(*doc), nil
 }
 
+func (r *IntakeDocumentRegistry) RecordScannedDraft(ctx context.Context, documentID, draftID string) error {
+	if err := r.requireGroup(); err != nil {
+		return err
+	}
+	drafts := r.factory.drafts
+	if drafts == nil {
+		return registry.ErrNotFound
+	}
+	drafts.writes.Lock()
+	defer drafts.writes.Unlock()
+	reg, err := drafts.CreateUserRegistry(ctx)
+	if err != nil {
+		return err
+	}
+	draft, err := reg.Get(ctx, draftID)
+	if err != nil {
+		return err
+	}
+	item := draft.PromotedCommodityID
+	refs := drafts.commodityFactory.documentReferences
+	if refs != nil {
+		refs.items.lock.RLock()
+		defer refs.items.lock.RUnlock()
+	}
+	r.factory.writes.Lock()
+	defer r.factory.writes.Unlock()
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	doc, ok := r.items.Get(documentID)
+	if !ok || doc.GroupID != r.groupID || !doc.Scanned {
+		return intakeDocumentNotFound(documentID)
+	}
+	next := new(*doc)
+	if !slices.Contains(doc.ScanDraftIDs, draftID) {
+		if err := r.attachScannedDraftReference(ctx, refs, next, draft); err != nil {
+			return err
+		}
+		next.ScanDraftIDs = append(slices.Clone(doc.ScanDraftIDs), draftID)
+	}
+	if item != nil && !slices.Contains(doc.ScanCommodityIDs, *item) {
+		next.ScanCommodityIDs = append(slices.Clone(doc.ScanCommodityIDs), *item)
+	}
+	if len(next.ScanDraftIDs) != len(doc.ScanDraftIDs) || len(next.ScanCommodityIDs) != len(doc.ScanCommodityIDs) {
+		next.UpdatedAt = time.Now().UTC()
+		r.items.Set(documentID, next)
+	}
+	return nil
+}
+
 func (r *IntakeDocumentRegistry) ListByDrafts(_ context.Context, draftIDs ...string) ([]*models.IntakeDocument, error) {
-	return r.listBy(draftIDs, func(d *models.IntakeDocument) *string { return d.DraftID })
+	return r.listBy(draftIDs, func(d *models.IntakeDocument) (*string, models.StringSlice) {
+		return d.DraftID, d.ScanDraftIDs
+	})
 }
 
 func (r *IntakeDocumentRegistry) ListByCommodities(_ context.Context, commodityIDs ...string) ([]*models.IntakeDocument, error) {
-	return r.listBy(commodityIDs, func(d *models.IntakeDocument) *string { return d.CommodityID })
+	return r.listBy(commodityIDs, func(d *models.IntakeDocument) (*string, models.StringSlice) {
+		return d.CommodityID, d.ScanCommodityIDs
+	})
 }
 
-func (r *IntakeDocumentRegistry) listBy(ids []string, field func(*models.IntakeDocument) *string) ([]*models.IntakeDocument, error) {
+func (r *IntakeDocumentRegistry) listBy(ids []string, field func(*models.IntakeDocument) (*string, models.StringSlice)) ([]*models.IntakeDocument, error) {
 	if err := r.requireGroup(); err != nil {
 		return nil, err
 	}
@@ -311,7 +373,9 @@ func (r *IntakeDocumentRegistry) listBy(ids []string, field func(*models.IntakeD
 	defer r.lock.RUnlock()
 	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
 		doc := pair.Value
-		if v := field(doc); doc.GroupID == r.groupID && v != nil && slices.Contains(ids, *v) {
+		single, many := field(doc)
+		if doc.GroupID == r.groupID && (single != nil && slices.Contains(ids, *single) ||
+			slices.ContainsFunc(many, func(id string) bool { return slices.Contains(ids, id) })) {
 			out = append(out, new(*doc))
 		}
 	}

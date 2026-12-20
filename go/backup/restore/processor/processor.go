@@ -330,10 +330,6 @@ func (l *RestoreOperationProcessor) applyInbPayload(
 		return err
 	}
 
-	if err := walker.restoreIntakeDocuments(); err != nil {
-		return err
-	}
-
 	// Patch cover-photo cross-references last: only now is idMapping.Files fully
 	// populated, so a cover that points at one of the just-restored files can be
 	// resolved to its new DB id.
@@ -344,6 +340,15 @@ func (l *RestoreOperationProcessor) applyInbPayload(
 	// Item links last for the same reason: only now is every item the
 	// archive carries restored, so a link can name one that came after it.
 	if err := walker.applyPendingLinks(); err != nil {
+		return err
+	}
+	if err := walker.restoreDocumentReferences(); err != nil {
+		return err
+	}
+	// Older deliveries become eligible for backfill as soon as they are
+	// restored. Install the archived names and links first, so that a
+	// concurrent sweep can reuse them.
+	if err := walker.restoreIntakeDocuments(); err != nil {
 		return err
 	}
 	walker.writeItemRecordsStep()
@@ -504,6 +509,11 @@ type inbWalker struct {
 	// with the matching draft from the same archive.
 	draftArchiveID map[string]string
 
+	// Only items that passed the restore checks can receive an archived link.
+	// A dry run leaves ID mappings empty for new items and drafts.
+	referenceItems         map[string]bool
+	previewReferenceDrafts map[string]bool
+
 	// keptDrafts maps an archived draft's UUID to the group's draft with the
 	// same client key that a merge kept instead. Only the delivered documents
 	// read it; file links to a kept draft stay out as above.
@@ -516,8 +526,9 @@ type inbWalker struct {
 	// maps a user UUID to the member of the destination group with that
 	// UUID; it is read the first time a record names someone other than
 	// the member restoring (see recordAuthor).
-	records       itemRecordTally
-	recordAuthors map[string]*models.User
+	records            itemRecordTally
+	recordAuthors      map[string]*models.User
+	documentReferences *types.INBDocumentReferences
 }
 
 // handleMember dispatches a tar member: the manifest is read for nothing
@@ -539,6 +550,8 @@ func (w *inbWalker) handleMember(hdr *tar.Header, r io.Reader) error {
 	case hdr.Name == types.INBIntakeDocumentsMember:
 		// Delivered documents (format 3.7), also under `files/`.
 		return w.handleIntakeDocumentsMember(hdr, r)
+	case hdr.Name == types.INBDocumentReferencesMember:
+		return w.handleDocumentReferencesMember(hdr, r)
 	case strings.HasPrefix(hdr.Name, "files/"):
 		return w.handleFileMember(hdr, r)
 	case hdr.Name == types.INBUnassignedMember:
@@ -666,6 +679,11 @@ func (w *inbWalker) applyLocationDoc(doc *types.INBLocationDoc) error {
 		l.updateRestoreStep(w.ctx, step, models.RestoreStepResultError, err.Error())
 		return err
 	}
+	// Use the archive ID for a new dry-run parent so children still go
+	// through their normal validation, even though no row was created.
+	if w.options.DryRun && w.idMapping.Locations[doc.Location.ID] == "" {
+		w.idMapping.Locations[doc.Location.ID] = doc.Location.ID
+	}
 	l.updateRestoreStep(w.ctx, step, models.RestoreStepResultSuccess, "Completed")
 
 	for i := range doc.Areas {
@@ -739,7 +757,13 @@ func (w *inbWalker) applyArea(a *types.INBArea) error {
 		return errxtrace.Wrap("invalid area", err, errx.Attrs("area_id", a.ID))
 	}
 	existingArea := w.existing.Areas[a.ID]
-	return l.applyStrategyForAreaModel(w.ctx, area, existingArea, a.ID, w.stats, w.existing, w.idMapping, w.options)
+	if err := l.applyStrategyForAreaModel(w.ctx, area, existingArea, a.ID, w.stats, w.existing, w.idMapping, w.options); err != nil {
+		return err
+	}
+	if w.options.DryRun && w.idMapping.Areas[a.ID] == "" {
+		w.idMapping.Areas[a.ID] = a.ID
+	}
+	return nil
 }
 
 // applyCommodity recreates one area-bound commodity (resolving its area UUID →
@@ -833,7 +857,7 @@ func (w *inbWalker) applyCommodityModel(c *types.INBCommodity, actualAreaID *str
 	if currentUser == nil {
 		return security.ErrNoUserContext
 	}
-	if err := l.validateCommodityOwnershipInDB(w.ctx, c.ID, currentUser, w.existing); err != nil {
+	if err := l.validateCommodityOwnershipInDB(w.ctx, c.ID, currentUser, w.existing, w.options); err != nil {
 		return err
 	}
 

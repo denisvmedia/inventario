@@ -385,6 +385,24 @@ function groupAIVisionPath(groupId: string): string {
   return `/groups/${encodeURIComponent(groupId)}/ai-vision`
 }
 
+export type DeliveredDocumentScan = Schema<"apiserver.DeliveredDocumentScanSetting">
+
+export async function getDeliveredDocumentScan(groupId: string, signal?: AbortSignal) {
+  const { data } = await http.get<{ data: DeliveredDocumentScan }>(
+    `${groupAIVisionPath(groupId)}/delivered-documents`,
+    { signal }
+  )
+  return data
+}
+
+export async function putDeliveredDocumentScan(groupId: string, enabled: boolean) {
+  const { data } = await http.put<{ data: DeliveredDocumentScan }>(
+    `${groupAIVisionPath(groupId)}/delivered-documents`,
+    { enabled }
+  )
+  return data
+}
+
 // GET /groups/{id}/ai-vision (group admins).
 export async function getGroupAIVision(
   groupId: string,

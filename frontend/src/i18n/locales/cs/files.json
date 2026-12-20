@@ -1,4 +1,38 @@
 {
+  "linkedDocuments": {
+    "heading": "Odkazy na dokumenty",
+    "add": "Přidat odkaz na dokument",
+    "addDescription": "Vložte adresu dokumentu z Paperless-ngx nebo jiného systému. Soubor zůstane v tomto systému.",
+    "empty": "Zatím žádné odkazy na dokumenty.",
+    "loading": "Načítají se odkazy na dokumenty…",
+    "loadError": "Odkazy na dokumenty se nepodařilo načíst.",
+    "saveError": "Odkaz se nepodařilo uložit.",
+    "removeError": "Odkaz se nepodařilo odebrat.",
+    "url": "Adresa dokumentu",
+    "titleLabel": "Název",
+    "optionalTitle": "Název (volitelný)",
+    "shareWarning": "Dokument může otevřít každý, kdo má tuto sdílenou adresu z Paperless.",
+    "existing_one": "Dokument „{{title}}“ už má odkaz u {{count}} položky. Použije se stejný odkaz.",
+    "existing_few": "Dokument „{{title}}“ už má odkazy u {{count}} položek. Použije se stejný odkaz.",
+    "existing_many": "Dokument „{{title}}“ už má odkazy u {{count}} položek. Použije se stejný odkaz.",
+    "existing_other": "Dokument „{{title}}“ už má odkazy u {{count}} položek. Použije se stejný odkaz.",
+    "alsoOn": "Také u položek",
+    "inTrash": "v koši",
+    "trashDescription": "Obnovte položku, pokud chcete upravit její odkazy na dokumenty.",
+    "actions": "Akce pro {{title}}",
+    "rename": "Přejmenovat",
+    "renameTitle": "Přejmenovat odkaz na dokument",
+    "renameDescription": "Název se změní všude, kde je ve skupině odkaz na tento dokument.",
+    "remove": "Odebrat odkaz",
+    "removeTitle": "Odebrat odkaz na dokument?",
+    "removeDescription": "Odebere se odkaz u této položky. Ostatní položky si své odkazy ponechají a původní dokument zůstane na svém místě.",
+    "removeLastDescription": "Je to poslední odkaz ve skupině. Odebráním zmizí i záznam skupiny o dokumentu. Původní dokument zůstane na svém místě.",
+    "validation": {
+      "url": "Zadejte úplnou adresu HTTP nebo HTTPS bez přihlašovacích údajů, nejvýše 2 048 znaků.",
+      "titleRequired": "Zadejte název.",
+      "titleLength": "Použijte nejvýše 255 znaků."
+    }
+  },
   "bulk": {
     "delete": "Smazat vybrané",
     "deleteConfirm": {

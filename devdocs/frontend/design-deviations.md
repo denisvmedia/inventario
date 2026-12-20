@@ -876,6 +876,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Files & Attachments
 
+#### 2026-12-20 — Linked documents on items
+
+- **Issue/PR**: #3428
+- **Mock**: [ItemDetail.tsx](../../design-mocks/src/components/ItemDetail.tsx) shows uploaded files in the Files tab. It has no list of external documents.
+- **Reality**: The **Linked documents** card follows the file collection. An outline action opens the address and title dialog. Each row opens the external document, names any other linked items, and offers a menu to members who can edit. The read-only list is also accessible from the item's row in Trash. The card, dialog, alert, and menu follow [UIShowcaseView.tsx](../../design-mocks/src/views/UIShowcaseView.tsx).
+- **Why**: Items need a place to show shared document references alongside their files.
+- **Approved by**: user (explicit), 2026-12-20.
+- **Reversion plan**: Follow the mock when it includes external document links.
+
 #### 2026-12-19 — Attach from the Attach existing preview
 
 - **Issue/PR**: PR #3434
@@ -1388,6 +1397,24 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Reversion plan**: Permanent. If the upstream mock ever ships its own layout primitive, swap the token values to match and drop this entry. Pages requesting an exemption (centered error/auth/empty-state cards, print pages) are listed in the convention guard's `SPECIAL_PURPOSE_PAGES` allow list — those stay bespoke by design.
 
 ### Settings & Preferences
+
+#### 2026-12-20 — Group settings: scan documents from other systems
+
+- **Issue/PR**: #3425
+- **Mock**: GroupSettingsView has no scanning preference for external deliveries. UIShowcaseView shows a labeled Switch.
+- **Reality**: The AI scanning section has a labeled Switch in a Card. It appears for group admins while the group has a scan provider, is off initially, and displays a save error inline.
+- **Why**: The mock has no control for putting external deliveries in the group's scan queue.
+- **Approved by**: user (explicit).
+- **Reversion plan**: Mirror the upstream group settings view when it includes the control.
+
+#### 2026-12-20 — Group settings: documents from other systems
+
+- **Issue/PR**: #3426, #3430
+- **Mock**: [GroupSettingsView.tsx](../../design-mocks/src/views/GroupSettingsView.tsx) has no document delivery setup.
+- **Reality**: Group settings adds **Documents from other systems** for members who can add items. Cards contain the group-restricted token action, copyable webhook parameters including `asset_id`, and token activity. The token action reuses the API token dialog. The cards, alerts, inputs, and table follow [UIShowcaseView.tsx](../../design-mocks/src/views/UIShowcaseView.tsx).
+- **Why**: Members need the group's exact URL and request parameters together with a token for that group.
+- **Approved by**: user (explicit) on 2026-12-20.
+- **Reversion plan**: Follow the mock when it includes document delivery setup.
 
 #### 2026-12-13 — AI provider form: model suggestions and API key field
 

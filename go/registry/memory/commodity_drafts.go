@@ -386,6 +386,9 @@ func (r *CommodityDraftRegistry) Promote(ctx context.Context, id string, revisio
 		return registry.DraftPromotion{}, errxtrace.Wrap("failed to create file registry", err)
 	}
 	files.moveLinks(models.FileLinkDraft, draft.ID, models.FileLinkCommodity, item.ID)
+	if refs := r.factory.commodityFactory.documentReferences; refs != nil {
+		refs.promoteDraftLinks(draft.ID, item.ID)
+	}
 
 	now := time.Now()
 	if r.factory.intakeDocuments != nil {
@@ -528,5 +531,21 @@ func (r *CommodityDraftRegistry) DeleteDiscarding(ctx context.Context, id string
 	if !draft.IsDiscarding() {
 		return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "commodity_draft", "entity_id", id))
 	}
-	return r.Delete(ctx, id)
+	return r.deleteWithReferences(ctx, id)
+}
+
+func (r *CommodityDraftRegistry) Delete(ctx context.Context, id string) error {
+	r.factory.writes.Lock()
+	defer r.factory.writes.Unlock()
+	return r.deleteWithReferences(ctx, id)
+}
+
+func (r *CommodityDraftRegistry) deleteWithReferences(ctx context.Context, id string) error {
+	if err := r.Registry.Delete(ctx, id); err != nil {
+		return err
+	}
+	if refs := r.factory.commodityFactory.documentReferences; refs != nil {
+		refs.dropTarget(documentLinkTarget{models.DocumentReferenceEntityDraft, id})
+	}
+	return nil
 }

@@ -1872,6 +1872,9 @@ type IntakeSourceInput struct {
 	// with these candidates, so the worker never takes it and it does not
 	// count against the queue limit.
 	Delivered *IntakeScan
+	// DeliveredFields stay with a source queued for a scan and are applied
+	// to its results, including results of a later rescan.
+	DeliveredFields models.IntakeFields
 }
 
 // CheckIntakeSourceInputs checks what both backends require of the sources
@@ -1946,6 +1949,13 @@ type IntakeSweep struct {
 	Failed int
 }
 
+// IntakeSessionListQuery selects a page of intake sessions.
+type IntakeSessionListQuery struct {
+	Offset      int
+	Limit       int
+	BatchesOnly bool
+}
+
 // IntakeRegistry is the group-scoped registry of intake sessions with their
 // sources and detected products (#2810). The embedded Registry works on the
 // sessions; deleting a session deletes its sources, its candidates and the
@@ -1977,9 +1987,10 @@ type IntakeRegistry interface {
 	// ErrNotFound when there is none.
 	GetSessionByClientKey(ctx context.Context, clientKey string) (*models.IntakeSession, error)
 
-	// ListSessions returns a page of the group's sessions, newest first,
-	// with the total.
-	ListSessions(ctx context.Context, offset, limit int) ([]*models.IntakeSession, int, error)
+	// ListSessions returns a page and total of the group's sessions, newest
+	// first. BatchesOnly excludes internal sessions that made a delivered draft
+	// without scanning any files.
+	ListSessions(ctx context.Context, query IntakeSessionListQuery) ([]*models.IntakeSession, int, error)
 
 	// ListOpenSessions returns the group's open sessions, newest first: a
 	// source waits for its scan, is being scanned or failed, or a candidate
@@ -2108,6 +2119,7 @@ type IntakeDeliveryEdit struct {
 	PayloadHash      string
 	SourceName       string
 	SourceURL        string
+	SourceTitle      string
 	Values           models.CommodityDraftValues
 	Candidate        models.IntakeCandidate
 	// File is the uploaded attachment, if supplied. The registry may
@@ -2127,8 +2139,11 @@ type IntakeDeliveryPreparation struct {
 	PayloadHash  string
 	SourceName   string
 	SourceURL    string
+	SourceTitle  string
 	Candidate    models.IntakeCandidate
 	File         *models.FileEntity
+	// ScanQueueLimit opts into a queued scan when positive.
+	ScanQueueLimit int
 }
 
 func (p IntakeDeliveryPreparation) Matches(doc *models.IntakeDocument) bool {
@@ -2143,6 +2158,15 @@ type IntakeDeliveryWrite struct {
 	Session       *models.IntakeSession
 	File          *models.FileEntity
 	IgnoredReason models.IntakeDeliveryIgnoredReason
+}
+
+// IntakeAssetDelivery links an optional file and reference to an existing
+// asset, with the receipt of the delivery recorded in the same write.
+type IntakeAssetDelivery struct {
+	AssetNumber int
+	Document    models.IntakeDocument
+	File        *models.FileEntity
+	Reference   *models.DocumentReference
 }
 
 // IntakeDocumentRegistry is the group-scoped registry of the documents other
@@ -2175,6 +2199,15 @@ type IntakeDocumentRegistry interface {
 	// draft is locked as a promotion locks it, so one of the two always
 	// sees the other.
 	RecordProgress(ctx context.Context, id string, progress IntakeDocumentProgress) (*models.IntakeDocument, error)
+	// RecordScannedDraft adds one reviewed draft to a scanned delivery. If
+	// promotion already ran, it records the item as well.
+	RecordScannedDraft(ctx context.Context, documentID, draftID string) error
+
+	// ReferenceBackfillPage lists unprocessed deliveries with known target IDs
+	// in ID order. A service registry walks all groups. Synchronization runs
+	// through a registry scoped to each delivery's own group.
+	ReferenceBackfillPage(ctx context.Context, after string, limit int) ([]*models.IntakeDocument, error)
+	SyncDocumentReference(ctx context.Context, id string) error
 
 	// PrepareDelivery creates and records a session, its delivered candidate,
 	// and its file link together with the selected document fingerprint.
@@ -2189,6 +2222,11 @@ type IntakeDocumentRegistry interface {
 	// ErrRevisionConflict. A draft the delivery cannot replace is left as
 	// is and returned with an ignored reason.
 	ReviseDelivery(ctx context.Context, id string, edit IntakeDeliveryEdit) (*IntakeDeliveryWrite, error)
+
+	// DeliverToAsset creates the document and its attachments in one write.
+	// An existing delivery keeps its original target. ErrDeliveryAssetNotFound
+	// means the item could not be locked and nothing was created.
+	DeliverToAsset(ctx context.Context, delivery IntakeAssetDelivery) (*IntakeDeliveryWrite, bool, error)
 
 	// ListByDrafts returns the group's documents whose DraftID is one of
 	// draftIDs, oldest first.
@@ -4241,6 +4279,7 @@ type Set struct {
 	CommodityDraftRegistry         CommodityDraftRegistry
 	IntakeRegistry                 IntakeRegistry
 	IntakeDocumentRegistry         IntakeDocumentRegistry
+	DocumentReferenceRegistry      DocumentReferenceRegistry
 	SellerRegistry                 SellerRegistry
 	ItemTypeRegistry               ItemTypeRegistry
 	CustomFieldRegistry            CustomFieldRegistry
@@ -4341,6 +4380,7 @@ func (s *Set) ValidateWithContext(ctx context.Context) error {
 		validation.Field(&s.CommodityDraftRegistry, validation.Required),
 		validation.Field(&s.IntakeRegistry, validation.Required),
 		validation.Field(&s.IntakeDocumentRegistry, validation.Required),
+		validation.Field(&s.DocumentReferenceRegistry, validation.Required),
 		validation.Field(&s.SellerRegistry, validation.Required),
 		validation.Field(&s.ItemTypeRegistry, validation.Required),
 		validation.Field(&s.CustomFieldRegistry, validation.Required),

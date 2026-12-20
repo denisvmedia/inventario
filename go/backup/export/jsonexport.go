@@ -16,6 +16,7 @@ import (
 
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/backup/export/types"
+	restoretypes "go.5x5.cz/inventario/backup/restore/types"
 	"go.5x5.cz/inventario/internal/backupsign"
 	"go.5x5.cz/inventario/internal/blobkeys"
 	"go.5x5.cz/inventario/internal/inb"
@@ -176,6 +177,11 @@ func (s *ExportService) writePayload(
 	if err := builder.writeIntakeDocuments(plan.intakeDocs); err != nil {
 		return nil, nil, err
 	}
+	if len(plan.documentRefs) != 0 {
+		if err := builder.writeMember(restoretypes.INBDocumentReferencesMember, plan.documentRefs); err != nil {
+			return nil, nil, err
+		}
+	}
 
 	// Finally the non-commodity files member (issue #2235). It MUST come after
 	// every location member: restore resolves each ref's location/area link
@@ -249,7 +255,7 @@ func (b *inbBuilder) writeFileMember(archivePath, blobKey string, size int64) (i
 // non-commodity files member (issue #2235) only when the plan writes them, so
 // a backup without them stays byte-stable.
 func (b *inbBuilder) writeManifest(plan *inbPlan) error {
-	var unassignedMember, draftsMember, intakeDocsMember, filesMember string
+	var unassignedMember, draftsMember, intakeDocsMember, filesMember, documentRefsMember string
 	if plan.unassigned.present {
 		unassignedMember = INBUnassignedName
 	}
@@ -262,6 +268,9 @@ func (b *inbBuilder) writeManifest(plan *inbPlan) error {
 	if plan.files.present {
 		filesMember = INBFilesName
 	}
+	if len(plan.documentRefs) != 0 {
+		documentRefsMember = restoretypes.INBDocumentReferencesMember
+	}
 	manifest := INBManifest{
 		ExportDate:  time.Now().UTC().Format(time.RFC3339),
 		ExportType:  string(b.export.Type),
@@ -273,14 +282,15 @@ func (b *inbBuilder) writeManifest(plan *inbPlan) error {
 			PublicKey:   b.svc.signer.PublicKeyBase64(),
 			Fingerprint: b.svc.signer.Fingerprint(),
 		},
-		Locations:           plan.manifestLocs,
-		UnassignedFile:      unassignedMember,
-		DraftsFile:          draftsMember,
-		IntakeDocumentsFile: intakeDocsMember,
-		FilesFile:           filesMember,
-		Sellers:             plan.sellers,
-		ItemTypes:           plan.itemTypes,
-		CustomFields:        plan.customFields,
+		Locations:              plan.manifestLocs,
+		UnassignedFile:         unassignedMember,
+		DraftsFile:             draftsMember,
+		IntakeDocumentsFile:    intakeDocsMember,
+		DocumentReferencesFile: documentRefsMember,
+		FilesFile:              filesMember,
+		Sellers:                plan.sellers,
+		ItemTypes:              plan.itemTypes,
+		CustomFields:           plan.customFields,
 		Statistics: INBManifestStats{
 			LocationCount:  b.stats.LocationCount,
 			AreaCount:      b.stats.AreaCount,

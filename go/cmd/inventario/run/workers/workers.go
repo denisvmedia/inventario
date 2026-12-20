@@ -153,7 +153,7 @@ func (c *Command) run() error {
 			},
 			bootstrap.StartImportWorker,
 		}},
-		{WorkerMedia, []starter{bootstrap.StartThumbnailWorker, bootstrap.StartIntakeWorker, bootstrap.StartThumbnailOrientationBackfill}},
+		{WorkerMedia, []starter{bootstrap.StartThumbnailWorker, bootstrap.StartIntakeWorker, bootstrap.StartThumbnailOrientationBackfill, bootstrap.StartDocumentReferenceBackfill}},
 		{WorkerHousekeeping, []starter{
 			bootstrap.StartRefreshTokenCleanupWorker,
 			bootstrap.StartEmailVerificationCleanupWorker,

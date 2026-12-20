@@ -41,6 +41,16 @@ a token scoped to document delivery for the test group.
 | **Document Updated** removes the tag used by its trigger | The document loses the tag and the webhook fires once. |
 | `doc_url` with and without `PAPERLESS_URL` | With the setting, the webhook sends an absolute document URL. With the variable absent, it sent `None/documents/1/` in this run. Omit `source_url` in that case. |
 
-This check uses synthetic documents. It exercises webhook delivery and
-template rendering. It does not cover Paperless-ngx's export/import
-identity behavior or retention of document IDs after deletion.
+This script uses synthetic documents and exercises webhook delivery and
+template rendering.
+
+## Separate document identity check on 3.6.2
+
+The same pinned image with SQLite assigned IDs 1 and 2 to two synthetic PDFs.
+After moving document 2 to Trash and permanently removing it, the exporter
+archived document 1. The original database assigned ID 3 to the next upload.
+In a fresh database, the importer restored document 1 with ID 1. The next
+database insert received ID 2. Thus a clean import can reuse a deleted ID even
+when the original database kept incrementing its IDs. If the server address
+stays the same, an old reference to document 2 can open a different document.
+See the [versioned importer](https://github.com/paperless-ngx/paperless-ngx/blob/v3.6.2/src/documents/management/commands/document_importer.py).

@@ -604,6 +604,9 @@ service or a maintenance schedule.
 
 ![The Files tab of an item with a linked photo, upload and attach actions, and a grid or list toggle](../../assets/screenshots/item-files.png)
 
+Use [Linked documents](../files-and-photos/#link-an-external-document) on the
+**Files** tab to link to a document in Paperless-ngx or another system.
+
 The header also has:
 
 - **Edit** opens the full-page editor (see
@@ -750,6 +753,9 @@ the new group:
 - **A file the item shares** with other things in the old group, such as one
   invoice for several items, stays in the old group, and the item gets its own
   copy.
+- **External document references** follow the item. When the destination
+  already uses the same URL, the item shares its reference. Other items in
+  the old group keep their links.
 - **Some custom field values are dropped:**
   - a field that links to another item of the old group, and the links from
     other items of the old group to this one;

@@ -559,6 +559,23 @@ definitions:
       password:
         type: string
     type: object
+  apiserver.DeliveredDocumentScanRequest:
+    properties:
+      enabled:
+        type: boolean
+    type: object
+  apiserver.DeliveredDocumentScanResponse:
+    properties:
+      data:
+        $ref: '#/definitions/apiserver.DeliveredDocumentScanSetting'
+    type: object
+  apiserver.DeliveredDocumentScanSetting:
+    properties:
+      available:
+        type: boolean
+      enabled:
+        type: boolean
+    type: object
   apiserver.EmailVerificationStatus:
     enum:
     - verified
@@ -1612,6 +1629,31 @@ definitions:
         type: array
       meta:
         $ref: '#/definitions/jsonapi.AreasMeta'
+    type: object
+  jsonapi.AttachDocumentReferenceAttributes:
+    properties:
+      title:
+        maxLength: 255
+        type: string
+      url:
+        maxLength: 2048
+        type: string
+    required:
+    - url
+    type: object
+  jsonapi.AttachDocumentReferenceData:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.AttachDocumentReferenceAttributes'
+      type:
+        enum:
+        - document_references
+        type: string
+    type: object
+  jsonapi.AttachDocumentReferenceRequest:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.AttachDocumentReferenceData'
     type: object
   jsonapi.BulkGroupMoveAttributes:
     properties:
@@ -3437,6 +3479,77 @@ definitions:
       meta:
         $ref: '#/definitions/jsonapi.CustomFieldsMeta'
     type: object
+  jsonapi.DocumentReferenceAttributes:
+    properties:
+      commodity_ids:
+        items:
+          type: string
+        type: array
+      created_at:
+        type: string
+      external_document_id:
+        type: string
+      id:
+        type: string
+      source_name:
+        type: string
+      source_system:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      url:
+        type: string
+      uuid:
+        type: string
+    type: object
+  jsonapi.DocumentReferencePreview:
+    properties:
+      linked_items:
+        type: integer
+      source_name:
+        type: string
+      title:
+        type: string
+    type: object
+  jsonapi.DocumentReferencePreviewResponse:
+    properties:
+      meta:
+        $ref: '#/definitions/jsonapi.DocumentReferencePreview'
+    type: object
+  jsonapi.DocumentReferenceResource:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.DocumentReferenceAttributes'
+      id:
+        type: string
+      type:
+        enum:
+        - document_references
+        type: string
+    type: object
+  jsonapi.DocumentReferenceResponse:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.DocumentReferenceResource'
+    type: object
+  jsonapi.DocumentReferencesMeta:
+    properties:
+      linked_items:
+        additionalProperties:
+          $ref: '#/definitions/jsonapi.LinkedItemSummary'
+        type: object
+    type: object
+  jsonapi.DocumentReferencesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/jsonapi.DocumentReferenceResource'
+        type: array
+      meta:
+        $ref: '#/definitions/jsonapi.DocumentReferencesMeta'
+    type: object
   jsonapi.EmptyTrashAttrs:
     properties:
       commodities:
@@ -4136,6 +4249,11 @@ definitions:
       amount:
         example: "129.90"
         type: string
+      asset_id:
+        description: AssetID attaches the document to an existing item. Empty makes
+          a draft.
+        example: A-0042
+        type: string
       currency:
         example: EUR
         type: string
@@ -4257,6 +4375,15 @@ definitions:
         - item
         - removed
         - scanned
+        - target_changed
+      scan_commodity_ids:
+        items:
+          type: string
+        type: array
+      scan_draft_ids:
+        items:
+          type: string
+        type: array
       session_id:
         description: |-
           SessionID is the intake session that carried the delivery. The
@@ -4276,6 +4403,7 @@ definitions:
         - $ref: '#/definitions/models.IntakeDocumentState'
         enum:
         - pending
+        - batch
         - draft
         - item
         - removed
@@ -4406,6 +4534,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/models.IntakeOrigin'
         description: Origin says how the files arrived.
+      source_name:
+        description: SourceName identifies the sender in the review list of an external
+          batch.
+        type: string
       sources:
         items:
           $ref: '#/definitions/jsonapi.IntakeSourceView'
@@ -4459,6 +4591,10 @@ definitions:
         allOf:
         - $ref: '#/definitions/models.IntakeOrigin'
         description: Origin says how the files arrived.
+      source_name:
+        description: SourceName identifies the sender in the review list of an external
+          batch.
+        type: string
       state:
         allOf:
         - $ref: '#/definitions/models.IntakeSessionState'
@@ -5545,6 +5681,30 @@ definitions:
         example: 4
         format: int64
         type: integer
+    type: object
+  jsonapi.RenameDocumentReferenceAttributes:
+    properties:
+      title:
+        maxLength: 255
+        type: string
+    required:
+    - title
+    type: object
+  jsonapi.RenameDocumentReferenceData:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.RenameDocumentReferenceAttributes'
+      id:
+        type: string
+      type:
+        enum:
+        - document_references
+        type: string
+    type: object
+  jsonapi.RenameDocumentReferenceRequest:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.RenameDocumentReferenceData'
     type: object
   jsonapi.RestoreOperationCreateRequest:
     properties:
@@ -7628,12 +7788,14 @@ definitions:
     - item
     - removed
     - scanned
+    - target_changed
     type: string
     x-enum-varnames:
     - IntakeDeliveryDraftEdited
     - IntakeDeliveryItem
     - IntakeDeliveryRemoved
     - IntakeDeliveryScanned
+    - IntakeDeliveryTargetChanged
   models.IntakeDeliveryOutcome:
     enum:
     - created
@@ -7649,12 +7811,14 @@ definitions:
   models.IntakeDocumentState:
     enum:
     - pending
+    - batch
     - draft
     - item
     - removed
     type: string
     x-enum-varnames:
     - IntakeDocumentPending
+    - IntakeDocumentBatch
     - IntakeDocumentDraft
     - IntakeDocumentItem
     - IntakeDocumentRemoved
@@ -11803,6 +11967,81 @@ paths:
       summary: Set or clear the commodity cover photo
       tags:
       - commodities
+  /g/{groupSlug}/commodities/{commodityID}/document-references:
+    post:
+      consumes:
+      - application/vnd.api+json
+      description: Reuses a reference in the group when its normalized URL matches.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Item ID
+        in: path
+        name: commodityID
+        required: true
+        type: string
+      - description: Document URL and optional title
+        in: body
+        name: reference
+        required: true
+        schema:
+          $ref: '#/definitions/jsonapi.AttachDocumentReferenceRequest'
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: Linked an existing reference
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferenceResponse'
+        "201":
+          description: Created and linked
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferenceResponse'
+        "404":
+          description: Item not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Invalid URL or title
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Link an external document to an item
+      tags:
+      - document_references
+  /g/{groupSlug}/commodities/{commodityID}/document-references/{referenceID}:
+    delete:
+      description: Removes the group reference after its last item is unlinked.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Item ID
+        in: path
+        name: commodityID
+        required: true
+        type: string
+      - description: Document reference ID
+        in: path
+        name: referenceID
+        required: true
+        type: string
+      produces:
+      - application/vnd.api+json
+      responses:
+        "204":
+          description: Unlinked
+        "404":
+          description: Item or link not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Unlink a document reference from an item
+      tags:
+      - document_references
   /g/{groupSlug}/commodities/{commodityID}/draft:
     patch:
       consumes:
@@ -12156,6 +12395,7 @@ paths:
         Its tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.
         It gets its old asset number when that number is free in the target group, otherwise the next one.
         A file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.
+        External document references follow the item and reuse matching URLs in the target group. Other source items keep their links.
         The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
         Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
         The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
@@ -13487,6 +13727,106 @@ paths:
       summary: Update a custom field
       tags:
       - custom-fields
+  /g/{groupSlug}/document-references:
+    get:
+      description: Each reference includes the IDs of all its linked items in the
+        group. Response metadata provides their names and whether they are in Trash.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Item IDs, comma-separated, up to 200
+        in: query
+        name: commodity_id
+        required: true
+        type: string
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferencesResponse'
+        "422":
+          description: Missing or too many item IDs
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: List document references for items
+      tags:
+      - document_references
+  /g/{groupSlug}/document-references/{referenceID}:
+    patch:
+      consumes:
+      - application/vnd.api+json
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Document reference ID
+        in: path
+        name: referenceID
+        required: true
+        type: string
+      - description: New title
+        in: body
+        name: reference
+        required: true
+        schema:
+          $ref: '#/definitions/jsonapi.RenameDocumentReferenceRequest'
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: Renamed
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferenceResponse'
+        "404":
+          description: Reference not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Invalid title or ID
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Rename a document reference
+      tags:
+      - document_references
+  /g/{groupSlug}/document-references/preview:
+    post:
+      consumes:
+      - application/vnd.api+json
+      description: Returns the title and number of linked items for this address in
+        the current group. The URL is carried in the body and is never opened by Inventario.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Document URL
+        in: body
+        name: reference
+        required: true
+        schema:
+          $ref: '#/definitions/jsonapi.AttachDocumentReferenceRequest'
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferencePreviewResponse'
+        "422":
+          description: Invalid URL
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Preview a document reference
+      tags:
+      - document_references
   /g/{groupSlug}/drafts:
     get:
       description: |-
@@ -14835,15 +15175,16 @@ paths:
       - application/x-www-form-urlencoded
       - multipart/form-data
       description: |-
-        Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.
+        Delivers an external document to a review batch, a new draft, or an existing item. Requires an intake or read_write API token and permission to edit items in the group.
         The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
         Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
-        No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+        Groups can opt into scanning compatible attachments. A queued delivery has state batch. Otherwise the draft holds the values sent. Inventario stores the source URL without fetching it.
         The optional warranty_expires_at, serial_number and notes fields populate the draft.
         For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
         source_system, source_instance and document_id identify the document in the group.
+        An asset_id attaches the document directly to an existing item. It requires a file or source_url and leaves the item's values unchanged.
         Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
-        Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.
+        Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft, or the document was queued for scanning.
         A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
       parameters:
       - description: Group slug
@@ -14865,7 +15206,8 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.IntakeDocumentResponse'
         "201":
-          description: The document was delivered and its draft made
+          description: The document was delivered to a draft, a scan batch, or an
+            existing item
           schema:
             $ref: '#/definitions/jsonapi.IntakeDocumentResponse'
         "401":
@@ -14891,7 +15233,9 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.Errors'
         "422":
-          description: A field is missing, unknown or malformed
+          description: Invalid fields, intake.asset_not_found for an unavailable item,
+            or intake.nothing_to_attach for an item delivery without a file or source
+            URL
           schema:
             $ref: '#/definitions/jsonapi.Errors'
         "423":
@@ -14976,6 +15320,11 @@ paths:
         in: query
         name: per_page
         type: integer
+      - description: Exclude internal sessions for delivered drafts made without a
+          scan
+        in: query
+        name: batches_only
+        type: boolean
       produces:
       - application/vnd.api+json
       responses:
@@ -17863,6 +18212,59 @@ paths:
           schema:
             $ref: '#/definitions/jsonapi.Errors'
       summary: Set a group's AI scan providers
+      tags:
+      - groups
+  /groups/{groupID}/ai-vision/delivered-documents:
+    get:
+      description: Available reports whether the group can scan. Requires a group
+        admin.
+      parameters:
+      - description: Group ID
+        in: path
+        name: groupID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.DeliveredDocumentScanResponse'
+        "403":
+          description: Group admin role required
+      summary: Read whether a group scans delivered documents
+      tags:
+      - groups
+    put:
+      consumes:
+      - application/json
+      description: Applies to new deliveries that contain a file accepted by batch
+        intake. Requires a group admin.
+      parameters:
+      - description: Group ID
+        in: path
+        name: groupID
+        required: true
+        type: string
+      - description: Scan delivered documents
+        in: body
+        name: setting
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.DeliveredDocumentScanRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.DeliveredDocumentScanResponse'
+        "403":
+          description: Group admin role required
+        "422":
+          description: An enabled value and an available provider are required
+      summary: Choose whether a group scans delivered documents
       tags:
       - groups
   /groups/{groupID}/ai-vision/models:

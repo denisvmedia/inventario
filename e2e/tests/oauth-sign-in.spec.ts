@@ -1076,7 +1076,9 @@ test.describe("#2786 OpenID Connect sign-in via stub @oauth", () => {
   });
 
   test.afterAll(async () => {
-    await setStubProfile(STUB_PROFILE);
+    if (process.env.OAUTH_STUB_ENABLED === "true") {
+      await setStubProfile(STUB_PROFILE);
+    }
   });
 
   test("the button carries the configured name and signs a new user in", async ({

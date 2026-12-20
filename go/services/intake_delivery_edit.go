@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 )
@@ -18,7 +19,7 @@ func (s *IntakeService) prepareDeliverySession(
 	}
 	prepare := registry.IntakeDeliveryPreparation{
 		ExpectedHash: result.Document.PayloadHash, PayloadHash: n.fingerprint(),
-		SourceName: n.SourceName, SourceURL: n.SourceURL, Candidate: candidate,
+		SourceName: n.SourceName, SourceURL: n.SourceURL, SourceTitle: n.Title, Candidate: candidate,
 	}
 	if file != nil {
 		// A legacy pending record can have saved an attachment before
@@ -26,7 +27,13 @@ func (s *IntakeService) prepareDeliverySession(
 		// the legacy attachment, which other records may share.
 		prepare.File = s.deliveredFile(n, file)
 	}
+	prepare.ScanQueueLimit = s.deliveryScanQueueLimit(ctx, file)
 	out, err := set.IntakeDocumentRegistry.PrepareDelivery(ctx, result.Document.ID, prepare)
+	if errors.Is(err, registry.ErrIntakeQueueFull) && out == nil {
+		slog.InfoContext(ctx, "Used draft fallback for delivered document", "document_id", result.Document.ID, "reason", "queue_full")
+		prepare.ScanQueueLimit = 0
+		out, err = set.IntakeDocumentRegistry.PrepareDelivery(ctx, result.Document.ID, prepare)
+	}
 	if out != nil {
 		result.File = out.File
 	}
@@ -39,6 +46,22 @@ func (s *IntakeService) prepareDeliverySession(
 		result.Delivery = models.IntakeDeliveryUpdated
 	}
 	return out.Session, nil
+}
+
+func (s *IntakeService) deliveryScanQueueLimit(ctx context.Context, file *IntakeDeliveredFile) int {
+	group := appctx.GroupFromContext(ctx)
+	if group == nil || !group.Settings.ScanDeliveredDocuments() || file == nil || !AllowedMIMETypes[file.MIMEType] {
+		return 0
+	}
+	if !s.scanEnabled(ctx) {
+		slog.InfoContext(ctx, "Used draft fallback for delivered document", "group_id", group.ID, "reason", "no_provider")
+		return 0
+	}
+	cfg := s.scan.Config()
+	if cfg.MaxPhotoBytes > 0 && file.Size > int64(cfg.MaxPhotoBytes) {
+		return 0
+	}
+	return s.cfg.MaxQueuedPerGroup
 }
 
 func (s *IntakeService) reviseDelivery(
@@ -55,7 +78,8 @@ func (s *IntakeService) reviseDelivery(
 	}
 	edit := registry.IntakeDeliveryEdit{
 		PayloadHash: hash, SourceName: n.SourceName, SourceURL: n.SourceURL,
-		Values: values, Candidate: candidate,
+		SourceTitle: n.Title,
+		Values:      values, Candidate: candidate,
 	}
 	if file != nil {
 		edit.File = s.deliveredFile(n, file)
@@ -63,6 +87,10 @@ func (s *IntakeService) reviseDelivery(
 	for result.Document.PayloadHash != hash {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if result.Document.Scanned {
+			ignoreDelivery(ctx, result, models.IntakeDeliveryScanned)
+			return nil
 		}
 		state, err := s.documentState(ctx, set, result.Document)
 		if err != nil {

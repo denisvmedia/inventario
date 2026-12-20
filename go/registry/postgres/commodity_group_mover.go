@@ -247,6 +247,9 @@ func (mv *commodityGroupMove) finish(ctx context.Context, before, stored *models
 	if err := mv.moveChildren(ctx); err != nil {
 		return err
 	}
+	if err := mv.moveDocumentReferences(ctx); err != nil {
+		return errxtrace.Wrap("failed to move document references", err)
+	}
 	if err := mv.insertEvent(ctx, before, stored, source, target); err != nil {
 		return err
 	}

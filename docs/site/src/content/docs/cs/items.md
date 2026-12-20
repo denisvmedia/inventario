@@ -1,7 +1,7 @@
 ---
 title: Položky
 description: Přidávání, úpravy a uspořádání věcí, které vlastníte — pole, přidávání ze souborů, koncepty, stav, ceny, stránka s detailem a hromadné akce.
-sourceHash: "d79579d5064f95028a6b83fda64cc5e75bee5e8b"
+sourceHash: "2b6bae4445a3520e49a0f0f7018e0d412dfbf2d0"
 ---
 
 **Položka** je cokoli, o čem chcete mít přehled: spotřebič, notebook, kus
@@ -651,6 +651,9 @@ nebo plán údržby.
 
 ![Karta Soubory položky s připojenou fotkou, akcemi nahrání a připojení a přepínačem mřížky a seznamu](../../../assets/screenshots/item-files.png)
 
+V části [Odkazy na dokumenty](../files-and-photos/#link-an-external-document)
+na kartě **Soubory** můžete přidat dokument z Paperless-ngx nebo jiného systému.
+
 Záhlaví navíc obsahuje:
 
 - **Upravit** otevře editor na celé stránce (viz
@@ -803,6 +806,9 @@ servisní záznamy, údržba, připomínky a připomínky záruky. V nové skupi
 - **Soubor, který položka sdílí** s jinými věcmi ve staré skupině, například
   jedna faktura za několik položek, zůstane ve staré skupině a položka dostane
   vlastní kopii.
+- **Odkazy na externí dokumenty** se přesunou s položkou. Pokud už cílová
+  skupina používá stejnou adresu, položka se připojí k jejímu odkazu.
+  Ostatním položkám ve staré skupině jejich odkazy zůstanou.
 - **Některé hodnoty vlastních polí se zahodí:**
   - pole, které odkazuje na jinou položku staré skupiny, a odkazy z jiných
     položek staré skupiny na tuto položku;

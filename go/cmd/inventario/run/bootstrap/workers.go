@@ -746,6 +746,20 @@ func StartThumbnailOrientationBackfill(ctx context.Context, rs *RuntimeSetup, _ 
 	}
 }
 
+// StartDocumentReferenceBackfill links older deliveries and restored
+// deliveries without opening any external addresses.
+func StartDocumentReferenceBackfill(ctx context.Context, rs *RuntimeSetup, _ *Config) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		services.RunDocumentReferenceBackfill(ctx, rs.FactorySet)
+	})
+	return func() {
+		cancel()
+		wg.Wait()
+	}
+}
+
 // StartFileChecksumBackfill computes, in the background, the SHA-256 of the
 // files that have none yet (see services.BackfillFileChecksums) and returns a
 // stop function that cancels the pass and waits for it to return.

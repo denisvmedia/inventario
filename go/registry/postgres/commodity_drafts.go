@@ -232,7 +232,12 @@ func (r *CommodityDraftRegistry) Update(ctx context.Context, draft models.Commod
 }
 
 func (r *CommodityDraftRegistry) Delete(ctx context.Context, id string) error {
-	return r.newSQLRegistry().Delete(ctx, id, nil)
+	return r.newSQLRegistry().Delete(ctx, id, func(ctx context.Context, tx *sqlx.Tx) error {
+		if _, err := r.lockDraft(ctx, tx, id); err != nil {
+			return err
+		}
+		return dropDocumentReferenceTarget(ctx, tx, r.tableNames, models.DocumentReferenceEntityDraft, id)
+	})
 }
 
 func (r *CommodityDraftRegistry) ListOpen(ctx context.Context, offset, limit int) ([]*models.CommodityDraft, int, error) {
@@ -426,13 +431,8 @@ func (r *CommodityDraftRegistry) Promote(ctx context.Context, id string, revisio
 			}
 		}
 
-		// The new item's id is fresh, so no file can already link to it and
-		// the unique (file_id, entity_type, entity_id) index cannot trip.
-		relink := fmt.Sprintf(`
-			UPDATE %s SET entity_type = $1, entity_id = $2
-			WHERE entity_type = $3 AND entity_id = $4`, r.tableNames.FileLinks())
-		if _, err := tx.ExecContext(ctx, relink, models.FileLinkCommodity, commodity.ID, models.FileLinkDraft, draft.ID); err != nil {
-			return errxtrace.Wrap("failed to move the draft's file links", err)
+		if err := r.promoteDraftAttachments(ctx, tx, draft.ID, commodity.ID); err != nil {
+			return err
 		}
 
 		now := time.Now()
@@ -464,6 +464,21 @@ func (r *CommodityDraftRegistry) Promote(ctx context.Context, id string, revisio
 	return registry.DraftPromotion{Draft: &result, Commodity: item}, nil
 }
 
+func (r *CommodityDraftRegistry) promoteDraftAttachments(ctx context.Context, tx *sqlx.Tx, draftID, itemID string) error {
+	// The new item's id is fresh, so no file can already link to it and
+	// the unique (file_id, entity_type, entity_id) index cannot trip.
+	relink := fmt.Sprintf(`
+		UPDATE %s SET entity_type = $1, entity_id = $2
+		WHERE entity_type = $3 AND entity_id = $4`, r.tableNames.FileLinks())
+	if _, err := tx.ExecContext(ctx, relink, models.FileLinkCommodity, itemID, models.FileLinkDraft, draftID); err != nil {
+		return errxtrace.Wrap("failed to move the draft's file links", err)
+	}
+	if err := promoteDraftDocumentReferences(ctx, tx, r.tableNames, draftID, itemID); err != nil {
+		return errxtrace.Wrap("failed to move the draft's document links", err)
+	}
+	return nil
+}
+
 // recordItemOnDocumentsInTx points the document another system delivered
 // for the draft (#2809) at the item the draft became. A delivery that made
 // the draft and failed to record it left a document that names no draft yet:
@@ -479,12 +494,19 @@ func (r *CommodityDraftRegistry) recordItemOnDocumentsInTx(ctx context.Context, 
 	}
 	query := fmt.Sprintf(`
 		UPDATE %s SET commodity_id = $1, draft_id = COALESCE(draft_id, $4), updated_at = $2
-		WHERE group_id = $3 AND (draft_id = $4 OR (draft_id IS NULL AND session_id IS NOT NULL AND $5::text IS NOT NULL
+		WHERE group_id = $3 AND NOT scanned AND (draft_id = $4 OR (draft_id IS NULL AND session_id IS NOT NULL AND $5::text IS NOT NULL
 			AND encode(sha256(convert_to(external_system, 'UTF8') || decode('00', 'hex')
 				|| convert_to(external_instance, 'UTF8') || decode('00', 'hex')
 				|| convert_to(external_document_id, 'UTF8')), 'hex') = $5))`, r.tableNames.IntakeDocuments())
 	if _, err := tx.ExecContext(ctx, query, itemID, now.UTC(), r.groupID, draft.ID, keyDigest); err != nil {
 		return errxtrace.Wrap("failed to record the item on the delivered document", err)
+	}
+	scanned := fmt.Sprintf(`
+		UPDATE %s SET scan_commodity_ids = COALESCE(scan_commodity_ids, '[]'::jsonb) || to_jsonb($1::text), updated_at = $2
+		WHERE group_id = $3 AND scanned AND scan_draft_ids ? $4 AND NOT COALESCE(scan_commodity_ids ? $1, false)`,
+		r.tableNames.IntakeDocuments())
+	if _, err := tx.ExecContext(ctx, scanned, itemID, now.UTC(), r.groupID, draft.ID); err != nil {
+		return errxtrace.Wrap("failed to record the item on the scanned delivery", err)
 	}
 	return nil
 }
@@ -611,7 +633,7 @@ func (r *CommodityDraftRegistry) DeleteDiscarding(ctx context.Context, id string
 		if !deleted {
 			return errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "commodity_draft", "entity_id", id))
 		}
-		return nil
+		return dropDocumentReferenceTarget(ctx, tx, r.tableNames, models.DocumentReferenceEntityDraft, id)
 	})
 	if err != nil {
 		return errxtrace.Wrap("failed to delete commodity draft", err)

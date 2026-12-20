@@ -1,7 +1,7 @@
 ---
 title: Skupiny a sdílení
 description: Veďte oddělené inventáře ve skupinách, nastavte každé z nich měnu a pozvěte další lidi se správnou rolí.
-sourceHash: "f89386b58970ba0fb33f42bfdd48376d60bc10d5"
+sourceHash: "3769d1e31a524d7bd122e07d4dfbf3f17126f3e3"
 ---
 
 Inventario uspořádává vše, co evidujete, do **skupin**. Skupina je úplný, samostatný inventář: má vlastní [umístění a oblasti](../locations-and-areas/), [položky](../items/), [soubory](../files-and-photos/), [štítky](../tags/), [prodejce](../sellers/), [typy položek](../item-types/) a [zálohy](../backup-and-restore/). Můžete patřit do několika skupin najednou (domácnost, rekreační byt, malá firma), kdykoli mezi nimi přepínat a do kterékoli skupiny pozvat další lidi s rolí, která určuje, co mohou dělat.
@@ -103,6 +103,21 @@ Skenování pomocí AI čte fotky a účtenky ve formuláři položky a v dávk�
 API klíče se ukládají šifrovaně a už se nikdy znovu nezobrazí; zobrazují se jen jejich poslední čtyři znaky. Sekce je viditelná jen pro správce a vlastníky.
 
 Pokud organizace skupinám volbu nedovoluje, sekce to uvádí a skupina používá nastavení organizace. Správce serveru Inventario to povoluje na kartě **AI** organizace v back office. Vlastní nastavení skupiny se při odebrání tohoto oprávnění zachová a znovu začne platit, jakmile je oprávnění opět uděleno.
+
+Když je dostupný poskytovatel AI, volba **Skenovat dokumenty z jiných systémů**
+mu umožní zpracovat podporované přílohy. Přepínač je ve výchozím stavu vypnutý
+a platí pro nově doručené dokumenty. Po vypnutí se už zařazené dokumenty
+zpracují. Záloha toto nastavení neobsahuje, takže je v nově založené skupině
+po obnovení vypnuté. Viz [Skenování doručených dokumentů](../documents-from-other-systems/#scan-delivered-documents).
+
+![Sekce AI v nastavení skupiny s přepínačem skenování doručených dokumentů](../../../assets/screenshots/group-delivered-document-scan.png)
+
+## Nastavení doručování dokumentů {#set-up-document-delivery}
+
+Členové, kteří mohou přidávat položky, mohou v části **Nastavení skupiny →
+Dokumenty z jiných systémů** nastavit doručování z Paperless-ngx. Najdou tam
+token pro tuto skupinu, hodnoty webhooku ke zkopírování a poslední použití
+svých tokenů. Viz [Nastavení](../documents-from-other-systems/#set-it-up).
 
 ## Přidání sady Sbírka {#add-the-collection-set}
 

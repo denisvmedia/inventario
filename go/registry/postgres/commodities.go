@@ -1164,8 +1164,17 @@ func clonePtrCurrency(c *models.Currency) *models.Currency {
 // all of the (tenant, group)'s blobs separately before dropping rows.
 func (r *CommodityRegistry) Delete(ctx context.Context, id string) error {
 	reg := r.newSQLRegistry()
-	err := reg.Delete(ctx, id, nil)
-	return err
+	return reg.Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`DELETE FROM %s WHERE id = $1`, r.tableNames.Commodities())
+		deleted, err := execAffected(ctx, tx, query, id)
+		if err != nil {
+			return err
+		}
+		if !deleted {
+			return registry.ErrNotFound
+		}
+		return dropCommodityDocumentReferences(ctx, tx, r.tableNames, id)
+	})
 }
 
 func (r *CommodityRegistry) newSQLRegistry() *store.RLSGroupRepository[models.Commodity, *models.Commodity] {
@@ -1437,7 +1446,10 @@ func (r *CommodityRegistry) PurgeTrashed(ctx context.Context, id string) (bool, 
 		query = fmt.Sprintf(`DELETE FROM %s WHERE id = $1 AND %s`, r.tableNames.Commodities(), trashedRow)
 		var err error
 		deleted, err = execAffected(ctx, tx, query, id)
-		return err
+		if err != nil || !deleted {
+			return err
+		}
+		return dropCommodityDocumentReferences(ctx, tx, r.tableNames, id)
 	})
 	if err != nil {
 		return false, errxtrace.Wrap("failed to purge commodity", err, errx.Attrs("commodity_id", id))

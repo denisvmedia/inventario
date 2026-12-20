@@ -78,7 +78,11 @@ import "encoding/json"
 // .MaintenanceSchedules, .SupplyLinks and .Reminders), each with the UUID of
 // the member who recorded it. They ride with their item, so a selection
 // carries them too. A 3.8 reader restores a 3.9 archive without them.
-const INBFormatVersion = "3.9"
+//
+// 3.10 adds external document references and their in-scope item links.
+// The optional member is omitted whenever the archived items have none. A
+// 3.9 reader reports an unsupported member and restores the supported data.
+const INBFormatVersion = "3.10"
 
 // INBManifestName is the inner-tar member holding the manifest document.
 const INBManifestName = "manifest.json"
@@ -184,6 +188,8 @@ type INBManifest struct {
 	// IntakeDocumentsFile names the delivered documents member (format
 	// 3.7), or "" when the archive carries none.
 	IntakeDocumentsFile string `json:"intakeDocumentsFile,omitempty"`
+	// DocumentReferencesFile names the member of external document links.
+	DocumentReferencesFile string `json:"documentReferencesFile,omitempty"`
 	// Sellers are the group's sellers (format 3.3): every seller in a
 	// whole-group export, and the sellers the exported items name in a
 	// selected-items export. Omitted when there is none.
@@ -513,26 +519,31 @@ type INBIntakeDocumentsDoc struct {
 // external system, instance and document id identify it. DraftID is the UUID
 // of the draft the delivery made when the archive carries that draft, and
 // CommodityID the UUID of the item the draft became when the archive carries
-// that item. DraftMade is set once the delivery made its draft, so a restore
-// that brings back neither still knows not to make one again. FileID refers
+// that item. DraftMade remembers completed work whose target is omitted, so
+// a repeated delivery after restore cannot create a draft for it. FileID refers
 // to the delivered file when the archive carries it. Intake sessions are not
 // backed up.
 type INBIntakeDocument struct {
-	ID                 string `json:"id"`
-	ExternalSystem     string `json:"externalSystem"`
-	ExternalInstance   string `json:"externalInstance,omitempty"`
-	ExternalDocumentID string `json:"externalDocumentId"`
-	SourceName         string `json:"sourceName,omitempty"`
-	SourceURL          string `json:"sourceUrl,omitempty"`
-	PayloadHash        string `json:"payloadHash"`
-	DraftMade          bool   `json:"draftMade,omitempty"`
-	DraftID            string `json:"draftId,omitempty"`
-	DraftRevision      *int   `json:"draftRevision,omitempty"`
-	FileID             string `json:"fileId,omitempty"`
-	FileMetadata       string `json:"fileMetadata,omitempty"`
-	CommodityID        string `json:"commodityId,omitempty"`
-	CreatedAt          string `json:"createdAt,omitempty"`
-	UpdatedAt          string `json:"updatedAt,omitempty"`
+	ID                 string   `json:"id"`
+	ExternalSystem     string   `json:"externalSystem"`
+	ExternalInstance   string   `json:"externalInstance,omitempty"`
+	ExternalDocumentID string   `json:"externalDocumentId"`
+	SourceName         string   `json:"sourceName,omitempty"`
+	SourceURL          string   `json:"sourceUrl,omitempty"`
+	SourceTitle        string   `json:"sourceTitle,omitempty"`
+	ReferenceSynced    bool     `json:"referenceSynced,omitempty"`
+	PayloadHash        string   `json:"payloadHash"`
+	DraftMade          bool     `json:"draftMade,omitempty"`
+	DraftID            string   `json:"draftId,omitempty"`
+	DraftRevision      *int     `json:"draftRevision,omitempty"`
+	Scanned            bool     `json:"scanned,omitempty"`
+	ScanDraftIDs       []string `json:"scanDraftIds,omitempty"`
+	ScanCommodityIDs   []string `json:"scanCommodityIds,omitempty"`
+	FileID             string   `json:"fileId,omitempty"`
+	FileMetadata       string   `json:"fileMetadata,omitempty"`
+	CommodityID        string   `json:"commodityId,omitempty"`
+	CreatedAt          string   `json:"createdAt,omitempty"`
+	UpdatedAt          string   `json:"updatedAt,omitempty"`
 }
 
 // INBEntityFileRef is a file reference that carries its OWN polymorphic link, so

@@ -1,14 +1,15 @@
 ---
 title: Documents from other systems
-description: Send invoices and receipts from Paperless-ngx or another system to Inventario, where each one becomes a draft in the inbox.
+description: Send documents to the Inventario inbox or attach them directly to existing items by asset ID.
 ---
 
 Another system that keeps your documents, such as
 [Paperless-ngx](https://docs.paperless-ngx.com/), can send each invoice or
-receipt to Inventario. Every document it sends becomes a
+receipt to Inventario. A document sent without an asset ID can become a
 [draft of a new item](../items/#drafts-of-a-new-item) in the group's
 [Inbox](../inbox/), with the document attached and the details the other
-system knows already filled in. You finish the draft like any other.
+system knows already filled in. You finish the draft like any other. Groups
+can also [scan delivered attachments](#scan-delivered-documents) before making drafts.
 
 The other system calls one endpoint with a [personal API token](../api-tokens/).
 Inventario never calls the other system back: it does not open the document's
@@ -29,20 +30,53 @@ address, and it does not need to reach the other system at all.
 | `document_type` | The kind tag on the attached file. The file category comes from its MIME type. |
 | `file` | The document itself, attached to the draft as a file of the group. |
 
-A field that is not sent stays unknown on the draft. No AI scan runs on the
-document: the draft holds only what the other system sent, and you add the
-rest when you finish the item.
+A delivery that goes straight to a draft fills only the fields the sender
+provides. You can fill in the remaining fields when you finish the item.
+Look for this delivery under **Inbox → Drafts**. **Added from files** lists
+file uploads and scanned deliveries.
 
 The draft's row in the inbox says where it came from, for example **From
 Paperless-ngx**, and links to the document there when its address was sent.
 The item you make from the draft keeps that link as its **Source** on the
 **Details** tab.
 
+When the delivery includes `source_url`, the document also appears under
+**Files → Linked documents** after you finish the draft. If a scan produces
+several items, each has the same document link. Paste that address on another
+item to share the link, then use **Also on** to find the other items.
+See [Link an external document](../files-and-photos/#link-an-external-document).
+
 ![The Drafts tab of the inbox with a draft marked From Paperless-ngx](../../assets/screenshots/inbox-drafts.png)
 
 ![An item made from a delivered draft, with Paperless-ngx as its Source on the Details tab](../../assets/screenshots/item-source.png)
 
+## Attach to an existing item
+
+Send `asset_id` with the item's **Asset ID**, for example `A-0042`. Inventario
+attaches the file under **Files** and adds the `document_type` tag when
+provided. An address sent as `source_url` appears under **Linked documents**.
+You can send either one or both. The item keeps its values, and the delivery
+creates no inbox draft or scan.
+
+Enter the asset ID before the first delivery. If you send the same document
+again with another ID, Inventario keeps the original association. To correct
+an attachment, link the file or address to the right item, then remove its
+link from the wrong one. See [Files and photos](../files-and-photos/).
+
 ## Set it up
+
+1. In Inventario, open **Group settings → Documents from other systems** in
+   the group that should receive the documents. Click **Create delivery token**
+   and confirm your credentials. The token can deliver documents to this group.
+2. Copy the full **Authorization** value while it is displayed. The secret
+   is shown once. Copy the **Webhook URL** and use the provided switches and
+   parameters to [configure the Paperless-ngx webhook](#configure-the-webhook).
+3. After the first delivery, refresh **Delivery token activity** and check
+   the token's last-used time. Open the **Inbox** to review the resulting draft.
+
+![Group settings with the delivery token action, Paperless-ngx instructions, and token activity](../../assets/screenshots/group-document-delivery-setup.png)
+
+For a manual setup or a different sender:
 
 1. In Inventario, create a token under **Preferences → Privacy & security →
    API tokens** (see [Settings & account](../settings-and-account/#api-tokens)).
@@ -112,6 +146,13 @@ render a value, it can omit that field and the fields after it.
 | `seller` | `{{correspondent}}` |
 | `purchase_date` | `{{created}}` |
 
+To use the same workflow for documents that belong to an existing item,
+create a text custom field named **Inventario asset ID** in Paperless-ngx.
+Add the webhook param `asset_id` after `purchase_date`, with value
+`{{ custom_fields | get_cf_value("Inventario asset ID", "") }}`.
+Fill in the asset ID on the Paperless document before running the workflow.
+Leave the field empty to use the inbox.
+
 Keep `source_instance` stable. Changing it gives each document a new identity
 in Inventario. If a workflow already sends documents without it, keep that
 field omitted to preserve their identities.
@@ -158,6 +199,18 @@ You can turn **Send webhook payload as JSON** on in this mode. The draft
 shows the link without a file preview or thumbnail. Members who follow it
 need access to the document in Paperless-ngx.
 
+To use the address on an existing item or share it across items, see
+[Link an external document](../files-and-photos/#link-an-external-document).
+
+On the finished item, you can rename or remove that link under
+**Linked documents**. Resending the delivery preserves your name and
+any link you removed from the item.
+
+After an export and import into a fresh Paperless-ngx database, a new document
+can reuse the number of a document permanently deleted before export. If the
+restored server uses the same address, check links to documents deleted before
+export. An old link can open a different document.
+
 ### Handle timeouts and large batches
 
 Paperless-ngx allows five seconds for each step such as connecting,
@@ -198,6 +251,7 @@ read as their digits.
 | `source_url` | no | The document's address there: an absolute `http` or `https` address without a user name or password, up to 2048 characters. It is stored and shown, never opened by Inventario. |
 | `seller` | no | Up to 100 characters. |
 | `purchase_date` | no | `YYYY-MM-DD`, or a date and time in RFC 3339 form, of which the date is kept. |
+| `asset_id` | no | The Asset ID of an existing item in the token's group, for example `A-0042`. Also accepts `a-42`, `A42`, `#42`, or `42` as text. |
 | `amount` | no | A number of zero or more with up to 13 digits before the decimal point and up to two after it, for example `129.90`, optionally after a currency code (`EUR129.90`). |
 | `currency` | no | A three-letter code such as `EUR`. When `amount` starts with a code, the two must agree. |
 | `warranty_expires_at` | no | A date as `YYYY-MM-DD` or RFC 3339. Only the date is kept. |
@@ -220,15 +274,36 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
   https://inventario.example.com/api/v1/g/home-x7k2/intake
 ```
 
+## Scan delivered documents
+
+Group administrators can turn on **Scan documents from other systems** in
+[Group settings → AI](../groups-and-sharing/#choose-the-groups-ai-scanning).
+The group must have a scan provider. Compatible attachments then appear in
+the inbox under **Added from files**, labeled with the sender. Open the batch
+to review the products the scan found and make a draft for each one you keep.
+The delivery answers 201 with state `batch`; creation of the drafts waits for review.
+
+The delivered seller, purchase date, and currency take precedence on every
+product. The delivered amount, serial number, and warranty date apply when
+there is one product. A scanned price in a different currency stays blank
+unless the sender supplied a price for that product.
+The scan's product name takes precedence over the
+document title. You can rescan a batch while it has no drafts. A changed
+delivery after queuing is ignored with `ignored_reason: "scanned"`.
+
+A delivery creates an ordinary draft if scanning is off, the attachment is
+absent or unsupported, the group has no available provider, or its scan
+queue is full.
+
 ## Sending a document again
 
 `source_system`, `source_instance` and `document_id` identify the document
-in the group. One identity makes at most one draft. The response includes a
+in the group. A repeat reuses the same delivery. The response includes a
 `delivery` value:
 
 | Delivery | HTTP status | What Inventario did |
 | --- | --- | --- |
-| `created` | 201 | Created a draft for the first delivery. |
+| `created` | 201 | Accepted the first delivery. A direct attachment returns `state: "item"` and the item's `commodity_id`. |
 | `unchanged` | 200 | Recognized a repeat with the same fields and file. A pending delivery can finish on a repeat. |
 | `updated` | 200 | Applied the new fields to an untouched draft or finished a pending delivery with the new fields. |
 | `ignored` | 200 | Kept the previous delivery. `ignored_reason` explains what prevented the update. |
@@ -246,12 +321,17 @@ stale revision on their next save. A draft restored from a backup that has
 no delivery revision is treated as edited.
 
 The `ignored_reason` is `draft_edited` for changes to the draft or its file,
-`item` once the draft became an item, or `removed` once the draft or item was
-removed. A repeated ignored payload still answers `ignored`. To start a new
+`item` once the draft became an item, `removed` once the draft or item was
+removed, or `scanned` for a delivery queued for AI scanning. A repeated ignored payload still answers `ignored`. To start a new
 draft for the same document, send a different `source_instance`.
 
+A change to a document delivered directly to an item is ignored with reason
+`item`. Adding `asset_id` to an earlier draft delivery returns
+`target_changed` while the draft is open.
+
 The answer's `state` says what became of the document: `pending` while the
-delivery has not made its draft yet, `draft` while its draft waits in the
+delivery has not made its draft yet, `batch` for the scanned delivery's batch,
+`draft` while its draft waits in the
 inbox, `item` once the draft became an item, and `removed` when the draft was
 discarded or the item deleted. `removed` is also the state of a document whose
 batch was deleted from the inbox before its draft was made; sending it again
@@ -276,5 +356,7 @@ there for what each restore strategy does with it.
 | 413 | | The document or the fields are larger than allowed. |
 | 415 | | The body is not a form, a multipart form or JSON. |
 | 422 | | A field is missing, unknown, sent twice or malformed; the answer names it. |
+| 422 | `intake.asset_not_found` | The asset ID does not match an available item in the group. Items in Trash are unavailable. |
+| 422 | `intake.nothing_to_attach` | A delivery to an existing item carries neither a file nor `source_url`. |
 | 423 | | A currency migration is running in the group. Send the document again later. |
 | 429 | | Too many requests, or too many uploads at once. |

@@ -108,7 +108,8 @@ type INBManifest struct {
 	DraftsFile string `json:"draftsFile,omitempty"`
 	// IntakeDocumentsFile names the delivered documents member (format
 	// 3.7). Informational, like FilesFile.
-	IntakeDocumentsFile string `json:"intakeDocumentsFile,omitempty"`
+	IntakeDocumentsFile    string `json:"intakeDocumentsFile,omitempty"`
+	DocumentReferencesFile string `json:"documentReferencesFile,omitempty"`
 	// Sellers are the archived sellers (format 3.3), absent from older
 	// archives. Restore finds or creates each one before the first item.
 	Sellers []INBSeller `json:"sellers,omitempty"`
@@ -368,21 +369,26 @@ type INBIntakeDocumentsDoc struct {
 // and CommodityID are archive UUIDs of the draft and the item it made, when
 // the archive carries them. Mirrors backup/export.INBIntakeDocument.
 type INBIntakeDocument struct {
-	ID                 string `json:"id"`
-	ExternalSystem     string `json:"externalSystem"`
-	ExternalInstance   string `json:"externalInstance,omitempty"`
-	ExternalDocumentID string `json:"externalDocumentId"`
-	SourceName         string `json:"sourceName,omitempty"`
-	SourceURL          string `json:"sourceUrl,omitempty"`
-	PayloadHash        string `json:"payloadHash"`
-	DraftMade          bool   `json:"draftMade,omitempty"`
-	DraftID            string `json:"draftId,omitempty"`
-	DraftRevision      *int   `json:"draftRevision,omitempty"`
-	FileID             string `json:"fileId,omitempty"`
-	FileMetadata       string `json:"fileMetadata,omitempty"`
-	CommodityID        string `json:"commodityId,omitempty"`
-	CreatedAt          string `json:"createdAt,omitempty"`
-	UpdatedAt          string `json:"updatedAt,omitempty"`
+	ID                 string   `json:"id"`
+	ExternalSystem     string   `json:"externalSystem"`
+	ExternalInstance   string   `json:"externalInstance,omitempty"`
+	ExternalDocumentID string   `json:"externalDocumentId"`
+	SourceName         string   `json:"sourceName,omitempty"`
+	SourceURL          string   `json:"sourceUrl,omitempty"`
+	SourceTitle        string   `json:"sourceTitle,omitempty"`
+	ReferenceSynced    bool     `json:"referenceSynced,omitempty"`
+	PayloadHash        string   `json:"payloadHash"`
+	DraftMade          bool     `json:"draftMade,omitempty"`
+	DraftID            string   `json:"draftId,omitempty"`
+	DraftRevision      *int     `json:"draftRevision,omitempty"`
+	Scanned            bool     `json:"scanned,omitempty"`
+	ScanDraftIDs       []string `json:"scanDraftIds,omitempty"`
+	ScanCommodityIDs   []string `json:"scanCommodityIds,omitempty"`
+	FileID             string   `json:"fileId,omitempty"`
+	FileMetadata       string   `json:"fileMetadata,omitempty"`
+	CommodityID        string   `json:"commodityId,omitempty"`
+	CreatedAt          string   `json:"createdAt,omitempty"`
+	UpdatedAt          string   `json:"updatedAt,omitempty"`
 }
 
 // Timestamps returns the archived creation and update times. A malformed

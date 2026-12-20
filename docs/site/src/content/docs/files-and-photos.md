@@ -135,6 +135,31 @@ Files uploaded from the global Files page (below) aren't attached to anything in
 particular until you attach them with **Attach an existing file**.
 :::
 
+## Link an external document
+
+1. Open an item's **Files** tab. Under **Linked documents**, click **Link a document**.
+2. Paste the document's HTTP or HTTPS address. Enter a title if you want to name
+   a new reference. If the group already uses that address, Inventario shows
+   the existing title and the number of linked items.
+3. Click **Link a document**. Click its title to open it in a new tab.
+   **Also on** links to the other items that share it.
+
+A [delivered document](../documents-from-other-systems/) with a source address
+appears here automatically when its draft becomes an item. Use **Also on**
+to find the other items linked to the same address.
+
+![An item with a Paperless-ngx link shared by another item](../../assets/screenshots/item-linked-documents.png)
+
+The original file stays in the other system. Anyone with a Paperless share
+address can open the document. An ordinary Paperless address still requires
+access to the document there.
+
+**Rename** updates the title on all linked items in the group. **Remove link**
+removes it from the current item. Removing the last link also removes the
+group's reference and leaves the original document in the other system.
+In Trash, open **Linked documents** on an item to view its links. Restore
+the item before editing them.
+
 ## The Files page
 
 **Files**, in the **Inventory** section of the sidebar, shows every file in

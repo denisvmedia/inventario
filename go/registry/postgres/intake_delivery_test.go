@@ -7,8 +7,10 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/go-extras/go-kit/must"
 
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
@@ -36,6 +38,49 @@ func openDraftsOf(c *qt.C, fx fileLinkPGFixture) []*models.CommodityDraft {
 		}
 	}
 	return open
+}
+
+func TestIntakeDeliver_Postgres_ExistingAsset(t *testing.T) {
+	c := qt.New(t)
+	fx := newFileLinkPGFixture(t)
+	items := fx.set.CommodityRegistry
+	item := must.Must(items.Create(fx.ctx, models.Commodity{
+		Name: "Existing drill", ShortName: "Drill", Count: 1, Status: models.CommodityStatusInUse,
+		Type: models.CommodityTypeOther, OriginalPriceCurrency: "USD",
+	}))
+	c.Assert(item.AssetNumber, qt.IsNotNil)
+	svc := services.NewIntakeService(fx.factorySet, nil, services.IntakeConfig{})
+	in := pgDelivery("185")
+	in.AssetID = models.FormatAssetID(*item.AssetNumber)
+	in.DocumentType = "warranty"
+	upload := &services.IntakeDeliveredFile{BlobKey: "t/x/files/warranty.pdf", Name: "warranty.pdf", MIMEType: "application/pdf", Size: 10, SHA256: "aaaa"}
+
+	before := must.Must(items.Get(fx.ctx, item.ID))
+	first := must.Must(svc.Deliver(fx.ctx, in, upload))
+	c.Check(first.Delivery, qt.Equals, models.IntakeDeliveryCreated)
+	c.Check(first.State, qt.Equals, models.IntakeDocumentItem)
+	c.Check(first.Document.CommodityID, qt.DeepEquals, &item.ID)
+	c.Check(must.Must(items.Get(fx.ctx, item.ID)), qt.DeepEquals, before)
+	files := must.Must(fx.set.FileRegistry.ListByLinkedEntity(fx.ctx, models.FileLinkCommodity, item.ID))
+	c.Assert(files, qt.HasLen, 1)
+	c.Check(files[0].Tags, qt.ContentEquals, models.StringSlice{"warranty"})
+	refs := must.Must(fx.factorySet.DocumentReferenceRegistryFactory.CreateUserRegistry(fx.ctx))
+	references := must.Must(refs.ListByCommodities(fx.ctx, item.ID))
+	c.Assert(references, qt.HasLen, 1)
+	c.Check(references[0].Reference.URL, qt.Equals, in.SourceURL)
+	replay := must.Must(svc.Deliver(fx.ctx, in, upload))
+	c.Check(replay.Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
+	c.Check(replay.File, qt.IsNil)
+
+	_, err := items.Trash(fx.ctx, item.ID, fx.user.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+	in.DocumentID = "186"
+	in.DocumentType = "manual"
+	_, err = svc.Deliver(fx.ctx, in, upload)
+	c.Check(err, qt.ErrorIs, services.ErrIntakeAssetNotFound)
+	records := must.Must(fx.factorySet.IntakeDocumentRegistryFactory.CreateUserRegistry(fx.ctx))
+	c.Check(must.Must(records.List(fx.ctx)), qt.HasLen, 1)
+	c.Check(openDraftsOf(c, fx), qt.HasLen, 0)
 }
 
 // Deliveries of one document at once make one record, one draft and one

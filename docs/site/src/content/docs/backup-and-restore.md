@@ -66,6 +66,7 @@ If the server stops while an export is in progress, for example because it is re
 | Files attached to a location or an area | All, with their contents | Of the picked locations and their areas, with their contents |
 | Standalone files, attached to nothing | All, with their contents | Not included |
 | [Drafts of new items](../items/#drafts-of-a-new-item) and the files saved with them | Included | Not included |
+| Linked documents | Titles and addresses for all items and drafts | Titles and addresses for items in the backup |
 | The record of [documents other systems sent](../documents-from-other-systems/) | Included | Not included |
 
 No backup includes:
@@ -162,6 +163,11 @@ an error. A backup made before drafts were included has none, so a merge
 leaves your drafts as they are.
 
 ### Documents from other systems
+
+Inventario backs up the titles and addresses shown under **Linked documents**.
+The files at those addresses stay in their original system. A merge keeps the
+title your group already uses for an address and adds missing links to the
+items and drafts it can match or restore.
 
 Inventario remembers each document [another system sent](../documents-from-other-systems/),
 so that sending it again makes no second draft. A restore brings that record

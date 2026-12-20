@@ -241,13 +241,13 @@ func (r *IntakeRegistry) createSessionInTx(
 	}
 	files := &FileRegistry{tableNames: r.tableNames, createdByUserID: r.createdByUserID}
 	insert := fmt.Sprintf(`
-		INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, origin, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, origin, source_name, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (group_id, client_key) DO NOTHING
 		RETURNING %s`, r.tableNames.IntakeSessions(), store.Columns[models.IntakeSession]())
 	err := tx.QueryRowxContext(ctx, insert,
 		session.ID, session.UUID, session.TenantID, session.GroupID, session.CreatedByUserID,
-		session.ClientKey, string(session.Origin), session.CreatedAt, session.UpdatedAt,
+		session.ClientKey, string(session.Origin), session.SourceName, session.CreatedAt, session.UpdatedAt,
 	).StructScan(stored)
 	if errors.Is(err, sql.ErrNoRows) {
 		existing := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND client_key = $2`, store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions())
@@ -293,18 +293,21 @@ func (r *IntakeRegistry) checkQueueRoom(ctx context.Context, tx *sqlx.Tx, source
 	return nil
 }
 
-func (r *IntakeRegistry) ListSessions(ctx context.Context, offset, limit int) ([]*models.IntakeSession, int, error) {
+func (r *IntakeRegistry) ListSessions(ctx context.Context, list registry.IntakeSessionListQuery) ([]*models.IntakeSession, int, error) {
 	var (
 		sessions []*models.IntakeSession
 		total    int
 	)
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		count := fmt.Sprintf(`SELECT COUNT(*) FROM %s`, r.tableNames.IntakeSessions())
-		if err := tx.GetContext(ctx, &total, count); err != nil {
+		// The external scan path assigns a source name to a visible batch.
+		const filter = `WHERE NOT $1::boolean OR origin <> $2 OR source_name <> ''`
+		count := fmt.Sprintf(`SELECT COUNT(*) FROM %s %s`, r.tableNames.IntakeSessions(), filter)
+		if err := tx.GetContext(ctx, &total, count, list.BatchesOnly, models.IntakeOriginExternal); err != nil {
 			return errxtrace.Wrap("failed to count intake sessions", err)
 		}
-		query := fmt.Sprintf(`SELECT %s FROM %s ORDER BY created_at DESC, id DESC OFFSET $1 LIMIT $2`, store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions())
-		return selectInto(ctx, tx, &sessions, query, max(offset, 0), max(limit, 0))
+		query := fmt.Sprintf(`SELECT %s FROM %s %s ORDER BY created_at DESC, id DESC OFFSET $3 LIMIT $4`,
+			store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions(), filter)
+		return selectInto(ctx, tx, &sessions, query, list.BatchesOnly, models.IntakeOriginExternal, max(list.Offset, 0), max(list.Limit, 0))
 	})
 	if err != nil {
 		return nil, 0, errxtrace.Wrap("failed to list intake sessions", err)
@@ -949,6 +952,7 @@ func (r *IntakeRegistry) insertSource(ctx context.Context, tx *sqlx.Tx, files *F
 		SessionID:          sessionID,
 		SortOrder:          sortOrder,
 		OneItem:            input.OneItem,
+		DeliveredFields:    input.DeliveredFields,
 		Status:             models.IntakeSourcePending,
 		NextAttemptAt:      now,
 		Warnings:           models.ValuerSlice[models.IntakeWarning]{},

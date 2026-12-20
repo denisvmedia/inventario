@@ -500,6 +500,11 @@
     },
     "group": {
       "title": "AI skenování",
+      "deliveredDocuments": {
+        "label": "Skenovat dokumenty z jiných systémů",
+        "hint": "Vhodné přílohy se před vytvořením konceptů odešlou poskytovateli AI skupiny a nabídnou ke kontrole. Poskytovatel může účtovat každý sken.",
+        "error": "Nastavení skenování doručených dokumentů se nepodařilo uložit."
+      },
       "subtitle": "Kteří poskytovatelé AI čtou fotky položek a účtenek v této skupině.",
       "notAllowed": {
         "detail": "Vaše organizace skupinám nepovoluje vlastní poskytovatele AI, takže tato skupina používá nastavení organizace. Povolit to může správce platformy."

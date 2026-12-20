@@ -6340,6 +6340,135 @@ export type paths = {
         };
         trace?: never;
     };
+    "/g/{groupSlug}/commodities/{commodityID}/document-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link an external document to an item
+         * @description Reuses a reference in the group when its normalized URL matches.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                    /** @description Item ID */
+                    commodityID: string;
+                };
+                cookie?: never;
+            };
+            /** @description Document URL and optional title */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.AttachDocumentReferenceRequest"];
+                };
+            };
+            responses: {
+                /** @description Linked an existing reference */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferenceResponse"];
+                    };
+                };
+                /** @description Created and linked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferenceResponse"];
+                    };
+                };
+                /** @description Item not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Invalid URL or title */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/commodities/{commodityID}/document-references/{referenceID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink a document reference from an item
+         * @description Removes the group reference after its last item is unlinked.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                    /** @description Item ID */
+                    commodityID: string;
+                    /** @description Document reference ID */
+                    referenceID: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unlinked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Item or link not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/g/{groupSlug}/commodities/{commodityID}/draft": {
         parameters: {
             query?: never;
@@ -6846,6 +6975,7 @@ export type paths = {
          *     Its tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.
          *     It gets its old asset number when that number is free in the target group, otherwise the next one.
          *     A file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.
+         *     External document references follow the item and reuse matching URLs in the target group. Other source items keep their links.
          *     The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
          *     Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
          *     The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
@@ -8065,6 +8195,180 @@ export type paths = {
                     };
                 };
                 /** @description User-side request problem */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/g/{groupSlug}/document-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List document references for items
+         * @description Each reference includes the IDs of all its linked items in the group. Response metadata provides their names and whether they are in Trash.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Item IDs, comma-separated, up to 200 */
+                    commodity_id: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferencesResponse"];
+                    };
+                };
+                /** @description Missing or too many item IDs */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/document-references/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a document reference
+         * @description Returns the title and number of linked items for this address in the current group. The URL is carried in the body and is never opened by Inventario.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                };
+                cookie?: never;
+            };
+            /** @description Document URL */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.AttachDocumentReferenceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferencePreviewResponse"];
+                    };
+                };
+                /** @description Invalid URL */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/document-references/{referenceID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename a document reference */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                    /** @description Document reference ID */
+                    referenceID: string;
+                };
+                cookie?: never;
+            };
+            /** @description New title */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.RenameDocumentReferenceRequest"];
+                };
+            };
+            responses: {
+                /** @description Renamed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferenceResponse"];
+                    };
+                };
+                /** @description Reference not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Invalid title or ID */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -10071,15 +10375,16 @@ export type paths = {
         put?: never;
         /**
          * Deliver a document from another system
-         * @description Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.
+         * @description Delivers an external document to a review batch, a new draft, or an existing item. Requires an intake or read_write API token and permission to edit items in the group.
          *     The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
          *     Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
-         *     No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+         *     Groups can opt into scanning compatible attachments. A queued delivery has state batch. Otherwise the draft holds the values sent. Inventario stores the source URL without fetching it.
          *     The optional warranty_expires_at, serial_number and notes fields populate the draft.
          *     For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
          *     source_system, source_instance and document_id identify the document in the group.
+         *     An asset_id attaches the document directly to an existing item. It requires a file or source_url and leaves the item's values unchanged.
          *     Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
-         *     Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.
+         *     Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft, or the document was queued for scanning.
          *     A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
          */
         post: {
@@ -10110,7 +10415,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.IntakeDocumentResponse"];
                     };
                 };
-                /** @description The document was delivered and its draft made */
+                /** @description The document was delivered to a draft, a scan batch, or an existing item */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -10164,7 +10469,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description A field is missing, unknown or malformed */
+                /** @description Invalid fields, intake.asset_not_found for an unavailable item, or intake.nothing_to_attach for an item delivery without a file or source URL */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -10316,6 +10621,8 @@ export type paths = {
                     page?: number;
                     /** @description Sessions per page (at most 100) */
                     per_page?: number;
+                    /** @description Exclude internal sessions for delivered drafts made without a scan */
+                    batches_only?: boolean;
                 };
                 header?: never;
                 path: {
@@ -14718,6 +15025,100 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/groups/{groupID}/ai-vision/delivered-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether a group scans delivered documents
+         * @description Available reports whether the group can scan. Requires a group admin.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group ID */
+                    groupID: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.DeliveredDocumentScanResponse"];
+                    };
+                };
+                /** @description Group admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /**
+         * Choose whether a group scans delivered documents
+         * @description Applies to new deliveries that contain a file accepted by batch intake. Requires a group admin.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group ID */
+                    groupID: string;
+                };
+                cookie?: never;
+            };
+            /** @description Scan delivered documents */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["apiserver.DeliveredDocumentScanRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.DeliveredDocumentScanResponse"];
+                    };
+                };
+                /** @description Group admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description An enabled value and an available provider are required */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups/{groupID}/ai-vision/models": {
         parameters: {
             query?: never;
@@ -17170,6 +17571,16 @@ export type components = {
         "apiserver.DeleteAccountRequest": {
             password?: string;
         };
+        "apiserver.DeliveredDocumentScanRequest": {
+            enabled?: boolean;
+        };
+        "apiserver.DeliveredDocumentScanResponse": {
+            data?: components["schemas"]["apiserver.DeliveredDocumentScanSetting"];
+        };
+        "apiserver.DeliveredDocumentScanSetting": {
+            available?: boolean;
+            enabled?: boolean;
+        };
         /** @enum {string} */
         "apiserver.EmailVerificationStatus": "verified" | "verified_inactive" | "already_verified";
         "apiserver.FailedJobListEnvelope": {
@@ -17827,6 +18238,18 @@ export type components = {
         "jsonapi.AreasResponse": {
             data?: components["schemas"]["jsonapi.AreaData"][];
             meta?: components["schemas"]["jsonapi.AreasMeta"];
+        };
+        "jsonapi.AttachDocumentReferenceAttributes": {
+            title?: string;
+            url: string;
+        };
+        "jsonapi.AttachDocumentReferenceData": {
+            attributes?: components["schemas"]["jsonapi.AttachDocumentReferenceAttributes"];
+            /** @enum {string} */
+            type?: "document_references";
+        };
+        "jsonapi.AttachDocumentReferenceRequest": {
+            data?: components["schemas"]["jsonapi.AttachDocumentReferenceData"];
         };
         "jsonapi.BulkGroupMoveAttributes": {
             area_id?: string;
@@ -19066,6 +19489,44 @@ export type components = {
             data?: components["schemas"]["jsonapi.CustomFieldResponseData"][];
             meta?: components["schemas"]["jsonapi.CustomFieldsMeta"];
         };
+        "jsonapi.DocumentReferenceAttributes": {
+            commodity_ids?: string[];
+            created_at?: string;
+            external_document_id?: string;
+            id?: string;
+            source_name?: string;
+            source_system?: string;
+            title?: string;
+            updated_at?: string;
+            url?: string;
+            uuid?: string;
+        };
+        "jsonapi.DocumentReferencePreview": {
+            linked_items?: number;
+            source_name?: string;
+            title?: string;
+        };
+        "jsonapi.DocumentReferencePreviewResponse": {
+            meta?: components["schemas"]["jsonapi.DocumentReferencePreview"];
+        };
+        "jsonapi.DocumentReferenceResource": {
+            attributes?: components["schemas"]["jsonapi.DocumentReferenceAttributes"];
+            id?: string;
+            /** @enum {string} */
+            type?: "document_references";
+        };
+        "jsonapi.DocumentReferenceResponse": {
+            data?: components["schemas"]["jsonapi.DocumentReferenceResource"];
+        };
+        "jsonapi.DocumentReferencesMeta": {
+            linked_items?: {
+                [key: string]: components["schemas"]["jsonapi.LinkedItemSummary"];
+            };
+        };
+        "jsonapi.DocumentReferencesResponse": {
+            data?: components["schemas"]["jsonapi.DocumentReferenceResource"][];
+            meta?: components["schemas"]["jsonapi.DocumentReferencesMeta"];
+        };
         "jsonapi.EmptyTrashAttrs": {
             /**
              * Format: int64
@@ -19575,6 +20036,11 @@ export type components = {
         "jsonapi.IntakeDeliveryRequest": {
             /** @example 129.90 */
             amount?: string;
+            /**
+             * @description AssetID attaches the document to an existing item. Empty makes a draft.
+             * @example A-0042
+             */
+            asset_id?: string;
             /** @example EUR */
             currency?: string;
             /**
@@ -19666,7 +20132,9 @@ export type components = {
             file_id?: string | null;
             id?: string;
             /** @enum {unknown} */
-            ignored_reason?: "draft_edited" | "item" | "removed" | "scanned";
+            ignored_reason?: "draft_edited" | "item" | "removed" | "scanned" | "target_changed";
+            scan_commodity_ids?: string[];
+            scan_draft_ids?: string[];
             /**
              * @description SessionID is the intake session that carried the delivery. The
              *     session can be deleted, so there is no foreign key.
@@ -19683,7 +20151,7 @@ export type components = {
              * @example draft
              * @enum {unknown}
              */
-            state?: "pending" | "draft" | "item" | "removed";
+            state?: "pending" | "batch" | "draft" | "item" | "removed";
             updated_at?: string;
             uuid?: string;
         };
@@ -19769,6 +20237,8 @@ export type components = {
             id?: string;
             /** @description Origin says how the files arrived. */
             origin?: components["schemas"]["models.IntakeOrigin"];
+            /** @description SourceName identifies the sender in the review list of an external batch. */
+            source_name?: string;
             sources?: components["schemas"]["jsonapi.IntakeSourceView"][];
             /**
              * @example review
@@ -19802,6 +20272,8 @@ export type components = {
             id?: string;
             /** @description Origin says how the files arrived. */
             origin?: components["schemas"]["models.IntakeOrigin"];
+            /** @description SourceName identifies the sender in the review list of an external batch. */
+            source_name?: string;
             /**
              * @example review
              * @enum {unknown}
@@ -20630,6 +21102,18 @@ export type components = {
              * @example 4
              */
             valued_count?: number;
+        };
+        "jsonapi.RenameDocumentReferenceAttributes": {
+            title: string;
+        };
+        "jsonapi.RenameDocumentReferenceData": {
+            attributes?: components["schemas"]["jsonapi.RenameDocumentReferenceAttributes"];
+            id?: string;
+            /** @enum {string} */
+            type?: "document_references";
+        };
+        "jsonapi.RenameDocumentReferenceRequest": {
+            data?: components["schemas"]["jsonapi.RenameDocumentReferenceData"];
         };
         "jsonapi.RestoreOperationCreateRequest": {
             data?: components["schemas"]["jsonapi.RestoreOperationCreateRequestData"];
@@ -22052,11 +22536,11 @@ export type components = {
         /** @enum {string} */
         "models.IntakeCandidateOutcome": "pending" | "created" | "skipped" | "failed";
         /** @enum {string} */
-        "models.IntakeDeliveryIgnoredReason": "draft_edited" | "item" | "removed" | "scanned";
+        "models.IntakeDeliveryIgnoredReason": "draft_edited" | "item" | "removed" | "scanned" | "target_changed";
         /** @enum {string} */
         "models.IntakeDeliveryOutcome": "created" | "unchanged" | "updated" | "ignored";
         /** @enum {string} */
-        "models.IntakeDocumentState": "pending" | "draft" | "item" | "removed";
+        "models.IntakeDocumentState": "pending" | "batch" | "draft" | "item" | "removed";
         "models.IntakeFieldGuess": {
             confidence?: number;
             value?: unknown;

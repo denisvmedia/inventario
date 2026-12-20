@@ -45,16 +45,19 @@ const (
 type IntakeDeliveryIgnoredReason string
 
 const (
-	IntakeDeliveryDraftEdited IntakeDeliveryIgnoredReason = "draft_edited"
-	IntakeDeliveryItem        IntakeDeliveryIgnoredReason = "item"
-	IntakeDeliveryRemoved     IntakeDeliveryIgnoredReason = "removed"
-	IntakeDeliveryScanned     IntakeDeliveryIgnoredReason = "scanned"
+	IntakeDeliveryDraftEdited   IntakeDeliveryIgnoredReason = "draft_edited"
+	IntakeDeliveryItem          IntakeDeliveryIgnoredReason = "item"
+	IntakeDeliveryRemoved       IntakeDeliveryIgnoredReason = "removed"
+	IntakeDeliveryScanned       IntakeDeliveryIgnoredReason = "scanned"
+	IntakeDeliveryTargetChanged IntakeDeliveryIgnoredReason = "target_changed"
 )
 
 const (
 	// IntakeDocumentPending has no draft yet: the delivery stopped before it
 	// made one, and a repeat of it finishes the work.
 	IntakeDocumentPending IntakeDocumentState = "pending"
+	// IntakeDocumentBatch waits for a scan or review in a delivered batch.
+	IntakeDocumentBatch IntakeDocumentState = "batch"
 	// IntakeDocumentDraft has an open draft waiting for review.
 	IntakeDocumentDraft IntakeDocumentState = "draft"
 	// IntakeDocumentItem became an item.
@@ -121,6 +124,14 @@ type IntakeDocument struct {
 	//ptah:schema:field name="source_url" type="TEXT" not_null="true" default=""
 	SourceURL string `json:"source_url" db:"source_url"`
 
+	//ptah:schema:field name="source_title" type="TEXT" not_null="true" default=""
+	SourceTitle string `json:"-" db:"source_title" userinput:"false"`
+
+	// ReferenceSynced records that the delivery's reference has been
+	// associated. Replays must respect a member's later unlink.
+	//ptah:schema:field name="reference_synced" type="BOOLEAN" not_null="true" default="false"
+	ReferenceSynced bool `json:"-" db:"reference_synced" userinput:"false"`
+
 	//ptah:schema:field name="payload_hash" type="TEXT" not_null="true"
 	PayloadHash string `json:"-" db:"payload_hash" userinput:"false"`
 
@@ -132,6 +143,16 @@ type IntakeDocument struct {
 	// session can be deleted, so there is no foreign key.
 	//ptah:schema:field name="session_id" type="TEXT"
 	SessionID *string `json:"session_id" db:"session_id" userinput:"false" extensions:"x-nullable=true"`
+
+	// A scanned document can produce several independently reviewed items.
+	//ptah:schema:field name="scanned" type="BOOLEAN" not_null="true" default="false"
+	Scanned bool `json:"-" db:"scanned" userinput:"false"`
+
+	//ptah:schema:field name="scan_draft_ids" type="JSONB"
+	ScanDraftIDs StringSlice `json:"scan_draft_ids,omitempty" db:"scan_draft_ids" userinput:"false"`
+
+	//ptah:schema:field name="scan_commodity_ids" type="JSONB"
+	ScanCommodityIDs StringSlice `json:"scan_commodity_ids,omitempty" db:"scan_commodity_ids" userinput:"false"`
 
 	//ptah:schema:field name="draft_id" type="TEXT"
 	DraftID *string `json:"draft_id" db:"draft_id" userinput:"false" extensions:"x-nullable=true"`
@@ -164,6 +185,21 @@ func (d *IntakeDocument) DraftClientKey() string {
 	return IntakeDeliveredDraftClientKey(d.ExternalSystem, d.ExternalInstance, d.ExternalDocumentID)
 }
 
+// ReferenceTargets identifies the rows that can carry the delivery's link.
+// The associations of a scanned delivery do not use the single-draft fields.
+func (d *IntakeDocument) ReferenceTargets() (draftIDs, itemIDs []string) {
+	if d.Scanned {
+		return d.ScanDraftIDs, d.ScanCommodityIDs
+	}
+	if d.CommodityID != nil {
+		return nil, []string{*d.CommodityID}
+	}
+	if d.DraftID != nil {
+		return []string{*d.DraftID}, nil
+	}
+	return nil, nil
+}
+
 // IntakeFileMetadata captures user-editable file metadata and its update
 // time. A rename or retag still counts after a member restores the old values.
 func IntakeFileMetadata(file *FileEntity) string {
@@ -186,6 +222,15 @@ func (d *IntakeDocument) HasDeliveredDraftLink() bool {
 
 // IntakeDocumentIndexes defines the postgres indexes for intake_documents.
 type IntakeDocumentIndexes struct {
+	//ptah:schema:index name="idx_intake_documents_reference_pending" fields="id" table="intake_documents" condition="NOT reference_synced AND source_url <> ''"
+	_ int
+
+	//ptah:schema:index name="idx_intake_documents_scan_drafts" fields="scan_draft_ids" type="GIN" table="intake_documents"
+	_ int
+
+	//ptah:schema:index name="idx_intake_documents_scan_items" fields="scan_commodity_ids" type="GIN" table="intake_documents"
+	_ int
+
 	// Unique index for the immutable UUID.
 	//ptah:schema:index name="idx_intake_documents_uuid" fields="uuid" unique="true" table="intake_documents"
 	_ int

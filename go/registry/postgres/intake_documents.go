@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/go-extras/errx"
@@ -166,6 +167,22 @@ func (r *IntakeDocumentRegistry) CreateOrGet(ctx context.Context, doc models.Int
 	if err := doc.ValidateFields(ctx); err != nil {
 		return nil, false, errxtrace.Wrap("invalid intake document", err)
 	}
+	var stored models.IntakeDocument
+	var created bool
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		var err error
+		stored, created, err = r.createIntakeDocumentInTx(ctx, tx, doc)
+		return err
+	})
+	if err != nil {
+		return nil, false, errxtrace.Wrap("failed to create intake document", err)
+	}
+	return &stored, created, nil
+}
+
+func (r *IntakeDocumentRegistry) createIntakeDocumentInTx(
+	ctx context.Context, tx *sqlx.Tx, doc models.IntakeDocument,
+) (models.IntakeDocument, bool, error) {
 	now := time.Now().UTC()
 	doc.ID = generateID()
 	doc.UUID = generateID()
@@ -179,36 +196,30 @@ func (r *IntakeDocumentRegistry) CreateOrGet(ctx context.Context, doc models.Int
 		doc.UpdatedAt = doc.CreatedAt
 	}
 
-	var (
-		stored  models.IntakeDocument
-		created bool
-	)
-	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		insert := fmt.Sprintf(`
+	var stored models.IntakeDocument
+	insert := fmt.Sprintf(`
 			INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id,
-				external_system, external_instance, external_document_id, source_name, source_url,
-				payload_hash, file_id, session_id, draft_id, commodity_id, created_at, updated_at, draft_revision, file_metadata)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+				external_system, external_instance, external_document_id, source_name, source_url, source_title,
+				reference_synced, payload_hash, file_id, session_id, draft_id, commodity_id, created_at, updated_at, draft_revision, file_metadata,
+				scanned, scan_draft_ids, scan_commodity_ids)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
 			ON CONFLICT (group_id, external_system, external_instance, external_document_id) DO NOTHING
 			RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
-		err := tx.QueryRowxContext(ctx, insert,
-			doc.ID, doc.UUID, doc.TenantID, doc.GroupID, doc.CreatedByUserID,
-			doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID, doc.SourceName, doc.SourceURL,
-			doc.PayloadHash, doc.FileID, doc.SessionID, doc.DraftID, doc.CommodityID, doc.CreatedAt, doc.UpdatedAt, doc.DraftRevision, doc.FileMetadata,
-		).StructScan(&stored)
-		if err == nil {
-			created = true
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return errxtrace.Wrap("failed to insert intake document", err)
-		}
-		return r.scanByExternalID(ctx, tx, &stored, doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID)
-	})
-	if err != nil {
-		return nil, false, errxtrace.Wrap("failed to create intake document", err)
+	err := tx.QueryRowxContext(ctx, insert,
+		doc.ID, doc.UUID, doc.TenantID, doc.GroupID, doc.CreatedByUserID,
+		doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID, doc.SourceName, doc.SourceURL, doc.SourceTitle,
+		doc.ReferenceSynced, doc.PayloadHash, doc.FileID, doc.SessionID, doc.DraftID, doc.CommodityID, doc.CreatedAt, doc.UpdatedAt,
+		doc.DraftRevision, doc.FileMetadata,
+		doc.Scanned, doc.ScanDraftIDs, doc.ScanCommodityIDs,
+	).StructScan(&stored)
+	if err == nil {
+		return stored, true, nil
 	}
-	return &stored, created, nil
+	if !errors.Is(err, sql.ErrNoRows) {
+		return models.IntakeDocument{}, false, errxtrace.Wrap("failed to insert intake document", err)
+	}
+	err = r.scanByExternalID(ctx, tx, &stored, doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID)
+	return stored, false, err
 }
 
 // scanByExternalID reads the group's document with the identity. The group
@@ -294,17 +305,64 @@ func (r *IntakeDocumentRegistry) RecordProgress(ctx context.Context, id string, 
 	return &doc, nil
 }
 
+func (r *IntakeDocumentRegistry) RecordScannedDraft(ctx context.Context, documentID, draftID string) error {
+	if err := r.requireGroup(); err != nil {
+		return err
+	}
+	return r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		drafts := &CommodityDraftRegistry{tableNames: r.tableNames, groupID: r.groupID}
+		draft, err := drafts.lockDraft(ctx, tx, draftID)
+		if err != nil {
+			return err
+		}
+		var draftIDs, itemIDs []string
+		if draft.Status == models.CommodityDraftOpen {
+			draftIDs = []string{draftID}
+		} else if draft.PromotedCommodityID != nil {
+			_, itemIDs, err = r.lockDeliveryReferenceTargets(ctx, tx, nil, []string{*draft.PromotedCommodityID})
+			if err != nil {
+				return err
+			}
+		}
+		doc, err := r.lockReferenceDelivery(ctx, tx, documentID)
+		if err != nil {
+			return err
+		}
+		if !doc.Scanned {
+			return intakeDocumentNotFound(documentID)
+		}
+		if !slices.Contains(doc.ScanDraftIDs, draftID) {
+			// While historical targets need backfill, publish all references
+			// together so that a later sweep cannot undo a member's unlink.
+			if doc.ReferenceSynced || len(doc.ScanDraftIDs)+len(doc.ScanCommodityIDs) == 0 {
+				if err := r.attachDeliveredReference(ctx, tx, doc, draftIDs, itemIDs); err != nil {
+					return err
+				}
+				doc.ReferenceSynced = true
+			}
+			doc.ScanDraftIDs = append(doc.ScanDraftIDs, draftID)
+		}
+		if item := draft.PromotedCommodityID; item != nil && !slices.Contains(doc.ScanCommodityIDs, *item) {
+			doc.ScanCommodityIDs = append(doc.ScanCommodityIDs, *item)
+		}
+		update := fmt.Sprintf(`UPDATE %s SET scan_draft_ids = $1, scan_commodity_ids = $2, reference_synced = $3, updated_at = $4
+			WHERE id = $5 AND group_id = $6`, r.tableNames.IntakeDocuments())
+		_, err = tx.ExecContext(ctx, update, doc.ScanDraftIDs, doc.ScanCommodityIDs, doc.ReferenceSynced, time.Now().UTC(), documentID, r.groupID)
+		return err
+	})
+}
+
 func (r *IntakeDocumentRegistry) ListByDrafts(ctx context.Context, draftIDs ...string) ([]*models.IntakeDocument, error) {
-	return r.listBy(ctx, "draft_id", draftIDs)
+	return r.listBy(ctx, "draft_id", "scan_draft_ids", draftIDs)
 }
 
 func (r *IntakeDocumentRegistry) ListByCommodities(ctx context.Context, commodityIDs ...string) ([]*models.IntakeDocument, error) {
-	return r.listBy(ctx, "commodity_id", commodityIDs)
+	return r.listBy(ctx, "commodity_id", "scan_commodity_ids", commodityIDs)
 }
 
 // listBy reads the group's documents whose column holds one of ids. column
 // is one of the two constants above, never input.
-func (r *IntakeDocumentRegistry) listBy(ctx context.Context, column string, ids []string) ([]*models.IntakeDocument, error) {
+func (r *IntakeDocumentRegistry) listBy(ctx context.Context, column, scanColumn string, ids []string) ([]*models.IntakeDocument, error) {
 	if err := r.requireGroup(); err != nil {
 		return nil, err
 	}
@@ -313,9 +371,9 @@ func (r *IntakeDocumentRegistry) listBy(ctx context.Context, column string, ids 
 		return docs, nil
 	}
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND %s = ANY($2) ORDER BY created_at, id`,
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND (%s = ANY($2) OR %s ?| $2) ORDER BY created_at, id`,
 			store.Columns[models.IntakeDocument](),
-			r.tableNames.IntakeDocuments(), column)
+			r.tableNames.IntakeDocuments(), column, scanColumn)
 		return selectInto(ctx, tx, &docs, query, r.groupID, ids)
 	})
 	if err != nil {

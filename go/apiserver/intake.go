@@ -183,11 +183,14 @@ func (api *intakeAPI) limits(w http.ResponseWriter, r *http.Request) {
 // @Param groupSlug path string true "Group slug"
 // @Param page query int false "Page number"
 // @Param per_page query int false "Sessions per page (at most 100)"
+// @Param batches_only query boolean false "Exclude internal sessions for delivered drafts made without a scan"
 // @Success 200 {object} jsonapi.IntakeSessionsResponse "OK"
 // @Router /g/{groupSlug}/intake/sessions [get].
 func (api *intakeAPI) list(w http.ResponseWriter, r *http.Request) {
 	page, perPage := parsePagination(r.URL.Query().Get("page"), r.URL.Query().Get("per_page"))
-	items, total, err := api.service.ListSessions(r.Context(), (page-1)*perPage, perPage)
+	items, total, err := api.service.ListSessions(r.Context(), registry.IntakeSessionListQuery{
+		Offset: (page - 1) * perPage, Limit: perPage, BatchesOnly: r.URL.Query().Get("batches_only") == "true",
+	})
 	if err != nil {
 		renderIntakeError(w, r, err)
 		return

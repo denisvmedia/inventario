@@ -1,7 +1,7 @@
 ---
 title: Zálohování a obnovení
 description: Exportujte inventář jako podepsanou zálohu .inb a pak ji bezpečně naimportujte a obnovte do své skupiny.
-sourceHash: 23f2b56742364349b308b56884144e217fe28a5e
+sourceHash: "277f7cf0f896489f70e02baf12f5912862d4c0bc"
 ---
 
 Inventario umí zabalit váš inventář do zálohy ke stažení, abyste měli vždy vlastní kopii, a tuto kopii později zase nahrát zpět, ať už kvůli nápravě chyby, nebo při přesunu dat do jiné instance Inventaria. Vše najdete pod položkou **Záloha** v postranním panelu, na stránce s nadpisem **Záloha a obnova**.
@@ -67,6 +67,7 @@ Pokud se server zastaví během exportu, například kvůli restartu při aktual
 | Soubory připojené k umístění nebo oblasti | Všechny, s obsahem | Vybraných umístění a jejich oblastí, s obsahem |
 | Samostatné soubory, nepřipojené k ničemu | Všechny, s obsahem | Nezahrnuty |
 | [Koncepty nových položek](../items/#drafts-of-a-new-item) a soubory uložené s nimi | Zahrnuty | Nezahrnuty |
+| Odkazy na dokumenty | Názvy a adresy u všech položek a konceptů | Názvy a adresy u položek v záloze |
 | Záznam o [dokumentech, které poslaly jiné systémy](../documents-from-other-systems/) | Zahrnut | Nezahrnut |
 
 Žádná záloha neobsahuje:
@@ -163,6 +164,11 @@ vytvořená předtím, než se koncepty začaly zálohovat, žádné neobsahuje,
 sloučení vaše koncepty ponechá, jak jsou.
 
 ### Dokumenty z jiných systémů {#documents-from-other-systems}
+
+Inventario zálohuje názvy a adresy odkazů na dokumenty. Samotné soubory zůstávají
+v původním systému. Při sloučení Inventario zachová název, který už skupina pro
+danou adresu používá, a doplní chybějící odkazy k položkám a konceptům, které
+dokáže přiřadit nebo obnovit.
 
 Inventario si pamatuje každý dokument, který [poslal jiný systém](../documents-from-other-systems/),
 aby jeho opětovné odeslání nevytvořilo druhý koncept. Obnovení tento záznam

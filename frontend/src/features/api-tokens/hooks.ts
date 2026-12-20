@@ -20,13 +20,19 @@ export function useAPITokensList() {
   })
 }
 
-// The response carries the token itself. It is handed to the caller and
-// never written to the query cache, so it is gone once the reveal closes.
+// The response carries the token and the request can carry step-up credentials.
+// Drop their mutation state as soon as the creation form stops observing it.
 export function useCreateAPIToken() {
   const qc = useQueryClient()
   return useMutation<CreateAPITokenResponse, Error, CreateAPITokenRequest>({
     mutationFn: (body) => createAPIToken(body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: apiTokensKeys.all }),
+    gcTime: 0,
+    // Fail an offline submission immediately instead of queuing the credentials.
+    networkMode: "always",
+    retry: false,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: apiTokensKeys.all })
+    },
   })
 }
 

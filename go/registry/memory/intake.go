@@ -254,6 +254,7 @@ func (r *IntakeRegistry) CreateSession(ctx context.Context, session models.Intak
 			SessionID:          stored.ID,
 			SortOrder:          i,
 			OneItem:            src.OneItem,
+			DeliveredFields:    src.DeliveredFields,
 			Status:             models.IntakeSourcePending,
 			NextAttemptAt:      now,
 			ExternalSystem:     src.ExternalSystem,
@@ -343,10 +344,15 @@ func (r *IntakeRegistry) Delete(ctx context.Context, id string) error {
 	return r.Registry.Delete(ctx, id)
 }
 
-func (r *IntakeRegistry) ListSessions(ctx context.Context, offset, limit int) ([]*models.IntakeSession, int, error) {
+func (r *IntakeRegistry) ListSessions(ctx context.Context, query registry.IntakeSessionListQuery) ([]*models.IntakeSession, int, error) {
 	all, err := r.Registry.List(ctx)
 	if err != nil {
 		return nil, 0, err
+	}
+	if query.BatchesOnly {
+		all = slices.DeleteFunc(all, func(session *models.IntakeSession) bool {
+			return session.Origin == models.IntakeOriginExternal && session.SourceName == ""
+		})
 	}
 	slices.SortFunc(all, func(a, b *models.IntakeSession) int {
 		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
@@ -355,8 +361,8 @@ func (r *IntakeRegistry) ListSessions(ctx context.Context, offset, limit int) ([
 		return cmp.Compare(b.ID, a.ID)
 	})
 	total := len(all)
-	start := min(max(offset, 0), total)
-	end := min(start+max(limit, 0), total)
+	start := min(max(query.Offset, 0), total)
+	end := start + min(max(query.Limit, 0), total-start)
 	return all[start:end], total, nil
 }
 
@@ -364,7 +370,7 @@ func (r *IntakeRegistry) ListOpenSessions(ctx context.Context) ([]*models.Intake
 	if err := r.requireGroup(); err != nil {
 		return nil, err
 	}
-	all, _, err := r.ListSessions(ctx, 0, math.MaxInt)
+	all, _, err := r.ListSessions(ctx, registry.IntakeSessionListQuery{Limit: math.MaxInt})
 	if err != nil {
 		return nil, err
 	}

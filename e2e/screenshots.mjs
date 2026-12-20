@@ -485,6 +485,8 @@ try {
 
     // Sheet preview — bare-click on the first card.
     const firstCommodity = page.locator('[data-testid="commodity-card"] a').first()
+    const secondCommodityHref = await page.getByTestId("commodity-card").nth(1).locator("a").first()
+      .getAttribute("href", { timeout: 500 }).catch(() => null)
     if ((await firstCommodity.count()) > 0) {
       await firstCommodity.click()
       try {
@@ -554,6 +556,28 @@ try {
           const commodityName =
             (await page.locator("h1").first().textContent())?.trim() ?? "this item"
           await captureQuickAttach("page-commodity-detail", "18q", commodityName)
+
+          if (secondCommodityHref && secondCommodityHref !== href) {
+            const linkDocument = async () => {
+              const links = page.getByTestId("linked-documents")
+              await links.getByRole("button", { name: "Link a document" }).click()
+              const dialog = page.getByRole("dialog")
+              await dialog.getByLabel("Document address").fill("https://paperless.example.com/documents/117/")
+              await dialog.getByLabel("Title (optional)").fill("Consolidated receipt")
+              await dialog.getByRole("button", { name: "Link a document" }).click()
+              await links.getByRole("link", { name: /Consolidated receipt/ }).waitFor()
+            }
+            await linkDocument()
+            await page.goto(`${BASE_URL}${secondCommodityHref}`, { waitUntil: "domcontentloaded" })
+            await page.getByTestId("commodity-detail-tab-files").click()
+            await linkDocument()
+            const linkedDocuments = page.getByTestId("linked-documents")
+            await linkedDocuments.getByText("Also on").waitFor()
+            await settle()
+            const linkedDocumentsShot = join(OUT, "18c-linked-documents.png")
+            await linkedDocuments.screenshot({ path: linkedDocumentsShot })
+            console.log(`   saved ${linkedDocumentsShot}`)
+          }
         }
 
         // Print page.
@@ -973,6 +997,36 @@ try {
       await page.waitForSelector('[data-testid="group-settings-page"]', { timeout: 10000 })
       await settle()
       await shoot("50-group-settings-empty")
+      const aiSettings = page.getByTestId("group-settings-nav-ai")
+      if (await aiSettings.isVisible()) {
+        await aiSettings.click()
+        await settle()
+        if (await page.getByRole("switch", { name: "Scan documents from other systems" }).isVisible()) {
+          await shoot("50a-scan-delivered-documents")
+        }
+        await page.goto(`${BASE_URL}/groups/${groupId}/settings`, { waitUntil: "domcontentloaded" })
+        await page.waitForSelector('[data-testid="group-settings-page"]', { timeout: 10000 })
+      }
+
+      await page.goto(`${BASE_URL}/groups/${groupId}/settings?section=documents`, {
+        waitUntil: "domcontentloaded",
+      })
+      const deliverySetup = page.getByTestId("group-section-document-delivery")
+      await deliverySetup.waitFor()
+      await settle()
+      await deliverySetup.getByRole("textbox", { name: "Webhook URL" }).evaluate((input) => {
+        input.value = "https://inventario.example.com/api/v1/g/home-x7k2/intake"
+      })
+      const deliverySetupShot = join(OUT, "50b-document-delivery-setup.png")
+      await deliverySetup.screenshot({
+        path: deliverySetupShot,
+        style: 'header:has([data-testid="topbar-title"]) { visibility: hidden; }',
+      })
+      console.log(`   saved ${deliverySetupShot}`)
+      await page.goto(`${BASE_URL}/groups/${groupId}/settings`, {
+        waitUntil: "domcontentloaded",
+      })
+      await page.waitForSelector('[data-testid="group-settings-page"]', { timeout: 10000 })
 
       const migrateBtn = page.locator('[data-testid="migrate-currency-open"]')
       if ((await migrateBtn.count()) > 0 && (await migrateBtn.isEnabled())) {

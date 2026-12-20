@@ -55,6 +55,8 @@ type TableNames struct {
 	IntakeSources            func() TableName
 	IntakeCandidates         func() TableName
 	IntakeDocuments          func() TableName
+	DocumentReferences       func() TableName
+	DocumentReferenceLinks   func() TableName
 	CurrencyMigrations       func() TableName
 	CurrencyMigrationAudit   func() TableName
 	CommodityScanAudits      func() TableName
@@ -119,6 +121,8 @@ var DefaultTableNames = TableNames{
 	IntakeSources:            func() TableName { return "intake_sources" },
 	IntakeCandidates:         func() TableName { return "intake_candidates" },
 	IntakeDocuments:          func() TableName { return "intake_documents" },
+	DocumentReferences:       func() TableName { return "document_references" },
+	DocumentReferenceLinks:   func() TableName { return "document_reference_links" },
 	CurrencyMigrations:       func() TableName { return "currency_migrations" },
 	CurrencyMigrationAudit:   func() TableName { return "currency_migration_audit_rows" },
 	CommodityScanAudits:      func() TableName { return "commodity_scan_audits" },

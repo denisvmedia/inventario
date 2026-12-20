@@ -55,7 +55,7 @@ func TestIntake_Postgres_GroupIsolation(t *testing.T) {
 	// Group B sees and changes nothing of A.
 	_, err = regB.Get(fx.ctxB, sessA.ID)
 	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
-	list, total, err := regB.ListSessions(fx.ctxB, 0, 10)
+	list, total, err := regB.ListSessions(fx.ctxB, registry.IntakeSessionListQuery{Limit: 10})
 	c.Assert(err, qt.IsNil)
 	c.Check(list, qt.HasLen, 0)
 	c.Check(total, qt.Equals, 0)

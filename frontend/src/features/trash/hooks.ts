@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useCurrentGroup } from "@/features/group/GroupContext"
+import { documentReferenceKeys } from "@/features/document-references/keys"
 import { useGroupPermissions } from "@/features/group/roles"
 import { storageKeys } from "@/features/storage/keys"
 
@@ -60,6 +61,7 @@ export function useInvalidateTrash() {
     Promise.all([
       qc.invalidateQueries({ queryKey: trashKeys.group(slug) }),
       qc.invalidateQueries({ queryKey: storageKeys.group(slug) }),
+      qc.invalidateQueries({ queryKey: documentReferenceKeys.group(slug) }),
     ])
 }
 

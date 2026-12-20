@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -61,7 +62,10 @@ func (w *inbWalker) applyIntakeDocument(a *types.INBIntakeDocument) (bool, error
 		ExternalDocumentID: a.ExternalDocumentID,
 		SourceName:         a.SourceName,
 		SourceURL:          a.SourceURL,
+		SourceTitle:        a.SourceTitle,
+		ReferenceSynced:    a.ReferenceSynced,
 		PayloadHash:        a.PayloadHash,
+		Scanned:            a.Scanned,
 		CreatedAt:          createdAt,
 		UpdatedAt:          updatedAt,
 	}
@@ -72,6 +76,7 @@ func (w *inbWalker) applyIntakeDocument(a *types.INBIntakeDocument) (bool, error
 		return false, fmt.Errorf("delivered document %s has no payload hash", a.ID)
 	}
 	w.mapIntakeDocumentWork(a, &doc)
+	w.mapScannedDocumentTargets(a, &doc)
 	if err := w.rebindDeliveryFile(a.FileMetadata, &doc); err != nil {
 		return false, err
 	}
@@ -108,6 +113,24 @@ func (w *inbWalker) applyIntakeDocument(a *types.INBIntakeDocument) (bool, error
 	}
 	w.stats.CreatedCount++
 	return true, nil
+}
+
+func (w *inbWalker) mapScannedDocumentTargets(a *types.INBIntakeDocument, doc *models.IntakeDocument) {
+	for _, id := range a.ScanDraftIDs {
+		if mapped := w.draftIDs[id]; mapped != "" {
+			doc.ScanDraftIDs = append(doc.ScanDraftIDs, mapped)
+		} else if kept := w.keptDrafts[id]; kept != nil {
+			doc.ScanDraftIDs = append(doc.ScanDraftIDs, kept.ID)
+			if kept.PromotedCommodityID != nil {
+				doc.ScanCommodityIDs = append(doc.ScanCommodityIDs, *kept.PromotedCommodityID)
+			}
+		}
+	}
+	for _, id := range a.ScanCommodityIDs {
+		if mapped := w.idMapping.Commodities[id]; mapped != "" {
+			doc.ScanCommodityIDs = append(doc.ScanCommodityIDs, mapped)
+		}
+	}
 }
 
 func (w *inbWalker) rebindDeliveryFile(metadata string, doc *models.IntakeDocument) error {
@@ -154,12 +177,16 @@ func (w *inbWalker) keepIntakeDocument(reg registry.IntakeDocumentRegistry, kept
 // the documents that are there when it commits, or a kept one that an
 // earlier restore stored and could not finish.
 func (w *inbWalker) recordPromotedDraft(reg registry.IntakeDocumentRegistry, doc *models.IntakeDocument) error {
-	if doc.CommodityID != nil || doc.DraftID == nil || *doc.DraftID == "" || w.proc.factorySet.CommodityDraftRegistryFactory == nil {
+	if w.proc.factorySet.CommodityDraftRegistryFactory == nil ||
+		(!doc.Scanned && (doc.CommodityID != nil || doc.DraftID == nil || *doc.DraftID == "")) {
 		return nil
 	}
 	drafts, err := w.proc.factorySet.CommodityDraftRegistryFactory.CreateUserRegistry(w.ctx)
 	if err != nil {
 		return err
+	}
+	if doc.Scanned {
+		return w.recordScannedPromotions(reg, drafts, doc)
 	}
 	draft, err := drafts.Get(w.ctx, *doc.DraftID)
 	switch {
@@ -172,6 +199,26 @@ func (w *inbWalker) recordPromotedDraft(reg registry.IntakeDocumentRegistry, doc
 	}
 	_, err = reg.RecordProgress(w.ctx, doc.ID, registry.IntakeDocumentProgress{CommodityID: draft.PromotedCommodityID})
 	return err
+}
+
+func (w *inbWalker) recordScannedPromotions(
+	reg registry.IntakeDocumentRegistry, drafts registry.CommodityDraftRegistry, doc *models.IntakeDocument,
+) error {
+	for _, id := range doc.ScanDraftIDs {
+		draft, err := drafts.Get(w.ctx, id)
+		if errors.Is(err, registry.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if draft.PromotedCommodityID != nil && !slices.Contains(doc.ScanCommodityIDs, *draft.PromotedCommodityID) {
+			if err := reg.RecordScannedDraft(w.ctx, doc.ID, id); err != nil && !errors.Is(err, registry.ErrNotFound) {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // mapIntakeDocumentWork points the document at the draft and the item the
@@ -206,7 +253,7 @@ func (w *inbWalker) mapIntakeDocumentWork(a *types.INBIntakeDocument, doc *model
 	} else if kept != nil && kept.PromotedCommodityID != nil {
 		doc.CommodityID = new(*kept.PromotedCommodityID)
 	}
-	if (a.DraftMade || draftID != "") && doc.DraftID == nil {
+	if (a.DraftMade || draftID != "" || (a.CommodityID != "" && doc.CommodityID == nil)) && doc.DraftID == nil {
 		doc.DraftID = new("")
 	}
 }

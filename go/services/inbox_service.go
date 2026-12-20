@@ -416,7 +416,13 @@ func (DraftInboxSource) Detail(ctx context.Context, regSet *registry.Set, entrie
 	}
 	sources := make(map[string]*InboxEntrySource, len(docs))
 	for _, doc := range docs {
-		sources[*doc.DraftID] = NewInboxEntrySource(doc)
+		source := NewInboxEntrySource(doc)
+		if doc.DraftID != nil {
+			sources[*doc.DraftID] = source
+		}
+		for _, draftID := range doc.ScanDraftIDs {
+			sources[draftID] = source
+		}
 	}
 	for _, e := range entries {
 		if e.Kind == InboxKindDraft {

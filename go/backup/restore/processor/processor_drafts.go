@@ -78,6 +78,10 @@ func (w *inbWalker) applyDraft(a *types.INBDraft) (created bool, err error) {
 		}
 	}
 	if w.options.DryRun {
+		if w.previewReferenceDrafts == nil {
+			w.previewReferenceDrafts = map[string]bool{}
+		}
+		w.previewReferenceDrafts[a.ID] = true
 		w.stats.CreatedCount++
 		return true, nil
 	}

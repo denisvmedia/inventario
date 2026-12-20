@@ -177,6 +177,10 @@ func groupRowStores(fs *registry.FactorySet) []groupRowStore {
 	if f, ok := fs.SupplyLinkRegistryFactory.(*SupplyLinkRegistryFactory); ok {
 		add("commodity_supply_links", handOverStore(f.base))
 	}
+	if f, ok := fs.DocumentReferenceRegistryFactory.(*DocumentReferenceRegistryFactory); ok {
+		add(string(registry.OwnedDocumentReferences), referenceAuthors{factory: f})
+		add(string(registry.OwnedDocumentReferenceLinks), referenceAuthors{factory: f, links: true})
+	}
 	if f, ok := fs.MaintenanceScheduleRegistryFactory.(*MaintenanceScheduleRegistryFactory); ok {
 		add("maintenance_schedules", handOverStore(f.base))
 	}

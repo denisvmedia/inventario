@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { useCurrentGroup, useOptionalCurrentGroup } from "@/features/group/GroupContext"
+import { documentReferenceKeys } from "@/features/document-references/keys"
 import { invalidateItemCounts } from "./invalidateItemCounts"
 import { sellerKeys } from "@/features/sellers/keys"
 import { tagKeys } from "@/features/tags/keys"
@@ -356,7 +357,7 @@ export function useUpdateCommodity() {
   const invalidateSellers = useInvalidateSellers()
   return useMutation<Commodity, Error, UpdateCommodityVars>({
     mutationFn: ({ id, values }) => updateCommodity(id, values),
-    onSuccess: (commodity, { id }) => {
+    onSuccess: (commodity, { id, values }) => {
       // Patch the cached detail query in place so the page rerenders
       // immediately with the new values. The detail GET also returns
       // attached file lists in `meta`; preserve whatever was cached
@@ -374,6 +375,9 @@ export function useUpdateCommodity() {
         linkedItems: cached?.linkedItems,
       })
       qc.invalidateQueries({ queryKey: commodityKeys.group(slug) })
+      if (values.name !== undefined) {
+        qc.invalidateQueries({ queryKey: documentReferenceKeys.group(slug) })
+      }
       invalidateTags()
       invalidateSellers()
     },

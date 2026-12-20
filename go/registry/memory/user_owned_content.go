@@ -98,6 +98,8 @@ func ownedSources(fs *registry.FactorySet) []ownedSource {
 		{registry.OwnedIntakeDocuments, deletionHandsOver, func(ctx context.Context) ([]createdByEntry, error) {
 			return authoredRows(ctx, fs.IntakeDocumentRegistryFactory.CreateServiceRegistry().List)
 		}},
+		{registry.OwnedDocumentReferences, deletionHandsOver, documentReferenceAuthors(fs, false)},
+		{registry.OwnedDocumentReferenceLinks, deletionHandsOver, documentReferenceAuthors(fs, true)},
 		{registry.OwnedItemTypes, deletionHandsOver, func(ctx context.Context) ([]createdByEntry, error) {
 			return authoredRows(ctx, fs.ItemTypeRegistryFactory.CreateServiceRegistry().List)
 		}},

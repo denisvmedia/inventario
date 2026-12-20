@@ -5,8 +5,16 @@ import { RotateCcw, Trash2 } from "lucide-react"
 
 import { ListLoadError } from "@/components/common/ListLoadError"
 import { Pagination, pageWithin } from "@/components/common/Pagination"
+import { LinkedDocuments } from "@/components/files/LinkedDocuments"
 import { BulkActionBar } from "@/components/ui/bulk-action-bar"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -17,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useCurrentGroup } from "@/features/group/GroupContext"
+import { useDocumentReferences } from "@/features/document-references/hooks"
 import type { TrashedCommodity } from "@/features/trash/api"
 import {
   usePurgeCommodities,
@@ -54,6 +63,7 @@ export function TrashedItemsTab({ permissions }: { permissions: TrashPermissions
 
   const [requestedPage, setRequestedPage] = useState(1)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [documentItemId, setDocumentItemId] = useState<string>()
   const list = useTrashedCommodities({ page: requestedPage, perPage: PAGE_SIZE })
   const { page, totalPages } = pageWithin(
     requestedPage,
@@ -62,6 +72,14 @@ export function TrashedItemsTab({ permissions }: { permissions: TrashPermissions
     PAGE_SIZE
   )
   const entries = list.data?.entries ?? []
+  const documentItem = entries.find((entry) => entry.id === documentItemId)
+  const documents = useDocumentReferences(
+    slug,
+    entries.map((entry) => entry.id)
+  )
+  const documentItemIds = new Set(
+    documents.data?.references.flatMap((ref) => ref.commodity_ids ?? [])
+  )
   // Rows that left the list (restored elsewhere, purged by the worker) drop
   // out of the selection on their own.
   const selectedIds = entries.filter((e) => selected.has(e.id)).map((e) => e.id)
@@ -260,6 +278,17 @@ export function TrashedItemsTab({ permissions }: { permissions: TrashPermissions
                           size: formatBytes(entry.fileBytes),
                         })
                       : "—"}
+                    {documentItemIds.has(entry.id) && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="block h-auto px-0"
+                        onClick={() => setDocumentItemId(entry.id)}
+                      >
+                        {t("files:linkedDocuments.heading")}
+                      </Button>
+                    )}
                   </TableCell>
                   <TableCell>
                     <DeletedCell at={entry.commodity.deleted_at} by={entry.deletedByName} />
@@ -284,6 +313,18 @@ export function TrashedItemsTab({ permissions }: { permissions: TrashPermissions
           </TableBody>
         </Table>
       </TableShell>
+
+      {documentItem && (
+        <Dialog open onOpenChange={(open) => !open && setDocumentItemId(undefined)}>
+          <DialogContent variant="fullscreen-mobile" className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{documentItem.commodity.name}</DialogTitle>
+              <DialogDescription>{t("files:linkedDocuments.trashDescription")}</DialogDescription>
+            </DialogHeader>
+            <LinkedDocuments commodityId={documentItem.id} slug={slug} canEdit={false} />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {totalPages > 1 ? (
         <Pagination

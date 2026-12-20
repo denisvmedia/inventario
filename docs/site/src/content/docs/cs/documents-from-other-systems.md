@@ -1,16 +1,17 @@
 ---
 title: Dokumenty z jiných systémů
-description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "1a1265020359abe67c5880780f5c115cd66c04b3"
+description: Posílejte dokumenty do Schránky Inventaria nebo je připojte přímo k položce podle jejího inventárního čísla.
+sourceHash: "15f8ea41dbbd151861124c617df5add9dabd5335"
 
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
 [Paperless-ngx](https://docs.paperless-ngx.com/), může do Inventaria posílat
-každou fakturu nebo účtenku. Z každého odeslaného dokumentu se ve
+každou fakturu nebo účtenku. Z dokumentu bez inventárního čísla se může ve
 [Schránce](../inbox/) skupiny stane [koncept nové položky](../items/#drafts-of-a-new-item)
 s připojeným dokumentem a s údaji, které druhý systém už zná. Koncept pak
-dokončíte jako kterýkoli jiný.
+dokončíte jako kterýkoli jiný. Skupiny mohou před vytvořením konceptů
+[naskenovat doručené přílohy](#scan-delivered-documents).
 
 Druhý systém volá jeden endpoint s [osobním API tokenem](../api-tokens/).
 Inventario druhý systém nikdy nevolá zpět: neotevírá adresu dokumentu a druhý
@@ -31,20 +32,54 @@ systém pro něj vůbec nemusí být dosažitelný.
 | `document_type` | Štítkem druhu přílohy. Kategorie souboru se určuje podle typu MIME. |
 | `file` | Samotným dokumentem, připojeným ke konceptu jako soubor skupiny. |
 
-Pole, které odesláno není, zůstane v konceptu neznámé. Na dokumentu se
-nespouští žádné skenování pomocí AI: koncept obsahuje jen to, co druhý systém
-poslal, a zbytek doplníte při dokončování položky.
+Při doručení přímo do konceptu se vyplní jen pole, která odesílatel poskytne.
+Zbytek můžete doplnit při dokončování položky.
 
 Řádek konceptu ve Schránce uvádí, odkud koncept pochází, například
 **Z Paperless-ngx**, a pokud byla odeslána adresa dokumentu, odkazuje na
 dokument v tomto systému. Položka, kterou z konceptu vytvoříte, si odkaz
 ponechá jako **Zdroj** na kartě **Podrobnosti**.
 
+Přímé doručení do konceptu najdete v části **Schránka → Koncepty**.
+V části **Přidáno ze souborů** se zobrazují nahrané soubory a skenované dokumenty.
+
+Pokud zásilka obsahuje `source_url`, po dokončení konceptu se dokument zobrazí
+také na kartě **Soubory → Odkazy na dokumenty**. Když ze skenu vznikne více
+položek, mají všechny stejný odkaz. Vložte stejnou adresu u další položky
+a pomocí **Také u položek** přejděte na ostatní.
+Viz [Odkaz na externí dokument](../files-and-photos/#link-an-external-document).
+
 ![Karta Koncepty ve Schránce s konceptem označeným Z Paperless-ngx](../../../assets/screenshots/inbox-drafts.png)
 
 ![Položka vytvořená z doručeného konceptu, se zdrojem Paperless-ngx na kartě Podrobnosti](../../../assets/screenshots/item-source.png)
 
+## Připojení k existující položce {#attach-to-an-existing-item}
+
+Pošlete v poli `asset_id` inventární číslo položky, například `A-0042`.
+Soubor se zobrazí na kartě **Soubory** se štítkem podle pole
+`document_type`. Adresa z pole `source_url` se zobrazí v části
+**Odkazy na dokumenty**. Můžete poslat soubor, odkaz nebo obojí.
+Údaje položky zůstanou stejné a ve Schránce nevznikne koncept ani sken.
+
+Inventární číslo vyplňte před prvním doručením. Opakované odeslání s jiným
+číslem dokument nepřesune. Pokud jste zvolili špatnou položku, připojte
+soubor nebo odkaz ke správné položce a odeberte ho z té původní.
+Viz [Soubory a fotografie](../files-and-photos/).
+
 ## Nastavení {#set-it-up}
+
+1. V Inventariu otevřete **Nastavení skupiny → Dokumenty z jiných systémů**
+   ve skupině, do které mají dokumenty chodit. Klikněte na **Vytvořit token
+   pro doručování** a potvrďte své přihlašovací údaje. Token doručuje do této skupiny.
+2. Zkopírujte celou hodnotu **Authorization**, dokud je zobrazená. Token se
+   ukáže jen jednou. Zkopírujte adresu webhooku a podle zobrazených přepínačů
+   a parametrů [nastavte webhook v Paperless-ngx](#configure-the-webhook).
+3. Po prvním doručení obnovte **Aktivitu tokenů pro doručování** a zkontrolujte
+   čas posledního použití. Výsledný koncept otevřete ve **Schránce**.
+
+![Nastavení skupiny s vytvořením tokenu, postupem pro Paperless-ngx a aktivitou tokenů](../../../assets/screenshots/group-document-delivery-setup.png)
+
+Pro ruční nastavení nebo jiného odesílatele:
 
 1. V Inventariu vytvořte token v části **Předvolby → Soukromí a zabezpečení →
    API tokeny** (viz [Nastavení a účet](../settings-and-account/#api-tokens)).
@@ -114,6 +149,13 @@ hodnotu doplnit, může vynechat příslušné pole i všechna následující.
 | `seller` | `{{correspondent}}` |
 | `purchase_date` | `{{created}}` |
 
+Chcete-li používat stejný postup i pro existující položky, vytvořte
+v Paperless-ngx textové vlastní pole **Inventario asset ID**.
+Za `purchase_date` přidejte parametr webhooku `asset_id` s hodnotou
+`{{ custom_fields | get_cf_value("Inventario asset ID", "") }}`.
+Před spuštěním postupu vyplňte inventární číslo u dokumentu.
+Pokud pole zůstane prázdné, dokument se doručí do Schránky.
+
 Hodnotu `source_instance` neměňte. Jiná hodnota dá každému dokumentu
 v Inventariu novou identitu. Pokud už pracovní postup posílá dokumenty
 bez tohoto pole, ponechte ho vynechané a zachováte jejich identity.
@@ -159,6 +201,18 @@ V tomto režimu můžete zapnout **Send webhook payload as JSON**. Koncept
 ukáže odkaz bez náhledu a miniatury. K otevření odkazu potřebují členové
 přístup k dokumentu v Paperless-ngx.
 
+Pokud chcete adresu přidat k existující položce nebo ji použít u více položek,
+viz [Odkaz na externí dokument](../files-and-photos/#link-an-external-document).
+
+Na dokončené položce můžete odkaz v části **Odkazy na dokumenty**
+přejmenovat nebo odebrat. Opětovné doručení ponechá váš název
+a dříve odebrané odkazy neobnoví.
+
+Po exportu a importu do nové databáze Paperless-ngx může nový dokument
+dostat číslo dokumentu trvale smazaného před exportem. Pokud obnovený server
+používá stejnou adresu, zkontrolujte odkazy na dokumenty smazané před exportem.
+Starý odkaz může otevřít jiný dokument.
+
 ### Vypršení časového limitu a velké dávky {#handle-timeouts-and-large-batches}
 
 Paperless-ngx čeká nejvýše pět sekund na každý krok, například na připojení,
@@ -199,6 +253,7 @@ jako jejich číslice.
 | `source_url` | ne | Adresa dokumentu v tomto systému: absolutní adresa `http` nebo `https` bez uživatelského jména a hesla, nejvýše 2048 znaků. Uloží se a zobrazuje se, Inventario ji nikdy neotevírá. |
 | `seller` | ne | Nejvýše 100 znaků. |
 | `purchase_date` | ne | `YYYY-MM-DD` nebo datum a čas ve formátu RFC 3339, ze kterého se zachová datum. |
+| `asset_id` | ne | Inventární číslo existující položky ve skupině tokenu, například `A-0042`. Přijímá i text `a-42`, `A42`, `#42` nebo `42`. |
 | `amount` | ne | Číslo nula nebo větší, s nejvýše 13 číslicemi před desetinnou tečkou a nejvýše dvěma za ní, například `129.90`, volitelně za kódem měny (`EUR129.90`). |
 | `currency` | ne | Třípísmenný kód, například `EUR`. Pokud `amount` začíná kódem, musí se oba shodovat. |
 | `warranty_expires_at` | ne | Datum ve formátu `YYYY-MM-DD` nebo RFC 3339. Uloží se pouze datum. |
@@ -220,15 +275,35 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
   https://inventario.example.com/api/v1/g/home-x7k2/intake
 ```
 
+## Skenování doručených dokumentů {#scan-delivered-documents}
+
+Správci skupiny mohou v [Nastavení skupiny → AI](../groups-and-sharing/#choose-the-groups-ai-scanning)
+zapnout **Skenovat dokumenty z jiných systémů**. Skupina musí mít dostupného
+poskytovatele AI. Podporované přílohy se objeví ve Schránce v části
+**Přidáno ze souborů** s označením odesílatele. V dávce můžete zkontrolovat
+nalezené produkty a vytvořit koncept pro každý, který chcete ponechat.
+Odpověď je 201 se stavem `batch`. Koncepty vzniknou až po kontrole.
+
+U všech produktů mají přednost doručený prodejce, datum nákupu a měna.
+Při jediném produktu se použije i doručená částka, sériové číslo a datum
+konce záruky. Cena naskenovaná v jiné měně zůstane prázdná, pokud odesílatel
+neposlal cenu pro daný produkt.
+Název produktu ze skenu má přednost před názvem dokumentu.
+Dávku lze naskenovat znovu, dokud nevznikly koncepty. Změny dokumentu,
+který už je ve frontě, se ignorují s důvodem `scanned`.
+
+Běžný koncept vznikne, pokud je skenování vypnuto, příloha chybí nebo
+má nepodporovaný formát, poskytovatel je nedostupný nebo je fronta plná.
+
 ## Opětovné odeslání dokumentu {#sending-a-document-again}
 
 `source_system`, `source_instance` a `document_id` určují dokument ve
-skupině. Z jednoho dokumentu vznikne nejvýše jeden koncept. Odpověď obsahuje
+skupině. Při opakovaném odeslání se použije stejné doručení. Odpověď obsahuje
 hodnotu `delivery`:
 
 | Doručení | Stav HTTP | Co Inventario provedlo |
 | --- | --- | --- |
-| `created` | 201 | Při prvním doručení vytvořilo koncept. |
+| `created` | 201 | Přijalo první doručení. Přímé připojení vrátí `state: "item"` a `commodity_id` položky. |
 | `unchanged` | 200 | Rozpoznalo stejná pole a stejný soubor. Opakování může dokončit rozpracované doručení. |
 | `updated` | 200 | Zapsalo nové údaje do nedotčeného konceptu nebo s nimi dokončilo rozpracované doručení. |
 | `ignored` | 200 | Ponechalo předchozí doručení. Důvod uvádí `ignored_reason`. |
@@ -246,12 +321,16 @@ upozorní na zastaralou revizi. Koncept z obnovené zálohy bez uložené revize
 doručení se považuje za upravený.
 
 Hodnota `ignored_reason` je `draft_edited` po změně konceptu nebo souboru,
-`item` po dokončení konceptu jako položky a `removed` po odstranění konceptu
-nebo položky. Opakování ignorovaného doručení znovu vrátí `ignored`. Pro nový
+`item` po dokončení konceptu jako položky, `removed` po odstranění konceptu
+nebo položky a `scanned` po zařazení dávky ke skenování. Opakování ignorovaného doručení znovu vrátí `ignored`. Pro nový
 koncept téhož dokumentu použijte jiný `source_instance`.
 
+Změna dokumentu doručeného přímo k položce se ignoruje s důvodem `item`.
+Přidání `asset_id` k dřívějšímu doručení vrátí `target_changed`, pokud
+je koncept ještě otevřený.
+
 `state` v odpovědi říká, co se s dokumentem stalo: `pending`, dokud doručení
-nevytvořilo koncept, `draft`, dokud jeho koncept čeká ve Schránce, `item`,
+nevytvořilo koncept, `batch` pro dávku zařazenou ke skenování, `draft`, dokud jeho koncept čeká ve Schránce, `item`,
 jakmile se z konceptu stala položka, a `removed`, když byl koncept zahozen
 nebo položka smazána. Stav `removed` má i dokument, jehož dávka byla ze
 Schránky smazána dřív, než vznikl jeho koncept; opětovné odeslání ho nevrátí.
@@ -276,5 +355,7 @@ na stránce Zálohování a obnovení.
 | 413 | | Dokument nebo pole jsou větší, než je povoleno. |
 | 415 | | Tělo není formulář, vícedílný formulář ani JSON. |
 | 422 | | Pole chybí, je neznámé, odeslané dvakrát nebo ve špatném formátu; odpověď ho uvádí. |
+| 422 | `intake.asset_not_found` | Inventární číslo neodpovídá dostupné položce ve skupině. Položky v Koši nejsou k dispozici. |
+| 422 | `intake.nothing_to_attach` | Při doručení k položce chybí soubor i adresa `source_url`. |
 | 423 | | Ve skupině probíhá migrace měny. Pošlete dokument znovu později. |
 | 429 | | Příliš mnoho požadavků nebo příliš mnoho nahrávání najednou. |

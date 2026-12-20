@@ -21,6 +21,8 @@ func NewFactorySet() *registry.FactorySet {
 	settingsFactory := NewSettingsRegistryFactory()
 	fileFactory := NewFileRegistryFactory()
 	commodityFactory := NewCommodityRegistryFactory(areaFactory)
+	documentReferenceFactory := NewDocumentReferenceRegistryFactory(commodityFactory)
+	commodityFactory.documentReferences = documentReferenceFactory
 	commodityEventFactory := NewCommodityEventRegistryFactory()
 	tagFactory := NewTagRegistryFactory(commodityFactory, fileFactory)
 	commodityLoanFactory := NewCommodityLoanRegistryFactory()
@@ -30,6 +32,7 @@ func NewFactorySet() *registry.FactorySet {
 	maintenanceScheduleFactory := NewMaintenanceScheduleRegistryFactory()
 	commodityReminderFactory := NewCommodityReminderRegistryFactory()
 	commodityDraftFactory := NewCommodityDraftRegistryFactory(commodityFactory, fileFactory)
+	documentReferenceFactory.drafts = commodityDraftFactory
 	intakeFactory := NewIntakeRegistryFactory(fileFactory, commodityDraftFactory)
 	intakeDocumentFactory := NewIntakeDocumentRegistryFactory()
 	intakeDocumentFactory.intake = intakeFactory
@@ -89,6 +92,7 @@ func NewFactorySet() *registry.FactorySet {
 	fs.CommodityDraftRegistryFactory = commodityDraftFactory
 	fs.IntakeRegistryFactory = intakeFactory
 	fs.IntakeDocumentRegistryFactory = intakeDocumentFactory
+	fs.DocumentReferenceRegistryFactory = documentReferenceFactory
 	fs.SellerRegistryFactory = sellerFactory
 	fs.ItemTypeRegistryFactory = itemTypeFactory
 	fs.CustomFieldRegistryFactory = customFieldFactory
@@ -209,6 +213,7 @@ func NewFactorySet() *registry.FactorySet {
 	)
 	groupPurger.SetItemTypeFactory(itemTypeFactory)
 	groupPurger.SetIntakeDocumentFactory(intakeDocumentFactory)
+	groupPurger.documentReferences = documentReferenceFactory
 	groupPurger.SetCustomFieldFactory(customFieldFactory)
 	fs.GroupPurger = groupPurger
 	// UserPurger (#2116): clears a single user's auth/identity rows during the
