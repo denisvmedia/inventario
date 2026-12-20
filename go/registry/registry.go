@@ -2110,7 +2110,9 @@ type IntakeDeliveryEdit struct {
 	SourceURL        string
 	Values           models.CommodityDraftValues
 	Candidate        models.IntakeCandidate
-	File             *models.FileEntity
+	// File is the uploaded attachment, if supplied. The registry may
+	// keep the current file when its bytes match.
+	File *models.FileEntity
 }
 
 func (e IntakeDeliveryEdit) Matches(doc *models.IntakeDocument) bool {

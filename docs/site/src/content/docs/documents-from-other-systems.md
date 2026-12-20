@@ -237,7 +237,9 @@ Only an open draft that still has the revision, attachment links, and file
 details left by the last delivery can be updated. Fields omitted from the new
 delivery are cleared. A different file replaces the delivered attachment,
 and the previous file moves to Trash if nothing else links it. A delivery
-without a file keeps the current attachment.
+without a file keeps the current attachment. If the same file is sent with
+a corrected document type, Inventario updates its tag. When other records
+also use that file, they keep the original and the draft gets the corrected copy.
 
 If someone has the draft open when an update lands, the dialog reports a
 stale revision on their next save. A draft restored from a backup that has

@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "f110a51fd4c3278af0b1763d5ffda40a0c9851b3"
+sourceHash: "1a1265020359abe67c5880780f5c115cd66c04b3"
 
 ---
 
@@ -237,7 +237,9 @@ Aktualizovat lze otevřený koncept, jehož revize, odkazy na přílohy a údaje
 o souboru odpovídají poslednímu doručení. Pole vynechaná v novém doručení se
 vymažou. Jiný soubor nahradí doručenou přílohu. Původní soubor přejde do
 koše, pokud na něj nic dalšího neodkazuje. Doručení bez souboru ponechá
-současnou přílohu.
+současnou přílohu. Pokud se stejný soubor pošle s opraveným typem dokumentu,
+Inventario na příloze změní štítek. Pokud soubor používají i jiné záznamy,
+ponechají si původní přílohu a koncept dostane opravenou kopii.
 
 Pokud má někdo při aktualizaci koncept otevřený, dialog při dalším uložení
 upozorní na zastaralou revizi. Koncept z obnovené zálohy bez uložené revize

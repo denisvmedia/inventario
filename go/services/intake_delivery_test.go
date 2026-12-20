@@ -334,6 +334,36 @@ func TestIntakeDeliver_ReplacementKeepsSharedFile(t *testing.T) {
 	c.Check(old.Links[0].EntityID, qt.Equals, place.ID)
 }
 
+func TestIntakeDeliver_CorrectsKindOfPendingLegacyFile(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	regs := must.Must(f.factorySet.CreateUserRegistrySet(f.ctx))
+	old := must.Must(regs.FileRegistry.Create(f.ctx, models.FileEntity{
+		Title: "Receipt", Type: models.FileTypeDocument, Category: models.FileCategoryDocuments,
+		Tags: models.StringSlice{"warranty"}, File: &models.File{
+			OriginalPath: "t/tenant-a/files/first.pdf", MIMEType: "application/pdf", SizeBytes: 10, SHA256: "aaaa",
+		},
+	}))
+	in := paperlessDelivery("117")
+	_, _, err := regs.IntakeDocumentRegistry.CreateOrGet(f.ctx, models.IntakeDocument{
+		ExternalSystem: in.SourceSystem, ExternalDocumentID: in.DocumentID, PayloadHash: "legacy", FileID: &old.ID,
+	})
+	c.Assert(err, qt.IsNil)
+	in.DocumentType = "invoice"
+	blob := &services.IntakeDeliveredFile{
+		BlobKey: "t/tenant-a/files/retry.pdf", Name: "invoice.pdf", MIMEType: "application/pdf", Size: 10, SHA256: "aaaa",
+	}
+	updated := f.deliver(c, in, blob)
+	c.Assert(updated.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+	c.Assert(updated.State, qt.Equals, models.IntakeDocumentDraft)
+	c.Check(updated.File.Tags, qt.ContentEquals, models.StringSlice{"invoice"})
+	c.Check(updated.File.ID, qt.Not(qt.Equals), old.ID)
+	replay := f.deliver(c, in, blob)
+	c.Check(replay.Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
+	c.Check(replay.File, qt.IsNil)
+	c.Check(replay.Document.FileID, qt.DeepEquals, updated.Document.FileID)
+}
+
 func TestIntakeDeliver_DocumentMetadata(t *testing.T) {
 	tests := []struct {
 		docType string

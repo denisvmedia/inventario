@@ -205,8 +205,7 @@ func (r *IntakeDocumentRegistry) ReviseDelivery(ctx context.Context, id string, 
 	sourceID := deliverySourceID(state, doc)
 	var uploaded *models.FileEntity
 	if edit.File != nil {
-		uploaded = r.insertDeliveryFileLocked(files, doc, edit.File, now)
-		replaceDeliveryFile(files, doc, draft.ID, sourceID, uploaded, now)
+		uploaded = r.reviseDeliveryFile(files, doc, draft.ID, sourceID, edit.File, now)
 	}
 	for id, candidate := range state.candidates {
 		if sourceID != "" && candidate.SourceID == sourceID {
@@ -231,6 +230,52 @@ func (r *IntakeDocumentRegistry) ReviseDelivery(ctx context.Context, id string, 
 	doc.UpdatedAt = now
 	r.items.Set(id, doc)
 	return &registry.IntakeDeliveryWrite{Document: new(*doc), File: copyDeliveryFile(uploaded)}, nil
+}
+
+func (r *IntakeDocumentRegistry) reviseDeliveryFile(
+	files *FileRegistry, doc *models.IntakeDocument, draftID, sourceID string, input *models.FileEntity, now time.Time,
+) *models.FileEntity {
+	if doc.FileID != nil {
+		current, _ := files.items.Get(*doc.FileID)
+		if current.File != nil && input.File != nil && input.SHA256 != "" && current.SHA256 == input.SHA256 {
+			if slices.Equal(current.Tags, input.Tags) {
+				return nil
+			}
+			shared := slices.ContainsFunc(files.links.byFile[current.ID], func(link models.FileLink) bool {
+				return !deliveryOwnsFileLink(link, draftID, sourceID)
+			})
+			if !shared {
+				r.retagDeliveryFile(files, doc, current, draftID, input.Tags, now)
+				return nil
+			}
+		}
+	}
+	uploaded := r.insertDeliveryFileLocked(files, doc, input, now)
+	replaceDeliveryFile(files, doc, draftID, sourceID, uploaded, now)
+	return uploaded
+}
+
+func deliveryOwnsFileLink(link models.FileLink, draftID, sourceID string) bool {
+	return link.EntityType == models.FileLinkDraft && link.EntityID == draftID ||
+		link.EntityType == models.FileLinkIntake && link.EntityID == sourceID
+}
+
+func (r *IntakeDocumentRegistry) retagDeliveryFile(
+	files *FileRegistry, doc *models.IntakeDocument, file *models.FileEntity, draftID string, tags models.StringSlice, now time.Time,
+) {
+	updated := new(*file)
+	updated.Tags = slices.Clone(tags)
+	updated.UpdatedAt = models.DBTime(now)
+	if r.factory.tags != nil && len(tags) != 0 {
+		r.insertDeliveryFileTags(updated, now)
+	}
+	for _, link := range files.links.byFile[file.ID] {
+		if link.EntityType == models.FileLinkDraft && link.EntityID == draftID {
+			doc.FileMetadata = models.IntakeDraftFileMetadata(models.IntakeFileMetadata(updated), link)
+			break
+		}
+	}
+	files.items.Set(file.ID, updated)
 }
 
 func (r *IntakeDocumentRegistry) editableDelivery(files *FileRegistry, doc *models.IntakeDocument, draft *models.CommodityDraft) models.IntakeDeliveryIgnoredReason {
@@ -304,8 +349,7 @@ func replaceDeliveryFile(files *FileRegistry, doc *models.IntakeDocument, draftI
 	if doc.FileID != nil {
 		id := *doc.FileID
 		remaining := slices.DeleteFunc(slices.Clone(files.links.byFile[id]), func(link models.FileLink) bool {
-			return link.EntityType == models.FileLinkDraft && link.EntityID == draftID ||
-				link.EntityType == models.FileLinkIntake && link.EntityID == sourceID
+			return deliveryOwnsFileLink(link, draftID, sourceID)
 		})
 		files.links.byFile[id] = remaining
 		trashReplacedDeliveryFile(files, id, now)

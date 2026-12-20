@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	errxtrace "github.com/go-extras/errx/stacktrace"
@@ -26,6 +27,9 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 	var storedFile *models.FileEntity
 	var prepared bool
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := r.ensureDeliveryFileTags(ctx, tx, prepare.File); err != nil {
+			return err
+		}
 		var err error
 		storedFile, err = r.insertDeliveryFile(ctx, tx, prepare.File)
 		if err != nil {
@@ -109,6 +113,13 @@ func (r *IntakeDocumentRegistry) trashReplacedPendingDeliveryFile(ctx context.Co
 	return r.trashReplacedDeliveryFile(ctx, tx, *previous, now)
 }
 
+func (r *IntakeDocumentRegistry) ensureDeliveryFileTags(ctx context.Context, tx *sqlx.Tx, input *models.FileEntity) error {
+	if input == nil {
+		return nil
+	}
+	return ensureTagRowsInTx(ctx, tx, r.tableNames, r.tenantID, r.groupID, r.createdByUserID, models.TagKindFile, []string(input.Tags))
+}
+
 func (r *IntakeDocumentRegistry) insertDeliveryFile(ctx context.Context, tx *sqlx.Tx, input *models.FileEntity) (*models.FileEntity, error) {
 	if input == nil {
 		return nil, nil
@@ -119,8 +130,7 @@ func (r *IntakeDocumentRegistry) insertDeliveryFile(ctx context.Context, tx *sql
 	file.SetTenantID(r.tenantID)
 	file.SetGroupID(r.groupID)
 	file.SetCreatedByUserID(r.createdByUserID)
-	files := &FileRegistry{tableNames: r.tableNames, tenantID: r.tenantID, groupID: r.groupID, createdByUserID: r.createdByUserID}
-	if err := files.insertFileInTx(ctx, tx, file); err != nil {
+	if err := store.NewTxRegistry[models.FileEntity](tx, r.tableNames.Files()).Insert(ctx, file); err != nil {
 		return nil, err
 	}
 	return file, nil
@@ -155,9 +165,8 @@ func (r *IntakeDocumentRegistry) ReviseDelivery(ctx context.Context, id string, 
 	var applied bool
 	var storedFile *models.FileEntity
 	err = r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		var err error
-		storedFile, err = r.insertDeliveryFile(ctx, tx, edit.File)
-		if err != nil {
+		// Match the tag-before-file lock order of other file writes.
+		if err := r.ensureDeliveryFileTags(ctx, tx, edit.File); err != nil {
 			return err
 		}
 		// Promotion and RecordProgress lock the draft before its document.
@@ -178,10 +187,19 @@ func (r *IntakeDocumentRegistry) ReviseDelivery(ctx context.Context, id string, 
 			return err
 		}
 		if ignored != "" {
-			// Roll back the prospective file row and its catalog tags.
+			// Roll back any catalog tags staged for the upload.
 			return errIgnoredDelivery
 		}
-		err = r.editDelivery(ctx, tx, &doc, *draft, edit, storedFile)
+		now := time.Now().UTC()
+		sourceID, err := r.updateDeliveryCandidate(ctx, tx, &doc, edit.Candidate, now)
+		if err != nil {
+			return err
+		}
+		storedFile, err = r.reviseDeliveryFile(ctx, tx, &doc, draft.ID, sourceID, edit.File, now)
+		if err != nil {
+			return err
+		}
+		err = r.editDelivery(ctx, tx, &doc, *draft, edit, now)
 		applied = err == nil
 		return err
 	})
@@ -251,18 +269,8 @@ func (r *IntakeDocumentRegistry) lockDeliveryFile(ctx context.Context, tx *sqlx.
 
 func (r *IntakeDocumentRegistry) editDelivery(
 	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, draft models.CommodityDraft,
-	edit registry.IntakeDeliveryEdit, file *models.FileEntity,
+	edit registry.IntakeDeliveryEdit, now time.Time,
 ) error {
-	now := time.Now().UTC()
-	sourceID, err := r.updateDeliveryCandidate(ctx, tx, doc, edit.Candidate, now)
-	if err != nil {
-		return err
-	}
-	if file != nil {
-		if err := r.replaceDeliveryFile(ctx, tx, doc, draft.ID, sourceID, file, now); err != nil {
-			return err
-		}
-	}
 	updateDraft := fmt.Sprintf(`
 		UPDATE %s SET form_values = $1, revision = revision + 1, updated_at = $2
 		WHERE id = $3 AND revision = $4 RETURNING revision`, r.tableNames.CommodityDrafts())
@@ -278,12 +286,90 @@ func (r *IntakeDocumentRegistry) editDelivery(
 			file_id = $5, file_metadata = $6, updated_at = $7
 		WHERE id = $8 AND group_id = $9 AND payload_hash = $10 RETURNING %s`,
 		r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
-	err = tx.QueryRowxContext(ctx, updateDoc, edit.PayloadHash, edit.SourceName, edit.SourceURL, revision,
+	err := tx.QueryRowxContext(ctx, updateDoc, edit.PayloadHash, edit.SourceName, edit.SourceURL, revision,
 		doc.FileID, doc.FileMetadata, now, doc.ID, r.groupID, edit.ExpectedHash).StructScan(doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return registry.ErrRevisionConflict
 	}
 	return err
+}
+
+func (r *IntakeDocumentRegistry) reviseDeliveryFile(
+	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, draftID, sourceID string, input *models.FileEntity, now time.Time,
+) (*models.FileEntity, error) {
+	if input == nil {
+		return nil, nil
+	}
+	keep, err := r.retainDeliveryFile(ctx, tx, doc, draftID, sourceID, input, now)
+	if keep || err != nil {
+		return nil, err
+	}
+	file, err := r.insertDeliveryFile(ctx, tx, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.replaceDeliveryFile(ctx, tx, doc, draftID, sourceID, file, now); err != nil {
+		return nil, err
+	}
+	return file, nil
+}
+
+func (r *IntakeDocumentRegistry) retainDeliveryFile(
+	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, draftID, sourceID string, input *models.FileEntity, now time.Time,
+) (bool, error) {
+	if doc.FileID == nil || input.File == nil || input.SHA256 == "" {
+		return false, nil
+	}
+	current, err := r.lockDeliveryFile(ctx, tx, *doc.FileID)
+	if err != nil {
+		return false, err
+	}
+	if current.File == nil || current.SHA256 != input.SHA256 {
+		return false, nil
+	}
+	if slices.Equal(current.Tags, input.Tags) {
+		return true, nil
+	}
+	shared, err := r.deliveryFileIsShared(ctx, tx, current.ID, draftID, sourceID)
+	if shared || err != nil {
+		return false, err
+	}
+	return true, r.retagDeliveryFile(ctx, tx, doc, draftID, input.Tags, now)
+}
+
+func (r *IntakeDocumentRegistry) deliveryFileIsShared(
+	ctx context.Context, tx *sqlx.Tx, fileID, draftID, sourceID string,
+) (bool, error) {
+	// Attaching a link takes a share lock on the same file row.
+	query := fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE file_id = $1
+		AND NOT ((entity_type = $2 AND entity_id = $3) OR (entity_type = $4 AND entity_id = $5)))`, r.tableNames.FileLinks())
+	var shared bool
+	err := tx.GetContext(ctx, &shared, query, fileID, models.FileLinkDraft, draftID, models.FileLinkIntake, sourceID)
+	return shared, err
+}
+
+func (r *IntakeDocumentRegistry) retagDeliveryFile(
+	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, draftID string, tags models.StringSlice, now time.Time,
+) error {
+	update := fmt.Sprintf(`UPDATE %s SET tags = $1, updated_at = $2 WHERE id = $3
+		AND COALESCE(tags, '[]'::jsonb) IS DISTINCT FROM $1::jsonb RETURNING %s`,
+		r.tableNames.Files(), store.Columns[models.FileEntity]())
+	var file models.FileEntity
+	err := tx.QueryRowxContext(ctx, update, tags, now, *doc.FileID).StructScan(&file)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var link models.FileLink
+	query := fmt.Sprintf(`SELECT %s FROM %s WHERE file_id = $1 AND entity_type = $2 AND entity_id = $3`,
+		store.Columns[models.FileLink](), r.tableNames.FileLinks())
+	if err := tx.GetContext(ctx, &link, query, file.ID, models.FileLinkDraft, draftID); err != nil {
+		return err
+	}
+	doc.FileMetadata = models.IntakeDraftFileMetadata(models.IntakeFileMetadata(&file), link)
+	return nil
 }
 
 func (r *IntakeDocumentRegistry) updateDeliveryCandidate(

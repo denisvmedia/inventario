@@ -20,11 +20,10 @@ func (s *IntakeService) prepareDeliverySession(
 		ExpectedHash: result.Document.PayloadHash, PayloadHash: n.fingerprint(),
 		SourceName: n.SourceName, SourceURL: n.SourceURL, Candidate: candidate,
 	}
-	needsFile, err := deliveryNeedsReplacement(ctx, set, result.Document, file)
-	if err != nil {
-		return nil, err
-	}
-	if needsFile {
+	if file != nil {
+		// A legacy pending record can have saved an attachment before
+		// creating its session. Use the supplied file without changing
+		// the legacy attachment, which other records may share.
 		prepare.File = s.deliveredFile(n, file)
 	}
 	out, err := set.IntakeDocumentRegistry.PrepareDelivery(ctx, result.Document.ID, prepare)
@@ -58,6 +57,9 @@ func (s *IntakeService) reviseDelivery(
 		PayloadHash: hash, SourceName: n.SourceName, SourceURL: n.SourceURL,
 		Values: values, Candidate: candidate,
 	}
+	if file != nil {
+		edit.File = s.deliveredFile(n, file)
+	}
 	for result.Document.PayloadHash != hash {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -82,7 +84,7 @@ func (s *IntakeService) reviseDelivery(
 		}
 		edit.ExpectedHash = result.Document.PayloadHash
 		edit.ExpectedRevision = *result.Document.DraftRevision
-		err = s.reviseDraftDelivery(ctx, set, n, file, edit, result)
+		err = s.reviseDraftDelivery(ctx, set, edit, result)
 		if !errors.Is(err, registry.ErrRevisionConflict) || result.File != nil {
 			return err
 		}
@@ -96,16 +98,8 @@ func (s *IntakeService) reviseDelivery(
 }
 
 func (s *IntakeService) reviseDraftDelivery(
-	ctx context.Context, set *registry.Set, n normalizedDelivery, file *IntakeDeliveredFile,
-	edit registry.IntakeDeliveryEdit, result *IntakeDeliveryResult,
+	ctx context.Context, set *registry.Set, edit registry.IntakeDeliveryEdit, result *IntakeDeliveryResult,
 ) error {
-	needed, err := deliveryNeedsReplacement(ctx, set, result.Document, file)
-	if err != nil {
-		return err
-	}
-	if needed {
-		edit.File = s.deliveredFile(n, file)
-	}
 	out, err := set.IntakeDocumentRegistry.ReviseDelivery(ctx, result.Document.ID, edit)
 	if out != nil {
 		result.File = out.File
@@ -122,26 +116,6 @@ func (s *IntakeService) reviseDraftDelivery(
 		result.Delivery = models.IntakeDeliveryUpdated
 	}
 	return nil
-}
-
-func deliveryNeedsReplacement(ctx context.Context, set *registry.Set, doc *models.IntakeDocument, file *IntakeDeliveredFile) (bool, error) {
-	if file == nil {
-		return false, nil
-	}
-	if doc.FileID == nil {
-		return true, nil
-	}
-	previous, err := set.FileRegistry.Get(ctx, *doc.FileID)
-	if errors.Is(err, registry.ErrNotFound) {
-		// The old attachment may be gone. A pending delivery can still
-		// use this upload. A completed draft will be protected by the
-		// conditional revision and the transaction will keep no file.
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return previous.File == nil || file.SHA256 != previous.SHA256, nil
 }
 
 func ignoreDelivery(ctx context.Context, result *IntakeDeliveryResult, reason models.IntakeDeliveryIgnoredReason) {
