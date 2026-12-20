@@ -10621,6 +10621,8 @@ export type paths = {
                     page?: number;
                     /** @description Sessions per page (at most 100) */
                     per_page?: number;
+                    /** @description Exclude internal sessions for delivered drafts made without a scan */
+                    batches_only?: boolean;
                 };
                 header?: never;
                 path: {

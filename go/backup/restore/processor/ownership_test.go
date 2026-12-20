@@ -142,7 +142,7 @@ func TestValidateCommodityOwnershipInDB_ExistingShortCircuit(t *testing.T) {
 		},
 	}
 
-	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.owner, existing)
+	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.owner, existing, types.RestoreOptions{})
 	c.Assert(err, qt.IsNil)
 }
 
@@ -152,7 +152,7 @@ func TestValidateCommodityOwnershipInDB_OwnedByCurrentUser(t *testing.T) {
 	fx := newOwnershipFixture(t)
 	proc := newOwnershipProcessor(fx)
 
-	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.owner, emptyExisting())
+	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.owner, emptyExisting(), types.RestoreOptions{})
 	c.Assert(err, qt.IsNil)
 }
 
@@ -164,7 +164,7 @@ func TestValidateCommodityOwnershipInDB_OwnedByDifferentUser(t *testing.T) {
 	fx := newOwnershipFixture(t)
 	proc := newOwnershipProcessor(fx)
 
-	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.attacker, emptyExisting())
+	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.attacker, emptyExisting(), types.RestoreOptions{})
 	c.Assert(err, qt.ErrorIs, security.ErrOwnershipViolation)
 	c.Assert(err, qt.ErrorMatches, "security validation failed for commodity "+fx.commodityUUID+": commodity belongs to a different user")
 }
@@ -175,7 +175,7 @@ func TestValidateCommodityOwnershipInDB_NoMatchingCommodity(t *testing.T) {
 	fx := newOwnershipFixture(t)
 	proc := newOwnershipProcessor(fx)
 
-	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, "no-such-uuid", fx.owner, emptyExisting())
+	err := proc.validateCommodityOwnershipInDB(fx.ownerCtx, "no-such-uuid", fx.owner, emptyExisting(), types.RestoreOptions{})
 	c.Assert(err, qt.IsNil)
 }
 
@@ -190,6 +190,6 @@ func TestValidateCommodityOwnershipInDB_TrashedOwnedByDifferentUser(t *testing.T
 	_, err := comReg.Trash(fx.ownerCtx, fx.commodityID, fx.owner.ID, time.Now())
 	c.Assert(err, qt.IsNil)
 
-	err = proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.attacker, emptyExisting())
+	err = proc.validateCommodityOwnershipInDB(fx.ownerCtx, fx.commodityUUID, fx.attacker, emptyExisting(), types.RestoreOptions{})
 	c.Assert(err, qt.ErrorIs, security.ErrOwnershipViolation)
 }

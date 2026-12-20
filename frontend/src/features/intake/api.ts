@@ -127,6 +127,7 @@ export interface IntakeSessionsPage {
 export interface IntakeListOptions {
   page?: number
   perPage?: number
+  batchesOnly?: boolean
 }
 
 // The fields a member can accept or leave out on a detected product, in the
@@ -294,14 +295,19 @@ export async function getIntakeLimits(signal?: AbortSignal): Promise<IntakeLimit
   }
 }
 
+export function intakeListSearchParams(opts: IntakeListOptions = {}): string {
+  const params = new URLSearchParams()
+  if (opts.batchesOnly) params.set("batches_only", "true")
+  if (opts.page !== undefined) params.set("page", String(opts.page))
+  if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
+  return params.toString()
+}
+
 export async function listIntakeSessions(
   opts: IntakeListOptions = {},
   signal?: AbortSignal
 ): Promise<IntakeSessionsPage> {
-  const params = new URLSearchParams()
-  if (opts.page !== undefined) params.set("page", String(opts.page))
-  if (opts.perPage !== undefined) params.set("per_page", String(opts.perPage))
-  const qs = params.toString()
+  const qs = intakeListSearchParams(opts)
   const body = await http.get<SessionsEnvelope>(
     qs ? `/intake/sessions?${qs}` : "/intake/sessions",
     { signal }

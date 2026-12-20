@@ -297,12 +297,12 @@ func checkIntakeFile(file *models.FileEntity, cfg CommodityScanConfig) error {
 
 // ListSessions returns a page of the group's sessions with their counts,
 // newest first.
-func (s *IntakeService) ListSessions(ctx context.Context, offset, limit int) ([]IntakeSessionListItem, int, error) {
+func (s *IntakeService) ListSessions(ctx context.Context, query registry.IntakeSessionListQuery) ([]IntakeSessionListItem, int, error) {
 	reg, err := s.intake(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	sessions, total, err := reg.ListSessions(ctx, offset, limit)
+	sessions, total, err := reg.ListSessions(ctx, query)
 	if err != nil {
 		return nil, 0, err
 	}

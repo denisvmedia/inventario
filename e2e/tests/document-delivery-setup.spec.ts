@@ -23,6 +23,7 @@ test("sets up a group delivery token and delivers a document", async ({
   const groupAPI = `/api/v1/g/${encodeURIComponent(group.slug)}`;
   let tokenId: string | undefined;
   let draftId: string | undefined;
+  let sessionId: string | undefined;
 
   try {
     await page.goto(`/groups/${group.id}/settings?section=documents`);
@@ -74,24 +75,51 @@ test("sets up a group delivery token and delivers a document", async ({
     });
     expect(delivered.status()).toBe(201);
     const { data } = (await delivered.json()) as {
-      data: { attributes: { draft_id: string; state: string } };
+      data: { attributes: { draft_id: string; session_id: string; state: string } };
     };
     draftId = data.attributes.draft_id;
+    sessionId = data.attributes.session_id;
     expect(data.attributes.state).toBe("draft");
     expect(draftId).toBeTruthy();
+    expect(sessionId).toBeTruthy();
+
+    const batches = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `${groupAPI}/intake/sessions` &&
+        new URL(response.url()).searchParams.get("batches_only") === "true",
+    );
+    await page.goto(`/g/${encodeURIComponent(group.slug)}/commodities`);
+    const batchResponse = await batches;
+    expect(batchResponse.ok()).toBe(true);
+    const { data: sessions } = (await batchResponse.json()) as {
+      data: Array<{ id: string }>;
+    };
+    expect(sessions.map((session) => session.id)).not.toContain(sessionId);
+    await expect(page.getByTestId(`intake-row-${sessionId}`)).toHaveCount(0);
 
     const denied = await script.get(`${groupAPI}/commodities`, {
       headers: { Authorization: authorization },
     });
     expect(denied.status()).toBe(403);
   } finally {
-    const cleanup = [script.dispose()];
-    if (draftId)
-      await request.delete(`${groupAPI}/drafts/${draftId}`, { headers });
-    if (tokenId)
-      await request.delete(`/api/v1/users/me/api-tokens/${tokenId}`, {
-        headers,
-      });
-    await Promise.all(cleanup);
+    try {
+      if (draftId)
+        await request.delete(`${groupAPI}/drafts/${draftId}`, { headers });
+      if (sessionId) {
+        const deleted = await request.delete(
+          `${groupAPI}/intake/sessions/${sessionId}`,
+          { headers },
+        );
+        expect(deleted.status()).toBe(204);
+      }
+    } finally {
+      const cleanup: Promise<unknown>[] = [script.dispose()];
+      if (tokenId) {
+        cleanup.push(
+          request.delete(`/api/v1/users/me/api-tokens/${tokenId}`, { headers }),
+        );
+      }
+      await Promise.all(cleanup);
+    }
   }
 });

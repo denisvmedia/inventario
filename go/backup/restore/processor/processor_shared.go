@@ -624,6 +624,7 @@ func (l *RestoreOperationProcessor) validateCommodityOwnershipInDB(
 	originalXMLID string,
 	currentUser *models.User,
 	existing *types.ExistingEntities,
+	options types.RestoreOptions,
 ) error {
 	existingCommodity := existing.Commodities[originalXMLID]
 	if existingCommodity != nil {
@@ -649,6 +650,12 @@ func (l *RestoreOperationProcessor) validateCommodityOwnershipInDB(
 
 	existingDBCommodity := l.commodityUUIDMap[originalXMLID]
 	if existingDBCommodity == nil {
+		return nil
+	}
+	// A full replace clears the destination group first. A preview still
+	// sees those rows in the live database, including items in Trash.
+	if groupID := appctx.GroupIDFromContext(ctx); options.DryRun && options.Strategy == types.RestoreStrategyFullReplace &&
+		groupID != "" && existingDBCommodity.GroupID == groupID && existingDBCommodity.TenantID == currentUser.TenantID {
 		return nil
 	}
 
@@ -997,7 +1004,7 @@ func (l *RestoreOperationProcessor) createCommodity(
 	if currentUser == nil {
 		return security.ErrNoUserContext
 	}
-	if err := l.validateCommodityOwnershipInDB(ctx, originalID, currentUser, existing); err != nil {
+	if err := l.validateCommodityOwnershipInDB(ctx, originalID, currentUser, existing, options); err != nil {
 		return err
 	}
 

@@ -40,7 +40,10 @@ export function IntakeCard() {
   const slug = currentGroup?.slug ?? ""
   const canWrite = useGroupPermissions().canEditContent
   const [expanded, setExpanded] = useState(false)
-  const sessions = useIntakeSessions({ perPage: expanded ? MAX_PAGE : COLLAPSED_COUNT })
+  const sessions = useIntakeSessions({
+    perPage: expanded ? MAX_PAGE : COLLAPSED_COUNT,
+    batchesOnly: true,
+  })
   const remove = useDeleteIntakeSession()
 
   const total = sessions.data?.total ?? 0

@@ -32,6 +32,8 @@ address, and it does not need to reach the other system at all.
 
 A delivery that goes straight to a draft fills only the fields the sender
 provides. You can fill in the remaining fields when you finish the item.
+Look for this delivery under **Inbox → Drafts**. **Added from files** lists
+file uploads and scanned deliveries.
 
 The draft's row in the inbox says where it came from, for example **From
 Paperless-ngx**, and links to the document there when its address was sent.

@@ -15320,6 +15320,11 @@ paths:
         in: query
         name: per_page
         type: integer
+      - description: Exclude internal sessions for delivered drafts made without a
+          scan
+        in: query
+        name: batches_only
+        type: boolean
       produces:
       - application/vnd.api+json
       responses:

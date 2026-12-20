@@ -1949,6 +1949,13 @@ type IntakeSweep struct {
 	Failed int
 }
 
+// IntakeSessionListQuery selects a page of intake sessions.
+type IntakeSessionListQuery struct {
+	Offset      int
+	Limit       int
+	BatchesOnly bool
+}
+
 // IntakeRegistry is the group-scoped registry of intake sessions with their
 // sources and detected products (#2810). The embedded Registry works on the
 // sessions; deleting a session deletes its sources, its candidates and the
@@ -1980,9 +1987,10 @@ type IntakeRegistry interface {
 	// ErrNotFound when there is none.
 	GetSessionByClientKey(ctx context.Context, clientKey string) (*models.IntakeSession, error)
 
-	// ListSessions returns a page of the group's sessions, newest first,
-	// with the total.
-	ListSessions(ctx context.Context, offset, limit int) ([]*models.IntakeSession, int, error)
+	// ListSessions returns a page and total of the group's sessions, newest
+	// first. BatchesOnly excludes internal sessions that made a delivered draft
+	// without scanning any files.
+	ListSessions(ctx context.Context, query IntakeSessionListQuery) ([]*models.IntakeSession, int, error)
 
 	// ListOpenSessions returns the group's open sessions, newest first: a
 	// source waits for its scan, is being scanned or failed, or a candidate

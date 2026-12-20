@@ -59,6 +59,7 @@ func RunIntakeContract(t *testing.T, newEnv func(t *testing.T) IntakeEnv) {
 		{"rescan is refused for a draft the outcome missed", intakeContractRescanUnrecordedDraft},
 		{"delete takes sources, candidates and links but not files", intakeContractDelete},
 		{"sessions list newest first", intakeContractListOrder},
+		{"batch pagination excludes ordinary external deliveries", intakeContractListBatchesOnly},
 		{"open sessions are the ones with work left", intakeContractOpenSessions},
 	}
 	for _, tc := range tests {
@@ -713,7 +714,7 @@ func intakeContractListOrder(t *testing.T, env IntakeEnv) {
 		c.Assert(err, qt.IsNil)
 		time.Sleep(5 * time.Millisecond)
 	}
-	page, total, err := env.Intake.ListSessions(env.Ctx, 0, 2)
+	page, total, err := env.Intake.ListSessions(env.Ctx, registry.IntakeSessionListQuery{Limit: 2})
 	c.Assert(err, qt.IsNil)
 	c.Assert(total, qt.Equals, 3)
 	c.Assert(page, qt.HasLen, 2)
@@ -722,6 +723,37 @@ func intakeContractListOrder(t *testing.T, env IntakeEnv) {
 	count, err := env.Intake.Count(env.Ctx)
 	c.Assert(err, qt.IsNil)
 	c.Assert(count, qt.Equals, 3)
+}
+
+func intakeContractListBatchesOnly(t *testing.T, env IntakeEnv) {
+	c := qt.New(t)
+	want := make([]string, 0, 2)
+	for _, batch := range []models.IntakeSession{
+		{ClientKey: "upload", Origin: models.IntakeOriginUpload},
+		{ClientKey: "scanned-delivery", Origin: models.IntakeOriginExternal, SourceName: "Paperless-ngx"},
+		{ClientKey: "unscanned-receipt", Origin: models.IntakeOriginExternal},
+	} {
+		session, _, err := env.Intake.CreateSession(env.Ctx, batch, nil, 0)
+		c.Assert(err, qt.IsNil)
+		if batch.ClientKey != "unscanned-receipt" {
+			want = append(want, session.ID)
+		}
+	}
+
+	_, unfiltered, err := env.Intake.ListSessions(env.Ctx, registry.IntakeSessionListQuery{Limit: 10})
+	c.Assert(err, qt.IsNil)
+	c.Check(unfiltered, qt.Equals, 3)
+	var got []string
+	for offset := range 2 {
+		page, total, err := env.Intake.ListSessions(env.Ctx, registry.IntakeSessionListQuery{
+			Offset: offset, Limit: 1, BatchesOnly: true,
+		})
+		c.Assert(err, qt.IsNil)
+		c.Check(total, qt.Equals, 2)
+		c.Assert(page, qt.HasLen, 1)
+		got = append(got, page[0].ID)
+	}
+	c.Check(got, qt.ContentEquals, want)
 }
 
 func intakeContractOpenSessions(t *testing.T, env IntakeEnv) {

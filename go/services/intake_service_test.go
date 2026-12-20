@@ -252,7 +252,7 @@ func TestIntake_OneReceiptThreeProducts(t *testing.T) {
 	for range 3 {
 		f.get(c, f.ctx, session.Session.ID)
 	}
-	must.Must2(f.intake.ListSessions(f.ctx, 0, 10))
+	must.Must2(f.intake.ListSessions(f.ctx, registry.IntakeSessionListQuery{Limit: 10}))
 	c.Check(f.provider.callCount(), qt.Equals, 2)
 
 	// The member leaves the frother out on the first device.
@@ -616,7 +616,7 @@ func TestIntakeWorker_AuthorLeftTheGroup(t *testing.T) {
 
 	c.Assert(f.worker.Tick(context.Background()), qt.Equals, 1)
 	c.Check(f.provider.callCount(), qt.Equals, 0)
-	sessions, _ := must.Must2(f.intake.ListSessions(f.ctx, 0, 10))
+	sessions, _ := must.Must2(f.intake.ListSessions(f.ctx, registry.IntakeSessionListQuery{Limit: 10}))
 	c.Assert(sessions, qt.HasLen, 1)
 	c.Check(sessions[0].Summary.Failed, qt.Equals, 1)
 }

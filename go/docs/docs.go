@@ -9046,6 +9046,12 @@ const docTemplate = `{
                         "description": "Sessions per page (at most 100)",
                         "name": "per_page",
                         "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Exclude internal sessions for delivered drafts made without a scan",
+                        "name": "batches_only",
+                        "in": "query"
                     }
                 ],
                 "responses": {

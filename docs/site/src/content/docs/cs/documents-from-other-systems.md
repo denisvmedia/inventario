@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte dokumenty do Schránky Inventaria nebo je připojte přímo k položce podle jejího inventárního čísla.
-sourceHash: "43a83c88ddfa34aebb96fba2f0c080c77b75ee25"
+sourceHash: "15f8ea41dbbd151861124c617df5add9dabd5335"
 
 ---
 
@@ -39,6 +39,9 @@ Zbytek můžete doplnit při dokončování položky.
 **Z Paperless-ngx**, a pokud byla odeslána adresa dokumentu, odkazuje na
 dokument v tomto systému. Položka, kterou z konceptu vytvoříte, si odkaz
 ponechá jako **Zdroj** na kartě **Podrobnosti**.
+
+Přímé doručení do konceptu najdete v části **Schránka → Koncepty**.
+V části **Přidáno ze souborů** se zobrazují nahrané soubory a skenované dokumenty.
 
 Pokud zásilka obsahuje `source_url`, po dokončení konceptu se dokument zobrazí
 také na kartě **Soubory → Odkazy na dokumenty**. Když ze skenu vznikne více

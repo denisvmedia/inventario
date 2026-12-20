@@ -50,6 +50,7 @@ interface DeliveredDocument {
   id: string;
   attributes: {
     draft_id: string | null;
+    session_id: string | null;
     file_id: string | null;
     commodity_id: string | null;
     state: string;
@@ -66,6 +67,7 @@ test.describe("Documents from other systems (#2809)", () => {
   let tokenId = "";
   let secret = "";
   let draftId = "";
+  let sessionId = "";
   let itemId = "";
   let secondItemId = "";
   let script: APIRequestContext | null = null;
@@ -98,35 +100,41 @@ test.describe("Documents from other systems (#2809)", () => {
   });
 
   test.afterEach(async ({ request }) => {
-    await script?.dispose();
-    script = null;
-    if (itemId)
-      await deleteCommodityViaAPI(request, auth, slug, itemId).catch(() => {});
-    if (secondItemId) {
-      await deleteCommodityViaAPI(request, auth, slug, secondItemId);
-      await purgeTrashedCommodityViaAPI(request, auth, slug, secondItemId);
-    }
-    if (draftId) {
-      await request
-        .delete(
+    try {
+      if (itemId)
+        await deleteCommodityViaAPI(request, auth, slug, itemId).catch(() => {});
+      if (secondItemId) {
+        await deleteCommodityViaAPI(request, auth, slug, secondItemId);
+        await purgeTrashedCommodityViaAPI(request, auth, slug, secondItemId);
+      }
+      if (draftId) {
+        await request.delete(
           `/api/v1/g/${encodeURIComponent(slug)}/drafts/${encodeURIComponent(draftId)}`,
-          {
+          { headers: sessionHeaders(auth) },
+        ).catch(() => {});
+      }
+      if (sessionId) {
+        const deleted = await request.delete(
+          `/api/v1/g/${encodeURIComponent(slug)}/intake/sessions/${encodeURIComponent(sessionId)}`,
+          { headers: sessionHeaders(auth) },
+        );
+        expect(deleted.status()).toBe(204);
+      }
+    } finally {
+      const revoke = tokenId
+        ? request.delete(`/api/v1/users/me/api-tokens/${encodeURIComponent(tokenId)}`, {
             headers: sessionHeaders(auth),
-          },
-        )
-        .catch(() => {});
+          })
+        : undefined;
+      const dispose = script?.dispose();
+      script = null;
+      draftId = "";
+      sessionId = "";
+      itemId = "";
+      secondItemId = "";
+      tokenId = "";
+      await Promise.all([revoke, dispose]);
     }
-    if (tokenId) {
-      await request
-        .delete(`/api/v1/users/me/api-tokens/${encodeURIComponent(tokenId)}`, {
-          headers: sessionHeaders(auth),
-        })
-        .catch(() => {});
-    }
-    draftId = "";
-    itemId = "";
-    secondItemId = "";
-    tokenId = "";
   });
 
   test("a delivered invoice becomes a draft that names its source", async ({
@@ -183,7 +191,9 @@ test.describe("Documents from other systems (#2809)", () => {
     expect(doc.attributes.state).toBe("draft");
     expect(doc.attributes.external_document_id).toBe(run);
     draftId = doc.attributes.draft_id ?? "";
+    sessionId = doc.attributes.session_id ?? "";
     expect(draftId).not.toBe("");
+    expect(sessionId).not.toBe("");
 
     const storedDraft = await request.get(
       `/api/v1/g/${encodeURIComponent(slug)}/drafts/${draftId}`,
