@@ -1008,6 +1008,17 @@ try {
         await page.waitForSelector('[data-testid="group-settings-page"]', { timeout: 10000 })
       }
 
+      await page.goto(`${BASE_URL}/groups/${groupId}/settings?section=documents`, {
+        waitUntil: "domcontentloaded",
+      })
+      await page.getByTestId("group-section-document-delivery").waitFor()
+      await settle()
+      await shoot("50b-document-delivery-setup")
+      await page.goto(`${BASE_URL}/groups/${groupId}/settings`, {
+        waitUntil: "domcontentloaded",
+      })
+      await page.waitForSelector('[data-testid="group-settings-page"]', { timeout: 10000 })
+
       const migrateBtn = page.locator('[data-testid="migrate-currency-open"]')
       if ((await migrateBtn.count()) > 0 && (await migrateBtn.isEnabled())) {
         console.log("-> 51: wizard step 1 (target currency)")

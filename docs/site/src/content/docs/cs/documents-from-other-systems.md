@@ -1,6 +1,6 @@
 ---
 title: Dokumenty z jiných systémů
-sourceHash: "edece10b09a7df7616f499bc1d2342f4fbf937e7"
+sourceHash: "70dada482d816656d262167bf7e53284f13b0c56"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -43,6 +43,19 @@ ponechá jako **Zdroj** na kartě **Podrobnosti**.
 ![Položka vytvořená z doručeného konceptu, se zdrojem Paperless-ngx na kartě Podrobnosti](../../../assets/screenshots/item-source.png)
 
 ## Nastavení {#set-it-up}
+
+1. V Inventariu otevřete **Nastavení skupiny → Dokumenty z jiných systémů**
+   ve skupině, do které mají dokumenty chodit. Klikněte na **Vytvořit token
+   pro doručování** a potvrďte své přihlašovací údaje. Token doručuje do této skupiny.
+2. Zkopírujte celou hodnotu **Authorization**, dokud je zobrazená. Token se
+   ukáže jen jednou. Zkopírujte adresu webhooku a podle zobrazených přepínačů
+   a parametrů [nastavte webhook v Paperless-ngx](#configure-the-webhook).
+3. Po prvním doručení obnovte **Aktivitu tokenů pro doručování** a zkontrolujte
+   čas posledního použití. Výsledný koncept otevřete ve **Schránce**.
+
+![Nastavení skupiny s vytvořením tokenu, postupem pro Paperless-ngx a aktivitou tokenů](../../../assets/screenshots/group-document-delivery-setup.png)
+
+Pro ruční nastavení nebo jiného odesílatele:
 
 1. V Inventariu vytvořte token v části **Předvolby → Soukromí a zabezpečení →
    API tokeny** (viz [Nastavení a účet](../settings-and-account/#api-tokens)).

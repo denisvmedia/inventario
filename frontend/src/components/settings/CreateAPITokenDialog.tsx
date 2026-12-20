@@ -61,19 +61,22 @@ const ALL_GROUPS = "__all__"
 interface Props {
   open: boolean
   onOpenChange: (next: boolean) => void
+  delivery?: { groupId: string; groupName: string; tokenName: string }
 }
 
 // CreateAPITokenDialog collects the token settings, re-authenticates the
 // user, and then shows the new token exactly once. The secret lives only in
 // CreateFlow's state, inside the dialog content: the content unmounts once
-// the close animation ends and the value is gone. It is never written to
-// the query cache.
-export function CreateAPITokenDialog({ open, onOpenChange }: Props) {
+// the close animation ends and the value is gone. The create mutation drops
+// its state when the form unmounts.
+export function CreateAPITokenDialog({ open, onOpenChange, delivery }: Props) {
   // While the token is on screen a stray click outside the dialog must not
   // dismiss it: the value cannot be shown again. Escape and the buttons
   // still close it.
   const [revealing, setRevealing] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const handleOpenChange = (next: boolean) => {
+    if (!next && submitting) return
     if (!next) setRevealing(false)
     onOpenChange(next)
   }
@@ -81,25 +84,50 @@ export function CreateAPITokenDialog({ open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         variant="fullscreen-mobile"
+        showCloseButton={!submitting}
         data-testid="api-token-create-dialog"
         className="sm:max-w-md"
         onInteractOutside={(e) => {
-          if (revealing) e.preventDefault()
+          if (revealing || submitting) e.preventDefault()
         }}
       >
-        <CreateFlow onRevealed={() => setRevealing(true)} onClose={() => handleOpenChange(false)} />
+        <CreateFlow
+          delivery={delivery}
+          onRevealed={() => setRevealing(true)}
+          onSubmittingChange={setSubmitting}
+          onClose={() => handleOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   )
 }
 
-function CreateFlow({ onRevealed, onClose }: { onRevealed: () => void; onClose: () => void }) {
+function CreateFlow({
+  delivery,
+  onRevealed,
+  onSubmittingChange,
+  onClose,
+}: {
+  delivery?: Props["delivery"]
+  onRevealed: () => void
+  onSubmittingChange: (submitting: boolean) => void
+  onClose: () => void
+}) {
   const [created, setCreated] = useState<CreateAPITokenResponse | null>(null)
   if (created?.secret) {
-    return <RevealStep secret={created.secret} name={created.token?.name ?? ""} onDone={onClose} />
+    return (
+      <RevealStep
+        secret={created.secret}
+        name={created.token?.name ?? ""}
+        delivery={!!delivery}
+        onDone={onClose}
+      />
+    )
   }
   return (
     <CreateForm
+      delivery={delivery}
+      onSubmittingChange={onSubmittingChange}
       onCreated={(res) => {
         setCreated(res)
         onRevealed()
@@ -110,10 +138,14 @@ function CreateFlow({ onRevealed, onClose }: { onRevealed: () => void; onClose: 
 }
 
 function CreateForm({
+  delivery,
   onCreated,
+  onSubmittingChange,
   onCancel,
 }: {
+  delivery?: Props["delivery"]
   onCreated: (res: CreateAPITokenResponse) => void
+  onSubmittingChange: (submitting: boolean) => void
   onCancel: () => void
 }) {
   const { t } = useTranslation()
@@ -131,9 +163,9 @@ function CreateForm({
       createAPITokenSchema({ requirePassword: hasPassword, requireCode: mfaActive })
     ),
     defaultValues: {
-      name: "",
-      scope: "read_only",
-      groupId: "",
+      name: delivery?.tokenName ?? "",
+      scope: delivery ? "intake" : "read_only",
+      groupId: delivery?.groupId ?? "",
       expiry: "90d",
       currentPassword: "",
       code: "",
@@ -146,12 +178,13 @@ function CreateForm({
 
   async function onSubmit(values: CreateAPITokenFormInput) {
     setServerError(null)
+    onSubmittingChange(true)
     const code = values.code.trim()
     try {
       const res = await createMutation.mutateAsync({
         name: values.name,
-        scope: values.scope,
-        group_id: values.groupId || undefined,
+        scope: delivery ? "intake" : values.scope,
+        group_id: delivery?.groupId ?? (values.groupId || undefined),
         expires_at: expiresAtFor(values.expiry),
         current_password: hasPassword ? values.currentPassword : undefined,
         totp_code: mfaActive && codeMode === "totp" ? code : undefined,
@@ -165,6 +198,8 @@ function CreateForm({
       } else {
         setServerError(parseServerError(err, t("settings:apiTokens.errors.generic")))
       }
+    } finally {
+      onSubmittingChange(false)
     }
   }
 
@@ -199,93 +234,108 @@ function CreateForm({
         />
       </div>
 
-      <div className="space-y-1.5">
-        <Label id={`${formId}-scope-label`}>{t("settings:apiTokens.create.scope")}</Label>
-        <Controller
-          control={control}
-          name="scope"
-          render={({ field }) => (
-            <RadioGroup
-              value={field.value}
-              onValueChange={(scope) => {
-                field.onChange(scope)
-                if (isSubmitted) void trigger("groupId")
-              }}
-              aria-labelledby={`${formId}-scope-label`}
-              className="grid gap-2"
-              disabled={pending}
-              data-testid="api-token-scope"
-            >
-              {API_TOKEN_SCOPES.map((scope) => {
-                const id = `${formId}-scope-${scope}`
-                return (
-                  <Label
-                    key={scope}
-                    htmlFor={id}
-                    className="flex cursor-pointer items-start gap-3 rounded-md border border-input px-3 py-2 font-normal transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10"
-                  >
-                    <RadioGroupItem
-                      id={id}
-                      value={scope}
-                      className="mt-0.5"
-                      data-testid={`api-token-scope-${scope}`}
-                    />
-                    <span className="space-y-0.5">
-                      <span className="block text-sm font-medium">
-                        {t(`settings:apiTokens.scopes.${scope}`)}
+      {delivery ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${formId}-fixed-scope`}>{t("settings:apiTokens.create.scope")}</Label>
+          <Input
+            id={`${formId}-fixed-scope`}
+            value={t("settings:apiTokens.scopes.intake")}
+            readOnly
+          />
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <Label id={`${formId}-scope-label`}>{t("settings:apiTokens.create.scope")}</Label>
+          <Controller
+            control={control}
+            name="scope"
+            render={({ field }) => (
+              <RadioGroup
+                value={field.value}
+                onValueChange={(scope) => {
+                  field.onChange(scope)
+                  if (isSubmitted) void trigger("groupId")
+                }}
+                aria-labelledby={`${formId}-scope-label`}
+                className="grid gap-2"
+                disabled={pending}
+                data-testid="api-token-scope"
+              >
+                {API_TOKEN_SCOPES.map((scope) => {
+                  const id = `${formId}-scope-${scope}`
+                  return (
+                    <Label
+                      key={scope}
+                      htmlFor={id}
+                      className="flex cursor-pointer items-start gap-3 rounded-md border border-input px-3 py-2 font-normal transition-colors has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10"
+                    >
+                      <RadioGroupItem
+                        id={id}
+                        value={scope}
+                        className="mt-0.5"
+                        data-testid={`api-token-scope-${scope}`}
+                      />
+                      <span className="space-y-0.5">
+                        <span className="block text-sm font-medium">
+                          {t(`settings:apiTokens.scopes.${scope}`)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t(`settings:apiTokens.scopeDescriptions.${scope}`)}
+                        </span>
                       </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {t(`settings:apiTokens.scopeDescriptions.${scope}`)}
-                      </span>
-                    </span>
-                  </Label>
-                )
-              })}
-            </RadioGroup>
-          )}
-        />
-      </div>
+                    </Label>
+                  )
+                })}
+              </RadioGroup>
+            )}
+          />
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={`${formId}-group`}>{t("settings:apiTokens.create.group")}</Label>
-          <Controller
-            control={control}
-            name="groupId"
-            render={({ field }) => (
-              <Select
-                value={field.value || (intake ? "" : ALL_GROUPS)}
-                onValueChange={(v) => field.onChange(v === ALL_GROUPS ? "" : v)}
-                disabled={pending}
-                required={intake}
-              >
-                <SelectTrigger
-                  id={`${formId}-group`}
-                  ref={field.ref}
-                  aria-invalid={!!errors.groupId}
-                  aria-describedby={
-                    errors.groupId ? `${formId}-group-error` : `${formId}-group-help`
-                  }
-                  className="w-full"
-                  data-testid="api-token-group"
+          {delivery ? (
+            <Input id={`${formId}-group`} value={delivery.groupName} readOnly />
+          ) : (
+            <Controller
+              control={control}
+              name="groupId"
+              render={({ field }) => (
+                <Select
+                  value={field.value || (intake ? "" : ALL_GROUPS)}
+                  onValueChange={(v) => field.onChange(v === ALL_GROUPS ? "" : v)}
+                  disabled={pending}
+                  required={intake}
                 >
-                  <SelectValue placeholder={t("settings:apiTokens.create.chooseGroup")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {intake ? null : (
-                    <SelectItem value={ALL_GROUPS}>
-                      {t("settings:apiTokens.create.allGroups")}
-                    </SelectItem>
-                  )}
-                  {withId(groups).map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
+                  <SelectTrigger
+                    id={`${formId}-group`}
+                    ref={field.ref}
+                    aria-invalid={!!errors.groupId}
+                    aria-describedby={
+                      errors.groupId ? `${formId}-group-error` : `${formId}-group-help`
+                    }
+                    className="w-full"
+                    data-testid="api-token-group"
+                  >
+                    <SelectValue placeholder={t("settings:apiTokens.create.chooseGroup")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {intake ? null : (
+                      <SelectItem value={ALL_GROUPS}>
+                        {t("settings:apiTokens.create.allGroups")}
+                      </SelectItem>
+                    )}
+                    {withId(groups).map((g) => (
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          )}
           <FieldError id={`${formId}-group-error`} message={errors.groupId?.message} />
         </div>
 
@@ -412,19 +462,22 @@ function CreateForm({
 function RevealStep({
   secret,
   name,
+  delivery,
   onDone,
 }: {
   secret: string
   name: string
+  delivery: boolean
   onDone: () => void
 }) {
   const { t } = useTranslation()
   const toast = useAppToast()
   const inputId = useId()
+  const value = delivery ? `Bearer ${secret}` : secret
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(secret)
+      await navigator.clipboard.writeText(value)
       toast.success(t("settings:apiTokens.reveal.copied"))
     } catch {
       toast.error(t("settings:apiTokens.reveal.copyFailed"))
@@ -449,12 +502,16 @@ function RevealStep({
       </Alert>
 
       <div className="space-y-1.5">
-        <Label htmlFor={inputId}>{t("settings:apiTokens.reveal.label")}</Label>
+        <Label htmlFor={inputId}>
+          {delivery
+            ? t("groups:documentDelivery.authorizationValue")
+            : t("settings:apiTokens.reveal.label")}
+        </Label>
         <div className="flex items-center gap-2">
           <Input
             id={inputId}
             readOnly
-            value={secret}
+            value={value}
             className="font-mono md:text-xs"
             onFocus={(e) => e.currentTarget.select()}
             data-testid="api-token-secret"
@@ -463,17 +520,25 @@ function RevealStep({
             type="button"
             variant="outline"
             size="icon"
-            aria-label={t("settings:apiTokens.reveal.copy")}
+            aria-label={
+              delivery
+                ? t("groups:documentDelivery.copy", { label: "Authorization" })
+                : t("settings:apiTokens.reveal.copy")
+            }
             onClick={() => void copy()}
             data-testid="api-token-secret-copy"
           >
             <ClipboardCopy className="size-4" aria-hidden="true" />
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">{t("settings:apiTokens.reveal.usage")}</p>
-        <code className="block rounded-md bg-muted px-2 py-1.5 font-mono text-[11px] break-all">
-          Authorization: Bearer {secret.slice(0, 12)}…
-        </code>
+        {delivery ? null : (
+          <>
+            <p className="text-xs text-muted-foreground">{t("settings:apiTokens.reveal.usage")}</p>
+            <code className="block rounded-md bg-muted px-2 py-1.5 font-mono text-[11px] break-all">
+              Authorization: Bearer {secret.slice(0, 12)}…
+            </code>
+          </>
+        )}
       </div>
 
       <DialogFooter>

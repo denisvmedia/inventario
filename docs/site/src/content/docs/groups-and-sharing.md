@@ -112,6 +112,13 @@ See [Scan delivered documents](../documents-from-other-systems/#scan-delivered-d
 
 ![The AI section of group settings with the switch for scanning delivered documents](../../assets/screenshots/group-delivered-document-scan.png)
 
+## Set up document delivery
+
+Members who can add items can open **Group settings → Documents from other
+systems** to set up a delivery from Paperless-ngx. The section provides a
+group-restricted token, copyable webhook parameters, and when your delivery
+tokens were last used. See [Set it up](../documents-from-other-systems/#set-it-up).
+
 ## Add the Collection set
 
 The **Collection set** fits a group that keeps a collection. Adding it creates these [item types](../item-types/):

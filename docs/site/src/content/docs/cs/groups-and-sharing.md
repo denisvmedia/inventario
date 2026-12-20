@@ -1,7 +1,7 @@
 ---
 title: Skupiny a sdílení
 description: Veďte oddělené inventáře ve skupinách, nastavte každé z nich měnu a pozvěte další lidi se správnou rolí.
-sourceHash: "7fe0aa0f14fef0f68a0594a4c74acd28279ab425"
+sourceHash: "3769d1e31a524d7bd122e07d4dfbf3f17126f3e3"
 ---
 
 Inventario uspořádává vše, co evidujete, do **skupin**. Skupina je úplný, samostatný inventář: má vlastní [umístění a oblasti](../locations-and-areas/), [položky](../items/), [soubory](../files-and-photos/), [štítky](../tags/), [prodejce](../sellers/), [typy položek](../item-types/) a [zálohy](../backup-and-restore/). Můžete patřit do několika skupin najednou (domácnost, rekreační byt, malá firma), kdykoli mezi nimi přepínat a do kterékoli skupiny pozvat další lidi s rolí, která určuje, co mohou dělat.
@@ -111,6 +111,13 @@ zpracují. Záloha toto nastavení neobsahuje, takže je v nově založené skup
 po obnovení vypnuté. Viz [Skenování doručených dokumentů](../documents-from-other-systems/#scan-delivered-documents).
 
 ![Sekce AI v nastavení skupiny s přepínačem skenování doručených dokumentů](../../../assets/screenshots/group-delivered-document-scan.png)
+
+## Nastavení doručování dokumentů {#set-up-document-delivery}
+
+Členové, kteří mohou přidávat položky, mohou v části **Nastavení skupiny →
+Dokumenty z jiných systémů** nastavit doručování z Paperless-ngx. Najdou tam
+token pro tuto skupinu, hodnoty webhooku ke zkopírování a poslední použití
+svých tokenů. Viz [Nastavení](../documents-from-other-systems/#set-it-up).
 
 ## Přidání sady Sbírka {#add-the-collection-set}
 
