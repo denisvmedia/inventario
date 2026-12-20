@@ -208,7 +208,7 @@ class Webhook(BaseHTTPRequestHandler):
 
 
 def paperless_api():
-    wait_for("Paperless-ngx", lambda: ready(f"{PAPERLESS}/api/", (200, 401, 403)), timeout=300)
+    wait_for("Paperless-ngx", lambda: ready(f"{PAPERLESS}/api/documents/", (200, 401, 403)), timeout=300)
     token = api("POST", f"{PAPERLESS}/api/token/", data={
         "username": os.environ["PAPERLESS_ADMIN_USER"],
         "password": os.environ["PAPERLESS_ADMIN_PASSWORD"],

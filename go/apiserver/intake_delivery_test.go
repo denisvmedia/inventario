@@ -285,6 +285,87 @@ func TestIntakeDelivery_MultipartWithFile(t *testing.T) {
 	c.Assert(env.openDrafts(), qt.HasLen, 1)
 }
 
+type disconnectingDeliveryFactory struct {
+	registry.IntakeDocumentRegistryFactory
+	disconnect context.CancelFunc
+}
+
+func (f disconnectingDeliveryFactory) CreateUserRegistry(ctx context.Context) (registry.IntakeDocumentRegistry, error) {
+	docs, err := f.IntakeDocumentRegistryFactory.CreateUserRegistry(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return disconnectingDeliveryRegistry{IntakeDocumentRegistry: docs, disconnect: f.disconnect}, nil
+}
+
+type disconnectingDeliveryRegistry struct {
+	registry.IntakeDocumentRegistry
+	disconnect context.CancelFunc
+}
+
+func (r disconnectingDeliveryRegistry) CreateOrGet(ctx context.Context, doc models.IntakeDocument) (*models.IntakeDocument, bool, error) {
+	stored, created, err := r.IntakeDocumentRegistry.CreateOrGet(ctx, doc)
+	if err == nil && created {
+		// The body and blob arrived. The sender hangs up after the delivery
+		// is registered, while the file, session and draft are still pending.
+		r.disconnect()
+	}
+	return stored, created, err
+}
+
+func (r disconnectingDeliveryRegistry) RecordProgress(ctx context.Context, id string, progress registry.IntakeDocumentProgress) (*models.IntakeDocument, error) {
+	// Match a context-aware registry even though the fixture uses memory.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return r.IntakeDocumentRegistry.RecordProgress(ctx, id, progress)
+}
+
+func TestIntakeDelivery_FinishesAfterDisconnect(t *testing.T) {
+	c := qt.New(t)
+	requestCtx, disconnect := context.WithCancel(context.Background())
+	defer disconnect()
+	env, token := newIntakeDeliveryEnv(c, func(p *apiserver.Params) {
+		p.UploadLocation = deliveryTestStore(c)
+		p.FactorySet.IntakeDocumentRegistryFactory = disconnectingDeliveryFactory{
+			IntakeDocumentRegistryFactory: p.FactorySet.IntakeDocumentRegistryFactory,
+			disconnect:                    disconnect,
+		}
+	})
+	contentType, body := multipartDelivery(c, paperlessForm("117"), "file", "Invoice.pdf", pdf)
+	r := httptest.NewRequestWithContext(requestCtx, http.MethodPost, env.groupPath(env.group, "/intake"), bytes.NewReader(body))
+	r.Header.Set("Content-Type", contentType)
+	r.Header.Set("Authorization", "Bearer "+token)
+	rr := httptest.NewRecorder()
+	env.handler.ServeHTTP(rr, r)
+
+	c.Assert(requestCtx.Err(), qt.ErrorIs, context.Canceled)
+	// Look up what survived independently of the response the sender lost.
+	ctx := env.groupCtx()
+	regs := env.groupRegistries()
+	docs := must.Must(regs.IntakeDocumentRegistry.List(ctx))
+	c.Assert(docs, qt.HasLen, 1)
+	c.Assert(docs[0].DraftID, qt.IsNotNil, qt.Commentf("record exists without a draft, HTTP %d: %s", rr.Code, rr.Body.String()))
+	c.Assert(docs[0].FileID, qt.IsNotNil)
+	c.Assert(env.openDrafts(), qt.HasLen, 1)
+	attached := must.Must(regs.FileRegistry.ListByLinkedEntity(ctx, models.FileLinkDraft, *docs[0].DraftID))
+	c.Assert(attached, qt.HasLen, 1)
+	c.Assert(attached[0].ID, qt.Equals, *docs[0].FileID)
+	bucket := must.Must(blob.OpenBucket(ctx, env.params.UploadLocation))
+	defer bucket.Close()
+	c.Assert(must.Must(bucket.Exists(ctx, attached[0].File.OriginalPath)), qt.IsTrue)
+	c.Assert(rr.Code, qt.Equals, http.StatusCreated)
+}
+
+func deliveryTestStore(c *qt.C) string {
+	c.Helper()
+	dir := filepath.ToSlash(c.TempDir())
+	if !strings.HasPrefix(dir, "/") {
+		dir = "/" + dir
+	}
+	return "file://" + dir + "?create_dir=1"
+}
+
 func blobCount(c *qt.C, bucket *blob.Bucket) int {
 	c.Helper()
 	n := 0
@@ -469,6 +550,33 @@ func TestIntakeDelivery_TruncatedMultipart(t *testing.T) {
 	c.Assert(rr.Code, qt.Equals, http.StatusCreated, qt.Commentf(rr.Body.String()))
 	rr = env.raw(token, path, contentType, body)
 	c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf(rr.Body.String()))
+}
+
+func TestIntakeDelivery_TruncatedAfterFile(t *testing.T) {
+	c := qt.New(t)
+	env, token := newIntakeDeliveryEnv(c, func(p *apiserver.Params) {
+		p.UploadLocation = deliveryTestStore(c)
+	})
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	for name, values := range paperlessForm("118") {
+		c.Assert(writer.WriteField(name, values[0]), qt.IsNil)
+	}
+	part := must.Must(writer.CreateFormFile("file", "Invoice.pdf"))
+	_, err := part.Write(pdf)
+	c.Assert(err, qt.IsNil)
+	// This boundary ends the complete file part. The body then stops in
+	// the next field, so the handler has an unused, already stored blob.
+	c.Assert(writer.WriteField("source_instance", "test"), qt.IsNil)
+	rr := env.raw(token, env.groupPath(env.group, "/intake"), writer.FormDataContentType(), body.Bytes())
+
+	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity, qt.Commentf(rr.Body.String()))
+	ctx := env.groupCtx()
+	c.Assert(must.Must(env.groupRegistries().IntakeDocumentRegistry.List(ctx)), qt.HasLen, 0)
+	c.Assert(env.openDrafts(), qt.HasLen, 0)
+	bucket := must.Must(blob.OpenBucket(ctx, env.params.UploadLocation))
+	defer bucket.Close()
+	c.Assert(blobCount(c, bucket), qt.Equals, 0)
 }
 
 // TestIntakeDelivery_FieldRefusedBeforeTheFile: a field the delivery refuses

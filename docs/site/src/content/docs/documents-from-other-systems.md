@@ -171,7 +171,8 @@ Once Inventario has received the complete request and stored any attached
 file, it has up to two minutes to finish the delivery, even if Paperless-ngx
 stops waiting. An interrupted upload creates no draft. If Paperless-ngx logs
 a timeout, check the inbox and resend the document if its draft is still
-missing. See [Sending a document again](#sending-a-document-again).
+missing. Sending the same fields and file again makes no second draft.
+See [Sending a document again](#sending-a-document-again).
 
 A manual run sends one request per document. By default the token allows
 1,000 requests per hour. If a selection can exceed the limit, split it

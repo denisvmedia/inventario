@@ -44,6 +44,9 @@ const intakeDocumentTitleMaxRunes = 255
 // code units by its JavaScript string validator.
 const intakeDocumentNotesMaxLength = 1000
 
+// Cleanup can outlive a canceled delivery, including a delivery timeout.
+const intakeDeliveryCleanupTimeout = 10 * time.Second
+
 // IntakeDelivery is a document another system sends to the intake endpoint
 // (#2809), as the raw strings of the request. Empty means absent.
 type IntakeDelivery struct {
@@ -423,7 +426,8 @@ func dropRefusedRecord(ctx context.Context, set *registry.Set, result *IntakeDel
 	if !errors.Is(err, ErrIntakeDocumentConflict) || !result.Created || result.Document == nil {
 		return err
 	}
-	ctx = context.WithoutCancel(ctx)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), intakeDeliveryCleanupTimeout)
+	defer cancel()
 	docs := set.IntakeDocumentRegistry
 	current, getErr := docs.Get(ctx, result.Document.ID)
 	switch {
@@ -481,25 +485,25 @@ func (s *IntakeService) recordDeliveredFile(ctx context.Context, set *registry.S
 		return err
 	}
 	doc, err := set.IntakeDocumentRegistry.RecordProgress(ctx, result.Document.ID, registry.IntakeDocumentProgress{FileID: &stored.ID})
-	if err != nil {
-		// Unrecorded, the file would be made again by the repeat.
-		return errors.Join(err, dropDeliveredFile(ctx, set, stored, result))
+	if err == nil {
+		result.Document = doc
+		if *doc.FileID == stored.ID {
+			result.File = stored
+			return nil
+		}
 	}
-	result.Document = doc
-	if *doc.FileID == stored.ID {
-		result.File = stored
-		return nil
-	}
-	// A concurrent delivery of the document recorded its file first; this
-	// one is not needed.
-	return dropDeliveredFile(ctx, set, stored, result)
+	// Recording failed or a concurrent delivery won. Give cleanup its own
+	// short budget in case recording failed because delivery timed out.
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), intakeDeliveryCleanupTimeout)
+	defer cancel()
+	return errors.Join(err, dropDeliveredFile(cleanupCtx, set, stored, result))
 }
 
 // dropDeliveredFile deletes a file entity the delivery made and does not
 // use. When that fails the file stays, so result keeps it and the caller
 // keeps its blob.
 func dropDeliveredFile(ctx context.Context, set *registry.Set, stored *models.FileEntity, result *IntakeDeliveryResult) error {
-	if err := set.FileRegistry.Delete(context.WithoutCancel(ctx), stored.ID); err != nil {
+	if err := set.FileRegistry.Delete(ctx, stored.ID); err != nil {
 		result.File = stored
 		return errxtrace.Wrap("failed to delete the unused delivered file", err)
 	}

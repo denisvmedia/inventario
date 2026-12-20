@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "e34a746c4bfae131c6e0dbaa32d4519ec5249ab9"
+sourceHash: "9327decb2e8a2185f7288593cf805d4b2252a68c"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -168,7 +168,8 @@ pouze zapíše do protokolu.
 Jakmile Inventario přijme celý požadavek a uloží případnou přílohu, má na
 dokončení doručení až dvě minuty, i když Paperless-ngx už na odpověď nečeká.
 Při přerušení nahrávání koncept nevznikne. Při vypršení limitu zkontrolujte
-Schránku. Pokud koncept stále chybí, pošlete dokument znovu. Viz
+Schránku. Pokud koncept stále chybí, pošlete dokument znovu. Stejná pole a
+soubor druhý koncept nevytvoří. Viz
 [Opětovné odeslání dokumentu](#sending-a-document-again).
 
 Ruční spuštění pošle jeden požadavek na dokument. Výchozí limit je

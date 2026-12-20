@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/go-chi/render"
@@ -54,6 +55,11 @@ const (
 	// Paperless-ngx gives the document it attaches to a webhook.
 	intakeDeliveryFilePart = "file"
 )
+
+// Start this budget after reading the body and storing any attached blob.
+const intakeDeliveryFinishTimeout = 2 * time.Minute
+
+const intakeDeliveryBlobCleanupTimeout = 10 * time.Second
 
 var (
 	errIntakeAPITokenRequired = errx.NewDisplayable("the intake endpoint takes an API token")
@@ -137,6 +143,14 @@ func (api *intakeDeliveryAPI) deliver(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	started := time.Now()
+	defer func() {
+		slog.InfoContext(ctx, "Intake delivery finished",
+			"duration", time.Since(started),
+			"request_active", ctx.Err() == nil,
+			"request_error", ctx.Err(),
+		)
+	}()
 	delivery, file, err := api.readDelivery(w, r, user.TenantID)
 	// The blob is written before the fields are checked, since a multipart
 	// form may carry the file first. Whatever does not become a file of the
@@ -144,7 +158,9 @@ func (api *intakeDeliveryAPI) deliver(w http.ResponseWriter, r *http.Request) {
 	var stored *models.FileEntity
 	defer func() {
 		if file != nil && stored == nil {
-			api.deleteBlob(context.WithoutCancel(ctx), file.BlobKey)
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), intakeDeliveryBlobCleanupTimeout)
+			defer cancel()
+			api.deleteBlob(cleanupCtx, file.BlobKey)
 		}
 	}()
 	if err != nil {
@@ -152,7 +168,12 @@ func (api *intakeDeliveryAPI) deliver(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := api.service.Deliver(ctx, delivery, file)
+	// A sender can stop waiting for the response after the full document
+	// arrived. Finish the registered delivery within a new server budget,
+	// retaining the authenticated user and group from the request.
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), intakeDeliveryFinishTimeout)
+	defer cancel()
+	result, err := api.service.Deliver(finishCtx, delivery, file)
 	if result != nil {
 		stored = result.File
 	}
@@ -161,7 +182,7 @@ func (api *intakeDeliveryAPI) deliver(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if stored != nil {
-		api.uploads.generateThumbnailInline(ctx, stored, user.ID)
+		api.uploads.generateThumbnailInline(finishCtx, stored, user.ID)
 	}
 	status := http.StatusOK
 	if result.Created {
