@@ -13,11 +13,24 @@ import (
 	"go.5x5.cz/inventario/backup/restore/types"
 )
 
-func (b *inbBuilder) planDocumentReferences(locations []plannedLocation, unassigned plannedUnassigned) ([]byte, error) {
+func (b *inbBuilder) loadDocumentReferences() error {
 	factory := b.svc.factorySet.DocumentReferenceRegistryFactory
 	if factory == nil {
-		return nil, nil
+		return nil
 	}
+	reg, err := factory.CreateUserRegistry(b.ctx)
+	if err != nil {
+		return errxtrace.Wrap("failed to create document reference registry", err)
+	}
+	refs, err := reg.List(b.ctx)
+	if err != nil {
+		return errxtrace.Wrap("failed to list document references", err)
+	}
+	b.documentReferences = refs
+	return nil
+}
+
+func (b *inbBuilder) planDocumentReferences(locations []plannedLocation, unassigned plannedUnassigned) ([]byte, error) {
 	items := make(map[string]bool)
 	for _, location := range locations {
 		for _, item := range location.doc.Commodities {
@@ -27,19 +40,11 @@ func (b *inbBuilder) planDocumentReferences(locations []plannedLocation, unassig
 	for _, item := range unassigned.doc.Commodities {
 		items[item.ID] = true
 	}
-	if len(items) == 0 {
+	if len(items) == 0 && len(b.draftUUIDByDBID) == 0 {
 		return nil, nil
 	}
-	reg, err := factory.CreateUserRegistry(b.ctx)
-	if err != nil {
-		return nil, errxtrace.Wrap("failed to create document reference registry", err)
-	}
-	refs, err := reg.List(b.ctx)
-	if err != nil {
-		return nil, errxtrace.Wrap("failed to list document references", err)
-	}
 	var doc types.INBDocumentReferences
-	for _, ref := range refs {
+	for _, ref := range b.documentReferences {
 		entry := types.INBDocumentReference{
 			URL: ref.Reference.URL, Title: ref.Reference.Title,
 			CreatedAt: ref.Reference.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -50,8 +55,19 @@ func (b *inbBuilder) planDocumentReferences(locations []plannedLocation, unassig
 				entry.CommodityIDs = append(entry.CommodityIDs, item)
 			}
 		}
-		if len(entry.CommodityIDs) != 0 {
+		for _, id := range ref.DraftIDs {
+			// A promotion after the references were read may have put the item
+			// in the archive. Otherwise retain the archived draft association.
+			if item := b.commodityUUIDByDBID[b.promotedItemByDraft[id]]; items[item] {
+				entry.CommodityIDs = append(entry.CommodityIDs, item)
+			} else if draft := b.draftUUIDByDBID[id]; draft != "" {
+				entry.DraftIDs = append(entry.DraftIDs, draft)
+			}
+		}
+		if len(entry.CommodityIDs) != 0 || len(entry.DraftIDs) != 0 {
 			slices.Sort(entry.CommodityIDs)
+			entry.CommodityIDs = slices.Compact(entry.CommodityIDs)
+			slices.Sort(entry.DraftIDs)
 			doc.References = append(doc.References, entry)
 		}
 	}

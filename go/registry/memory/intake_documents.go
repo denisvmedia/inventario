@@ -319,6 +319,11 @@ func (r *IntakeDocumentRegistry) RecordScannedDraft(ctx context.Context, documen
 		return err
 	}
 	item := draft.PromotedCommodityID
+	refs := drafts.commodityFactory.documentReferences
+	if refs != nil {
+		refs.items.lock.RLock()
+		defer refs.items.lock.RUnlock()
+	}
 	r.factory.writes.Lock()
 	defer r.factory.writes.Unlock()
 	r.lock.Lock()
@@ -329,6 +334,9 @@ func (r *IntakeDocumentRegistry) RecordScannedDraft(ctx context.Context, documen
 	}
 	next := new(*doc)
 	if !slices.Contains(doc.ScanDraftIDs, draftID) {
+		if err := r.attachScannedDraftReference(ctx, refs, next, draft); err != nil {
+			return err
+		}
 		next.ScanDraftIDs = append(slices.Clone(doc.ScanDraftIDs), draftID)
 	}
 	if item != nil && !slices.Contains(doc.ScanCommodityIDs, *item) {

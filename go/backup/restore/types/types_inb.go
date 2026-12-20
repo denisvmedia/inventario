@@ -375,6 +375,8 @@ type INBIntakeDocument struct {
 	ExternalDocumentID string   `json:"externalDocumentId"`
 	SourceName         string   `json:"sourceName,omitempty"`
 	SourceURL          string   `json:"sourceUrl,omitempty"`
+	SourceTitle        string   `json:"sourceTitle,omitempty"`
+	ReferenceSynced    bool     `json:"referenceSynced,omitempty"`
 	PayloadHash        string   `json:"payloadHash"`
 	DraftMade          bool     `json:"draftMade,omitempty"`
 	DraftID            string   `json:"draftId,omitempty"`

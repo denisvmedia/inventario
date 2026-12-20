@@ -32,6 +32,7 @@ func NewFactorySet() *registry.FactorySet {
 	maintenanceScheduleFactory := NewMaintenanceScheduleRegistryFactory()
 	commodityReminderFactory := NewCommodityReminderRegistryFactory()
 	commodityDraftFactory := NewCommodityDraftRegistryFactory(commodityFactory, fileFactory)
+	documentReferenceFactory.drafts = commodityDraftFactory
 	intakeFactory := NewIntakeRegistryFactory(fileFactory, commodityDraftFactory)
 	intakeDocumentFactory := NewIntakeDocumentRegistryFactory()
 	intakeDocumentFactory.intake = intakeFactory

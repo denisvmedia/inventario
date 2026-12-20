@@ -31,6 +31,10 @@ test("sets up a group delivery token and delivers a document", async ({
       .getByRole("textbox", { name: "Webhook URL" })
       .inputValue();
     expect(new URL(webhook).pathname).toBe(`${groupAPI}/intake`);
+    const assetParameter = setup.getByRole("row").filter({
+      has: page.getByText("asset_id", { exact: true }),
+    });
+    await expect(assetParameter).toContainText('get_cf_value("Inventario asset ID", "")');
 
     await setup.getByRole("button", { name: "Create delivery token" }).click();
     const dialog = page.getByRole("dialog");

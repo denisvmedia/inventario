@@ -10,6 +10,7 @@ import (
 type LinkedDocumentReference struct {
 	Reference    *models.DocumentReference
 	CommodityIDs []string
+	DraftIDs     []string
 }
 
 // DocumentReferenceRegistry manages the group's document references and
@@ -21,8 +22,10 @@ type DocumentReferenceRegistry interface {
 	Attach(ctx context.Context, commodityID string, reference models.DocumentReference) (LinkedDocumentReference, bool, error)
 	// AttachAll links one reference to the items in a single transaction.
 	AttachAll(ctx context.Context, commodityIDs []string, reference models.DocumentReference) (LinkedDocumentReference, bool, error)
+	AttachDraft(ctx context.Context, draftID string, reference models.DocumentReference) (LinkedDocumentReference, bool, error)
 	Rename(ctx context.Context, id, title string) (LinkedDocumentReference, error)
 	Detach(ctx context.Context, commodityID, referenceID string) error
+	DetachDraft(ctx context.Context, draftID, referenceID string) error
 }
 
 type DocumentReferenceRegistryFactory interface {

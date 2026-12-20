@@ -151,6 +151,7 @@ func (r *IntakeDocumentRegistry) publishDeliverySession(
 	doc.PayloadHash = prepare.PayloadHash
 	doc.SourceName = prepare.SourceName
 	doc.SourceURL = prepare.SourceURL
+	doc.SourceTitle = prepare.SourceTitle
 	doc.SessionID = new(session.ID)
 	doc.Scanned = scan
 	doc.UpdatedAt = now
@@ -223,6 +224,9 @@ func (r *IntakeDocumentRegistry) ReviseDelivery(ctx context.Context, id string, 
 
 	now := time.Now().UTC()
 	doc := new(*stored)
+	if err := r.reviseDeliveryReference(ctx, drafts, doc, draft.ID, edit); err != nil {
+		return nil, err
+	}
 	sourceID := deliverySourceID(state, doc)
 	var uploaded *models.FileEntity
 	if edit.File != nil {
@@ -247,6 +251,8 @@ func (r *IntakeDocumentRegistry) ReviseDelivery(ctx context.Context, id string, 
 	doc.PayloadHash = edit.PayloadHash
 	doc.SourceName = edit.SourceName
 	doc.SourceURL = edit.SourceURL
+	doc.SourceTitle = edit.SourceTitle
+	doc.ReferenceSynced = true
 	doc.DraftRevision = new(next.Revision)
 	doc.UpdatedAt = now
 	r.items.Set(id, doc)

@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "ff5c518626dbbc906105748661449506b09c494e"
+sourceHash: "cf24e4b3859e292170b5baca3f04097ea528f37e"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -153,6 +153,10 @@ existující soubor**.
    název a počet propojených položek.
 3. Klikněte na **Přidat odkaz na dokument**. Kliknutím na jeho název jej
    otevřete na nové kartě. **Také u položek** odkazuje na další položky se stejným dokumentem.
+
+[Doručený dokument](../documents-from-other-systems/) s adresou zdroje se
+tu zobrazí automaticky po dokončení konceptu. Přes **Také u položek** najdete
+další položky se stejnou adresou.
 
 ![Položka s odkazem na dokument Paperless-ngx, který používá i jiná položka](../../../assets/screenshots/item-linked-documents.png)
 

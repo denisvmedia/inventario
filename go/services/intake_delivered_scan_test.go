@@ -86,7 +86,13 @@ func TestDeliveredDocumentScan_ReviewAndCreateDrafts(t *testing.T) {
 			c.Assert(err, qt.IsNil)
 			drafts := f.drafts(c)
 			c.Assert(drafts, qt.HasLen, tt.productCount)
+			refs := must.Must(f.factorySet.DocumentReferenceRegistryFactory.CreateUserRegistry(f.ctx))
+			shared := must.Must(refs.List(f.ctx))
+			c.Assert(shared, qt.HasLen, 1)
+			c.Check(shared[0].Reference.URL, qt.Equals, input.SourceURL)
+			c.Check(shared[0].DraftIDs, qt.HasLen, tt.productCount)
 			for _, draft := range drafts {
+				c.Check(shared[0].DraftIDs, qt.Contains, draft.ID)
 				if draft.Values["name"] == tt.product {
 					currency := tt.currency
 					if currency == "" {
@@ -164,6 +170,9 @@ func TestDeliveredDocumentScan_RetryKeepsRemovedAttachment(t *testing.T) {
 
 			draft := f.drafts(c)[0]
 			regs := must.Must(f.factorySet.CreateUserRegistrySet(f.ctx))
+			references := must.Must(regs.DocumentReferenceRegistry.List(f.ctx))
+			c.Assert(references, qt.HasLen, 1)
+			c.Assert(regs.DocumentReferenceRegistry.DetachDraft(f.ctx, draft.ID, references[0].Reference.ID), qt.IsNil)
 			linked := must.Must(regs.FileRegistry.Get(f.ctx, delivery.File.ID))
 			for _, link := range linked.Links {
 				if link.EntityType == models.FileLinkDraft && link.EntityID == draft.ID {
@@ -182,6 +191,7 @@ func TestDeliveredDocumentScan_RetryKeepsRemovedAttachment(t *testing.T) {
 			}
 			c.Check(f.get(c, f.ctx, sessionID).Summary.DraftsCreated, qt.Equals, 1)
 			c.Check(must.Must(regs.FileRegistry.ListByLinkedEntity(f.ctx, models.FileLinkDraft, draft.ID)), qt.HasLen, 0)
+			c.Check(must.Must(regs.DocumentReferenceRegistry.List(f.ctx)), qt.HasLen, 0)
 		})
 	}
 }

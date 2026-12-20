@@ -15,6 +15,7 @@
  * document id is unique to the run.
  */
 import fs from "node:fs";
+import { randomInt } from "node:crypto";
 import path from "node:path";
 
 import {
@@ -26,8 +27,11 @@ import {
 import { test } from "../fixtures/app-fixture.js";
 import { TEST_CREDENTIALS } from "./includes/auth.js";
 import {
+  createCommodityViaAPI,
   deleteCommodityViaAPI,
+  ensureLocationAndArea,
   extractApiAuth,
+  purgeTrashedCommodityViaAPI,
   resolveActiveGroup,
   type ApiAuth,
 } from "./includes/commodities-api.js";
@@ -63,6 +67,7 @@ test.describe("Documents from other systems (#2809)", () => {
   let secret = "";
   let draftId = "";
   let itemId = "";
+  let secondItemId = "";
   let script: APIRequestContext | null = null;
 
   test.beforeEach(async ({ page, request }) => {
@@ -97,6 +102,10 @@ test.describe("Documents from other systems (#2809)", () => {
     script = null;
     if (itemId)
       await deleteCommodityViaAPI(request, auth, slug, itemId).catch(() => {});
+    if (secondItemId) {
+      await deleteCommodityViaAPI(request, auth, slug, secondItemId);
+      await purgeTrashedCommodityViaAPI(request, auth, slug, secondItemId);
+    }
     if (draftId) {
       await request
         .delete(
@@ -116,6 +125,7 @@ test.describe("Documents from other systems (#2809)", () => {
     }
     draftId = "";
     itemId = "";
+    secondItemId = "";
     tokenId = "";
   });
 
@@ -123,7 +133,7 @@ test.describe("Documents from other systems (#2809)", () => {
     page,
     request,
   }) => {
-    const run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const run = `${Date.now()}${randomInt(100, 1000)}`;
     const title = `Delivered invoice ${run}`;
     const sourceURL = `https://paperless.example.com/documents/${run}/`;
     const url = `/api/v1/g/${encodeURIComponent(slug)}/intake`;
@@ -308,5 +318,38 @@ test.describe("Documents from other systems (#2809)", () => {
     expect(promoted.attributes.commodity_id).toBe(itemId);
     expect(promoted.attributes.delivery).toBe("ignored");
     expect(promoted.attributes.ignored_reason).toBe("item");
+
+    await page.getByTestId("commodity-detail-tab-files").click();
+    const linked = page.getByTestId("linked-documents");
+    const documentLink = linked.getByRole("link", {
+      name: `${title} (opens in a new tab)`,
+      exact: true,
+    });
+    await expect(documentLink).toHaveAttribute("href", sourceURL);
+
+    const { areaId } = await ensureLocationAndArea(request, auth, slug);
+    const second = await createCommodityViaAPI(
+      request,
+      auth,
+      slug,
+      { name: `Another item ${run}`, areaId },
+      groupCurrency,
+    );
+    secondItemId = second.id;
+    const itemURL = (id: string) => `/g/${encodeURIComponent(slug)}/commodities/${id}`;
+    await page.goto(itemURL(second.id));
+    await page.getByTestId("commodity-detail-tab-files").click();
+    await linked.getByRole("button", { name: "Link a document" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Document address").fill(`${sourceURL}details`);
+    await expect(dialog.getByText(/already linked to 1 item/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Link a document" }).click();
+    await expect(documentLink).toHaveAttribute("href", sourceURL);
+    await expect(linked.getByText("Also on")).toBeVisible();
+    await expect(linked.getByRole("link", { name: editedTitle })).toHaveAttribute("href", itemURL(itemId));
+
+    await page.goto(itemURL(itemId));
+    await page.getByTestId("commodity-detail-tab-files").click();
+    await expect(linked.getByRole("link", { name: second.name })).toHaveAttribute("href", itemURL(second.id));
   });
 });

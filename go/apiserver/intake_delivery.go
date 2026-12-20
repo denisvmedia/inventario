@@ -82,6 +82,7 @@ var intakeDeliveryFields = map[string]func(*services.IntakeDelivery) *string{
 	"document_type":       func(d *services.IntakeDelivery) *string { return &d.DocumentType },
 	"serial_number":       func(d *services.IntakeDelivery) *string { return &d.SerialNumber },
 	"notes":               func(d *services.IntakeDelivery) *string { return &d.Notes },
+	"asset_id":            func(d *services.IntakeDelivery) *string { return &d.AssetID },
 }
 
 // intakeDeliveryAPI serves POST /g/{groupSlug}/intake: another system, such
@@ -101,13 +102,14 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 
 // deliver accepts a document from another system.
 // @Summary Deliver a document from another system
-// @Description Queues a review batch or creates a draft from an external document. Requires an intake or read_write API token and permission to edit items in the group.
+// @Description Delivers an external document to a review batch, a new draft, or an existing item. Requires an intake or read_write API token and permission to edit items in the group.
 // @Description The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
 // @Description Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
 // @Description Groups can opt into scanning compatible attachments. A queued delivery has state batch. Otherwise the draft holds the values sent. Inventario stores the source URL without fetching it.
 // @Description The optional warranty_expires_at, serial_number and notes fields populate the draft.
 // @Description For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
 // @Description source_system, source_instance and document_id identify the document in the group.
+// @Description An asset_id attaches the document directly to an existing item. It requires a file or source_url and leaves the item's values unchanged.
 // @Description Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
 // @Description Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft, or the document was queued for scanning.
 // @Description A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
@@ -118,14 +120,14 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 // @Produce json-api
 // @Param groupSlug path string true "Group slug"
 // @Param request body jsonapi.IntakeDeliveryRequest true "The delivered document"
-// @Success 201 {object} jsonapi.IntakeDocumentResponse "The document was delivered as a draft or queued as a batch"
+// @Success 201 {object} jsonapi.IntakeDocumentResponse "The document was delivered to a draft, a scan batch, or an existing item"
 // @Success 200 {object} jsonapi.IntakeDocumentResponse "The delivery was unchanged, updated or ignored"
 // @Failure 401 {object} jsonapi.Errors "Unauthorized"
 // @Failure 403 {object} jsonapi.Errors "No API token, an incompatible scope or group, or a role that cannot edit items"
 // @Failure 409 {object} jsonapi.Errors "intake.document_conflict: an intake session or a draft carries the document without a record of its delivery"
 // @Failure 413 {object} jsonapi.Errors "The file or the fields are too large"
 // @Failure 415 {object} jsonapi.Errors "Unsupported Media Type"
-// @Failure 422 {object} jsonapi.Errors "A field is missing, unknown or malformed"
+// @Failure 422 {object} jsonapi.Errors "Invalid fields, intake.asset_not_found for an unavailable item, or intake.nothing_to_attach for an item delivery without a file or source URL"
 // @Failure 423 {object} jsonapi.Errors "A currency migration is running in the group"
 // @Failure 429 {object} jsonapi.Errors "Too Many Requests"
 // @Router /g/{groupSlug}/intake [post].
@@ -444,6 +446,14 @@ func renderIntakeDeliveryReadError(w http.ResponseWriter, r *http.Request, err e
 }
 
 func renderIntakeDeliveryError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, services.ErrIntakeAssetNotFound) {
+		_ = codedUnprocessableEntityError(w, r, err, "intake.asset_not_found")
+		return
+	}
+	if errors.Is(err, services.ErrIntakeNothingToAttach) {
+		_ = codedUnprocessableEntityError(w, r, err, "intake.nothing_to_attach")
+		return
+	}
 	if errors.Is(err, services.ErrIntakeDocumentConflict) {
 		_ = codedConflictError(w, r, err, IntakeDocumentConflictCode, nil)
 		return

@@ -96,37 +96,46 @@ func (r *DocumentReferenceRegistry) list(ctx context.Context, commodityIDs []str
 		for i := range refs {
 			ids[i] = refs[i].ID
 		}
-		linked, err := r.loadCommodityIDs(ctx, tx, ids)
+		linked, err := r.loadReferenceTargets(ctx, tx, ids)
 		if err != nil {
 			return err
 		}
 		for i := range refs {
-			result = append(result, registry.LinkedDocumentReference{Reference: &refs[i], CommodityIDs: linked[refs[i].ID]})
+			entry := linked[refs[i].ID]
+			entry.Reference = &refs[i]
+			result = append(result, entry)
 		}
 		return nil
 	})
 	return result, err
 }
 
-func (r *DocumentReferenceRegistry) loadCommodityIDs(ctx context.Context, tx *sqlx.Tx, referenceIDs []string) (map[string][]string, error) {
+func (r *DocumentReferenceRegistry) loadReferenceTargets(ctx context.Context, tx *sqlx.Tx, referenceIDs []string) (map[string]registry.LinkedDocumentReference, error) {
 	query := fmt.Sprintf(`
-		SELECT reference_id, entity_id FROM %s
-		WHERE reference_id = ANY($1) AND entity_type = $2 ORDER BY entity_id`, r.tableNames.DocumentReferenceLinks())
-	rows, err := tx.QueryxContext(ctx, query, referenceIDs, models.DocumentReferenceEntityCommodity)
+		SELECT reference_id, entity_type, entity_id FROM %s
+		WHERE reference_id = ANY($1) ORDER BY entity_id`, r.tableNames.DocumentReferenceLinks())
+	rows, err := tx.QueryxContext(ctx, query, referenceIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := make(map[string][]string, len(referenceIDs))
+	out := make(map[string]registry.LinkedDocumentReference, len(referenceIDs))
 	for _, id := range referenceIDs {
-		out[id] = []string{}
+		out[id] = registry.LinkedDocumentReference{CommodityIDs: []string{}}
 	}
 	for rows.Next() {
-		var ref, commodity string
-		if err := rows.Scan(&ref, &commodity); err != nil {
+		var ref, kind, id string
+		if err := rows.Scan(&ref, &kind, &id); err != nil {
 			return nil, err
 		}
-		out[ref] = append(out[ref], commodity)
+		entry := out[ref]
+		switch kind {
+		case models.DocumentReferenceEntityCommodity:
+			entry.CommodityIDs = append(entry.CommodityIDs, id)
+		case models.DocumentReferenceEntityDraft:
+			entry.DraftIDs = append(entry.DraftIDs, id)
+		}
+		out[ref] = entry
 	}
 	return out, rows.Err()
 }
@@ -158,22 +167,60 @@ func (r *DocumentReferenceRegistry) AttachAll(
 		if err := r.lockReferenceItems(ctx, tx, items); err != nil {
 			return err
 		}
-		stored, inserted, err := r.createOrLockReference(ctx, tx, reference)
-		if err != nil {
-			return err
-		}
-		created = inserted
-		query := fmt.Sprintf(`
-			INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, reference_id, entity_type, entity_id)
-			SELECT gen_random_uuid()::text, gen_random_uuid()::text, $1, $2, $3, $4, $5, item
-			FROM unnest($6::text[]) AS item
-			ON CONFLICT (reference_id, entity_type, entity_id) DO NOTHING`, r.tableNames.DocumentReferenceLinks())
-		if _, err := tx.ExecContext(ctx, query, r.tenantID, r.groupID, r.userID,
-			stored.ID, models.DocumentReferenceEntityCommodity, items); err != nil {
-			return err
-		}
-		return r.fillReference(ctx, tx, stored, &result)
+		var err error
+		result, created, err = r.attachReferenceTargets(ctx, tx, models.DocumentReferenceEntityCommodity, items, reference)
+		return err
 	})
+	return result, created, err
+}
+
+func (r *DocumentReferenceRegistry) AttachDraft(ctx context.Context, draftID string, reference models.DocumentReference) (registry.LinkedDocumentReference, bool, error) {
+	if err := r.requireGroup(); err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	if err := reference.ValidateFields(ctx); err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	var result registry.LinkedDocumentReference
+	var created bool
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		if err := r.lockReferenceDraft(ctx, tx, draftID); err != nil {
+			return err
+		}
+		var err error
+		result, created, err = r.attachReferenceTargets(ctx, tx, models.DocumentReferenceEntityDraft, []string{draftID}, reference)
+		return err
+	})
+	return result, created, err
+}
+
+func (r *DocumentReferenceRegistry) lockReferenceDraft(ctx context.Context, tx *sqlx.Tx, id string) error {
+	drafts := &CommodityDraftRegistry{tableNames: r.tableNames, groupID: r.groupID}
+	draft, err := drafts.lockDraft(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	return checkOpen(draft)
+}
+
+// attachReferenceTargets runs after the caller has locked the target rows.
+func (r *DocumentReferenceRegistry) attachReferenceTargets(
+	ctx context.Context, tx *sqlx.Tx, kind string, ids []string, reference models.DocumentReference,
+) (registry.LinkedDocumentReference, bool, error) {
+	stored, created, err := r.createOrLockReference(ctx, tx, reference)
+	if err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	query := fmt.Sprintf(`
+		INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, reference_id, entity_type, entity_id)
+		SELECT gen_random_uuid()::text, gen_random_uuid()::text, $1, $2, $3, $4, $5, target
+		FROM unnest($6::text[]) AS target
+		ON CONFLICT (reference_id, entity_type, entity_id) DO NOTHING`, r.tableNames.DocumentReferenceLinks())
+	if _, err := tx.ExecContext(ctx, query, r.tenantID, r.groupID, r.userID, stored.ID, kind, ids); err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	var result registry.LinkedDocumentReference
+	err = r.fillReference(ctx, tx, stored, &result)
 	return result, created, err
 }
 
@@ -232,11 +279,12 @@ func (r *DocumentReferenceRegistry) createOrLockReference(
 func (r *DocumentReferenceRegistry) fillReference(
 	ctx context.Context, tx *sqlx.Tx, ref *models.DocumentReference, result *registry.LinkedDocumentReference,
 ) error {
-	linked, err := r.loadCommodityIDs(ctx, tx, []string{ref.ID})
+	linked, err := r.loadReferenceTargets(ctx, tx, []string{ref.ID})
 	if err != nil {
 		return err
 	}
-	*result = registry.LinkedDocumentReference{Reference: ref, CommodityIDs: linked[ref.ID]}
+	*result = linked[ref.ID]
+	result.Reference = ref
 	return nil
 }
 
@@ -297,11 +345,23 @@ func (r *DocumentReferenceRegistry) lockReference(ctx context.Context, tx *sqlx.
 }
 
 func (r *DocumentReferenceRegistry) Detach(ctx context.Context, commodityID, referenceID string) error {
+	return r.detachReferenceTarget(ctx, models.DocumentReferenceEntityCommodity, commodityID, referenceID,
+		lockParentCommodity(r.tableNames.Commodities(), commodityID))
+}
+
+func (r *DocumentReferenceRegistry) DetachDraft(ctx context.Context, draftID, referenceID string) error {
+	return r.detachReferenceTarget(ctx, models.DocumentReferenceEntityDraft, draftID, referenceID,
+		func(ctx context.Context, tx *sqlx.Tx) error { return r.lockReferenceDraft(ctx, tx, draftID) })
+}
+
+func (r *DocumentReferenceRegistry) detachReferenceTarget(
+	ctx context.Context, kind, id, referenceID string, lockTarget func(context.Context, *sqlx.Tx) error,
+) error {
 	if err := r.requireGroup(); err != nil {
 		return err
 	}
 	return r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		if err := lockParentCommodity(r.tableNames.Commodities(), commodityID)(ctx, tx); err != nil {
+		if err := lockTarget(ctx, tx); err != nil {
 			return err
 		}
 		if _, err := r.lockReference(ctx, tx, referenceID); err != nil {
@@ -309,7 +369,7 @@ func (r *DocumentReferenceRegistry) Detach(ctx context.Context, commodityID, ref
 		}
 		query := fmt.Sprintf(`DELETE FROM %s WHERE reference_id = $1 AND entity_type = $2 AND entity_id = $3`,
 			r.tableNames.DocumentReferenceLinks())
-		deleted, err := execAffected(ctx, tx, query, referenceID, models.DocumentReferenceEntityCommodity, commodityID)
+		deleted, err := execAffected(ctx, tx, query, referenceID, kind, id)
 		if err != nil {
 			return err
 		}
@@ -329,26 +389,43 @@ func deleteUnusedDocumentReferences(ctx context.Context, tx *sqlx.Tx, tables sto
 	return err
 }
 
-// dropCommodityDocumentReferences holds the affected references in ID
-// order before removing links. A concurrent attachment to another item
-// keeps its reference live.
 func dropCommodityDocumentReferences(ctx context.Context, tx *sqlx.Tx, tables store.TableNames, commodityID string) error {
+	return dropDocumentReferenceTarget(ctx, tx, tables, models.DocumentReferenceEntityCommodity, commodityID)
+}
+
+// dropDocumentReferenceTarget holds affected references in ID order.
+// Attachment to another target keeps the reference live.
+func dropDocumentReferenceTarget(ctx context.Context, tx *sqlx.Tx, tables store.TableNames, kind, id string) error {
+	return dropDocumentReferenceTargets(ctx, tx, tables, kind, []string{id})
+}
+
+func dropDocumentReferenceTargets(ctx context.Context, tx *sqlx.Tx, tables store.TableNames, kind string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	lock := fmt.Sprintf(`
 		SELECT id FROM %s WHERE id IN (
-			SELECT reference_id FROM %s WHERE entity_type = $1 AND entity_id = $2
+			SELECT reference_id FROM %s WHERE entity_type = $1 AND entity_id = ANY($2)
 		) ORDER BY id FOR UPDATE`, tables.DocumentReferences(), tables.DocumentReferenceLinks())
 	var refs []string
-	if err := tx.SelectContext(ctx, &refs, lock, models.DocumentReferenceEntityCommodity, commodityID); err != nil {
+	if err := tx.SelectContext(ctx, &refs, lock, kind, ids); err != nil {
 		return err
 	}
 	if len(refs) == 0 {
 		return nil
 	}
-	detach := fmt.Sprintf(`DELETE FROM %s WHERE entity_type = $1 AND entity_id = $2`, tables.DocumentReferenceLinks())
-	if _, err := tx.ExecContext(ctx, detach, models.DocumentReferenceEntityCommodity, commodityID); err != nil {
+	detach := fmt.Sprintf(`DELETE FROM %s WHERE entity_type = $1 AND entity_id = ANY($2)`, tables.DocumentReferenceLinks())
+	if _, err := tx.ExecContext(ctx, detach, kind, ids); err != nil {
 		return err
 	}
 	return deleteUnusedDocumentReferences(ctx, tx, tables, refs)
+}
+
+func promoteDraftDocumentReferences(ctx context.Context, tx *sqlx.Tx, tables store.TableNames, draftID, itemID string) error {
+	query := fmt.Sprintf(`UPDATE %s SET entity_type = $1, entity_id = $2
+		WHERE entity_type = $3 AND entity_id = $4`, tables.DocumentReferenceLinks())
+	_, err := tx.ExecContext(ctx, query, models.DocumentReferenceEntityCommodity, itemID, models.DocumentReferenceEntityDraft, draftID)
+	return err
 }
 
 // moveDocumentReferences carries only this item's links across groups and

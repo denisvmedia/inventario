@@ -115,6 +115,54 @@ func delivery(id string) services.IntakeDelivery {
 	}
 }
 
+func TestINBRoundTrip_IntakeDeliveryToExistingItem(t *testing.T) {
+	c := qt.New(t)
+	f := newInbFixture(c)
+	items := must.Must(f.fs.CommodityRegistryFactory.CreateUserRegistry(f.ctx))
+	item := must.Must(items.Create(f.ctx, models.Commodity{
+		Name: "Existing drill", ShortName: "Drill", Count: 1, Type: models.CommodityTypeOther,
+		Status: models.CommodityStatusInUse, OriginalPriceCurrency: "USD",
+	}))
+	c.Assert(item.AssetNumber, qt.IsNotNil)
+	in := delivery("185")
+	in.AssetID = models.FormatAssetID(*item.AssetNumber)
+	intake := services.NewIntakeService(f.fs, nil, services.IntakeConfig{})
+	first := must.Must(intake.Deliver(f.ctx, in, nil))
+	c.Assert(first.State, qt.Equals, models.IntakeDocumentItem)
+
+	signer := testSigner(c)
+	archive, _ := f.runExport(c, signer)
+	restored, err := restoreInb(c, f, signer, archive)
+	c.Assert(err, qt.IsNil)
+	c.Assert(restored.Status, qt.Equals, models.RestoreStatusCompleted)
+	restoredItem := f.commodityByUUID(c, item.UUID)
+	refs := must.Must(f.fs.DocumentReferenceRegistryFactory.CreateUserRegistry(f.ctx))
+	links := must.Must(refs.ListByCommodities(f.ctx, restoredItem.ID))
+	c.Assert(links, qt.HasLen, 1)
+	c.Check(links[0].Reference.URL, qt.Equals, in.SourceURL)
+
+	replay := must.Must(intake.Deliver(f.ctx, in, nil))
+	c.Assert(replay.State, qt.Equals, models.IntakeDocumentItem)
+	c.Check(replay.Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
+	c.Check(replay.Document.CommodityID, qt.DeepEquals, &restoredItem.ID)
+	c.Check(replay.Document.DraftID, qt.IsNil)
+
+	// The next archive omits the item in Trash, but preserves the receipt
+	// that prevents future deliveries of the same document making drafts.
+	_, err = items.Trash(f.ctx, restoredItem.ID, f.user.ID, time.Now())
+	c.Assert(err, qt.IsNil)
+	archive, _ = f.runExport(c, signer)
+	restored, err = restoreInb(c, f, signer, archive)
+	c.Assert(err, qt.IsNil)
+	c.Assert(restored.Status, qt.Equals, models.RestoreStatusCompleted)
+	c.Check(must.Must(intake.Deliver(f.ctx, in, nil)).State, qt.Equals, models.IntakeDocumentRemoved)
+	in.AssetID = ""
+	changed := must.Must(intake.Deliver(f.ctx, in, nil))
+	c.Check(changed.State, qt.Equals, models.IntakeDocumentRemoved)
+	c.Check(changed.Delivery, qt.Equals, models.IntakeDeliveryIgnored)
+	c.Check(changed.IgnoredReason, qt.Equals, models.IntakeDeliveryRemoved)
+}
+
 func newDeliveredFixture(c *qt.C) *deliveredFixture {
 	f := newInbFixture(c)
 	intake := services.NewIntakeService(f.fs, nil, services.IntakeConfig{})
@@ -482,6 +530,10 @@ func TestINBExport_PromotionBetweenTheReads(t *testing.T) {
 			c.Check(docs[0].Scanned, qt.Equals, tt.scanned)
 			states := must.Must(f.intake.DocumentStates(f.ctx, docs))
 			c.Assert(states[docs[0].ID], qt.Equals, models.IntakeDocumentItem)
+			refs := must.Must(f.fs.DocumentReferenceRegistryFactory.CreateUserRegistry(f.ctx))
+			linked := must.Must(refs.ListByCommodities(f.ctx, restored.ID))
+			c.Assert(linked, qt.HasLen, 1)
+			c.Check(linked[0].Reference.URL, qt.Equals, f.open.SourceURL)
 		})
 	}
 }

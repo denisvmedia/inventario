@@ -130,7 +130,9 @@ export function useItemSource(commodityId: string | null | undefined) {
       const docs = await listIntakeDocuments({ commodityIds: [commodityId ?? ""] }, signal)
       return (
         docs.find(
-          (d) => d.commodityId === commodityId || d.scannedCommodityIds?.includes(commodityId ?? "")
+          (d) =>
+            (d.commodityId === commodityId && d.draftId !== null) ||
+            d.scannedCommodityIds?.includes(commodityId ?? "")
         )?.source ?? null
       )
     },

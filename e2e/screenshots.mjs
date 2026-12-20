@@ -1011,9 +1011,18 @@ try {
       await page.goto(`${BASE_URL}/groups/${groupId}/settings?section=documents`, {
         waitUntil: "domcontentloaded",
       })
-      await page.getByTestId("group-section-document-delivery").waitFor()
+      const deliverySetup = page.getByTestId("group-section-document-delivery")
+      await deliverySetup.waitFor()
       await settle()
-      await shoot("50b-document-delivery-setup")
+      await deliverySetup.getByRole("textbox", { name: "Webhook URL" }).evaluate((input) => {
+        input.value = "https://inventario.example.com/api/v1/g/home-x7k2/intake"
+      })
+      const deliverySetupShot = join(OUT, "50b-document-delivery-setup.png")
+      await deliverySetup.screenshot({
+        path: deliverySetupShot,
+        style: 'header:has([data-testid="topbar-title"]) { visibility: hidden; }',
+      })
+      console.log(`   saved ${deliverySetupShot}`)
       await page.goto(`${BASE_URL}/groups/${groupId}/settings`, {
         waitUntil: "domcontentloaded",
       })

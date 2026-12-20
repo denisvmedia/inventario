@@ -10375,13 +10375,14 @@ export type paths = {
         put?: never;
         /**
          * Deliver a document from another system
-         * @description Queues a review batch or creates a draft from an external document. Requires an intake or read_write API token and permission to edit items in the group.
+         * @description Delivers an external document to a review batch, a new draft, or an existing item. Requires an intake or read_write API token and permission to edit items in the group.
          *     The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
          *     Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
          *     Groups can opt into scanning compatible attachments. A queued delivery has state batch. Otherwise the draft holds the values sent. Inventario stores the source URL without fetching it.
          *     The optional warranty_expires_at, serial_number and notes fields populate the draft.
          *     For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
          *     source_system, source_instance and document_id identify the document in the group.
+         *     An asset_id attaches the document directly to an existing item. It requires a file or source_url and leaves the item's values unchanged.
          *     Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
          *     Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft, or the document was queued for scanning.
          *     A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
@@ -10414,7 +10415,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.IntakeDocumentResponse"];
                     };
                 };
-                /** @description The document was delivered as a draft or queued as a batch */
+                /** @description The document was delivered to a draft, a scan batch, or an existing item */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -10468,7 +10469,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description A field is missing, unknown or malformed */
+                /** @description Invalid fields, intake.asset_not_found for an unavailable item, or intake.nothing_to_attach for an item delivery without a file or source URL */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -20033,6 +20034,11 @@ export type components = {
         "jsonapi.IntakeDeliveryRequest": {
             /** @example 129.90 */
             amount?: string;
+            /**
+             * @description AssetID attaches the document to an existing item. Empty makes a draft.
+             * @example A-0042
+             */
+            asset_id?: string;
             /** @example EUR */
             currency?: string;
             /**
@@ -20124,7 +20130,7 @@ export type components = {
             file_id?: string | null;
             id?: string;
             /** @enum {unknown} */
-            ignored_reason?: "draft_edited" | "item" | "removed" | "scanned";
+            ignored_reason?: "draft_edited" | "item" | "removed" | "scanned" | "target_changed";
             scan_commodity_ids?: string[];
             scan_draft_ids?: string[];
             /**
@@ -22528,7 +22534,7 @@ export type components = {
         /** @enum {string} */
         "models.IntakeCandidateOutcome": "pending" | "created" | "skipped" | "failed";
         /** @enum {string} */
-        "models.IntakeDeliveryIgnoredReason": "draft_edited" | "item" | "removed" | "scanned";
+        "models.IntakeDeliveryIgnoredReason": "draft_edited" | "item" | "removed" | "scanned" | "target_changed";
         /** @enum {string} */
         "models.IntakeDeliveryOutcome": "created" | "unchanged" | "updated" | "ignored";
         /** @enum {string} */

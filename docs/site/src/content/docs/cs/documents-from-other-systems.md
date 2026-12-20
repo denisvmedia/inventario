@@ -1,11 +1,13 @@
 ---
 title: Dokumenty z jiných systémů
-sourceHash: "70dada482d816656d262167bf7e53284f13b0c56"
+description: Posílejte dokumenty do Schránky Inventaria nebo je připojte přímo k položce podle jejího inventárního čísla.
+sourceHash: "43a83c88ddfa34aebb96fba2f0c080c77b75ee25"
+
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
 [Paperless-ngx](https://docs.paperless-ngx.com/), může do Inventaria posílat
-každou fakturu nebo účtenku. Ve výchozím stavu se z doručeného dokumentu ve
+každou fakturu nebo účtenku. Z dokumentu bez inventárního čísla se může ve
 [Schránce](../inbox/) skupiny stane [koncept nové položky](../items/#drafts-of-a-new-item)
 s připojeným dokumentem a s údaji, které druhý systém už zná. Koncept pak
 dokončíte jako kterýkoli jiný. Skupiny mohou před vytvořením konceptů
@@ -38,9 +40,28 @@ Zbytek můžete doplnit při dokončování položky.
 dokument v tomto systému. Položka, kterou z konceptu vytvoříte, si odkaz
 ponechá jako **Zdroj** na kartě **Podrobnosti**.
 
+Pokud zásilka obsahuje `source_url`, po dokončení konceptu se dokument zobrazí
+také na kartě **Soubory → Odkazy na dokumenty**. Když ze skenu vznikne více
+položek, mají všechny stejný odkaz. Vložte stejnou adresu u další položky
+a pomocí **Také u položek** přejděte na ostatní.
+Viz [Odkaz na externí dokument](../files-and-photos/#link-an-external-document).
+
 ![Karta Koncepty ve Schránce s konceptem označeným Z Paperless-ngx](../../../assets/screenshots/inbox-drafts.png)
 
 ![Položka vytvořená z doručeného konceptu, se zdrojem Paperless-ngx na kartě Podrobnosti](../../../assets/screenshots/item-source.png)
+
+## Připojení k existující položce {#attach-to-an-existing-item}
+
+Pošlete v poli `asset_id` inventární číslo položky, například `A-0042`.
+Soubor se zobrazí na kartě **Soubory** se štítkem podle pole
+`document_type`. Adresa z pole `source_url` se zobrazí v části
+**Odkazy na dokumenty**. Můžete poslat soubor, odkaz nebo obojí.
+Údaje položky zůstanou stejné a ve Schránce nevznikne koncept ani sken.
+
+Inventární číslo vyplňte před prvním doručením. Opakované odeslání s jiným
+číslem dokument nepřesune. Pokud jste zvolili špatnou položku, připojte
+soubor nebo odkaz ke správné položce a odeberte ho z té původní.
+Viz [Soubory a fotografie](../files-and-photos/).
 
 ## Nastavení {#set-it-up}
 
@@ -125,6 +146,13 @@ hodnotu doplnit, může vynechat příslušné pole i všechna následující.
 | `seller` | `{{correspondent}}` |
 | `purchase_date` | `{{created}}` |
 
+Chcete-li používat stejný postup i pro existující položky, vytvořte
+v Paperless-ngx textové vlastní pole **Inventario asset ID**.
+Za `purchase_date` přidejte parametr webhooku `asset_id` s hodnotou
+`{{ custom_fields | get_cf_value("Inventario asset ID", "") }}`.
+Před spuštěním postupu vyplňte inventární číslo u dokumentu.
+Pokud pole zůstane prázdné, dokument se doručí do Schránky.
+
 Hodnotu `source_instance` neměňte. Jiná hodnota dá každému dokumentu
 v Inventariu novou identitu. Pokud už pracovní postup posílá dokumenty
 bez tohoto pole, ponechte ho vynechané a zachováte jejich identity.
@@ -173,6 +201,15 @@ přístup k dokumentu v Paperless-ngx.
 Pokud chcete adresu přidat k existující položce nebo ji použít u více položek,
 viz [Odkaz na externí dokument](../files-and-photos/#link-an-external-document).
 
+Na dokončené položce můžete odkaz v části **Odkazy na dokumenty**
+přejmenovat nebo odebrat. Opětovné doručení ponechá váš název
+a dříve odebrané odkazy neobnoví.
+
+Po exportu a importu do nové databáze Paperless-ngx může nový dokument
+dostat číslo dokumentu trvale smazaného před exportem. Pokud obnovený server
+používá stejnou adresu, zkontrolujte odkazy na dokumenty smazané před exportem.
+Starý odkaz může otevřít jiný dokument.
+
 ### Vypršení časového limitu a velké dávky {#handle-timeouts-and-large-batches}
 
 Paperless-ngx čeká nejvýše pět sekund na každý krok, například na připojení,
@@ -213,6 +250,7 @@ jako jejich číslice.
 | `source_url` | ne | Adresa dokumentu v tomto systému: absolutní adresa `http` nebo `https` bez uživatelského jména a hesla, nejvýše 2048 znaků. Uloží se a zobrazuje se, Inventario ji nikdy neotevírá. |
 | `seller` | ne | Nejvýše 100 znaků. |
 | `purchase_date` | ne | `YYYY-MM-DD` nebo datum a čas ve formátu RFC 3339, ze kterého se zachová datum. |
+| `asset_id` | ne | Inventární číslo existující položky ve skupině tokenu, například `A-0042`. Přijímá i text `a-42`, `A42`, `#42` nebo `42`. |
 | `amount` | ne | Číslo nula nebo větší, s nejvýše 13 číslicemi před desetinnou tečkou a nejvýše dvěma za ní, například `129.90`, volitelně za kódem měny (`EUR129.90`). |
 | `currency` | ne | Třípísmenný kód, například `EUR`. Pokud `amount` začíná kódem, musí se oba shodovat. |
 | `warranty_expires_at` | ne | Datum ve formátu `YYYY-MM-DD` nebo RFC 3339. Uloží se pouze datum. |
@@ -262,7 +300,7 @@ hodnotu `delivery`:
 
 | Doručení | Stav HTTP | Co Inventario provedlo |
 | --- | --- | --- |
-| `created` | 201 | Při prvním doručení vytvořilo koncept nebo zařadilo dávku ke skenování. |
+| `created` | 201 | Přijalo první doručení. Přímé připojení vrátí `state: "item"` a `commodity_id` položky. |
 | `unchanged` | 200 | Rozpoznalo stejná pole a stejný soubor. Opakování může dokončit rozpracované doručení. |
 | `updated` | 200 | Zapsalo nové údaje do nedotčeného konceptu nebo s nimi dokončilo rozpracované doručení. |
 | `ignored` | 200 | Ponechalo předchozí doručení. Důvod uvádí `ignored_reason`. |
@@ -283,6 +321,10 @@ Hodnota `ignored_reason` je `draft_edited` po změně konceptu nebo souboru,
 `item` po dokončení konceptu jako položky, `removed` po odstranění konceptu
 nebo položky a `scanned` po zařazení dávky ke skenování. Opakování ignorovaného doručení znovu vrátí `ignored`. Pro nový
 koncept téhož dokumentu použijte jiný `source_instance`.
+
+Změna dokumentu doručeného přímo k položce se ignoruje s důvodem `item`.
+Přidání `asset_id` k dřívějšímu doručení vrátí `target_changed`, pokud
+je koncept ještě otevřený.
 
 `state` v odpovědi říká, co se s dokumentem stalo: `pending`, dokud doručení
 nevytvořilo koncept, `batch` pro dávku zařazenou ke skenování, `draft`, dokud jeho koncept čeká ve Schránce, `item`,
@@ -310,5 +352,7 @@ na stránce Zálohování a obnovení.
 | 413 | | Dokument nebo pole jsou větší, než je povoleno. |
 | 415 | | Tělo není formulář, vícedílný formulář ani JSON. |
 | 422 | | Pole chybí, je neznámé, odeslané dvakrát nebo ve špatném formátu; odpověď ho uvádí. |
+| 422 | `intake.asset_not_found` | Inventární číslo neodpovídá dostupné položce ve skupině. Položky v Koši nejsou k dispozici. |
+| 422 | `intake.nothing_to_attach` | Při doručení k položce chybí soubor i adresa `source_url`. |
 | 423 | | Ve skupině probíhá migrace měny. Pošlete dokument znovu později. |
 | 429 | | Příliš mnoho požadavků nebo příliš mnoho nahrávání najednou. |

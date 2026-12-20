@@ -9,11 +9,50 @@ import (
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	"go.5x5.cz/inventario/registry/registrytest"
+	"go.5x5.cz/inventario/services"
 )
 
 func TestDocumentReferenceContract_Postgres(t *testing.T) {
 	fx := newFileLinkPGFixture(t)
 	registrytest.RunDocumentReferenceContract(t, fx.ctx, fx.set)
+}
+
+func TestDraftDocumentReferenceContract_Postgres(t *testing.T) {
+	fx := newFileLinkPGFixture(t)
+	registrytest.RunDraftDocumentReferenceContract(t, fx.ctx, fx.set)
+}
+
+func TestScannedDocumentReferences_Postgres(t *testing.T) {
+	c := qt.New(t)
+	fx := newFileLinkPGFixture(t)
+	regs := must.Must(fx.factorySet.CreateUserRegistrySet(fx.ctx))
+	first, _, err := regs.CommodityDraftRegistry.CreateOrGet(fx.ctx, models.CommodityDraft{
+		ClientKey: "historical-scan", Values: models.CommodityDraftValues{"name": "Drill"},
+	})
+	c.Assert(err, qt.IsNil)
+	second, _, err := regs.CommodityDraftRegistry.CreateOrGet(fx.ctx, models.CommodityDraft{
+		ClientKey: "remaining-candidate", Values: models.CommodityDraftValues{"name": "Saw"},
+	})
+	c.Assert(err, qt.IsNil)
+	doc, _, err := regs.IntakeDocumentRegistry.CreateOrGet(fx.ctx, models.IntakeDocument{
+		ExternalSystem: "paperless-ngx", ExternalDocumentID: "117", SourceURL: "https://paperless.example/documents/117/",
+		PayloadHash: "historic", Scanned: true, ScanDraftIDs: models.StringSlice{first.ID},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(regs.IntakeDocumentRegistry.RecordScannedDraft(fx.ctx, doc.ID, second.ID), qt.IsNil)
+	refs := must.Must(regs.DocumentReferenceRegistry.List(fx.ctx))
+	c.Check(refs, qt.HasLen, 0)
+	c.Assert(services.BackfillDeliveredDocumentReferences(fx.ctx, fx.factorySet), qt.IsNil)
+	backfilled := must.Must(regs.DocumentReferenceRegistry.List(fx.ctx))
+	c.Assert(backfilled, qt.HasLen, 1)
+	c.Check(backfilled[0].DraftIDs, qt.ContentEquals, []string{first.ID, second.ID})
+
+	c.Assert(regs.DocumentReferenceRegistry.DetachDraft(fx.ctx, second.ID, backfilled[0].Reference.ID), qt.IsNil)
+	c.Assert(regs.IntakeDocumentRegistry.RecordScannedDraft(fx.ctx, doc.ID, second.ID), qt.IsNil)
+	c.Assert(services.BackfillDeliveredDocumentReferences(fx.ctx, fx.factorySet), qt.IsNil)
+	remaining := must.Must(regs.DocumentReferenceRegistry.List(fx.ctx))
+	c.Assert(remaining, qt.HasLen, 1)
+	c.Check(remaining[0].DraftIDs, qt.DeepEquals, []string{first.ID})
 }
 
 func TestDocumentReferences_Postgres_GroupMove(t *testing.T) {

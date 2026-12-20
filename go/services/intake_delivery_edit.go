@@ -19,7 +19,7 @@ func (s *IntakeService) prepareDeliverySession(
 	}
 	prepare := registry.IntakeDeliveryPreparation{
 		ExpectedHash: result.Document.PayloadHash, PayloadHash: n.fingerprint(),
-		SourceName: n.SourceName, SourceURL: n.SourceURL, Candidate: candidate,
+		SourceName: n.SourceName, SourceURL: n.SourceURL, SourceTitle: n.Title, Candidate: candidate,
 	}
 	if file != nil {
 		// A legacy pending record can have saved an attachment before
@@ -78,7 +78,8 @@ func (s *IntakeService) reviseDelivery(
 	}
 	edit := registry.IntakeDeliveryEdit{
 		PayloadHash: hash, SourceName: n.SourceName, SourceURL: n.SourceURL,
-		Values: values, Candidate: candidate,
+		SourceTitle: n.Title,
+		Values:      values, Candidate: candidate,
 	}
 	if file != nil {
 		edit.File = s.deliveredFile(n, file)

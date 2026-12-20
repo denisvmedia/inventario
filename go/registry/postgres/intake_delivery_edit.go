@@ -68,10 +68,10 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 			return err
 		}
 		update := fmt.Sprintf(`
-			UPDATE %s SET payload_hash = $1, source_name = $2, source_url = $3,
-				session_id = $4, file_id = $5, file_metadata = $6, updated_at = $7, scanned = $8
-			WHERE id = $9 AND group_id = $10 RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
-		err = tx.QueryRowxContext(ctx, update, prepare.PayloadHash, prepare.SourceName, prepare.SourceURL,
+			UPDATE %s SET payload_hash = $1, source_name = $2, source_url = $3, source_title = $4,
+				session_id = $5, file_id = $6, file_metadata = $7, updated_at = $8, scanned = $9
+			WHERE id = $10 AND group_id = $11 RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
+		err = tx.QueryRowxContext(ctx, update, prepare.PayloadHash, prepare.SourceName, prepare.SourceURL, prepare.SourceTitle,
 			session.ID, fileID, metadata, session.CreatedAt, scan, id, r.groupID).StructScan(&doc)
 		prepared = err == nil
 		return err
@@ -294,6 +294,9 @@ func (r *IntakeDocumentRegistry) editDelivery(
 	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, draft models.CommodityDraft,
 	edit registry.IntakeDeliveryEdit, now time.Time,
 ) error {
+	if err := r.reviseDeliveryReference(ctx, tx, doc, draft.ID, edit); err != nil {
+		return err
+	}
 	updateDraft := fmt.Sprintf(`
 		UPDATE %s SET form_values = $1, revision = revision + 1, updated_at = $2
 		WHERE id = $3 AND revision = $4 RETURNING revision`, r.tableNames.CommodityDrafts())
@@ -306,11 +309,11 @@ func (r *IntakeDocumentRegistry) editDelivery(
 	}
 	updateDoc := fmt.Sprintf(`
 		UPDATE %s SET payload_hash = $1, source_name = $2, source_url = $3, draft_revision = $4,
-			file_id = $5, file_metadata = $6, updated_at = $7
-		WHERE id = $8 AND group_id = $9 AND payload_hash = $10 RETURNING %s`,
+			file_id = $5, file_metadata = $6, updated_at = $7, source_title = $8, reference_synced = true
+		WHERE id = $9 AND group_id = $10 AND payload_hash = $11 RETURNING %s`,
 		r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 	err := tx.QueryRowxContext(ctx, updateDoc, edit.PayloadHash, edit.SourceName, edit.SourceURL, revision,
-		doc.FileID, doc.FileMetadata, now, doc.ID, r.groupID, edit.ExpectedHash).StructScan(doc)
+		doc.FileID, doc.FileMetadata, now, edit.SourceTitle, doc.ID, r.groupID, edit.ExpectedHash).StructScan(doc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return registry.ErrRevisionConflict
 	}

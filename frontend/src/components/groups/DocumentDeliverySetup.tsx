@@ -36,6 +36,7 @@ const PAPERLESS_FIELDS = [
   ["source_url", "{{doc_url}}"],
   ["seller", "{{correspondent}}"],
   ["purchase_date", "{{created}}"],
+  ["asset_id", '{{ custom_fields | get_cf_value("Inventario asset ID", "") }}'],
   ["amount", '{{ custom_fields | get_cf_value("Price", "") }}'],
   ["warranty_expires_at", '{{ custom_fields | get_cf_value("Warranty until", "") }}'],
   [

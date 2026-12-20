@@ -1,11 +1,11 @@
 ---
 title: Documents from other systems
-description: Send invoices and receipts from Paperless-ngx or another system to Inventario for drafting or scanning in the inbox.
+description: Send documents to the Inventario inbox or attach them directly to existing items by asset ID.
 ---
 
 Another system that keeps your documents, such as
 [Paperless-ngx](https://docs.paperless-ngx.com/), can send each invoice or
-receipt to Inventario. By default, each delivery becomes a
+receipt to Inventario. A document sent without an asset ID can become a
 [draft of a new item](../items/#drafts-of-a-new-item) in the group's
 [Inbox](../inbox/), with the document attached and the details the other
 system knows already filled in. You finish the draft like any other. Groups
@@ -38,9 +38,28 @@ Paperless-ngx**, and links to the document there when its address was sent.
 The item you make from the draft keeps that link as its **Source** on the
 **Details** tab.
 
+When the delivery includes `source_url`, the document also appears under
+**Files → Linked documents** after you finish the draft. If a scan produces
+several items, each has the same document link. Paste that address on another
+item to share the link, then use **Also on** to find the other items.
+See [Link an external document](../files-and-photos/#link-an-external-document).
+
 ![The Drafts tab of the inbox with a draft marked From Paperless-ngx](../../assets/screenshots/inbox-drafts.png)
 
 ![An item made from a delivered draft, with Paperless-ngx as its Source on the Details tab](../../assets/screenshots/item-source.png)
+
+## Attach to an existing item
+
+Send `asset_id` with the item's **Asset ID**, for example `A-0042`. Inventario
+attaches the file under **Files** and adds the `document_type` tag when
+provided. An address sent as `source_url` appears under **Linked documents**.
+You can send either one or both. The item keeps its values, and the delivery
+creates no inbox draft or scan.
+
+Enter the asset ID before the first delivery. If you send the same document
+again with another ID, Inventario keeps the original association. To correct
+an attachment, link the file or address to the right item, then remove its
+link from the wrong one. See [Files and photos](../files-and-photos/).
 
 ## Set it up
 
@@ -125,6 +144,13 @@ render a value, it can omit that field and the fields after it.
 | `seller` | `{{correspondent}}` |
 | `purchase_date` | `{{created}}` |
 
+To use the same workflow for documents that belong to an existing item,
+create a text custom field named **Inventario asset ID** in Paperless-ngx.
+Add the webhook param `asset_id` after `purchase_date`, with value
+`{{ custom_fields | get_cf_value("Inventario asset ID", "") }}`.
+Fill in the asset ID on the Paperless document before running the workflow.
+Leave the field empty to use the inbox.
+
 Keep `source_instance` stable. Changing it gives each document a new identity
 in Inventario. If a workflow already sends documents without it, keep that
 field omitted to preserve their identities.
@@ -174,6 +200,15 @@ need access to the document in Paperless-ngx.
 To use the address on an existing item or share it across items, see
 [Link an external document](../files-and-photos/#link-an-external-document).
 
+On the finished item, you can rename or remove that link under
+**Linked documents**. Resending the delivery preserves your name and
+any link you removed from the item.
+
+After an export and import into a fresh Paperless-ngx database, a new document
+can reuse the number of a document permanently deleted before export. If the
+restored server uses the same address, check links to documents deleted before
+export. An old link can open a different document.
+
 ### Handle timeouts and large batches
 
 Paperless-ngx allows five seconds for each step such as connecting,
@@ -214,6 +249,7 @@ read as their digits.
 | `source_url` | no | The document's address there: an absolute `http` or `https` address without a user name or password, up to 2048 characters. It is stored and shown, never opened by Inventario. |
 | `seller` | no | Up to 100 characters. |
 | `purchase_date` | no | `YYYY-MM-DD`, or a date and time in RFC 3339 form, of which the date is kept. |
+| `asset_id` | no | The Asset ID of an existing item in the token's group, for example `A-0042`. Also accepts `a-42`, `A42`, `#42`, or `42` as text. |
 | `amount` | no | A number of zero or more with up to 13 digits before the decimal point and up to two after it, for example `129.90`, optionally after a currency code (`EUR129.90`). |
 | `currency` | no | A three-letter code such as `EUR`. When `amount` starts with a code, the two must agree. |
 | `warranty_expires_at` | no | A date as `YYYY-MM-DD` or RFC 3339. Only the date is kept. |
@@ -265,7 +301,7 @@ in the group. A repeat reuses the same delivery. The response includes a
 
 | Delivery | HTTP status | What Inventario did |
 | --- | --- | --- |
-| `created` | 201 | Created a draft or queued a batch for the first delivery. |
+| `created` | 201 | Accepted the first delivery. A direct attachment returns `state: "item"` and the item's `commodity_id`. |
 | `unchanged` | 200 | Recognized a repeat with the same fields and file. A pending delivery can finish on a repeat. |
 | `updated` | 200 | Applied the new fields to an untouched draft or finished a pending delivery with the new fields. |
 | `ignored` | 200 | Kept the previous delivery. `ignored_reason` explains what prevented the update. |
@@ -286,6 +322,10 @@ The `ignored_reason` is `draft_edited` for changes to the draft or its file,
 `item` once the draft became an item, `removed` once the draft or item was
 removed, or `scanned` for a delivery queued for AI scanning. A repeated ignored payload still answers `ignored`. To start a new
 draft for the same document, send a different `source_instance`.
+
+A change to a document delivered directly to an item is ignored with reason
+`item`. Adding `asset_id` to an earlier draft delivery returns
+`target_changed` while the draft is open.
 
 The answer's `state` says what became of the document: `pending` while the
 delivery has not made its draft yet, `batch` for the scanned delivery's batch,
@@ -314,5 +354,7 @@ there for what each restore strategy does with it.
 | 413 | | The document or the fields are larger than allowed. |
 | 415 | | The body is not a form, a multipart form or JSON. |
 | 422 | | A field is missing, unknown, sent twice or malformed; the answer names it. |
+| 422 | `intake.asset_not_found` | The asset ID does not match an available item in the group. Items in Trash are unavailable. |
+| 422 | `intake.nothing_to_attach` | A delivery to an existing item carries neither a file nor `source_url`. |
 | 423 | | A currency migration is running in the group. Send the document again later. |
 | 429 | | Too many requests, or too many uploads at once. |

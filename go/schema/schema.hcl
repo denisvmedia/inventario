@@ -2845,6 +2845,14 @@ table "intake_documents" {
     type = TEXT
     default = ""
   }
+  column "source_title" {
+    type = TEXT
+    default = ""
+  }
+  column "reference_synced" {
+    type = BOOLEAN
+    default = "false"
+  }
   column "payload_hash" {
     type = TEXT
   }
@@ -2934,6 +2942,10 @@ table "intake_documents" {
   index "idx_intake_documents_group_draft" {
     where = "draft_id IS NOT NULL"
     columns = [column.group_id, column.draft_id]
+  }
+  index "idx_intake_documents_reference_pending" {
+    where = "NOT reference_synced AND source_url <> ''"
+    columns = [column.id]
   }
   index "idx_intake_documents_scan_drafts" {
     type = "GIN"

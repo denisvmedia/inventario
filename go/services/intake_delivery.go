@@ -32,6 +32,9 @@ import (
 // record of the delivery that made it is gone. Nothing is made.
 var ErrIntakeDocumentConflict = errx.NewSentinel("another intake session or draft carries the document")
 
+var ErrIntakeAssetNotFound = errx.NewDisplayable("no item in this group has this asset ID")
+var ErrIntakeNothingToAttach = errx.NewDisplayable("deliver a file or a document address to attach to the item")
+
 // intakeDocumentTitleMaxRunes is the draft's limit on a title.
 const intakeDocumentTitleMaxRunes = 255
 
@@ -69,6 +72,8 @@ type IntakeDelivery struct {
 	DocumentType      string
 	SerialNumber      string
 	Notes             string
+	// AssetID targets an existing item when the sender supplies its displayed asset ID.
+	AssetID string
 }
 
 // IntakeDeliveredFile is the file of a delivery, already stored as a blob by
@@ -117,6 +122,7 @@ type normalizedDelivery struct {
 	DocumentType      string `json:"document_type,omitempty"`
 	SerialNumber      string `json:"serial_number,omitempty"`
 	Notes             string `json:"notes,omitempty"`
+	AssetNumber       int    `json:"asset_id,omitempty"`
 }
 
 // intakeSourceSystemPattern is the form of a source system name once
@@ -182,6 +188,13 @@ func normalizeIntakeDelivery(in IntakeDelivery, file *IntakeDeliveredFile) (norm
 		n.PurchaseDate = date
 	}
 	n.normalizeDocumentMetadata(in, errs)
+	if raw := strings.TrimSpace(in.AssetID); raw != "" {
+		if number, ok := models.ParseAssetID(raw); ok {
+			n.AssetNumber = number
+		} else {
+			errs["asset_id"] = validation.NewError("validation_intake_asset_id", "enter an asset ID such as A-0042")
+		}
+	}
 	if n.Currency != "" && !models.Currency(n.Currency).IsValid() {
 		errs["currency"] = validation.NewError("validation_intake_currency", "unknown currency code")
 	}
@@ -246,6 +259,7 @@ func checkIntakeText(in IntakeDelivery) error {
 		"document_type":       in.DocumentType,
 		"serial_number":       in.SerialNumber,
 		"notes":               in.Notes,
+		"asset_id":            in.AssetID,
 	} {
 		if !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
 			errs[name] = validation.NewError("validation_intake_text", "must be UTF-8 text without NUL characters")
@@ -398,8 +412,10 @@ func (s *IntakeService) Deliver(ctx context.Context, in IntakeDelivery, file *In
 	if err != nil {
 		return nil, err
 	}
-	if err := n.validateDraftSize(ctx); err != nil {
-		return nil, err
+	if n.AssetNumber == 0 {
+		if err := n.validateDraftSize(ctx); err != nil {
+			return nil, err
+		}
 	}
 	set, err := s.factorySet.CreateUserRegistrySet(ctx)
 	if err != nil {
@@ -412,7 +428,11 @@ func (s *IntakeService) Deliver(ctx context.Context, in IntakeDelivery, file *In
 		ExternalDocumentID: n.DocumentID,
 		SourceName:         n.SourceName,
 		SourceURL:          n.SourceURL,
+		SourceTitle:        n.Title,
 		PayloadHash:        n.fingerprint(),
+	}
+	if n.AssetNumber != 0 {
+		return s.deliverToAsset(ctx, set, n, delivered, file)
 	}
 	doc, created, err := docs.CreateOrGet(ctx, delivered)
 	if err != nil {
@@ -432,22 +452,33 @@ func (s *IntakeService) Deliver(ctx context.Context, in IntakeDelivery, file *In
 			return result, err
 		}
 	}
+	return result, s.finishDeliveredResult(ctx, set, result)
+}
+
+func (s *IntakeService) finishDeliveredResult(ctx context.Context, set *registry.Set, result *IntakeDeliveryResult) error {
 	if err := s.dropExtraSession(ctx, set, result.Document); err != nil {
-		return result, err
+		return err
 	}
 	if err := recordPromotion(ctx, set, result); err != nil {
-		return result, err
+		return err
 	}
-	if result.State, err = s.documentState(ctx, set, result.Document); err != nil {
-		return result, err
+	state, err := s.documentState(ctx, set, result.Document)
+	if err != nil {
+		return err
 	}
+	result.State = state
 	if result.State == models.IntakeDocumentItem && result.Document.CommodityID == nil {
 		// The draft became an item after recordPromotion read it.
 		if err := recordPromotion(ctx, set, result); err != nil {
-			return result, err
+			return err
 		}
 	}
-	return result, nil
+	if result.Document.SourceURL != "" && !result.Document.ReferenceSynced {
+		if err := set.IntakeDocumentRegistry.SyncDocumentReference(ctx, result.Document.ID); err != nil {
+			return errxtrace.Wrap("failed to link the delivered document", err)
+		}
+	}
+	return nil
 }
 
 // dropRefusedRecord deletes the record that a delivery refused as a conflict

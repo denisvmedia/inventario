@@ -77,7 +77,7 @@ export async function listIntakeDocuments(
     out.push({
       id: d.id,
       source,
-      draftId: a?.draft_id || null,
+      draftId: a?.draft_id ?? null,
       commodityId: a?.commodity_id || null,
       ...(a?.scan_commodity_ids?.length ? { scannedCommodityIds: a.scan_commodity_ids } : {}),
       state: toState(a?.state),

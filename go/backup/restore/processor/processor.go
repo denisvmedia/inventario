@@ -330,10 +330,6 @@ func (l *RestoreOperationProcessor) applyInbPayload(
 		return err
 	}
 
-	if err := walker.restoreIntakeDocuments(); err != nil {
-		return err
-	}
-
 	// Patch cover-photo cross-references last: only now is idMapping.Files fully
 	// populated, so a cover that points at one of the just-restored files can be
 	// resolved to its new DB id.
@@ -347,6 +343,12 @@ func (l *RestoreOperationProcessor) applyInbPayload(
 		return err
 	}
 	if err := walker.restoreDocumentReferences(); err != nil {
+		return err
+	}
+	// Older deliveries become eligible for backfill as soon as they are
+	// restored. Install the archived names and links first, so that a
+	// concurrent sweep can reuse them.
+	if err := walker.restoreIntakeDocuments(); err != nil {
 		return err
 	}
 	walker.writeItemRecordsStep()

@@ -62,6 +62,8 @@ func (w *inbWalker) applyIntakeDocument(a *types.INBIntakeDocument) (bool, error
 		ExternalDocumentID: a.ExternalDocumentID,
 		SourceName:         a.SourceName,
 		SourceURL:          a.SourceURL,
+		SourceTitle:        a.SourceTitle,
+		ReferenceSynced:    a.ReferenceSynced,
 		PayloadHash:        a.PayloadHash,
 		Scanned:            a.Scanned,
 		CreatedAt:          createdAt,
@@ -251,7 +253,7 @@ func (w *inbWalker) mapIntakeDocumentWork(a *types.INBIntakeDocument, doc *model
 	} else if kept != nil && kept.PromotedCommodityID != nil {
 		doc.CommodityID = new(*kept.PromotedCommodityID)
 	}
-	if (a.DraftMade || draftID != "") && doc.DraftID == nil {
+	if (a.DraftMade || draftID != "" || (a.CommodityID != "" && doc.CommodityID == nil)) && doc.DraftID == nil {
 		doc.DraftID = new("")
 	}
 }

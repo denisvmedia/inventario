@@ -519,8 +519,8 @@ type INBIntakeDocumentsDoc struct {
 // external system, instance and document id identify it. DraftID is the UUID
 // of the draft the delivery made when the archive carries that draft, and
 // CommodityID the UUID of the item the draft became when the archive carries
-// that item. DraftMade is set once the delivery made its draft, so a restore
-// that brings back neither still knows not to make one again. FileID refers
+// that item. DraftMade remembers completed work whose target is omitted, so
+// a repeated delivery after restore cannot create a draft for it. FileID refers
 // to the delivered file when the archive carries it. Intake sessions are not
 // backed up.
 type INBIntakeDocument struct {
@@ -530,6 +530,8 @@ type INBIntakeDocument struct {
 	ExternalDocumentID string   `json:"externalDocumentId"`
 	SourceName         string   `json:"sourceName,omitempty"`
 	SourceURL          string   `json:"sourceUrl,omitempty"`
+	SourceTitle        string   `json:"sourceTitle,omitempty"`
+	ReferenceSynced    bool     `json:"referenceSynced,omitempty"`
 	PayloadHash        string   `json:"payloadHash"`
 	DraftMade          bool     `json:"draftMade,omitempty"`
 	DraftID            string   `json:"draftId,omitempty"`

@@ -23,4 +23,5 @@ func TestDocumentReferenceContract_Memory(t *testing.T) {
 	set, err := memory.NewFactorySet().CreateUserRegistrySet(ctx)
 	c.Assert(err, qt.IsNil)
 	registrytest.RunDocumentReferenceContract(t, ctx, set)
+	registrytest.RunDraftDocumentReferenceContract(t, ctx, set)
 }

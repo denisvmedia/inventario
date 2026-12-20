@@ -122,6 +122,12 @@ func TestUserPurger_Postgres_PurgesTheUsersDrafts(t *testing.T) {
 	draft, _, err := drafts.CreateOrGet(fx.ctx, models.CommodityDraft{ClientKey: "leaving", Values: models.CommodityDraftValues{"name": "Half done"}})
 	c.Assert(err, qt.IsNil)
 	photo := fx.file(c, "photo.pdf", 10, models.FileLink{EntityType: models.FileLinkDraft, EntityID: draft.ID, Meta: models.FileLinkMetaDocuments})
+	refs, err := fx.factorySet.DocumentReferenceRegistryFactory.CreateUserRegistry(fx.ctx)
+	c.Assert(err, qt.IsNil)
+	ref, err := models.NewDocumentReference(fx.ctx, "https://paperless.example/documents/32/", "Invoice")
+	c.Assert(err, qt.IsNil)
+	_, _, err = refs.AttachDraft(fx.ctx, draft.ID, *ref)
+	c.Assert(err, qt.IsNil)
 
 	c.Assert(fx.factorySet.UserPurger.PurgeUserDependents(context.Background(), fx.user.TenantID, fx.user.ID), qt.IsNil)
 
@@ -130,6 +136,9 @@ func TestUserPurger_Postgres_PurgesTheUsersDrafts(t *testing.T) {
 	kept, err := fx.set.FileRegistry.Get(fx.ctx, photo.ID)
 	c.Assert(err, qt.IsNil)
 	c.Assert(kept.Links, qt.HasLen, 0)
+	links, err := refs.List(fx.ctx)
+	c.Assert(err, qt.IsNil)
+	c.Assert(links, qt.HasLen, 0)
 }
 
 // TestUserPurger_Postgres_PurgesTheUsersIntakeSessions covers #2810: the

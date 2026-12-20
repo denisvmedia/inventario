@@ -144,6 +144,10 @@ particular until you attach them with **Attach an existing file**.
 3. Click **Link a document**. Click its title to open it in a new tab.
    **Also on** links to the other items that share it.
 
+A [delivered document](../documents-from-other-systems/) with a source address
+appears here automatically when its draft becomes an item. Use **Also on**
+to find the other items linked to the same address.
+
 ![An item with a Paperless-ngx link shared by another item](../../assets/screenshots/item-linked-documents.png)
 
 The original file stays in the other system. Anyone with a Paperless share

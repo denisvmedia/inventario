@@ -225,6 +225,16 @@ func (r *UserPurger) purgeRemovedRows(ctx context.Context, tx *sqlx.Tx, tenantID
 		}
 		table := string(t.table(r.tableNames))
 		query := fmt.Sprintf("DELETE FROM %s WHERE tenant_id = $1 AND %s = $2", table, t.userColumn)
+		if table == string(r.tableNames.CommodityDrafts()) {
+			var removed []string
+			if err := tx.SelectContext(ctx, &removed, query+" RETURNING id", tenantID, userID); err != nil {
+				return errxtrace.Wrap("failed to purge the user's drafts", err)
+			}
+			if err := dropDocumentReferenceTargets(ctx, tx, r.tableNames, models.DocumentReferenceEntityDraft, removed); err != nil {
+				return errxtrace.Wrap("failed to purge references to the user's drafts", err)
+			}
+			continue
+		}
 		if _, err := tx.ExecContext(ctx, query, tenantID, userID); err != nil {
 			return errxtrace.Wrap(
 				"failed to purge the user's rows",

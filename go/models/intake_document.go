@@ -45,10 +45,11 @@ const (
 type IntakeDeliveryIgnoredReason string
 
 const (
-	IntakeDeliveryDraftEdited IntakeDeliveryIgnoredReason = "draft_edited"
-	IntakeDeliveryItem        IntakeDeliveryIgnoredReason = "item"
-	IntakeDeliveryRemoved     IntakeDeliveryIgnoredReason = "removed"
-	IntakeDeliveryScanned     IntakeDeliveryIgnoredReason = "scanned"
+	IntakeDeliveryDraftEdited   IntakeDeliveryIgnoredReason = "draft_edited"
+	IntakeDeliveryItem          IntakeDeliveryIgnoredReason = "item"
+	IntakeDeliveryRemoved       IntakeDeliveryIgnoredReason = "removed"
+	IntakeDeliveryScanned       IntakeDeliveryIgnoredReason = "scanned"
+	IntakeDeliveryTargetChanged IntakeDeliveryIgnoredReason = "target_changed"
 )
 
 const (
@@ -123,6 +124,14 @@ type IntakeDocument struct {
 	//ptah:schema:field name="source_url" type="TEXT" not_null="true" default=""
 	SourceURL string `json:"source_url" db:"source_url"`
 
+	//ptah:schema:field name="source_title" type="TEXT" not_null="true" default=""
+	SourceTitle string `json:"-" db:"source_title" userinput:"false"`
+
+	// ReferenceSynced records that the delivery's reference has been
+	// associated. Replays must respect a member's later unlink.
+	//ptah:schema:field name="reference_synced" type="BOOLEAN" not_null="true" default="false"
+	ReferenceSynced bool `json:"-" db:"reference_synced" userinput:"false"`
+
 	//ptah:schema:field name="payload_hash" type="TEXT" not_null="true"
 	PayloadHash string `json:"-" db:"payload_hash" userinput:"false"`
 
@@ -176,6 +185,21 @@ func (d *IntakeDocument) DraftClientKey() string {
 	return IntakeDeliveredDraftClientKey(d.ExternalSystem, d.ExternalInstance, d.ExternalDocumentID)
 }
 
+// ReferenceTargets identifies the rows that can carry the delivery's link.
+// The associations of a scanned delivery do not use the single-draft fields.
+func (d *IntakeDocument) ReferenceTargets() (draftIDs, itemIDs []string) {
+	if d.Scanned {
+		return d.ScanDraftIDs, d.ScanCommodityIDs
+	}
+	if d.CommodityID != nil {
+		return nil, []string{*d.CommodityID}
+	}
+	if d.DraftID != nil {
+		return []string{*d.DraftID}, nil
+	}
+	return nil, nil
+}
+
 // IntakeFileMetadata captures user-editable file metadata and its update
 // time. A rename or retag still counts after a member restores the old values.
 func IntakeFileMetadata(file *FileEntity) string {
@@ -198,6 +222,9 @@ func (d *IntakeDocument) HasDeliveredDraftLink() bool {
 
 // IntakeDocumentIndexes defines the postgres indexes for intake_documents.
 type IntakeDocumentIndexes struct {
+	//ptah:schema:index name="idx_intake_documents_reference_pending" fields="id" table="intake_documents" condition="NOT reference_synced AND source_url <> ''"
+	_ int
+
 	//ptah:schema:index name="idx_intake_documents_scan_drafts" fields="scan_draft_ids" type="GIN" table="intake_documents"
 	_ int
 

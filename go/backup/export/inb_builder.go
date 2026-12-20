@@ -86,6 +86,8 @@ type inbBuilder struct {
 	// intakeDocuments are the documents other systems delivered, in a
 	// whole-group export; commodityUUIDByDBID resolves the items they name.
 	intakeDocuments []*models.IntakeDocument
+	// References are read before their draft and item targets.
+	documentReferences []registry.LinkedDocumentReference
 	// itemTypes are the group's item types in list order; usedItemTypes
 	// collects the slugs the planned items have.
 	itemTypes     []*models.ItemType
@@ -360,6 +362,9 @@ func (b *inbBuilder) preload(scope *inbScope) error {
 	if err := b.loadIntakeDocuments(scope); err != nil {
 		return err
 	}
+	if err := b.loadDocumentReferences(); err != nil {
+		return err
+	}
 
 	// The drafts are read before the items, in a transaction of their own.
 	// A promotion that commits between the two reads then leaves the archive
@@ -488,7 +493,12 @@ func (b *inbBuilder) loadDrafts(scope *inbScope) error {
 // the items were read. The open drafts the archive carries stay the ones
 // loadDrafts read.
 func (b *inbBuilder) loadPromotions(scope *inbScope) error {
-	if !scope.wholeClass || len(b.intakeDocuments) == 0 || b.svc.factorySet.CommodityDraftRegistryFactory == nil {
+	if !scope.wholeClass || b.svc.factorySet.CommodityDraftRegistryFactory == nil {
+		return nil
+	}
+	if len(b.intakeDocuments) == 0 && !slices.ContainsFunc(b.documentReferences, func(link registry.LinkedDocumentReference) bool {
+		return len(link.DraftIDs) > 0
+	}) {
 		return nil
 	}
 	reg, err := b.svc.factorySet.CommodityDraftRegistryFactory.CreateUserRegistry(b.ctx)
@@ -602,6 +612,8 @@ func (b *inbBuilder) planIntakeDocuments() (plannedIntakeDocuments, error) {
 			ExternalDocumentID: d.ExternalDocumentID,
 			SourceName:         d.SourceName,
 			SourceURL:          d.SourceURL,
+			SourceTitle:        d.SourceTitle,
+			ReferenceSynced:    d.ReferenceSynced,
 			PayloadHash:        d.PayloadHash,
 			DraftMade:          d.DraftID != nil,
 			DraftRevision:      d.DraftRevision,
@@ -625,6 +637,9 @@ func (b *inbBuilder) planIntakeDocuments() (plannedIntakeDocuments, error) {
 		}
 		if commodityID != nil {
 			entry.CommodityID = b.commodityUUIDByDBID[*commodityID]
+			// A delivery whose target is omitted has already finished. Use
+			// the archive's existing marker for work that no longer exists.
+			entry.DraftMade = entry.DraftMade || entry.CommodityID == ""
 		}
 		doc.Documents = append(doc.Documents, entry)
 	}

@@ -92,3 +92,59 @@ func RunDocumentReferenceContract(t *testing.T, ctx context.Context, set *regist
 	c.Assert(err, qt.IsNil)
 	c.Check(list, qt.HasLen, 0)
 }
+
+func RunDraftDocumentReferenceContract(t *testing.T, ctx context.Context, set *registry.Set) {
+	c := qt.New(t)
+	makeDraft := func(key string) *models.CommodityDraft {
+		draft, _, err := set.CommodityDraftRegistry.CreateOrGet(ctx, models.CommodityDraft{
+			ClientKey: key, Values: models.CommodityDraftValues{"name": "Drill"},
+		})
+		c.Assert(err, qt.IsNil)
+		return draft
+	}
+	draft := makeDraft("valid-draft-reference")
+	discard := makeDraft("discarded-draft-reference")
+	refs := set.DocumentReferenceRegistry
+	ref, err := models.NewDocumentReference(ctx, "https://docs.example/documents/55/", "Invoice")
+	c.Assert(err, qt.IsNil)
+	first, created, err := refs.AttachDraft(ctx, draft.ID, *ref)
+	c.Assert(err, qt.IsNil)
+	c.Check(created, qt.IsTrue)
+	c.Check(first.DraftIDs, qt.DeepEquals, []string{draft.ID})
+	c.Check(first.CommodityIDs, qt.HasLen, 0)
+	repeat, created, err := refs.AttachDraft(ctx, draft.ID, *ref)
+	c.Assert(err, qt.IsNil)
+	c.Check(created, qt.IsFalse)
+	c.Check(repeat.DraftIDs, qt.DeepEquals, []string{draft.ID})
+	_, _, err = refs.AttachDraft(ctx, "missing-draft", *ref)
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
+	c.Assert(refs.DetachDraft(ctx, draft.ID, first.Reference.ID), qt.IsNil)
+	second, _, err := refs.AttachDraft(ctx, draft.ID, *ref)
+	c.Assert(err, qt.IsNil)
+	promoted, err := set.CommodityDraftRegistry.Promote(ctx, draft.ID, draft.Revision, "promote-with-reference", models.Commodity{
+		Name: "Drill", ShortName: "Drill", Type: models.CommodityTypeOther, Count: 1,
+		Status: models.CommodityStatusInUse, Tags: models.ValuerSlice[string]{},
+	})
+	c.Assert(err, qt.IsNil)
+	linked, err := refs.ListByCommodities(ctx, promoted.Commodity.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(linked, qt.HasLen, 1)
+	c.Check(linked[0].Reference.ID, qt.Equals, second.Reference.ID)
+	c.Check(linked[0].DraftIDs, qt.HasLen, 0)
+	_, _, err = refs.AttachDraft(ctx, draft.ID, *ref)
+	c.Check(err, qt.ErrorIs, registry.ErrDraftPromoted)
+
+	ref, err = models.NewDocumentReference(ctx, "https://docs.example/documents/56/", "Unused")
+	c.Assert(err, qt.IsNil)
+	_, _, err = refs.AttachDraft(ctx, discard.ID, *ref)
+	c.Assert(err, qt.IsNil)
+	_, err = set.CommodityDraftRegistry.MarkDiscarding(ctx, discard.ID)
+	c.Assert(err, qt.IsNil)
+	_, _, err = refs.AttachDraft(ctx, discard.ID, *ref)
+	c.Check(err, qt.ErrorIs, registry.ErrDraftDiscarded)
+	c.Assert(set.CommodityDraftRegistry.DeleteDiscarding(ctx, discard.ID), qt.IsNil)
+	all, err := refs.List(ctx)
+	c.Assert(err, qt.IsNil)
+	c.Assert(all, qt.HasLen, 1)
+	c.Check(all[0].Reference.ID, qt.Equals, second.Reference.ID)
+}

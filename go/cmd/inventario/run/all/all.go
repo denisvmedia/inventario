@@ -93,6 +93,8 @@ func (c *Command) run() error {
 
 	stopIntake := bootstrap.StartIntakeWorker(ctx, rs, c.cfg)
 	defer stopIntake()
+	stopDocumentReferenceBackfill := bootstrap.StartDocumentReferenceBackfill(ctx, rs, c.cfg)
+	defer stopDocumentReferenceBackfill()
 
 	stopRefreshTokenCleanup := bootstrap.StartRefreshTokenCleanupWorker(ctx, rs, c.cfg)
 	defer stopRefreshTokenCleanup()

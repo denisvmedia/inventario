@@ -18,14 +18,20 @@ import (
 )
 
 type DocumentReferenceRegistryFactory struct {
-	mu    sync.RWMutex
-	rows  map[string]*documentReferenceRow
-	items *Registry[models.Commodity, *models.Commodity]
+	mu     sync.RWMutex
+	rows   map[string]*documentReferenceRow
+	items  *Registry[models.Commodity, *models.Commodity]
+	drafts *CommodityDraftRegistryFactory
+}
+
+type documentLinkTarget struct {
+	kind string
+	id   string
 }
 
 type documentReferenceRow struct {
 	reference models.DocumentReference
-	links     map[string]models.DocumentReferenceLink
+	links     map[documentLinkTarget]models.DocumentReferenceLink
 }
 
 func NewDocumentReferenceRegistryFactory(items *CommodityRegistryFactory) *DocumentReferenceRegistryFactory {
@@ -90,7 +96,7 @@ func (r *DocumentReferenceRegistry) list(commodityIDs []string) []registry.Linke
 			continue
 		}
 		if len(commodityIDs) != 0 && !slices.ContainsFunc(commodityIDs, func(id string) bool {
-			_, linked := row.links[id]
+			_, linked := row.links[documentLinkTarget{models.DocumentReferenceEntityCommodity, id}]
 			return linked
 		}) {
 			continue
@@ -107,12 +113,18 @@ func (r *DocumentReferenceRegistry) list(commodityIDs []string) []registry.Linke
 }
 
 func (row *documentReferenceRow) view() registry.LinkedDocumentReference {
-	linked := make([]string, 0, len(row.links))
-	for commodityID := range row.links {
-		linked = append(linked, commodityID)
+	result := registry.LinkedDocumentReference{Reference: new(row.reference), CommodityIDs: []string{}}
+	for target := range row.links {
+		switch target.kind {
+		case models.DocumentReferenceEntityCommodity:
+			result.CommodityIDs = append(result.CommodityIDs, target.id)
+		case models.DocumentReferenceEntityDraft:
+			result.DraftIDs = append(result.DraftIDs, target.id)
+		}
 	}
-	slices.Sort(linked)
-	return registry.LinkedDocumentReference{Reference: new(row.reference), CommodityIDs: linked}
+	slices.Sort(result.CommodityIDs)
+	slices.Sort(result.DraftIDs)
+	return result
 }
 
 func (r *DocumentReferenceRegistry) Attach(
@@ -136,27 +148,70 @@ func (r *DocumentReferenceRegistry) AttachAll(
 	if err := r.checkReferenceItems(commodityIDs); err != nil {
 		return registry.LinkedDocumentReference{}, false, err
 	}
+	result, created := r.attachLocked(models.DocumentReferenceEntityCommodity, commodityIDs, ref)
+	return result, created, nil
+}
+
+func (r *DocumentReferenceRegistry) AttachDraft(
+	ctx context.Context, draftID string, ref models.DocumentReference,
+) (registry.LinkedDocumentReference, bool, error) {
+	if err := r.requireGroup(); err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	if err := ref.ValidateFields(ctx); err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	f := r.factory.drafts
+	if f == nil {
+		return registry.LinkedDocumentReference{}, false, registry.ErrNotFound
+	}
+	f.writes.Lock()
+	defer f.writes.Unlock()
+	drafts, err := f.CreateUserRegistry(ctx)
+	if err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	draft, err := drafts.Get(ctx, draftID)
+	if err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	if err := checkOpen(draft); err != nil {
+		return registry.LinkedDocumentReference{}, false, err
+	}
+	result, created := r.attachLocked(models.DocumentReferenceEntityDraft, []string{draftID}, ref)
+	return result, created, nil
+}
+
+// attachLocked runs with the target locked against removal or promotion.
+func (r *DocumentReferenceRegistry) attachLocked(kind string, ids []string, ref models.DocumentReference) (registry.LinkedDocumentReference, bool) {
+	f := r.factory
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	return r.attachTargets(kind, ids, ref)
+}
+
+func (r *DocumentReferenceRegistry) attachTargets(kind string, ids []string, ref models.DocumentReference) (registry.LinkedDocumentReference, bool) {
+	f := r.factory
 	row := r.findByURL(ref.URL)
 	created := row == nil
 	if created {
 		ref.TenantGroupAwareEntityID = r.newEntityID(ref.UUID)
 		ref.URLKey = ref.IndexURL()
 		ref.StampCreated(time.Now())
-		row = &documentReferenceRow{reference: ref, links: make(map[string]models.DocumentReferenceLink)}
+		row = &documentReferenceRow{reference: ref, links: make(map[documentLinkTarget]models.DocumentReferenceLink)}
 		f.rows[ref.ID] = row
 	}
-	for _, id := range commodityIDs {
-		if _, linked := row.links[id]; !linked {
-			row.links[id] = models.DocumentReferenceLink{
+	for _, id := range ids {
+		target := documentLinkTarget{kind, id}
+		if _, linked := row.links[target]; !linked {
+			row.links[target] = models.DocumentReferenceLink{
 				TenantGroupAwareEntityID: r.newEntityID(""),
-				ReferenceID:              row.reference.ID, EntityType: models.DocumentReferenceEntityCommodity,
+				ReferenceID:              row.reference.ID, EntityType: kind,
 				EntityID: id, CreatedAt: time.Now().UTC(),
 			}
 		}
 	}
-	return row.view(), created, nil
+	return row.view(), created
 }
 
 func (r *DocumentReferenceRegistry) checkReferenceItems(commodityIDs []string) error {
@@ -225,6 +280,14 @@ func (r *DocumentReferenceRegistry) Rename(ctx context.Context, id, title string
 }
 
 func (r *DocumentReferenceRegistry) Detach(_ context.Context, commodityID, referenceID string) error {
+	return r.detach(documentLinkTarget{models.DocumentReferenceEntityCommodity, commodityID}, referenceID)
+}
+
+func (r *DocumentReferenceRegistry) DetachDraft(_ context.Context, draftID, referenceID string) error {
+	return r.detach(documentLinkTarget{models.DocumentReferenceEntityDraft, draftID}, referenceID)
+}
+
+func (r *DocumentReferenceRegistry) detach(target documentLinkTarget, referenceID string) error {
 	if err := r.requireGroup(); err != nil {
 		return err
 	}
@@ -234,10 +297,10 @@ func (r *DocumentReferenceRegistry) Detach(_ context.Context, commodityID, refer
 	if row == nil || !r.visible(row) {
 		return registry.ErrNotFound
 	}
-	if _, linked := row.links[commodityID]; !linked {
+	if _, linked := row.links[target]; !linked {
 		return registry.ErrNotFound
 	}
-	delete(row.links, commodityID)
+	delete(row.links, target)
 	if len(row.links) == 0 {
 		delete(r.factory.rows, referenceID)
 	}
@@ -245,12 +308,31 @@ func (r *DocumentReferenceRegistry) Detach(_ context.Context, commodityID, refer
 }
 
 func (f *DocumentReferenceRegistryFactory) dropCommodity(commodityID string) {
+	f.dropTarget(documentLinkTarget{models.DocumentReferenceEntityCommodity, commodityID})
+}
+
+func (f *DocumentReferenceRegistryFactory) dropTarget(target documentLinkTarget) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for id, row := range f.rows {
-		delete(row.links, commodityID)
+		delete(row.links, target)
 		if len(row.links) == 0 {
 			delete(f.rows, id)
+		}
+	}
+}
+
+func (f *DocumentReferenceRegistryFactory) promoteDraftLinks(draftID, itemID string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	from := documentLinkTarget{models.DocumentReferenceEntityDraft, draftID}
+	to := documentLinkTarget{models.DocumentReferenceEntityCommodity, itemID}
+	for _, row := range f.rows {
+		if link, ok := row.links[from]; ok {
+			delete(row.links, from)
+			link.EntityType = to.kind
+			link.EntityID = to.id
+			row.links[to] = link
 		}
 	}
 }

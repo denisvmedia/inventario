@@ -16,7 +16,7 @@ type IntakeDocumentView struct {
 	*models.IntakeDocument
 	State         models.IntakeDocumentState         `json:"state" example:"draft" enums:"pending,batch,draft,item,removed"`
 	Delivery      models.IntakeDeliveryOutcome       `json:"delivery,omitempty" enums:"created,unchanged,updated,ignored"`
-	IgnoredReason models.IntakeDeliveryIgnoredReason `json:"ignored_reason,omitempty" enums:"draft_edited,item,removed,scanned"`
+	IgnoredReason models.IntakeDeliveryIgnoredReason `json:"ignored_reason,omitempty" enums:"draft_edited,item,removed,scanned,target_changed"`
 }
 
 // IntakeDocumentResponseData is the resource object of a delivered document.
@@ -117,4 +117,6 @@ type IntakeDeliveryRequest struct {
 	SerialNumber string `json:"serial_number" example:"A-0042"`
 	// Notes becomes the draft's Notes. The item editor allows 1,000 UTF-16 code units.
 	Notes string `json:"notes" example:"Keep with the drill"`
+	// AssetID attaches the document to an existing item. Empty makes a draft.
+	AssetID string `json:"asset_id" example:"A-0042"`
 }

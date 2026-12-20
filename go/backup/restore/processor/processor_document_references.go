@@ -50,7 +50,7 @@ func (w *inbWalker) applyDocumentReference(reg registry.DocumentReferenceRegistr
 		return false, errors.New("invalid document reference timestamp")
 	}
 	if w.options.DryRun {
-		return len(entry.CommodityIDs) != 0, nil
+		return len(entry.CommodityIDs) != 0 || len(entry.DraftIDs) != 0, nil
 	}
 	ids := make([]string, 0, len(entry.CommodityIDs))
 	for _, alias := range entry.CommodityIDs {
@@ -58,12 +58,49 @@ func (w *inbWalker) applyDocumentReference(reg registry.DocumentReferenceRegistr
 			ids = append(ids, id)
 		}
 	}
-	if len(ids) == 0 {
+	if len(ids) != 0 {
+		if _, _, err := reg.AttachAll(w.ctx, ids, *ref); err != nil {
+			return false, errors.New("failed to restore document reference links")
+		}
+	}
+	attached := len(ids) != 0
+	for _, alias := range entry.DraftIDs {
+		id := w.draftIDs[alias]
+		if kept := w.keptDrafts[alias]; id == "" && kept != nil {
+			id = kept.ID
+		}
+		if id == "" {
+			continue
+		}
+		ok, err := w.restoreDraftReference(reg, id, *ref)
+		if err != nil {
+			return false, err
+		}
+		attached = attached || ok
+	}
+	return attached, nil
+}
+
+func (w *inbWalker) restoreDraftReference(reg registry.DocumentReferenceRegistry, draftID string, ref models.DocumentReference) (bool, error) {
+	_, _, err := reg.AttachDraft(w.ctx, draftID, ref)
+	if errors.Is(err, registry.ErrDraftPromoted) {
+		drafts, readErr := w.proc.factorySet.CommodityDraftRegistryFactory.CreateUserRegistry(w.ctx)
+		if readErr != nil {
+			return false, readErr
+		}
+		draft, readErr := drafts.Get(w.ctx, draftID)
+		if readErr != nil {
+			return false, readErr
+		}
+		if draft.PromotedCommodityID != nil {
+			_, _, err = reg.Attach(w.ctx, *draft.PromotedCommodityID, ref)
+		}
+	}
+	if errors.Is(err, registry.ErrNotFound) || errors.Is(err, registry.ErrDraftDiscarded) {
 		return false, nil
 	}
-	_, _, err = reg.AttachAll(w.ctx, ids, *ref)
 	if err != nil {
-		return false, errors.New("failed to restore document reference links")
+		return false, errors.New("failed to restore draft document reference")
 	}
 	return true, nil
 }

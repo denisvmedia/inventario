@@ -172,7 +172,10 @@ func escapeReferenceQuery(raw string) string {
 	return b.String()
 }
 
-const DocumentReferenceEntityCommodity = "commodity"
+const (
+	DocumentReferenceEntityCommodity = "commodity"
+	DocumentReferenceEntityDraft     = "draft"
+)
 
 // DocumentReferenceLink attaches a reference to one item. Links survive
 // soft deletion and are removed when the item is purged.
@@ -220,7 +223,7 @@ func (l *DocumentReferenceLink) ValidateWithContext(ctx context.Context) error {
 	return validation.ValidateStructWithContext(ctx, l,
 		validation.Field(&l.TenantGroupAwareEntityID),
 		validation.Field(&l.ReferenceID, rules.NotEmpty),
-		validation.Field(&l.EntityType, validation.Required, validation.In(DocumentReferenceEntityCommodity)),
+		validation.Field(&l.EntityType, validation.Required, validation.In(DocumentReferenceEntityCommodity, DocumentReferenceEntityDraft)),
 		validation.Field(&l.EntityID, rules.NotEmpty),
 	)
 }

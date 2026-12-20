@@ -215,6 +215,8 @@ var (
 	// already become an item (#2812).
 	ErrDraftPromoted = errx.NewSentinel("the draft has already been turned into an item")
 
+	ErrDeliveryAssetNotFound = errx.NewSentinel("the delivery's asset is missing or in Trash")
+
 	// ErrDraftDiscarded is returned when a save, a promotion, an attachment
 	// or a create with its client key reaches a draft whose discard has
 	// begun (#2812).

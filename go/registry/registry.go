@@ -2111,6 +2111,7 @@ type IntakeDeliveryEdit struct {
 	PayloadHash      string
 	SourceName       string
 	SourceURL        string
+	SourceTitle      string
 	Values           models.CommodityDraftValues
 	Candidate        models.IntakeCandidate
 	// File is the uploaded attachment, if supplied. The registry may
@@ -2130,6 +2131,7 @@ type IntakeDeliveryPreparation struct {
 	PayloadHash  string
 	SourceName   string
 	SourceURL    string
+	SourceTitle  string
 	Candidate    models.IntakeCandidate
 	File         *models.FileEntity
 	// ScanQueueLimit opts into a queued scan when positive.
@@ -2148,6 +2150,15 @@ type IntakeDeliveryWrite struct {
 	Session       *models.IntakeSession
 	File          *models.FileEntity
 	IgnoredReason models.IntakeDeliveryIgnoredReason
+}
+
+// IntakeAssetDelivery links an optional file and reference to an existing
+// asset, with the receipt of the delivery recorded in the same write.
+type IntakeAssetDelivery struct {
+	AssetNumber int
+	Document    models.IntakeDocument
+	File        *models.FileEntity
+	Reference   *models.DocumentReference
 }
 
 // IntakeDocumentRegistry is the group-scoped registry of the documents other
@@ -2184,6 +2195,12 @@ type IntakeDocumentRegistry interface {
 	// promotion already ran, it records the item as well.
 	RecordScannedDraft(ctx context.Context, documentID, draftID string) error
 
+	// ReferenceBackfillPage lists unprocessed deliveries with known target IDs
+	// in ID order. A service registry walks all groups. Synchronization runs
+	// through a registry scoped to each delivery's own group.
+	ReferenceBackfillPage(ctx context.Context, after string, limit int) ([]*models.IntakeDocument, error)
+	SyncDocumentReference(ctx context.Context, id string) error
+
 	// PrepareDelivery creates and records a session, its delivered candidate,
 	// and its file link together with the selected document fingerprint.
 	// If another call prepared the document or advanced it, it returns
@@ -2197,6 +2214,11 @@ type IntakeDocumentRegistry interface {
 	// ErrRevisionConflict. A draft the delivery cannot replace is left as
 	// is and returned with an ignored reason.
 	ReviseDelivery(ctx context.Context, id string, edit IntakeDeliveryEdit) (*IntakeDeliveryWrite, error)
+
+	// DeliverToAsset creates the document and its attachments in one write.
+	// An existing delivery keeps its original target. ErrDeliveryAssetNotFound
+	// means the item could not be locked and nothing was created.
+	DeliverToAsset(ctx context.Context, delivery IntakeAssetDelivery) (*IntakeDeliveryWrite, bool, error)
 
 	// ListByDrafts returns the group's documents whose DraftID is one of
 	// draftIDs, oldest first.
