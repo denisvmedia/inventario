@@ -273,6 +273,9 @@ func (w *IntakeWorker) process(ctx context.Context, reg registry.IntakeRegistry,
 		ItemTypes:             w.itemTypes(author.ctx, log),
 		CustomFields:          scanFields,
 	}
+	if currency := scannedCurrency(src.DeliveredFields); currency.IsValid() {
+		input.PreferredCurrencyCode = string(currency)
+	}
 	if src.OneItem {
 		input.HintFromUser = intakeOneItemHint
 	}
@@ -282,7 +285,7 @@ func (w *IntakeWorker) process(ctx context.Context, reg registry.IntakeRegistry,
 		return
 	}
 
-	candidates := intakeCandidatesFromScan(result, fieldDefs)
+	candidates := mergeDeliveredScanFields(src.DeliveredFields, intakeCandidatesFromScan(result, fieldDefs))
 	if src.OneItem && len(candidates) > 1 {
 		// The files show one item: keep the most prominent product.
 		candidates = candidates[:1]

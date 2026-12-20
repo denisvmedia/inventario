@@ -14,7 +14,7 @@ import (
 // draft was discarded or the item deleted.
 type IntakeDocumentView struct {
 	*models.IntakeDocument
-	State         models.IntakeDocumentState         `json:"state" example:"draft" enums:"pending,draft,item,removed"`
+	State         models.IntakeDocumentState         `json:"state" example:"draft" enums:"pending,batch,draft,item,removed"`
 	Delivery      models.IntakeDeliveryOutcome       `json:"delivery,omitempty" enums:"created,unchanged,updated,ignored"`
 	IgnoredReason models.IntakeDeliveryIgnoredReason `json:"ignored_reason,omitempty" enums:"draft_edited,item,removed,scanned"`
 }

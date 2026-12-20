@@ -6,7 +6,7 @@ import type { Schema } from "@/types"
 
 type DocumentsEnvelope = Schema<"jsonapi.IntakeDocumentsResponse">
 
-export type IntakeDocumentState = "pending" | "draft" | "item" | "removed"
+export type IntakeDocumentState = "pending" | "batch" | "draft" | "item" | "removed"
 
 // The other system a draft or an item came from, as shown to the member.
 export interface DocumentSource {
@@ -21,6 +21,7 @@ export interface IntakeDocument {
   source: DocumentSource
   draftId: string | null
   commodityId: string | null
+  scannedCommodityIds?: string[]
   state: IntakeDocumentState
 }
 
@@ -50,7 +51,7 @@ export function toDocumentSource(
 }
 
 function toState(raw: string | undefined): IntakeDocumentState {
-  return raw === "pending" || raw === "item" || raw === "removed" ? raw : "draft"
+  return raw === "pending" || raw === "batch" || raw === "item" || raw === "removed" ? raw : "draft"
 }
 
 export interface IntakeDocumentsQuery {
@@ -78,6 +79,7 @@ export async function listIntakeDocuments(
       source,
       draftId: a?.draft_id || null,
       commodityId: a?.commodity_id || null,
+      ...(a?.scan_commodity_ids?.length ? { scannedCommodityIds: a.scan_commodity_ids } : {}),
       state: toState(a?.state),
     })
   }

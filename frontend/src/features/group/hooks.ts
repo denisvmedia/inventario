@@ -18,10 +18,12 @@ import {
   createInvite,
   deleteGroup,
   getCollectionSet,
+  getDeliveredDocumentScan,
   getGroup,
   getGroupAIVision,
   listGroupAIModels,
   putGroupAIVision,
+  putDeliveredDocumentScan,
   testGroupAIProvider,
   leaveGroup,
   listGroups,
@@ -337,6 +339,26 @@ export function useGroupAIVision(groupId: string, { enabled = true }: { enabled?
   })
 }
 
+export function useDeliveredDocumentScan(groupId: string) {
+  return useQuery({
+    queryKey: groupKeys.deliveredDocumentScan(groupId),
+    queryFn: ({ signal }) => getDeliveredDocumentScan(groupId, signal),
+    enabled: !!groupId,
+  })
+}
+
+export function useSaveDeliveredDocumentScan(groupId: string) {
+  const queryClient = useQueryClient()
+  const queryKey = groupKeys.deliveredDocumentScan(groupId)
+  return useMutation({
+    mutationFn: (enabled: boolean) => putDeliveredDocumentScan(groupId, enabled),
+    onSuccess: async (data) => {
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, data)
+    },
+  })
+}
+
 // Saves a group's AI settings. Whether AI scanning is available in the
 // group may change, so the group's intake limits are read again.
 export function useSaveGroupAIVision(groupId: string, groupSlug: string | null) {
@@ -352,6 +374,7 @@ export function useSaveGroupAIVision(groupId: string, groupSlug: string | null) 
     onSuccess: async (data) => {
       await queryClient.cancelQueries({ queryKey: groupKeys.aiVision(groupId) })
       queryClient.setQueryData(groupKeys.aiVision(groupId), data)
+      void queryClient.invalidateQueries({ queryKey: groupKeys.deliveredDocumentScan(groupId) })
       if (groupSlug) void queryClient.invalidateQueries({ queryKey: intakeKeys.limits(groupSlug) })
     },
     onError: () => queryClient.invalidateQueries({ queryKey: groupKeys.aiVision(groupId) }),

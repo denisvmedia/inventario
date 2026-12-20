@@ -187,14 +187,16 @@ func (r *IntakeDocumentRegistry) CreateOrGet(ctx context.Context, doc models.Int
 		insert := fmt.Sprintf(`
 			INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id,
 				external_system, external_instance, external_document_id, source_name, source_url,
-				payload_hash, file_id, session_id, draft_id, commodity_id, created_at, updated_at, draft_revision, file_metadata)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+				payload_hash, file_id, session_id, draft_id, commodity_id, created_at, updated_at, draft_revision, file_metadata,
+				scanned, scan_draft_ids, scan_commodity_ids)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 			ON CONFLICT (group_id, external_system, external_instance, external_document_id) DO NOTHING
 			RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 		err := tx.QueryRowxContext(ctx, insert,
 			doc.ID, doc.UUID, doc.TenantID, doc.GroupID, doc.CreatedByUserID,
 			doc.ExternalSystem, doc.ExternalInstance, doc.ExternalDocumentID, doc.SourceName, doc.SourceURL,
 			doc.PayloadHash, doc.FileID, doc.SessionID, doc.DraftID, doc.CommodityID, doc.CreatedAt, doc.UpdatedAt, doc.DraftRevision, doc.FileMetadata,
+			doc.Scanned, doc.ScanDraftIDs, doc.ScanCommodityIDs,
 		).StructScan(&stored)
 		if err == nil {
 			created = true
@@ -294,17 +296,47 @@ func (r *IntakeDocumentRegistry) RecordProgress(ctx context.Context, id string, 
 	return &doc, nil
 }
 
+func (r *IntakeDocumentRegistry) RecordScannedDraft(ctx context.Context, documentID, draftID string) error {
+	if err := r.requireGroup(); err != nil {
+		return err
+	}
+	return r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`SELECT promoted_commodity_id FROM %s WHERE id = $1 AND group_id = $2 FOR SHARE`,
+			r.tableNames.CommodityDrafts())
+		var itemID *string
+		if err := tx.GetContext(ctx, &itemID, query, draftID, r.groupID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return registry.ErrNotFound
+			}
+			return err
+		}
+		update := fmt.Sprintf(`
+			UPDATE %s SET
+				scan_draft_ids = CASE WHEN scan_draft_ids ? $1 THEN scan_draft_ids
+					ELSE COALESCE(scan_draft_ids, '[]'::jsonb) || to_jsonb($1::text) END,
+				scan_commodity_ids = CASE WHEN $2::text IS NULL OR scan_commodity_ids ? $2 THEN scan_commodity_ids
+					ELSE COALESCE(scan_commodity_ids, '[]'::jsonb) || to_jsonb($2::text) END,
+				updated_at = $3
+			WHERE id = $4 AND group_id = $5 AND scanned`, r.tableNames.IntakeDocuments())
+		found, err := execAffected(ctx, tx, update, draftID, itemID, time.Now().UTC(), documentID, r.groupID)
+		if err == nil && !found {
+			return intakeDocumentNotFound(documentID)
+		}
+		return err
+	})
+}
+
 func (r *IntakeDocumentRegistry) ListByDrafts(ctx context.Context, draftIDs ...string) ([]*models.IntakeDocument, error) {
-	return r.listBy(ctx, "draft_id", draftIDs)
+	return r.listBy(ctx, "draft_id", "scan_draft_ids", draftIDs)
 }
 
 func (r *IntakeDocumentRegistry) ListByCommodities(ctx context.Context, commodityIDs ...string) ([]*models.IntakeDocument, error) {
-	return r.listBy(ctx, "commodity_id", commodityIDs)
+	return r.listBy(ctx, "commodity_id", "scan_commodity_ids", commodityIDs)
 }
 
 // listBy reads the group's documents whose column holds one of ids. column
 // is one of the two constants above, never input.
-func (r *IntakeDocumentRegistry) listBy(ctx context.Context, column string, ids []string) ([]*models.IntakeDocument, error) {
+func (r *IntakeDocumentRegistry) listBy(ctx context.Context, column, scanColumn string, ids []string) ([]*models.IntakeDocument, error) {
 	if err := r.requireGroup(); err != nil {
 		return nil, err
 	}
@@ -313,9 +345,9 @@ func (r *IntakeDocumentRegistry) listBy(ctx context.Context, column string, ids 
 		return docs, nil
 	}
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND %s = ANY($2) ORDER BY created_at, id`,
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND (%s = ANY($2) OR %s ?| $2) ORDER BY created_at, id`,
 			store.Columns[models.IntakeDocument](),
-			r.tableNames.IntakeDocuments(), column)
+			r.tableNames.IntakeDocuments(), column, scanColumn)
 		return selectInto(ctx, tx, &docs, query, r.groupID, ids)
 	})
 	if err != nil {

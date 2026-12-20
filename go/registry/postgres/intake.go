@@ -241,13 +241,13 @@ func (r *IntakeRegistry) createSessionInTx(
 	}
 	files := &FileRegistry{tableNames: r.tableNames, createdByUserID: r.createdByUserID}
 	insert := fmt.Sprintf(`
-		INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, origin, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, origin, source_name, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		ON CONFLICT (group_id, client_key) DO NOTHING
 		RETURNING %s`, r.tableNames.IntakeSessions(), store.Columns[models.IntakeSession]())
 	err := tx.QueryRowxContext(ctx, insert,
 		session.ID, session.UUID, session.TenantID, session.GroupID, session.CreatedByUserID,
-		session.ClientKey, string(session.Origin), session.CreatedAt, session.UpdatedAt,
+		session.ClientKey, string(session.Origin), session.SourceName, session.CreatedAt, session.UpdatedAt,
 	).StructScan(stored)
 	if errors.Is(err, sql.ErrNoRows) {
 		existing := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND client_key = $2`, store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions())
@@ -949,6 +949,7 @@ func (r *IntakeRegistry) insertSource(ctx context.Context, tx *sqlx.Tx, files *F
 		SessionID:          sessionID,
 		SortOrder:          sortOrder,
 		OneItem:            input.OneItem,
+		DeliveredFields:    input.DeliveredFields,
 		Status:             models.IntakeSourcePending,
 		NextAttemptAt:      now,
 		Warnings:           models.ValuerSlice[models.IntakeWarning]{},

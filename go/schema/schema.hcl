@@ -2856,6 +2856,18 @@ table "intake_documents" {
     type = TEXT
     null = true
   }
+  column "scanned" {
+    type = BOOLEAN
+    default = "false"
+  }
+  column "scan_draft_ids" {
+    type = JSONB
+    null = true
+  }
+  column "scan_commodity_ids" {
+    type = JSONB
+    null = true
+  }
   column "draft_id" {
     type = TEXT
     null = true
@@ -2923,6 +2935,14 @@ table "intake_documents" {
     where = "draft_id IS NOT NULL"
     columns = [column.group_id, column.draft_id]
   }
+  index "idx_intake_documents_scan_drafts" {
+    type = "GIN"
+    columns = [column.scan_draft_ids]
+  }
+  index "idx_intake_documents_scan_items" {
+    type = "GIN"
+    columns = [column.scan_commodity_ids]
+  }
   index "idx_intake_documents_tenant_group" {
     columns = [column.tenant_id, column.group_id]
   }
@@ -2943,6 +2963,10 @@ table "intake_sessions" {
   column "origin" {
     type = TEXT
     default = "upload"
+  }
+  column "source_name" {
+    type = TEXT
+    default = ""
   }
   column "created_at" {
     type = TIMESTAMP
@@ -3014,6 +3038,10 @@ table "intake_sources" {
   column "one_item" {
     type = BOOLEAN
     default = "false"
+  }
+  column "delivered_fields" {
+    type = JSONB
+    null = true
   }
   column "status" {
     type = TEXT

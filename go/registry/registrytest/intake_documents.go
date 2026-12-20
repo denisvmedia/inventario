@@ -45,6 +45,7 @@ func RunIntakeDocumentContract(t *testing.T, newEnv func(t *testing.T) IntakeDoc
 		{"a corrected file kind keeps the same blob and updates the baseline", intakeDocumentContractRetag},
 		{"documents list by draft and by item", intakeDocumentContractLists},
 		{"a promotion records the item", intakeDocumentContractPromotion},
+		{"a scan records all of its drafts and promoted items", intakeDocumentContractScanLinks},
 		{"recording a promoted draft records its item", intakeDocumentContractPromotedFirst},
 		{"a promotion finds the document that names no draft yet", intakeDocumentContractPromotionByKey},
 		{"a promotion leaves a document with no session alone", intakeDocumentContractPromotionSkipsNewRecord},
@@ -370,6 +371,46 @@ func intakeDocumentContractLists(t *testing.T, env IntakeDocumentEnv) {
 	docs, err = env.Documents.ListByCommodities(env.Ctx, "item-x")
 	c.Assert(err, qt.IsNil)
 	c.Assert(docs, qt.HasLen, 0)
+}
+
+func intakeDocumentContractScanLinks(t *testing.T, env IntakeDocumentEnv) {
+	c := qt.New(t)
+	input := contractIntakeDocument("scanned")
+	input.Scanned = true
+	doc, _, err := env.Documents.CreateOrGet(env.Ctx, input)
+	c.Assert(err, qt.IsNil)
+	var draftIDs, commodityIDs []string
+	for i, name := range []string{"Drill", "Driver"} {
+		draft, _, err := env.Drafts.CreateOrGet(env.Ctx, models.CommodityDraft{
+			ClientKey: "intake:test-" + name, Values: models.CommodityDraftValues{"name": name},
+		})
+		c.Assert(err, qt.IsNil)
+		if i == 0 {
+			c.Assert(env.Documents.RecordScannedDraft(env.Ctx, doc.ID, draft.ID), qt.IsNil)
+		}
+		promotion, err := env.Drafts.Promote(env.Ctx, draft.ID, draft.Revision, "promote-"+name, models.Commodity{
+			Name: name, ShortName: name, Type: models.CommodityTypeOther, AreaID: new(env.AreaID),
+			Count: 1, Status: models.CommodityStatusInUse, Tags: models.ValuerSlice[string]{},
+		})
+		c.Assert(err, qt.IsNil)
+		if i == 1 {
+			c.Assert(env.Documents.RecordScannedDraft(env.Ctx, doc.ID, draft.ID), qt.IsNil)
+		}
+		draftIDs = append(draftIDs, draft.ID)
+		commodityIDs = append(commodityIDs, promotion.Commodity.ID)
+	}
+	stored, err := env.Documents.Get(env.Ctx, doc.ID)
+	c.Assert(err, qt.IsNil)
+	c.Check(stored.ScanDraftIDs, qt.DeepEquals, models.StringSlice(draftIDs))
+	c.Check(stored.ScanCommodityIDs, qt.DeepEquals, models.StringSlice(commodityIDs))
+	byDraft, err := env.Documents.ListByDrafts(env.Ctx, draftIDs...)
+	c.Assert(err, qt.IsNil)
+	c.Assert(byDraft, qt.HasLen, 1)
+	c.Check(byDraft[0].ID, qt.Equals, doc.ID)
+	byCommodity, err := env.Documents.ListByCommodities(env.Ctx, commodityIDs...)
+	c.Assert(err, qt.IsNil)
+	c.Assert(byCommodity, qt.HasLen, 1)
+	c.Check(byCommodity[0].ID, qt.Equals, doc.ID)
 }
 
 func intakeDocumentContractPromotion(t *testing.T, env IntakeDocumentEnv) {

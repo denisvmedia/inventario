@@ -55,6 +55,8 @@ const (
 	// IntakeDocumentPending has no draft yet: the delivery stopped before it
 	// made one, and a repeat of it finishes the work.
 	IntakeDocumentPending IntakeDocumentState = "pending"
+	// IntakeDocumentBatch waits for a scan or review in a delivered batch.
+	IntakeDocumentBatch IntakeDocumentState = "batch"
 	// IntakeDocumentDraft has an open draft waiting for review.
 	IntakeDocumentDraft IntakeDocumentState = "draft"
 	// IntakeDocumentItem became an item.
@@ -133,6 +135,16 @@ type IntakeDocument struct {
 	//ptah:schema:field name="session_id" type="TEXT"
 	SessionID *string `json:"session_id" db:"session_id" userinput:"false" extensions:"x-nullable=true"`
 
+	// A scanned document can produce several independently reviewed items.
+	//ptah:schema:field name="scanned" type="BOOLEAN" not_null="true" default="false"
+	Scanned bool `json:"-" db:"scanned" userinput:"false"`
+
+	//ptah:schema:field name="scan_draft_ids" type="JSONB"
+	ScanDraftIDs StringSlice `json:"scan_draft_ids,omitempty" db:"scan_draft_ids" userinput:"false"`
+
+	//ptah:schema:field name="scan_commodity_ids" type="JSONB"
+	ScanCommodityIDs StringSlice `json:"scan_commodity_ids,omitempty" db:"scan_commodity_ids" userinput:"false"`
+
 	//ptah:schema:field name="draft_id" type="TEXT"
 	DraftID *string `json:"draft_id" db:"draft_id" userinput:"false" extensions:"x-nullable=true"`
 
@@ -186,6 +198,12 @@ func (d *IntakeDocument) HasDeliveredDraftLink() bool {
 
 // IntakeDocumentIndexes defines the postgres indexes for intake_documents.
 type IntakeDocumentIndexes struct {
+	//ptah:schema:index name="idx_intake_documents_scan_drafts" fields="scan_draft_ids" type="GIN" table="intake_documents"
+	_ int
+
+	//ptah:schema:index name="idx_intake_documents_scan_items" fields="scan_commodity_ids" type="GIN" table="intake_documents"
+	_ int
+
 	// Unique index for the immutable UUID.
 	//ptah:schema:index name="idx_intake_documents_uuid" fields="uuid" unique="true" table="intake_documents"
 	_ int

@@ -479,12 +479,19 @@ func (r *CommodityDraftRegistry) recordItemOnDocumentsInTx(ctx context.Context, 
 	}
 	query := fmt.Sprintf(`
 		UPDATE %s SET commodity_id = $1, draft_id = COALESCE(draft_id, $4), updated_at = $2
-		WHERE group_id = $3 AND (draft_id = $4 OR (draft_id IS NULL AND session_id IS NOT NULL AND $5::text IS NOT NULL
+		WHERE group_id = $3 AND NOT scanned AND (draft_id = $4 OR (draft_id IS NULL AND session_id IS NOT NULL AND $5::text IS NOT NULL
 			AND encode(sha256(convert_to(external_system, 'UTF8') || decode('00', 'hex')
 				|| convert_to(external_instance, 'UTF8') || decode('00', 'hex')
 				|| convert_to(external_document_id, 'UTF8')), 'hex') = $5))`, r.tableNames.IntakeDocuments())
 	if _, err := tx.ExecContext(ctx, query, itemID, now.UTC(), r.groupID, draft.ID, keyDigest); err != nil {
 		return errxtrace.Wrap("failed to record the item on the delivered document", err)
+	}
+	scanned := fmt.Sprintf(`
+		UPDATE %s SET scan_commodity_ids = COALESCE(scan_commodity_ids, '[]'::jsonb) || to_jsonb($1::text), updated_at = $2
+		WHERE group_id = $3 AND scanned AND scan_draft_ids ? $4 AND NOT COALESCE(scan_commodity_ids ? $1, false)`,
+		r.tableNames.IntakeDocuments())
+	if _, err := tx.ExecContext(ctx, scanned, itemID, now.UTC(), r.groupID, draft.ID); err != nil {
+		return errxtrace.Wrap("failed to record the item on the scanned delivery", err)
 	}
 	return nil
 }

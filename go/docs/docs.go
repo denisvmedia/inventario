@@ -8799,7 +8799,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/intake": {
             "post": {
-                "description": "Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.\nThe fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part \"file\" carries the document.\nSwagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.\nNo AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.\nThe optional warranty_expires_at, serial_number and notes fields populate the draft.\nFor an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.\nsource_system, source_instance and document_id identify the document in the group.\nDelivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.\nDelivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.\nA delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.",
+                "description": "Queues a review batch or creates a draft from an external document. Requires an intake or read_write API token and permission to edit items in the group.\nThe fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part \"file\" carries the document.\nSwagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.\nGroups can opt into scanning compatible attachments. A queued delivery has state batch. Otherwise the draft holds the values sent. Inventario stores the source URL without fetching it.\nThe optional warranty_expires_at, serial_number and notes fields populate the draft.\nFor an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.\nsource_system, source_instance and document_id identify the document in the group.\nDelivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.\nDelivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft, or the document was queued for scanning.\nA delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.",
                 "consumes": [
                     "application/json",
                     "application/x-www-form-urlencoded",
@@ -8838,7 +8838,7 @@ const docTemplate = `{
                         }
                     },
                     "201": {
-                        "description": "The document was delivered and its draft made",
+                        "description": "The document was delivered as a draft or queued as a batch",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.IntakeDocumentResponse"
                         }
@@ -13077,6 +13077,83 @@ const docTemplate = `{
                 }
             }
         },
+        "/groups/{groupID}/ai-vision/delivered-documents": {
+            "get": {
+                "description": "Available reports whether the group can scan. Requires a group admin.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "summary": "Read whether a group scans delivered documents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "groupID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.DeliveredDocumentScanResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Group admin role required"
+                    }
+                }
+            },
+            "put": {
+                "description": "Applies to new deliveries that contain a file accepted by batch intake. Requires a group admin.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "summary": "Choose whether a group scans delivered documents",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "groupID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Scan delivered documents",
+                        "name": "setting",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.DeliveredDocumentScanRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.DeliveredDocumentScanResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Group admin role required"
+                    },
+                    "422": {
+                        "description": "An enabled value and an available provider are required"
+                    }
+                }
+            }
+        },
         "/groups/{groupID}/ai-vision/models": {
             "post": {
                 "description": "Asks the provider, as the form holds it, for the models its key may use. An entry without api_key uses the stored key of the entry with the same id, for the same kind and endpoint only. Requires group admin role.",
@@ -15402,6 +15479,33 @@ const docTemplate = `{
             "properties": {
                 "password": {
                     "type": "string"
+                }
+            }
+        },
+        "apiserver.DeliveredDocumentScanRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "apiserver.DeliveredDocumentScanResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/apiserver.DeliveredDocumentScanSetting"
+                }
+            }
+        },
+        "apiserver.DeliveredDocumentScanSetting": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
                 }
             }
         },
@@ -20605,6 +20709,18 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "scan_commodity_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "scan_draft_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "session_id": {
                     "description": "SessionID is the intake session that carried the delivery. The\nsession can be deleted, so there is no foreign key.",
                     "type": "string",
@@ -20621,6 +20737,7 @@ const docTemplate = `{
                 "state": {
                     "enum": [
                         "pending",
+                        "batch",
                         "draft",
                         "item",
                         "removed"
@@ -20816,6 +20933,10 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "source_name": {
+                    "description": "SourceName identifies the sender in the review list of an external batch.",
+                    "type": "string"
+                },
                 "sources": {
                     "type": "array",
                     "items": {
@@ -20895,6 +21016,10 @@ const docTemplate = `{
                             "$ref": "#/definitions/models.IntakeOrigin"
                         }
                     ]
+                },
+                "source_name": {
+                    "description": "SourceName identifies the sender in the review list of an external batch.",
+                    "type": "string"
                 },
                 "state": {
                     "enum": [
@@ -24893,12 +25018,14 @@ const docTemplate = `{
             "type": "string",
             "enum": [
                 "pending",
+                "batch",
                 "draft",
                 "item",
                 "removed"
             ],
             "x-enum-varnames": [
                 "IntakeDocumentPending",
+                "IntakeDocumentBatch",
                 "IntakeDocumentDraft",
                 "IntakeDocumentItem",
                 "IntakeDocumentRemoved"

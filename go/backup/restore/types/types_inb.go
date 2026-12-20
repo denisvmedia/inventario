@@ -369,21 +369,24 @@ type INBIntakeDocumentsDoc struct {
 // and CommodityID are archive UUIDs of the draft and the item it made, when
 // the archive carries them. Mirrors backup/export.INBIntakeDocument.
 type INBIntakeDocument struct {
-	ID                 string `json:"id"`
-	ExternalSystem     string `json:"externalSystem"`
-	ExternalInstance   string `json:"externalInstance,omitempty"`
-	ExternalDocumentID string `json:"externalDocumentId"`
-	SourceName         string `json:"sourceName,omitempty"`
-	SourceURL          string `json:"sourceUrl,omitempty"`
-	PayloadHash        string `json:"payloadHash"`
-	DraftMade          bool   `json:"draftMade,omitempty"`
-	DraftID            string `json:"draftId,omitempty"`
-	DraftRevision      *int   `json:"draftRevision,omitempty"`
-	FileID             string `json:"fileId,omitempty"`
-	FileMetadata       string `json:"fileMetadata,omitempty"`
-	CommodityID        string `json:"commodityId,omitempty"`
-	CreatedAt          string `json:"createdAt,omitempty"`
-	UpdatedAt          string `json:"updatedAt,omitempty"`
+	ID                 string   `json:"id"`
+	ExternalSystem     string   `json:"externalSystem"`
+	ExternalInstance   string   `json:"externalInstance,omitempty"`
+	ExternalDocumentID string   `json:"externalDocumentId"`
+	SourceName         string   `json:"sourceName,omitempty"`
+	SourceURL          string   `json:"sourceUrl,omitempty"`
+	PayloadHash        string   `json:"payloadHash"`
+	DraftMade          bool     `json:"draftMade,omitempty"`
+	DraftID            string   `json:"draftId,omitempty"`
+	DraftRevision      *int     `json:"draftRevision,omitempty"`
+	Scanned            bool     `json:"scanned,omitempty"`
+	ScanDraftIDs       []string `json:"scanDraftIds,omitempty"`
+	ScanCommodityIDs   []string `json:"scanCommodityIds,omitempty"`
+	FileID             string   `json:"fileId,omitempty"`
+	FileMetadata       string   `json:"fileMetadata,omitempty"`
+	CommodityID        string   `json:"commodityId,omitempty"`
+	CreatedAt          string   `json:"createdAt,omitempty"`
+	UpdatedAt          string   `json:"updatedAt,omitempty"`
 }
 
 // Timestamps returns the archived creation and update times. A malformed

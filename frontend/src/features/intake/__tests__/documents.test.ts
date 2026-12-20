@@ -104,4 +104,28 @@ describe("listIntakeDocuments", () => {
     expect(await listIntakeDocuments({ commodityIds: ["c2"] })).toEqual([])
     expect(await listIntakeDocuments({ commodityIds: ["c1"] })).toHaveLength(1)
   })
+
+  it("keeps batch state and the items from a scanned delivery", async () => {
+    server.use(
+      http.get(apiUrl(`/g/${SLUG}/intake/documents`), () =>
+        HttpResponse.json({
+          data: [
+            {
+              id: "batch-doc",
+              type: "intake_documents",
+              attributes: {
+                external_system: "paperless-ngx",
+                source_name: "Paperless-ngx",
+                state: "batch",
+                scan_commodity_ids: ["c1", "c2"],
+              },
+            },
+          ],
+        })
+      )
+    )
+    expect(await listIntakeDocuments({ commodityIds: ["c2"] })).toMatchObject([
+      { id: "batch-doc", state: "batch", scannedCommodityIds: ["c1", "c2"] },
+    ])
+  })
 })

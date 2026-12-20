@@ -1389,6 +1389,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Settings & Preferences
 
+#### 2026-12-20 — Group settings: scan documents from other systems
+
+- **Issue/PR**: #3425
+- **Mock**: GroupSettingsView has no scanning preference for external deliveries. UIShowcaseView shows a labeled Switch.
+- **Reality**: The AI scanning section has a labeled Switch in a Card. It appears for group admins while the group has a scan provider, is off initially, and displays a save error inline.
+- **Why**: The mock has no control for putting external deliveries in the group's scan queue.
+- **Approved by**: user (explicit).
+- **Reversion plan**: Mirror the upstream group settings view when it includes the control.
+
 #### 2026-12-13 — AI provider form: model suggestions and API key field
 
 - **Issue/PR**: #3241

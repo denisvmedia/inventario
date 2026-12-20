@@ -1,13 +1,19 @@
 import { Sparkles, TriangleAlert } from "lucide-react"
+import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AIVisionSettingsForm } from "@/components/ai-vision/AIVisionSettingsForm"
 import { Alert, AlertTitle } from "@/components/ui/alert"
+import { Card, CardContent } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import type { GroupAIVision } from "@/features/group/api"
 import {
+  useDeliveredDocumentScan,
   useGroupAIVision,
   useListGroupAIModels,
   useSaveGroupAIVision,
+  useSaveDeliveredDocumentScan,
   useTestGroupAIProvider,
 } from "@/features/group/hooks"
 
@@ -72,7 +78,43 @@ export function GroupAISection({
       <h2 className="mb-1 text-base font-semibold">{t("aiVision.group.title")}</h2>
       <p className="mb-4 text-sm text-muted-foreground">{t("aiVision.group.subtitle")}</p>
       {body}
+      <DeliveredDocumentScanSwitch key={groupId} groupId={groupId} />
     </section>
+  )
+}
+
+function DeliveredDocumentScanSwitch({ groupId }: { groupId: string }) {
+  const { t } = useTranslation("admin")
+  const id = useId()
+  const query = useDeliveredDocumentScan(groupId)
+  const save = useSaveDeliveredDocumentScan(groupId)
+  if (!query.data?.available) return null
+
+  return (
+    <Card className="mt-4">
+      <CardContent>
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <Label htmlFor={id}>{t("aiVision.group.deliveredDocuments.label")}</Label>
+            <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+              {t("aiVision.group.deliveredDocuments.hint")}
+            </p>
+          </div>
+          <Switch
+            id={id}
+            aria-describedby={`${id}-hint`}
+            checked={query.data.enabled ?? false}
+            disabled={save.isPending}
+            onCheckedChange={(enabled) => save.mutate(enabled)}
+          />
+        </div>
+        {save.isError ? (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {t("aiVision.group.deliveredDocuments.error")}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }
 

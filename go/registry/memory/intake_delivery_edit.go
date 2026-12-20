@@ -52,6 +52,9 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 	if err := intake.checkDeliverySessionKey(ctx, clientKey, current); err != nil {
 		return nil, err
 	}
+	if prepare.ScanQueueLimit > 0 && intake.countQueued() >= prepare.ScanQueueLimit {
+		return nil, registry.ErrIntakeQueueFull
+	}
 
 	files.lock.Lock()
 	defer files.lock.Unlock()
@@ -105,11 +108,28 @@ func (r *IntakeDocumentRegistry) publishDeliverySession(
 	// Copy the candidate before publishing any rows. Invalid field values
 	// leave the prior delivery and file completely unchanged.
 	staged := intakeState{candidates: make(map[string]*models.IntakeCandidate)}
-	if err := staged.storeCandidates(source, []models.IntakeCandidate{prepare.Candidate}, now); err != nil {
+	scan := prepare.ScanQueueLimit > 0
+	if scan {
+		fields, err := cloneIntakeFields(prepare.Candidate.Fields)
+		if err != nil {
+			return nil, err
+		}
+		source.DeliveredFields = fields
+		source.Status = models.IntakeSourcePending
+		source.ScannedAt = nil
+		source.OneItem = false
+	} else if err := staged.storeCandidates(source, []models.IntakeCandidate{prepare.Candidate}, now); err != nil {
 		return nil, err
 	}
+	var sourceName string
+	if scan {
+		sourceName = prepare.SourceName
+		if sourceName == "" {
+			sourceName = current.ExternalSystem
+		}
+	}
 	session, err := intake.Registry.CreateWithUser(ctx, models.IntakeSession{
-		ClientKey: clientKey, Origin: models.IntakeOriginExternal,
+		ClientKey: clientKey, Origin: models.IntakeOriginExternal, SourceName: sourceName,
 		CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
@@ -132,6 +152,7 @@ func (r *IntakeDocumentRegistry) publishDeliverySession(
 	doc.SourceName = prepare.SourceName
 	doc.SourceURL = prepare.SourceURL
 	doc.SessionID = new(session.ID)
+	doc.Scanned = scan
 	doc.UpdatedAt = now
 	if file != nil {
 		files.addLinkLocked(file, models.FileLink{

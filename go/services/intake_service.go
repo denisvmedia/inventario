@@ -560,7 +560,7 @@ func (s *IntakeService) finishCandidate(ctx context.Context, reg registry.Intake
 	if !cand.IsUnfinished() {
 		return nil
 	}
-	made, err := s.createDraft(ctx, set, input, src.DraftClientKey(cand), cand, files, documentID)
+	made, err := s.createDraft(ctx, set, input, src, cand, files, documentID)
 	if err != nil {
 		return err
 	}
@@ -621,14 +621,14 @@ type madeDraft struct {
 // files to it. It returns a failure code for a problem with this candidate
 // only, and an error for one that stops the whole call.
 func (s *IntakeService) createDraft(
-	ctx context.Context, set *registry.Set, input intakeDraftInput, key string,
+	ctx context.Context, set *registry.Set, input intakeDraftInput, src *models.IntakeSource,
 	cand *models.IntakeCandidate, files []*models.FileEntity, documentID string,
 ) (madeDraft, error) {
 	values, err := intakeDraftValues(ctx, input, cand)
 	if err != nil {
 		return madeDraft{}, err
 	}
-	draft, created, err := s.drafts.Create(ctx, key, values)
+	draft, created, err := s.drafts.Create(ctx, src.DraftClientKey(cand), values)
 	switch {
 	case errors.Is(err, registry.ErrDraftDiscarded):
 		return madeDraft{failure: IntakeDraftDiscarded}, nil
@@ -638,33 +638,48 @@ func (s *IntakeService) createDraft(
 		}
 		return madeDraft{}, err
 	}
+	if documentID != "" && len(src.DeliveredFields) != 0 {
+		err = s.completeScannedDraft(ctx, set, documentID, draft.ID, files)
+	} else {
+		err = s.linkDraftFiles(ctx, set, draft.ID, files, documentID)
+	}
+	if errors.Is(err, registry.ErrDraftDiscarded) {
+		return madeDraft{failure: IntakeDraftDiscarded}, nil
+	}
+	if err != nil {
+		return madeDraft{}, err
+	}
+	return madeDraft{id: draft.ID, created: created}, nil
+}
+
+func (s *IntakeService) linkDraftFiles(
+	ctx context.Context, set *registry.Set, draftID string, files []*models.FileEntity, documentID string,
+) error {
 	for _, file := range files {
 		meta := models.DefaultFileLinkMeta(models.FileLinkDraft, file.Category)
 		link := models.FileLink{FileID: file.ID, Meta: meta}
 		var attachErr error
 		if documentID == "" {
-			_, _, attachErr = set.CommodityDraftRegistry.AttachFile(ctx, draft.ID, link)
+			_, _, attachErr = set.CommodityDraftRegistry.AttachFile(ctx, draftID, link)
 		} else {
-			_, _, attachErr = set.CommodityDraftRegistry.AttachDeliveredFile(ctx, draft.ID, documentID, link)
+			_, _, attachErr = set.CommodityDraftRegistry.AttachDeliveredFile(ctx, draftID, documentID, link)
 		}
 		switch {
 		case attachErr == nil:
 		case errors.Is(attachErr, registry.ErrDraftPromoted):
 			// The draft became an item on another device after an earlier
 			// attempt made it; the item gets the file instead.
-			if linkErr := s.linkToPromoted(ctx, set, draft.ID, file); linkErr != nil {
-				return madeDraft{}, linkErr
+			if linkErr := s.linkToPromoted(ctx, set, draftID, file); linkErr != nil {
+				return linkErr
 			}
-		case errors.Is(attachErr, registry.ErrDraftDiscarded):
-			return madeDraft{failure: IntakeDraftDiscarded}, nil
 		case errors.Is(attachErr, registry.ErrNotFound):
 			// The file was deleted since the scan; the draft goes on
 			// without it.
 		default:
-			return madeDraft{}, attachErr
+			return attachErr
 		}
 	}
-	return madeDraft{id: draft.ID, created: created}, nil
+	return nil
 }
 
 func (s *IntakeService) linkToPromoted(ctx context.Context, set *registry.Set, draftID string, file *models.FileEntity) error {
@@ -745,12 +760,12 @@ func (s *IntakeService) Rescan(ctx context.Context, sessionID, sourceID string) 
 	if src.SessionID != session.ID {
 		return nil, errxtrace.Classify(registry.ErrNotFound, errx.Attrs("entity_type", "intake_source", "entity_id", sourceID))
 	}
-	if session.Origin == models.IntakeOriginExternal {
+	if session.Origin == models.IntakeOriginExternal && len(src.DeliveredFields) == 0 {
 		// Another system delivered the product with its values; there is
 		// nothing to scan.
 		return nil, errxtrace.Classify(ErrIntakeSourceDelivered, errx.Attrs("entity_id", sourceID))
 	}
-	if err := s.recordMadeDrafts(ctx, reg, session.ID, src.ID); err != nil {
+	if err := s.recordMadeDrafts(ctx, reg, session, src); err != nil {
 		return nil, err
 	}
 	if _, err := reg.RescanSource(ctx, src.ID, s.now()); err != nil {
@@ -762,20 +777,25 @@ func (s *IntakeService) Rescan(ctx context.Context, sessionID, sourceID string) 
 // recordMadeDrafts marks created the candidates of the source whose draft
 // exists although the outcome was never recorded: CreateDrafts made the
 // draft and stopped before it wrote the outcome.
-func (s *IntakeService) recordMadeDrafts(ctx context.Context, reg registry.IntakeRegistry, sessionID, sourceID string) error {
-	candidates, err := reg.ListCandidates(ctx, sessionID)
+func (s *IntakeService) recordMadeDrafts(ctx context.Context, reg registry.IntakeRegistry, session *models.IntakeSession, src *models.IntakeSource) error {
+	candidates, err := reg.ListCandidates(ctx, session.ID)
 	if err != nil {
 		return err
 	}
-	drafts, err := s.factorySet.CommodityDraftRegistryFactory.CreateUserRegistry(ctx)
+	set, err := s.factorySet.CreateUserRegistrySet(ctx)
 	if err != nil {
-		return errxtrace.Wrap("failed to create draft registry", err)
+		return errxtrace.Wrap("failed to create registry set", err)
+	}
+	var scannedDocumentID string
+	if id, found := strings.CutPrefix(session.ClientKey, models.IntakeDeliverySessionKeyPrefix); found &&
+		session.Origin == models.IntakeOriginExternal && len(src.DeliveredFields) != 0 {
+		scannedDocumentID = id
 	}
 	for _, cand := range candidates {
-		if cand.SourceID != sourceID || cand.Outcome == models.IntakeCandidateCreated {
+		if cand.SourceID != src.ID || cand.Outcome == models.IntakeCandidateCreated {
 			continue
 		}
-		draft, err := drafts.GetByClientKey(ctx, cand.DraftClientKey())
+		draft, err := set.CommodityDraftRegistry.GetByClientKey(ctx, cand.DraftClientKey())
 		if errors.Is(err, registry.ErrNotFound) {
 			continue
 		}
@@ -785,11 +805,46 @@ func (s *IntakeService) recordMadeDrafts(ctx context.Context, reg registry.Intak
 		if draft.Status == models.CommodityDraftDiscarding {
 			continue
 		}
+		if scannedDocumentID != "" {
+			err := s.recoverScannedDraft(ctx, set, scannedDocumentID, src.ID, draft.ID)
+			if errors.Is(err, registry.ErrDraftDiscarded) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+		}
 		if _, err := reg.SetCandidateOutcome(ctx, cand.ID, models.IntakeCandidateCreated, &draft.ID, ""); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *IntakeService) recoverScannedDraft(ctx context.Context, set *registry.Set, documentID, sourceID, draftID string) error {
+	files, err := set.FileRegistry.ListByLinkedEntity(ctx, models.FileLinkIntake, sourceID)
+	if err != nil {
+		return err
+	}
+	return s.completeScannedDraft(ctx, set, documentID, draftID, files)
+}
+
+func (s *IntakeService) completeScannedDraft(
+	ctx context.Context, set *registry.Set, documentID, draftID string, files []*models.FileEntity,
+) error {
+	doc, err := set.IntakeDocumentRegistry.Get(ctx, documentID)
+	if err != nil {
+		return err
+	}
+	// Recording the draft follows linking the file. If only the candidate
+	// outcome failed, leave any subsequent member changes to attachments alone.
+	if slices.Contains(doc.ScanDraftIDs, draftID) {
+		return nil
+	}
+	if err := s.linkDraftFiles(ctx, set, draftID, files, ""); err != nil {
+		return err
+	}
+	return set.IntakeDocumentRegistry.RecordScannedDraft(ctx, documentID, draftID)
 }
 
 // Delete deletes the session. Drafts made from it stay. Its files that
