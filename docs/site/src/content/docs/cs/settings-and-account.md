@@ -1,7 +1,7 @@
 ---
 title: Nastavení a účet
 description: Spravujte svůj profil v Inventariu, předvolby, heslo, dvoufaktorové ověření, relace, API tokeny a propojené způsoby přihlášení a stáhněte si kopii svých dat.
-sourceHash: "c5b3cd12370b95894f14cdd6b0855347450b0273"
+sourceHash: "d84e5da0b689c5de941a8d91fdbaf5ee3916c487"
 ---
 
 Vše o vašem účtu, předvolbách a zabezpečení najdete na jednom místě. Na
@@ -393,8 +393,10 @@ vysvětluje, jak skript token posílá a které endpointy může používat.
 3. V poli **Přístup** zvolte:
    - **Jen čtení** může data vypisovat a zobrazovat, ale ne měnit.
    - **Čtení a zápis** může data také vytvářet, měnit a mazat.
-4. V poli **Skupina** ponechte **Všechny mé skupiny** nebo vyberte jednu
-   skupinu. Token omezený na jednu skupinu se k žádné jiné nedostane.
+   - **Pouze doručování dokumentů** může posílat dokumenty do jedné skupiny.
+4. V poli **Skupina** vyberte pro token k doručování jednu skupinu. U ostatních
+   možností zvolte jednu skupinu nebo **Všechny mé skupiny**. Omezený token
+   má přístup pouze k vybrané skupině.
 5. V poli **Vyprší** zvolte **30 dní**, **90 dní**, **1 rok** nebo **Bez
    vypršení**.
 6. Potvrďte, že jste to vy: zadejte **Současné heslo** a, je-li zapnuté
@@ -415,8 +417,10 @@ nový.
 
 ### Co token může {#what-a-token-can-do}
 
-Token jedná vaším jménem, s vaší aktuální rolí v každé skupině, ke které má
-přístup: pokud jste ve skupině pozorovatel, nic tam nezmění ani token
+Token **Pouze doručování dokumentů** doručuje dokumenty do vybrané skupiny.
+Použijte ho pro [odesílání dokumentů z jiného systému](../documents-from-other-systems/).
+
+Tokeny pro čtení nebo čtení a zápis jednají s vaší aktuální rolí v dostupné skupině. Pokud jste ve skupině pozorovatel, nic tam nezmění ani token
 s přístupem **Čtení a zápis**, a pokud skupinu opustíte, přijde o ni i token;
 token omezený na tuto skupinu se zruší. Funguje jen s daty uvnitř skupin
 (položky, umístění, oblasti, soubory, štítky, zápůjčky, servisní záznamy, údržba,

@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { API_TOKEN_SCOPES } from "./api"
+
 // Matches api_tokens.name (VARCHAR(100)) and services.MaxAPITokenNameLength.
 // The server counts runes; Array.from counts code points, which is the same
 // measure for every name a person types.
@@ -37,14 +39,21 @@ export function createAPITokenSchema(opts: { requirePassword: boolean; requireCo
           (v) => Array.from(v).length <= API_TOKEN_NAME_MAX,
           "settings:apiTokens.validation.nameTooLong"
         ),
-      scope: z.enum(["read_only", "read_write"]),
-      // "" means every group the user belongs to.
+      scope: z.enum(API_TOKEN_SCOPES),
+      // Other scopes can use "" for every group the user belongs to.
       groupId: z.string(),
       expiry: z.enum(API_TOKEN_EXPIRY_PRESETS),
       currentPassword: z.string(),
       code: z.string(),
     })
     .superRefine((value, ctx) => {
+      if (value.scope === "intake" && !value.groupId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["groupId"],
+          message: "settings:apiTokens.validation.groupRequired",
+        })
+      }
       if (opts.requirePassword && !value.currentPassword) {
         ctx.addIssue({
           code: "custom",

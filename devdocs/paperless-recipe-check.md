@@ -22,7 +22,8 @@ the OCI index digest
 The probe creates documents and workflows through their APIs. It executes
 the Manual trigger through Paperless-ngx's `POST /api/documents/bulk_edit/`
 action `run_workflow`. An HTTP listener in the Paperless container
-records the webhook payload and forwards delivery cases to Inventario.
+records the webhook payload and forwards delivery cases to Inventario with
+a token scoped to document delivery for the test group.
 
 ## Checks and results on 3.6.2
 

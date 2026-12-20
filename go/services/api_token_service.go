@@ -34,8 +34,10 @@ var (
 	ErrAPITokenNameRequired = errx.NewSentinel("token name is required")
 	// ErrAPITokenNameTooLong rejects a name over MaxAPITokenNameLength.
 	ErrAPITokenNameTooLong = errx.NewSentinel("token name is too long")
-	// ErrAPITokenInvalidScope rejects a scope other than read_only/read_write.
-	ErrAPITokenInvalidScope = errx.NewSentinel("token scope must be read_only or read_write")
+	// ErrAPITokenInvalidScope rejects a scope the server does not support.
+	ErrAPITokenInvalidScope = errx.NewSentinel("token scope must be read_only, read_write or intake")
+	// ErrAPITokenGroupRequired rejects an intake token without a group.
+	ErrAPITokenGroupRequired = errx.NewSentinel("choose a group for the document delivery token")
 	// ErrAPITokenExpiryInPast rejects an expiry that is not in the future.
 	ErrAPITokenExpiryInPast = errx.NewSentinel("token expiry must be in the future")
 	// ErrAPITokenGroupNotAllowed rejects a group restriction the creator
@@ -188,6 +190,9 @@ func (s *APITokenService) normalize(ctx context.Context, owner *models.User, in 
 			return n, err
 		}
 		n.groupID = new(id)
+	}
+	if n.scope == models.APITokenScopeIntake && n.groupID == nil {
+		return n, ErrAPITokenGroupRequired
 	}
 
 	active, err := s.tokens.CountActiveByUserID(ctx, owner.ID, now)

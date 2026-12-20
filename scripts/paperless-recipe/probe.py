@@ -224,7 +224,7 @@ def inventario_api(receiver):
     group = api("GET", f"{INVENTARIO}/groups", headers)["data"][0]
     minted = api("POST", f"{INVENTARIO}/users/me/api-tokens", headers, {
         "name": "Paperless recipe check",
-        "scope": "read_write",
+        "scope": "intake",
         "group_id": group["id"],
         "current_password": password,
     })

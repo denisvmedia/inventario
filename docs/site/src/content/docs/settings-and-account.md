@@ -385,8 +385,10 @@ and which endpoints it can use.
 3. Choose its **Access**:
    - **Read only** can list and view data but not change it.
    - **Read and write** can also create, change and delete.
-4. Under **Group**, keep **All my groups** or pick one group. A token limited to
-   one group cannot reach any other.
+   - **Deliver documents only** can only send documents to one group.
+4. Under **Group**, choose one group for a delivery-only token. For the other
+   access levels, select one group or **All my groups**. A restricted token
+   can act in the selected group only.
 5. Under **Expires**, pick **30 days**, **90 days**, **1 year** or **No
    expiry**.
 6. Confirm it is you: enter your **Current password**, and the code from your
@@ -407,7 +409,10 @@ create a new one.
 
 ### What a token can do
 
-A token acts as you, with your current role in each group it can reach: if you
+A **Deliver documents only** token can submit documents to the selected
+group's intake endpoint. Use one for a [document sender](../documents-from-other-systems/).
+
+Read-only and read-write tokens act within your current role in each group they can reach. If you
 are a viewer in a group, a **Read and write** token cannot change anything there
 either, and if you leave a group, the token loses it too; a token limited to
 that group is revoked. It works only on the
