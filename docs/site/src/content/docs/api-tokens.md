@@ -51,6 +51,17 @@ the parts a token is meant for, and the ones least likely to move:
 - The group data under `/api/v1/g/{groupSlug}/`: `locations`, `areas`,
   `commodities` (items), `files`, `tags`, `loans`, `services`, `maintenance`,
   `search` and `exports`, plus `uploads` for adding files.
+- `GET /document-references?commodity_id=<id>[,<id>]` under the group path
+  lists external document links and the IDs of all items sharing each one.
+  Use `POST /commodities/{id}/document-references` to attach a URL,
+  `PATCH /document-references/{referenceID}` to rename it, and
+  `DELETE /commodities/{id}/document-references/{referenceID}` to unlink it.
+  Reading works with a read-only token. Writes require an item editor and a
+  read-and-write token. An intake token cannot read or change references.
+  Inventario keeps the URL in group backups and never fetches it. Two URLs
+  for the same document on different hostnames create separate references.
+  Anyone with a valid [Paperless share link](https://docs.paperless-ngx.com/usage/#share-links)
+  can open it without signing in to Paperless.
 - `POST /api/v1/g/{groupSlug}/intake`, which turns a document from another
   system into a draft in the inbox and accepts only a token. See
   [Documents from other systems](../documents-from-other-systems/).

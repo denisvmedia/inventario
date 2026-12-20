@@ -1577,6 +1577,7 @@ type inbPlan struct {
 	unassigned   plannedUnassigned
 	drafts       plannedDrafts
 	intakeDocs   plannedIntakeDocuments
+	documentRefs []byte
 	files        plannedFiles
 	sellers      []INBSeller
 	itemTypes    []INBItemType
@@ -1620,6 +1621,10 @@ func (b *inbBuilder) run() (inbPlan, error) {
 	if err != nil {
 		return inbPlan{}, err
 	}
+	documentRefs, err := b.planDocumentReferences(planned, unassigned)
+	if err != nil {
+		return inbPlan{}, err
+	}
 
 	return inbPlan{
 		locations:    planned,
@@ -1627,6 +1632,7 @@ func (b *inbBuilder) run() (inbPlan, error) {
 		unassigned:   unassigned,
 		drafts:       drafts,
 		intakeDocs:   intakeDocs,
+		documentRefs: documentRefs,
 		files:        b.planFiles(scope),
 		// After every item is planned, so usedSellers is complete.
 		sellers: b.manifestSellers(scope),

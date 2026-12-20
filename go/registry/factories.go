@@ -235,6 +235,7 @@ type FactorySet struct {
 	CommodityDraftRegistryFactory         CommodityDraftRegistryFactory
 	IntakeRegistryFactory                 IntakeRegistryFactory
 	IntakeDocumentRegistryFactory         IntakeDocumentRegistryFactory
+	DocumentReferenceRegistryFactory      DocumentReferenceRegistryFactory
 	SellerRegistryFactory                 SellerRegistryFactory
 	ItemTypeRegistryFactory               ItemTypeRegistryFactory
 	CustomFieldRegistryFactory            CustomFieldRegistryFactory
@@ -481,7 +482,10 @@ func (fs *FactorySet) addUserContentRegistries(ctx context.Context, set *Set) er
 	if set.IntakeRegistry, err = fs.IntakeRegistryFactory.CreateUserRegistry(ctx); err != nil {
 		return err
 	}
-	set.IntakeDocumentRegistry, err = fs.IntakeDocumentRegistryFactory.CreateUserRegistry(ctx)
+	if set.IntakeDocumentRegistry, err = fs.IntakeDocumentRegistryFactory.CreateUserRegistry(ctx); err != nil {
+		return err
+	}
+	set.DocumentReferenceRegistry, err = fs.DocumentReferenceRegistryFactory.CreateUserRegistry(ctx)
 	return err
 }
 
@@ -506,6 +510,7 @@ func (fs *FactorySet) CreateServiceRegistrySet() *Set {
 		CommodityDraftRegistry:         fs.CommodityDraftRegistryFactory.CreateServiceRegistry(),
 		IntakeRegistry:                 fs.IntakeRegistryFactory.CreateServiceRegistry(),
 		IntakeDocumentRegistry:         fs.IntakeDocumentRegistryFactory.CreateServiceRegistry(),
+		DocumentReferenceRegistry:      fs.DocumentReferenceRegistryFactory.CreateServiceRegistry(),
 		SellerRegistry:                 fs.SellerRegistryFactory.CreateServiceRegistry(),
 		ItemTypeRegistry:               fs.ItemTypeRegistryFactory.CreateServiceRegistry(),
 		CustomFieldRegistry:            fs.CustomFieldRegistryFactory.CreateServiceRegistry(),

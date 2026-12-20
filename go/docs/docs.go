@@ -5116,6 +5116,118 @@ const docTemplate = `{
                 }
             }
         },
+        "/g/{groupSlug}/commodities/{commodityID}/document-references": {
+            "post": {
+                "description": "Reuses a reference in the group when its normalized URL matches.",
+                "consumes": [
+                    "application/vnd.api+json"
+                ],
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "document_references"
+                ],
+                "summary": "Link an external document to an item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Item ID",
+                        "name": "commodityID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Document URL and optional title",
+                        "name": "reference",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.AttachDocumentReferenceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Linked an existing reference",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.DocumentReferenceResponse"
+                        }
+                    },
+                    "201": {
+                        "description": "Created and linked",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.DocumentReferenceResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Item not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid URL or title",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/g/{groupSlug}/commodities/{commodityID}/document-references/{referenceID}": {
+            "delete": {
+                "description": "Removes the group reference after its last item is unlinked.",
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "document_references"
+                ],
+                "summary": "Unlink a document reference from an item",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Item ID",
+                        "name": "commodityID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Document reference ID",
+                        "name": "referenceID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Unlinked"
+                    },
+                    "404": {
+                        "description": "Item or link not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
         "/g/{groupSlug}/commodities/{commodityID}/draft": {
             "patch": {
                 "description": "Sets (` + "`" + `true` + "`" + `) or clears (` + "`" + `false` + "`" + `) the draft mark of an item\nand changes no other field but the last-modified date, which\nbecomes today, and the revision, which moves on. A later\nchecked save must send the revision this response returns and\nbe built from the item it returns, not from values read before\nthe mark changed: those pass the revision check and would write\nback what an edit saved in between changed. The item with the\nnew mark must pass the validation a full update runs.",
@@ -5613,7 +5725,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/commodities/{commodityID}/move-to-group": {
             "post": {
-                "description": "Move the item to another group of the tenant, into area_id of that group or into no area.\nThe item keeps its id. Its files, history, loans, services, maintenance, reminders, warranty reminders, supply links and custom field values go with it.\nIts tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.\nIt gets its old asset number when that number is free in the target group, otherwise the next one.\nA file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.\nThe prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.\nOtherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.\nThe user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.\nConflicts (409): group_move.lent_out, the item is lent out; group_move.in_trash, the item is in Trash;\ngroup_move.currency_changed, the target group's currency is not expected_currency (or the one it had when the request began): read it again and give the prices in it.",
+                "description": "Move the item to another group of the tenant, into area_id of that group or into no area.\nThe item keeps its id. Its files, history, loans, services, maintenance, reminders, warranty reminders, supply links and custom field values go with it.\nIts tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.\nIt gets its old asset number when that number is free in the target group, otherwise the next one.\nA file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.\nExternal document references follow the item and reuse matching URLs in the target group. Other source items keep their links.\nThe prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.\nOtherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.\nThe user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.\nConflicts (409): group_move.lent_out, the item is lent out; group_move.in_trash, the item is in Trash;\ngroup_move.currency_changed, the target group's currency is not expected_currency (or the one it had when the request began): read it again and give the prices in it.",
                 "consumes": [
                     "application/vnd.api+json"
                 ],
@@ -6790,6 +6902,107 @@ const docTemplate = `{
                     },
                     "422": {
                         "description": "User-side request problem",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/g/{groupSlug}/document-references": {
+            "get": {
+                "description": "Each reference includes the IDs of all its linked items in the group.",
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "document_references"
+                ],
+                "summary": "List document references for items",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Item IDs, comma-separated, up to 200",
+                        "name": "commodity_id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.DocumentReferencesResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Missing or too many item IDs",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/g/{groupSlug}/document-references/{referenceID}": {
+            "patch": {
+                "consumes": [
+                    "application/vnd.api+json"
+                ],
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "document_references"
+                ],
+                "summary": "Rename a document reference",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Document reference ID",
+                        "name": "referenceID",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "New title",
+                        "name": "reference",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.RenameDocumentReferenceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Renamed",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.DocumentReferenceResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Reference not found",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid title or ID",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -16643,6 +16856,44 @@ const docTemplate = `{
                 }
             }
         },
+        "jsonapi.AttachDocumentReferenceAttributes": {
+            "type": "object",
+            "required": [
+                "url"
+            ],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "url": {
+                    "type": "string",
+                    "maxLength": 2048
+                }
+            }
+        },
+        "jsonapi.AttachDocumentReferenceData": {
+            "type": "object",
+            "properties": {
+                "attributes": {
+                    "$ref": "#/definitions/jsonapi.AttachDocumentReferenceAttributes"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "document_references"
+                    ]
+                }
+            }
+        },
+        "jsonapi.AttachDocumentReferenceRequest": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.AttachDocumentReferenceData"
+                }
+            }
+        },
         "jsonapi.BulkGroupMoveAttributes": {
             "type": "object",
             "properties": {
@@ -19142,6 +19393,80 @@ const docTemplate = `{
                 },
                 "meta": {
                     "$ref": "#/definitions/jsonapi.CustomFieldsMeta"
+                }
+            }
+        },
+        "jsonapi.DocumentReferenceAttributes": {
+            "type": "object",
+            "properties": {
+                "commodity_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "external_document_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "source_name": {
+                    "type": "string"
+                },
+                "source_system": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "type": "string"
+                }
+            }
+        },
+        "jsonapi.DocumentReferenceResource": {
+            "type": "object",
+            "properties": {
+                "attributes": {
+                    "$ref": "#/definitions/jsonapi.DocumentReferenceAttributes"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "document_references"
+                    ]
+                }
+            }
+        },
+        "jsonapi.DocumentReferenceResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.DocumentReferenceResource"
+                }
+            }
+        },
+        "jsonapi.DocumentReferencesResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/jsonapi.DocumentReferenceResource"
+                    }
                 }
             }
         },
@@ -21923,6 +22248,43 @@ const docTemplate = `{
                     "type": "integer",
                     "format": "int64",
                     "example": 4
+                }
+            }
+        },
+        "jsonapi.RenameDocumentReferenceAttributes": {
+            "type": "object",
+            "required": [
+                "title"
+            ],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "maxLength": 255
+                }
+            }
+        },
+        "jsonapi.RenameDocumentReferenceData": {
+            "type": "object",
+            "properties": {
+                "attributes": {
+                    "$ref": "#/definitions/jsonapi.RenameDocumentReferenceAttributes"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "document_references"
+                    ]
+                }
+            }
+        },
+        "jsonapi.RenameDocumentReferenceRequest": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/jsonapi.RenameDocumentReferenceData"
                 }
             }
         },

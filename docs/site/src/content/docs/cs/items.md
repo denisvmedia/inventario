@@ -1,7 +1,7 @@
 ---
 title: Položky
 description: Přidávání, úpravy a uspořádání věcí, které vlastníte — pole, přidávání ze souborů, koncepty, stav, ceny, stránka s detailem a hromadné akce.
-sourceHash: "d79579d5064f95028a6b83fda64cc5e75bee5e8b"
+sourceHash: "562e569603a865447c492c9e980dcbe33294e5ad"
 ---
 
 **Položka** je cokoli, o čem chcete mít přehled: spotřebič, notebook, kus
@@ -803,6 +803,9 @@ servisní záznamy, údržba, připomínky a připomínky záruky. V nové skupi
 - **Soubor, který položka sdílí** s jinými věcmi ve staré skupině, například
   jedna faktura za několik položek, zůstane ve staré skupině a položka dostane
   vlastní kopii.
+- **Odkazy na externí dokumenty** se přesunou s položkou. Pokud už cílová
+  skupina používá stejnou adresu, položka se připojí k jejímu odkazu.
+  Ostatním položkám ve staré skupině jejich odkazy zůstanou.
 - **Některé hodnoty vlastních polí se zahodí:**
   - pole, které odkazuje na jinou položku staré skupiny, a odkazy z jiných
     položek staré skupiny na tuto položku;

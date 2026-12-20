@@ -106,6 +106,8 @@ var userOwnedTables = []userOwnedTable{
 	{registry.OwnedIntakeSources, func(t store.TableNames) store.TableName { return t.IntakeSources() }, createdByUserIDColumn, "group_id", deletionRemoves},
 	{registry.OwnedIntakeCandidates, func(t store.TableNames) store.TableName { return t.IntakeCandidates() }, createdByUserIDColumn, "group_id", deletionRemoves},
 	{registry.OwnedIntakeDocuments, func(t store.TableNames) store.TableName { return t.IntakeDocuments() }, createdByUserIDColumn, "group_id", deletionHandsOver},
+	{registry.OwnedDocumentReferences, func(t store.TableNames) store.TableName { return t.DocumentReferences() }, createdByUserIDColumn, "group_id", deletionHandsOver},
+	{registry.OwnedDocumentReferenceLinks, func(t store.TableNames) store.TableName { return t.DocumentReferenceLinks() }, createdByUserIDColumn, "group_id", deletionHandsOver},
 	{registry.OwnedItemTypes, func(t store.TableNames) store.TableName { return t.ItemTypes() }, createdByUserIDColumn, "group_id", deletionHandsOver},
 	{registry.OwnedCustomFieldDefinitions, func(t store.TableNames) store.TableName { return t.CustomFieldDefinitions() }, createdByUserIDColumn, "group_id", deletionHandsOver},
 	{registry.OwnedItemTypeCustomFields, func(t store.TableNames) store.TableName { return t.ItemTypeCustomFields() }, createdByUserIDColumn, "group_id", deletionHandsOver},

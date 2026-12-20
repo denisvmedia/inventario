@@ -47,7 +47,8 @@ type GroupPurger struct {
 	// types without the delete rules, which would keep the last one.
 	itemTypes *ItemTypeRegistryFactory
 	// intakeDocuments is set by SetIntakeDocumentFactory.
-	intakeDocuments registry.IntakeDocumentRegistryFactory
+	intakeDocuments    registry.IntakeDocumentRegistryFactory
+	documentReferences *DocumentReferenceRegistryFactory
 	// customFields is set by SetCustomFieldFactory.
 	customFields *CustomFieldRegistryFactory
 }
@@ -237,6 +238,12 @@ func (r *GroupPurger) PurgeGroupDependents(ctx context.Context, tenantID, groupI
 			}
 			reg := r.intakeDocuments.CreateServiceRegistry()
 			return purgeByTenantGroup(ctx, tenantID, groupID, reg.List, reg.Delete)
+		}},
+		{"document_references", func() error {
+			if r.documentReferences != nil {
+				r.documentReferences.dropScope(tenantID, groupID)
+			}
+			return nil
 		}},
 		// Currency-migration audit rows (#2095) dropped before the migration
 		// rows. The audit slice is bespoke (not a generic registry), so use

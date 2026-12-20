@@ -6340,6 +6340,135 @@ export type paths = {
         };
         trace?: never;
     };
+    "/g/{groupSlug}/commodities/{commodityID}/document-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link an external document to an item
+         * @description Reuses a reference in the group when its normalized URL matches.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                    /** @description Item ID */
+                    commodityID: string;
+                };
+                cookie?: never;
+            };
+            /** @description Document URL and optional title */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.AttachDocumentReferenceRequest"];
+                };
+            };
+            responses: {
+                /** @description Linked an existing reference */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferenceResponse"];
+                    };
+                };
+                /** @description Created and linked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferenceResponse"];
+                    };
+                };
+                /** @description Item not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Invalid URL or title */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/commodities/{commodityID}/document-references/{referenceID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink a document reference from an item
+         * @description Removes the group reference after its last item is unlinked.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                    /** @description Item ID */
+                    commodityID: string;
+                    /** @description Document reference ID */
+                    referenceID: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unlinked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Item or link not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/g/{groupSlug}/commodities/{commodityID}/draft": {
         parameters: {
             query?: never;
@@ -6846,6 +6975,7 @@ export type paths = {
          *     Its tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.
          *     It gets its old asset number when that number is free in the target group, otherwise the next one.
          *     A file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.
+         *     External document references follow the item and reuse matching URLs in the target group. Other source items keep their links.
          *     The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
          *     Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
          *     The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
@@ -8065,6 +8195,124 @@ export type paths = {
                     };
                 };
                 /** @description User-side request problem */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/g/{groupSlug}/document-references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List document references for items
+         * @description Each reference includes the IDs of all its linked items in the group.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Item IDs, comma-separated, up to 200 */
+                    commodity_id: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferencesResponse"];
+                    };
+                };
+                /** @description Missing or too many item IDs */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/document-references/{referenceID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename a document reference */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                    /** @description Document reference ID */
+                    referenceID: string;
+                };
+                cookie?: never;
+            };
+            /** @description New title */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.RenameDocumentReferenceRequest"];
+                };
+            };
+            responses: {
+                /** @description Renamed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferenceResponse"];
+                    };
+                };
+                /** @description Reference not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+                /** @description Invalid title or ID */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -17827,6 +18075,18 @@ export type components = {
             data?: components["schemas"]["jsonapi.AreaData"][];
             meta?: components["schemas"]["jsonapi.AreasMeta"];
         };
+        "jsonapi.AttachDocumentReferenceAttributes": {
+            title?: string;
+            url: string;
+        };
+        "jsonapi.AttachDocumentReferenceData": {
+            attributes?: components["schemas"]["jsonapi.AttachDocumentReferenceAttributes"];
+            /** @enum {string} */
+            type?: "document_references";
+        };
+        "jsonapi.AttachDocumentReferenceRequest": {
+            data?: components["schemas"]["jsonapi.AttachDocumentReferenceData"];
+        };
         "jsonapi.BulkGroupMoveAttributes": {
             area_id?: string;
             /** @example 37 */
@@ -19064,6 +19324,30 @@ export type components = {
         "jsonapi.CustomFieldsResponse": {
             data?: components["schemas"]["jsonapi.CustomFieldResponseData"][];
             meta?: components["schemas"]["jsonapi.CustomFieldsMeta"];
+        };
+        "jsonapi.DocumentReferenceAttributes": {
+            commodity_ids?: string[];
+            created_at?: string;
+            external_document_id?: string;
+            id?: string;
+            source_name?: string;
+            source_system?: string;
+            title?: string;
+            updated_at?: string;
+            url?: string;
+            uuid?: string;
+        };
+        "jsonapi.DocumentReferenceResource": {
+            attributes?: components["schemas"]["jsonapi.DocumentReferenceAttributes"];
+            id?: string;
+            /** @enum {string} */
+            type?: "document_references";
+        };
+        "jsonapi.DocumentReferenceResponse": {
+            data?: components["schemas"]["jsonapi.DocumentReferenceResource"];
+        };
+        "jsonapi.DocumentReferencesResponse": {
+            data?: components["schemas"]["jsonapi.DocumentReferenceResource"][];
         };
         "jsonapi.EmptyTrashAttrs": {
             /**
@@ -20624,6 +20908,18 @@ export type components = {
              * @example 4
              */
             valued_count?: number;
+        };
+        "jsonapi.RenameDocumentReferenceAttributes": {
+            title: string;
+        };
+        "jsonapi.RenameDocumentReferenceData": {
+            attributes?: components["schemas"]["jsonapi.RenameDocumentReferenceAttributes"];
+            id?: string;
+            /** @enum {string} */
+            type?: "document_references";
+        };
+        "jsonapi.RenameDocumentReferenceRequest": {
+            data?: components["schemas"]["jsonapi.RenameDocumentReferenceData"];
         };
         "jsonapi.RestoreOperationCreateRequest": {
             data?: components["schemas"]["jsonapi.RestoreOperationCreateRequestData"];

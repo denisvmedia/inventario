@@ -109,6 +109,8 @@ var purgeOrder = []func(t store.TableNames) string{
 	// and created_by_user_id -> users are NO ACTION; nothing references
 	// them.
 	func(t store.TableNames) string { return string(t.IntakeDocuments()) },
+	func(t store.TableNames) string { return string(t.DocumentReferenceLinks()) },
+	func(t store.TableNames) string { return string(t.DocumentReferences()) },
 
 	// Currency-migration audit rows (#2095). Their FK to currency_migrations
 	// is ON DELETE CASCADE, but group_id -> location_groups is NO ACTION, so

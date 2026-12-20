@@ -86,6 +86,7 @@ func renderGroupMoveError(w http.ResponseWriter, r *http.Request, err error) {
 // @Description Its tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.
 // @Description It gets its old asset number when that number is free in the target group, otherwise the next one.
 // @Description A file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.
+// @Description External document references follow the item and reuse matching URLs in the target group. Other source items keep their links.
 // @Description The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
 // @Description Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
 // @Description The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.

@@ -35,18 +35,20 @@ type CommodityRegistryFactory struct {
 	// customFields is set by NewCustomFieldRegistryFactory. A write's
 	// custom field values are checked against its fields; without it the
 	// group has no fields, so any value is refused.
-	customFields *CustomFieldRegistryFactory
+	customFields       *CustomFieldRegistryFactory
+	documentReferences *DocumentReferenceRegistryFactory
 }
 
 // CommodityRegistry is a context-aware registry that can only be created through the factory
 type CommodityRegistry struct {
 	*Registry[models.Commodity, *models.Commodity]
 
-	userID       string
-	areaRegistry *AreaRegistry // required dependency for relationship tracking
-	sellers      *SellerRegistryFactory
-	itemTypes    *ItemTypeRegistryFactory
-	customFields *CustomFieldRegistryFactory
+	userID             string
+	areaRegistry       *AreaRegistry // required dependency for relationship tracking
+	sellers            *SellerRegistryFactory
+	itemTypes          *ItemTypeRegistryFactory
+	customFields       *CustomFieldRegistryFactory
+	documentReferences *DocumentReferenceRegistryFactory
 	// assetNumbers serializes every write of AssetNumber, standing in for
 	// the per-group advisory lock of the postgres registry: Create holds it
 	// from computing the next number until the row is stored.
@@ -98,13 +100,14 @@ func (f *CommodityRegistryFactory) CreateUserRegistry(ctx context.Context) (regi
 	}
 
 	return &CommodityRegistry{
-		Registry:     userRegistry,
-		userID:       user.ID,
-		areaRegistry: areaRegistry,
-		sellers:      f.sellers,
-		itemTypes:    f.itemTypes,
-		customFields: f.customFields,
-		assetNumbers: f.assetNumbers,
+		Registry:           userRegistry,
+		userID:             user.ID,
+		areaRegistry:       areaRegistry,
+		sellers:            f.sellers,
+		itemTypes:          f.itemTypes,
+		customFields:       f.customFields,
+		documentReferences: f.documentReferences,
+		assetNumbers:       f.assetNumbers,
 	}, nil
 }
 
@@ -126,13 +129,14 @@ func (f *CommodityRegistryFactory) CreateServiceRegistry() registry.CommodityReg
 	}
 
 	return &CommodityRegistry{
-		Registry:     serviceRegistry,
-		userID:       "", // Clear userID to bypass user filtering
-		areaRegistry: areaRegistry,
-		sellers:      f.sellers,
-		itemTypes:    f.itemTypes,
-		customFields: f.customFields,
-		assetNumbers: f.assetNumbers,
+		Registry:           serviceRegistry,
+		userID:             "", // Clear userID to bypass user filtering
+		areaRegistry:       areaRegistry,
+		sellers:            f.sellers,
+		itemTypes:          f.itemTypes,
+		customFields:       f.customFields,
+		documentReferences: f.documentReferences,
+		assetNumbers:       f.assetNumbers,
 	}
 }
 
@@ -402,6 +406,9 @@ func (r *CommodityRegistry) Delete(ctx context.Context, id string) error {
 
 	if err := r.Registry.Delete(ctx, id); err != nil {
 		return errxtrace.Wrap("failed to delete commodity", err)
+	}
+	if r.documentReferences != nil {
+		r.documentReferences.dropCommodity(id)
 	}
 	if r.customFields != nil {
 		r.customFields.dropLinksTo(id)

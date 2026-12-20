@@ -250,6 +250,9 @@ func (r *CommodityRegistry) PurgeTrashed(_ context.Context, id string) (bool, er
 	if r.customFields != nil {
 		r.customFields.dropLinksTo(id)
 	}
+	if r.documentReferences != nil {
+		r.documentReferences.dropCommodity(id)
+	}
 	return true, nil
 }
 

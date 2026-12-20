@@ -1,7 +1,8 @@
 ---
 title: API tokeny pro skripty
 description: Umožněte skriptu nebo jiné aplikaci volat API Inventaria s osobním tokenem, který můžete omezit a zrušit.
-sourceHash: "882a6237483fc0d251813f84507be87fd56132ed"
+sourceHash: "3a8443bff3e67806e00373d331e807181e4f3ca3"
+
 ---
 
 Osobní API token umožňuje skriptu volat API vaším jménem bez hesla,
@@ -53,6 +54,17 @@ tyto části API; u nich je také změna nejméně pravděpodobná:
 - Data skupiny pod `/api/v1/g/{groupSlug}/`: `locations`, `areas`,
   `commodities` (položky), `files`, `tags`, `loans`, `services`, `maintenance`,
   `search` a `exports` a k tomu `uploads` pro přidávání souborů.
+- `GET /document-references?commodity_id=<id>[,<id>]` pod cestou skupiny
+  vrátí odkazy na externí dokumenty a ID všech položek, které je sdílejí.
+  Odkaz připojíte přes `POST /commodities/{id}/document-references`,
+  přejmenujete přes `PATCH /document-references/{referenceID}` a odpojíte přes
+  `DELETE /commodities/{id}/document-references/{referenceID}`. Ke čtení stačí
+  token jen pro čtení. Zápis vyžaduje oprávnění upravovat položky a token pro
+  čtení i zápis. Token pro příjem dokumentů nemůže odkazy číst ani měnit.
+  Inventario ukládá URL do záloh skupiny a samo je nikdy neotevírá. Dvě
+  adresy stejného dokumentu s různými názvy hostitelů vytvoří dva odkazy.
+  Platný [odkaz pro sdílení z Paperless](https://docs.paperless-ngx.com/usage/#share-links)
+  může otevřít kdokoli, kdo má jeho adresu, i bez přihlášení do Paperless.
 - `POST /api/v1/g/{groupSlug}/intake`, který z dokumentu z jiného systému
   vytvoří koncept ve Schránce a přijímá pouze token. Viz
   [Dokumenty z jiných systémů](../documents-from-other-systems/).

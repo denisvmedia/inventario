@@ -176,6 +176,7 @@ func (r *TenantPurger) PurgeTenantDependents(ctx context.Context, tenantID strin
 			reg := fs.IntakeDocumentRegistryFactory.CreateServiceRegistry()
 			return purgeByTenant(ctx, tenantID, reg.List, reg.Delete, tenantAware[models.IntakeDocument])
 		}},
+		{"document_references", func() error { return r.purgeDocumentReferences(tenantID) }},
 		// Commodity sub-resources before commodities.
 		{"commodity_supply_links", func() error {
 			reg := fs.SupplyLinkRegistryFactory.CreateServiceRegistry()
@@ -364,6 +365,13 @@ func purgeByTenant[T any](
 func (r *TenantPurger) purgeItemTypes(tenantID string) error {
 	if f, ok := r.fs.ItemTypeRegistryFactory.(*ItemTypeRegistryFactory); ok {
 		f.purgeWhere(func(t *models.ItemType) bool { return t.TenantID == tenantID })
+	}
+	return nil
+}
+
+func (r *TenantPurger) purgeDocumentReferences(tenantID string) error {
+	if refs, ok := r.fs.DocumentReferenceRegistryFactory.(*DocumentReferenceRegistryFactory); ok {
+		refs.dropScope(tenantID, "")
 	}
 	return nil
 }

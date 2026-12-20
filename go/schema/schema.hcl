@@ -1809,6 +1809,152 @@ table "custom_field_definitions" {
   }
 }
 
+table "document_reference_links" {
+  row_security {
+    enabled = true
+  }
+  column "reference_id" {
+    type = TEXT
+  }
+  column "entity_type" {
+    type = TEXT
+  }
+  column "entity_id" {
+    type = TEXT
+  }
+  column "created_at" {
+    type = TIMESTAMP
+    default = sql("CURRENT_TIMESTAMP")
+  }
+  column "tenant_id" {
+    type = TEXT
+  }
+  column "group_id" {
+    type = TEXT
+  }
+  column "created_by_user_id" {
+    type = TEXT
+  }
+  column "id" {
+    type = TEXT
+  }
+  column "uuid" {
+    type = TEXT
+    default = sql("(gen_random_uuid())::text")
+  }
+  primary_key {
+    columns = [column.id]
+  }
+  foreign_key "fk_document_reference_link_reference" {
+    columns = [column.reference_id]
+    ref_columns = [table.document_references.column.id]
+    on_delete = "CASCADE"
+  }
+  foreign_key "fk_entity_tenant" {
+    columns = [column.tenant_id]
+    ref_columns = [table.tenants.column.id]
+  }
+  foreign_key "fk_entity_group" {
+    columns = [column.group_id]
+    ref_columns = [table.location_groups.column.id]
+  }
+  foreign_key "fk_entity_created_by" {
+    columns = [column.created_by_user_id]
+    ref_columns = [table.users.column.id]
+  }
+  index "idx_document_reference_links_entity" {
+    columns = [column.entity_type, column.entity_id]
+  }
+  index "idx_document_reference_links_reference_entity" {
+    unique = true
+    columns = [column.reference_id, column.entity_type, column.entity_id]
+  }
+  index "idx_document_reference_links_tenant_group" {
+    columns = [column.tenant_id, column.group_id]
+  }
+  index "idx_document_reference_links_uuid" {
+    unique = true
+    columns = [column.uuid]
+  }
+}
+
+table "document_references" {
+  row_security {
+    enabled = true
+  }
+  column "url" {
+    type = TEXT
+  }
+  column "url_key" {
+    type = TEXT
+  }
+  column "title" {
+    type = TEXT
+  }
+  column "source_system" {
+    type = TEXT
+    default = ""
+  }
+  column "source_name" {
+    type = TEXT
+    default = ""
+  }
+  column "external_document_id" {
+    type = TEXT
+    default = ""
+  }
+  column "created_at" {
+    type = TIMESTAMP
+    default = sql("CURRENT_TIMESTAMP")
+  }
+  column "updated_at" {
+    type = TIMESTAMP
+    default = sql("CURRENT_TIMESTAMP")
+  }
+  column "tenant_id" {
+    type = TEXT
+  }
+  column "group_id" {
+    type = TEXT
+  }
+  column "created_by_user_id" {
+    type = TEXT
+  }
+  column "id" {
+    type = TEXT
+  }
+  column "uuid" {
+    type = TEXT
+    default = sql("(gen_random_uuid())::text")
+  }
+  primary_key {
+    columns = [column.id]
+  }
+  foreign_key "fk_entity_tenant" {
+    columns = [column.tenant_id]
+    ref_columns = [table.tenants.column.id]
+  }
+  foreign_key "fk_entity_group" {
+    columns = [column.group_id]
+    ref_columns = [table.location_groups.column.id]
+  }
+  foreign_key "fk_entity_created_by" {
+    columns = [column.created_by_user_id]
+    ref_columns = [table.users.column.id]
+  }
+  index "idx_document_references_group_url_key" {
+    unique = true
+    columns = [column.group_id, column.url_key]
+  }
+  index "idx_document_references_tenant_group" {
+    columns = [column.tenant_id, column.group_id]
+  }
+  index "idx_document_references_uuid" {
+    unique = true
+    columns = [column.uuid]
+  }
+}
+
 table "email_verifications" {
   column "id" {
     type = TEXT
@@ -5532,6 +5678,38 @@ policy "custom_field_definition_isolation" {
   using = "tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''"
   check = "tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''"
   comment = "Ensures custom field definitions can only be accessed and modified by their tenant and group with required contexts"
+}
+
+policy "document_reference_link_background_worker_access" {
+  on = table.document_reference_links
+  for = "ALL"
+  to = ["inventario_background_worker"]
+  using = "true"
+  check = "true"
+}
+
+policy "document_reference_link_isolation" {
+  on = table.document_reference_links
+  for = "ALL"
+  to = ["inventario_app"]
+  using = "tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''"
+  check = "tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''"
+}
+
+policy "document_reference_background_worker_access" {
+  on = table.document_references
+  for = "ALL"
+  to = ["inventario_background_worker"]
+  using = "true"
+  check = "true"
+}
+
+policy "document_reference_isolation" {
+  on = table.document_references
+  for = "ALL"
+  to = ["inventario_app"]
+  using = "tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''"
+  check = "tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''"
 }
 
 policy "export_background_worker_access" {

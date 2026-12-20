@@ -147,6 +147,8 @@ var tenantPurgeOrder = []func(t store.TableNames) string{
 	// Documents other systems delivered (#2809). group_id and
 	// created_by_user_id are NO ACTION; nothing references them.
 	func(t store.TableNames) string { return string(t.IntakeDocuments()) },
+	func(t store.TableNames) string { return string(t.DocumentReferenceLinks()) },
+	func(t store.TableNames) string { return string(t.DocumentReferences()) },
 
 	// Currency-migration audit rows (#2095). migration_id ->
 	// currency_migrations CASCADE, commodity_id -> commodities SET NULL.

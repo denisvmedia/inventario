@@ -341,6 +341,9 @@ func (l *RestoreOperationProcessor) applyInbPayload(
 	if err := walker.applyPendingLinks(); err != nil {
 		return err
 	}
+	if err := walker.restoreDocumentReferences(); err != nil {
+		return err
+	}
 	walker.writeItemRecordsStep()
 	return nil
 }
@@ -505,8 +508,9 @@ type inbWalker struct {
 	// maps a user UUID to the member of the destination group with that
 	// UUID; it is read the first time a record names someone other than
 	// the member restoring (see recordAuthor).
-	records       itemRecordTally
-	recordAuthors map[string]*models.User
+	records            itemRecordTally
+	recordAuthors      map[string]*models.User
+	documentReferences *types.INBDocumentReferences
 }
 
 // handleMember dispatches a tar member: the manifest is read for nothing
@@ -528,6 +532,8 @@ func (w *inbWalker) handleMember(hdr *tar.Header, r io.Reader) error {
 	case hdr.Name == types.INBIntakeDocumentsMember:
 		// Delivered documents (format 3.7), also under `files/`.
 		return w.handleIntakeDocumentsMember(hdr, r)
+	case hdr.Name == types.INBDocumentReferencesMember:
+		return w.handleDocumentReferencesMember(hdr, r)
 	case strings.HasPrefix(hdr.Name, "files/"):
 		return w.handleFileMember(hdr, r)
 	case hdr.Name == types.INBUnassignedMember:

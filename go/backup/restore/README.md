@@ -133,6 +133,13 @@ types.RestoreStrategyMergeUpdate // "merge_update"
 
 An item's loans, service records, maintenance schedules, supply links and reminders (format 3.9) are restored right after the item, and only when the walker created it: a merge keeps the records of an item the group already has, and the restore log step "Loans, service records, maintenance and reminders" counts them as kept. Each record is recorded as the member its `authorId` names when that member belongs to the destination group, and as the restoring member otherwise, since the loan and item reminder workers email a record's author. A record that fails validation is a counted error and leaves its item and the other records alone; an unparseable service cost is `ErrMalformedEntity` and stops the restore. The registries assign new ids and timestamps. The loan and service reminder flags are kept; the maintenance and item reminder send records are not in the archive.
 
+### Document references
+
+`files/_document_references.json` (format 3.10) links external documents to the
+restored items. The restore maps item UUIDs to their new IDs and reuses an
+existing destination reference when its normalized URL matches, keeping its
+title. The archive carries URLs and their links without copying document bytes.
+
 ### Delivered documents
 
 `files/_intake_documents.json` (format 3.7) holds the group's record of the documents other systems delivered through the intake endpoint (#2809). The walker recreates each one with new ids and the archived payload hash and timestamps. Its draft and item are mapped to the ones the restore made; a document whose draft was made but which the restore brings back neither as a draft nor as an item gets an empty draft id, so a repeat of the delivery after the restore still makes no draft. In a merge, a document whose identity the group already has is kept as it is. A restore from an archive without the member, as from an older backup, recreates no record, and a full replace then leaves the group without one.

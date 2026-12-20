@@ -108,7 +108,8 @@ type INBManifest struct {
 	DraftsFile string `json:"draftsFile,omitempty"`
 	// IntakeDocumentsFile names the delivered documents member (format
 	// 3.7). Informational, like FilesFile.
-	IntakeDocumentsFile string `json:"intakeDocumentsFile,omitempty"`
+	IntakeDocumentsFile    string `json:"intakeDocumentsFile,omitempty"`
+	DocumentReferencesFile string `json:"documentReferencesFile,omitempty"`
 	// Sellers are the archived sellers (format 3.3), absent from older
 	// archives. Restore finds or creates each one before the first item.
 	Sellers []INBSeller `json:"sellers,omitempty"`

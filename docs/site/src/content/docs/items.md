@@ -750,6 +750,9 @@ the new group:
 - **A file the item shares** with other things in the old group, such as one
   invoice for several items, stays in the old group, and the item gets its own
   copy.
+- **External document references** follow the item. When the destination
+  already uses the same URL, the item shares its reference. Other items in
+  the old group keep their links.
 - **Some custom field values are dropped:**
   - a field that links to another item of the old group, and the links from
     other items of the old group to this one;

@@ -68,6 +68,8 @@ const (
 	OwnedIntakeSources          OwnedContentKind = "intake_sources"
 	OwnedIntakeCandidates       OwnedContentKind = "intake_candidates"
 	OwnedIntakeDocuments        OwnedContentKind = "intake_documents"
+	OwnedDocumentReferences     OwnedContentKind = "document_references"
+	OwnedDocumentReferenceLinks OwnedContentKind = "document_reference_links"
 	OwnedItemTypes              OwnedContentKind = "item_types"
 	OwnedCustomFieldDefinitions OwnedContentKind = "custom_field_definitions"
 	OwnedItemTypeCustomFields   OwnedContentKind = "item_type_custom_fields"
@@ -114,6 +116,8 @@ var ownedContentLabels = []ownedContentLabel{
 	{OwnedIntakeSources, "intake source", "intake sources"},
 	{OwnedIntakeCandidates, "intake candidate", "intake candidates"},
 	{OwnedIntakeDocuments, "intake document", "intake documents"},
+	{OwnedDocumentReferences, "document reference", "document references"},
+	{OwnedDocumentReferenceLinks, "document reference attachment", "document reference attachments"},
 	{OwnedItemTypes, "item type", "item types"},
 	{OwnedCustomFieldDefinitions, "custom field", "custom fields"},
 	{OwnedItemTypeCustomFields, "item type field", "item type fields"},

@@ -1613,6 +1613,31 @@ definitions:
       meta:
         $ref: '#/definitions/jsonapi.AreasMeta'
     type: object
+  jsonapi.AttachDocumentReferenceAttributes:
+    properties:
+      title:
+        maxLength: 255
+        type: string
+      url:
+        maxLength: 2048
+        type: string
+    required:
+    - url
+    type: object
+  jsonapi.AttachDocumentReferenceData:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.AttachDocumentReferenceAttributes'
+      type:
+        enum:
+        - document_references
+        type: string
+    type: object
+  jsonapi.AttachDocumentReferenceRequest:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.AttachDocumentReferenceData'
+    type: object
   jsonapi.BulkGroupMoveAttributes:
     properties:
       area_id:
@@ -3436,6 +3461,54 @@ definitions:
         type: array
       meta:
         $ref: '#/definitions/jsonapi.CustomFieldsMeta'
+    type: object
+  jsonapi.DocumentReferenceAttributes:
+    properties:
+      commodity_ids:
+        items:
+          type: string
+        type: array
+      created_at:
+        type: string
+      external_document_id:
+        type: string
+      id:
+        type: string
+      source_name:
+        type: string
+      source_system:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+      url:
+        type: string
+      uuid:
+        type: string
+    type: object
+  jsonapi.DocumentReferenceResource:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.DocumentReferenceAttributes'
+      id:
+        type: string
+      type:
+        enum:
+        - document_references
+        type: string
+    type: object
+  jsonapi.DocumentReferenceResponse:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.DocumentReferenceResource'
+    type: object
+  jsonapi.DocumentReferencesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/jsonapi.DocumentReferenceResource'
+        type: array
     type: object
   jsonapi.EmptyTrashAttrs:
     properties:
@@ -5528,6 +5601,30 @@ definitions:
         example: 4
         format: int64
         type: integer
+    type: object
+  jsonapi.RenameDocumentReferenceAttributes:
+    properties:
+      title:
+        maxLength: 255
+        type: string
+    required:
+    - title
+    type: object
+  jsonapi.RenameDocumentReferenceData:
+    properties:
+      attributes:
+        $ref: '#/definitions/jsonapi.RenameDocumentReferenceAttributes'
+      id:
+        type: string
+      type:
+        enum:
+        - document_references
+        type: string
+    type: object
+  jsonapi.RenameDocumentReferenceRequest:
+    properties:
+      data:
+        $ref: '#/definitions/jsonapi.RenameDocumentReferenceData'
     type: object
   jsonapi.RestoreOperationCreateRequest:
     properties:
@@ -11762,6 +11859,81 @@ paths:
       summary: Set or clear the commodity cover photo
       tags:
       - commodities
+  /g/{groupSlug}/commodities/{commodityID}/document-references:
+    post:
+      consumes:
+      - application/vnd.api+json
+      description: Reuses a reference in the group when its normalized URL matches.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Item ID
+        in: path
+        name: commodityID
+        required: true
+        type: string
+      - description: Document URL and optional title
+        in: body
+        name: reference
+        required: true
+        schema:
+          $ref: '#/definitions/jsonapi.AttachDocumentReferenceRequest'
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: Linked an existing reference
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferenceResponse'
+        "201":
+          description: Created and linked
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferenceResponse'
+        "404":
+          description: Item not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Invalid URL or title
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Link an external document to an item
+      tags:
+      - document_references
+  /g/{groupSlug}/commodities/{commodityID}/document-references/{referenceID}:
+    delete:
+      description: Removes the group reference after its last item is unlinked.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Item ID
+        in: path
+        name: commodityID
+        required: true
+        type: string
+      - description: Document reference ID
+        in: path
+        name: referenceID
+        required: true
+        type: string
+      produces:
+      - application/vnd.api+json
+      responses:
+        "204":
+          description: Unlinked
+        "404":
+          description: Item or link not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Unlink a document reference from an item
+      tags:
+      - document_references
   /g/{groupSlug}/commodities/{commodityID}/draft:
     patch:
       consumes:
@@ -12115,6 +12287,7 @@ paths:
         Its tags, seller, item type and custom fields are matched by name in the target group, and created there when missing.
         It gets its old asset number when that number is free in the target group, otherwise the next one.
         A file that other things of the source group also use stays there, and the item gets a copy of it. Custom field values that link to other items are dropped.
+        External document references follow the item and reuse matching URLs in the target group. Other source items keep their links.
         The prices in the group currency (converted purchase price, current value) are kept when both groups use the same currency.
         Otherwise they become unknown unless set_prices gives them in the target currency, and the item must still pass validation there.
         The user needs the user role or higher in both groups. An item that is lent out or in Trash cannot move.
@@ -13446,6 +13619,74 @@ paths:
       summary: Update a custom field
       tags:
       - custom-fields
+  /g/{groupSlug}/document-references:
+    get:
+      description: Each reference includes the IDs of all its linked items in the
+        group.
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Item IDs, comma-separated, up to 200
+        in: query
+        name: commodity_id
+        required: true
+        type: string
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferencesResponse'
+        "422":
+          description: Missing or too many item IDs
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: List document references for items
+      tags:
+      - document_references
+  /g/{groupSlug}/document-references/{referenceID}:
+    patch:
+      consumes:
+      - application/vnd.api+json
+      parameters:
+      - description: Group slug
+        in: path
+        name: groupSlug
+        required: true
+        type: string
+      - description: Document reference ID
+        in: path
+        name: referenceID
+        required: true
+        type: string
+      - description: New title
+        in: body
+        name: reference
+        required: true
+        schema:
+          $ref: '#/definitions/jsonapi.RenameDocumentReferenceRequest'
+      produces:
+      - application/vnd.api+json
+      responses:
+        "200":
+          description: Renamed
+          schema:
+            $ref: '#/definitions/jsonapi.DocumentReferenceResponse'
+        "404":
+          description: Reference not found
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+        "422":
+          description: Invalid title or ID
+          schema:
+            $ref: '#/definitions/jsonapi.Errors'
+      summary: Rename a document reference
+      tags:
+      - document_references
   /g/{groupSlug}/drafts:
     get:
       description: |-

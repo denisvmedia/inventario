@@ -4174,6 +4174,7 @@ type Set struct {
 	CommodityDraftRegistry         CommodityDraftRegistry
 	IntakeRegistry                 IntakeRegistry
 	IntakeDocumentRegistry         IntakeDocumentRegistry
+	DocumentReferenceRegistry      DocumentReferenceRegistry
 	SellerRegistry                 SellerRegistry
 	ItemTypeRegistry               ItemTypeRegistry
 	CustomFieldRegistry            CustomFieldRegistry
@@ -4274,6 +4275,7 @@ func (s *Set) ValidateWithContext(ctx context.Context) error {
 		validation.Field(&s.CommodityDraftRegistry, validation.Required),
 		validation.Field(&s.IntakeRegistry, validation.Required),
 		validation.Field(&s.IntakeDocumentRegistry, validation.Required),
+		validation.Field(&s.DocumentReferenceRegistry, validation.Required),
 		validation.Field(&s.SellerRegistry, validation.Required),
 		validation.Field(&s.ItemTypeRegistry, validation.Required),
 		validation.Field(&s.CustomFieldRegistry, validation.Required),
