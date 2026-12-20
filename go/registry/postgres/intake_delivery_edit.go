@@ -49,33 +49,9 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 		if fileID != nil {
 			fileIDs = []string{*fileID}
 		}
-		intake := &IntakeRegistry{
-			tableNames: r.tableNames, tenantID: r.tenantID, groupID: r.groupID, createdByUserID: r.createdByUserID,
-		}
 		scan := prepare.ScanQueueLimit > 0
-		start := models.IntakeSession{
-			ClientKey: models.IntakeDeliverySessionKeyPrefix + doc.ID,
-			Origin:    models.IntakeOriginExternal,
-		}
-		input := registry.IntakeSourceInput{
-			FileIDs: fileIDs, OneItem: !scan, ExternalSystem: doc.ExternalSystem,
-			ExternalInstance: doc.ExternalInstance, ExternalDocumentID: doc.ExternalDocumentID,
-			Delivered: &registry.IntakeScan{Candidates: []models.IntakeCandidate{prepare.Candidate}},
-		}
-		if scan {
-			input.Delivered = nil
-			input.DeliveredFields = prepare.Candidate.Fields
-			start.SourceName = prepare.SourceName
-			if start.SourceName == "" {
-				start.SourceName = doc.ExternalSystem
-			}
-		}
-		var created bool
-		if err := intake.createSessionInTx(ctx, tx, start, []registry.IntakeSourceInput{input}, prepare.ScanQueueLimit, &session, &created); err != nil {
+		if err := r.startDeliveredSession(ctx, tx, &doc, prepare, fileIDs, &session); err != nil {
 			return err
-		}
-		if !created {
-			return registry.ErrAlreadyExists
 		}
 		var metadata string
 		if fileID != nil {
@@ -109,6 +85,41 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 		return nil, errxtrace.Wrap("failed to prepare delivered document", err)
 	}
 	return &registry.IntakeDeliveryWrite{Document: &doc, Session: &session, File: storedFile}, nil
+}
+
+func (r *IntakeDocumentRegistry) startDeliveredSession(
+	ctx context.Context, tx *sqlx.Tx, doc *models.IntakeDocument, prepare registry.IntakeDeliveryPreparation,
+	fileIDs []string, session *models.IntakeSession,
+) error {
+	intake := &IntakeRegistry{
+		tableNames: r.tableNames, tenantID: r.tenantID, groupID: r.groupID, createdByUserID: r.createdByUserID,
+	}
+	scan := prepare.ScanQueueLimit > 0
+	start := models.IntakeSession{
+		ClientKey: models.IntakeDeliverySessionKeyPrefix + doc.ID,
+		Origin:    models.IntakeOriginExternal,
+	}
+	input := registry.IntakeSourceInput{
+		FileIDs: fileIDs, OneItem: !scan, ExternalSystem: doc.ExternalSystem,
+		ExternalInstance: doc.ExternalInstance, ExternalDocumentID: doc.ExternalDocumentID,
+		Delivered: &registry.IntakeScan{Candidates: []models.IntakeCandidate{prepare.Candidate}},
+	}
+	if scan {
+		input.Delivered = nil
+		input.DeliveredFields = prepare.Candidate.Fields
+		start.SourceName = prepare.SourceName
+		if start.SourceName == "" {
+			start.SourceName = doc.ExternalSystem
+		}
+	}
+	var created bool
+	if err := intake.createSessionInTx(ctx, tx, start, []registry.IntakeSourceInput{input}, prepare.ScanQueueLimit, session, &created); err != nil {
+		return err
+	}
+	if !created {
+		return registry.ErrAlreadyExists
+	}
+	return nil
 }
 
 func (r *IntakeDocumentRegistry) trashReplacedPendingDeliveryFile(ctx context.Context, tx *sqlx.Tx, previous, next *string, now time.Time) error {
