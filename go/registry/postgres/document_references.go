@@ -205,12 +205,7 @@ func (r *DocumentReferenceRegistry) createOrLockReference(
 	if input.UUID == "" {
 		input.UUID = generateID()
 	}
-	if input.CreatedAt.IsZero() {
-		input.CreatedAt = time.Now().UTC()
-	}
-	if input.UpdatedAt.IsZero() {
-		input.UpdatedAt = input.CreatedAt
-	}
+	input.StampCreated(time.Now())
 	for {
 		var ref models.DocumentReference
 		err := tx.QueryRowxContext(ctx, insert, generateID(), input.UUID, r.tenantID, r.groupID, r.userID,
@@ -259,7 +254,7 @@ func (r *DocumentReferenceRegistry) Rename(ctx context.Context, id, title string
 		if err := ref.ValidateFields(ctx); err != nil {
 			return err
 		}
-		ref.UpdatedAt = time.Now().UTC()
+		ref.StampUpdated(time.Now(), ref)
 		query := fmt.Sprintf(`UPDATE %s SET title = $1, updated_at = $2 WHERE id = $3`, r.tableNames.DocumentReferences())
 		if _, err := tx.ExecContext(ctx, query, ref.Title, ref.UpdatedAt, id); err != nil {
 			return err

@@ -137,6 +137,20 @@ func (d *IntakeDocument) StampUpdated(now time.Time, stored *IntakeDocument) {
 	stampTouched(now, stored.CreatedAt, &d.CreatedAt, &d.UpdatedAt)
 }
 
+func (d *DocumentReference) StampCreated(now time.Time) {
+	stampCreated(now, &d.CreatedAt, &d.UpdatedAt)
+}
+
+func (d *DocumentReference) StampUpdated(now time.Time, stored *DocumentReference) {
+	stampTouched(now, stored.CreatedAt, &d.CreatedAt, &d.UpdatedAt)
+}
+
+func (l *DocumentReferenceLink) StampCreated(now time.Time) { stampCreated(now, &l.CreatedAt) }
+
+func (l *DocumentReferenceLink) StampUpdated(_ time.Time, stored *DocumentReferenceLink) {
+	l.CreatedAt = stored.CreatedAt
+}
+
 func (s *IntakeSession) StampCreated(now time.Time) { stampCreated(now, &s.CreatedAt, &s.UpdatedAt) }
 
 func (s *IntakeSession) StampUpdated(now time.Time, stored *IntakeSession) {

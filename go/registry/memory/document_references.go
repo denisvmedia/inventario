@@ -143,13 +143,7 @@ func (r *DocumentReferenceRegistry) AttachAll(
 	if created {
 		ref.TenantGroupAwareEntityID = r.newEntityID(ref.UUID)
 		ref.URLKey = ref.IndexURL()
-		now := time.Now().UTC()
-		if ref.CreatedAt.IsZero() {
-			ref.CreatedAt = now
-		}
-		if ref.UpdatedAt.IsZero() {
-			ref.UpdatedAt = ref.CreatedAt
-		}
+		ref.StampCreated(time.Now())
 		row = &documentReferenceRow{reference: ref, links: make(map[string]models.DocumentReferenceLink)}
 		f.rows[ref.ID] = row
 	}
@@ -212,7 +206,7 @@ func (r *DocumentReferenceRegistry) Rename(ctx context.Context, id, title string
 	if err := ref.ValidateFields(ctx); err != nil {
 		return registry.LinkedDocumentReference{}, err
 	}
-	ref.UpdatedAt = time.Now().UTC()
+	ref.StampUpdated(time.Now(), &row.reference)
 	row.reference = ref
 	return row.view(), nil
 }

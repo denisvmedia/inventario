@@ -66,7 +66,7 @@ func TestDocumentReferenceRoutes(t *testing.T) {
 	} {
 		res := env.withToken(intake.Secret, route.method, route.path, route.body)
 		c.Assert(res.Code, qt.Equals, http.StatusForbidden)
-		c.Check(errorCode(c, res), qt.Equals, "api_token.endpoint_not_allowed")
+		c.Check(errorCode(c, res), qt.Equals, "api_token.scope_not_allowed")
 	}
 
 	env.setRole(member, models.GroupRoleViewer)
