@@ -23,6 +23,7 @@ test("sets up a group delivery token and delivers a document", async ({
   const groupAPI = `/api/v1/g/${encodeURIComponent(group.slug)}`;
   let tokenId: string | undefined;
   let draftId: string | undefined;
+  let sessionId: string | undefined;
 
   try {
     await page.goto(`/groups/${group.id}/settings?section=documents`);
@@ -70,11 +71,13 @@ test("sets up a group delivery token and delivers a document", async ({
     });
     expect(delivered.status()).toBe(201);
     const { data } = (await delivered.json()) as {
-      data: { attributes: { draft_id: string; state: string } };
+      data: { attributes: { draft_id: string; session_id: string; state: string } };
     };
     draftId = data.attributes.draft_id;
+    sessionId = data.attributes.session_id;
     expect(data.attributes.state).toBe("draft");
     expect(draftId).toBeTruthy();
+    expect(sessionId).toBeTruthy();
 
     const denied = await script.get(`${groupAPI}/commodities`, {
       headers: { Authorization: authorization },
@@ -84,6 +87,10 @@ test("sets up a group delivery token and delivers a document", async ({
     const cleanup = [script.dispose()];
     if (draftId)
       await request.delete(`${groupAPI}/drafts/${draftId}`, { headers });
+    if (sessionId) {
+      const deleted = await request.delete(`${groupAPI}/intake/sessions/${sessionId}`, { headers });
+      expect(deleted.status()).toBe(204);
+    }
     if (tokenId)
       await request.delete(`/api/v1/users/me/api-tokens/${tokenId}`, {
         headers,
