@@ -100,14 +100,18 @@ func TestAPIToken_AllowsMethod(t *testing.T) {
 
 	readOnly := models.APIToken{Scope: models.APITokenScopeReadOnly}
 	readWrite := models.APIToken{Scope: models.APITokenScopeReadWrite}
+	intake := models.APIToken{Scope: models.APITokenScopeIntake}
+	c.Assert(intake.Scope.IsValid(), qt.IsTrue)
 
 	for _, m := range []string{http.MethodGet, http.MethodHead, http.MethodOptions} {
 		c.Assert(readOnly.AllowsMethod(m), qt.IsTrue, qt.Commentf("read-only %s", m))
 		c.Assert(readWrite.AllowsMethod(m), qt.IsTrue, qt.Commentf("read-write %s", m))
+		c.Assert(intake.AllowsMethod(m), qt.IsFalse, qt.Commentf("intake %s", m))
 	}
 	for _, m := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
 		c.Assert(readOnly.AllowsMethod(m), qt.IsFalse, qt.Commentf("read-only %s", m))
 		c.Assert(readWrite.AllowsMethod(m), qt.IsTrue, qt.Commentf("read-write %s", m))
+		c.Assert(intake.AllowsMethod(m), qt.Equals, m == http.MethodPost, qt.Commentf("intake %s", m))
 	}
 
 	// An unknown scope allows nothing.

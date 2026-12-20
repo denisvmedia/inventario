@@ -46,7 +46,7 @@ type APITokenView struct {
 	// TokenPrefix is the start of the token, e.g. "inv_pat_AbCd", to tell
 	// tokens apart.
 	TokenPrefix string               `json:"token_prefix"`
-	Scope       models.APITokenScope `json:"scope" enums:"read_only,read_write"`
+	Scope       models.APITokenScope `json:"scope" enums:"read_only,read_write,intake"`
 	// GroupID is the one group the token may reach, or absent for every group
 	// the owner belongs to.
 	GroupID *string `json:"group_id,omitempty"`
@@ -69,8 +69,9 @@ type APITokensListResponse struct {
 // CreateAPITokenRequest is the body of POST /users/me/api-tokens.
 type CreateAPITokenRequest struct {
 	Name  string `json:"name"`
-	Scope string `json:"scope" enums:"read_only,read_write"`
+	Scope string `json:"scope" enums:"read_only,read_write,intake"`
 	// GroupID restricts the token to one group the caller is a member of.
+	// Required for the intake scope.
 	GroupID *string `json:"group_id,omitempty"`
 	// ExpiresAt is an RFC 3339 time in the future, or absent for no expiry.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
@@ -145,9 +146,10 @@ func (api *apiTokensAPI) listAPITokens(w http.ResponseWriter, r *http.Request) {
 // @Summary Create a personal API token
 // @Description Creates a token for scripts and other applications and returns it once in `secret`; only its SHA-256 digest is stored.
 // @Description Requires a browser session that is not an impersonation session. The caller re-authenticates: `current_password` when the account has a password, and `totp_code` or `backup_code` when two-factor authentication is enabled.
-// @Description `scope` is `read_only` (GET, HEAD and OPTIONS only) or `read_write`. `group_id` restricts the token to one group the caller belongs to. `expires_at` is optional.
+// @Description `scope` is `read_only` (GET, HEAD and OPTIONS only), `read_write` or `intake` (document delivery only).
+// @Description `group_id` restricts the token to one group the caller belongs to and is required for `intake`. `expires_at` is optional.
 // @Description Validation failures answer 422 with codes api_token.name_required, api_token.name_too_long, api_token.invalid_scope,
-// @Description api_token.expiry_in_past, api_token.group_not_allowed, api_token.limit_reached, api_token.invalid_password or api_token.invalid_mfa_code.
+// @Description api_token.expiry_in_past, api_token.group_required, api_token.group_not_allowed, api_token.limit_reached, api_token.invalid_password or api_token.invalid_mfa_code.
 // @Description A password change or reset, disabling two-factor authentication, an account block or a session revoke that lands while the request runs answers 401 api_token.credentials_changed, and no token is created.
 // @Tags users-me
 // @Accept json
@@ -384,6 +386,7 @@ func (api *apiTokensAPI) renderCreateError(w http.ResponseWriter, r *http.Reques
 		{services.ErrAPITokenInvalidScope, "api_token.invalid_scope"},
 		{services.ErrAPITokenExpiryInPast, "api_token.expiry_in_past"},
 		{services.ErrAPITokenGroupNotAllowed, "api_token.group_not_allowed"},
+		{services.ErrAPITokenGroupRequired, "api_token.group_required"},
 		{services.ErrAPITokenLimitReached, "api_token.limit_reached"},
 	}
 	for _, c := range codes {

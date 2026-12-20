@@ -1479,6 +1479,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 - **Approved by**: user (explicit) — pre-approved for #2808 by the 2026-11-24 goal to implement the open enhancements
 - **Reversion plan**: Reconcile when the upstream mock adds an API tokens surface: match its row, page and dialog anatomy and drop whatever this entry lists that the mock does not keep.
 
+#### 2026-12-20 — Delivery-only API tokens
+
+- **Issue/PR**: #3424
+- **Mock**: The API tokens form and list are absent from [SettingsView.tsx](../../design-mocks/src/views/SettingsView.tsx). The radio group, group picker, and badges use the primitives from [UIShowcaseView.tsx](../../design-mocks/src/views/UIShowcaseView.tsx).
+- **Reality**: The create form adds **Deliver documents only** to the existing scope radio group, requires a single group, and shows the scope in the existing list badge.
+- **Why**: Paperless only needs to deliver documents. The form exposes that scope and identifies the group to which it can deliver.
+- **Approved by**: user (explicit) — the requested form and list changes in #3424.
+- **Reversion plan**: Reconcile the form and list against the upstream mock when it includes API tokens.
+
 #### 2026-05-26 — Personal Preferences lands on Account, not Appearance
 
 - **Issue/PR**: #1888 / PR (pending)

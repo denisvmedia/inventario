@@ -79,11 +79,13 @@
     },
     "create": {
       "allGroups": "All my groups",
+      "chooseGroup": "Choose a group",
       "currentPassword": "Current password",
       "description": "The token acts as you, with your current role in each group it can reach. It cannot sign in, change your password or security settings, or create other tokens.",
       "expiry": "Expires",
       "group": "Group",
       "groupHelp": "Restrict the token to one group, or let it reach every group you belong to.",
+      "intakeGroupHelp": "Document delivery tokens require one group.",
       "name": "Name",
       "namePlaceholder": "e.g. Home Assistant",
       "reauthHint": "Confirm it is you.",
@@ -103,6 +105,7 @@
       "expiry_in_past": "The expiry date must be in the future.",
       "generic": "Could not create the token. Please try again.",
       "group_not_allowed": "You are not a member of that group.",
+      "group_required": "Choose a group for the document delivery token.",
       "impersonation_forbidden": "Tokens cannot be created or revoked while you are impersonating a user.",
       "invalid_mfa_code": "The code is incorrect or was already used.",
       "invalid_password": "The password is incorrect.",
@@ -132,10 +135,12 @@
     },
     "revoke": "Revoke",
     "scopeDescriptions": {
+      "intake": "Can send documents to the chosen group.",
       "read_only": "Can list and view data, but not change it.",
       "read_write": "Can also create, change and delete what your role in the group allows."
     },
     "scopes": {
+      "intake": "Deliver documents only",
       "read_only": "Read only",
       "read_write": "Read and write"
     },
@@ -147,6 +152,7 @@
     },
     "validation": {
       "codeRequired": "Enter a code from your authenticator app or a backup code.",
+      "groupRequired": "Choose a group for the document delivery token.",
       "nameRequired": "Give the token a name.",
       "nameTooLong": "Use at most 100 characters.",
       "passwordRequired": "Enter your current password."

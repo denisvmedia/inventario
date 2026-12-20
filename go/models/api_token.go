@@ -29,7 +29,7 @@ const apiTokenDisplayLen = len(APITokenPrefix) + 4
 const base62Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 // APITokenScope is what a personal API token may do. The scope is enforced by
-// the server on every request, by HTTP method.
+// the server on every request, by method and, for intake, by endpoint.
 type APITokenScope string
 
 const (
@@ -37,11 +37,13 @@ const (
 	APITokenScopeReadOnly APITokenScope = "read_only"
 	// APITokenScopeReadWrite allows every method the owner's group role allows.
 	APITokenScopeReadWrite APITokenScope = "read_write"
+	// APITokenScopeIntake allows delivering documents to one group.
+	APITokenScopeIntake APITokenScope = "intake"
 )
 
 // IsValid reports whether the scope is one of the known values.
 func (s APITokenScope) IsValid() bool {
-	return s == APITokenScopeReadOnly || s == APITokenScopeReadWrite
+	return s == APITokenScopeReadOnly || s == APITokenScopeReadWrite || s == APITokenScopeIntake
 }
 
 // Row-level security mirrors refresh_tokens: the application role sees only the
@@ -130,12 +132,14 @@ func (t *APIToken) IsUsable(now time.Time) bool {
 }
 
 // AllowsMethod reports whether the token's scope permits the HTTP method.
-// read_only permits the safe methods, read_write any method, and a scope this
-// server does not know permits nothing.
+// For intake tokens, the caller must also check the endpoint and group.
+// Unknown scopes permit nothing.
 func (t *APIToken) AllowsMethod(method string) bool {
 	switch t.Scope {
 	case APITokenScopeReadWrite:
 		return true
+	case APITokenScopeIntake:
+		return method == "POST"
 	case APITokenScopeReadOnly:
 		switch method {
 		case "GET", "HEAD", "OPTIONS":

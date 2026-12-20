@@ -94,7 +94,7 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 
 // deliver creates a draft from a document in another system.
 // @Summary Deliver a document from another system
-// @Description Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an API token that may write and a role in the group that can edit items.
+// @Description Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.
 // @Description The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
 // @Description Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
 // @Description No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
@@ -112,7 +112,7 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 // @Success 201 {object} jsonapi.IntakeDocumentResponse "The document was delivered and its draft made"
 // @Success 200 {object} jsonapi.IntakeDocumentResponse "The document was delivered before; nothing was made"
 // @Failure 401 {object} jsonapi.Errors "Unauthorized"
-// @Failure 403 {object} jsonapi.Errors "No API token, a read-only token, a token for another group, or a role that cannot edit items"
+// @Failure 403 {object} jsonapi.Errors "No API token, an incompatible scope or group, or a role that cannot edit items"
 // @Failure 409 {object} jsonapi.Errors "intake.document_changed: the document was delivered before with other values; intake.document_conflict: an intake session or a draft carries the document without a record of its delivery"
 // @Failure 413 {object} jsonapi.Errors "The file or the fields are too large"
 // @Failure 415 {object} jsonapi.Errors "Unsupported Media Type"

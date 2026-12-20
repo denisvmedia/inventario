@@ -9,7 +9,7 @@ security → API tokens**; [Settings & account](../settings-and-account/#api-tok
 walks through the form. The token is shown once and starts with `inv_pat_`,
 which makes a leaked one easy to search for.
 
-![The API tokens page with a read-only token for all groups and a read and write token limited to one group, each with its prefix, last use, expiry and a Revoke button](../../assets/screenshots/api-tokens.png)
+![The API Tokens page shows Read only, Read and write, and Deliver documents only tokens. Each card shows the scope, group, expiry and revoke action.](../../assets/screenshots/api-tokens.png)
 
 Send it in the `Authorization` header of every request:
 
@@ -25,7 +25,9 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
   tokens may use every method, but your role in the group still decides: a
   viewer's token cannot change anything, whatever its access.
 - **A token limited to one group** gets 403 `api_token.group_not_allowed` for
-  any other group, and `GET /api/v1/groups` lists only its group.
+  any other group. With **Read only** or **Read and write**, `GET /api/v1/groups` lists its group.
+- **Deliver documents only** (`intake`) may call `POST /api/v1/g/{groupSlug}/intake` for one selected group. Your role must allow adding items there. Find the group slug in the browser address after `/g/`.
+  Leaving the group revokes its group-scoped tokens. Further requests with those tokens return 401 `api_token.invalid`.
 - **Rate limits** apply per address and per token. The default is 1,000
   requests an hour each; the operator sets it with
   `INVENTARIO_RUN_GLOBAL_RATE_LIMIT` and `INVENTARIO_RUN_GLOBAL_RATE_WINDOW`.
@@ -77,8 +79,10 @@ the back office. Do those in the browser.
 | 401 | `api_token.invalid` | The token is unknown, malformed, revoked or expired, or its owner's account is inactive. The response does not say which. |
 | 401 | `api_token.ambiguous_credentials` | The request had more than one `Authorization` header. |
 | 403 | `api_token.read_only` | A read-only token tried to change something. |
+| 403 | `api_token.scope_not_allowed` | A token-enabled endpoint refused a delivery-only token because the request was outside the delivery route. |
 | 403 | `api_token.group_not_allowed` | The token is limited to another group. |
 | 403 | `api_token.endpoint_not_allowed` | Tokens are not accepted on this endpoint. |
+| 422 | `api_token.group_required` | Creating a delivery-only token requires a group. |
 | 429 | `api_token.rate_limited` | Too many requests. Wait for `Retry-After` seconds. |
 
 Each token's use is recorded in the server's audit log (at most once every five

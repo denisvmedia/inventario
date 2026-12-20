@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "71898e367dbae2c7c1b8ea9327b1916e7c66ff1e"
+sourceHash: "0d408fb44a3a9b0dbe765a6d8aa74d7a764c1b65"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -43,11 +43,11 @@ ponechá jako **Zdroj** na kartě **Podrobnosti**.
 
 1. V Inventariu vytvořte token v části **Předvolby → Soukromí a zabezpečení →
    API tokeny** (viz [Nastavení a účet](../settings-and-account/#api-tokens)).
-   Dejte mu přístup **Čtení a zápis** a omezte ho na skupinu, do které
+   Vyberte přístup **Pouze doručování dokumentů** a omezte ho na skupinu, do které
    dokumenty patří. Účet, kterému token patří, potřebuje v této skupině roli,
    která smí přidávat položky, tedy ne **Pozorovatel**.
-2. Zjistěte slug skupiny: je to část za `/g/` v adrese libovolné stránky
-   skupiny, nebo `slug`, který pro token vrátí `GET /api/v1/groups`.
+2. Zjistěte identifikátor skupiny v prohlížeči. Je to část za `/g/`
+   v adrese libovolné stránky skupiny.
 3. Nasměrujte druhý systém na
    `https://inventario.example.com/api/v1/g/<group slug>/intake` s hlavičkou
    `Authorization: Bearer <token>` a posílejte pole popsaná níže.

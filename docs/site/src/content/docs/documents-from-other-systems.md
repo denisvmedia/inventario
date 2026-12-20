@@ -42,12 +42,11 @@ The item you make from the draft keeps that link as its **Source** on the
 
 1. In Inventario, create a token under **Preferences → Privacy & security →
    API tokens** (see [Settings & account](../settings-and-account/#api-tokens)).
-   Give it **Read and write** access and limit it to the group the documents
+   Choose **Deliver documents only** access and limit it to the group the documents
    belong in. The account the token belongs to needs a role in that group that
    can add items, so not **Viewer**.
-2. Find the group's slug: it is the part after `/g/` in the address of any
-   page of the group, or the `slug` that `GET /api/v1/groups` returns for the
-   token.
+2. Find the group's slug in the browser. It is the part after `/g/` in
+   the address of any page in the group.
 3. Point the other system at
    `https://inventario.example.com/api/v1/g/<group slug>/intake` with the
    header `Authorization: Bearer <token>`, and send the fields below.

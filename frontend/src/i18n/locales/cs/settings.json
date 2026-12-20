@@ -81,11 +81,13 @@
     },
     "create": {
       "allGroups": "Všechny mé skupiny",
+      "chooseGroup": "Vyberte skupinu",
       "currentPassword": "Současné heslo",
       "description": "Token jedná za vás, s vaší aktuální rolí v každé skupině, do které má přístup. Nemůže se přihlásit, změnit heslo ani nastavení zabezpečení ani vytvářet další tokeny.",
       "expiry": "Vyprší",
       "group": "Skupina",
       "groupHelp": "Omezte token na jednu skupinu, nebo mu dovolte přístup do všech skupin, ve kterých jste.",
+      "intakeGroupHelp": "Token pro doručování dokumentů vyžaduje jednu skupinu.",
       "name": "Název",
       "namePlaceholder": "např. Home Assistant",
       "reauthHint": "Potvrďte, že jste to vy.",
@@ -105,6 +107,7 @@
       "expiry_in_past": "Datum vypršení musí být v budoucnosti.",
       "generic": "Token se nepodařilo vytvořit. Zkuste to znovu.",
       "group_not_allowed": "Nejste členem této skupiny.",
+      "group_required": "Vyberte skupinu pro token k doručování dokumentů.",
       "impersonation_forbidden": "Během vystupování za jiného uživatele nelze tokeny vytvářet ani rušit.",
       "invalid_mfa_code": "Kód není správný nebo už byl použit.",
       "invalid_password": "Heslo není správné.",
@@ -134,10 +137,12 @@
     },
     "revoke": "Zrušit",
     "scopeDescriptions": {
+      "intake": "Může posílat dokumenty do vybrané skupiny.",
       "read_only": "Může data zobrazovat, ale ne měnit.",
       "read_write": "Může také vytvářet, měnit a mazat to, co vaše role ve skupině dovoluje."
     },
     "scopes": {
+      "intake": "Pouze doručování dokumentů",
       "read_only": "Jen čtení",
       "read_write": "Čtení a zápis"
     },
@@ -149,6 +154,7 @@
     },
     "validation": {
       "codeRequired": "Zadejte kód z ověřovací aplikace nebo záložní kód.",
+      "groupRequired": "Vyberte skupinu pro token k doručování dokumentů.",
       "nameRequired": "Pojmenujte token.",
       "nameTooLong": "Použijte nejvýše 100 znaků.",
       "passwordRequired": "Zadejte současné heslo."
