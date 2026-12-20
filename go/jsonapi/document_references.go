@@ -27,6 +27,21 @@ type DocumentReferenceResponse struct {
 
 type DocumentReferencesResponse struct {
 	Data []DocumentReferenceResource `json:"data"`
+	Meta *DocumentReferencesMeta     `json:"meta,omitempty"`
+}
+
+type DocumentReferencesMeta struct {
+	LinkedItems map[string]LinkedItemSummary `json:"linked_items"`
+}
+
+type DocumentReferencePreviewResponse struct {
+	Meta DocumentReferencePreview `json:"meta"`
+}
+
+type DocumentReferencePreview struct {
+	Title       string `json:"title"`
+	SourceName  string `json:"source_name"`
+	LinkedItems int    `json:"linked_items"`
 }
 
 func NewDocumentReferenceResponse(ref registry.LinkedDocumentReference) DocumentReferenceResponse {

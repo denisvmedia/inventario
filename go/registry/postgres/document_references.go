@@ -240,6 +240,27 @@ func (r *DocumentReferenceRegistry) fillReference(
 	return nil
 }
 
+func (r *DocumentReferenceRegistry) FindByURL(ctx context.Context, reference models.DocumentReference) (registry.LinkedDocumentReference, error) {
+	if err := r.requireGroup(); err != nil {
+		return registry.LinkedDocumentReference{}, err
+	}
+	var result registry.LinkedDocumentReference
+	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		query := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND url_key = $2 AND url = $3`,
+			store.Columns[models.DocumentReference](), r.tableNames.DocumentReferences())
+		var found models.DocumentReference
+		err := tx.GetContext(ctx, &found, query, r.groupID, reference.IndexURL(), reference.URL)
+		if errors.Is(err, sql.ErrNoRows) {
+			return registry.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		return r.fillReference(ctx, tx, &found, &result)
+	})
+	return result, err
+}
+
 func (r *DocumentReferenceRegistry) Rename(ctx context.Context, id, title string) (registry.LinkedDocumentReference, error) {
 	if err := r.requireGroup(); err != nil {
 		return registry.LinkedDocumentReference{}, err

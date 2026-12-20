@@ -2,7 +2,9 @@ package apiserver
 
 import (
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/render"
@@ -10,10 +12,11 @@ import (
 
 	"go.5x5.cz/inventario/jsonapi"
 	"go.5x5.cz/inventario/models"
+	"go.5x5.cz/inventario/registry"
 )
 
 // @Summary List document references for items
-// @Description Each reference includes the IDs of all its linked items in the group.
+// @Description Each reference includes the IDs of all its linked items in the group. Response metadata provides their names and whether they are in Trash.
 // @Tags document_references
 // @Produce json-api
 // @Param groupSlug path string true "Group slug"
@@ -30,13 +33,66 @@ func listDocumentReferences(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	reg := RegistrySetFromContext(r.Context()).DocumentReferenceRegistry
-	refs, err := reg.ListByCommodities(r.Context(), ids...)
+	set := RegistrySetFromContext(r.Context())
+	refs, err := set.DocumentReferenceRegistry.ListByCommodities(r.Context(), ids...)
 	if err != nil {
 		_ = renderEntityError(w, r, err)
 		return
 	}
-	render.JSON(w, r, jsonapi.NewDocumentReferencesResponse(refs))
+	linked := map[string]struct{}{}
+	for _, ref := range refs {
+		for _, id := range ref.CommodityIDs {
+			linked[id] = struct{}{}
+		}
+	}
+	names, err := set.CommodityRegistry.GetNames(r.Context(), slices.Collect(maps.Keys(linked)))
+	if err != nil {
+		_ = renderEntityError(w, r, err)
+		return
+	}
+	out := jsonapi.NewDocumentReferencesResponse(refs)
+	if len(names) != 0 {
+		out.Meta = &jsonapi.DocumentReferencesMeta{LinkedItems: make(map[string]jsonapi.LinkedItemSummary, len(names))}
+		for _, item := range names {
+			out.Meta.LinkedItems[item.ID] = jsonapi.LinkedItemSummary{Name: item.Name, Trashed: item.Trashed}
+		}
+	}
+	render.JSON(w, r, out)
+}
+
+// @Summary Preview a document reference
+// @Description Returns the title and number of linked items for this address in the current group. The URL is carried in the body and is never opened by Inventario.
+// @Tags document_references
+// @Accept json-api
+// @Produce json-api
+// @Param groupSlug path string true "Group slug"
+// @Param reference body jsonapi.AttachDocumentReferenceRequest true "Document URL"
+// @Success 200 {object} jsonapi.DocumentReferencePreviewResponse "OK"
+// @Failure 422 {object} jsonapi.Errors "Invalid URL"
+// @Router /g/{groupSlug}/document-references/preview [post].
+func previewDocumentReference(w http.ResponseWriter, r *http.Request) {
+	var input jsonapi.AttachDocumentReferenceRequest
+	if err := render.Bind(r, &input); err != nil {
+		_ = unprocessableEntityError(w, r, err)
+		return
+	}
+	ref, err := models.NewDocumentReference(r.Context(), input.Data.Attributes.URL, "")
+	if err != nil {
+		_ = unprocessableEntityError(w, r, err)
+		return
+	}
+	reg := RegistrySetFromContext(r.Context()).DocumentReferenceRegistry
+	result := jsonapi.DocumentReferencePreview{Title: ref.Title, SourceName: ref.SourceName}
+	existing, err := reg.FindByURL(r.Context(), *ref)
+	if err == nil {
+		result.Title = existing.Reference.Title
+		result.LinkedItems = len(existing.CommodityIDs)
+	} else if !errors.Is(err, registry.ErrNotFound) {
+		_ = renderEntityError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	render.JSON(w, r, jsonapi.DocumentReferencePreviewResponse{Meta: result})
 }
 
 // @Summary Link an external document to an item

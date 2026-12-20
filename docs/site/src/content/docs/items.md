@@ -604,6 +604,9 @@ service or a maintenance schedule.
 
 ![The Files tab of an item with a linked photo, upload and attach actions, and a grid or list toggle](../../assets/screenshots/item-files.png)
 
+Use [Linked documents](../files-and-photos/#link-an-external-document) on the
+**Files** tab to link to a document in Paperless-ngx or another system.
+
 The header also has:
 
 - **Edit** opens the full-page editor (see

@@ -1,8 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "1a1265020359abe67c5880780f5c115cd66c04b3"
-
+sourceHash: "51e00edea7cee48ec492872b694ae69cbd8a4b36"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -158,6 +157,9 @@ Pokud stačí odkaz, vypněte **Include document** a ponechte `source_url`.
 V tomto režimu můžete zapnout **Send webhook payload as JSON**. Koncept
 ukáže odkaz bez náhledu a miniatury. K otevření odkazu potřebují členové
 přístup k dokumentu v Paperless-ngx.
+
+Pokud chcete adresu přidat k existující položce nebo ji použít u více položek,
+viz [Odkaz na externí dokument](../files-and-photos/#link-an-external-document).
 
 ### Vypršení časového limitu a velké dávky {#handle-timeouts-and-large-batches}
 

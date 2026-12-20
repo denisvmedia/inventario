@@ -876,6 +876,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Files & Attachments
 
+#### 2026-12-20 — Linked documents on items
+
+- **Issue/PR**: #3428
+- **Mock**: [ItemDetail.tsx](../../design-mocks/src/components/ItemDetail.tsx) shows uploaded files in the Files tab. It has no list of external documents.
+- **Reality**: The **Linked documents** card follows the file collection. An outline action opens the address and title dialog. Each row opens the external document, names any other linked items, and offers a menu to members who can edit. The read-only list is also accessible from the item's row in Trash. The card, dialog, alert, and menu follow [UIShowcaseView.tsx](../../design-mocks/src/views/UIShowcaseView.tsx).
+- **Why**: Items need a place to show shared document references alongside their files.
+- **Approved by**: user (explicit), 2026-12-20.
+- **Reversion plan**: Follow the mock when it includes external document links.
+
 #### 2026-12-19 — Attach from the Attach existing preview
 
 - **Issue/PR**: PR #3434

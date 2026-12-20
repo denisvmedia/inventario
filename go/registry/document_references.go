@@ -17,6 +17,7 @@ type LinkedDocumentReference struct {
 type DocumentReferenceRegistry interface {
 	List(ctx context.Context) ([]LinkedDocumentReference, error)
 	ListByCommodities(ctx context.Context, ids ...string) ([]LinkedDocumentReference, error)
+	FindByURL(ctx context.Context, reference models.DocumentReference) (LinkedDocumentReference, error)
 	Attach(ctx context.Context, commodityID string, reference models.DocumentReference) (LinkedDocumentReference, bool, error)
 	// AttachAll links one reference to the items in a single transaction.
 	AttachAll(ctx context.Context, commodityIDs []string, reference models.DocumentReference) (LinkedDocumentReference, bool, error)

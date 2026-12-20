@@ -181,6 +181,19 @@ func (r *DocumentReferenceRegistry) findByURL(url string) *documentReferenceRow 
 	return nil
 }
 
+func (r *DocumentReferenceRegistry) FindByURL(_ context.Context, reference models.DocumentReference) (registry.LinkedDocumentReference, error) {
+	if err := r.requireGroup(); err != nil {
+		return registry.LinkedDocumentReference{}, err
+	}
+	r.factory.mu.RLock()
+	defer r.factory.mu.RUnlock()
+	row := r.findByURL(reference.URL)
+	if row == nil {
+		return registry.LinkedDocumentReference{}, registry.ErrNotFound
+	}
+	return row.view(), nil
+}
+
 func (r *DocumentReferenceRegistry) newEntityID(savedUUID string) models.TenantGroupAwareEntityID {
 	if savedUUID == "" {
 		savedUUID = uuid.NewString()

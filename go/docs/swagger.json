@@ -6904,7 +6904,7 @@
         },
         "/g/{groupSlug}/document-references": {
             "get": {
-                "description": "Each reference includes the IDs of all its linked items in the group.",
+                "description": "Each reference includes the IDs of all its linked items in the group. Response metadata provides their names and whether they are in Trash.",
                 "produces": [
                     "application/vnd.api+json"
                 ],
@@ -6937,6 +6937,53 @@
                     },
                     "422": {
                         "description": "Missing or too many item IDs",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.Errors"
+                        }
+                    }
+                }
+            }
+        },
+        "/g/{groupSlug}/document-references/preview": {
+            "post": {
+                "description": "Returns the title and number of linked items for this address in the current group. The URL is carried in the body and is never opened by Inventario.",
+                "consumes": [
+                    "application/vnd.api+json"
+                ],
+                "produces": [
+                    "application/vnd.api+json"
+                ],
+                "tags": [
+                    "document_references"
+                ],
+                "summary": "Preview a document reference",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group slug",
+                        "name": "groupSlug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Document URL",
+                        "name": "reference",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.AttachDocumentReferenceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/jsonapi.DocumentReferencePreviewResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Invalid URL",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -19427,6 +19474,28 @@
                 }
             }
         },
+        "jsonapi.DocumentReferencePreview": {
+            "type": "object",
+            "properties": {
+                "linked_items": {
+                    "type": "integer"
+                },
+                "source_name": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "jsonapi.DocumentReferencePreviewResponse": {
+            "type": "object",
+            "properties": {
+                "meta": {
+                    "$ref": "#/definitions/jsonapi.DocumentReferencePreview"
+                }
+            }
+        },
         "jsonapi.DocumentReferenceResource": {
             "type": "object",
             "properties": {
@@ -19452,6 +19521,17 @@
                 }
             }
         },
+        "jsonapi.DocumentReferencesMeta": {
+            "type": "object",
+            "properties": {
+                "linked_items": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/jsonapi.LinkedItemSummary"
+                    }
+                }
+            }
+        },
         "jsonapi.DocumentReferencesResponse": {
             "type": "object",
             "properties": {
@@ -19460,6 +19540,9 @@
                     "items": {
                         "$ref": "#/definitions/jsonapi.DocumentReferenceResource"
                     }
+                },
+                "meta": {
+                    "$ref": "#/definitions/jsonapi.DocumentReferencesMeta"
                 }
             }
         },
