@@ -25,6 +25,8 @@ func newPostgresIntakeDocumentEnv(t *testing.T) registrytest.IntakeDocumentEnv {
 		Documents: fx.set.IntakeDocumentRegistry,
 		Service:   fx.factorySet.IntakeDocumentRegistryFactory.CreateServiceRegistry(),
 		Drafts:    fx.set.CommodityDraftRegistry,
+		Files:     fx.set.FileRegistry,
+		Tags:      fx.set.TagRegistry,
 		AreaID:    area.ID,
 	}
 }

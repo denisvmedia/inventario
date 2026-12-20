@@ -122,13 +122,14 @@ func TestIntakeDeliver_MissingDataStaysUnknown(t *testing.T) {
 }
 
 // TestIntakeDeliver_Replay: the same delivery again returns the document and
-// makes nothing; other values are refused and change nothing; another
+// makes nothing. Other values refresh the draft while it is untouched. Another
 // instance of the system is another document.
 func TestIntakeDeliver_Replay(t *testing.T) {
 	c := qt.New(t)
 	f := newIntakeFixture(c)
 
 	first := f.deliver(c, paperlessDelivery("117"), nil)
+	c.Assert(first.Delivery, qt.Equals, models.IntakeDeliveryCreated)
 
 	// The same values, written differently, are the same delivery.
 	same := paperlessDelivery("117")
@@ -137,6 +138,7 @@ func TestIntakeDeliver_Replay(t *testing.T) {
 	same.Currency = "eur"
 	same.PurchaseDate = "2024-03-14T00:00:00Z"
 	again := f.deliver(c, same, nil)
+	c.Assert(again.Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
 	c.Assert(again.Created, qt.IsFalse)
 	c.Assert(again.Document.ID, qt.Equals, first.Document.ID)
 	c.Assert(*again.Document.DraftID, qt.Equals, *first.Document.DraftID)
@@ -145,12 +147,26 @@ func TestIntakeDeliver_Replay(t *testing.T) {
 
 	changed := paperlessDelivery("117")
 	changed.Title = "Invoice 117 (corrected)"
-	result, err := f.intake.Deliver(f.ctx, changed, nil)
-	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
+	changed.Amount = ""
+	result := f.deliver(c, changed, nil)
+	c.Assert(result.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
 	c.Assert(result.Document.ID, qt.Equals, first.Document.ID)
 	drafts := f.drafts(c)
 	c.Assert(drafts, qt.HasLen, 1)
-	c.Assert(drafts[0].Values["name"], qt.Equals, "Invoice 117")
+	c.Assert(drafts[0].Values["name"], qt.Equals, changed.Title)
+	c.Assert(drafts[0].Values["original_price"], qt.IsNil)
+	c.Assert(result.Document.DraftRevision, qt.IsNotNil)
+	c.Assert(*result.Document.DraftRevision, qt.Equals, drafts[0].Revision)
+
+	regs := must.Must(f.factorySet.CreateUserRegistrySet(f.ctx))
+	_, err := regs.CommodityDraftRegistry.SaveValues(f.ctx, drafts[0].ID, drafts[0].Revision, models.CommodityDraftValues{"name": "Edited by a member"})
+	c.Assert(err, qt.IsNil)
+	ignored := f.deliver(c, same, nil)
+	c.Assert(ignored.Delivery, qt.Equals, models.IntakeDeliveryIgnored)
+	c.Assert(ignored.IgnoredReason, qt.Equals, models.IntakeDeliveryDraftEdited)
+	c.Assert(ignored.Document.PayloadHash, qt.Equals, result.Document.PayloadHash)
+	c.Assert(f.deliver(c, changed, nil).Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
+	c.Assert(f.drafts(c)[0].Values["name"], qt.Equals, "Edited by a member")
 
 	other := paperlessDelivery("117")
 	other.SourceInstance = "office"
@@ -251,13 +267,71 @@ func TestIntakeDeliver_File(t *testing.T) {
 	c.Assert(replay.File, qt.IsNil)
 	c.Assert(must.Must(files.List(f.ctx)), qt.HasLen, 1)
 
-	_, err := f.intake.Deliver(f.ctx, paperlessDelivery("117"), &services.IntakeDeliveredFile{
+	replacement := f.deliver(c, paperlessDelivery("117"), &services.IntakeDeliveredFile{
 		BlobKey: "t/tenant-a/files/third.pdf", Name: "invoice-117.pdf", MIMEType: "application/pdf", Size: 10, SHA256: "bbbb",
 	})
-	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
-	// Leaving the file out is a change too.
-	_, err = f.intake.Deliver(f.ctx, paperlessDelivery("117"), nil)
-	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
+	c.Assert(replacement.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+	c.Assert(replacement.File, qt.IsNotNil)
+	c.Assert(replacement.File.ID, qt.Not(qt.Equals), result.File.ID)
+	c.Assert(must.Must(files.GetTrashed(f.ctx, result.File.ID)).ID, qt.Equals, result.File.ID)
+	// Leaving the file out changes the fingerprint and keeps the file.
+	reference := f.deliver(c, paperlessDelivery("117"), nil)
+	c.Assert(reference.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+	c.Assert(*reference.Document.FileID, qt.Equals, replacement.File.ID)
+	c.Assert(must.Must(files.ListByLinkedEntity(f.ctx, models.FileLinkDraft, *result.Document.DraftID))[0].ID, qt.Equals, replacement.File.ID)
+}
+
+func TestIntakeDeliver_ReattachedFileKeepsDraft(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	blob := &services.IntakeDeliveredFile{
+		BlobKey: "t/tenant-a/files/original.pdf", Name: "invoice.pdf", MIMEType: "application/pdf", Size: 10, SHA256: "aaaa",
+	}
+	input := paperlessDelivery("117")
+	first := f.deliver(c, input, blob)
+	regs := must.Must(f.factorySet.CreateUserRegistrySet(f.ctx))
+	file := must.Must(regs.FileRegistry.Get(f.ctx, first.File.ID))
+	draftID := *first.Document.DraftID
+	for _, link := range file.Links {
+		if link.EntityType == models.FileLinkDraft {
+			_, err := regs.FileRegistry.RemoveLink(f.ctx, file.ID, link.ID)
+			c.Assert(err, qt.IsNil)
+			replacement, created, err := regs.CommodityDraftRegistry.AttachFile(f.ctx, draftID, link)
+			c.Assert(err, qt.IsNil)
+			c.Assert(created, qt.IsTrue)
+			c.Assert(replacement.ID, qt.Not(qt.Equals), link.ID)
+		}
+	}
+	input.Title = "Paperless correction"
+	updated := f.deliver(c, input, nil)
+	c.Check(updated.Delivery, qt.Equals, models.IntakeDeliveryIgnored)
+	c.Check(updated.IgnoredReason, qt.Equals, models.IntakeDeliveryDraftEdited)
+	c.Check(updated.Document.PayloadHash, qt.Equals, first.Document.PayloadHash)
+	c.Check(f.drafts(c)[0].Values["name"], qt.Equals, "Invoice 117")
+}
+
+func TestIntakeDeliver_ReplacementKeepsSharedFile(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	blob := services.IntakeDeliveredFile{
+		BlobKey: "t/tenant-a/files/original.pdf", Name: "invoice.pdf", MIMEType: "application/pdf", Size: 10, SHA256: "aaaa",
+	}
+	input := paperlessDelivery("117")
+	first := f.deliver(c, input, &blob)
+	regs := must.Must(f.factorySet.CreateUserRegistrySet(f.ctx))
+	place := must.Must(regs.LocationRegistry.Create(f.ctx, models.Location{Name: "Home"}))
+	_, _, err := regs.FileRegistry.AddLink(f.ctx, models.FileLink{
+		FileID: first.File.ID, EntityType: models.FileLinkLocation, EntityID: place.ID,
+	})
+	c.Assert(err, qt.IsNil)
+	blob.BlobKey = "t/tenant-a/files/replacement.pdf"
+	blob.SHA256 = "bbbb"
+	updated := f.deliver(c, input, &blob)
+	c.Assert(updated.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+	c.Check(updated.File.ID, qt.Not(qt.Equals), first.File.ID)
+	old := must.Must(regs.FileRegistry.Get(f.ctx, first.File.ID))
+	c.Assert(old.Links, qt.HasLen, 1)
+	c.Check(old.Links[0].EntityID, qt.Equals, place.ID)
 }
 
 func TestIntakeDeliver_DocumentMetadata(t *testing.T) {
@@ -320,8 +394,10 @@ func TestIntakeDeliver_KindWithoutFile(t *testing.T) {
 	c.Assert(result.File, qt.IsNil)
 	c.Assert(result.Document.DraftID, qt.IsNotNil)
 	in.DocumentType = "invoice"
-	_, err := f.intake.Deliver(f.ctx, in, nil)
-	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
+	updated := f.deliver(c, in, nil)
+	c.Assert(updated.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+	c.Assert(updated.File, qt.IsNil)
+	c.Assert(updated.Document.DraftID, qt.DeepEquals, result.Document.DraftID)
 }
 
 func TestIntakeDeliver_OversizedSerialNumberCanBeCorrected(t *testing.T) {
@@ -451,12 +527,20 @@ type lossyDocumentRegistry struct {
 }
 
 func (r *lossyDocumentRegistry) RecordProgress(ctx context.Context, id string, progress registry.IntakeDocumentProgress) (*models.IntakeDocument, error) {
-	if (progress.FileID != nil && r.f.loseFile.Load()) ||
-		(progress.SessionID != nil && r.f.loseSession.Load()) ||
+	if (progress.SessionID != nil && r.f.loseSession.Load()) ||
 		(progress.DraftID != nil && r.f.loseDraft.Load()) {
 		return nil, errLostWrite
 	}
 	return r.IntakeDocumentRegistry.RecordProgress(ctx, id, progress)
+}
+
+func (r *lossyDocumentRegistry) PrepareDelivery(
+	ctx context.Context, id string, prepare registry.IntakeDeliveryPreparation,
+) (*registry.IntakeDeliveryWrite, error) {
+	if prepare.File != nil && r.f.loseFile.Load() {
+		return nil, errLostWrite
+	}
+	return r.IntakeDocumentRegistry.PrepareDelivery(ctx, id, prepare)
 }
 
 func (r *lossyDocumentRegistry) Get(ctx context.Context, id string) (*models.IntakeDocument, error) {
@@ -606,8 +690,9 @@ func TestIntakeDeliver_SessionDeletedBeforeTheDraft(t *testing.T) {
 	}
 	changed := paperlessDelivery("1")
 	changed.Title = "Another invoice"
-	_, err := f.intake.Deliver(f.ctx, changed, nil)
-	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
+	ignored := f.deliver(c, changed, nil)
+	c.Assert(ignored.Delivery, qt.Equals, models.IntakeDeliveryIgnored)
+	c.Assert(ignored.IgnoredReason, qt.Equals, models.IntakeDeliveryRemoved)
 }
 
 // TestIntakeDeliver_SessionOfALostRecord: a session carries the document's
@@ -678,16 +763,14 @@ func TestIntakeDeliver_FileNotRecorded(t *testing.T) {
 	c.Assert(f.drafts(c), qt.HasLen, 1)
 }
 
-// TestIntakeDeliver_ChangedAfterAFailure: a delivery that failed half way
-// stands as it was sent. Other values are refused also then, and make
-// nothing; the first values finish the delivery with them.
+// TestIntakeDeliver_ChangedAfterAFailure: newer values finish a pending delivery.
 func TestIntakeDeliver_ChangedAfterAFailure(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		lose func(*lossyDocuments) *atomic.Bool
 	}{
 		{"before the file was recorded", func(l *lossyDocuments) *atomic.Bool { return &l.loseFile }},
-		{"before the session was recorded", func(l *lossyDocuments) *atomic.Bool { return &l.loseSession }},
+		{"after the payload was prepared", func(l *lossyDocuments) *atomic.Bool { return &l.loseSession }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := qt.New(t)
@@ -701,16 +784,39 @@ func TestIntakeDeliver_ChangedAfterAFailure(t *testing.T) {
 
 			corrected := paperlessDelivery("117")
 			corrected.Title = "Invoice 117, corrected"
-			_, err = f.intake.Deliver(f.ctx, corrected, blob)
-			c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
-
-			result := f.deliver(c, paperlessDelivery("117"), blob)
+			result := f.deliver(c, corrected, blob)
+			c.Assert(result.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
 			c.Assert(result.State, qt.Equals, models.IntakeDocumentDraft)
+			c.Assert(f.deliver(c, corrected, blob).Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
 			drafts := f.drafts(c)
 			c.Assert(drafts, qt.HasLen, 1)
-			c.Assert(drafts[0].Values["name"], qt.Equals, "Invoice 117")
+			c.Assert(drafts[0].Values["name"], qt.Equals, corrected.Title)
 		})
 	}
+}
+
+func TestIntakeDeliver_InterruptedCorrectionKeepsSelectedPayload(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	lossy := f.lossyDocuments()
+	original := paperlessDelivery("117")
+	lossy.loseGet.Store(true)
+	first, err := f.intake.Deliver(f.ctx, original, nil)
+	lossy.loseGet.Store(false)
+	c.Assert(err, qt.ErrorIs, errLostWrite)
+
+	corrected := original
+	corrected.Title = "Corrected invoice"
+	lossy.loseDraft.Store(true)
+	second, err := f.intake.Deliver(f.ctx, corrected, nil)
+	lossy.loseDraft.Store(false)
+	c.Assert(err, qt.ErrorIs, errLostWrite)
+	c.Assert(second.Document.PayloadHash, qt.Not(qt.Equals), first.Document.PayloadHash)
+	c.Assert(f.drafts(c)[0].Values["name"], qt.Equals, corrected.Title)
+	repeat := f.deliver(c, corrected, nil)
+	c.Assert(repeat.Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
+	c.Assert(repeat.Document.PayloadHash, qt.Equals, second.Document.PayloadHash)
+	c.Assert(f.drafts(c), qt.HasLen, 1)
 }
 
 // TestIntakeDeliver_Concurrent: deliveries of one document at once make one
@@ -749,6 +855,53 @@ func TestIntakeDeliver_Concurrent(t *testing.T) {
 	c.Assert(kept.Load(), qt.Equals, int32(1))
 	c.Assert(f.drafts(c), qt.HasLen, 1)
 	c.Assert(must.Must(files.List(f.ctx)), qt.HasLen, 1)
+}
+
+func TestIntakeDeliver_ConcurrentChanges(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	first := f.deliver(c, paperlessDelivery("117"), nil)
+	results := make([]*services.IntakeDeliveryResult, 2)
+	errs := make([]error, len(results))
+	var calls sync.WaitGroup
+	for i := range results {
+		calls.Go(func() {
+			changed := paperlessDelivery("117")
+			changed.Title = fmt.Sprintf("Correction %d", i)
+			results[i], errs[i] = f.intake.Deliver(f.ctx, changed, nil)
+		})
+	}
+	calls.Wait()
+	for i, err := range errs {
+		c.Assert(err, qt.IsNil)
+		c.Check(results[i].Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+		c.Check(results[i].Document.ID, qt.Equals, first.Document.ID)
+		c.Check(results[i].Document.DraftID, qt.DeepEquals, first.Document.DraftID)
+	}
+	drafts := f.drafts(c)
+	c.Assert(drafts, qt.HasLen, 1)
+	c.Check(drafts[0].Revision, qt.Equals, 3)
+	replay := paperlessDelivery("117")
+	replay.Title = drafts[0].Values["name"].(string)
+	c.Check(f.deliver(c, replay, nil).Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
+}
+
+func TestIntakeDeliver_LegacyDraftBaseline(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	first := f.deliver(c, paperlessDelivery("117"), nil)
+	reg := must.Must(f.factorySet.IntakeDocumentRegistryFactory.CreateUserRegistry(f.ctx))
+	legacy := *first.Document
+	legacy.DraftRevision = nil
+	_, err := reg.Update(f.ctx, legacy)
+	c.Assert(err, qt.IsNil)
+	changed := paperlessDelivery("117")
+	changed.Title = "Correction"
+	ignored := f.deliver(c, changed, nil)
+	c.Check(ignored.Delivery, qt.Equals, models.IntakeDeliveryIgnored)
+	c.Check(ignored.IgnoredReason, qt.Equals, models.IntakeDeliveryDraftEdited)
+	c.Check(ignored.Document.PayloadHash, qt.Equals, legacy.PayloadHash)
+	c.Check(f.drafts(c)[0].Values["name"], qt.Equals, "Invoice 117")
 }
 
 // TestIntakeDeliver_LargeAmount: the largest amount an item holds keeps
@@ -868,11 +1021,11 @@ func (f *failingAttach) CreateUserRegistry(ctx context.Context) (registry.Commod
 	return &failingAttachRegistry{CommodityDraftRegistry: reg, f: f}, err
 }
 
-func (r *failingAttachRegistry) AttachFile(ctx context.Context, draftID string, link models.FileLink) (*models.FileLink, bool, error) {
+func (r *failingAttachRegistry) AttachDeliveredFile(ctx context.Context, draftID, documentID string, link models.FileLink) (*models.FileLink, bool, error) {
 	if r.f.fail.Load() {
 		return nil, false, errLostWrite
 	}
-	return r.CommodityDraftRegistry.AttachFile(ctx, draftID, link)
+	return r.CommodityDraftRegistry.AttachDeliveredFile(ctx, draftID, documentID, link)
 }
 
 // TestIntakeDeliver_FileNotAttached: the draft was made but its file could
@@ -902,41 +1055,41 @@ func TestIntakeDeliver_FileNotAttached(t *testing.T) {
 	c.Assert(detail.Candidates[0].Outcome, qt.Equals, models.IntakeCandidateCreated)
 }
 
-// beforeCreateSession runs hook once, in the first CreateSession after it
-// is armed, before the session is made.
-type beforeCreateSession struct {
-	registry.IntakeRegistryFactory
+// beforePrepareSession runs the hook before the pending payload is selected.
+type beforePrepareSession struct {
+	registry.IntakeDocumentRegistryFactory
 	armed atomic.Bool
 	hook  func()
 }
 
-type beforeCreateSessionRegistry struct {
-	registry.IntakeRegistry
-	f *beforeCreateSession
+type beforePrepareSessionRegistry struct {
+	registry.IntakeDocumentRegistry
+	f *beforePrepareSession
 }
 
-func (b *beforeCreateSession) CreateUserRegistry(ctx context.Context) (registry.IntakeRegistry, error) {
-	reg, err := b.IntakeRegistryFactory.CreateUserRegistry(ctx)
-	return &beforeCreateSessionRegistry{IntakeRegistry: reg, f: b}, err
+func (b *beforePrepareSession) CreateUserRegistry(ctx context.Context) (registry.IntakeDocumentRegistry, error) {
+	reg, err := b.IntakeDocumentRegistryFactory.CreateUserRegistry(ctx)
+	return &beforePrepareSessionRegistry{IntakeDocumentRegistry: reg, f: b}, err
 }
 
-func (r *beforeCreateSessionRegistry) CreateSession(ctx context.Context, session models.IntakeSession, sources []registry.IntakeSourceInput, maxQueued int) (*models.IntakeSession, bool, error) {
+func (r *beforePrepareSessionRegistry) PrepareDelivery(
+	ctx context.Context, id string, prepare registry.IntakeDeliveryPreparation,
+) (*registry.IntakeDeliveryWrite, error) {
 	if r.f.armed.CompareAndSwap(true, false) {
 		r.f.hook()
 	}
-	return r.IntakeRegistry.CreateSession(ctx, session, sources, maxQueued)
+	return r.IntakeDocumentRegistry.PrepareDelivery(ctx, id, prepare)
 }
 
 // TestIntakeDeliver_SessionDeletedDuringADelivery: while one delivery is
 // about to make the session, a concurrent one makes and records its own,
 // with the draft, and the member deletes that session. The first delivery
-// does not bring the session back: it deletes the one it made and ends with
-// the draft the deleted session made.
+// cannot prepare a second session. It returns the existing draft.
 func TestIntakeDeliver_SessionDeletedDuringADelivery(t *testing.T) {
 	c := qt.New(t)
 	f := newIntakeFixture(c)
-	w := &beforeCreateSession{IntakeRegistryFactory: f.factorySet.IntakeRegistryFactory}
-	f.factorySet.IntakeRegistryFactory = w
+	w := &beforePrepareSession{IntakeDocumentRegistryFactory: f.factorySet.IntakeDocumentRegistryFactory}
+	f.factorySet.IntakeDocumentRegistryFactory = w
 	var other *services.IntakeDeliveryResult
 	w.hook = func() {
 		other = f.deliver(c, paperlessDelivery("117"), nil)
@@ -953,6 +1106,36 @@ func TestIntakeDeliver_SessionDeletedDuringADelivery(t *testing.T) {
 	c.Assert(sessions, qt.HasLen, 0)
 }
 
+func TestIntakeDeliver_ConcurrentFirstPayloads(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	w := &beforePrepareSession{IntakeDocumentRegistryFactory: f.factorySet.IntakeDocumentRegistryFactory}
+	f.factorySet.IntakeDocumentRegistryFactory = w
+	first := paperlessDelivery("117")
+	second := first
+	second.Title = "Another delivery"
+	blobA := &services.IntakeDeliveredFile{BlobKey: "t/tenant-a/files/a.pdf", Name: "a.pdf", MIMEType: "application/pdf", Size: 10, SHA256: "aaaa"}
+	blobB := &services.IntakeDeliveredFile{BlobKey: "t/tenant-a/files/b.pdf", Name: "b.pdf", MIMEType: "application/pdf", Size: 10, SHA256: "bbbb"}
+	var other *services.IntakeDeliveryResult
+	w.hook = func() {
+		other = f.deliver(c, second, blobB)
+		c.Assert(other.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+		c.Assert(f.drafts(c)[0].Values["name"], qt.Equals, second.Title)
+	}
+	w.armed.Store(true)
+	result := f.deliver(c, first, blobA)
+	c.Assert(other, qt.IsNotNil)
+	c.Assert(result.Document.DraftID, qt.DeepEquals, other.Document.DraftID)
+	c.Assert(f.drafts(c), qt.HasLen, 1)
+	c.Check(f.drafts(c)[0].Values["name"], qt.Equals, first.Title)
+	files := must.Must(f.factorySet.FileRegistryFactory.CreateUserRegistry(f.ctx))
+	live := must.Must(files.List(f.ctx))
+	c.Assert(live, qt.HasLen, 1)
+	c.Check(live[0].SHA256, qt.Equals, blobA.SHA256)
+	c.Check(must.Must(files.GetTrashed(f.ctx, other.File.ID)).SHA256, qt.Equals, blobB.SHA256)
+	c.Check(f.deliver(c, first, blobA).Delivery, qt.Equals, models.IntakeDeliveryUnchanged)
+}
+
 // TestIntakeDeliver_SourceAppearsAfterTheFileIsStored: a source with the
 // document's identity, made for a record the group no longer has, appears
 // after the delivery stored its file and before it makes the session. The
@@ -962,8 +1145,8 @@ func TestIntakeDeliver_SourceAppearsAfterTheFileIsStored(t *testing.T) {
 	c := qt.New(t)
 	f := newIntakeFixture(c)
 	orig := f.factorySet.IntakeRegistryFactory
-	w := &beforeCreateSession{IntakeRegistryFactory: orig}
-	f.factorySet.IntakeRegistryFactory = w
+	w := &beforePrepareSession{IntakeDocumentRegistryFactory: f.factorySet.IntakeDocumentRegistryFactory}
+	f.factorySet.IntakeDocumentRegistryFactory = w
 	w.hook = func() {
 		_, _, err := must.Must(orig.CreateUserRegistry(f.ctx)).CreateSession(f.ctx,
 			models.IntakeSession{ClientKey: models.IntakeDeliverySessionKeyPrefix + "lost-record", Origin: models.IntakeOriginExternal},
@@ -1013,25 +1196,23 @@ func (r *failingSessionDeleteRegistry) Delete(ctx context.Context, id string) er
 	return r.IntakeRegistry.Delete(ctx, id)
 }
 
-// TestIntakeDeliver_ExtraSessionDeletedLater: as in
-// TestIntakeDeliver_SessionDeletedDuringADelivery, the delivery made a
-// session after a concurrent one recorded its own and the member deleted
-// that, and it cannot delete the one it made. The next delivery of the
-// document deletes it. A session a document names stays.
+// A legacy call could leave a replacement session after the member removed
+// the recorded one. A repeat cleans it up and keeps another document's session.
 func TestIntakeDeliver_ExtraSessionDeletedLater(t *testing.T) {
 	c := qt.New(t)
 	f := newIntakeFixture(c)
+	other := f.deliver(c, paperlessDelivery("117"), nil)
+	c.Assert(f.intake.Delete(f.ctx, *other.Document.SessionID), qt.IsNil)
+	legacy := must.Must(f.factorySet.IntakeRegistryFactory.CreateUserRegistry(f.ctx))
+	_, _, err := legacy.CreateSession(f.ctx, models.IntakeSession{
+		ClientKey: models.IntakeDeliverySessionKeyPrefix + other.Document.ID,
+		Origin:    models.IntakeOriginExternal,
+	}, nil, 0)
+	c.Assert(err, qt.IsNil)
 	failing := &failingSessionDelete{IntakeRegistryFactory: f.factorySet.IntakeRegistryFactory}
-	w := &beforeCreateSession{IntakeRegistryFactory: failing}
-	f.factorySet.IntakeRegistryFactory = w
-	var other *services.IntakeDeliveryResult
-	w.hook = func() {
-		other = f.deliver(c, paperlessDelivery("117"), nil)
-		c.Assert(f.intake.Delete(f.ctx, *other.Document.SessionID), qt.IsNil)
-		failing.fail.Store(true)
-	}
-	w.armed.Store(true)
-	_, err := f.intake.Deliver(f.ctx, paperlessDelivery("117"), nil)
+	f.factorySet.IntakeRegistryFactory = failing
+	failing.fail.Store(true)
+	_, err = f.intake.Deliver(f.ctx, paperlessDelivery("117"), nil)
 	failing.fail.Store(false)
 	c.Assert(err, qt.ErrorIs, errLostWrite)
 	sessions := must.Must(f.factorySet.IntakeRegistryFactory.CreateUserRegistry(f.ctx))

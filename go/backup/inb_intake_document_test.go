@@ -12,6 +12,7 @@ import (
 
 	qt "github.com/frankban/quicktest"
 	"github.com/go-extras/go-kit/must"
+	"gocloud.dev/blob"
 
 	"go.5x5.cz/inventario/backup/export"
 	"go.5x5.cz/inventario/backup/restore/types"
@@ -34,6 +35,44 @@ type deliveredFixture struct {
 	finished  *models.IntakeDocument
 	discarded *models.IntakeDocument
 	itemUUID  string
+}
+
+func TestInbIntakeDocumentFileUpdatedAfterRestore(t *testing.T) {
+	c := qt.New(t)
+	f := newDeliveredFixture(c)
+	const key = "t/tenant-a/files/delivered-invoice.pdf"
+	body := []byte("Delivered invoice")
+	bucket := must.Must(blob.OpenBucket(f.ctx, inbUploadLocation))
+	defer bucket.Close()
+	c.Assert(bucket.WriteAll(f.ctx, key, body, nil), qt.IsNil)
+	initial, err := f.intake.Deliver(f.ctx, delivery("with-file"), &services.IntakeDeliveredFile{
+		BlobKey: key, Name: "invoice.pdf", MIMEType: "application/pdf", Size: int64(len(body)), SHA256: "aaaa",
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(initial.File, qt.IsNotNil)
+
+	signer := testSigner(c)
+	backup, _ := f.runExport(c, signer)
+	restored, err := restoreInb(c, f.inbFixture, signer, backup)
+	c.Assert(err, qt.IsNil)
+	c.Assert(restored.Status, qt.Equals, models.RestoreStatusCompleted)
+	doc := f.documents(c)["with-file"]
+	c.Assert(doc, qt.IsNotNil)
+	c.Assert(doc.FileID, qt.IsNotNil)
+	c.Check(*doc.FileID, qt.Not(qt.Equals), initial.File.ID)
+	c.Check(doc.HasDeliveredDraftLink(), qt.IsTrue)
+	c.Check(doc.DraftRevision, qt.DeepEquals, initial.Document.DraftRevision)
+
+	corrected := delivery("with-file")
+	corrected.Title = "Corrected invoice"
+	updated, err := f.intake.Deliver(f.ctx, corrected, nil)
+	c.Assert(err, qt.IsNil)
+	c.Assert(updated.Delivery, qt.Equals, models.IntakeDeliveryUpdated)
+	c.Check(updated.Document.FileID, qt.DeepEquals, doc.FileID)
+	files := must.Must(f.fs.FileRegistryFactory.CreateUserRegistry(f.ctx))
+	attached := must.Must(files.ListByLinkedEntity(f.ctx, models.FileLinkDraft, *updated.Document.DraftID))
+	c.Assert(attached, qt.HasLen, 1)
+	c.Check(attached[0].ID, qt.Equals, *doc.FileID)
 }
 
 func delivery(id string) services.IntakeDelivery {
@@ -118,6 +157,7 @@ func TestINBExport_IntakeDocuments(t *testing.T) {
 	c.Check(byID["1"].DraftID, qt.Equals, openDraft.UUID)
 	c.Check(byID["1"].DraftMade, qt.IsTrue)
 	c.Check(byID["1"].PayloadHash, qt.Equals, f.open.PayloadHash)
+	c.Check(byID["1"].DraftRevision, qt.DeepEquals, f.open.DraftRevision)
 	c.Check(byID["1"].SourceURL, qt.Equals, "https://paperless.example/documents/1/")
 	c.Check(byID["1"].CreatedAt, qt.Equals, f.open.CreatedAt.UTC().Format(time.RFC3339))
 	// The promoted draft is not in the archive, the item is.
@@ -174,6 +214,7 @@ func TestINBRoundTrip_IntakeDocumentsAreRestored(t *testing.T) {
 	c.Assert(drafts, qt.HasLen, 1)
 	c.Check(docs["1"].ID, qt.Not(qt.Equals), f.open.ID)
 	c.Check(docs["1"].PayloadHash, qt.Equals, f.open.PayloadHash)
+	c.Check(docs["1"].DraftRevision, qt.DeepEquals, f.open.DraftRevision)
 	c.Check(docs["1"].SourceName, qt.Equals, "Paperless-ngx")
 	c.Check(docs["1"].CreatedAt.Equal(f.open.CreatedAt.Truncate(time.Second)), qt.IsTrue)
 	c.Assert(docs["1"].DraftID, qt.IsNotNil)
@@ -423,8 +464,8 @@ func (r *draftNotRecordedYetRegistry) List(ctx context.Context) ([]*models.Intak
 }
 
 // A document exported before its delivery recorded the draft: the archive
-// carries the draft, the record names none. The delivery repeated after the
-// restore takes the restored draft and makes no session.
+// carries the draft, the record names none. The restore recovers the draft
+// by its client key, and a repeat of the delivery makes no session.
 func TestINBRoundTrip_DraftNotRecordedAtTheExport(t *testing.T) {
 	c := qt.New(t)
 	signer := testSigner(c)
@@ -437,9 +478,9 @@ func TestINBRoundTrip_DraftNotRecordedAtTheExport(t *testing.T) {
 	final, err := restoreInb(c, f.inbFixture, signer, blobKey)
 	c.Assert(err, qt.IsNil)
 	c.Assert(final.Status, qt.Equals, models.RestoreStatusCompleted, qt.Commentf("errors: %v", final.ErrorMessage))
-	c.Assert(f.documents(c)["1"].DraftID, qt.IsNil)
 	drafts := must.Must(must.Must(f.fs.CommodityDraftRegistryFactory.CreateUserRegistry(f.ctx)).List(f.ctx))
 	c.Assert(drafts, qt.HasLen, 1)
+	c.Assert(*f.documents(c)["1"].DraftID, qt.Equals, drafts[0].ID)
 	sessions := must.Must(f.fs.IntakeRegistryFactory.CreateUserRegistry(f.ctx))
 	before := len(must.Must(sessions.List(f.ctx)))
 

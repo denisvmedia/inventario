@@ -1830,6 +1830,11 @@ type CommodityDraftRegistry interface {
 	// the group.
 	AttachFile(ctx context.Context, draftID string, link models.FileLink) (stored *models.FileLink, created bool, err error)
 
+	// AttachDeliveredFile also checks that the document still identifies the
+	// file. A resumed delivery must not attach an earlier file after a
+	// delivery revision replaced it.
+	AttachDeliveredFile(ctx context.Context, draftID, documentID string, link models.FileLink) (stored *models.FileLink, created bool, err error)
+
 	// MarkDiscarding begins the discard of an open draft: from then on it
 	// cannot be saved, promoted or given files, and no list shows it. On a
 	// draft already being discarded it returns the draft unchanged, so a
@@ -2084,12 +2089,58 @@ type IntakeRegistry interface {
 // IntakeDocumentProgress is what a delivery records on its document as it
 // goes. A nil field is left as it is.
 type IntakeDocumentProgress struct {
-	FileID    *string
-	SessionID *string
-	DraftID   *string
+	FileID        *string
+	FileMetadata  string // set only when FileID is recorded
+	SessionID     *string
+	DraftID       *string
+	DraftRevision *int // set only when DraftID is recorded
 	// CommodityID is the item the draft became, for a document that missed
 	// the promotion.
 	CommodityID *string
+}
+
+// IntakeDeliveryEdit carries the new values for an untouched draft. A nil
+// File preserves the current file. The expected hash and revision bind the
+// edit, including that file decision, to the delivery it read.
+type IntakeDeliveryEdit struct {
+	ExpectedHash     string
+	ExpectedRevision int
+	PayloadHash      string
+	SourceName       string
+	SourceURL        string
+	Values           models.CommodityDraftValues
+	Candidate        models.IntakeCandidate
+	File             *models.FileEntity
+}
+
+func (e IntakeDeliveryEdit) Matches(doc *models.IntakeDocument) bool {
+	return doc.DraftID != nil && doc.DraftRevision != nil &&
+		*doc.DraftRevision == e.ExpectedRevision && doc.PayloadHash == e.ExpectedHash
+}
+
+// IntakeDeliveryPreparation chooses the fields and attachment of a delivery
+// that has no session or draft yet. A nil File keeps any recorded file.
+type IntakeDeliveryPreparation struct {
+	ExpectedHash string
+	PayloadHash  string
+	SourceName   string
+	SourceURL    string
+	Candidate    models.IntakeCandidate
+	File         *models.FileEntity
+}
+
+func (p IntakeDeliveryPreparation) Matches(doc *models.IntakeDocument) bool {
+	return doc.PayloadHash == p.ExpectedHash && doc.DraftID == nil && doc.CommodityID == nil && doc.SessionID == nil
+}
+
+// IntakeDeliveryWrite reports the state a prepare or revision used. File is
+// the row created for the incoming blob, when one was used. A backend can
+// return that row alongside a commit error so the caller preserves the blob.
+type IntakeDeliveryWrite struct {
+	Document      *models.IntakeDocument
+	Session       *models.IntakeSession
+	File          *models.FileEntity
+	IgnoredReason models.IntakeDeliveryIgnoredReason
 }
 
 // IntakeDocumentRegistry is the group-scoped registry of the documents other
@@ -2122,6 +2173,20 @@ type IntakeDocumentRegistry interface {
 	// draft is locked as a promotion locks it, so one of the two always
 	// sees the other.
 	RecordProgress(ctx context.Context, id string, progress IntakeDocumentProgress) (*models.IntakeDocument, error)
+
+	// PrepareDelivery creates and records a session, its delivered candidate,
+	// and its file link together with the selected document fingerprint.
+	// If another call prepared the document or advanced it, it returns
+	// ErrRevisionConflict. A legacy session that already has the source is
+	// left alone and returned as ErrAlreadyExists for the caller to recover.
+	PrepareDelivery(ctx context.Context, id string, prepare IntakeDeliveryPreparation) (*IntakeDeliveryWrite, error)
+
+	// ReviseDelivery replaces the draft values and delivered candidate and,
+	// when supplied, swaps the delivered file. It commits these changes and
+	// the document's fingerprint together. A concurrent delivery returns
+	// ErrRevisionConflict. A draft the delivery cannot replace is left as
+	// is and returned with an ignored reason.
+	ReviseDelivery(ctx context.Context, id string, edit IntakeDeliveryEdit) (*IntakeDeliveryWrite, error)
 
 	// ListByDrafts returns the group's documents whose DraftID is one of
 	// draftIDs, oldest first.

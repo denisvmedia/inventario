@@ -42,6 +42,8 @@ func newMemoryIntakeDocumentEnv(t *testing.T) registrytest.IntakeDocumentEnv {
 		Documents: set.IntakeDocumentRegistry,
 		Service:   fs.IntakeDocumentRegistryFactory.CreateServiceRegistry(),
 		Drafts:    set.CommodityDraftRegistry,
+		Files:     set.FileRegistry,
+		Tags:      set.TagRegistry,
 		AreaID:    area.GetID(),
 	}
 }

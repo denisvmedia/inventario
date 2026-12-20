@@ -165,9 +165,11 @@ leaves your drafts as they are.
 
 Inventario remembers each document [another system sent](../documents-from-other-systems/),
 so that sending it again makes no second draft. A restore brings that record
-back, linked to the restored draft or item, so a document sent again after the
-restore still makes nothing. A document whose draft or item the backup does
-not bring back stays known, and sending it again still makes nothing.
+back, linked to the restored draft or item. Sending the same delivery again
+leaves it as it is. A changed delivery can update an open, untouched draft if
+the backup recorded its delivery baseline. Inventario ignores changes to older
+records without that baseline and keeps remembering documents whose draft or
+item the backup could not restore.
 
 The two merge strategies keep the record your group already has for a
 document and say so in the restore log. **Full replace** replaces the group's

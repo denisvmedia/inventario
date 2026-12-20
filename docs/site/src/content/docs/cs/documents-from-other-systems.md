@@ -1,7 +1,8 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "c8383ce3ced487dd618b48e1fa166bae4992ea9b"
+sourceHash: "f110a51fd4c3278af0b1763d5ffda40a0c9851b3"
+
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -77,11 +78,12 @@ doručená pole a případnou přílohu.
 4. Při spuštění nechte filtry aktivní. U jednotlivého dokumentu zrušte
    volbu, která je ignoruje. V seznamu se filtry uplatní ve výchozím stavu.
 
-Spouštěč **Document Added** použijte, pokud jsou údaje při přijetí dokumentu
-správné a chcete ho odeslat ihned. Pokud pole později upravíte a dokument
-pošlete znovu, Inventario vrátí HTTP 409. Viz
-[Opětovné odeslání dokumentu](#sending-a-document-again). **Consumption Started** umožňuje filtrovat
-podle názvu souboru, cesty nebo pravidla pošty ještě před načtením metadat.
+Spouštěč **Document Added** odešle dokument při jeho přijetí. Pomocí
+**Document Updated** můžete aktualizovat nedotčený koncept, když opravíte údaje
+v Paperless-ngx. Které změny Inventario použije, najdete v části
+[Opětovné odeslání dokumentu](#sending-a-document-again). **Consumption Started**
+filtruje podle názvu souboru, cesty nebo pravidla pošty ještě před načtením
+metadat.
 
 ### Nastavení webhooku {#configure-the-webhook}
 
@@ -143,8 +145,8 @@ a typů dokumentů z Paperless-ngx.
 Paperless-ngx 3.6.2 zachová identifikátor jako `A-0042`. Při ověření dlouhého
 textu nahradil lomítka a dvojtečky pomlčkami, odstranil nové řádky a ponechal
 prvních 255 znaků. Použijte krátkou poznámku nebo ji dopište v Inventariu.
-Přidání těchto polí změní údaje už doručených dokumentů. Nové odeslání
-může skončit odpovědí HTTP 409. Viz [Opětovné odeslání dokumentu](#sending-a-document-again).
+Přidání těchto polí může při dalším odeslání aktualizovat nedotčený koncept.
+Viz [Opětovné odeslání dokumentu](#sending-a-document-again).
 
 ### Kopie souboru nebo odkaz {#keep-a-copy-or-deliver-a-link}
 
@@ -221,24 +223,30 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
 ## Opětovné odeslání dokumentu {#sending-a-document-again}
 
 `source_system`, `source_instance` a `document_id` určují dokument ve
-skupině. Inventario si pamatuje každý přijatý dokument, takže z jednoho
-dokumentu vznikne nejvýše jeden koncept:
+skupině. Z jednoho dokumentu vznikne nejvýše jeden koncept. Odpověď obsahuje
+hodnotu `delivery`:
 
-- Tentýž dokument se stejnými poli a stejným souborem dostane znovu odpověď
-  **200** s informací, co se z něj stalo, a nic se nevytvoří. První doručení
-  dostane odpověď **201**.
-- Tentýž dokument s jinými poli nebo jiným souborem se odmítne s **409**
-  `intake.document_changed` a nic se nezmění. Místo toho upravte koncept nebo
-  položku v Inventariu. Právě to se stane, když pracovní postup Paperless-ngx
-  se spouštěčem **Document Updated** pošle dokument poté, co jste ho tam
-  upravili.
-- Doručení, které selhalo v polovině, například kvůli přerušenému spojení, se
-  dokončí opětovným odesláním dokumentu se stejnými poli a souborem, bez
-  druhého konceptu a bez druhé kopie souboru. Jiná pole se i v tomto případě
-  odmítnou: platí hodnoty, které poslalo první doručení.
-- To platí i poté, co byl koncept zahozen, poté, co se z konceptu stala
-  položka, a poté, co byla položka smazána. Pokud má z dokumentu vzniknout
-  nový koncept, pošlete ho s jiným `source_instance`.
+| Doručení | Stav HTTP | Co Inventario provedlo |
+| --- | --- | --- |
+| `created` | 201 | Při prvním doručení vytvořilo koncept. |
+| `unchanged` | 200 | Rozpoznalo stejná pole a stejný soubor. Opakování může dokončit rozpracované doručení. |
+| `updated` | 200 | Zapsalo nové údaje do nedotčeného konceptu nebo s nimi dokončilo rozpracované doručení. |
+| `ignored` | 200 | Ponechalo předchozí doručení. Důvod uvádí `ignored_reason`. |
+
+Aktualizovat lze otevřený koncept, jehož revize, odkazy na přílohy a údaje
+o souboru odpovídají poslednímu doručení. Pole vynechaná v novém doručení se
+vymažou. Jiný soubor nahradí doručenou přílohu. Původní soubor přejde do
+koše, pokud na něj nic dalšího neodkazuje. Doručení bez souboru ponechá
+současnou přílohu.
+
+Pokud má někdo při aktualizaci koncept otevřený, dialog při dalším uložení
+upozorní na zastaralou revizi. Koncept z obnovené zálohy bez uložené revize
+doručení se považuje za upravený.
+
+Hodnota `ignored_reason` je `draft_edited` po změně konceptu nebo souboru,
+`item` po dokončení konceptu jako položky a `removed` po odstranění konceptu
+nebo položky. Opakování ignorovaného doručení znovu vrátí `ignored`. Pro nový
+koncept téhož dokumentu použijte jiný `source_instance`.
 
 `state` v odpovědi říká, co se s dokumentem stalo: `pending`, dokud doručení
 nevytvořilo koncept, `draft`, dokud jeho koncept čeká ve Schránce, `item`,
@@ -262,7 +270,6 @@ na stránce Zálohování a obnovení.
 | 403 | `api_token.read_only` | Token smí jen číst. |
 | 403 | `api_token.group_not_allowed` | Token je omezen na jinou skupinu. |
 | 403 | | Účet tokenu má ve skupině roli **Pozorovatel**. |
-| 409 | `intake.document_changed` | Dokument byl už dříve přijat s jinými poli nebo jiným souborem. |
 | 409 | `intake.document_conflict` | Dokument je v dávce ve Schránce nebo v konceptu, ale skupina nemá záznam o doručení, které je vytvořilo. Odmítnuté doručení nic neuloží, ani soubor, který neslo. Smažte tuto dávku a zahoďte tento koncept a pak dokument pošlete znovu, nebo ho pošlete s jiným `source_instance`. |
 | 413 | | Dokument nebo pole jsou větší, než je povoleno. |
 | 415 | | Tělo není formulář, vícedílný formulář ani JSON. |

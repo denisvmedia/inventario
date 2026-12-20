@@ -1,7 +1,7 @@
 ---
 title: Zálohování a obnovení
 description: Exportujte inventář jako podepsanou zálohu .inb a pak ji bezpečně naimportujte a obnovte do své skupiny.
-sourceHash: "737117ec40f4e78270b91c09be05176bf4ba6ac8"
+sourceHash: 23f2b56742364349b308b56884144e217fe28a5e
 ---
 
 Inventario umí zabalit váš inventář do zálohy ke stažení, abyste měli vždy vlastní kopii, a tuto kopii později zase nahrát zpět, ať už kvůli nápravě chyby, nebo při přesunu dat do jiné instance Inventaria. Vše najdete pod položkou **Záloha** v postranním panelu, na stránce s nadpisem **Záloha a obnova**.
@@ -166,9 +166,11 @@ sloučení vaše koncepty ponechá, jak jsou.
 
 Inventario si pamatuje každý dokument, který [poslal jiný systém](../documents-from-other-systems/),
 aby jeho opětovné odeslání nevytvořilo druhý koncept. Obnovení tento záznam
-vrátí, propojený s obnoveným konceptem nebo položkou, takže dokument odeslaný
-znovu po obnovení stále nic nevytvoří. Dokument, jehož koncept nebo položku
-záloha nevrátí, zůstává známý a jeho opětovné odeslání také nic nevytvoří.
+vrátí, propojený s obnoveným konceptem nebo položkou. Opětovné odeslání stejných
+údajů nic nezmění. Změněný dokument může aktualizovat otevřený, dosud neupravený
+koncept, pokud záloha obsahuje údaje o jeho původním stavu. Změny starších
+záznamů bez těchto údajů Inventario ignoruje. Pamatuje si i dokumenty, jejichž
+koncept nebo položku se ze zálohy nepodařilo obnovit.
 
 Obě slučovací strategie ponechají záznam, který vaše skupina o dokumentu už
 má, a uvedou to v protokolu obnovení. **Úplné nahrazení** nahradí záznam skupiny
