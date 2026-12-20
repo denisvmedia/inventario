@@ -1389,6 +1389,15 @@ Do not edit prior entries except to fix factual errors (typos, wrong issue numbe
 
 ### Settings & Preferences
 
+#### 2026-12-20 — Group settings: documents from other systems
+
+- **Issue/PR**: #3426
+- **Mock**: [GroupSettingsView.tsx](../../design-mocks/src/views/GroupSettingsView.tsx) has no document delivery setup.
+- **Reality**: Group settings adds **Documents from other systems** for members who can add items. Cards contain the group-restricted token action, copyable webhook fields and parameters, and token activity. The token action reuses the API token dialog. The cards, alerts, inputs, and table follow [UIShowcaseView.tsx](../../design-mocks/src/views/UIShowcaseView.tsx).
+- **Why**: Members need the group's exact URL and request parameters together with a token for that group.
+- **Approved by**: user (explicit) on 2026-12-20.
+- **Reversion plan**: Follow the mock when it includes document delivery setup.
+
 #### 2026-12-13 — AI provider form: model suggestions and API key field
 
 - **Issue/PR**: #3241

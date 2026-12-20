@@ -18,6 +18,7 @@ import {
   Sparkles,
   Trash2,
   Users,
+  Webhook,
 } from "lucide-react"
 
 import { CurrencyMigrationsList } from "@/components/groups/CurrencyMigrationsList"
@@ -28,6 +29,7 @@ import { NotificationsCard } from "@/components/groups/NotificationsCard"
 import { PlanCard } from "@/components/groups/PlanCard"
 import { CollectionSetCard } from "@/components/groups/CollectionSetCard"
 import { GroupAISection } from "@/components/groups/GroupAISection"
+import { DocumentDeliverySetup } from "@/components/groups/DocumentDeliverySetup"
 import { SectionsCard } from "@/components/groups/SectionsCard"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -76,19 +78,22 @@ import { cn } from "@/lib/utils"
 import { RouteTitle } from "@/components/routing/RouteTitle"
 import { FieldError } from "@/components/FieldError"
 
-type SectionId = "info" | "sections" | "ai" | "members" | "notifications" | "data" | "management"
+type SectionId =
+  "info" | "sections" | "ai" | "documents" | "members" | "notifications" | "data" | "management"
 
 interface SectionMeta {
   id: SectionId
   icon: typeof Info
   // Shown to group admins only.
   adminOnly?: boolean
+  editorOnly?: boolean
 }
 
 const SECTIONS: SectionMeta[] = [
   { id: "info", icon: Info },
   { id: "sections", icon: LayoutList },
   { id: "ai", icon: Sparkles, adminOnly: true },
+  { id: "documents", icon: Webhook, editorOnly: true },
   { id: "members", icon: Users },
   { id: "notifications", icon: Bell },
   { id: "data", icon: Database },
@@ -156,6 +161,7 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
   // therefore guards on owners (the role you'd strand the group of by
   // leaving), not on the broader admin tier.
   const isAdmin = myMembership?.role === "admin" || myMembership?.role === "owner"
+  const canEditItems = isAdmin || myMembership?.role === "user"
   const isOwner = myMembership?.role === "owner"
   const ownerCount = useMemo(
     () => membersQuery.data?.filter((m) => m.role === "owner").length ?? 0,
@@ -166,9 +172,13 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
   // it. Name follows the new semantics; the test-id ("last-admin-notice")
   // is kept for compatibility with the existing e2e/test selectors.
   const isLastOwner = isOwner && ownerCount === 1
-  // A member who is not an admin and opens ?section=ai gets Info, the first
-  // section, once the membership is known.
-  const shown: SectionId = active === "ai" && !isAdmin && !membersQuery.isLoading ? "info" : active
+  const visibleSections = SECTIONS.filter(
+    (section) => (!section.adminOnly || isAdmin) && (!section.editorOnly || canEditItems)
+  )
+  const shown: SectionId =
+    membersQuery.isLoading || visibleSections.some((section) => section.id === active)
+      ? active
+      : "info"
 
   if (groupQuery.isLoading) {
     return (
@@ -204,7 +214,7 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
         />
 
         <div className="flex flex-col gap-6 md:flex-row">
-          <GroupSettingsNav active={shown} onSelect={setActive} isAdmin={isAdmin} />
+          <GroupSettingsNav active={shown} onSelect={setActive} sections={visibleSections} />
           <div className="min-w-0 flex-1">
             {shown === "info" ? (
               <InfoSection
@@ -224,6 +234,14 @@ function GroupSettingsBody({ groupId }: { groupId: string }) {
             ) : null}
             {shown === "ai" && isAdmin ? (
               <GroupAISection groupId={groupId} groupSlug={group.slug ?? null} />
+            ) : null}
+            {shown === "documents" && canEditItems && group.slug ? (
+              <DocumentDeliverySetup
+                key={groupId}
+                groupId={groupId}
+                groupName={group.name ?? group.slug}
+                groupSlug={group.slug}
+              />
             ) : null}
             {shown === "members" ? (
               <MembersSection
@@ -264,18 +282,18 @@ function parseSectionId(raw: string | null): SectionId {
 function GroupSettingsNav({
   active,
   onSelect,
-  isAdmin,
+  sections,
 }: {
   active: SectionId
   onSelect: (id: SectionId) => void
-  isAdmin: boolean
+  sections: SectionMeta[]
 }) {
   const { t } = useTranslation()
 
   return (
     <aside className="md:w-48 md:shrink-0">
       <nav className="space-y-0.5" aria-label={t("groups:settings.title")}>
-        {SECTIONS.filter((s) => isAdmin || !s.adminOnly).map(({ id, icon: Icon }) => (
+        {sections.map(({ id, icon: Icon }) => (
           <button
             key={id}
             type="button"

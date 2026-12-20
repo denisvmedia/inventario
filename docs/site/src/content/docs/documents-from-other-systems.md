@@ -44,6 +44,19 @@ The item you make from the draft keeps that link as its **Source** on the
 
 ## Set it up
 
+1. In Inventario, open **Group settings → Documents from other systems** in
+   the group that should receive the documents. Click **Create delivery token**
+   and confirm your credentials. The token can deliver documents to this group.
+2. Copy the full **Authorization** value while it is displayed. The secret
+   is shown once. Copy the **Webhook URL** and use the provided switches and
+   parameters to [configure the Paperless-ngx webhook](#configure-the-webhook).
+3. After the first delivery, refresh **Delivery token activity** and check
+   the token's last-used time. Open the **Inbox** to review the resulting draft.
+
+![Group settings with the delivery token action, Paperless-ngx instructions, and token activity](../../assets/screenshots/group-document-delivery-setup.png)
+
+For a manual setup or a different sender:
+
 1. In Inventario, create a token under **Preferences → Privacy & security →
    API tokens** (see [Settings & account](../settings-and-account/#api-tokens)).
    Choose **Deliver documents only** access and limit it to the group the documents

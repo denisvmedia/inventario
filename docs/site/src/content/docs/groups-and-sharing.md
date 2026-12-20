@@ -103,6 +103,13 @@ API keys are stored encrypted and never shown again; only their last four charac
 
 If the organization does not let groups choose, the section says so and the group uses the organization's setting. An administrator of the Inventario server allows it on the organization's **AI** tab in the back office. A group's own setting is kept when that permission is taken back, and applies again when it is given.
 
+## Set up document delivery
+
+Members who can add items can open **Group settings → Documents from other
+systems** to set up a delivery from Paperless-ngx. The section provides a
+group-restricted token, copyable webhook parameters, and when your delivery
+tokens were last used. See [Set it up](../documents-from-other-systems/#set-it-up).
+
 ## Add the Collection set
 
 The **Collection set** fits a group that keeps a collection. Adding it creates these [item types](../item-types/):
