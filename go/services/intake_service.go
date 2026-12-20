@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/go-extras/errx"
@@ -516,12 +517,16 @@ func (s *IntakeService) CreateDrafts(ctx context.Context, sessionID string) (*In
 	}
 
 	result := &IntakeDraftsResult{}
+	var documentID string
+	if id, found := strings.CutPrefix(session.ClientKey, models.IntakeDeliverySessionKeyPrefix); found && session.Origin == models.IntakeOriginExternal {
+		documentID = id
+	}
 	for _, cand := range candidates {
 		src := scanned[cand.SourceID]
 		if src == nil {
 			continue
 		}
-		if err := s.finishCandidate(ctx, reg, set, input, src, cand, sourceFiles[src.ID], result); err != nil {
+		if err := s.finishCandidate(ctx, reg, set, input, src, cand, sourceFiles[src.ID], documentID, result); err != nil {
 			return nil, err
 		}
 	}
@@ -541,7 +546,7 @@ func (s *IntakeService) CreateDrafts(ctx context.Context, sessionID string) (*In
 // made for it is discarded: the new scan offers the product again, and
 // keeping the draft would give it a second one.
 func (s *IntakeService) finishCandidate(ctx context.Context, reg registry.IntakeRegistry, set *registry.Set, input intakeDraftInput,
-	src *models.IntakeSource, cand *models.IntakeCandidate, files []*models.FileEntity, result *IntakeDraftsResult,
+	src *models.IntakeSource, cand *models.IntakeCandidate, files []*models.FileEntity, documentID string, result *IntakeDraftsResult,
 ) error {
 	if !cand.Selected && cand.Outcome != models.IntakeCandidateCreated {
 		if cand.Outcome != models.IntakeCandidateSkipped {
@@ -555,7 +560,7 @@ func (s *IntakeService) finishCandidate(ctx context.Context, reg registry.Intake
 	if !cand.IsUnfinished() {
 		return nil
 	}
-	made, err := s.createDraft(ctx, set, input, src.DraftClientKey(cand), cand, files)
+	made, err := s.createDraft(ctx, set, input, src.DraftClientKey(cand), cand, files, documentID)
 	if err != nil {
 		return err
 	}
@@ -615,7 +620,10 @@ type madeDraft struct {
 // createDraft makes or finds the draft of a candidate and links the source
 // files to it. It returns a failure code for a problem with this candidate
 // only, and an error for one that stops the whole call.
-func (s *IntakeService) createDraft(ctx context.Context, set *registry.Set, input intakeDraftInput, key string, cand *models.IntakeCandidate, files []*models.FileEntity) (madeDraft, error) {
+func (s *IntakeService) createDraft(
+	ctx context.Context, set *registry.Set, input intakeDraftInput, key string,
+	cand *models.IntakeCandidate, files []*models.FileEntity, documentID string,
+) (madeDraft, error) {
 	values, err := intakeDraftValues(ctx, input, cand)
 	if err != nil {
 		return madeDraft{}, err
@@ -632,7 +640,13 @@ func (s *IntakeService) createDraft(ctx context.Context, set *registry.Set, inpu
 	}
 	for _, file := range files {
 		meta := models.DefaultFileLinkMeta(models.FileLinkDraft, file.Category)
-		_, _, attachErr := set.CommodityDraftRegistry.AttachFile(ctx, draft.ID, models.FileLink{FileID: file.ID, Meta: meta})
+		link := models.FileLink{FileID: file.ID, Meta: meta}
+		var attachErr error
+		if documentID == "" {
+			_, _, attachErr = set.CommodityDraftRegistry.AttachFile(ctx, draft.ID, link)
+		} else {
+			_, _, attachErr = set.CommodityDraftRegistry.AttachDeliveredFile(ctx, draft.ID, documentID, link)
+		}
 		switch {
 		case attachErr == nil:
 		case errors.Is(attachErr, registry.ErrDraftPromoted):

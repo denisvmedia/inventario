@@ -378,6 +378,9 @@ type INBIntakeDocument struct {
 	PayloadHash        string `json:"payloadHash"`
 	DraftMade          bool   `json:"draftMade,omitempty"`
 	DraftID            string `json:"draftId,omitempty"`
+	DraftRevision      *int   `json:"draftRevision,omitempty"`
+	FileID             string `json:"fileId,omitempty"`
+	FileMetadata       string `json:"fileMetadata,omitempty"`
 	CommodityID        string `json:"commodityId,omitempty"`
 	CreatedAt          string `json:"createdAt,omitempty"`
 	UpdatedAt          string `json:"updatedAt,omitempty"`

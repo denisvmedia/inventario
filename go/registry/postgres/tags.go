@@ -134,7 +134,7 @@ func (r *TagRegistry) tableForKind(kind models.TagKind) store.TableName {
 // back, so the rewrite moves its revision on (see models.Commodity.Revision).
 func tagRewriteSet(kind models.TagKind, expr string) string {
 	if kind == models.TagKindFile {
-		return "tags = " + expr
+		return "tags = " + expr + ", updated_at = clock_timestamp() AT TIME ZONE 'UTC'"
 	}
 	return "tags = " + expr + ", revision = revision + 1"
 }

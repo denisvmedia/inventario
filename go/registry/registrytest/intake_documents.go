@@ -2,6 +2,7 @@ package registrytest
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -21,6 +22,8 @@ type IntakeDocumentEnv struct {
 	Documents registry.IntakeDocumentRegistry
 	Service   registry.IntakeDocumentRegistry
 	Drafts    registry.CommodityDraftRegistry
+	Files     registry.FileRegistry
+	Tags      registry.TagRegistry
 	AreaID    string
 }
 
@@ -38,6 +41,8 @@ func RunIntakeDocumentContract(t *testing.T, newEnv func(t *testing.T) IntakeDoc
 		{"create or get keeps one document per identity", intakeDocumentContractCreateOrGet},
 		{"concurrent creates store one document", intakeDocumentContractConcurrentCreate},
 		{"progress is recorded once", intakeDocumentContractProgress},
+		{"editing a delivery requires the latest fingerprint and draft revision", intakeDocumentContractEdit},
+		{"a corrected file kind keeps the same blob and updates the baseline", intakeDocumentContractRetag},
 		{"documents list by draft and by item", intakeDocumentContractLists},
 		{"a promotion records the item", intakeDocumentContractPromotion},
 		{"recording a promoted draft records its item", intakeDocumentContractPromotedFirst},
@@ -62,6 +67,163 @@ func contractIntakeDocument(id string) models.IntakeDocument {
 		SourceURL:          "https://paperless.example/documents/" + id + "/",
 		PayloadHash:        "hash-" + id,
 	}
+}
+
+func intakeDocumentContractEdit(t *testing.T, env IntakeDocumentEnv) {
+	c := qt.New(t)
+	doc, _, err := env.Documents.CreateOrGet(env.Ctx, contractIntakeDocument("edit"))
+	c.Assert(err, qt.IsNil)
+	draft, _, err := env.Drafts.CreateOrGet(env.Ctx, models.CommodityDraft{
+		ClientKey: doc.DraftClientKey(), Values: models.CommodityDraftValues{"name": "Original"},
+	})
+	c.Assert(err, qt.IsNil)
+	doc, err = env.Documents.RecordProgress(env.Ctx, doc.ID, registry.IntakeDocumentProgress{
+		DraftID: &draft.ID, DraftRevision: &draft.Revision,
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(doc.DraftRevision, qt.DeepEquals, &draft.Revision)
+
+	var calls sync.WaitGroup
+	type revision struct {
+		write *registry.IntakeDeliveryWrite
+		err   error
+	}
+	results := make(chan revision, 2)
+	for _, name := range []string{"First update", "Second update"} {
+		calls.Go(func() {
+			updated, err := env.Documents.ReviseDelivery(env.Ctx, doc.ID, registry.IntakeDeliveryEdit{
+				ExpectedHash: doc.PayloadHash, ExpectedRevision: draft.Revision, PayloadHash: name,
+				Values: models.CommodityDraftValues{"name": name},
+			})
+			results <- revision{write: updated, err: err}
+		})
+	}
+	calls.Wait()
+	close(results)
+	var winner *models.IntakeDocument
+	for result := range results {
+		if result.err != nil {
+			c.Check(result.err, qt.ErrorIs, registry.ErrRevisionConflict)
+			continue
+		}
+		c.Assert(winner, qt.IsNil)
+		c.Check(result.write.IgnoredReason, qt.Equals, models.IntakeDeliveryIgnoredReason(""))
+		winner = result.write.Document
+	}
+	c.Assert(winner, qt.IsNotNil)
+	c.Assert(winner.DraftRevision, qt.IsNotNil)
+	c.Check(*winner.DraftRevision, qt.Equals, draft.Revision+1)
+
+	stale := registry.IntakeDeliveryEdit{
+		ExpectedHash: doc.PayloadHash, ExpectedRevision: draft.Revision, PayloadHash: "Stale file decision",
+	}
+	back, err := env.Documents.ReviseDelivery(env.Ctx, doc.ID, registry.IntakeDeliveryEdit{
+		ExpectedHash: winner.PayloadHash, ExpectedRevision: *winner.DraftRevision, PayloadHash: doc.PayloadHash,
+		Values: models.CommodityDraftValues{"name": "Original"},
+	})
+	c.Assert(err, qt.IsNil)
+	_, err = env.Documents.ReviseDelivery(env.Ctx, doc.ID, stale)
+	c.Assert(err, qt.ErrorIs, registry.ErrRevisionConflict)
+
+	current, err := env.Drafts.Get(env.Ctx, draft.ID)
+	c.Assert(err, qt.IsNil)
+	c.Check(current.Values["name"], qt.Equals, "Original")
+	memberEdit, err := env.Drafts.SaveValues(env.Ctx, draft.ID, current.Revision, models.CommodityDraftValues{"name": "Member edit"})
+	c.Assert(err, qt.IsNil)
+	ignored, err := env.Documents.ReviseDelivery(env.Ctx, doc.ID, registry.IntakeDeliveryEdit{
+		ExpectedHash: back.Document.PayloadHash, ExpectedRevision: *back.Document.DraftRevision,
+		PayloadHash: "ignored", Values: models.CommodityDraftValues{"name": "Provider edit"},
+		File: &models.FileEntity{
+			Title: "Another invoice", Type: models.FileTypeDocument, Category: models.FileCategoryDocuments,
+			Tags: models.StringSlice{"warranty"},
+			File: &models.File{OriginalPath: "t/tenant/files/another.pdf", MIMEType: "application/pdf"},
+		},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Check(ignored.IgnoredReason, qt.Equals, models.IntakeDeliveryDraftEdited)
+	c.Check(ignored.Document.PayloadHash, qt.Equals, back.Document.PayloadHash)
+	c.Check(ignored.File, qt.IsNil)
+	files, err := env.Files.List(env.Ctx)
+	c.Assert(err, qt.IsNil)
+	c.Check(files, qt.HasLen, 0)
+	_, err = env.Tags.GetBySlug(env.Ctx, models.TagKindFile, "warranty")
+	c.Check(err, qt.ErrorIs, registry.ErrNotFound)
+	current, err = env.Drafts.Get(env.Ctx, draft.ID)
+	c.Assert(err, qt.IsNil)
+	c.Check(current.Revision, qt.Equals, memberEdit.Revision)
+	c.Check(current.Values["name"], qt.Equals, "Member edit")
+}
+
+func intakeDocumentContractRetag(t *testing.T, env IntakeDocumentEnv) {
+	c := qt.New(t)
+	doc, _, err := env.Documents.CreateOrGet(env.Ctx, contractIntakeDocument("retag"))
+	c.Assert(err, qt.IsNil)
+	prepared, err := env.Documents.PrepareDelivery(env.Ctx, doc.ID, registry.IntakeDeliveryPreparation{
+		ExpectedHash: doc.PayloadHash, PayloadHash: doc.PayloadHash,
+		Candidate: models.IntakeCandidate{Fields: models.IntakeFields{"name": {Value: "Invoice", Confidence: 1}}, Quantity: 1},
+		File: &models.FileEntity{Title: "Invoice", Type: models.FileTypeDocument, Category: models.FileCategoryDocuments,
+			Tags: models.StringSlice{"warranty"}, File: &models.File{OriginalPath: "t/tenant/files/invoice.pdf", MIMEType: "application/pdf", SHA256: "same-bytes"}},
+	})
+	c.Assert(err, qt.IsNil)
+	draft, _, err := env.Drafts.CreateOrGet(env.Ctx, models.CommodityDraft{
+		ClientKey: doc.DraftClientKey(), Values: models.CommodityDraftValues{"name": "Invoice"},
+	})
+	c.Assert(err, qt.IsNil)
+	link, linked, err := env.Drafts.AttachDeliveredFile(env.Ctx, draft.ID, doc.ID, models.FileLink{
+		FileID: prepared.File.ID, Meta: models.FileLinkMetaDocuments,
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(linked, qt.IsTrue)
+	current, err := env.Documents.RecordProgress(env.Ctx, doc.ID, registry.IntakeDocumentProgress{
+		DraftID: &draft.ID, DraftRevision: &draft.Revision,
+	})
+	c.Assert(err, qt.IsNil)
+	upload := *prepared.File
+	upload.File = new(*prepared.File.File)
+	upload.OriginalPath = "t/tenant/files/repeated-invoice.pdf"
+	for i, tags := range []models.StringSlice{{"invoice"}, {}} {
+		upload.Tags = tags
+		out, reviseErr := env.Documents.ReviseDelivery(env.Ctx, doc.ID, registry.IntakeDeliveryEdit{
+			ExpectedHash: current.PayloadHash, ExpectedRevision: *current.DraftRevision,
+			PayloadHash: fmt.Sprintf("revision-%d", i), File: &upload,
+			Values: models.CommodityDraftValues{"name": "Invoice"},
+		})
+		c.Assert(reviseErr, qt.IsNil)
+		c.Check(out.IgnoredReason, qt.Equals, models.IntakeDeliveryIgnoredReason(""))
+		c.Check(out.File, qt.IsNil)
+		c.Check(out.Document.FileID, qt.DeepEquals, current.FileID)
+		current = out.Document
+		file, fileErr := env.Files.Get(env.Ctx, prepared.File.ID)
+		c.Assert(fileErr, qt.IsNil)
+		c.Check(file.Tags, qt.ContentEquals, tags)
+		c.Check(file.OriginalPath, qt.Equals, prepared.File.OriginalPath)
+		c.Check(current.FileMetadata, qt.Equals, models.IntakeDraftFileMetadata(models.IntakeFileMetadata(file), *link))
+	}
+	otherDraft, _, err := env.Drafts.CreateOrGet(env.Ctx, models.CommodityDraft{
+		ClientKey: "another-draft", Values: models.CommodityDraftValues{"name": "Other item"},
+	})
+	c.Assert(err, qt.IsNil)
+	_, linked, err = env.Drafts.AttachFile(env.Ctx, otherDraft.ID, models.FileLink{
+		FileID: prepared.File.ID, Meta: models.FileLinkMetaDocuments,
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(linked, qt.IsTrue)
+	upload.Tags = models.StringSlice{"manual"}
+	out, err := env.Documents.ReviseDelivery(env.Ctx, doc.ID, registry.IntakeDeliveryEdit{
+		ExpectedHash: current.PayloadHash, ExpectedRevision: *current.DraftRevision,
+		PayloadHash: "revision-shared", File: &upload, Values: models.CommodityDraftValues{"name": "Invoice"},
+	})
+	c.Assert(err, qt.IsNil)
+	c.Assert(out.File, qt.IsNotNil)
+	c.Check(out.File.ID, qt.Not(qt.Equals), prepared.File.ID)
+	c.Check(out.File.Tags, qt.ContentEquals, upload.Tags)
+	c.Check(*out.Document.FileID, qt.Equals, out.File.ID)
+	otherFiles, err := env.Files.ListByLinkedEntity(env.Ctx, models.FileLinkDraft, otherDraft.ID)
+	c.Assert(err, qt.IsNil)
+	c.Assert(otherFiles, qt.HasLen, 1)
+	c.Check(otherFiles[0].ID, qt.Equals, prepared.File.ID)
+	c.Check(otherFiles[0].Tags, qt.HasLen, 0)
+	c.Check(otherFiles[0].IsTrashed(), qt.IsFalse)
 }
 
 func intakeDocumentContractCreateOrGet(t *testing.T, env IntakeDocumentEnv) {

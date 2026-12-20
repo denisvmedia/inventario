@@ -168,6 +168,15 @@ func (r *IntakeRegistry) Update(ctx context.Context, session models.IntakeSessio
 // and are deleted here, in the same transaction.
 func (r *IntakeRegistry) Delete(ctx context.Context, id string) error {
 	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		// Delivery revisions hold the session while replacing its file links.
+		lock := fmt.Sprintf(`SELECT id FROM %s WHERE id = $1 FOR UPDATE`, r.tableNames.IntakeSessions())
+		var sessionID string
+		if err := tx.QueryRowxContext(ctx, lock, id).Scan(&sessionID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return intakeNotFound("intake_session", id)
+			}
+			return err
+		}
 		links := fmt.Sprintf(`
 			DELETE FROM %s
 			WHERE entity_type = $1 AND entity_id IN (SELECT id FROM %s WHERE session_id = $2)`,
@@ -204,6 +213,21 @@ func (r *IntakeRegistry) CreateSession(ctx context.Context, session models.Intak
 	if err := registry.CheckIntakeSourceInputs(sources); err != nil {
 		return nil, false, err
 	}
+	var stored models.IntakeSession
+	var created bool
+	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
+		return r.createSessionInTx(ctx, tx, session, sources, maxQueued, &stored, &created)
+	})
+	if err != nil {
+		return nil, false, errxtrace.Wrap("failed to create intake session", err)
+	}
+	return &stored, created, nil
+}
+
+func (r *IntakeRegistry) createSessionInTx(
+	ctx context.Context, tx *sqlx.Tx, session models.IntakeSession, sources []registry.IntakeSourceInput,
+	maxQueued int, stored *models.IntakeSession, created *bool,
+) error {
 	now := time.Now().UTC()
 	session.ID = generateID()
 	session.UUID = generateID()
@@ -215,48 +239,37 @@ func (r *IntakeRegistry) CreateSession(ctx context.Context, session models.Intak
 	if session.Origin == "" {
 		session.Origin = models.IntakeOriginUpload
 	}
-
-	var (
-		stored  models.IntakeSession
-		created bool
-	)
 	files := &FileRegistry{tableNames: r.tableNames, createdByUserID: r.createdByUserID}
-	err := r.do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		insert := fmt.Sprintf(`
-			INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, origin, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-			ON CONFLICT (group_id, client_key) DO NOTHING
-			RETURNING %s`, r.tableNames.IntakeSessions(), store.Columns[models.IntakeSession]())
-		err := tx.QueryRowxContext(ctx, insert,
-			session.ID, session.UUID, session.TenantID, session.GroupID, session.CreatedByUserID,
-			session.ClientKey, string(session.Origin), session.CreatedAt, session.UpdatedAt,
-		).StructScan(&stored)
-		if errors.Is(err, sql.ErrNoRows) {
-			existing := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND client_key = $2`, store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions())
-			if err := tx.QueryRowxContext(ctx, existing, r.groupID, session.ClientKey).StructScan(&stored); err != nil {
-				return errxtrace.Wrap("failed to read existing intake session", err)
-			}
-			return nil
-		}
-		if err != nil {
-			return errxtrace.Wrap("failed to insert intake session", err)
-		}
-		created = true
-		if err := r.checkQueueRoom(ctx, tx, registry.QueuedIntakeSources(sources), maxQueued); err != nil {
-			return err
-		}
-
-		for i, input := range sources {
-			if err := r.insertSource(ctx, tx, files, stored.ID, i, input, now); err != nil {
-				return err
-			}
+	insert := fmt.Sprintf(`
+		INSERT INTO %s (id, uuid, tenant_id, group_id, created_by_user_id, client_key, origin, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		ON CONFLICT (group_id, client_key) DO NOTHING
+		RETURNING %s`, r.tableNames.IntakeSessions(), store.Columns[models.IntakeSession]())
+	err := tx.QueryRowxContext(ctx, insert,
+		session.ID, session.UUID, session.TenantID, session.GroupID, session.CreatedByUserID,
+		session.ClientKey, string(session.Origin), session.CreatedAt, session.UpdatedAt,
+	).StructScan(stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		existing := fmt.Sprintf(`SELECT %s FROM %s WHERE group_id = $1 AND client_key = $2`, store.Columns[models.IntakeSession](), r.tableNames.IntakeSessions())
+		if err := tx.QueryRowxContext(ctx, existing, r.groupID, session.ClientKey).StructScan(stored); err != nil {
+			return errxtrace.Wrap("failed to read existing intake session", err)
 		}
 		return nil
-	})
-	if err != nil {
-		return nil, false, errxtrace.Wrap("failed to create intake session", err)
 	}
-	return &stored, created, nil
+	if err != nil {
+		return errxtrace.Wrap("failed to insert intake session", err)
+	}
+	*created = true
+	if err := r.checkQueueRoom(ctx, tx, registry.QueuedIntakeSources(sources), maxQueued); err != nil {
+		return err
+	}
+
+	for i, input := range sources {
+		if err := r.insertSource(ctx, tx, files, stored.ID, i, input, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // checkQueueRoom fails with ErrIntakeQueueFull when adding sources to the

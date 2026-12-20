@@ -10323,10 +10323,11 @@ export type paths = {
          *     The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
          *     Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
          *     No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
-         *     The optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.
+         *     The optional warranty_expires_at, serial_number and notes fields populate the draft.
+         *     For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
          *     source_system, source_instance and document_id identify the document in the group.
          *     Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
-         *     Delivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.
+         *     Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.
          *     A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
          */
         post: {
@@ -10348,7 +10349,7 @@ export type paths = {
                 };
             };
             responses: {
-                /** @description The document was delivered before; nothing was made */
+                /** @description The delivery was unchanged, updated or ignored */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -10384,7 +10385,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description intake.document_changed: the document was delivered before with other values; intake.document_conflict: an intake session or a draft carries the document without a record of its delivery */
+                /** @description intake.document_conflict: an intake session or a draft carries the document without a record of its delivery */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -19866,8 +19867,9 @@ export type components = {
              */
             document_id: string;
             /**
-             * @description DocumentType is case insensitive. It sets the kind tag if a file is attached.
-             *     Accepted kinds are invoice, receipt, manual, warranty, photo and other.
+             * @description DocumentType is case insensitive and applies only to attached files.
+             *     The kinds invoice, manual, warranty and photo use the corresponding tag.
+             *     The kind receipt uses invoice. The kind other and omission skip tagging.
              * @example warranty
              */
             document_type?: string;
@@ -19938,6 +19940,8 @@ export type components = {
         "jsonapi.IntakeDocumentView": {
             commodity_id?: string | null;
             created_at?: string;
+            /** @enum {unknown} */
+            delivery?: "created" | "unchanged" | "updated" | "ignored";
             draft_id?: string | null;
             external_document_id?: string;
             external_instance?: string;
@@ -19945,6 +19949,8 @@ export type components = {
             /** @description FileID is the delivered file, stored as a file of the group. */
             file_id?: string | null;
             id?: string;
+            /** @enum {unknown} */
+            ignored_reason?: "draft_edited" | "item" | "removed" | "scanned";
             /**
              * @description SessionID is the intake session that carried the delivery. The
              *     session can be deleted, so there is no foreign key.
@@ -22341,6 +22347,10 @@ export type components = {
         };
         /** @enum {string} */
         "models.IntakeCandidateOutcome": "pending" | "created" | "skipped" | "failed";
+        /** @enum {string} */
+        "models.IntakeDeliveryIgnoredReason": "draft_edited" | "item" | "removed" | "scanned";
+        /** @enum {string} */
+        "models.IntakeDeliveryOutcome": "created" | "unchanged" | "updated" | "ignored";
         /** @enum {string} */
         "models.IntakeDocumentState": "pending" | "draft" | "item" | "removed";
         "models.IntakeFieldGuess": {

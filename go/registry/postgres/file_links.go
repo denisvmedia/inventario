@@ -434,12 +434,7 @@ func (r *FileRegistry) createFile(ctx context.Context, file models.FileEntity) (
 	}
 
 	err := r.newSQLRegistry().Do(ctx, func(ctx context.Context, tx *sqlx.Tx) error {
-		// Same orphan-prevention as in CommodityRegistry.Create — see
-		// ensureTagRowsInTx in tags.go for the cross-tx invariant.
-		if err := ensureTagRowsInTx(ctx, tx, r.tableNames, r.tenantID, r.groupID, r.createdByUserID, models.TagKindFile, []string(file.Tags)); err != nil {
-			return err
-		}
-		if err := store.NewTxRegistry[models.FileEntity](tx, r.tableNames.Files()).Insert(ctx, &file); err != nil {
+		if err := r.insertFileInTx(ctx, tx, &file); err != nil {
 			return err
 		}
 		return r.insertLinksForNewFile(ctx, tx, &file, links)
@@ -448,4 +443,12 @@ func (r *FileRegistry) createFile(ctx context.Context, file models.FileEntity) (
 		return nil, err
 	}
 	return &file, nil
+}
+
+func (r *FileRegistry) insertFileInTx(ctx context.Context, tx *sqlx.Tx, file *models.FileEntity) error {
+	// Acquire tag locks before file locks, as in the other file writes.
+	if err := ensureTagRowsInTx(ctx, tx, r.tableNames, r.tenantID, r.groupID, r.createdByUserID, models.TagKindFile, []string(file.Tags)); err != nil {
+		return err
+	}
+	return store.NewTxRegistry[models.FileEntity](tx, r.tableNames.Files()).Insert(ctx, file)
 }

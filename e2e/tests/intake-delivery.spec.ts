@@ -50,6 +50,8 @@ interface DeliveredDocument {
     commodity_id: string | null;
     state: string;
     external_document_id: string;
+    delivery?: string;
+    ignored_reason?: string;
   };
 }
 
@@ -206,15 +208,57 @@ test.describe("Documents from other systems (#2809)", () => {
     expect(again.id).toBe(doc.id);
     expect(again.attributes.draft_id).toBe(draftId);
 
-    // The same document with another value is refused and changes nothing.
+    // A changed delivery updates the draft while the member has left it alone.
     const changed = await deliver({ amount: `${groupCurrency}99.00` });
-    expect(changed.status()).toBe(409);
-    expect(await changed.text()).toContain("intake.document_changed");
+    expect(changed.status()).toBe(200);
+    const updated = ((await changed.json()) as { data: DeliveredDocument })
+      .data;
+    expect(updated.attributes.delivery).toBe("updated");
+    expect(updated.attributes.draft_id).toBe(draftId);
+    const draftURL = `/api/v1/g/${encodeURIComponent(slug)}/drafts/${draftId}`;
+    const draftResponse = await request.get(draftURL, {
+      headers: sessionHeaders(auth),
+    });
+    expect(draftResponse.ok()).toBe(true);
+    const { data: draft } = (await draftResponse.json()) as {
+      data: {
+        attributes: { revision: number; values: Record<string, unknown> };
+      };
+    };
+    expect(draft.attributes.values.original_price).toBe("99.00");
+
+    const editedTitle = `${title} (reviewed)`;
+    const saved = await request.put(draftURL, {
+      headers: {
+        ...sessionHeaders(auth),
+        "Content-Type": "application/vnd.api+json",
+      },
+      data: {
+        data: {
+          type: "commodity_drafts",
+          attributes: {
+            revision: draft.attributes.revision,
+            values: { ...draft.attributes.values, name: editedTitle },
+          },
+        },
+      },
+    });
+    expect(saved.ok()).toBe(true);
+    const refusedUpdate = await deliver({
+      title: "Another correction",
+      amount: `${groupCurrency}22.00`,
+    });
+    expect(refusedUpdate.status()).toBe(200);
+    const ignored = (
+      (await refusedUpdate.json()) as { data: DeliveredDocument }
+    ).data;
+    expect(ignored.attributes.delivery).toBe("ignored");
+    expect(ignored.attributes.ignored_reason).toBe("draft_edited");
 
     // The draft waits in the inbox and says where it came from.
     await page.goto(`/g/${encodeURIComponent(slug)}/inbox?reason=draft`);
     const row = page.getByTestId(`inbox-row-draft-${draftId}`);
-    await expect(row).toContainText(title, { timeout: 15000 });
+    await expect(row).toContainText(editedTitle, { timeout: 15000 });
     await expect(row).toContainText("1 file");
     const source = row.getByTestId(`inbox-source-${draftId}`);
     await expect(source).toContainText("From Paperless-ngx");
@@ -225,7 +269,7 @@ test.describe("Documents from other systems (#2809)", () => {
     // Continuing the draft shows the values the other system sent. Finishing
     // it needs what any item needs: a short name and a type.
     await row.getByTestId(`inbox-resume-${draftId}`).click();
-    await expect(page.locator("#commodity-name")).toHaveValue(title);
+    await expect(page.locator("#commodity-name")).toHaveValue(editedTitle);
     await page.locator("#commodity-short-name").fill("Invoice");
     await page.locator("#commodity-type").click();
     await page
@@ -262,5 +306,7 @@ test.describe("Documents from other systems (#2809)", () => {
     ).data;
     expect(promoted.attributes.state).toBe("item");
     expect(promoted.attributes.commodity_id).toBe(itemId);
+    expect(promoted.attributes.delivery).toBe("ignored");
+    expect(promoted.attributes.ignored_reason).toBe("item");
   });
 });

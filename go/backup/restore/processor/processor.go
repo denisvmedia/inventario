@@ -258,8 +258,9 @@ func (l *RestoreOperationProcessor) applyInbPayload(
 		deferred:  map[string]*inbDeferredFile{},
 		parked:    map[string]bool{},
 
-		draftIDs:   map[string]string{},
-		keptDrafts: map[string]*models.CommodityDraft{},
+		draftIDs:       map[string]string{},
+		draftArchiveID: map[string]string{},
+		keptDrafts:     map[string]*models.CommodityDraft{},
 
 		priceReading: types.PricesOmitZero,
 	}
@@ -326,6 +327,10 @@ func (l *RestoreOperationProcessor) applyInbPayload(
 	// Every reference is known now, so the files whose bytes waited for one
 	// can be restored or left out.
 	if err := walker.restoreDeferredFiles(); err != nil {
+		return err
+	}
+
+	if err := walker.restoreIntakeDocuments(); err != nil {
 		return err
 	}
 
@@ -498,11 +503,17 @@ type inbWalker struct {
 	// one that failed to restore, one the archive does not carry) is left
 	// out without an error.
 	draftIDs map[string]string
+	// draftArchiveID associates a delivery that had yet to record its draft
+	// with the matching draft from the same archive.
+	draftArchiveID map[string]string
 
 	// keptDrafts maps an archived draft's UUID to the group's draft with the
 	// same client key that a merge kept instead. Only the delivered documents
 	// read it; file links to a kept draft stay out as above.
 	keptDrafts map[string]*models.CommodityDraft
+
+	// Delivery records can refer to files that appear later in the archive.
+	intakeDocuments *types.INBIntakeDocumentsDoc
 
 	// records counts the item records for their log step. recordAuthors
 	// maps a user UUID to the member of the destination group with that

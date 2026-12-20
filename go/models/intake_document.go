@@ -2,7 +2,10 @@ package models
 
 import (
 	"context"
+	"fmt"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jellydator/validation"
@@ -27,6 +30,26 @@ const (
 
 // IntakeDocumentState says what became of a delivered document.
 type IntakeDocumentState string
+
+// IntakeDeliveryOutcome describes what one call did to a delivered document.
+type IntakeDeliveryOutcome string
+
+const (
+	IntakeDeliveryCreated   IntakeDeliveryOutcome = "created"
+	IntakeDeliveryUnchanged IntakeDeliveryOutcome = "unchanged"
+	IntakeDeliveryUpdated   IntakeDeliveryOutcome = "updated"
+	IntakeDeliveryIgnored   IntakeDeliveryOutcome = "ignored"
+)
+
+// IntakeDeliveryIgnoredReason explains why a changed delivery was ignored.
+type IntakeDeliveryIgnoredReason string
+
+const (
+	IntakeDeliveryDraftEdited IntakeDeliveryIgnoredReason = "draft_edited"
+	IntakeDeliveryItem        IntakeDeliveryIgnoredReason = "item"
+	IntakeDeliveryRemoved     IntakeDeliveryIgnoredReason = "removed"
+	IntakeDeliveryScanned     IntakeDeliveryIgnoredReason = "scanned"
+)
 
 const (
 	// IntakeDocumentPending has no draft yet: the delivery stopped before it
@@ -69,8 +92,8 @@ const (
 //
 // PayloadHash fingerprints what was delivered, the values and the file's
 // content, and is required. A repeat with the same fingerprint is a replay;
-// a different fingerprint means the document changed, which the endpoint
-// refuses rather than make a second draft.
+// a different fingerprint means the document changed. The delivery can
+// refresh its original draft while the draft is still untouched.
 //
 //ptah:schema:rls:enable table="intake_documents" comment="Enable RLS for multi-tenant intake document isolation"
 //ptah:schema:rls:policy name="intake_document_isolation" table="intake_documents" for="ALL" to="inventario_app" using="tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''" with_check="tenant_id = get_current_tenant_id() AND get_current_tenant_id() IS NOT NULL AND get_current_tenant_id() != '' AND group_id = get_current_group_id() AND get_current_group_id() IS NOT NULL AND get_current_group_id() != ''" comment="Ensures intake documents can only be accessed and modified by their tenant and group with required contexts"
@@ -113,6 +136,18 @@ type IntakeDocument struct {
 	//ptah:schema:field name="draft_id" type="TEXT"
 	DraftID *string `json:"draft_id" db:"draft_id" userinput:"false" extensions:"x-nullable=true"`
 
+	// DraftRevision is the draft revision written by the last delivery.
+	// Legacy records have no revision and cannot overwrite a draft.
+	//ptah:schema:field name="draft_revision" type="INTEGER"
+	DraftRevision *int `json:"-" db:"draft_revision" userinput:"false"`
+
+	// FileMetadata is a snapshot of the delivered file's editable metadata
+	// and the link the delivery made to its draft.
+	// It is empty when there was no file or the legacy delivery did not
+	// record a baseline.
+	//ptah:schema:field name="file_metadata" type="TEXT" not_null="true" default=""
+	FileMetadata string `json:"-" db:"file_metadata" userinput:"false"`
+
 	//ptah:schema:field name="commodity_id" type="TEXT"
 	CommodityID *string `json:"commodity_id" db:"commodity_id" userinput:"false" extensions:"x-nullable=true"`
 
@@ -127,6 +162,26 @@ type IntakeDocument struct {
 // same as IntakeSource.DraftClientKey gives the delivered source.
 func (d *IntakeDocument) DraftClientKey() string {
 	return IntakeDeliveredDraftClientKey(d.ExternalSystem, d.ExternalInstance, d.ExternalDocumentID)
+}
+
+// IntakeFileMetadata captures user-editable file metadata and its update
+// time. A rename or retag still counts after a member restores the old values.
+func IntakeFileMetadata(file *FileEntity) string {
+	tags := slices.Clone(file.Tags)
+	slices.Sort(tags)
+	// Match the precision of PostgreSQL timestamps on both backends.
+	updated := file.UpdatedAt.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)
+	return fmt.Sprintf("%q:%q:%q:%q:%q", file.Title, file.Description, file.Category, tags, updated)
+}
+
+// IntakeDraftFileMetadata binds a file snapshot to the link the delivery
+// made. The quoted file fields cannot contain a literal newline.
+func IntakeDraftFileMetadata(fileMetadata string, link FileLink) string {
+	return fmt.Sprintf("%s\n%q:%q", fileMetadata, link.UUID, link.Meta)
+}
+
+func (d *IntakeDocument) HasDeliveredDraftLink() bool {
+	return strings.ContainsRune(d.FileMetadata, '\n')
 }
 
 // IntakeDocumentIndexes defines the postgres indexes for intake_documents.

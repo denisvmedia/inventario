@@ -58,11 +58,10 @@ type inbBuilder struct {
 	// manuals) → its in-scope, size-resolved candidate files (orphans already
 	// dropped).
 	filesByCommodityID map[string]map[string][]*candidateFile
-	// fileUUIDByDBID maps a file's volatile DB id → its immutable UUID, for
-	// every commodity-attached file (orphans included — this is metadata only,
-	// used to resolve a commodity's cover_file_id DB key to the stable UUID
-	// written into the archive). #534 / #1451.
-	fileUUIDByDBID map[string]string
+	// filesByID resolves cover photos and delivered files to their archive
+	// UUIDs and retains the delivered files' link metadata.
+	filesByID       map[string]*models.FileEntity
+	draftFileCounts map[string]int
 
 	// locUUIDByDBID / areaUUIDByDBID resolve a link's volatile entity id (a
 	// DB key) to the linked entity's IMMUTABLE UUID, which is the only
@@ -566,6 +565,22 @@ func (b *inbBuilder) loadIntakeDocuments(scope *inbScope) error {
 	return nil
 }
 
+// portableDeliveryFileMetadata carries only a baseline that still matches
+// the original draft link. Restoring recreates that link with a new UUID.
+func portableDeliveryFileMetadata(doc *models.IntakeDocument, file *models.FileEntity) string {
+	if doc.DraftID == nil {
+		return ""
+	}
+	metadata := models.IntakeFileMetadata(file)
+	for _, link := range file.Links {
+		if link.EntityType == models.FileLinkDraft && link.EntityID == *doc.DraftID &&
+			doc.FileMetadata == models.IntakeDraftFileMetadata(metadata, link) {
+			return metadata
+		}
+	}
+	return ""
+}
+
 // planIntakeDocuments builds the delivered documents member. The draft and
 // the item a document names are written as their UUIDs, and left out when
 // the archive does not carry them. A document read before its draft was
@@ -573,6 +588,10 @@ func (b *inbBuilder) loadIntakeDocuments(scope *inbScope) error {
 func (b *inbBuilder) planIntakeDocuments() (plannedIntakeDocuments, error) {
 	if len(b.intakeDocuments) == 0 {
 		return plannedIntakeDocuments{}, nil
+	}
+	files, err := b.svc.factorySet.FileRegistryFactory.CreateUserRegistry(b.ctx)
+	if err != nil {
+		return plannedIntakeDocuments{}, err
 	}
 	doc := INBIntakeDocumentsDoc{Documents: make([]INBIntakeDocument, 0, len(b.intakeDocuments))}
 	for _, d := range b.intakeDocuments {
@@ -585,11 +604,15 @@ func (b *inbBuilder) planIntakeDocuments() (plannedIntakeDocuments, error) {
 			SourceURL:          d.SourceURL,
 			PayloadHash:        d.PayloadHash,
 			DraftMade:          d.DraftID != nil,
+			DraftRevision:      d.DraftRevision,
 			CreatedAt:          d.CreatedAt.UTC().Format(time.RFC3339),
 			UpdatedAt:          d.UpdatedAt.UTC().Format(time.RFC3339),
 		}
 		if d.DraftID != nil {
 			entry.DraftID = b.draftUUIDByDBID[*d.DraftID]
+		}
+		if err := b.archiveDeliveryAttachment(files, d, &entry); err != nil {
+			return plannedIntakeDocuments{}, err
 		}
 		commodityID := d.CommodityID
 		if commodityID == nil && d.DraftID != nil {
@@ -611,6 +634,33 @@ func (b *inbBuilder) planIntakeDocuments() (plannedIntakeDocuments, error) {
 			errx.Attrs("member", INBIntakeDocumentsName, "size", len(data), "max", limit, "documents", len(doc.Documents)))
 	}
 	return plannedIntakeDocuments{present: true, data: data}, nil
+}
+
+func (b *inbBuilder) archiveDeliveryAttachment(files registry.FileRegistry, d *models.IntakeDocument, entry *INBIntakeDocument) error {
+	if d.FileID != nil {
+		if file := b.filesByID[*d.FileID]; file != nil {
+			entry.FileID = file.UUID
+			if d.DraftID != nil && b.draftFileCounts[*d.DraftID] == 1 {
+				entry.FileMetadata = portableDeliveryFileMetadata(d, file)
+			}
+		}
+		if entry.FileMetadata == "" {
+			entry.DraftRevision = nil
+		}
+	} else if d.DraftID != nil && b.draftFileCounts[*d.DraftID] != 0 {
+		entry.DraftRevision = nil
+	}
+	if entry.DraftRevision == nil || entry.DraftID == "" {
+		return nil
+	}
+	trashed, err := files.ListTrashedLinkedTo(b.ctx, models.FileLinkDraft, *d.DraftID)
+	if err != nil {
+		return errxtrace.Wrap("failed to inspect draft attachments in Trash", err)
+	}
+	if len(trashed) != 0 {
+		entry.DraftRevision = nil
+	}
+	return nil
 }
 
 // exportDraftReference replaces the DB id in values[key] with the UUID
@@ -905,13 +955,22 @@ func (b *inbBuilder) indexFiles() error {
 	}
 
 	b.filesByCommodityID = map[string]map[string][]*candidateFile{}
-	b.fileUUIDByDBID = make(map[string]string, len(files))
+	b.filesByID = make(map[string]*models.FileEntity, len(files))
+	b.draftFileCounts = make(map[string]int)
 	b.sizeByFileID = make(map[string]resolvedSize, len(files))
 	b.archivePathByFileID = make(map[string]string, len(files))
 	for _, file := range files {
 		if file == nil || file.File == nil || file.IsExportOwned() {
 			// An export bundle is not user inventory — skip it.
 			continue
+		}
+		// Record stable IDs across every link type. A delivered draft can
+		// name an attachment even when no item links to it.
+		b.filesByID[file.ID] = file
+		for _, link := range file.Links {
+			if link.EntityType == models.FileLinkDraft {
+				b.draftFileCounts[link.EntityID]++
+			}
 		}
 		// A blob probe that cannot determine a file's state aborts the export:
 		// an incomplete-but-successful backup is worse than a failed one.
@@ -979,13 +1038,6 @@ func (b *inbBuilder) indexCommodityFile(file *models.FileEntity, link models.Fil
 	if !isCommodityFileBucket(bucket) {
 		return nil
 	}
-
-	// Record the DB-id → UUID mapping for EVERY commodity-attached file,
-	// before the orphan-size filter below: the cover-file cross-reference
-	// only needs the stable UUID, and resolving it for a file whose blob
-	// later proves missing is harmless (the restore drops the cover if its
-	// target file never lands).
-	b.fileUUIDByDBID[file.ID] = file.UUID
 
 	size, present, err := b.cachedFileSize(file)
 	if err != nil {
@@ -1360,7 +1412,7 @@ func (b *inbBuilder) buildEntityFileRef(cand *entityCandidateFile) (INBEntityFil
 			Description:  file.Description,
 			Tags:         []string(file.Tags),
 			CreatedAt:    file.CreatedAt.UTC().Format(time.RFC3339),
-			UpdatedAt:    file.UpdatedAt.UTC().Format(time.RFC3339),
+			UpdatedAt:    file.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		},
 		LinkedEntityType: cand.linkedType,
 		LinkedEntityID:   cand.entityUUID,
@@ -1479,8 +1531,8 @@ func (b *inbBuilder) planCommodity(locSlug, areaUUID string, com *models.Commodi
 	// resolves to "" and is simply omitted — the restore then leaves the cover
 	// unset and the resolver's first-photo fallback takes over.
 	if com.CoverFileID != nil {
-		if coverUUID := b.fileUUIDByDBID[*com.CoverFileID]; coverUUID != "" {
-			inbCom.CoverFileID = coverUUID
+		if coverFile := b.filesByID[*com.CoverFileID]; coverFile != nil {
+			inbCom.CoverFileID = coverFile.UUID
 		}
 	}
 
@@ -1549,7 +1601,7 @@ func (b *inbBuilder) buildFileRef(locSlug string, com *models.Commodity, bucket 
 		Description:  file.Description,
 		Tags:         []string(file.Tags),
 		CreatedAt:    file.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:    file.UpdatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:    file.UpdatedAt.UTC().Format(time.RFC3339Nano),
 	}
 	pf := pendingFile{archivePath: archivePath, blobKey: file.OriginalPath, size: cand.size, bucket: bucket}
 	return ref, pf, fresh
