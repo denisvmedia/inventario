@@ -524,21 +524,24 @@ type INBIntakeDocumentsDoc struct {
 // to the delivered file when the archive carries it. Intake sessions are not
 // backed up.
 type INBIntakeDocument struct {
-	ID                 string `json:"id"`
-	ExternalSystem     string `json:"externalSystem"`
-	ExternalInstance   string `json:"externalInstance,omitempty"`
-	ExternalDocumentID string `json:"externalDocumentId"`
-	SourceName         string `json:"sourceName,omitempty"`
-	SourceURL          string `json:"sourceUrl,omitempty"`
-	PayloadHash        string `json:"payloadHash"`
-	DraftMade          bool   `json:"draftMade,omitempty"`
-	DraftID            string `json:"draftId,omitempty"`
-	DraftRevision      *int   `json:"draftRevision,omitempty"`
-	FileID             string `json:"fileId,omitempty"`
-	FileMetadata       string `json:"fileMetadata,omitempty"`
-	CommodityID        string `json:"commodityId,omitempty"`
-	CreatedAt          string `json:"createdAt,omitempty"`
-	UpdatedAt          string `json:"updatedAt,omitempty"`
+	ID                 string   `json:"id"`
+	ExternalSystem     string   `json:"externalSystem"`
+	ExternalInstance   string   `json:"externalInstance,omitempty"`
+	ExternalDocumentID string   `json:"externalDocumentId"`
+	SourceName         string   `json:"sourceName,omitempty"`
+	SourceURL          string   `json:"sourceUrl,omitempty"`
+	PayloadHash        string   `json:"payloadHash"`
+	DraftMade          bool     `json:"draftMade,omitempty"`
+	DraftID            string   `json:"draftId,omitempty"`
+	DraftRevision      *int     `json:"draftRevision,omitempty"`
+	Scanned            bool     `json:"scanned,omitempty"`
+	ScanDraftIDs       []string `json:"scanDraftIds,omitempty"`
+	ScanCommodityIDs   []string `json:"scanCommodityIds,omitempty"`
+	FileID             string   `json:"fileId,omitempty"`
+	FileMetadata       string   `json:"fileMetadata,omitempty"`
+	CommodityID        string   `json:"commodityId,omitempty"`
+	CreatedAt          string   `json:"createdAt,omitempty"`
+	UpdatedAt          string   `json:"updatedAt,omitempty"`
 }
 
 // INBEntityFileRef is a file reference that carries its OWN polymorphic link, so

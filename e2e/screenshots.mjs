@@ -973,6 +973,16 @@ try {
       await page.waitForSelector('[data-testid="group-settings-page"]', { timeout: 10000 })
       await settle()
       await shoot("50-group-settings-empty")
+      const aiSettings = page.getByTestId("group-settings-nav-ai")
+      if (await aiSettings.isVisible()) {
+        await aiSettings.click()
+        await settle()
+        if (await page.getByRole("switch", { name: "Scan documents from other systems" }).isVisible()) {
+          await shoot("50a-scan-delivered-documents")
+        }
+        await page.goto(`${BASE_URL}/groups/${groupId}/settings`, { waitUntil: "domcontentloaded" })
+        await page.waitForSelector('[data-testid="group-settings-page"]', { timeout: 10000 })
+      }
 
       const migrateBtn = page.locator('[data-testid="migrate-currency-open"]')
       if ((await migrateBtn.count()) > 0 && (await migrateBtn.isEnabled())) {

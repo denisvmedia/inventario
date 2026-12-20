@@ -52,14 +52,26 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 		intake := &IntakeRegistry{
 			tableNames: r.tableNames, tenantID: r.tenantID, groupID: r.groupID, createdByUserID: r.createdByUserID,
 		}
-		start := models.IntakeSession{ClientKey: models.IntakeDeliverySessionKeyPrefix + doc.ID, Origin: models.IntakeOriginExternal}
+		scan := prepare.ScanQueueLimit > 0
+		start := models.IntakeSession{
+			ClientKey: models.IntakeDeliverySessionKeyPrefix + doc.ID,
+			Origin:    models.IntakeOriginExternal,
+		}
 		input := registry.IntakeSourceInput{
-			FileIDs: fileIDs, OneItem: true, ExternalSystem: doc.ExternalSystem,
+			FileIDs: fileIDs, OneItem: !scan, ExternalSystem: doc.ExternalSystem,
 			ExternalInstance: doc.ExternalInstance, ExternalDocumentID: doc.ExternalDocumentID,
 			Delivered: &registry.IntakeScan{Candidates: []models.IntakeCandidate{prepare.Candidate}},
 		}
+		if scan {
+			input.Delivered = nil
+			input.DeliveredFields = prepare.Candidate.Fields
+			start.SourceName = prepare.SourceName
+			if start.SourceName == "" {
+				start.SourceName = doc.ExternalSystem
+			}
+		}
 		var created bool
-		if err := intake.createSessionInTx(ctx, tx, start, []registry.IntakeSourceInput{input}, 0, &session, &created); err != nil {
+		if err := intake.createSessionInTx(ctx, tx, start, []registry.IntakeSourceInput{input}, prepare.ScanQueueLimit, &session, &created); err != nil {
 			return err
 		}
 		if !created {
@@ -81,10 +93,10 @@ func (r *IntakeDocumentRegistry) PrepareDelivery(
 		}
 		update := fmt.Sprintf(`
 			UPDATE %s SET payload_hash = $1, source_name = $2, source_url = $3,
-				session_id = $4, file_id = $5, file_metadata = $6, updated_at = $7
-			WHERE id = $8 AND group_id = $9 RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
+				session_id = $4, file_id = $5, file_metadata = $6, updated_at = $7, scanned = $8
+			WHERE id = $9 AND group_id = $10 RETURNING %s`, r.tableNames.IntakeDocuments(), store.Columns[models.IntakeDocument]())
 		err = tx.QueryRowxContext(ctx, update, prepare.PayloadHash, prepare.SourceName, prepare.SourceURL,
-			session.ID, fileID, metadata, session.CreatedAt, id, r.groupID).StructScan(&doc)
+			session.ID, fileID, metadata, session.CreatedAt, scan, id, r.groupID).StructScan(&doc)
 		prepared = err == nil
 		return err
 	})

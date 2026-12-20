@@ -44,7 +44,10 @@ func newGroupAIEnv(t *testing.T) groupAIEnv {
 		})
 	})
 	r.Use(apiserver.RegistrySetMiddleware(env.factorySet))
-	r.Route("/groups", apiserver.Groups(apiserver.Params{FactorySet: env.factorySet, AIVisionSettingsService: svc}, groupService, env.audit))
+	r.Route("/groups", apiserver.Groups(apiserver.Params{
+		FactorySet: env.factorySet, AIVisionSettingsService: svc,
+		CommodityScanService: services.NewCommodityScanService(mock.New(), env.factorySet.CommodityScanAuditRegistry, services.CommodityScanConfig{}),
+	}, groupService, env.audit))
 	env.router = r
 	return groupAIEnv{groupTestEnv: env, svc: svc}
 }
@@ -138,4 +141,25 @@ func TestGroupAIVision_AdminOnly(t *testing.T) {
 			c.Assert(w.Code, qt.Equals, tt.want, qt.Commentf("body: %s", w.Body.String()))
 		})
 	}
+}
+
+func TestGroupDeliveredDocumentScan_Setting(t *testing.T) {
+	c := qt.New(t)
+	env := newGroupAIEnv(t)
+	const path = "/ai-vision/delivered-documents"
+	first := env.do(http.MethodGet, path, nil)
+	c.Assert(first.Code, qt.Equals, http.StatusOK)
+	var response apiserver.DeliveredDocumentScanResponse
+	c.Assert(json.Unmarshal(first.Body.Bytes(), &response), qt.IsNil)
+	c.Check(response.Data.Enabled, qt.IsFalse)
+	c.Check(response.Data.Available, qt.IsTrue)
+	c.Check(env.do(http.MethodPut, path, map[string]bool{}).Code, qt.Equals, http.StatusUnprocessableEntity)
+	c.Assert(env.do(http.MethodPut, path, map[string]bool{"enabled": true}).Code, qt.Equals, http.StatusOK)
+	current := env.do(http.MethodGet, path, nil)
+	c.Assert(current.Code, qt.Equals, http.StatusOK)
+	c.Assert(json.Unmarshal(current.Body.Bytes(), &response), qt.IsNil)
+	c.Check(response.Data.Enabled, qt.IsTrue)
+	env.setRole(c, models.GroupRoleUser)
+	c.Check(env.do(http.MethodGet, path, nil).Code, qt.Equals, http.StatusForbidden)
+	c.Check(env.do(http.MethodPut, path, map[string]bool{"enabled": false}).Code, qt.Equals, http.StatusForbidden)
 }

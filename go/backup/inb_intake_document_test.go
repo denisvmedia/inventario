@@ -37,6 +37,36 @@ type deliveredFixture struct {
 	itemUUID  string
 }
 
+func TestINBRoundTrip_ScannedDeliveryTargetsAreRestored(t *testing.T) {
+	c := qt.New(t)
+	f := newInbFixture(c)
+	draftRegistry := must.Must(f.fs.CommodityDraftRegistryFactory.CreateUserRegistry(f.ctx))
+	draft, _, err := draftRegistry.CreateOrGet(f.ctx, models.CommodityDraft{
+		ClientKey: "intake:test-candidate", Values: models.CommodityDraftValues{"name": "Review me"},
+	})
+	c.Assert(err, qt.IsNil)
+	item := must.Must(must.Must(f.fs.CommodityRegistryFactory.CreateUserRegistry(f.ctx)).List(f.ctx))[0]
+	docRegistry := must.Must(f.fs.IntakeDocumentRegistryFactory.CreateUserRegistry(f.ctx))
+	_, _, err = docRegistry.CreateOrGet(f.ctx, models.IntakeDocument{
+		ExternalSystem: "paperless-ngx", ExternalDocumentID: "scanned-7", SourceName: "Paperless-ngx",
+		PayloadHash: "fingerprint", Scanned: true, ScanDraftIDs: models.StringSlice{draft.ID},
+		ScanCommodityIDs: models.StringSlice{item.ID},
+	})
+	c.Assert(err, qt.IsNil)
+	signer := testSigner(c)
+	blobKey, _ := f.runExport(c, signer)
+	result, err := restoreInb(c, f, signer, blobKey)
+	c.Assert(err, qt.IsNil)
+	c.Assert(result.Status, qt.Equals, models.RestoreStatusCompleted, qt.Commentf("errors: %v", result.ErrorMessage))
+	stored := must.Must(docRegistry.GetByExternalID(f.ctx, "paperless-ngx", "", "scanned-7"))
+	restoredDraft := must.Must(draftRegistry.GetByClientKey(f.ctx, draft.ClientKey))
+	restoredItem := f.commodityByUUID(c, item.UUID)
+	c.Check(stored.Scanned, qt.IsTrue)
+	c.Check(stored.SessionID, qt.IsNil)
+	c.Check(stored.ScanDraftIDs, qt.DeepEquals, models.StringSlice{restoredDraft.ID})
+	c.Check(stored.ScanCommodityIDs, qt.DeepEquals, models.StringSlice{restoredItem.ID})
+}
+
 func TestInbIntakeDocumentFileUpdatedAfterRestore(t *testing.T) {
 	c := qt.New(t)
 	f := newDeliveredFixture(c)
@@ -400,13 +430,31 @@ func (r *promoteOnListRegistry) List(ctx context.Context) ([]*models.CommodityDr
 // draft, and the item is in the items read. The archive names the item, so
 // the restored item keeps its document.
 func TestINBExport_PromotionBetweenTheReads(t *testing.T) {
-	for name, after := range map[string]bool{"before the drafts read": false, "before the items read": true} {
-		t.Run(name, func(t *testing.T) {
+	tests := []struct {
+		name           string
+		after, scanned bool
+	}{
+		{name: "before the drafts read"},
+		{name: "before the items read", after: true},
+		{name: "scanned before the drafts read", scanned: true},
+		{name: "scanned before the items read", after: true, scanned: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
 			signer := testSigner(c)
 			f := newDeliveredFixture(c)
+			if tt.scanned {
+				reg := must.Must(f.fs.IntakeDocumentRegistryFactory.CreateUserRegistry(f.ctx))
+				c.Assert(reg.Delete(f.ctx, f.open.ID), qt.IsNil)
+				_, _, err := reg.CreateOrGet(f.ctx, models.IntakeDocument{
+					ExternalSystem: f.open.ExternalSystem, ExternalDocumentID: f.open.ExternalDocumentID,
+					PayloadHash: f.open.PayloadHash, Scanned: true, ScanDraftIDs: models.StringSlice{*f.open.DraftID},
+				})
+				c.Assert(err, qt.IsNil)
+			}
 			orig := f.fs.CommodityDraftRegistryFactory
-			wrap := &promoteOnList{CommodityDraftRegistryFactory: orig, after: after}
+			wrap := &promoteOnList{CommodityDraftRegistryFactory: orig, after: tt.after}
 			var item *models.Commodity
 			wrap.run = func() {
 				draft := must.Must(must.Must(orig.CreateUserRegistry(f.ctx)).Get(f.ctx, *f.open.DraftID))
@@ -431,6 +479,7 @@ func TestINBExport_PromotionBetweenTheReads(t *testing.T) {
 			c.Assert(restored, qt.IsNotNil)
 			docs := must.Must(f.intake.ListDocuments(f.ctx, nil, []string{restored.ID}))
 			c.Assert(docs, qt.HasLen, 1)
+			c.Check(docs[0].Scanned, qt.Equals, tt.scanned)
 			states := must.Must(f.intake.DocumentStates(f.ctx, docs))
 			c.Assert(states[docs[0].ID], qt.Equals, models.IntakeDocumentItem)
 		})
@@ -603,4 +652,39 @@ func TestINBRestore_RepeatedMergeRecordsTheItem(t *testing.T) {
 	c.Assert(doc.CommodityID, qt.IsNotNil)
 	c.Assert(*doc.CommodityID, qt.Equals, item.ID)
 	c.Assert(must.Must(f.intake.ListDocuments(f.ctx, nil, []string{item.ID})), qt.HasLen, 1)
+}
+func TestINBRestore_ScannedDraftPromotedBeforeDocumentInsert(t *testing.T) {
+	c := qt.New(t)
+	f := newInbFixture(c)
+	draftRegistry := must.Must(f.fs.CommodityDraftRegistryFactory.CreateUserRegistry(f.ctx))
+	draft, _, err := draftRegistry.CreateOrGet(f.ctx, models.CommodityDraft{
+		ClientKey: "intake:test-candidate", Values: models.CommodityDraftValues{"name": "Review me"},
+	})
+	c.Assert(err, qt.IsNil)
+	docRegistry := must.Must(f.fs.IntakeDocumentRegistryFactory.CreateUserRegistry(f.ctx))
+	doc, _, err := docRegistry.CreateOrGet(f.ctx, models.IntakeDocument{
+		ExternalSystem: "paperless-ngx", ExternalDocumentID: "scanned-7", SourceName: "Paperless-ngx",
+		PayloadHash: "fingerprint", Scanned: true, ScanDraftIDs: models.StringSlice{draft.ID},
+	})
+	c.Assert(err, qt.IsNil)
+	signer := testSigner(c)
+	blobKey, _ := f.runExport(c, signer)
+	c.Assert(docRegistry.Delete(f.ctx, doc.ID), qt.IsNil)
+	original := f.fs.IntakeDocumentRegistryFactory
+	var item *models.Commodity
+	f.fs.IntakeDocumentRegistryFactory = &promoteBeforeInsert{IntakeDocumentRegistryFactory: original, hook: func() {
+		var promoteErr error
+		item, _, promoteErr = services.NewCommodityDraftService(f.fs).Promote(f.ctx, draft.ID, draft.Revision, "promote-during", models.Commodity{
+			Name: "Review me", ShortName: "review", Type: models.CommodityTypeOther, Count: 1,
+			Status: models.CommodityStatusInUse, OriginalPriceCurrency: "USD", AreaID: new(f.areaID),
+		})
+		c.Assert(promoteErr, qt.IsNil)
+	}}
+	defer func() { f.fs.IntakeDocumentRegistryFactory = original }()
+	result, err := restoreInbWithOptions(c, f, signer, blobKey, models.RestoreOptions{Strategy: string(types.RestoreStrategyMergeAdd)})
+	c.Assert(err, qt.IsNil)
+	c.Assert(result.Status, qt.Equals, models.RestoreStatusCompleted, qt.Commentf("errors: %v", result.ErrorMessage))
+	c.Assert(item, qt.IsNotNil)
+	stored := must.Must(docRegistry.GetByExternalID(f.ctx, "paperless-ngx", "", "scanned-7"))
+	c.Check(stored.ScanCommodityIDs, qt.DeepEquals, models.StringSlice{item.ID})
 }

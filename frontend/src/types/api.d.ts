@@ -10319,15 +10319,15 @@ export type paths = {
         put?: never;
         /**
          * Deliver a document from another system
-         * @description Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.
+         * @description Queues a review batch or creates a draft from an external document. Requires an intake or read_write API token and permission to edit items in the group.
          *     The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
          *     Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
-         *     No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+         *     Groups can opt into scanning compatible attachments. A queued delivery has state batch. Otherwise the draft holds the values sent. Inventario stores the source URL without fetching it.
          *     The optional warranty_expires_at, serial_number and notes fields populate the draft.
          *     For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
          *     source_system, source_instance and document_id identify the document in the group.
          *     Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
-         *     Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.
+         *     Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft, or the document was queued for scanning.
          *     A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
          */
         post: {
@@ -10358,7 +10358,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.IntakeDocumentResponse"];
                     };
                 };
-                /** @description The document was delivered and its draft made */
+                /** @description The document was delivered as a draft or queued as a batch */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -14966,6 +14966,100 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/groups/{groupID}/ai-vision/delivered-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether a group scans delivered documents
+         * @description Available reports whether the group can scan. Requires a group admin.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group ID */
+                    groupID: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.DeliveredDocumentScanResponse"];
+                    };
+                };
+                /** @description Group admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        /**
+         * Choose whether a group scans delivered documents
+         * @description Applies to new deliveries that contain a file accepted by batch intake. Requires a group admin.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group ID */
+                    groupID: string;
+                };
+                cookie?: never;
+            };
+            /** @description Scan delivered documents */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["apiserver.DeliveredDocumentScanRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.DeliveredDocumentScanResponse"];
+                    };
+                };
+                /** @description Group admin role required */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description An enabled value and an available provider are required */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups/{groupID}/ai-vision/models": {
         parameters: {
             query?: never;
@@ -17417,6 +17511,16 @@ export type components = {
         };
         "apiserver.DeleteAccountRequest": {
             password?: string;
+        };
+        "apiserver.DeliveredDocumentScanRequest": {
+            enabled?: boolean;
+        };
+        "apiserver.DeliveredDocumentScanResponse": {
+            data?: components["schemas"]["apiserver.DeliveredDocumentScanSetting"];
+        };
+        "apiserver.DeliveredDocumentScanSetting": {
+            available?: boolean;
+            enabled?: boolean;
         };
         /** @enum {string} */
         "apiserver.EmailVerificationStatus": "verified" | "verified_inactive" | "already_verified";
@@ -19951,6 +20055,8 @@ export type components = {
             id?: string;
             /** @enum {unknown} */
             ignored_reason?: "draft_edited" | "item" | "removed" | "scanned";
+            scan_commodity_ids?: string[];
+            scan_draft_ids?: string[];
             /**
              * @description SessionID is the intake session that carried the delivery. The
              *     session can be deleted, so there is no foreign key.
@@ -19967,7 +20073,7 @@ export type components = {
              * @example draft
              * @enum {unknown}
              */
-            state?: "pending" | "draft" | "item" | "removed";
+            state?: "pending" | "batch" | "draft" | "item" | "removed";
             updated_at?: string;
             uuid?: string;
         };
@@ -20053,6 +20159,8 @@ export type components = {
             id?: string;
             /** @description Origin says how the files arrived. */
             origin?: components["schemas"]["models.IntakeOrigin"];
+            /** @description SourceName identifies the sender in the review list of an external batch. */
+            source_name?: string;
             sources?: components["schemas"]["jsonapi.IntakeSourceView"][];
             /**
              * @example review
@@ -20086,6 +20194,8 @@ export type components = {
             id?: string;
             /** @description Origin says how the files arrived. */
             origin?: components["schemas"]["models.IntakeOrigin"];
+            /** @description SourceName identifies the sender in the review list of an external batch. */
+            source_name?: string;
             /**
              * @example review
              * @enum {unknown}
@@ -22352,7 +22462,7 @@ export type components = {
         /** @enum {string} */
         "models.IntakeDeliveryOutcome": "created" | "unchanged" | "updated" | "ignored";
         /** @enum {string} */
-        "models.IntakeDocumentState": "pending" | "draft" | "item" | "removed";
+        "models.IntakeDocumentState": "pending" | "batch" | "draft" | "item" | "removed";
         "models.IntakeFieldGuess": {
             confidence?: number;
             value?: unknown;

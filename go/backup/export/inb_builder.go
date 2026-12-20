@@ -605,6 +605,9 @@ func (b *inbBuilder) planIntakeDocuments() (plannedIntakeDocuments, error) {
 			PayloadHash:        d.PayloadHash,
 			DraftMade:          d.DraftID != nil,
 			DraftRevision:      d.DraftRevision,
+			Scanned:            d.Scanned,
+			ScanDraftIDs:       archiveDeliveryTargets(d.ScanDraftIDs, b.draftUUIDByDBID),
+			ScanCommodityIDs:   b.archiveScannedCommodityTargets(d),
 			CreatedAt:          d.CreatedAt.UTC().Format(time.RFC3339),
 			UpdatedAt:          d.UpdatedAt.UTC().Format(time.RFC3339),
 		}
@@ -634,6 +637,26 @@ func (b *inbBuilder) planIntakeDocuments() (plannedIntakeDocuments, error) {
 			errx.Attrs("member", INBIntakeDocumentsName, "size", len(data), "max", limit, "documents", len(doc.Documents)))
 	}
 	return plannedIntakeDocuments{present: true, data: data}, nil
+}
+
+func (b *inbBuilder) archiveScannedCommodityTargets(doc *models.IntakeDocument) []string {
+	items := slices.Clone(doc.ScanCommodityIDs)
+	for _, draft := range doc.ScanDraftIDs {
+		if item := b.promotedItemByDraft[draft]; item != "" && !slices.Contains(items, item) {
+			items = append(items, item)
+		}
+	}
+	return archiveDeliveryTargets(items, b.commodityUUIDByDBID)
+}
+
+func archiveDeliveryTargets(ids []string, mapping map[string]string) []string {
+	var targets []string
+	for _, id := range ids {
+		if target := mapping[id]; target != "" {
+			targets = append(targets, target)
+		}
+	}
+	return targets
 }
 
 func (b *inbBuilder) archiveDeliveryAttachment(files registry.FileRegistry, d *models.IntakeDocument, entry *INBIntakeDocument) error {

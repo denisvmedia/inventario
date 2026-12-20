@@ -1,14 +1,15 @@
 ---
 title: Documents from other systems
-description: Send invoices and receipts from Paperless-ngx or another system to Inventario, where each one becomes a draft in the inbox.
+description: Send invoices and receipts from Paperless-ngx or another system to Inventario for drafting or scanning in the inbox.
 ---
 
 Another system that keeps your documents, such as
 [Paperless-ngx](https://docs.paperless-ngx.com/), can send each invoice or
-receipt to Inventario. Every document it sends becomes a
+receipt to Inventario. By default, each delivery becomes a
 [draft of a new item](../items/#drafts-of-a-new-item) in the group's
 [Inbox](../inbox/), with the document attached and the details the other
-system knows already filled in. You finish the draft like any other.
+system knows already filled in. You finish the draft like any other. Groups
+can also [scan delivered attachments](#scan-delivered-documents) before making drafts.
 
 The other system calls one endpoint with a [personal API token](../api-tokens/).
 Inventario never calls the other system back: it does not open the document's
@@ -29,9 +30,8 @@ address, and it does not need to reach the other system at all.
 | `document_type` | The kind tag on the attached file. The file category comes from its MIME type. |
 | `file` | The document itself, attached to the draft as a file of the group. |
 
-A field that is not sent stays unknown on the draft. No AI scan runs on the
-document: the draft holds only what the other system sent, and you add the
-rest when you finish the item.
+A delivery that goes straight to a draft fills only the fields the sender
+provides. You can fill in the remaining fields when you finish the item.
 
 The draft's row in the inbox says where it came from, for example **From
 Paperless-ngx**, and links to the document there when its address was sent.
@@ -220,15 +220,36 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
   https://inventario.example.com/api/v1/g/home-x7k2/intake
 ```
 
+## Scan delivered documents
+
+Group administrators can turn on **Scan documents from other systems** in
+[Group settings → AI](../groups-and-sharing/#choose-the-groups-ai-scanning).
+The group must have a scan provider. Compatible attachments then appear in
+the inbox under **Added from files**, labeled with the sender. Open the batch
+to review the products the scan found and make a draft for each one you keep.
+The delivery answers 201 with state `batch`; creation of the drafts waits for review.
+
+The delivered seller, purchase date, and currency take precedence on every
+product. The delivered amount, serial number, and warranty date apply when
+there is one product. A scanned price in a different currency stays blank
+unless the sender supplied a price for that product.
+The scan's product name takes precedence over the
+document title. You can rescan a batch while it has no drafts. A changed
+delivery after queuing is ignored with `ignored_reason: "scanned"`.
+
+A delivery creates an ordinary draft if scanning is off, the attachment is
+absent or unsupported, the group has no available provider, or its scan
+queue is full.
+
 ## Sending a document again
 
 `source_system`, `source_instance` and `document_id` identify the document
-in the group. One identity makes at most one draft. The response includes a
+in the group. A repeat reuses the same delivery. The response includes a
 `delivery` value:
 
 | Delivery | HTTP status | What Inventario did |
 | --- | --- | --- |
-| `created` | 201 | Created a draft for the first delivery. |
+| `created` | 201 | Created a draft or queued a batch for the first delivery. |
 | `unchanged` | 200 | Recognized a repeat with the same fields and file. A pending delivery can finish on a repeat. |
 | `updated` | 200 | Applied the new fields to an untouched draft or finished a pending delivery with the new fields. |
 | `ignored` | 200 | Kept the previous delivery. `ignored_reason` explains what prevented the update. |
@@ -246,12 +267,13 @@ stale revision on their next save. A draft restored from a backup that has
 no delivery revision is treated as edited.
 
 The `ignored_reason` is `draft_edited` for changes to the draft or its file,
-`item` once the draft became an item, or `removed` once the draft or item was
-removed. A repeated ignored payload still answers `ignored`. To start a new
+`item` once the draft became an item, `removed` once the draft or item was
+removed, or `scanned` for a delivery queued for AI scanning. A repeated ignored payload still answers `ignored`. To start a new
 draft for the same document, send a different `source_instance`.
 
 The answer's `state` says what became of the document: `pending` while the
-delivery has not made its draft yet, `draft` while its draft waits in the
+delivery has not made its draft yet, `batch` for the scanned delivery's batch,
+`draft` while its draft waits in the
 inbox, `item` once the draft became an item, and `removed` when the draft was
 discarded or the item deleted. `removed` is also the state of a document whose
 batch was deleted from the inbox before its draft was made; sending it again

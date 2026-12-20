@@ -59,6 +59,8 @@ function groupBackend(role: "admin" | "user", ai: Partial<AIState> = {}) {
       ...ai,
     } as AIState,
     puts: [] as unknown[],
+    deliveryScan: false,
+    deliveryPuts: [] as boolean[],
   }
   const attrs = { id: "g1", slug: "household", name: "Household", group_currency: "USD" }
   const handlers = [
@@ -83,6 +85,20 @@ function groupBackend(role: "admin" | "user", ai: Partial<AIState> = {}) {
       })
     ),
     msw.get(api("/groups/g1/ai-vision"), () => HttpResponse.json({ data: state.ai })),
+    msw.get(api("/groups/g1/ai-vision/delivered-documents"), () =>
+      HttpResponse.json({
+        data: {
+          available: ["group", "tenant", "server"].includes(state.ai.source),
+          enabled: state.deliveryScan,
+        },
+      })
+    ),
+    msw.put(api("/groups/g1/ai-vision/delivered-documents"), async ({ request }) => {
+      const { enabled } = (await request.json()) as { enabled: boolean }
+      state.deliveryPuts.push(enabled)
+      state.deliveryScan = enabled
+      return HttpResponse.json({ data: { available: true, enabled } })
+    }),
     msw.put(api("/groups/g1/ai-vision"), async ({ request }) => {
       const body = (await request.json()) as { revision: number; mode: AIState["mode"] }
       state.puts.push(body)
@@ -105,6 +121,19 @@ beforeEach(() => {
 })
 
 describe("<GroupSettingsPage /> — AI (#3169)", () => {
+  it("lets a group admin enable scanning for delivered documents", async () => {
+    const backend = groupBackend("admin")
+    server.use(...backend.handlers)
+    const user = userEvent.setup()
+    renderSettings()
+
+    const toggle = await screen.findByRole("switch", { name: "Scan documents from other systems" })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    await waitFor(() => expect(toggle).toBeChecked())
+    expect(backend.state.deliveryPuts).toEqual([true])
+  })
+
   it("lets a group admin turn AI scanning off in the group", async () => {
     const backend = groupBackend("admin")
     server.use(...backend.handlers)
@@ -123,6 +152,11 @@ describe("<GroupSettingsPage /> — AI (#3169)", () => {
     )
     expect(await screen.findByTestId("ai-vision-source-group-off")).toHaveTextContent(
       "AI scanning is turned off in this group"
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("switch", { name: "Scan documents from other systems" })
+      ).not.toBeInTheDocument()
     )
   })
 
@@ -146,5 +180,8 @@ describe("<GroupSettingsPage /> — AI (#3169)", () => {
     )
     expect(screen.queryByTestId("group-settings-nav-ai")).not.toBeInTheDocument()
     expect(screen.queryByTestId("group-section-ai")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("switch", { name: "Scan documents from other systems" })
+    ).not.toBeInTheDocument()
   })
 })

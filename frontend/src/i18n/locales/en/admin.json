@@ -62,6 +62,11 @@
           "tenant": "This group uses the organization's own AI providers"
         }
       },
+      "deliveredDocuments": {
+        "label": "Scan documents from other systems",
+        "hint": "Send eligible attachments to the group's AI provider for review before making drafts. Your provider may charge for each scan.",
+        "error": "Could not save scanning for delivered documents."
+      },
       "subtitle": "Which AI providers read the photos of items and receipts in this group.",
       "title": "AI scanning"
     },

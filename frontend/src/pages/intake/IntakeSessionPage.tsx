@@ -209,6 +209,11 @@ function SessionView({ session, canWrite, backLink }: SessionViewProps) {
           <span className="inline-flex flex-wrap items-center gap-2">
             <span>{t("commodities:intake.page.title")}</span>
             <StateBadge state={session.state} />
+            {session.sourceName ? (
+              <Badge variant="outline">
+                {t("commodities:delivered.from", { name: session.sourceName })}
+              </Badge>
+            ) : null}
           </span>
         }
         subtitle={

@@ -1,16 +1,17 @@
 ---
 title: Dokumenty z jiných systémů
-description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "1a1265020359abe67c5880780f5c115cd66c04b3"
+description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria ke zpracování ve Schránce.
+sourceHash: "80406f8361720bb01b6dcf48d0dd01b2f9b91f22"
 
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
 [Paperless-ngx](https://docs.paperless-ngx.com/), může do Inventaria posílat
-každou fakturu nebo účtenku. Z každého odeslaného dokumentu se ve
+každou fakturu nebo účtenku. Ve výchozím stavu se z doručeného dokumentu ve
 [Schránce](../inbox/) skupiny stane [koncept nové položky](../items/#drafts-of-a-new-item)
 s připojeným dokumentem a s údaji, které druhý systém už zná. Koncept pak
-dokončíte jako kterýkoli jiný.
+dokončíte jako kterýkoli jiný. Skupiny mohou před vytvořením konceptů
+[naskenovat doručené přílohy](#scan-delivered-documents).
 
 Druhý systém volá jeden endpoint s [osobním API tokenem](../api-tokens/).
 Inventario druhý systém nikdy nevolá zpět: neotevírá adresu dokumentu a druhý
@@ -31,9 +32,8 @@ systém pro něj vůbec nemusí být dosažitelný.
 | `document_type` | Štítkem druhu přílohy. Kategorie souboru se určuje podle typu MIME. |
 | `file` | Samotným dokumentem, připojeným ke konceptu jako soubor skupiny. |
 
-Pole, které odesláno není, zůstane v konceptu neznámé. Na dokumentu se
-nespouští žádné skenování pomocí AI: koncept obsahuje jen to, co druhý systém
-poslal, a zbytek doplníte při dokončování položky.
+Při doručení přímo do konceptu se vyplní jen pole, která odesílatel poskytne.
+Zbytek můžete doplnit při dokončování položky.
 
 Řádek konceptu ve Schránce uvádí, odkud koncept pochází, například
 **Z Paperless-ngx**, a pokud byla odeslána adresa dokumentu, odkazuje na
@@ -220,15 +220,35 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
   https://inventario.example.com/api/v1/g/home-x7k2/intake
 ```
 
+## Skenování doručených dokumentů {#scan-delivered-documents}
+
+Správci skupiny mohou v [Nastavení skupiny → AI](../groups-and-sharing/#choose-the-groups-ai-scanning)
+zapnout **Skenovat dokumenty z jiných systémů**. Skupina musí mít dostupného
+poskytovatele AI. Podporované přílohy se objeví ve Schránce v části
+**Přidáno ze souborů** s označením odesílatele. V dávce můžete zkontrolovat
+nalezené produkty a vytvořit koncept pro každý, který chcete ponechat.
+Odpověď je 201 se stavem `batch`. Koncepty vzniknou až po kontrole.
+
+U všech produktů mají přednost doručený prodejce, datum nákupu a měna.
+Při jediném produktu se použije i doručená částka, sériové číslo a datum
+konce záruky. Cena naskenovaná v jiné měně zůstane prázdná, pokud odesílatel
+neposlal cenu pro daný produkt.
+Název produktu ze skenu má přednost před názvem dokumentu.
+Dávku lze naskenovat znovu, dokud nevznikly koncepty. Změny dokumentu,
+který už je ve frontě, se ignorují s důvodem `scanned`.
+
+Běžný koncept vznikne, pokud je skenování vypnuto, příloha chybí nebo
+má nepodporovaný formát, poskytovatel je nedostupný nebo je fronta plná.
+
 ## Opětovné odeslání dokumentu {#sending-a-document-again}
 
 `source_system`, `source_instance` a `document_id` určují dokument ve
-skupině. Z jednoho dokumentu vznikne nejvýše jeden koncept. Odpověď obsahuje
+skupině. Při opakovaném odeslání se použije stejné doručení. Odpověď obsahuje
 hodnotu `delivery`:
 
 | Doručení | Stav HTTP | Co Inventario provedlo |
 | --- | --- | --- |
-| `created` | 201 | Při prvním doručení vytvořilo koncept. |
+| `created` | 201 | Při prvním doručení vytvořilo koncept nebo zařadilo dávku ke skenování. |
 | `unchanged` | 200 | Rozpoznalo stejná pole a stejný soubor. Opakování může dokončit rozpracované doručení. |
 | `updated` | 200 | Zapsalo nové údaje do nedotčeného konceptu nebo s nimi dokončilo rozpracované doručení. |
 | `ignored` | 200 | Ponechalo předchozí doručení. Důvod uvádí `ignored_reason`. |
@@ -246,12 +266,12 @@ upozorní na zastaralou revizi. Koncept z obnovené zálohy bez uložené revize
 doručení se považuje za upravený.
 
 Hodnota `ignored_reason` je `draft_edited` po změně konceptu nebo souboru,
-`item` po dokončení konceptu jako položky a `removed` po odstranění konceptu
-nebo položky. Opakování ignorovaného doručení znovu vrátí `ignored`. Pro nový
+`item` po dokončení konceptu jako položky, `removed` po odstranění konceptu
+nebo položky a `scanned` po zařazení dávky ke skenování. Opakování ignorovaného doručení znovu vrátí `ignored`. Pro nový
 koncept téhož dokumentu použijte jiný `source_instance`.
 
 `state` v odpovědi říká, co se s dokumentem stalo: `pending`, dokud doručení
-nevytvořilo koncept, `draft`, dokud jeho koncept čeká ve Schránce, `item`,
+nevytvořilo koncept, `batch` pro dávku zařazenou ke skenování, `draft`, dokud jeho koncept čeká ve Schránce, `item`,
 jakmile se z konceptu stala položka, a `removed`, když byl koncept zahozen
 nebo položka smazána. Stav `removed` má i dokument, jehož dávka byla ze
 Schránky smazána dřív, než vznikl jeho koncept; opětovné odeslání ho nevrátí.

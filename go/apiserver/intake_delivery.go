@@ -99,17 +99,17 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 	}
 }
 
-// deliver creates a draft from a document in another system.
+// deliver accepts a document from another system.
 // @Summary Deliver a document from another system
-// @Description Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.
+// @Description Queues a review batch or creates a draft from an external document. Requires an intake or read_write API token and permission to edit items in the group.
 // @Description The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
 // @Description Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
-// @Description No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+// @Description Groups can opt into scanning compatible attachments. A queued delivery has state batch. Otherwise the draft holds the values sent. Inventario stores the source URL without fetching it.
 // @Description The optional warranty_expires_at, serial_number and notes fields populate the draft.
 // @Description For an attached file, document_type selects a kind tag. receipt uses invoice and other or omission skips tagging. The file category comes from its MIME type.
 // @Description source_system, source_instance and document_id identify the document in the group.
 // @Description Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
-// @Description Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft.
+// @Description Delivering other values updates an untouched draft or finishes a pending delivery. It is ignored if the member edited, finished or removed the draft, or the document was queued for scanning.
 // @Description A delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.
 // @Tags intake
 // @Accept json
@@ -118,7 +118,7 @@ func newIntakeDeliveryAPI(params Params) *intakeDeliveryAPI {
 // @Produce json-api
 // @Param groupSlug path string true "Group slug"
 // @Param request body jsonapi.IntakeDeliveryRequest true "The delivered document"
-// @Success 201 {object} jsonapi.IntakeDocumentResponse "The document was delivered and its draft made"
+// @Success 201 {object} jsonapi.IntakeDocumentResponse "The document was delivered as a draft or queued as a batch"
 // @Success 200 {object} jsonapi.IntakeDocumentResponse "The delivery was unchanged, updated or ignored"
 // @Failure 401 {object} jsonapi.Errors "Unauthorized"
 // @Failure 403 {object} jsonapi.Errors "No API token, an incompatible scope or group, or a role that cannot edit items"

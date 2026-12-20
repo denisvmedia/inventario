@@ -238,6 +238,25 @@ func TestIntakeDelivery_Form(t *testing.T) {
 	c.Assert(env.openDrafts(), qt.HasLen, 1)
 }
 
+func TestIntakeDelivery_QueuesBatchWithScanEnabled(t *testing.T) {
+	c := qt.New(t)
+	env, token := newIntakeDeliveryEnv(c, func(p *apiserver.Params) {
+		p.UploadLocation = "file://" + filepath.ToSlash(c.TempDir()) + "?create_dir=1"
+	})
+	ctx := createTestUserContextWithGroup(env.user.ID, env.user.TenantID, env.group.ID)
+	c.Assert(env.params.FactorySet.LocationGroupRegistry.SetSettingsKey(ctx, env.group.ID,
+		models.ScanDeliveredDocumentsKey, json.RawMessage("true"), nil), qt.IsNil)
+	ct, body := multipartDelivery(c, paperlessForm("queued"), "file", "invoice.pdf", []byte("%PDF-1.7\ninvoice\n"))
+	rr := env.raw(token, env.groupPath(env.group, "/intake"), ct, body)
+	c.Assert(rr.Code, qt.Equals, http.StatusCreated, qt.Commentf("%s", rr.Body))
+	var out jsonapi.IntakeDocumentResponse
+	c.Assert(json.Unmarshal(rr.Body.Bytes(), &out), qt.IsNil)
+	c.Check(out.Data.Attributes.State, qt.Equals, models.IntakeDocumentBatch)
+	c.Check(out.Data.Attributes.SessionID, qt.IsNotNil)
+	c.Check(out.Data.Attributes.DraftID, qt.IsNil)
+	c.Check(env.openDrafts(), qt.HasLen, 0)
+}
+
 func TestIntakeDelivery_MultipartWithFile(t *testing.T) {
 	c := qt.New(t)
 	// A store of its own, so the test can count the blobs in it.

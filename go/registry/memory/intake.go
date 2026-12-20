@@ -254,6 +254,7 @@ func (r *IntakeRegistry) CreateSession(ctx context.Context, session models.Intak
 			SessionID:          stored.ID,
 			SortOrder:          i,
 			OneItem:            src.OneItem,
+			DeliveredFields:    src.DeliveredFields,
 			Status:             models.IntakeSourcePending,
 			NextAttemptAt:      now,
 			ExternalSystem:     src.ExternalSystem,

@@ -1872,6 +1872,9 @@ type IntakeSourceInput struct {
 	// with these candidates, so the worker never takes it and it does not
 	// count against the queue limit.
 	Delivered *IntakeScan
+	// DeliveredFields stay with a source queued for a scan and are applied
+	// to its results, including results of a later rescan.
+	DeliveredFields models.IntakeFields
 }
 
 // CheckIntakeSourceInputs checks what both backends require of the sources
@@ -2129,6 +2132,8 @@ type IntakeDeliveryPreparation struct {
 	SourceURL    string
 	Candidate    models.IntakeCandidate
 	File         *models.FileEntity
+	// ScanQueueLimit opts into a queued scan when positive.
+	ScanQueueLimit int
 }
 
 func (p IntakeDeliveryPreparation) Matches(doc *models.IntakeDocument) bool {
@@ -2175,6 +2180,9 @@ type IntakeDocumentRegistry interface {
 	// draft is locked as a promotion locks it, so one of the two always
 	// sees the other.
 	RecordProgress(ctx context.Context, id string, progress IntakeDocumentProgress) (*models.IntakeDocument, error)
+	// RecordScannedDraft adds one reviewed draft to a scanned delivery. If
+	// promotion already ran, it records the item as well.
+	RecordScannedDraft(ctx context.Context, documentID, draftID string) error
 
 	// PrepareDelivery creates and records a session, its delivered candidate,
 	// and its file link together with the selected document fingerprint.

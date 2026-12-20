@@ -422,7 +422,7 @@ func (s *IntakeService) Deliver(ctx context.Context, in IntakeDelivery, file *In
 	if created {
 		result.Delivery = models.IntakeDeliveryCreated
 	}
-	if result.Document.DraftID == nil && result.Document.CommodityID == nil {
+	if !result.Document.Scanned && result.Document.DraftID == nil && result.Document.CommodityID == nil {
 		if err := s.finishDelivery(ctx, set, n, file, result); err != nil {
 			return result, dropRefusedRecord(ctx, set, result, err)
 		}
@@ -536,7 +536,7 @@ func (s *IntakeService) finishDelivery(ctx context.Context, set *registry.Set, n
 				return lookupErr
 			}
 			result.Document = current
-			if current.DraftID != nil || current.CommodityID != nil {
+			if current.Scanned || current.DraftID != nil || current.CommodityID != nil {
 				return nil
 			}
 			// Another caller selected the pending payload. Finish that
@@ -557,6 +557,9 @@ func (s *IntakeService) finishDelivery(ctx context.Context, set *registry.Set, n
 		return err
 	}
 	result.Document = doc
+	if doc.Scanned {
+		return nil
+	}
 	if *doc.SessionID != session.ID {
 		// A concurrent delivery recorded its session first, and the member
 		// deleted it since: the key of a session is unique, so this one
@@ -795,6 +798,9 @@ func deliveredDraftID(made *IntakeDraftsResult) (string, error) {
 // documentState says what became of the document's draft. A promoted draft
 // gives the item it became also when the document does not name it.
 func (s *IntakeService) documentState(ctx context.Context, set *registry.Set, doc *models.IntakeDocument) (models.IntakeDocumentState, error) {
+	if doc.Scanned {
+		return scannedDocumentState(ctx, set, doc)
+	}
 	commodityID := doc.CommodityID
 	if commodityID == nil {
 		if doc.DraftID == nil {

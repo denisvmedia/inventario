@@ -58,6 +58,7 @@ export interface IntakeSession {
   id: string
   state: IntakeSessionState
   origin: string
+  sourceName?: string
   summary: IntakeSummary
   createdAt: string
   updatedAt: string
@@ -210,6 +211,7 @@ function toSession(id: string | undefined, view: SessionView | undefined): Intak
     id: id ?? view?.id ?? "",
     state: toIntakeState(view?.state),
     origin: view?.origin ?? "upload",
+    sourceName: view?.source_name,
     summary: toIntakeSummary(view?.summary),
     createdAt: view?.created_at ?? "",
     updatedAt: view?.updated_at ?? "",
