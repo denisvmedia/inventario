@@ -14,6 +14,114 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
+### Added
+
+- Set up Paperless-ngx delivery from group settings with a delivery-only API
+  token and a ready-to-copy webhook recipe. Send a link, a copy of the file,
+  or both. [Setup guide](https://denisvmedia.github.io/inventario/v0.8.0/documents-from-other-systems/#set-it-up) (#3426)
+- Document deliveries can fill in the warranty end date, serial number and
+  notes. The sender can also set the kind tag on an attached file
+  ([#3421](https://github.com/denisvmedia/inventario/issues/3421)).
+- **Deliver documents only** limits a personal API token to the document
+  intake endpoint of one chosen group. It suits Paperless-ngx and other
+  document senders ([#3424](https://github.com/denisvmedia/inventario/issues/3424)).
+- Group admins can opt into AI scanning for attachments delivered by other
+  systems. Members review the resulting products in the inbox and create a
+  draft for each one they keep. (#3425)
+- The API can link items to a shared external document without copying the file.
+  Signed group backups carry those references and restore the links to the
+  included items. (#3427)
+- Link a shared Paperless-ngx document or another external address from an item's Files tab, and see the other items that use it. (#3428)
+- Show documents delivered by Paperless-ngx and other systems under Linked documents after their drafts become items. Existing deliveries with a source address gain the same link. (#3429)
+- Attach documents sent from Paperless-ngx or another system to an existing item by asset ID. The delivery can contain a file, an external link, or both. (#3430)
+- The items list, the item search and the tag counts of the API take
+  `warranty_expires_from=YYYY-MM-DD`, which keeps the items whose warranty ends
+  on that day or later. Together with `warranty_expires_before` it must be the
+  earlier day. A saved view cannot keep it, as it cannot keep
+  `warranty_expires_before`
+  ([#3437](https://github.com/denisvmedia/inventario/pull/3437)).
+
+### Changed
+
+- Sending a document with corrected fields updates an untouched draft.
+  Inventario keeps edits members already made and reports ignored deliveries
+  with HTTP 200 instead of 409. An unrelated record conflict still returns
+  409 ([#3422](https://github.com/denisvmedia/inventario/issues/3422)).
+- The preview in the Attach existing file dialog has an **Attach** button at
+  the bottom, also in fullscreen, so a file can be attached while it is open.
+  The preview stays open and shows **Attached** afterward, as it does for a
+  file that is already attached there
+  ([#3434](https://github.com/denisvmedia/inventario/pull/3434)).
+- Quick view opens with the item's cover across the panel, uncropped, with small
+  thumbnails of the other photos along its bottom edge. Select the cover or a
+  thumbnail to open the gallery at that photo; Esc returns to the same place in
+  Quick view. View full details and Edit follow the photo and stay at the top
+  under the name as you scroll. An item without a photo keeps its type icon and
+  both buttons in the header
+  ([#3431](https://github.com/denisvmedia/inventario/pull/3431)).
+- Reports & Analytics opens on two tiles, Analytics and Insurance Report, and
+  each opens its own page. The group totals, items by type, warranty cards,
+  recently added items and saved views moved to the new Analytics page, which
+  has a link back to the tiles. The sidebar keeps Reports & Analytics marked on
+  all three pages
+  ([#3435](https://github.com/denisvmedia/inventario/pull/3435)).
+- The Warranties page lists and counts only the warranties that expired in the
+  last 90 days: the Expired tab, its counter and the Expired summary card, which
+  now reads "Expired in the last 90 days". When a warranty expired earlier, a
+  line at the end of the Expired tab says how many did and links to All Items
+  with the Expired warranty filter, which lists every expired warranty. The
+  summary cards then no longer add up to every item. The expired warranties
+  card on Reports & Analytics still counts every expired warranty and now opens
+  All Items with the Expired warranty filter. The sidebar count and the
+  warranty badge of an item are unchanged
+  ([#3437](https://github.com/denisvmedia/inventario/pull/3437)).
+- The sidebar sections sit closer together. The space above a section name and
+  the name itself are smaller, so the folded Catalog and Group sections stack
+  one row apart and more pages fit before the list scrolls
+  ([#3433](https://github.com/denisvmedia/inventario/pull/3433)).
+
+### Fixed
+
+- Document deliveries can finish creating the Inbox draft after the sender
+  stops waiting, once Inventario has received the whole request and stored
+  any attached file ([#3423](https://github.com/denisvmedia/inventario/issues/3423)).
+- Keep ordinary document deliveries in the draft workflow and out of the Added from files card. (#3448)
+- The mouse cursor follows what a control does: a control that opens another
+  page shows the hand, and a button that acts in place shows the arrow. Menu
+  entries that open a page, such as Profile and Preferences, now show the hand.
+  Page numbers on All Items, the inbox, Files and the back office tables, file
+  cards on Files, Open and Review of a batch of files, and saved views in the
+  views menu are now links, which also open in a new tab with a middle-click.
+  Section toggles in the sidebar, the Files category tabs and a few other
+  buttons no longer show the hand
+  ([#3432](https://github.com/denisvmedia/inventario/pull/3432)).
+- Quick view slides out when you close it with Close, Esc or a click outside,
+  as it slides in, and shows the item until it is gone. Before, it vanished at
+  once. The file panel keeps showing the file while it slides out, instead of
+  going blank ([#3436](https://github.com/denisvmedia/inventario/pull/3436)).
+- The Catalog and Group sections of the sidebar open and close with a short
+  motion when you select their names. With reduced motion turned on in the
+  system, they change at once
+  ([#3436](https://github.com/denisvmedia/inventario/pull/3436)).
+
+### Operators
+
+- When rolling back to a release before the `intake` API token scope,
+  requests authenticated with one of those tokens are denied until the server
+  supports the scope again.
+- Earlier Inventario versions do not recognize queued external deliveries.
+  Complete the rollout before enabling the group setting. After enabling it,
+  keep the new version running to finish the scanned batches. (#3425)
+- The document reference migration breaks full compatibility with v0.7.0.
+  Once a new pod creates references, old pods can leave links behind when
+  moving or purging items, and the database can refuse deletion of a linked
+  account, group, or tenant. Finish the rollout before using these operations
+  on linked data. Going back to v0.7.0 with these operations fully supported
+  requires restoring the pre-upgrade backup. Restoring it discards database
+  changes made after the backup, including new document links. (#3427)
+
 ## [0.7.0] - 2026-12-19
 
 A summary of this release is in
@@ -3279,7 +3387,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/denisvmedia/inventario/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/denisvmedia/inventario/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/denisvmedia/inventario/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/denisvmedia/inventario/compare/v0.5.0...v0.5.1
