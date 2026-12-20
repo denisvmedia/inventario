@@ -47,6 +47,11 @@
       "model": "Model"
     },
     "group": {
+      "deliveredDocuments": {
+        "error": "Could not save scanning for delivered documents.",
+        "hint": "Send eligible attachments to the group's AI provider for review before making drafts. Your provider may charge for each scan.",
+        "label": "Scan documents from other systems"
+      },
       "notAllowed": {
         "detail": "Your organization does not let groups set their own AI providers, so this group uses the organization's setting. A platform administrator can allow it."
       },
@@ -61,11 +66,6 @@
           "server": "This group uses the AI provider set up for the whole server",
           "tenant": "This group uses the organization's own AI providers"
         }
-      },
-      "deliveredDocuments": {
-        "label": "Scan documents from other systems",
-        "hint": "Send eligible attachments to the group's AI provider for review before making drafts. Your provider may charge for each scan.",
-        "error": "Could not save scanning for delivered documents."
       },
       "subtitle": "Which AI providers read the photos of items and receipts in this group.",
       "title": "AI scanning"
