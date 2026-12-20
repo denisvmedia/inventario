@@ -10071,10 +10071,11 @@ export type paths = {
         put?: never;
         /**
          * Deliver a document from another system
-         * @description Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an API token that may write and a role in the group that can edit items.
+         * @description Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.
          *     The fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part "file" carries the document.
          *     Swagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.
          *     No AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.
+         *     The optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.
          *     source_system, source_instance and document_id identify the document in the group.
          *     Delivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.
          *     Delivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.
@@ -10126,7 +10127,7 @@ export type paths = {
                         "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
                     };
                 };
-                /** @description No API token, a read-only token, a token for another group, or a role that cannot edit items */
+                /** @description No API token, an incompatible scope or group, or a role that cannot edit items */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -16202,9 +16203,10 @@ export type paths = {
          * Create a personal API token
          * @description Creates a token for scripts and other applications and returns it once in `secret`; only its SHA-256 digest is stored.
          *     Requires a browser session that is not an impersonation session. The caller re-authenticates: `current_password` when the account has a password, and `totp_code` or `backup_code` when two-factor authentication is enabled.
-         *     `scope` is `read_only` (GET, HEAD and OPTIONS only) or `read_write`. `group_id` restricts the token to one group the caller belongs to. `expires_at` is optional.
+         *     `scope` is `read_only` (GET, HEAD and OPTIONS only), `read_write` or `intake` (document delivery only).
+         *     `group_id` restricts the token to one group the caller belongs to and is required for `intake`. `expires_at` is optional.
          *     Validation failures answer 422 with codes api_token.name_required, api_token.name_too_long, api_token.invalid_scope,
-         *     api_token.expiry_in_past, api_token.group_not_allowed, api_token.limit_reached, api_token.invalid_password or api_token.invalid_mfa_code.
+         *     api_token.expiry_in_past, api_token.group_required, api_token.group_not_allowed, api_token.limit_reached, api_token.invalid_password or api_token.invalid_mfa_code.
          *     A password change or reset, disabling two-factor authentication, an account block or a session revoke that lands while the request runs answers 401 api_token.credentials_changed, and no token is created.
          */
         post: {
@@ -16835,7 +16837,7 @@ export type components = {
             /** @description Name is the label the user gave the token. */
             name?: string;
             /** @enum {unknown} */
-            scope?: "read_only" | "read_write";
+            scope?: "read_only" | "read_write" | "intake";
             /**
              * @description TokenPrefix is the start of the token, e.g. "inv_pat_AbCd", to tell
              *     tokens apart.
@@ -17146,11 +17148,14 @@ export type components = {
             current_password?: string;
             /** @description ExpiresAt is an RFC 3339 time in the future, or absent for no expiry. */
             expires_at?: string;
-            /** @description GroupID restricts the token to one group the caller is a member of. */
+            /**
+             * @description GroupID restricts the token to one group the caller is a member of.
+             *     Required for the intake scope.
+             */
             group_id?: string;
             name?: string;
             /** @enum {string} */
-            scope?: "read_only" | "read_write";
+            scope?: "read_only" | "read_write" | "intake";
             /**
              * @description TOTPCode or BackupCode is required when the account has two-factor
              *     authentication enabled.
@@ -19576,6 +19581,17 @@ export type components = {
              * @example 117
              */
             document_id: string;
+            /**
+             * @description DocumentType is case insensitive. It sets the kind tag if a file is attached.
+             *     Accepted kinds are invoice, receipt, manual, warranty, photo and other.
+             * @example warranty
+             */
+            document_type?: string;
+            /**
+             * @description Notes becomes the draft's Notes. The item editor allows 1,000 UTF-16 code units.
+             * @example Keep with the drill
+             */
+            notes?: string;
             /** @example 2024-03-14 */
             purchase_date?: string;
             /**
@@ -19585,6 +19601,11 @@ export type components = {
              * @example Hardware Store
              */
             seller?: string;
+            /**
+             * @description SerialNumber becomes the draft's serial number.
+             * @example A-0042
+             */
+            serial_number?: string;
             /**
              * @description SourceInstance tells installations of one system apart. Optional.
              * @example home
@@ -19612,6 +19633,11 @@ export type components = {
              * @example Invoice 2024-117
              */
             title: string;
+            /**
+             * @description WarrantyExpiresAt is a date in YYYY-MM-DD or RFC 3339.
+             * @example 2028-07-14
+             */
+            warranty_expires_at?: string;
         };
         "jsonapi.IntakeDocumentResponse": {
             data?: components["schemas"]["jsonapi.IntakeDocumentResponseData"];
@@ -21354,7 +21380,7 @@ export type components = {
             data?: components["schemas"]["jsonapi.ValueData"];
         };
         /** @enum {string} */
-        "models.APITokenScope": "read_only" | "read_write";
+        "models.APITokenScope": "read_only" | "read_write" | "intake";
         "models.Area": {
             /**
              * @description Icon is a short visual token (typically a single emoji) shown as

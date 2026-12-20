@@ -10,7 +10,11 @@ export type CreateAPITokenRequest = Schema<"apiserver.CreateAPITokenRequest">
 export type CreateAPITokenResponse = Schema<"apiserver.CreateAPITokenResponse">
 export type APITokenScope = NonNullable<APITokenView["scope"]>
 
-export const API_TOKEN_SCOPES: readonly APITokenScope[] = ["read_only", "read_write"] as const
+export const API_TOKEN_SCOPES = [
+  "read_only",
+  "read_write",
+  "intake",
+] as const satisfies readonly APITokenScope[]
 
 export async function listAPITokens(signal?: AbortSignal): Promise<APITokensListResponse> {
   return http.get<APITokensListResponse>("/users/me/api-tokens", { signal, skipGroupRewrite: true })

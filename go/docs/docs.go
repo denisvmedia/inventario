@@ -8586,7 +8586,7 @@ const docTemplate = `{
         },
         "/g/{groupSlug}/intake": {
             "post": {
-                "description": "Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an API token that may write and a role in the group that can edit items.\nThe fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part \"file\" carries the document.\nSwagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.\nNo AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.\nsource_system, source_instance and document_id identify the document in the group.\nDelivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.\nDelivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.\nA delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.",
+                "description": "Creates a draft in the group's inbox from a document kept in another system, such as an invoice in Paperless-ngx (#2809). The request needs an intake or read_write API token and a role in the group that can edit items.\nThe fields come as a flat JSON object, as form fields, or as the fields of a multipart form whose part \"file\" carries the document.\nSwagger 2.0 cannot describe a body and form fields together, so the fields are listed once, as the JSON body; a form field has the same name.\nNo AI scan runs: the draft holds the values sent, and what is left out stays unknown. The source URL is stored and shown on the draft, never fetched.\nThe optional warranty_expires_at, serial_number and notes fields populate the draft. The optional document_type selects a kind tag for the attached file without changing its MIME-based category.\nsource_system, source_instance and document_id identify the document in the group.\nDelivering it again with the same values and file returns the document it made (200) and makes nothing, also after its draft was discarded or became an item.\nDelivering it with other values is refused with 409 intake.document_changed and changes nothing, also when the first delivery failed half way; sending the first values again finishes it.\nA delivery is refused with 409 intake.document_conflict when an intake session or a draft of the group carries the document but the group has no record of the delivery that made it.",
                 "consumes": [
                     "application/json",
                     "application/x-www-form-urlencoded",
@@ -8637,7 +8637,7 @@ const docTemplate = `{
                         }
                     },
                     "403": {
-                        "description": "No API token, a read-only token, a token for another group, or a role that cannot edit items",
+                        "description": "No API token, an incompatible scope or group, or a role that cannot edit items",
                         "schema": {
                             "$ref": "#/definitions/jsonapi.Errors"
                         }
@@ -14030,7 +14030,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Creates a token for scripts and other applications and returns it once in ` + "`" + `secret` + "`" + `; only its SHA-256 digest is stored.\nRequires a browser session that is not an impersonation session. The caller re-authenticates: ` + "`" + `current_password` + "`" + ` when the account has a password, and ` + "`" + `totp_code` + "`" + ` or ` + "`" + `backup_code` + "`" + ` when two-factor authentication is enabled.\n` + "`" + `scope` + "`" + ` is ` + "`" + `read_only` + "`" + ` (GET, HEAD and OPTIONS only) or ` + "`" + `read_write` + "`" + `. ` + "`" + `group_id` + "`" + ` restricts the token to one group the caller belongs to. ` + "`" + `expires_at` + "`" + ` is optional.\nValidation failures answer 422 with codes api_token.name_required, api_token.name_too_long, api_token.invalid_scope,\napi_token.expiry_in_past, api_token.group_not_allowed, api_token.limit_reached, api_token.invalid_password or api_token.invalid_mfa_code.\nA password change or reset, disabling two-factor authentication, an account block or a session revoke that lands while the request runs answers 401 api_token.credentials_changed, and no token is created.",
+                "description": "Creates a token for scripts and other applications and returns it once in ` + "`" + `secret` + "`" + `; only its SHA-256 digest is stored.\nRequires a browser session that is not an impersonation session. The caller re-authenticates: ` + "`" + `current_password` + "`" + ` when the account has a password, and ` + "`" + `totp_code` + "`" + ` or ` + "`" + `backup_code` + "`" + ` when two-factor authentication is enabled.\n` + "`" + `scope` + "`" + ` is ` + "`" + `read_only` + "`" + ` (GET, HEAD and OPTIONS only), ` + "`" + `read_write` + "`" + ` or ` + "`" + `intake` + "`" + ` (document delivery only).\n` + "`" + `group_id` + "`" + ` restricts the token to one group the caller belongs to and is required for ` + "`" + `intake` + "`" + `. ` + "`" + `expires_at` + "`" + ` is optional.\nValidation failures answer 422 with codes api_token.name_required, api_token.name_too_long, api_token.invalid_scope,\napi_token.expiry_in_past, api_token.group_required, api_token.group_not_allowed, api_token.limit_reached, api_token.invalid_password or api_token.invalid_mfa_code.\nA password change or reset, disabling two-factor authentication, an account block or a session revoke that lands while the request runs answers 401 api_token.credentials_changed, and no token is created.",
                 "consumes": [
                     "application/json"
                 ],
@@ -14479,7 +14479,8 @@ const docTemplate = `{
                 "scope": {
                     "enum": [
                         "read_only",
-                        "read_write"
+                        "read_write",
+                        "intake"
                     ],
                     "allOf": [
                         {
@@ -15152,7 +15153,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "group_id": {
-                    "description": "GroupID restricts the token to one group the caller is a member of.",
+                    "description": "GroupID restricts the token to one group the caller is a member of.\nRequired for the intake scope.",
                     "type": "string"
                 },
                 "name": {
@@ -15162,7 +15163,8 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "read_only",
-                        "read_write"
+                        "read_write",
+                        "intake"
                     ]
                 },
                 "totp_code": {
@@ -20139,6 +20141,16 @@ const docTemplate = `{
                     "type": "string",
                     "example": "117"
                 },
+                "document_type": {
+                    "description": "DocumentType is case insensitive. It sets the kind tag if a file is attached.\nAccepted kinds are invoice, receipt, manual, warranty, photo and other.",
+                    "type": "string",
+                    "example": "warranty"
+                },
+                "notes": {
+                    "description": "Notes becomes the draft's Notes. The item editor allows 1,000 UTF-16 code units.",
+                    "type": "string",
+                    "example": "Keep with the drill"
+                },
                 "purchase_date": {
                     "type": "string",
                     "example": "2024-03-14"
@@ -20147,6 +20159,11 @@ const docTemplate = `{
                     "description": "Seller, PurchaseDate (YYYY-MM-DD), Amount and Currency are the\npurchase data the other system knows. Each is optional; what is left\nout stays unknown. Amount may start with a currency code (\"EUR12.30\").",
                     "type": "string",
                     "example": "Hardware Store"
+                },
+                "serial_number": {
+                    "description": "SerialNumber becomes the draft's serial number.",
+                    "type": "string",
+                    "example": "A-0042"
                 },
                 "source_instance": {
                     "description": "SourceInstance tells installations of one system apart. Optional.",
@@ -20172,6 +20189,11 @@ const docTemplate = `{
                     "description": "Title becomes the draft's name.",
                     "type": "string",
                     "example": "Invoice 2024-117"
+                },
+                "warranty_expires_at": {
+                    "description": "WarrantyExpiresAt is a date in YYYY-MM-DD or RFC 3339.",
+                    "type": "string",
+                    "example": "2028-07-14"
                 }
             }
         },
@@ -23432,11 +23454,13 @@ const docTemplate = `{
             "type": "string",
             "enum": [
                 "read_only",
-                "read_write"
+                "read_write",
+                "intake"
             ],
             "x-enum-varnames": [
                 "APITokenScopeReadOnly",
-                "APITokenScopeReadWrite"
+                "APITokenScopeReadWrite",
+                "APITokenScopeIntake"
             ]
         },
         "models.Area": {

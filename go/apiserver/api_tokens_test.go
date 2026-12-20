@@ -8,11 +8,13 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/go-chi/chi/v5"
 	"github.com/go-extras/go-kit/must"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
@@ -342,6 +344,8 @@ func TestAPITokens_CreateValidation(t *testing.T) {
 	}{
 		{"no name", map[string]any{"name": ""}, "api_token.name_required"},
 		{"bad scope", map[string]any{"scope": "admin"}, "api_token.invalid_scope"},
+		{"intake without a group", map[string]any{"scope": "intake"}, "api_token.group_required"},
+		{"intake with a blank group", map[string]any{"scope": "intake", "group_id": " "}, "api_token.group_required"},
 		{"past expiry", map[string]any{"expires_at": time.Now().Add(-time.Hour).Format(time.RFC3339)}, "api_token.expiry_in_past"},
 		{"group the user is not in", map[string]any{"group_id": foreign.ID}, "api_token.group_not_allowed"},
 	}
@@ -472,6 +476,83 @@ func TestAPITokens_GroupRestriction(t *testing.T) {
 	c.Assert(rr.Body.String(), qt.Contains, other.ID)
 }
 
+func TestAPITokens_IntakeScope(t *testing.T) {
+	c := qt.New(t)
+	env, _ := newIntakeDeliveryEnv(c)
+	token := env.mint(map[string]any{"scope": "intake", "group_id": env.group.ID})
+	c.Assert(token.Token.Scope, qt.Equals, models.APITokenScopeIntake)
+	c.Assert(token.Token.GroupID, qt.IsNotNil)
+	c.Assert(*token.Token.GroupID, qt.Equals, env.group.ID)
+	deliveryPath := env.groupPath(env.group, "/intake")
+	form := []byte(paperlessForm("117").Encode())
+	deliver := func(secret, path string) *httptest.ResponseRecorder {
+		return env.raw(secret, path, "application/x-www-form-urlencoded", form)
+	}
+
+	// Check all registered routes on the two subtrees that accept personal
+	// API tokens. Surfaces that do not authenticate personal tokens keep
+	// their existing rules, regardless of scope.
+	param := regexp.MustCompile(`\{[^}]+\}`)
+	checked := 0
+	c.Assert(chi.Walk(env.handler.(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		if !strings.HasPrefix(route, "/api/v1/g/{groupSlug}/") &&
+			route != "/api/v1/groups" && !strings.HasPrefix(route, "/api/v1/groups/") {
+			return nil
+		}
+		path := param.ReplaceAllString(strings.ReplaceAll(route, "{groupSlug}", env.group.Slug), env.group.ID)
+		if method == http.MethodPost && path == deliveryPath {
+			return nil
+		}
+		checked++
+		c.Run(method+" "+route, func(c *qt.C) {
+			rr := env.withToken(token.Secret, method, path, nil)
+			c.Assert(rr.Code, qt.Equals, http.StatusForbidden, qt.Commentf("%s", rr.Body.String()))
+			c.Assert(errorCode(c, rr), qt.Equals, "api_token.scope_not_allowed")
+		})
+		return nil
+	}), qt.IsNil)
+	c.Assert(checked > 50, qt.IsTrue, qt.Commentf("checked %d token routes", checked))
+
+	for _, method := range []string{http.MethodHead, http.MethodOptions} {
+		rr := env.withToken(token.Secret, method, deliveryPath, nil)
+		c.Assert(rr.Code, qt.Equals, http.StatusForbidden, qt.Commentf("%s", method))
+		c.Assert(errorCode(c, rr), qt.Equals, "api_token.scope_not_allowed")
+	}
+	rr := env.withToken(token.Secret, http.MethodPost, deliveryPath+"/", nil)
+	c.Assert(rr.Code, qt.Equals, http.StatusForbidden)
+	c.Assert(errorCode(c, rr), qt.Equals, "api_token.scope_not_allowed")
+	rr = deliver(token.Secret, deliveryPath+"/")
+	c.Assert(rr.Code, qt.Equals, http.StatusUnsupportedMediaType)
+
+	encoded := env.groupPath(env.group, "/%69ntake")
+	rr = env.withToken(token.Secret, http.MethodPost, encoded, nil)
+	c.Assert(rr.Code, qt.Equals, http.StatusForbidden)
+	c.Assert(errorCode(c, rr), qt.Equals, "api_token.scope_not_allowed")
+
+	other := env.addGroup(models.GroupRoleAdmin)
+	rr = deliver(token.Secret, env.groupPath(other, "/intake"))
+	c.Assert(rr.Code, qt.Equals, http.StatusForbidden)
+	c.Assert(errorCode(c, rr), qt.Equals, "api_token.group_not_allowed")
+
+	// A stored token without a group must still fail closed.
+	unscoped := env.insert(func(token *models.APIToken) {
+		token.Scope = models.APITokenScopeIntake
+		token.GroupID = nil
+	})
+	rr = deliver(unscoped, deliveryPath)
+	c.Assert(rr.Code, qt.Equals, http.StatusForbidden)
+	c.Assert(errorCode(c, rr), qt.Equals, "api_token.scope_not_allowed")
+	c.Assert(env.openDrafts(), qt.HasLen, 0)
+
+	rr = deliver(token.Secret, deliveryPath)
+	c.Assert(rr.Code, qt.Equals, http.StatusCreated, qt.Commentf("%s", rr.Body.String()))
+	c.Assert(env.openDrafts(), qt.HasLen, 1)
+
+	env.setRole(env.group, models.GroupRoleViewer)
+	rr = deliver(token.Secret, deliveryPath)
+	c.Assert(rr.Code, qt.Equals, http.StatusForbidden)
+}
+
 // The token carries the owner's identity, not a frozen copy of their rights:
 // the group role is read on every request.
 func TestAPITokens_OwnerRoleStillApplies(t *testing.T) {
@@ -550,6 +631,7 @@ func TestAPITokens_RefusedOnAccountSecurityAndAdminEndpoints(t *testing.T) {
 	c := qt.New(t)
 	env := newAPITokenEnv(c)
 	valid := env.mint(map[string]any{"scope": "read_write"}).Secret
+	intake := env.mint(map[string]any{"scope": "intake", "group_id": env.group.ID}).Secret
 	bogus := models.APITokenPrefix + "bogus"
 
 	routes := []struct{ method, path string }{
@@ -574,7 +656,7 @@ func TestAPITokens_RefusedOnAccountSecurityAndAdminEndpoints(t *testing.T) {
 		{http.MethodPost, "/api/v1/feedback"},
 		{http.MethodPost, "/api/v1/invites/some-token/accept"},
 	}
-	for _, token := range []string{valid, bogus} {
+	for _, token := range []string{valid, intake, bogus} {
 		for _, route := range routes {
 			rr := env.withToken(token, route.method, route.path, map[string]any{"name": "x", "current_password": apiTokenTestPassword})
 			c.Assert(rr.Code, qt.Equals, http.StatusForbidden,
@@ -624,7 +706,7 @@ func TestAPITokens_RefusedOnAccountSecurityAndAdminEndpoints(t *testing.T) {
 	list := env.sessionWithoutCSRF(http.MethodGet, "/api/v1/users/me/api-tokens", nil)
 	var resp apiserver.APITokensListResponse
 	c.Assert(json.Unmarshal(list.Body.Bytes(), &resp), qt.IsNil)
-	c.Assert(resp.Tokens, qt.HasLen, 1)
+	c.Assert(resp.Tokens, qt.HasLen, 2)
 }
 
 // The CSRF rule for browser sessions is unchanged: only a request the token

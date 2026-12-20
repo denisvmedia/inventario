@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -55,6 +56,9 @@ func TestIntakeDeliver_MakesADraft(t *testing.T) {
 	c.Assert(doc.ExternalInstance, qt.Equals, "")
 	c.Assert(doc.ExternalDocumentID, qt.Equals, "117")
 	c.Assert(doc.SourceName, qt.Equals, "Paperless-ngx")
+	// Written by the old encoder. A sender using only the original fields
+	// must still find its existing delivery after an upgrade.
+	c.Assert(doc.PayloadHash, qt.Equals, "37fd899ee54c1522601ae070d08a84020ad8a415387216e5ed7456bf9afe4532")
 	c.Assert(doc.DraftID, qt.IsNotNil)
 	c.Assert(doc.SessionID, qt.IsNotNil)
 	c.Assert(doc.FileID, qt.IsNil)
@@ -256,6 +260,89 @@ func TestIntakeDeliver_File(t *testing.T) {
 	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
 }
 
+func TestIntakeDeliver_DocumentMetadata(t *testing.T) {
+	tests := []struct {
+		docType string
+		tag     string
+	}{
+		{" Invoice ", models.FileTagInvoice},
+		{"Receipt", models.FileTagInvoice},
+		{"MANUAL", models.FileTagManual},
+		{"warranty", models.FileTagWarranty},
+		{"photo", models.FileTagPhoto},
+		{"other", ""},
+		{" ", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.docType, func(t *testing.T) {
+			c := qt.New(t)
+			f := newIntakeFixture(c)
+			in := paperlessDelivery("117")
+			in.WarrantyExpiresAt = "2028-07-14T23:59:00-03:00"
+			in.SerialNumber = " A-0042 "
+			in.Notes = " Keep with the drill.\nWarranty card inside. "
+			in.DocumentType = tc.docType
+			file := &services.IntakeDeliveredFile{
+				BlobKey:  "t/tenant-a/files/invoice-117.pdf",
+				Name:     "invoice-117.pdf",
+				MIMEType: "application/pdf",
+				Size:     2048,
+				SHA256:   "aaaa",
+			}
+			result := f.deliver(c, in, file)
+			c.Assert(result.File.Category, qt.Equals, models.FileCategoryDocuments)
+			if tc.tag == "" {
+				c.Assert(result.File.Tags, qt.HasLen, 0)
+			} else {
+				c.Assert(result.File.Tags, qt.DeepEquals, models.StringSlice{tc.tag})
+				tags := must.Must(f.factorySet.TagRegistryFactory.CreateUserRegistry(f.ctx))
+				tag := must.Must(tags.GetBySlug(f.ctx, models.TagKindFile, tc.tag))
+				c.Assert(tag.Slug, qt.Equals, tc.tag)
+			}
+			drafts := f.drafts(c)
+			c.Assert(drafts, qt.HasLen, 1)
+			c.Assert(drafts[0].Values["warranty_expires_at"], qt.Equals, "2028-07-14")
+			c.Assert(drafts[0].Values["serial_number"], qt.Equals, "A-0042")
+			c.Assert(drafts[0].Values["comments"], qt.Equals, "Keep with the drill.\nWarranty card inside.")
+			in.WarrantyExpiresAt = "2028-07-14"
+			in.DocumentType = strings.ToLower(strings.TrimSpace(in.DocumentType))
+			c.Assert(f.deliver(c, in, file).Created, qt.IsFalse)
+		})
+	}
+}
+
+func TestIntakeDeliver_KindWithoutFile(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	in := paperlessDelivery("117")
+	in.DocumentType = "warranty"
+	result := f.deliver(c, in, nil)
+	c.Assert(result.File, qt.IsNil)
+	c.Assert(result.Document.DraftID, qt.IsNotNil)
+	in.DocumentType = "invoice"
+	_, err := f.intake.Deliver(f.ctx, in, nil)
+	c.Assert(err, qt.ErrorIs, services.ErrIntakeDocumentChanged)
+}
+
+func TestIntakeDeliver_OversizedSerialNumberCanBeCorrected(t *testing.T) {
+	c := qt.New(t)
+	f := newIntakeFixture(c)
+	delivery := paperlessDelivery("117")
+	// Escaping these characters makes the encoded draft exceed its limit.
+	delivery.SerialNumber = strings.Repeat("<", models.CommodityDraftValuesMaxBytes/6+1)
+
+	result, err := f.intake.Deliver(f.ctx, delivery, nil)
+	c.Assert(result, qt.IsNil)
+	c.Assert(err, qt.ErrorMatches, ".*draft values must not exceed.*")
+	documents := must.Must(f.factorySet.IntakeDocumentRegistryFactory.CreateUserRegistry(f.ctx))
+	c.Assert(must.Must(documents.List(f.ctx)), qt.HasLen, 0)
+	c.Assert(f.drafts(c), qt.HasLen, 0)
+
+	delivery.SerialNumber = "SN-117"
+	c.Assert(f.deliver(c, delivery, nil).Created, qt.IsTrue)
+	c.Assert(f.drafts(c)[0].Values["serial_number"], qt.Equals, "SN-117")
+}
+
 // TestIntakeDeliver_Validation: a malformed value is refused with the field
 // it belongs to, and nothing is stored.
 func TestIntakeDeliver_Validation(t *testing.T) {
@@ -279,6 +366,11 @@ func TestIntakeDeliver_Validation(t *testing.T) {
 		{"javascript url", func(d *services.IntakeDelivery) { d.SourceURL = "javascript:alert(1)" }, "source_url"},
 		{"url with credentials", func(d *services.IntakeDelivery) { d.SourceURL = "https://user:pw@paperless.example/" }, "source_url"},
 		{"date", func(d *services.IntakeDelivery) { d.PurchaseDate = "14.03.2024" }, "purchase_date"},
+		{"warranty date", func(d *services.IntakeDelivery) { d.WarrantyExpiresAt = "2027-02-29" }, "warranty_expires_at"},
+		{"unknown document type", func(d *services.IntakeDelivery) { d.DocumentType = "ticket" }, "document_type"},
+		{"invalid UTF-8 in the serial number", func(d *services.IntakeDelivery) { d.SerialNumber = "SN\xff" }, "serial_number"},
+		{"a NUL in notes", func(d *services.IntakeDelivery) { d.Notes = "Receipt\x00" }, "notes"},
+		{"notes too long for the editor", func(d *services.IntakeDelivery) { d.Notes = strings.Repeat("📦", 501) }, "notes"},
 		{"negative amount", func(d *services.IntakeDelivery) { d.Amount = "-1" }, "amount"},
 		{"three decimals", func(d *services.IntakeDelivery) { d.Amount = "1.234" }, "amount"},
 		{"unknown code in the amount", func(d *services.IntakeDelivery) { d.Amount = "XYZ1.00" }, "amount"},

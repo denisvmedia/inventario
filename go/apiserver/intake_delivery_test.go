@@ -383,6 +383,64 @@ func blobCount(c *qt.C, bucket *blob.Bucket) int {
 	return n
 }
 
+func TestIntakeDelivery_DocumentMetadata(t *testing.T) {
+	for _, format := range []string{"form", "multipart", "json"} {
+		t.Run(format, func(t *testing.T) {
+			c := qt.New(t)
+			env, token := newIntakeDeliveryEnv(c)
+			path := env.groupPath(env.group, "/intake")
+			fields := paperlessForm("117")
+			fields.Set("warranty_expires_at", "2028-07-14")
+			fields.Set("serial_number", "A-0042")
+			fields.Set("notes", "Keep with the drill.")
+			fields.Set("document_type", "WARRANTY")
+			var contentType string
+			var body []byte
+			switch format {
+			case "form":
+				contentType = "application/x-www-form-urlencoded"
+				body = []byte(fields.Encode())
+			case "multipart":
+				contentType, body = multipartDelivery(c, fields, "file", "Warranty card.pdf", pdf)
+			case "json":
+				contentType = "application/json"
+				values := make(map[string]string, len(fields))
+				for key := range fields {
+					values[key] = fields.Get(key)
+				}
+				body = must.Must(json.Marshal(values))
+			}
+			rr := env.raw(token, path, contentType, body)
+			c.Assert(rr.Code, qt.Equals, http.StatusCreated, qt.Commentf("%s", rr.Body.String()))
+			doc := decodeIntakeDocument(c, rr)
+			drafts := env.openDrafts()
+			c.Assert(drafts, qt.HasLen, 1)
+			c.Assert(drafts[0].ID, qt.Equals, *doc.Attributes.DraftID)
+			c.Assert(drafts[0].Values["warranty_expires_at"], qt.Equals, "2028-07-14")
+			c.Assert(drafts[0].Values["serial_number"], qt.Equals, "A-0042")
+			c.Assert(drafts[0].Values["comments"], qt.Equals, "Keep with the drill.")
+			if format == "multipart" {
+				c.Assert(doc.Attributes.FileID, qt.IsNotNil)
+				file := must.Must(env.groupRegistries().FileRegistry.Get(env.groupCtx(), *doc.Attributes.FileID))
+				c.Assert(file.Tags, qt.DeepEquals, models.StringSlice{models.FileTagWarranty})
+			} else {
+				c.Assert(doc.Attributes.FileID, qt.IsNil)
+			}
+		})
+	}
+}
+
+func TestIntakeDelivery_UnknownDocumentType(t *testing.T) {
+	c := qt.New(t)
+	env, token := newIntakeDeliveryEnv(c)
+	fields := paperlessForm("117")
+	fields.Set("document_type", "ticket")
+	rr := env.raw(token, env.groupPath(env.group, "/intake"), "application/x-www-form-urlencoded", []byte(fields.Encode()))
+	c.Assert(rr.Code, qt.Equals, http.StatusUnprocessableEntity)
+	c.Assert(rr.Body.String(), qt.Contains, "invoice, receipt, manual, warranty, photo, other")
+	c.Assert(must.Must(env.groupRegistries().IntakeDocumentRegistry.List(env.groupCtx())), qt.HasLen, 0)
+}
+
 func TestIntakeDelivery_Limits(t *testing.T) {
 	c := qt.New(t)
 	env, token := newIntakeDeliveryEnv(c, func(p *apiserver.Params) { p.MaxUploadBytes = 64 })

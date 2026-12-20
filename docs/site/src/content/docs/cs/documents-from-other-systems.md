@@ -1,7 +1,7 @@
 ---
 title: Dokumenty z jiných systémů
 description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria, kde se z každého dokumentu stane koncept ve Schránce.
-sourceHash: "93f7901d9e62f68ca35b61db60305025fc2e581f"
+sourceHash: "c8383ce3ced487dd618b48e1fa166bae4992ea9b"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -24,6 +24,10 @@ systém pro něj vůbec nemusí být dosažitelný.
 | `seller` | Prodejcem konceptu: nastaví se, pokud už skupina prodejce s tímto názvem má, jinak se nabídne v kroku **Nákup** konceptu, kde ho můžete vytvořit. |
 | `purchase_date` | Datem nákupu. |
 | `amount`, `currency` | Původní cenou a její měnou. |
+| `warranty_expires_at` | Datem konce záruky. |
+| `serial_number` | Sériovým číslem. |
+| `notes` | Polem **Poznámky** v konceptu. |
+| `document_type` | Štítkem druhu přílohy. Kategorie souboru se určuje podle typu MIME. |
 | `file` | Samotným dokumentem, připojeným ke konceptu jako soubor skupiny. |
 
 Pole, které odesláno není, zůstane v konceptu neznámé. Na dokumentu se
@@ -43,67 +47,135 @@ ponechá jako **Zdroj** na kartě **Podrobnosti**.
 
 1. V Inventariu vytvořte token v části **Předvolby → Soukromí a zabezpečení →
    API tokeny** (viz [Nastavení a účet](../settings-and-account/#api-tokens)).
-   Dejte mu přístup **Čtení a zápis** a omezte ho na skupinu, do které
+   Vyberte přístup **Pouze doručování dokumentů** a omezte ho na skupinu, do které
    dokumenty patří. Účet, kterému token patří, potřebuje v této skupině roli,
    která smí přidávat položky, tedy ne **Pozorovatel**.
-2. Zjistěte slug skupiny: je to část za `/g/` v adrese libovolné stránky
-   skupiny, nebo `slug`, který pro token vrátí `GET /api/v1/groups`.
+2. Zjistěte identifikátor skupiny v prohlížeči. Je to část za `/g/`
+   v adrese libovolné stránky skupiny.
 3. Nasměrujte druhý systém na
    `https://inventario.example.com/api/v1/g/<group slug>/intake` s hlavičkou
    `Authorization: Bearer <token>` a posílejte pole popsaná níže.
 
 ## Paperless-ngx {#paperless-ngx}
 
-V Paperless-ngx vytvořte v části **Workflows** pracovní postup se spouštěčem,
-například **Document Added**, a přidejte do něj akci **Webhook**:
+Tento postup vyžaduje [Paperless-ngx 3.6.2](https://github.com/paperless-ngx/paperless-ngx/releases/tag/v3.6.2) nebo novější.
+Požadavek odesílá Paperless-ngx. Server v domácí síti tak může doručovat
+dokumenty na veřejnou adresu HTTPS hostovaného Inventaria. Inventario uloží
+doručená pole a případnou přílohu.
 
-- **Webhook url**: `https://inventario.example.com/api/v1/g/<group slug>/intake`
-- **Use parameters for webhook body**: zapnuto.
-- **Send webhook payload as JSON**: vypnuto. Dokument lze přiložit jen
-  v těle formuláře.
-- **Include document**: zapnuto.
-- **Webhook headers**: `Authorization` s hodnotou `Bearer inv_pat_…`, tedy
-  vaším tokenem.
-- **Webhook params**:
+### Kdy a kam dokumenty posílat {#choose-when-and-where-to-send}
+
+1. V části **Workflows** vytvořte jeden pracovní postup pro každou skupinu
+   Inventaria. Cílovou skupinu určuje její identifikátor v adrese webhooku.
+2. Použijte spouštěč **Manual**. Po kontrole dokumentu a doplnění hodnot
+   zvolte **Actions → Run workflow** v dokumentu nebo vyberte více
+   dokumentů a spusťte postup ze seznamu.
+3. Oddělte skupiny pomocí filtrů spouštěče. Například dokumenty pro
+   skupinu Domov označte štítkem `inventario-home` a vyberte ho pod
+   **Any Tags**. Lze filtrovat také podle typu dokumentu, korespondenta,
+   cesty úložiště nebo dotazu na vlastní pole.
+4. Při spuštění nechte filtry aktivní. U jednotlivého dokumentu zrušte
+   volbu, která je ignoruje. V seznamu se filtry uplatní ve výchozím stavu.
+
+Spouštěč **Document Added** použijte, pokud jsou údaje při přijetí dokumentu
+správné a chcete ho odeslat ihned. Pokud pole později upravíte a dokument
+pošlete znovu, Inventario vrátí HTTP 409. Viz
+[Opětovné odeslání dokumentu](#sending-a-document-again). **Consumption Started** umožňuje filtrovat
+podle názvu souboru, cesty nebo pravidla pošty ještě před načtením metadat.
+
+### Nastavení webhooku {#configure-the-webhook}
+
+- Do **Webhook url** zadejte
+  `https://inventario.example.com/api/v1/g/<group slug>/intake`.
+- Zapněte **Use parameters for webhook body**.
+- Pro odeslání původního souboru zapněte **Include document** a vypněte
+  **Send webhook payload as JSON**.
+- V části **Webhook headers** přidejte `Authorization` s hodnotou
+  `Bearer inv_pat_…` a použijte token omezený na tuto skupinu.
+
+Uživatelé s oprávněním spravovat pracovní postupy mají k postupům sdílený
+přístup. Vidí hlavičky webhooků včetně tokenů. Pro každý postup vytvořte
+samostatný token a po jeho odstranění token zrušte. Viz
+[oprávnění k pracovním postupům](https://docs.paperless-ngx.com/usage/#workflow-permissions).
+
+Přidejte **Webhook params** v uvedeném pořadí. Když Paperless-ngx nedokáže
+hodnotu doplnit, může vynechat příslušné pole i všechna následující.
 
 | Název | Hodnota |
 | --- | --- |
 | `title` | `{{doc_title}}` |
 | `document_id` | `{{doc_id}}` |
 | `source_system` | `paperless-ngx` |
+| `source_instance` | Stálý název této instalace Paperless, například `home` |
 | `source_name` | `Paperless-ngx` |
 | `source_url` | `{{doc_url}}` |
 | `seller` | `{{correspondent}}` |
 | `purchase_date` | `{{created}}` |
 
-`{{doc_url}}` vyžaduje nastavení `PAPERLESS_URL` v Paperless-ngx. Bez něj
-`source_url` vynechte: koncept pak nebude mít odkaz na dokument.
+Hodnotu `source_instance` neměňte. Jiná hodnota dá každému dokumentu
+v Inventariu novou identitu. Pokud už pracovní postup posílá dokumenty
+bez tohoto pole, ponechte ho vynechané a zachováte jejich identity.
 
-Když Inventario běží ve vaší místní síti, musí mít Paperless-ngx povoleno ho
-volat: `PAPERLESS_WEBHOOKS_ALLOW_INTERNAL_REQUESTS` musí zůstat `true`, což
-je výchozí hodnota, a pokud je nastaveno `PAPERLESS_WEBHOOKS_ALLOWED_PORTS`,
-musí obsahovat port Inventaria.
+Do `PAPERLESS_URL` zadejte adresu, na které uživatelé otevírají Paperless-ngx.
+Pokud nastavení chybí, vynechte parametr `source_url`. Když Inventario běží
+v místní síti, ponechte výchozí hodnotu
+`PAPERLESS_WEBHOOKS_ALLOW_INTERNAL_REQUESTS=true`. Pokud nastavíte
+`PAPERLESS_WEBHOOKS_ALLOWED_PORTS`, přidejte port Inventaria.
 
-Chcete-li posílat cenu, kterou máte v peněžním vlastním poli, například
-v poli **Price**, přidejte `amount` s hodnotou
-`{{ custom_fields | get_cf_value("Price", "") }}`. Paperless-ngx takovou
-hodnotu zapíše s měnou na začátku, například `EUR12.30`, a Inventario ji
-přečte jako částku a její měnu. Šablony pracovních postupů umí číst vlastní
-pole od Paperless-ngx 3.4.0. Ve starší verzi `amount` vynechte a cenu zadejte
-až v konceptu: starší verze tuto hodnotu nedoplní a Paperless-ngx pak pošle
-požadavek bez `amount` i bez parametrů uvedených za ním.
+Chcete-li poslat cenu z peněžního vlastního pole **Price**, přidejte
+`amount` s hodnotou `{{ custom_fields | get_cf_value("Price", "") }}`.
+Hodnota se doručí společně s měnou, například `EUR12.30`.
 
-Paperless-ngx čeká na odpověď pět sekund. Použijte adresu, na které
-Inventario odpovídá přímo, protože webhook nesleduje přesměrování. Po
-chybové odpovědi může Paperless-ngx požadavek zopakovat až třikrát.
-Vypršení časového limitu a chyby připojení pouze zapíše do protokolu.
+Další parametry přidejte za povinná pole. Použijte vlastní názvy polí
+a typů dokumentů z Paperless-ngx.
+
+- Pro `warranty_expires_at` použijte datumové pole, například
+  **Warranty until**, s hodnotou
+  `{{ custom_fields | get_cf_value("Warranty until", "") }}`.
+- Pro `document_type` přiřaďte názvům typů podporované druhy, například
+  `{% if document_type == "Invoice" %}invoice{% elif document_type == "Warranty" %}warranty{% elif document_type == "Manual" %}manual{% endif %}`.
+- Pro `serial_number` použijte textové pole **Serial number** a hodnotu
+  `{{ custom_fields | get_cf_value("Serial number", "") }}`.
+- Pro `notes` použijte dlouhé textové pole **Inventario notes** a hodnotu
+  `{{ custom_fields | get_cf_value("Inventario notes", "") }}`.
+  Vestavěné poznámky dokumentu nemají v Paperless-ngx vlastní zástupnou hodnotu.
+
+Paperless-ngx 3.6.2 zachová identifikátor jako `A-0042`. Při ověření dlouhého
+textu nahradil lomítka a dvojtečky pomlčkami, odstranil nové řádky a ponechal
+prvních 255 znaků. Použijte krátkou poznámku nebo ji dopište v Inventariu.
+Přidání těchto polí změní údaje už doručených dokumentů. Nové odeslání
+může skončit odpovědí HTTP 409. Viz [Opětovné odeslání dokumentu](#sending-a-document-again).
+
+### Kopie souboru nebo odkaz {#keep-a-copy-or-deliver-a-link}
+
+Při zapnutém **Include document** obsahuje koncept kopii původního souboru.
+Kopie se započítá do úložiště skupiny a zůstane dostupná i po odstranění
+dokumentu z Paperless-ngx. Podporovaný formát otevřete v náhledu souboru.
+
+Pokud stačí odkaz, vypněte **Include document** a ponechte `source_url`.
+V tomto režimu můžete zapnout **Send webhook payload as JSON**. Koncept
+ukáže odkaz bez náhledu a miniatury. K otevření odkazu potřebují členové
+přístup k dokumentu v Paperless-ngx.
+
+### Vypršení časového limitu a velké dávky {#handle-timeouts-and-large-batches}
+
+Paperless-ngx čeká nejvýše pět sekund na každý krok, například na připojení,
+odeslání části požadavku nebo odpověď. Použijte konečnou adresu Inventaria,
+protože webhook nesleduje přesměrování. Po chybové odpovědi může Paperless-ngx
+požadavek zopakovat až třikrát. Vypršení časového limitu a chyby připojení
+pouze zapíše do protokolu.
 
 Jakmile Inventario přijme celý požadavek a uloží případnou přílohu, má na
-dokončení doručení až dvě minuty, i když Paperless-ngx už na odpověď nečeká. Při
-přerušení nahrávání koncept nevznikne. Pokud Paperless-ngx ohlásí vypršení
-časového limitu, zkontrolujte Schránku. Jestli tam koncept stále chybí,
-pošlete dokument znovu. Stejná pole a soubor druhý koncept nevytvoří.
-Viz [Opětovné odeslání dokumentu](#sending-a-document-again).
+dokončení doručení až dvě minuty, i když Paperless-ngx už na odpověď nečeká.
+Při přerušení nahrávání koncept nevznikne. Při vypršení limitu zkontrolujte
+Schránku. Pokud koncept stále chybí, pošlete dokument znovu. Stejná pole a
+soubor druhý koncept nevytvoří. Viz
+[Opětovné odeslání dokumentu](#sending-a-document-again).
+
+Ruční spuštění pošle jeden požadavek na dokument. Výchozí limit je
+1 000 požadavků na token za hodinu. Větší výběr rozdělte na menší dávky
+a před další dávkou počkejte na obnovu kvóty. Při překročení limitu
+Inventario vrátí HTTP 429. Viz [API tokeny](../api-tokens/).
 
 ## Pole {#fields}
 
@@ -127,6 +199,10 @@ jako jejich číslice.
 | `purchase_date` | ne | `YYYY-MM-DD` nebo datum a čas ve formátu RFC 3339, ze kterého se zachová datum. |
 | `amount` | ne | Číslo nula nebo větší, s nejvýše 13 číslicemi před desetinnou tečkou a nejvýše dvěma za ní, například `129.90`, volitelně za kódem měny (`EUR129.90`). |
 | `currency` | ne | Třípísmenný kód, například `EUR`. Pokud `amount` začíná kódem, musí se oba shodovat. |
+| `warranty_expires_at` | ne | Datum ve formátu `YYYY-MM-DD` nebo RFC 3339. Uloží se pouze datum. |
+| `serial_number` | ne | Sériové číslo položky jako text. |
+| `notes` | ne | Až 1 000 kódových jednotek UTF-16 podle počítání v editoru položky. |
+| `document_type` | ne | `invoice`, `receipt`, `manual`, `warranty`, `photo` nebo `other`. Na velikosti písmen nezáleží. Účtenka dostane štítek faktury. Volba `other` nepřidá štítek. Štítek se použije pouze u přílohy. |
 | `file` | ne | Dokument, jen ve vícedílném formuláři. Jakýkoli typ souboru, který aplikace přijímá při nahrávání, až do limitu nahrávání na serveru. |
 
 Každé pole je text bez znaků NUL. Písmena, číslice a znaky běžného ASCII

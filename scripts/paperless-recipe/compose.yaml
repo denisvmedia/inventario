@@ -1,0 +1,57 @@
+# Isolated compatibility check for the documented Paperless-ngx workflow.
+# No ports are published and no host directory is mounted.
+services:
+  redis:
+    image: redis:8-alpine
+    volumes:
+      - redis:/data
+  paperless:
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628
+    depends_on:
+      - redis
+    environment:
+      - PAPERLESS_ADMIN_USER=recipe
+      - PAPERLESS_ADMIN_PASSWORD=${PAPERLESS_RECIPE_PASSWORD:?Run the Paperless recipe check script}
+      - PAPERLESS_SECRET_KEY=${PAPERLESS_RECIPE_SECRET_KEY:?Run the Paperless recipe check script}
+      - PAPERLESS_REDIS=redis://redis:6379
+      - PAPERLESS_URL
+      - PAPERLESS_TASK_WORKERS=1
+      - PAPERLESS_THREADS_PER_WORKER=1
+      # The synthetic PDF already has text. This probes delivery of the
+      # original, so neither OCR nor generation of an archive is needed.
+      - PAPERLESS_OCR_MODE=off
+      - PAPERLESS_ARCHIVE_FILE_GENERATION=never
+      - PAPERLESS_WEBHOOKS_ALLOW_INTERNAL_REQUESTS=true
+      - PAPERLESS_WEBHOOKS_ALLOWED_PORTS=9090
+    volumes:
+      - paperless-data:/usr/src/paperless/data
+      - paperless-media:/usr/src/paperless/media
+      - paperless-consume:/usr/src/paperless/consume
+      - paperless-export:/usr/src/paperless/export
+  inventario:
+    build:
+      context: ../..
+    command:
+      - run
+      - --db-dsn=memory://
+      - --addr=0.0.0.0:3333
+      - --upload-location=file:///app/uploads
+      - --enable-seed-endpoint
+    environment:
+      INVENTARIO_RUN_MEMORY_TENANT_SLUG: test-org
+      INVENTARIO_RUN_MEMORY_TENANT_REGISTRATION_MODE: open
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3334/readyz"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+    volumes:
+      - inventario-uploads:/app/uploads
+
+volumes:
+  redis:
+  paperless-data:
+  paperless-media:
+  paperless-consume:
+  paperless-export:
+  inventario-uploads:

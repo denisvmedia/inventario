@@ -137,6 +137,52 @@ describe("<ApiTokensPage />", () => {
     expect(await screen.findByTestId("api-tokens-empty")).toBeInTheDocument()
   })
 
+  it("requires a real group for intake and submits the selected group", async () => {
+    let body: Record<string, unknown> | null = null
+    server.use(
+      meHandler(),
+      mfaHandler("none"),
+      groupsHandler,
+      msw.get(api("/users/me/api-tokens"), () =>
+        HttpResponse.json({
+          tokens: [{ ...tokens[0], name: "Paperless", scope: "intake" }],
+        })
+      ),
+      msw.post(api("/users/me/api-tokens"), async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          { token: { ...tokens[0], name: "Document delivery", scope: "intake" }, secret: SECRET },
+          { status: 201 }
+        )
+      })
+    )
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByTestId("api-token-scope-badge")).toHaveTextContent(
+      "Deliver documents only"
+    )
+    await user.click(screen.getByTestId("api-tokens-create-btn"))
+    const dialog = await screen.findByTestId("api-token-create-dialog")
+    await user.type(within(dialog).getByTestId("api-token-name"), "Document delivery")
+    await user.click(within(dialog).getByTestId("api-token-scope-intake"))
+    await user.type(within(dialog).getByTestId("api-token-password"), "Password123")
+    const submit = within(dialog).getByTestId("api-token-create-submit")
+    await user.click(submit)
+    const group = within(dialog).getByTestId("api-token-group")
+    expect(group).toHaveAttribute("aria-invalid", "true")
+    expect(body).toBeNull()
+    await user.click(within(dialog).getByTestId("api-token-scope-read_only"))
+    await waitFor(() => expect(group).toHaveAttribute("aria-invalid", "false"))
+    await user.click(within(dialog).getByTestId("api-token-scope-intake"))
+    await waitFor(() => expect(group).toHaveAttribute("aria-invalid", "true"))
+    await user.click(group)
+    expect(screen.queryByRole("option", { name: "All my groups" })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole("option", { name: "Home" }))
+    await user.click(submit)
+    expect(await screen.findByTestId("api-token-secret")).toHaveValue(SECRET)
+    expect(body).toMatchObject({ scope: "intake", group_id: "g-home" })
+  })
+
   it("creates a token, shows it once, and forgets it when the dialog closes", async () => {
     let body: Record<string, unknown> | null = null
     server.use(

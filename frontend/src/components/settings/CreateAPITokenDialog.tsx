@@ -1,5 +1,5 @@
 import { useId, useState } from "react"
-import { Controller, useForm } from "react-hook-form"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
 import { ClipboardCopy, KeyRound, TriangleAlert } from "lucide-react"
@@ -48,6 +48,7 @@ const KNOWN_ERROR_CODES = new Set([
   "api_token.invalid_scope",
   "api_token.expiry_in_past",
   "api_token.group_not_allowed",
+  "api_token.group_required",
   "api_token.limit_reached",
   "api_token.invalid_password",
   "api_token.invalid_mfa_code",
@@ -139,8 +140,9 @@ function CreateForm({
     },
     mode: "onSubmit",
   })
-  const { register, control, handleSubmit, formState } = form
-  const { errors } = formState
+  const { register, control, handleSubmit, trigger, formState } = form
+  const { errors, isSubmitted } = formState
+  const intake = useWatch({ control, name: "scope" }) === "intake"
 
   async function onSubmit(values: CreateAPITokenFormInput) {
     setServerError(null)
@@ -205,7 +207,10 @@ function CreateForm({
           render={({ field }) => (
             <RadioGroup
               value={field.value}
-              onValueChange={field.onChange}
+              onValueChange={(scope) => {
+                field.onChange(scope)
+                if (isSubmitted) void trigger("groupId")
+              }}
               aria-labelledby={`${formId}-scope-label`}
               className="grid gap-2"
               disabled={pending}
@@ -249,22 +254,29 @@ function CreateForm({
             name="groupId"
             render={({ field }) => (
               <Select
-                value={field.value || ALL_GROUPS}
+                value={field.value || (intake ? "" : ALL_GROUPS)}
                 onValueChange={(v) => field.onChange(v === ALL_GROUPS ? "" : v)}
                 disabled={pending}
+                required={intake}
               >
                 <SelectTrigger
                   id={`${formId}-group`}
                   ref={field.ref}
+                  aria-invalid={!!errors.groupId}
+                  aria-describedby={
+                    errors.groupId ? `${formId}-group-error` : `${formId}-group-help`
+                  }
                   className="w-full"
                   data-testid="api-token-group"
                 >
-                  <SelectValue />
+                  <SelectValue placeholder={t("settings:apiTokens.create.chooseGroup")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL_GROUPS}>
-                    {t("settings:apiTokens.create.allGroups")}
-                  </SelectItem>
+                  {intake ? null : (
+                    <SelectItem value={ALL_GROUPS}>
+                      {t("settings:apiTokens.create.allGroups")}
+                    </SelectItem>
+                  )}
                   {withId(groups).map((g) => (
                     <SelectItem key={g.id} value={g.id}>
                       {g.name}
@@ -274,6 +286,7 @@ function CreateForm({
               </Select>
             )}
           />
+          <FieldError id={`${formId}-group-error`} message={errors.groupId?.message} />
         </div>
 
         <div className="space-y-1.5">
@@ -303,7 +316,11 @@ function CreateForm({
           />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{t("settings:apiTokens.create.groupHelp")}</p>
+      <p className="text-xs text-muted-foreground" id={`${formId}-group-help`}>
+        {intake
+          ? t("settings:apiTokens.create.intakeGroupHelp")
+          : t("settings:apiTokens.create.groupHelp")}
+      </p>
 
       {hasPassword || mfaActive ? (
         <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">

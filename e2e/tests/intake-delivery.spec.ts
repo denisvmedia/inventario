@@ -46,6 +46,7 @@ interface DeliveredDocument {
   id: string;
   attributes: {
     draft_id: string | null;
+    file_id: string | null;
     commodity_id: string | null;
     state: string;
     external_document_id: string;
@@ -135,6 +136,10 @@ test.describe("Documents from other systems (#2809)", () => {
       source_url: sourceURL,
       seller: "Hardware Store",
       purchase_date: "2026-11-20",
+      warranty_expires_at: "2028-07-14",
+      document_type: "warranty",
+      serial_number: "A-0042",
+      notes: "Keep with the drill.",
       // Priced in the group currency, so the item can be finished without a
       // converted price.
       amount: `${groupCurrency}129.90`,
@@ -167,6 +172,32 @@ test.describe("Documents from other systems (#2809)", () => {
     expect(doc.attributes.external_document_id).toBe(run);
     draftId = doc.attributes.draft_id ?? "";
     expect(draftId).not.toBe("");
+
+    const storedDraft = await request.get(
+      `/api/v1/g/${encodeURIComponent(slug)}/drafts/${draftId}`,
+      { headers: sessionHeaders(auth) },
+    );
+    expect(storedDraft.ok()).toBe(true);
+    expect((await storedDraft.json()).data.attributes.values).toMatchObject({
+      warranty_expires_at: fields.warranty_expires_at,
+      serial_number: fields.serial_number,
+      comments: fields.notes,
+    });
+    const attached = await request.get(
+      `/api/v1/g/${encodeURIComponent(slug)}/files`,
+      {
+        headers: sessionHeaders(auth),
+        params: { linked_entity_type: "draft", linked_entity_id: draftId },
+      },
+    );
+    expect(attached.ok()).toBe(true);
+    expect((await attached.json()).data).toEqual([
+      expect.objectContaining({
+        id: doc.attributes.file_id,
+        category: "documents",
+        tags: ["warranty"],
+      }),
+    ]);
 
     // The same document again makes nothing and answers what became of it.
     const replay = await deliver();

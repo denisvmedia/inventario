@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -26,6 +27,7 @@ const (
 	apiTokenInvalidCode            = "api_token.invalid"               // #nosec G101 -- an error code, not a credential
 	apiTokenAmbiguousCode          = "api_token.ambiguous_credentials" // #nosec G101 -- an error code, not a credential
 	apiTokenReadOnlyCode           = "api_token.read_only"             // #nosec G101 -- an error code, not a credential
+	apiTokenScopeNotAllowedCode    = "api_token.scope_not_allowed"     // #nosec G101 -- an error code, not a credential
 	apiTokenEndpointNotAllowedCode = "api_token.endpoint_not_allowed"  // #nosec G101 -- an error code, not a credential
 	apiTokenGroupNotAllowedCode    = "api_token.group_not_allowed"     // #nosec G101 -- an error code, not a credential
 	apiTokenRateLimitedCode        = "api_token.rate_limited"          // #nosec G101 -- an error code, not a credential
@@ -34,6 +36,7 @@ const (
 var (
 	errAPITokenEndpointNotAllowed = errx.NewSentinel("API tokens are not accepted on this endpoint")
 	errAPITokenReadOnly           = errx.NewSentinel("this API token is read-only")
+	errAPITokenScopeNotAllowed    = errx.NewSentinel("this API token can only deliver documents to its group")
 	errAPITokenGroupNotAllowed    = errx.NewSentinel("this API token is restricted to another group")
 	errAPITokenAmbiguous          = errx.NewSentinel("send exactly one Authorization header")
 	errAPITokenRateLimited        = errx.NewSentinel("rate limit exceeded")
@@ -132,6 +135,12 @@ func (a *APITokenAuthenticator) serve(w http.ResponseWriter, r *http.Request, cr
 		return
 	}
 
+	// Intake is opt-in for one exact route. Group resolution still checks
+	// the token's group ID and the role of its owner before delivery.
+	if token.Scope == models.APITokenScopeIntake && !allowsIntakeDelivery(token, r) {
+		_ = codedForbiddenError(w, r, errAPITokenScopeNotAllowed, apiTokenScopeNotAllowedCode)
+		return
+	}
 	if !token.AllowsMethod(r.Method) {
 		_ = codedForbiddenError(w, r, errAPITokenReadOnly, apiTokenReadOnlyCode)
 		return
@@ -149,6 +158,27 @@ func (a *APITokenAuthenticator) serve(w http.ResponseWriter, r *http.Request, cr
 
 	a.recordUse(r, token, user)
 	next.ServeHTTP(w, r)
+}
+
+func allowsIntakeDelivery(token *models.APIToken, r *http.Request) bool {
+	if !token.AllowsMethod(r.Method) || token.GroupID == nil || *token.GroupID == "" {
+		return false
+	}
+	// Match the path Chi uses for dispatch, including preserved escapes.
+	path := r.URL.Path
+	if r.URL.RawPath != "" {
+		path = r.URL.RawPath
+	}
+	return isIntakeDeliveryPath(path)
+}
+
+func isIntakeDeliveryPath(path string) bool {
+	group, found := strings.CutPrefix(path, "/api/v1/g/")
+	if !found {
+		return false
+	}
+	group, found = strings.CutSuffix(group, "/intake")
+	return found && group != "" && !strings.Contains(group, "/")
 }
 
 // allow checks one rate-limit key and writes the 429 itself when the budget is

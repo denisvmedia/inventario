@@ -1,7 +1,7 @@
 ---
 title: API tokeny pro skripty
 description: Umožněte skriptu nebo jiné aplikaci volat API Inventaria s osobním tokenem, který můžete omezit a zrušit.
-sourceHash: "92c07d00bce309e9f3b86afa37821d190d2b8345"
+sourceHash: "882a6237483fc0d251813f84507be87fd56132ed"
 ---
 
 Osobní API token umožňuje skriptu volat API vaším jménem bez hesla,
@@ -10,7 +10,7 @@ přihlašovacího kroku nebo opakovaného obnovování tokenu. Vytvoříte ho v 
 [Nastavení a účet](../settings-and-account/#api-tokens). Token se zobrazí jen
 jednou a začíná na `inv_pat_`, takže uniklý token se dá snadno vyhledat.
 
-![Stránka API tokenů s tokenem jen pro čtení pro všechny skupiny a tokenem pro čtení a zápis omezeným na jednu skupinu; u každého je prefix, poslední použití, konec platnosti a tlačítko Zrušit](../../../assets/screenshots/api-tokens.png)
+![Stránka API tokenů ukazuje tokeny Jen čtení, Čtení a zápis a Pouze doručování dokumentů. Každá karta ukazuje přístup, skupinu, vypršení platnosti a možnost zrušení.](../../../assets/screenshots/api-tokens.png)
 
 Posílejte ho v hlavičce `Authorization` každého požadavku:
 
@@ -26,8 +26,9 @@ curl -H "Authorization: Bearer $INVENTARIO_TOKEN" \
   **Čtení a zápis** smějí používat všechny metody, ale rozhoduje i vaše role ve
   skupině: token pozorovatele nemůže nic změnit, ať má jakýkoli přístup.
 - **Token omezený na jednu skupinu** dostane u jakékoli jiné skupiny odpověď
-  403 `api_token.group_not_allowed` a `GET /api/v1/groups` vypíše jen jeho
-  skupinu.
+  403 `api_token.group_not_allowed`. S přístupem **Jen čtení** nebo **Čtení a zápis** vrátí `GET /api/v1/groups` tuto skupinu.
+- **Pouze doručování dokumentů** (`intake`) může volat `POST /api/v1/g/{groupSlug}/intake` pro jednu vybranou skupinu. Vaše role v ní musí umožňovat přidávání položek. Identifikátor skupiny uvidíte v adrese v prohlížeči za `/g/`.
+  Opuštěním skupiny zrušíte vlastní tokeny omezené na tuto skupinu. Další požadavky s těmito tokeny vrátí 401 `api_token.invalid`.
 - **Limity počtu požadavků** platí zvlášť pro každou adresu a pro každý token.
   Výchozí limit je 1000 požadavků za hodinu pro každý z nich; provozovatel ho
   nastavuje pomocí `INVENTARIO_RUN_GLOBAL_RATE_LIMIT` a
@@ -81,8 +82,10 @@ pozvánek, oblast správy a back office. To dělejte v prohlížeči.
 | 401 | `api_token.invalid` | Token je neznámý, má chybný formát, byl zrušen nebo vypršel, případně je účet jeho vlastníka neaktivní. Odpověď neuvádí, o který případ jde. |
 | 401 | `api_token.ambiguous_credentials` | Požadavek obsahoval více než jednu hlavičku `Authorization`. |
 | 403 | `api_token.read_only` | Token jen pro čtení se pokusil něco změnit. |
+| 403 | `api_token.scope_not_allowed` | Endpoint podporující tokeny odmítl token pro doručování, protože požadavek nesměřoval na doručovací endpoint. |
 | 403 | `api_token.group_not_allowed` | Token je omezen na jinou skupinu. |
 | 403 | `api_token.endpoint_not_allowed` | Tento endpoint tokeny nepřijímá. |
+| 422 | `api_token.group_required` | Při vytváření tokenu pro doručování vyberte skupinu. |
 | 429 | `api_token.rate_limited` | Příliš mnoho požadavků. Počkejte tolik sekund, kolik uvádí `Retry-After`. |
 
 Každé použití tokenu se zapisuje do auditního protokolu serveru (nejvýše jednou za
