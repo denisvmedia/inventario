@@ -158,6 +158,9 @@ You can turn **Send webhook payload as JSON** on in this mode. The draft
 shows the link without a file preview or thumbnail. Members who follow it
 need access to the document in Paperless-ngx.
 
+To use the address on an existing item or share it across items, see
+[Link an external document](../files-and-photos/#link-an-external-document).
+
 ### Handle timeouts and large batches
 
 Paperless-ngx allows five seconds for each step such as connecting,

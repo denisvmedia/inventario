@@ -1,8 +1,6 @@
 ---
 title: Dokumenty z jiných systémů
-description: Posílejte faktury a účtenky z Paperless-ngx nebo jiného systému do Inventaria ke zpracování ve Schránce.
-sourceHash: "80406f8361720bb01b6dcf48d0dd01b2f9b91f22"
-
+sourceHash: "edece10b09a7df7616f499bc1d2342f4fbf937e7"
 ---
 
 Jiný systém, ve kterém máte dokumenty, například
@@ -158,6 +156,9 @@ Pokud stačí odkaz, vypněte **Include document** a ponechte `source_url`.
 V tomto režimu můžete zapnout **Send webhook payload as JSON**. Koncept
 ukáže odkaz bez náhledu a miniatury. K otevření odkazu potřebují členové
 přístup k dokumentu v Paperless-ngx.
+
+Pokud chcete adresu přidat k existující položce nebo ji použít u více položek,
+viz [Odkaz na externí dokument](../files-and-photos/#link-an-external-document).
 
 ### Vypršení časového limitu a velké dávky {#handle-timeouts-and-large-batches}
 

@@ -8216,7 +8216,7 @@ export type paths = {
         };
         /**
          * List document references for items
-         * @description Each reference includes the IDs of all its linked items in the group.
+         * @description Each reference includes the IDs of all its linked items in the group. Response metadata provides their names and whether they are in Trash.
          */
         get: {
             parameters: {
@@ -8255,6 +8255,62 @@ export type paths = {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/g/{groupSlug}/document-references/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a document reference
+         * @description Returns the title and number of linked items for this address in the current group. The URL is carried in the body and is never opened by Inventario.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Group slug */
+                    groupSlug: string;
+                };
+                cookie?: never;
+            };
+            /** @description Document URL */
+            requestBody: {
+                content: {
+                    "application/vnd.api+json": components["schemas"]["jsonapi.AttachDocumentReferenceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.DocumentReferencePreviewResponse"];
+                    };
+                };
+                /** @description Invalid URL */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/vnd.api+json": components["schemas"]["jsonapi.Errors"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -19442,6 +19498,14 @@ export type components = {
             url?: string;
             uuid?: string;
         };
+        "jsonapi.DocumentReferencePreview": {
+            linked_items?: number;
+            source_name?: string;
+            title?: string;
+        };
+        "jsonapi.DocumentReferencePreviewResponse": {
+            meta?: components["schemas"]["jsonapi.DocumentReferencePreview"];
+        };
         "jsonapi.DocumentReferenceResource": {
             attributes?: components["schemas"]["jsonapi.DocumentReferenceAttributes"];
             id?: string;
@@ -19451,8 +19515,14 @@ export type components = {
         "jsonapi.DocumentReferenceResponse": {
             data?: components["schemas"]["jsonapi.DocumentReferenceResource"];
         };
+        "jsonapi.DocumentReferencesMeta": {
+            linked_items?: {
+                [key: string]: components["schemas"]["jsonapi.LinkedItemSummary"];
+            };
+        };
         "jsonapi.DocumentReferencesResponse": {
             data?: components["schemas"]["jsonapi.DocumentReferenceResource"][];
+            meta?: components["schemas"]["jsonapi.DocumentReferencesMeta"];
         };
         "jsonapi.EmptyTrashAttrs": {
             /**

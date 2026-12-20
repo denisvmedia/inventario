@@ -71,6 +71,8 @@ export default defineConfig({
       //   FieldError, which translates them; the extractor sees no t() call.
       "commodities:savedViews.dialog.nameRequired",
       "commodities:savedViews.dialog.nameTooLong",
+      // Document link schemas give validation keys to FieldError.
+      "files:linkedDocuments.validation.*",
       "common:nav.*",
       // errors:validation.* — backend field-validation messages keyed by the
       //   BE's stable validation code, resolved via

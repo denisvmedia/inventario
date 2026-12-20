@@ -1,7 +1,7 @@
 ---
 title: API tokeny pro skripty
 description: Umožněte skriptu nebo jiné aplikaci volat API Inventaria s osobním tokenem, který můžete omezit a zrušit.
-sourceHash: "3a8443bff3e67806e00373d331e807181e4f3ca3"
+sourceHash: "c8d4b73eb72d5e3d710b20f7afe398080ab1c1b8"
 
 ---
 
@@ -56,6 +56,7 @@ tyto části API; u nich je také změna nejméně pravděpodobná:
   `search` a `exports` a k tomu `uploads` pro přidávání souborů.
 - `GET /document-references?commodity_id=<id>[,<id>]` pod cestou skupiny
   vrátí odkazy na externí dokumenty a ID všech položek, které je sdílejí.
+  Metadata odpovědi obsahují názvy položek a informaci, zda jsou v koši.
   Odkaz připojíte přes `POST /commodities/{id}/document-references`,
   přejmenujete přes `PATCH /document-references/{referenceID}` a odpojíte přes
   `DELETE /commodities/{id}/document-references/{referenceID}`. Ke čtení stačí
@@ -65,6 +66,9 @@ tyto části API; u nich je také změna nejméně pravděpodobná:
   adresy stejného dokumentu s různými názvy hostitelů vytvoří dva odkazy.
   Platný [odkaz pro sdílení z Paperless](https://docs.paperless-ngx.com/usage/#share-links)
   může otevřít kdokoli, kdo má jeho adresu, i bez přihlášení do Paperless.
+  Pro náhled před připojením odešlete URL v těle požadavku
+  `POST /document-references/preview` s tokenem pro čtení i zápis. Odpověď
+  obsahuje název a počet propojených položek. Náhled odkaz neukládá.
 - `POST /api/v1/g/{groupSlug}/intake`, který z dokumentu z jiného systému
   vytvoří koncept ve Schránce a přijímá pouze token. Viz
   [Dokumenty z jiných systémů](../documents-from-other-systems/).

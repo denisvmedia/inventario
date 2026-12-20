@@ -15,6 +15,7 @@ import { AttachExistingFileDialog } from "@/components/files/AttachExistingFileD
 import { FileCollection } from "@/components/files/FileCollection"
 import { FileDetailSheet } from "@/components/files/FileDetailSheet"
 import { FileViewToggle } from "@/components/files/FileViewToggle"
+import { LinkedDocuments } from "@/components/files/LinkedDocuments"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -424,6 +425,7 @@ export function CommodityFilesTab({
           </div>
         )}
       </div>
+      <LinkedDocuments key={commodityId} commodityId={commodityId} slug={slug} canEdit={canEdit} />
       <FileDetailSheet
         fileId={selectedId}
         open={!!selectedId}

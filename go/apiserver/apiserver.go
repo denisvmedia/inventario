@@ -1028,6 +1028,7 @@ func groupDataRoutes(params Params, restoreStatus RestoreStatusQuerier, groupSer
 		r.With(migrationLock, contentWriteGate).Route("/intake", Intake(params))
 		r.With(contentWriteGate).Route("/files", Files(params))
 		r.Get("/document-references", listDocumentReferences)
+		r.With(contentWriteGate).Post("/document-references/preview", previewDocumentReference)
 		r.With(contentWriteGate).Patch("/document-references/{referenceID}", renameDocumentReference)
 		r.With(contentWriteGate).Route("/tags", Tags(params))
 		r.With(contentWriteGate).Route("/sellers", Sellers())

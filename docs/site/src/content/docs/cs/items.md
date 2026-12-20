@@ -1,7 +1,7 @@
 ---
 title: Položky
 description: Přidávání, úpravy a uspořádání věcí, které vlastníte — pole, přidávání ze souborů, koncepty, stav, ceny, stránka s detailem a hromadné akce.
-sourceHash: "562e569603a865447c492c9e980dcbe33294e5ad"
+sourceHash: "2b6bae4445a3520e49a0f0f7018e0d412dfbf2d0"
 ---
 
 **Položka** je cokoli, o čem chcete mít přehled: spotřebič, notebook, kus
@@ -650,6 +650,9 @@ skupina danou sekci skrývá, ledaže položka má záruku, zápůjčku, servis
 nebo plán údržby.
 
 ![Karta Soubory položky s připojenou fotkou, akcemi nahrání a připojení a přepínačem mřížky a seznamu](../../../assets/screenshots/item-files.png)
+
+V části [Odkazy na dokumenty](../files-and-photos/#link-an-external-document)
+na kartě **Soubory** můžete přidat dokument z Paperless-ngx nebo jiného systému.
 
 Záhlaví navíc obsahuje:
 
