@@ -30,6 +30,11 @@
     "typescript": "7.0.2",
     "wait-on": "9.5.1"
   },
+  "overrides": {
+    "@guidepup/guidepup": {
+      "plist": "5.0.1"
+    }
+  },
   "engines": {
     "node": "26.15.0"
   }
