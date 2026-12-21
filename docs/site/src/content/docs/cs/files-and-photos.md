@@ -1,7 +1,7 @@
 ---
 title: Soubory a fotky
 description: Připojujte k položkám účtenky, návody a fotky, procházejte je na jednom místě, nastavte titulní fotku, čtěte PDF a skenujte položky pomocí AI.
-sourceHash: "cf24e4b3859e292170b5baca3f04097ea528f37e"
+sourceHash: "60543051ae4c5ee32b5bb75a245dc18331c56695"
 ---
 
 Téměř ke všemu, co vlastníte, patří nějaké papíry: účtenka, návod, záruční
@@ -15,9 +15,9 @@ postupně prochází všechny tyto možnosti.
 
 Na stránce **Soubory** začnete novou knihovnu tlačítkem **Nahrát první soubor**.
 Pokud hledání nebo kategorie nevrátí žádné výsledky, zvolte **Zrušit filtry**
-a uvidíte všechny své soubory. Pozorovatelé mohou soubory procházet a zobrazit
-si jejich náhled. Člen skupiny s oprávněním přidávat soubory je může nahrávat
-nebo připojovat.
+a uvidíte všechny své soubory. Pozorovatelé mohou soubory ve své skupině
+procházet, zobrazit si jejich náhled a stahovat je. Člen skupiny s oprávněním
+přidávat soubory je může nahrávat nebo připojovat.
 
 ## Připojení souborů k položce {#attach-files-to-an-item}
 

@@ -1026,7 +1026,7 @@ func groupDataRoutes(params Params, restoreStatus RestoreStatusQuerier, groupSer
 		r.With(migrationLock, contentWriteGate).Route("/drafts", Drafts(params, groupService))
 		// Batch intake (#2810) creates drafts, so it waits like /drafts.
 		r.With(migrationLock, contentWriteGate).Route("/intake", Intake(params))
-		r.With(contentWriteGate).Route("/files", Files(params))
+		r.Route("/files", Files(params, contentWriteGate))
 		r.Get("/document-references", listDocumentReferences)
 		r.With(contentWriteGate).Post("/document-references/preview", previewDocumentReference)
 		r.With(contentWriteGate).Patch("/document-references/{referenceID}", renameDocumentReference)

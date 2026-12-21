@@ -1,8 +1,6 @@
 package apiserver_test
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +10,6 @@ import (
 	"github.com/go-extras/go-kit/must"
 	"gocloud.dev/blob"
 
-	"go.5x5.cz/inventario/apiserver"
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/internal/blobkeys"
 	"go.5x5.cz/inventario/jsonapi"
@@ -56,17 +53,16 @@ func TestDownload_ContentDispositionFilename(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := qt.New(t)
 
-			params, testUser, testGroup := newParams()
-			handler := apiserver.APIServer(params, &mockRestoreWorker{hasRunningRestores: false})
+			env := newTrashAPIEnv(c)
+			testUser, testGroup := env.user, env.group
 
 			// Seed a file row plus its blob, exactly as an upload would leave them:
 			// the key is UUID-minted, the human name lives on Path.
-			ctx := appctx.WithUser(context.Background(), testUser)
-			registrySet := must.Must(params.FactorySet.CreateUserRegistrySet(ctx))
-			ctx = appctx.WithGroup(ctx, testGroup)
+			ctx := appctx.WithGroup(appctx.WithUser(t.Context(), testUser), testGroup)
+			registrySet := must.Must(env.params.FactorySet.CreateUserRegistrySet(ctx))
 
 			blobKey := blobkeys.BuildFileBlobKey(testUser.TenantID, "f47ac10b-58cc-4372-a567-0e02b2c3d479", tt.ext)
-			bucket := must.Must(blob.OpenBucket(ctx, params.UploadLocation))
+			bucket := must.Must(blob.OpenBucket(ctx, env.params.UploadLocation))
 			defer bucket.Close()
 			c.Assert(bucket.WriteAll(ctx, blobKey, []byte("%PDF-1.4 fake"), nil), qt.IsNil)
 
@@ -81,13 +77,8 @@ func TestDownload_ContentDispositionFilename(t *testing.T) {
 				},
 			}))
 
-			// Ask the API for a signed URL, then follow it — the same two steps the
-			// browser takes.
-			req := httptest.NewRequest(http.MethodPost,
-				"/api/v1/g/"+testGroup.Slug+"/files/"+file.ID+"/signed-url", bytes.NewReader(nil))
-			addTestUserAuthHeader(req, testUser.ID)
-			rr := httptest.NewRecorder()
-			handler.ServeHTTP(rr, req)
+			env.setRole(models.GroupRoleViewer)
+			rr := env.do(http.MethodPost, "/files/"+file.ID+"/signed-url", "")
 			c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf("body=%s", rr.Body.String()))
 
 			var signed jsonapi.SignedFileURLResponse
@@ -95,7 +86,7 @@ func TestDownload_ContentDispositionFilename(t *testing.T) {
 
 			dl := httptest.NewRequest(http.MethodGet, signed.Attributes.URL, nil)
 			dlRR := httptest.NewRecorder()
-			handler.ServeHTTP(dlRR, dl)
+			env.handler.ServeHTTP(dlRR, dl)
 			c.Assert(dlRR.Code, qt.Equals, http.StatusOK, qt.Commentf("body=%s", dlRR.Body.String()))
 
 			c.Assert(dlRR.Header().Get("Content-Disposition"), qt.Equals, tt.want)
@@ -115,11 +106,11 @@ func TestDownload_PhotoPreviewAndOriginal(t *testing.T) {
 	} {
 		t.Run(tt.mime, func(t *testing.T) {
 			c := qt.New(t)
-			params, user, group := newParams()
-			handler := apiserver.APIServer(params, &mockRestoreWorker{})
+			env := newTrashAPIEnv(c)
+			user, group := env.user, env.group
 			ctx := appctx.WithGroup(appctx.WithUser(t.Context(), user), group)
-			regs := must.Must(params.FactorySet.CreateUserRegistrySet(ctx))
-			bucket := must.Must(blob.OpenBucket(ctx, params.UploadLocation))
+			regs := must.Must(env.params.FactorySet.CreateUserRegistrySet(ctx))
+			bucket := must.Must(blob.OpenBucket(ctx, env.params.UploadLocation))
 			defer bucket.Close()
 			key := blobkeys.BuildFileBlobKey(user.TenantID, "f47ac10b-58cc-4372-a567-0e02b2c3d479", tt.ext)
 			c.Assert(bucket.WriteAll(ctx, key, []byte("original"), nil), qt.IsNil)
@@ -133,25 +124,30 @@ func TestDownload_PhotoPreviewAndOriginal(t *testing.T) {
 			thumb := blobkeys.BuildThumbnailBlobKey(user.TenantID, file.ID, "large")
 			c.Assert(bucket.WriteAll(ctx, thumb, []byte("thumbnail"), nil), qt.IsNil)
 
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/g/"+group.Slug+"/files/"+file.ID, nil)
-			addTestUserAuthHeader(req, user.ID)
-			rr := httptest.NewRecorder()
-			handler.ServeHTTP(rr, req)
+			env.setRole(models.GroupRoleViewer)
+			rr := env.do(http.MethodGet, "/files/"+file.ID, "")
 			c.Assert(rr.Code, qt.Equals, http.StatusOK)
 			var detail jsonapi.FileResponse
 			c.Assert(json.Unmarshal(rr.Body.Bytes(), &detail), qt.IsNil)
 			c.Assert(detail.Meta, qt.IsNotNil)
 			links := detail.Meta.SignedUrls[file.ID]
+
+			rr = env.do(http.MethodPost, "/files/"+file.ID+"/signed-url", "")
+			c.Assert(rr.Code, qt.Equals, http.StatusOK, qt.Commentf("body=%s", rr.Body.String()))
+			var signed jsonapi.SignedFileURLResponse
+			c.Assert(json.Unmarshal(rr.Body.Bytes(), &signed), qt.IsNil)
 			for _, target := range []struct {
 				url, mime, disposition, body string
 			}{
 				{links.InlineURL, tt.mime, "inline; filename=camera" + tt.ext, "original"},
 				{links.Thumbnails["large"], "image/jpeg", "inline; filename=" + file.ID + "_large.jpg", "thumbnail"},
 				{links.URL, tt.mime, "attachment; filename=camera" + tt.ext, "original"},
+				{signed.Attributes.Thumbnails["large"], "image/jpeg", "inline; filename=" + file.ID + "_large.jpg", "thumbnail"},
+				{signed.Attributes.URL, tt.mime, "attachment; filename=camera" + tt.ext, "original"},
 			} {
 				c.Assert(target.url, qt.Not(qt.Equals), "")
 				response := httptest.NewRecorder()
-				handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target.url, nil))
+				env.handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target.url, nil))
 				c.Assert(response.Code, qt.Equals, http.StatusOK)
 				c.Assert(response.Header().Get("Content-Type"), qt.Equals, target.mime)
 				c.Assert(response.Header().Get("Content-Disposition"), qt.Equals, target.disposition)

@@ -14,8 +14,8 @@ those.
 
 In **Files**, use **Upload your first file** to start a new library.
 If a search or category returns no results, choose **Clear filters** to
-see all your files. Viewers can browse and preview files. A group member
-with permission to add files can upload or attach them.
+see all your files. Viewers can browse, preview, and download files in their
+group. A group member with permission to add files can upload or attach them.
 
 ## Attach files to an item
 

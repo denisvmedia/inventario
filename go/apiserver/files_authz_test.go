@@ -122,6 +122,7 @@ func TestFiles_CrossGroupAccessIsRefused(t *testing.T) {
 		suffix string
 	}{
 		{"get one", http.MethodGet, "/" + env.ownerFileID},
+		{"sign download", http.MethodPost, "/" + env.ownerFileID + "/signed-url"},
 		{"delete", http.MethodDelete, "/" + env.ownerFileID},
 		{"list", http.MethodGet, ""},
 		{"category counts", http.MethodGet, "/category-counts"},
@@ -172,6 +173,36 @@ func TestFiles_ForeignFileIDIsNotFoundInOwnGroup(t *testing.T) {
 		env.groupPath(env.strangerSlug, "/"+env.ownerFileID), env.strangerTok)
 	c.Assert(rr.Code, qt.Equals, http.StatusNotFound,
 		qt.Commentf("a foreign id inside your own group must be absent, not readable"))
+
+	rr = env.do(t, http.MethodPost,
+		env.groupPath(env.otherGroupSlug, "/"+env.ownerFileID+"/signed-url"), env.otherGroupTok)
+	c.Assert(rr.Code, qt.Equals, http.StatusNotFound,
+		qt.Commentf("a file from another group in the same tenant must not be signed"))
+}
+
+func TestFiles_ViewerCannotWrite(t *testing.T) {
+	c := qt.New(t)
+	env := newTrashAPIEnv(c)
+	file := env.bulkFile("viewer")
+	env.setRole(models.GroupRoleViewer)
+
+	filePath := "/files/" + file.ID
+	for _, route := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/files"},
+		{http.MethodPost, "/files/bulk-delete"},
+		{http.MethodPost, "/files/bulk-update"},
+		{http.MethodPut, filePath},
+		{http.MethodDelete, filePath},
+		{http.MethodPost, filePath + "/links"},
+		{http.MethodDelete, filePath + "/links/link-id"},
+	} {
+		rr := env.do(route.method, route.path, "")
+		c.Assert(rr.Code, qt.Equals, http.StatusForbidden,
+			qt.Commentf("%s %s: %s", route.method, route.path, rr.Body.String()))
+	}
 }
 
 // Bulk delete takes a list of ids. A caller must not be able to smuggle one
