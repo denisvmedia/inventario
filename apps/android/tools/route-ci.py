@@ -23,7 +23,7 @@ SERVER = re.compile(
     r"jsonapi/(?:auth|areas|locations|commodities|commodity_drafts|item_types|files|groups|document_references)|"
     r"models/(?:area|location\w*|group_membership|commodity|commodity_draft|item_type|user|file\w*)|"
     r"registry/(?:[^/]+/)*(?:areas|commodities|commodity_drafts|document_references|file_links|files|"
-    r"group_memberships|item_types|location_groups|locations)|"
+    r"group_memberships|item_types|location_groups|locations|refresh_tokens|users)|"
     r"services/(?:auth_rate_limiter|group_service|mfa_service|commodity_draft_service|file_link_service|file_service|"
     r"file_signing_service)|appctx/auth_cookie)\.go"
 )

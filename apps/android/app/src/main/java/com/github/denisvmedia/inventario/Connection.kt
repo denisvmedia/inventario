@@ -1,9 +1,11 @@
 package com.github.denisvmedia.inventario
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Cookie
@@ -17,6 +19,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.BufferedSink
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
@@ -46,6 +49,12 @@ internal sealed interface LoginResult {
 private val jsonType = "application/json".toMediaType()
 private fun JSONObject.body() = toString().toRequestBody(jsonType)
 private val emptyBody = ByteArray(0).toRequestBody()
+private val refreshBody = object : RequestBody() {
+    override fun contentType() = null
+    override fun contentLength() = 0L
+    override fun isOneShot() = true
+    override fun writeTo(sink: BufferedSink) = Unit
+}
 private const val refreshCookie = "refresh_token"
 
 internal fun Throwable.toFailure(): Failure = when (this) {
@@ -59,7 +68,8 @@ internal fun Throwable.toFailure(): Failure = when (this) {
 internal class Connection(
     val endpoint: Endpoint,
     initialSession: Session? = null,
-    private val sessionChanged: (Connection, Session?) -> Unit = { _, _ -> },
+    private val sessionChanged: (Connection, Session?, Boolean) -> Unit = { _, _, _ -> },
+    private val refreshStarting: (Connection) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
@@ -75,6 +85,7 @@ internal class Connection(
         .callTimeout(3, TimeUnit.MINUTES)
         .build()
     @Volatile private var closed = false
+    @Volatile private var signingOut = false
     @Volatile private var session = initialSession
 
     fun close() = synchronized(lock) {
@@ -84,13 +95,16 @@ internal class Connection(
         client.connectionPool.evictAll()
     }
 
-    private fun replaceSession(value: Session?) {
+    private fun assignSession(value: Session?) = synchronized(lock) {
         if (closed) throw CancellationException()
-        sessionChanged(this, value)
-        synchronized(lock) {
-            if (closed) throw CancellationException()
-            session = value
-        }
+        session = value
+    }
+
+    private fun replaceSession(value: Session?, refreshed: Boolean = false) {
+        if (closed) throw CancellationException()
+        if (refreshed) assignSession(value)
+        sessionChanged(this, value, refreshed)
+        if (!refreshed) assignSession(value)
     }
 
     private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
@@ -161,7 +175,7 @@ internal class Connection(
     private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult {
         val payload = json(endpoint.api("auth", *path), "POST", data.body(), access = false)
         if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
-        return LoginResult.Accepted(decodeSession(payload).also(::replaceSession))
+        return LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
     }
 
     private fun decodeSession(payload: Payload): Session {
@@ -174,28 +188,40 @@ internal class Connection(
     }
 
     suspend fun revokeSession() {
-        val old = session ?: return
-        json(endpoint.api("auth", "logout"), "POST", emptyBody, old)
+        signingOut = true
+        refreshLock.withLock {
+            val current = session ?: return
+            json(endpoint.api("auth", "logout"), "POST", emptyBody, current)
+        }
     }
 
     private suspend fun refresh(old: Session): Session = refreshLock.withLock {
+        if (signingOut) throw CancellationException()
         val active = session ?: throw AppError(Failure.Expired)
         if (active !== old) return@withLock active
-        try {
-            val reply = json(endpoint.api("auth", "refresh"), "POST", emptyBody, old, access = false)
-            return@withLock decodeSession(reply).also(::replaceSession)
-        } catch (error: AppError) {
-            if (error.failure == Failure.Credentials) {
-                replaceSession(null)
-                throw AppError(Failure.Expired)
+        // The server can consume the old token even if the initiating screen goes away.
+        withContext(NonCancellable) {
+            refreshStarting(this@Connection)
+            val rotated = try {
+                decodeSession(json(endpoint.api("auth", "refresh"), "POST", refreshBody, old, access = false))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                // A missing response cannot tell us whether the old token was consumed.
+                replaceSession(null, refreshed = true)
+                throw if (error is AppError && error.failure == Failure.Credentials)
+                    AppError(Failure.Expired) else error
             }
-            throw error
+            // Keep the new token in memory even if saving it fails.
+            replaceSession(rotated, refreshed = true)
+            rotated
         }
     }
 
     private suspend fun <T> authorized(work: suspend (Session) -> T): T {
         val current = session ?: throw AppError(Failure.Expired)
         val valid = if (current.expiresAt - now() < 15_000) refresh(current) else current
+        if (signingOut) throw CancellationException()
         return try {
             work(valid)
         } catch (error: AppError) {

@@ -27,6 +27,9 @@ documents. Members with edit access can add or edit items, change the area,
 and attach a photo or receipt using the system pickers or camera. If an
 attachment fails after the item saves, use **Try again** in the same form.
 
+If saving a new item is interrupted, tap **Try again** to confirm the save
+before making more edits.
+
 On server v0.8.0, viewers can see the item and its file list. Opening an
 attachment requires edit access.
 

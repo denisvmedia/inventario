@@ -94,7 +94,7 @@ internal class Connections(private val store: ConnectionStore) {
     val active = state.asStateFlow()
 
     private fun open(value: SavedConnection) = Active(
-        Connection(value.endpoint, value.session, ::sessionChanged), value.session?.user, value.scope,
+        Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting), value.session?.user, value.scope,
     )
 
     suspend fun check(endpoint: Endpoint): Endpoint = Connection(endpoint).let {
@@ -117,10 +117,17 @@ internal class Connections(private val store: ConnectionStore) {
     }
 
     @Synchronized
-    private fun sessionChanged(owner: Connection, session: Session?) {
-        val current = state.value ?: return
-        if (current.connection !== owner) throw CancellationException()
-        store.write(SavedConnection(owner.endpoint, current.scope, session))
+    private fun refreshStarting(owner: Connection) {
+        val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
+        // Clear the previous credential before the server can rotate it. A process
+        // death or failed replacement write will require sign-in on next launch.
+        store.write(SavedConnection(owner.endpoint, current.scope, null))
+    }
+
+    @Synchronized
+    private fun sessionChanged(owner: Connection, session: Session?, refreshed: Boolean) {
+        val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
+        if (!refreshed || session != null) store.write(SavedConnection(owner.endpoint, current.scope, session))
         state.value = current.copy(account = session?.user)
     }
 

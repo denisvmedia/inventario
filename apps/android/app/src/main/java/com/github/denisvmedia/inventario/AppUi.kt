@@ -188,7 +188,15 @@ private fun InventoryWorkspace(
         }
     }
     val openItem: (String) -> Unit = { id -> nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true } }
-    val openArea: (String) -> Unit = { id -> area = id; unassigned = false; nav.goTo(Section.Items.route) }
+    val openArea: (String) -> Unit = { id ->
+        area = id
+        unassigned = false
+        nav.clearBackStack(Section.Items.route)
+        nav.navigate(Section.Items.route) {
+            popUpTo(Section.Items.route)
+            launchSingleTop = true
+        }
+    }
     fun openLabel(value: String) {
         val label = active.connection.endpoint.label(value)
         if (label == null || label.group != group.slug) {
@@ -200,7 +208,8 @@ private fun InventoryWorkspace(
     val imageScan = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
-                openLabel(readQr(context, active.scope, uri))
+                val result = readQr(context, active.scope, uri)
+                withContext(Dispatchers.Main.immediate) { openLabel(result) }
             }
         }
     }

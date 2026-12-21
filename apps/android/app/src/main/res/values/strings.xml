@@ -97,4 +97,5 @@
     <string name="type_other">Other</string>
     <string name="photo_file_name">Photo</string>
     <string name="document_file_name">Document</string>
+    <string name="promotion_retry">Saving was interrupted. Try again to confirm the item was saved before editing it.</string>
 </resources>

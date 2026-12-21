@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: 404e7e5f444c96edf0dc9b61275bcd73b4fd9c87
+sourceHash: 6465b2dd93d23abe531b7e552bfcf920cd570f04
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -29,6 +29,9 @@ a odkazy na dokumenty. Členové s právem úprav mohou přidávat a upravovat
 položky, přesouvat je a přikládat fotografie či účtenky. Pokud se příloha
 nenahraje, ale položka se už uložila, stiskněte **Zkusit znovu** ve stejném
 formuláři.
+
+Pokud se ukládání nové položky přeruší, stiskněte **Zkusit znovu** a potvrďte
+uložení, než budete pokračovat v úpravách.
 
 Na serveru v0.8.0 uživatelé s přístupem jen pro čtení vidí položku i seznam
 souborů. K otevření přílohy je třeba právo úprav.

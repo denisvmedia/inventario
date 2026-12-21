@@ -14,24 +14,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            InventarioTheme {
-                val model: AppModel = viewModel()
-                Inventario(model.connections)
-            }
-        }
+        val connections = (application as InventarioApplication).connections
+        setContent { InventarioTheme { Inventario(connections) } }
     }
 }
 
-internal class AppModel(application: Application) : AndroidViewModel(application) {
-    val connections = Connections(KeystoreStore(application))
+class InventarioApplication : Application() {
+    internal val connections by lazy { Connections(KeystoreStore(this)) }
 }
 
 @Composable

@@ -28,6 +28,8 @@ class RoutingTest(unittest.TestCase):
             "go/services/group_service.go",
             "go/registry/postgres/commodities.go",
             "go/registry/memory/file_links.go",
+            "go/registry/memory/users.go",
+            "go/registry/postgres/refresh_tokens.go",
         ):
             with self.subTest(path=path):
                 self.check_paths([path], (True, True))

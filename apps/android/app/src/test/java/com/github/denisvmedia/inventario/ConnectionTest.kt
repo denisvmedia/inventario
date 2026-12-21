@@ -1,16 +1,20 @@
 package com.github.denisvmedia.inventario
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class ConnectionTest {
@@ -148,6 +152,104 @@ class ConnectionTest {
         }
     }
 
+    @Test fun cancelingTheCallerKeepsTheRotatedRefreshSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val coordinator = Connections(store)
+            val connection = coordinator.active.value!!.connection
+            val release = pauseRefresh(a)
+            val caller = async { connection.api("auth", "me") }
+            try {
+                assertEquals("/api/v1/auth/refresh", nextRequest(a).path)
+                assertNull(store.read()?.session)
+                caller.cancel()
+            } finally { release.countDown() }
+            caller.join()
+            assertEquals("refresh-B", store.read()?.session?.refresh)
+            connection.api("auth", "me")
+            val read = a.takeRequest(2, TimeUnit.SECONDS)!!
+            assertEquals("Bearer access-B", read.getHeader("Authorization"))
+            assertEquals(2, a.requestCount)
+        }
+    }
+
+    @Test fun aFailedRefreshWriteCannotRestoreTheConsumedToken() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val coordinator = Connections(store)
+            val connection = coordinator.active.value!!.connection
+            a.enqueue(loginReply("B"))
+            store.failSessionWrites = true
+            val error = runCatching { connection.api("auth", "me") }.exceptionOrNull() as AppError
+            assertEquals(Failure.Storage, error.failure)
+            assertNull(Connections(store).active.value?.account)
+            a.takeRequest(2, TimeUnit.SECONDS)!!
+            a.enqueue(response("{}"))
+            connection.api("auth", "me")
+            val read = a.takeRequest(2, TimeUnit.SECONDS)!!
+            assertEquals("refresh_token=refresh-B", read.getHeader("Cookie"))
+            assertEquals(2, a.requestCount)
+        }
+    }
+
+    @Test fun signingOutRevokesTheTokenReturnedByAnOngoingRefresh() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val coordinator = Connections(store)
+            val active = coordinator.active.value!!
+            val release = pauseRefresh(a)
+            val reader = async { active.connection.api("auth", "me") }
+            val logout = try {
+                assertEquals("/api/v1/auth/refresh", nextRequest(a).path)
+                async(start = CoroutineStart.UNDISPATCHED) { coordinator.signOut(active) }
+            } finally { release.countDown() }
+            logout.await()
+            reader.join()
+            val request = a.takeRequest(2, TimeUnit.SECONDS)!!
+            assertEquals("/api/v1/auth/logout", request.path)
+            assertEquals("refresh_token=refresh-B", request.getHeader("Cookie"))
+            assertNull(store.read()?.session)
+            assertNull(coordinator.active.value?.account)
+        }
+    }
+
+    @Test fun anAmbiguousRefreshResponseCannotReplayTheToken() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val coordinator = Connections(store)
+            val connection = coordinator.active.value!!.connection
+            a.enqueue(MockResponse().setResponseCode(503).addHeader("Retry-After", "0"))
+            a.enqueue(MockResponse().setResponseCode(500))
+            val error = runCatching { connection.api("auth", "me") }.exceptionOrNull() as AppError
+            assertEquals(Failure.Unexpected, error.failure)
+            assertEquals("/api/v1/auth/refresh", a.takeRequest(2, TimeUnit.SECONDS)!!.path)
+            assertEquals(1, a.requestCount)
+            assertNull(store.read()?.session)
+            assertNull(coordinator.active.value?.account)
+        }
+    }
+
+    private fun pauseRefresh(server: MockWebServer): CountDownLatch {
+        val release = CountDownLatch(1)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path != "/api/v1/auth/refresh") return response("{}")
+                return if (release.await(10, TimeUnit.SECONDS)) loginReply("B")
+                else MockResponse().setResponseCode(503)
+            }
+        }
+        return release
+    }
+
+    private suspend fun nextRequest(server: MockWebServer): RecordedRequest =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            requireNotNull(server.takeRequest(4, TimeUnit.SECONDS))
+        }
+
     private fun endpoint(server: MockWebServer) = Endpoint.parse(server.url("/").toString(), true)
     private fun response(json: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(json)
     private fun loginReply(id: String) = response("""{"user":{"id":"$id","email":"member@example.org"},"access_token":"access-$id","csrf_token":"csrf-$id","expires_in":900}""")
@@ -161,8 +263,9 @@ class ConnectionTest {
     private class MemoryStore(private var value: SavedConnection? = null) : ConnectionStore {
         override fun read(): SavedConnection? = value
         var failWrites = false
+        var failSessionWrites = false
         override fun write(value: SavedConnection) {
-            if (failWrites) throw AppError(Failure.Storage)
+            if (failWrites || failSessionWrites && value.session != null) throw AppError(Failure.Storage)
             this.value = value
         }
     }

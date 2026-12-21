@@ -18,7 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -51,6 +53,7 @@ internal fun ItemEditor(
     var error by remember { mutableStateOf<Failure?>(null) }
     val clientKey = rememberSaveable { UUID.randomUUID().toString() }
     val promotionKey = rememberSaveable { UUID.randomUUID().toString() }
+    var promotionPending by rememberSaveable { mutableStateOf(false) }
     var draftId by rememberSaveable { mutableStateOf("") }
     var draftRevision by rememberSaveable { mutableLongStateOf(0) }
     var savedItemId by rememberSaveable { mutableStateOf(id.orEmpty()) }
@@ -85,7 +88,7 @@ internal fun ItemEditor(
             typeError = null
             attempt({ typeError = it }) {
                 itemTypes = api.itemTypes(group.slug)
-                if (itemTypes.none { it.slug == selectedType }) {
+                if (!promotionPending && itemTypes.none { it.slug == selectedType }) {
                     selectedType = (itemTypes.firstOrNull { it.slug == "other" } ?: itemTypes.firstOrNull())?.slug.orEmpty()
                 }
                 if (itemTypes.isEmpty()) typeError = Failure.Unexpected
@@ -165,7 +168,17 @@ internal fun ItemEditor(
                                 draftId = created.id
                                 draftRevision = created.revision
                             }
-                            api.promote(group, Draft(draftId, draftRevision), promotionKey, fields, selectedType)
+                            promotionPending = true
+                            try {
+                                api.promote(group, Draft(draftId, draftRevision), promotionKey, fields, selectedType)
+                                    .also { promotionPending = false }
+                            } catch (rejected: AppError) {
+                                if (rejected.failure in setOf(Failure.InvalidFields, Failure.Forbidden,
+                                        Failure.Conflict, Failure.RateLimited, Failure.Missing)) {
+                                    promotionPending = false
+                                }
+                                throw rejected
+                            }
                         } else api.update(group.slug, savedItemId, revision.takeIf { it > 0 }, fields)
                         savedItemId = item.id
                         revision = item.revision ?: 0
@@ -183,7 +196,7 @@ internal fun ItemEditor(
                     dirty = false
                     completed = true
                 }
-                if (completed) done(savedItemId)
+                if (completed) withContext(Dispatchers.Main.immediate) { done(savedItemId) }
             } finally { busy = false }
         }
     }
@@ -204,12 +217,13 @@ internal fun ItemEditor(
                 return@Column
             }
             val enabled = !busy && !preparing
+            val editable = enabled && !promotionPending
             OutlinedTextField(name, { name = it.takeRunes(255); changed() }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), enabled = enabled, label = { Text(stringResource(R.string.item_name)) })
+                modifier = Modifier.fillMaxWidth(), enabled = editable, label = { Text(stringResource(R.string.item_name)) })
             if (id == null && savedItemId.isEmpty()) {
                 Box {
                     val current = itemTypes.firstOrNull { it.slug == selectedType }
-                    OutlinedButton(enabled = enabled && itemTypes.isNotEmpty(), onClick = { pickingType = true }) {
+                    OutlinedButton(enabled = editable && itemTypes.isNotEmpty(), onClick = { pickingType = true }) {
                         val label = current?.let { itemTypeLabel(it) } ?: stringResource(R.string.loading)
                         Text(stringResource(R.string.item_type_value, label))
                     }
@@ -231,35 +245,36 @@ internal fun ItemEditor(
                     TextButton(onClick = { retries++ }) { Text(stringResource(R.string.retry)) }
                 }
             }
-            OutlinedButton(enabled = enabled, onClick = { pickingArea = true }) {
+            OutlinedButton(enabled = editable, onClick = { pickingArea = true }) {
                 Text(areas.firstOrNull { it.id == area }?.let { a ->
                     places.firstOrNull { it.id == a.locationId }?.name?.let { "$it / ${a.name}" } ?: a.name
                 } ?: stringResource(if (area.isEmpty()) R.string.unassigned else R.string.area))
             }
             OutlinedTextField(brand, { brand = it; changed() }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), enabled = enabled, label = { Text(stringResource(R.string.brand)) })
+                modifier = Modifier.fillMaxWidth(), enabled = editable, label = { Text(stringResource(R.string.brand)) })
             OutlinedTextField(model, { model = it; changed() }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), enabled = enabled, label = { Text(stringResource(R.string.model)) })
+                modifier = Modifier.fillMaxWidth(), enabled = editable, label = { Text(stringResource(R.string.model)) })
             OutlinedTextField(serial, { serial = it; changed() }, singleLine = true,
-                modifier = Modifier.fillMaxWidth(), enabled = enabled, label = { Text(stringResource(R.string.serial_number)) })
+                modifier = Modifier.fillMaxWidth(), enabled = editable, label = { Text(stringResource(R.string.serial_number)) })
             OutlinedTextField(notes, { notes = it; changed() }, minLines = 2,
-                modifier = Modifier.fillMaxWidth(), enabled = enabled, label = { Text(stringResource(R.string.notes)) })
+                modifier = Modifier.fillMaxWidth(), enabled = editable, label = { Text(stringResource(R.string.notes)) })
             if (filePath.isBlank()) OutlinedButton(enabled = enabled, onClick = { selecting = true }) {
                 Text(stringResource(R.string.attach_file))
             } else {
                 Text(fileName, style = MaterialTheme.typography.bodyMedium)
                 TextButton(enabled = enabled, onClick = ::clearFile) { Text(stringResource(R.string.remove_file)) }
             }
+            if (promotionPending && !busy) Text(stringResource(R.string.promotion_retry))
             if (partialSave) Text(stringResource(R.string.upload_retry), style = MaterialTheme.typography.bodyMedium)
             ErrorText(error)
             if (!enabled) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     enabled = enabled && name.isNotBlank() &&
-                        (savedItemId.isNotEmpty() || itemTypes.any { it.slug == selectedType }),
+                        (savedItemId.isNotEmpty() || promotionPending || itemTypes.any { it.slug == selectedType }),
                     onClick = ::save,
                 ) {
-                    Text(stringResource(if (busy) R.string.saving else if (partialSave) R.string.retry else R.string.save))
+                    Text(stringResource(if (busy) R.string.saving else if (partialSave || promotionPending) R.string.retry else R.string.save))
                 }
                 TextButton(enabled = enabled, onClick = ::closeEditor) { Text(stringResource(R.string.cancel)) }
             }

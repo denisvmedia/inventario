@@ -114,8 +114,18 @@ class InventorySmokeTest {
             ui.onNodeWithText("Edit item").assertDoesNotExist()
             ui.onNodeWithText("Add item").assertDoesNotExist()
 
-            device.executeShellCommand("wm size 1800x1200")
+            device.executeShellCommand("wm size 720x1080")
             device.executeShellCommand("wm density 160")
+            click("Places")
+            click(updatedArea.name)
+            waitFor("Search items or asset IDs")
+            ui.waitUntil(conditionDescription = "area list with no prior item", timeoutMillis = 20_000) {
+                ui.onAllNodesWithText("Files").fetchSemanticsNodes().isEmpty()
+            }
+            click(name)
+            waitFor("Files")
+
+            device.executeShellCommand("wm size 1800x1200")
             waitFor("Search items or asset IDs")
             waitFor("Files")
             waitForTextPart(updatedArea.name)
