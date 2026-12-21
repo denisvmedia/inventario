@@ -1,0 +1,323 @@
+package uk.vojt.denis.inventario
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okio.BufferedSink
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.resume
+
+internal enum class Failure {
+    InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
+    Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
+}
+internal class AppError(val failure: Failure) : IOException()
+internal class Session(
+    val user: Account,
+    val access: String,
+    val refresh: String,
+    val csrf: String,
+    val expiresAt: Long,
+)
+internal sealed interface LoginResult {
+    data class Accepted(val session: Session) : LoginResult
+    data class Challenge(val token: String) : LoginResult
+}
+
+private val jsonType = "application/json".toMediaType()
+private fun JSONObject.body() = toString().toRequestBody(jsonType)
+private val emptyBody = ByteArray(0).toRequestBody()
+private val refreshBody = object : RequestBody() {
+    override fun contentType() = null
+    override fun contentLength() = 0L
+    override fun isOneShot() = true
+    override fun writeTo(sink: BufferedSink) = Unit
+}
+private const val refreshCookie = "refresh_token"
+
+internal fun Throwable.toFailure(): Failure = when (this) {
+    is AppError -> failure
+    is SSLException -> Failure.Certificate
+    is JSONException -> Failure.Unexpected
+    is IOException -> Failure.Network
+    else -> Failure.Unexpected
+}
+
+internal class Connection(
+    val endpoint: Endpoint,
+    initialSession: Session? = null,
+    private val sessionChanged: (Connection, Session?, Boolean) -> Unit = { _, _, _ -> },
+    private val refreshStarting: (Connection) -> Unit = {},
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val lock = Any()
+    private val refreshLock = Mutex()
+    private val client = OkHttpClient.Builder()
+        .cookieJar(CookieJar.NO_COOKIES)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(3, TimeUnit.MINUTES)
+        .build()
+    @Volatile private var closed = false
+    @Volatile private var signingOut = false
+    @Volatile private var session = initialSession
+
+    fun close() = synchronized(lock) {
+        closed = true
+        session = null
+        client.dispatcher.cancelAll()
+        client.connectionPool.evictAll()
+    }
+
+    private fun assignSession(value: Session?) = synchronized(lock) {
+        if (closed) throw CancellationException()
+        session = value
+    }
+
+    private fun replaceSession(value: Session?, refreshed: Boolean = false) {
+        if (closed) throw CancellationException()
+        if (refreshed) assignSession(value)
+        sessionChanged(this, value, refreshed)
+        if (!refreshed) assignSession(value)
+    }
+
+    private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
+
+    private suspend fun <T> send(request: Request, read: (Response) -> T): T = suspendCancellableCoroutine { result ->
+        synchronized(lock) {
+            if (closed || !result.isActive) {
+                result.cancel()
+                return@synchronized
+            }
+            val call = client.newCall(request)
+            result.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (result.isActive) result.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        val value = response.use(read)
+                        if (closed) result.cancel()
+                        else if (result.isActive) result.resume(value)
+                    } catch (error: Exception) {
+                        if (result.isActive) result.resumeWithException(error)
+                    }
+                }
+            })
+        }
+    }
+
+    private fun request(url: HttpUrl, method: String, body: RequestBody?, auth: Session?, access: Boolean): Request {
+        if (!endpoint.owns(url)) throw AppError(Failure.Unexpected)
+        return Request.Builder().url(url).method(method, body).apply {
+            if (auth != null) {
+                if (access) header("Authorization", "Bearer ${auth.access}")
+                header("Cookie", "$refreshCookie=${auth.refresh}")
+                if (method !in setOf("GET", "HEAD")) header("X-CSRF-Token", auth.csrf)
+            }
+        }.build()
+    }
+
+    private suspend fun json(
+        url: HttpUrl, method: String, body: RequestBody? = null, auth: Session? = null, access: Boolean = true,
+    ): Payload = send(request(url, method, body, auth, access).newBuilder().header("Accept", "application/json").build()) {
+        requireSuccess(it)
+        val data = it.body.string()
+        Payload(if (data.isEmpty()) JSONObject() else JSONObject(data), Cookie.parseAll(url, it.headers))
+    }
+
+    suspend fun probe() {
+        val response = try {
+            json(endpoint.api("feature-flags"), "GET").json
+        } catch (_: AppError) {
+            throw AppError(Failure.Unexpected)
+        }
+        if (response.opt("public_scan") !is Boolean || response.opt("plans") !is Boolean) {
+            throw AppError(Failure.Unexpected)
+        }
+    }
+
+    suspend fun login(email: String, password: String): LoginResult =
+        authenticate("login", data = obj("email" to email, "password" to password))
+
+    suspend fun verify(token: String, code: String, backup: Boolean): LoginResult =
+        authenticate("login", "mfa", data = obj("mfa_token" to token,
+            (if (backup) "backup_code" else "totp_code") to code.trim()))
+
+    private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult {
+        val payload = json(endpoint.api("auth", *path), "POST", data.body(), access = false)
+        if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
+        return LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
+    }
+
+    private fun decodeSession(payload: Payload): Session {
+        val data = payload.json
+        val refresh = payload.cookies.lastOrNull {
+            it.name == refreshCookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
+        }?.value ?: throw AppError(Failure.Unexpected)
+        return Session(Wire.account(data.getJSONObject("user")), data.getString("access_token"), refresh,
+            data.getString("csrf_token"), now() + data.getLong("expires_in") * 1000)
+    }
+
+    suspend fun revokeSession() {
+        signingOut = true
+        refreshLock.withLock {
+            val current = session ?: return
+            json(endpoint.api("auth", "logout"), "POST", emptyBody, current)
+        }
+    }
+
+    private suspend fun refresh(old: Session): Session = refreshLock.withLock {
+        if (signingOut) throw CancellationException()
+        val active = session ?: throw AppError(Failure.Expired)
+        if (active !== old) return@withLock active
+        // The server can consume the old token even if the initiating screen goes away.
+        withContext(NonCancellable) {
+            refreshStarting(this@Connection)
+            val rotated = try {
+                decodeSession(json(endpoint.api("auth", "refresh"), "POST", refreshBody, old, access = false))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                // A missing response cannot tell us whether the old token was consumed.
+                replaceSession(null, refreshed = true)
+                throw if (error is AppError && error.failure == Failure.Credentials)
+                    AppError(Failure.Expired) else error
+            }
+            // Keep the new token in memory even if saving it fails.
+            replaceSession(rotated, refreshed = true)
+            rotated
+        }
+    }
+
+    private suspend fun <T> authorized(work: suspend (Session) -> T): T {
+        val current = session ?: throw AppError(Failure.Expired)
+        val valid = if (current.expiresAt - now() < 15_000) refresh(current) else current
+        if (signingOut) throw CancellationException()
+        return try {
+            work(valid)
+        } catch (error: AppError) {
+            if (error.failure != Failure.Credentials) throw error
+            work(refresh(valid))
+        }
+    }
+
+    suspend fun api(
+        vararg segments: String,
+        method: String = "GET",
+        body: JSONObject? = null,
+        query: Map<String, String> = emptyMap(),
+    ): JSONObject =
+        authorized { auth ->
+            val url = endpoint.api(*segments).newBuilder().apply {
+                query.forEach { (key, value) -> addQueryParameter(key, value) }
+            }.build()
+            json(url, method, body?.body() ?: if (method == "GET") null else emptyBody, auth).json
+        }
+
+    suspend fun upload(group: String, file: File, name: String, mime: String): Attachment = authorized { auth ->
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", name, file.asRequestBody(mime.toMediaType())).build()
+        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth).json)
+    }
+
+    suspend fun <T> download(group: String, file: Attachment, thumbnail: Boolean, read: (Response) -> T): T? {
+        val auth = session ?: throw AppError(Failure.Expired)
+        if (signingOut) throw CancellationException()
+        val listed = file.urls?.address(thumbnail).orEmpty()
+        if (listed.isNotBlank()) {
+            try {
+                return readDownload(listed, auth, thumbnailOnly = thumbnail, read = read)
+            } catch (error: AppError) {
+                if (error.failure != Failure.Credentials) throw error
+            }
+        }
+        val fresh = authorized { current -> fileLinks(group, file.id, current) }
+            ?.let(Wire::attachmentUrls)?.address(thumbnail).orEmpty()
+        val current = session ?: throw AppError(Failure.Expired)
+        if (signingOut) throw CancellationException()
+        if (fresh.isBlank()) {
+            if (thumbnail) return null
+            throw AppError(Failure.Missing)
+        }
+        return readDownload(fresh, current, thumbnailOnly = thumbnail, read = read)
+    }
+
+    suspend fun <T> downloadCover(group: String, cover: ItemCover, large: Boolean, read: (Response) -> T): T? {
+        val auth = session ?: throw AppError(Failure.Expired)
+        if (signingOut) throw CancellationException()
+        val address = cover.preview(large)
+        try {
+            return readDownload(address, auth, thumbnailOnly = true, read = read)
+        } catch (error: AppError) {
+            if (error.failure != Failure.Credentials) throw error
+        }
+        // Cover URLs can expire independently of the current sign-in session.
+        val sizes = authorized { current -> fileLinks(group, cover.fileId, current)?.optJSONObject("thumbnails") }
+            ?: return null
+        val preview = ItemCover(cover.fileId, sizes.text("small"), sizes.text("medium"), sizes.text("large")).preview(large)
+        val current = session ?: throw AppError(Failure.Expired)
+        return if (preview.isBlank() || signingOut) null
+        else readDownload(preview, current, thumbnailOnly = true, read = read)
+    }
+
+    // The read endpoint issues links for every member who can see the file, including viewers.
+    private suspend fun fileLinks(group: String, id: String, auth: Session): JSONObject? =
+        json(endpoint.api("g", group, "files", id), "GET", auth = auth).json
+            .optJSONObject("meta")?.optJSONObject("signed_urls")?.optJSONObject(id)
+
+    private suspend fun <T> readDownload(
+        address: String, auth: Session, thumbnailOnly: Boolean = false, read: (Response) -> T,
+    ): T {
+        val url = endpoint.download(address) ?: throw AppError(Failure.Unexpected)
+        if (thumbnailOnly && url.pathSegments.getOrNull(endpoint.base.pathSize + 2) != "thumbnails") {
+            throw AppError(Failure.Unexpected)
+        }
+        return send(request(url, "GET", null, auth, access = false)) {
+            requireSuccess(it)
+            read(it)
+        }
+    }
+
+    private fun requireSuccess(response: Response) {
+        if (response.isSuccessful) return
+        throw AppError(when (response.code) {
+            400, 422 -> Failure.InvalidFields
+            401 -> Failure.Credentials
+            403 -> Failure.Forbidden
+            404 -> Failure.Missing
+            409 -> Failure.Conflict
+            413 -> Failure.TooLarge
+            429 -> Failure.RateLimited
+            else -> Failure.Unexpected
+        })
+    }
+}

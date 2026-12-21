@@ -25,6 +25,11 @@ system camera, photo picker, and document picker only give the app the files
 you select. Canceling a picker leaves your form in place. If an upload fails
 after the item saves, retry the file from the same form.
 
+Use **Files** to find and upload group files and **Inbox** to resume drafts and
+review items. **Settings** opens reports and Trash for the current inventory.
+See the [Android screenshot gallery](screenshots/README.md) for all tested
+device layouts and themes.
+
 To switch servers, use **Change server** on the sign-in screen or under
 **Settings**. Once confirmed, the change ends the previous local session and
 cancels its requests. Sign in again on the selected server.
@@ -41,9 +46,8 @@ against a build from that change.
   that matches the server hostname.
 - If the response is unexpected, make sure the address points to Inventario
   rather than a sign-in gateway or a different service.
-- If edit controls are absent, check your role in the current inventory. On
-  server v0.8.0, viewers can see the item and its file list. Opening an
-  attachment requires edit access.
+- If edit controls are absent, check your role in the current inventory.
+  Viewers can browse items and open their attachments.
 
 ## Build and test
 
@@ -67,7 +71,7 @@ emulator, install the two APKs, then run:
 
 ```bash
 adb shell am instrument -w -e server http://10.0.2.2:33450 \
-  com.github.denisvmedia.inventario.debug.test/androidx.test.runner.AndroidJUnitRunner
+  uk.vojt.denis.inventario.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 The smoke test imports a photo using the system picker, checks the saved item
@@ -75,6 +79,10 @@ and attachment through the server, refreshes a changed area, and opens the
 item as a viewer in the tablet layout.
 
 ## Release Android
+
+The application ID is `uk.vojt.denis.inventario`. The app installs separately
+from the APK published with `android/v0.1.0`. Connect to the same server and
+sign in again in the new installation.
 
 Update `versionName` and increment the Android `versionCode` in
 [`version.properties`](version.properties). Merge with Android checks

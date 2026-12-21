@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: 7cfb8ef91e2e480e4aa922cb3c329a3c8a30673c
+sourceHash: 7947a13cd72af1667b57101f7d1e81b9bf96b9b2
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -24,6 +24,10 @@ V části **Položky** můžete hledat podle názvu nebo inventárního čísla.
 položku nebo oblast aktuálního inventáře. Štítek můžete načíst fotoaparátem
 nebo z fotografie. Na široké obrazovce vidíte seznam i podrobnosti vedle sebe.
 
+Filtrem nad seznamem vyberete oblast, typ nebo stav položky a změníte řazení.
+Vlastníci a správci skupiny mohou v části **Místa** přidávat a upravovat
+umístění i oblasti. Po smazání místa zůstanou jeho položky v inventáři bez oblasti.
+
 V aktualizovaném rozhraní pro Android se u položky v seznamu zobrazuje
 titulní fotografie, pokud je k dispozici. Jinak se zobrazí ikona typu
 položky. Klepnutím na titulní fotografii v podrobnostech ji zvětšíte.
@@ -36,13 +40,34 @@ položky, přesouvat je a přikládat fotografie či účtenky. Pokud se přílo
 nenahraje, ale položka se už uložila, stiskněte **Zkusit znovu** ve stejném
 formuláři.
 
+V nabídce akcí položky zvolte **Změnit stav** a zaznamenejte prodej, ztrátu
+nebo jinou změnu stavu. Volbou **Připojit dokument** přidáte odkaz na externí
+dokument, například z Paperless-ngx. V části **Soubory** můžete hledat a
+nahrávat soubory inventáře. V editoru položky lze připojit i existující soubor.
+V nabídce podporovaného souboru zvolte **Vyhledat položky skenováním**.
+Jakmile server skenování dokončí, výsledky najdete v části **Doručené**.
+
+Ve formuláři nové položky zvolte **Uložit koncept**. Později jej najdete v
+části **Doručené** spolu s položkami ke kontrole a dávkami ze souborů.
+V **Nastavení** zvolte **Otevřít koš** a obnovte položky nebo soubory. Volba
+**Otevřít přehledy** zobrazí souhrn inventáře, počty záruk a export CSV pro
+pojištění.
+
+Výpůjčky, údržbu, sdílení a další webové nástroje najdete v **Nastavení**
+pod volbou **Další nástroje inventáře**. Stránky vašeho serveru se otevřou
+v kartě prohlížeče Androidu. Volba **Otevřít celou položku na webu** v
+nabídce položky zpřístupní úpravy dalších polí.
+
 Pokud se ukládání nové položky přeruší, stiskněte **Zkusit znovu** a potvrďte
 uložení, než budete pokračovat v úpravách.
 
-Na serveru v0.8.0 uživatelé s přístupem jen pro čtení vidí položku i seznam
-souborů. K otevření přílohy je třeba právo úprav.
+Uživatelé s přístupem jen pro čtení mohou procházet položky a otevírat přílohy.
 
 ## Změna serveru a potíže s připojením {#change-servers-or-fix-a-connection}
+
+Identifikátor aplikace pro Android je nyní `uk.vojt.denis.inventario`.
+Pokud máte APK z vydání `android/v0.1.0`, Android tuto verzi nainstaluje
+samostatně. V nové instalaci se připojte ke svému serveru a znovu se přihlaste.
 
 Volba **Změnit server** je v **Nastavení** a na přihlašovací obrazovce.
 Aplikace používá předchozí připojení, dokud nepotvrdíte nové. Pak ukončí

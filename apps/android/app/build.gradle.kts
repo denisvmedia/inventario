@@ -10,11 +10,11 @@ val releaseVersion = Properties().apply {
 }
 
 android {
-    namespace = "com.github.denisvmedia.inventario"
+    namespace = "uk.vojt.denis.inventario"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.github.denisvmedia.inventario"
+        applicationId = "uk.vojt.denis.inventario"
         minSdk = 26
         targetSdk = 36
         versionCode = releaseVersion.getProperty("versionCode").toInt()
@@ -50,6 +50,7 @@ dependencies {
     val compose = platform("androidx.compose:compose-bom:2025.10.01")
     implementation(compose)
     implementation("androidx.activity:activity-compose:1.11.0")
+    implementation("androidx.browser:browser:1.10.0")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")

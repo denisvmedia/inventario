@@ -13,12 +13,17 @@ on:
       - 'go/apiserver/groups*.go'
       - 'go/apiserver/commodities.go'
       - 'go/apiserver/commodity_drafts.go'
+      - 'go/apiserver/commodity_covers.go'
       - 'go/apiserver/item_types.go'
       - 'go/apiserver/areas.go'
       - 'go/apiserver/locations.go'
       - 'go/apiserver/files*.go'
       - 'go/apiserver/uploads*.go'
       - 'go/apiserver/document_references*.go'
+      - 'go/apiserver/inbox.go'
+      - 'go/apiserver/intake*.go'
+      - 'go/apiserver/trash.go'
+      - 'go/apiserver/values.go'
       - 'go/apiserver/apiserver.go'
       - 'go/apiserver/middlewares.go'
       - 'go/apiserver/csrf_middleware.go'
@@ -35,6 +40,10 @@ on:
       - 'go/jsonapi/files.go'
       - 'go/jsonapi/groups.go'
       - 'go/jsonapi/document_references.go'
+      - 'go/jsonapi/inbox.go'
+      - 'go/jsonapi/intake.go'
+      - 'go/jsonapi/trash.go'
+      - 'go/jsonapi/values.go'
       - 'go/models/area.go'
       - 'go/models/location*.go'
       - 'go/models/group_membership.go'
@@ -43,19 +52,32 @@ on:
       - 'go/models/item_type.go'
       - 'go/models/user.go'
       - 'go/models/file*.go'
+      - 'go/models/document_reference.go'
+      - 'go/models/intake*.go'
       - 'go/services/auth_rate_limiter.go'
       - 'go/services/group_service.go'
       - 'go/services/mfa_service.go'
       - 'go/services/commodity_draft_service.go'
+      - 'go/services/commodity_cover_service.go'
+      - 'go/services/commodity_scan_service.go'
+      - 'go/services/commodityquery/*.go'
+      - 'go/internal/valuation/*.go'
       - 'go/services/file_link_service.go'
       - 'go/services/file_service.go'
       - 'go/services/file_signing_service.go'
+      - 'go/services/thumbnail_sizes.go'
+      - 'go/services/entity_service.go'
+      - 'go/services/inbox_service.go'
+      - 'go/services/intake*.go'
+      - 'go/services/trash_service.go'
       - 'go/registry/**/areas.go'
       - 'go/registry/**/commodities.go'
       - 'go/registry/**/commodity_drafts.go'
       - 'go/registry/**/document_references.go'
       - 'go/registry/**/file_links.go'
       - 'go/registry/**/files.go'
+      - 'go/registry/**/intake*.go'
+      - 'go/registry/**/trash.go'
       - 'go/registry/**/group_memberships.go'
       - 'go/registry/**/item_types.go'
       - 'go/registry/**/location_groups.go'
@@ -64,6 +86,7 @@ on:
       - 'go/registry/**/users.go'
       - 'go/appctx/auth_cookie.go'
       - '!go/**/*_test.go'
+      - '!apps/android/screenshots/**'
   push:
     branches: [master]
     paths: *inputs
@@ -198,7 +221,7 @@ jobs:
           adb -s "$serial" install "$app/debug/app-debug.apk"
           adb -s "$serial" install "$app/androidTest/debug/app-debug-androidTest.apk"
           adb -s "$serial" shell am instrument -w -e server http://10.0.2.2:33450 \
-            com.github.denisvmedia.inventario.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/android-smoke.log"
+            uk.vojt.denis.inventario.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/android-smoke.log"
           grep -Eq '^OK \([1-9][0-9]* tests?\)' "$RUNNER_TEMP/android-smoke.log"
       - name: Build Android App Bundle
         if: github.ref_type == 'tag'

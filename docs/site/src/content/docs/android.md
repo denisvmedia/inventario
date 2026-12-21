@@ -22,6 +22,11 @@ Tap **Scan a QR label** to open an item or area label from the current
 inventory. Scan with the camera or choose an existing picture of the label.
 A wide screen shows the item list and the selected item side by side.
 
+Tap the filter above the list to select an area, item type, or status, or to
+change the sort order. Group owners and admins can add or edit locations
+and areas in **Places**. Deleting a place leaves its items in the inventory
+without an area.
+
 In the updated Android interface, **Items** shows a cover photo when one is
 available and an icon for the item type otherwise. Tap the cover in the item
 details to see a larger photo.
@@ -33,13 +38,34 @@ documents. Members with edit access can add or edit items, change the area,
 and attach a photo or receipt using the system pickers or camera. If an
 attachment fails after the item saves, use **Try again** in the same form.
 
+Open the item's actions menu and choose **Change status** to record a sale,
+loss, or another status change. Use **Link a document** to attach an external
+address, such as a document from Paperless-ngx. In **Files**, you can search
+and upload files for the inventory. The item editor can also attach an
+existing file.
+Choose **Scan for items** from a supported file's menu and review the
+results in **Inbox** after the server finishes scanning.
+
+Choose **Save draft** in the new item form to come back to it later in
+**Inbox**. The inbox also shows items for review and batches from files.
+Open **View Trash** in **Settings** to restore items or files. **View reports**
+shows inventory totals, warranty counts, and a CSV export for insurance.
+
+For loans, maintenance, sharing, and other web tools, open **More inventory
+tools** in **Settings**. These pages open in an Android browser tab on your
+server. Use **Open full item page on web** from the item actions for editing
+additional fields on the full item page.
+
 If saving a new item is interrupted, tap **Try again** to confirm the save
 before making more edits.
 
-On server v0.8.0, viewers can see the item and its file list. Opening an
-attachment requires edit access.
+Viewers can browse items and open attachments.
 
 ## Change servers or fix a connection
+
+The Android package ID is now `uk.vojt.denis.inventario`. If you installed the
+APK from `android/v0.1.0`, Android installs this version separately. In the
+new installation, connect to your existing server and sign in again.
 
 Choose **Change server** in **Settings** or on the sign-in screen. The app
 keeps the previous connection until you confirm the new one. Changing servers
