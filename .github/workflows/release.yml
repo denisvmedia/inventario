@@ -164,6 +164,19 @@ jobs:
           fi
           echo "::warning::no notes for ${TAG} in .github/release-notes/ or CHANGELOG.md; goreleaser will generate the changelog from commits"
 
+      - name: Select backend release tags
+        # The Android and Apple release tags share Git history with the backend.
+        # GoReleaser's default tag discovery also sees their tags in snapshots.
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            current="$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD)"
+          else
+            current="$GITHUB_REF_NAME"
+          fi
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "refs/tags/${current}^" 2>/dev/null || true)"
+          printf 'GORELEASER_CURRENT_TAG=%s\nGORELEASER_PREVIOUS_TAG=%s\n' "$current" "$previous" >> "$GITHUB_ENV"
+
       - name: Run GoReleaser
         # PR runs the snapshot dry-run (no GitHub Release upload, no signing,
         # no SBOM); tag push runs the real release.
