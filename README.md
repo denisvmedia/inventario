@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="https://github.com/denisvmedia/inventario/releases/latest"><img src="https://img.shields.io/github/v/release/denisvmedia/inventario?sort=semver" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/denisvmedia/inventario" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/denisvmedia/inventario" alt="MIT license for the server and web app"></a>
 </p>
 
 <picture>
@@ -128,4 +128,8 @@ Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes, and n
 
 ## License
 
-Inventario is released under the [MIT License](LICENSE) by [Denis Voytyuk](https://github.com/denisvmedia).
+The Inventario server and web app are released under the [MIT License](LICENSE)
+by [Denis Voytyuk](https://github.com/denisvmedia). The Android app is distributed
+under the [PolyForm Strict License 1.0.0](apps/android/LICENSE). The
+[Android v0.1.0 release](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
+was published under MIT.

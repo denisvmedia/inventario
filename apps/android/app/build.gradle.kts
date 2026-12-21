@@ -9,12 +9,21 @@ val releaseVersion = Properties().apply {
     rootProject.file("version.properties").inputStream().use(::load)
 }
 
+val licenseAssets = layout.buildDirectory.dir("generated/license-assets")
+val bundleLicenses = tasks.register<Sync>("bundleLicenses") {
+    from(rootProject.file("LICENSE"))
+    from(rootProject.file("THIRD_PARTY_NOTICES"))
+    into(licenseAssets)
+}
+tasks.named("preBuild") { dependsOn(bundleLicenses) }
+
 android {
-    namespace = "com.github.denisvmedia.inventario"
+    sourceSets.named("main") { assets.srcDir(licenseAssets) }
+    namespace = "uk.vojt.denis.inventario"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.github.denisvmedia.inventario"
+        applicationId = "uk.vojt.denis.inventario"
         minSdk = 26
         targetSdk = 36
         versionCode = releaseVersion.getProperty("versionCode").toInt()
@@ -50,6 +59,7 @@ dependencies {
     val compose = platform("androidx.compose:compose-bom:2025.10.01")
     implementation(compose)
     implementation("androidx.activity:activity-compose:1.11.0")
+    implementation("androidx.browser:browser:1.10.0")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")

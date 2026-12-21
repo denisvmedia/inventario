@@ -1,4 +1,4 @@
-<!-- sourceHash: ac4c7e2a728bb5a86694ab4fbb54427f7ecbf90d -->
+<!-- sourceHash: a10233cc531278fdb45c45e8c7b3f64887675959 -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/denisvmedia/inventario/releases/latest"><img src="https://img.shields.io/github/v/release/denisvmedia/inventario?sort=semver" alt="Последний релиз"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/denisvmedia/inventario" alt="Лицензия: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/denisvmedia/inventario" alt="Лицензия MIT для сервера и веб-приложения"></a>
 </p>
 
 <picture>
@@ -129,4 +129,8 @@ cd inventario/example
 
 ## Лицензия
 
-Inventario распространяется по [лицензии MIT (на английском)](LICENSE). Автор: [Denis Voytyuk](https://github.com/denisvmedia).
+Сервер и веб-приложение Inventario от [Denis Voytyuk](https://github.com/denisvmedia)
+распространяются по [лицензии MIT (на английском)](LICENSE). Приложение для Android
+распространяется по [лицензии PolyForm Strict 1.0.0 (на английском)](apps/android/LICENSE).
+[Версия Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
+была выпущена по MIT.

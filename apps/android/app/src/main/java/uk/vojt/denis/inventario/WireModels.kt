@@ -1,0 +1,168 @@
+package uk.vojt.denis.inventario
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal fun obj(vararg pairs: Pair<String, Any?>): JSONObject = JSONObject().apply {
+    pairs.forEach { (key, value) -> put(key, value ?: JSONObject.NULL) }
+}
+
+internal fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key)
+internal fun JSONArray.objects() = List(length(), ::getJSONObject)
+internal fun JSONObject.rows() = getJSONArray("data").objects()
+internal fun JSONObject.resource() = getJSONObject("data")
+internal fun JSONObject.attributes() = getJSONObject("attributes")
+internal fun resource(type: String, attributes: JSONObject, id: String? = null) =
+    obj("type" to type, "attributes" to attributes).apply { if (id != null) put("id", id) }
+
+internal data class Account(val id: String, val name: String, val email: String)
+internal data class Group(val id: String, val slug: String, val name: String, val currency: String, val role: String) {
+    val canWrite get() = role in setOf("user", "admin", "owner")
+    val canManagePlaces get() = role == "admin" || role == "owner"
+}
+internal data class Place(val id: String, val name: String, val address: String)
+internal data class Area(val id: String, val locationId: String, val name: String)
+internal data class ItemType(val slug: String, val name: String)
+internal enum class CoverSize(val targetPixels: Int) { Row(180), Tile(360), Detail(680) }
+internal data class ItemCover(val fileId: String, val small: String, val medium: String, val large: String) {
+    fun preview(size: CoverSize): String = when (size) {
+        CoverSize.Row -> small.ifBlank { medium }.ifBlank { large }
+        CoverSize.Tile -> medium.ifBlank { large }.ifBlank { small }
+        CoverSize.Detail -> large.ifBlank { medium }.ifBlank { small }
+    }
+}
+internal data class Item(
+    val id: String, val name: String, val brand: String, val model: String, val serial: String, val comments: String,
+    val areaId: String?, val type: String, val status: String, val count: Int, val asset: String, val revision: Long?,
+    val cover: ItemCover? = null,
+    val statusDate: String = "", val statusNote: String = "", val salePrice: String = "", val draft: Boolean = false,
+    val currentPrice: String = "", val purchasePrice: String = "", val purchaseCurrency: String = "",
+    val warrantyExpiresAt: String = "",
+)
+internal data class Page<T>(
+    val entries: List<T>, val hasMore: Boolean, val total: Int? = null, val selectionDigest: String? = null,
+)
+internal data class AttachmentLink(val id: String, val entityType: String, val entityId: String, val bucket: String)
+internal data class AttachmentUrls(val original: String, val preview: String) {
+    fun address(thumbnail: Boolean): String = if (thumbnail) preview else original
+}
+internal data class Attachment(
+    val id: String, val title: String, val mime: String, val category: String,
+    val links: List<AttachmentLink> = emptyList(),
+    val urls: AttachmentUrls? = null,
+)
+internal data class Reference(val id: String, val title: String, val url: String)
+internal data class Draft(val id: String, val revision: Long, val values: JSONObject = JSONObject())
+internal data class InboxEntry(val id: String, val kind: String, val title: String, val type: String)
+internal data class ItemFields(
+    val name: String, val brand: String, val model: String, val serial: String, val comments: String, val areaId: String?,
+    val type: String? = null, val count: Int? = null,
+) {
+    fun applyTo(target: JSONObject): JSONObject = target.apply {
+        put("name", name.trim())
+        if (text("short_name").isBlank()) put("short_name", name.trim().takeRunes(40))
+        put("brand", brand.trim())
+        put("model", model.trim())
+        put("serial_number", serial.trim())
+        put("comments", comments.trim())
+        put("area_id", areaId ?: JSONObject.NULL)
+        type?.let { put("type", it) }
+        count?.let { put("count", it) }
+    }
+}
+
+internal fun String.takeRunes(limit: Int): String =
+    substring(0, offsetByCodePoints(0, minOf(limit, codePointCount(0, length))))
+
+internal object Wire {
+    fun account(data: JSONObject) = Account(
+        data.getString("id"), data.text("name"), data.text("email"),
+    )
+
+    fun group(row: JSONObject) = row.attributes().let {
+        Group(row.getString("id"), it.getString("slug"), it.getString("name"),
+            it.text("group_currency"), it.text("current_user_role"))
+    }
+
+    fun place(row: JSONObject) = row.attributes().let {
+        Place(row.getString("id"), it.getString("name"), it.text("address"))
+    }
+
+    fun area(row: JSONObject) = row.attributes().let {
+        Area(row.getString("id"), it.getString("location_id"), it.getString("name"))
+    }
+
+    fun itemType(row: JSONObject): ItemType = row.attributes().let {
+        ItemType(it.getString("slug"), it.text("name"))
+    }
+
+    fun item(row: JSONObject, cover: JSONObject? = null) = row.attributes().let {
+        Item(row.getString("id"), it.getString("name"), it.text("brand"), it.text("model"),
+            it.text("serial_number"), it.text("comments"), it.text("area_id").ifBlank { null },
+            it.text("type"), it.text("status"), it.optInt("count", 1),
+            it.optInt("asset_number").takeIf { n -> n > 0 }?.let { n -> "A-${n.toString().padStart(4, '0')}" }.orEmpty(),
+            it.optLong("revision").takeIf { revision -> revision > 0 }, itemCover(cover),
+            it.text("status_date"), it.text("status_note"), it.text("sale_price"), it.optBoolean("draft"),
+            it.text("current_price"), it.text("original_price"), it.text("original_price_currency"),
+            it.text("warranty_expires_at"))
+    }
+
+    fun itemCover(data: JSONObject?): ItemCover? {
+        val file = data?.text("file_id")?.takeIf(String::isNotBlank) ?: return null
+        val sizes = data.optJSONObject("thumbnails") ?: return null
+        return ItemCover(file, sizes.text("small"), sizes.text("medium"), sizes.text("large"))
+            .takeIf { it.preview(CoverSize.Row).isNotBlank() }
+    }
+
+    fun file(row: JSONObject, urls: JSONObject? = null) = (row.optJSONObject("attributes") ?: row).let {
+        val links = it.optJSONArray("links")?.objects().orEmpty().map { link ->
+            AttachmentLink(link.getString("id"), link.text("entity_type"), link.text("entity_id"), link.text("meta"))
+        }
+        Attachment(row.getString("id"), it.text("title").ifBlank { it.text("path") }, it.text("mime_type"),
+            it.text("category"), links, urls?.let(::attachmentUrls))
+    }
+
+    fun files(body: JSONObject): List<Attachment> {
+        val links = body.optJSONObject("meta")?.optJSONObject("signed_urls")
+        return body.rows().map { file(it, links?.optJSONObject(it.getString("id"))) }
+    }
+
+    fun attachmentUrls(data: JSONObject): AttachmentUrls {
+        val sizes = data.optJSONObject("thumbnails")
+        return AttachmentUrls(data.text("url"),
+            sizes?.let { it.text("medium").ifBlank { it.text("small") } }.orEmpty())
+    }
+
+    fun reference(row: JSONObject) = row.attributes().let {
+        Reference(row.getString("id"), it.text("title"), it.getString("url"))
+    }
+
+    fun draft(body: JSONObject) = body.resource().let {
+        val attributes = it.attributes()
+        Draft(it.getString("id"), attributes.getLong("revision"), attributes.optJSONObject("values") ?: JSONObject())
+    }
+
+    fun inboxEntry(row: JSONObject) =
+        InboxEntry(row.getString("id"), row.getString("kind"), row.text("title"), row.text("item_type"))
+
+    val writableItemFields = setOf(
+        "short_name", "type", "status", "count", "purchase_date", "original_price", "original_price_currency",
+        "converted_original_price", "current_price", "sale_price", "status_date", "status_note", "warranty_expires_at",
+        "warranty_notes", "seller_id", "tags", "urls", "extra_serial_numbers", "part_numbers", "custom_fields", "draft",
+        "cover_file_id",
+    )
+
+    fun editAttributes(current: JSONObject, fields: ItemFields): JSONObject = fields.applyTo(JSONObject().apply {
+        writableItemFields.filter(current::has).forEach { put(it, current.get(it)) }
+    })
+
+    fun draftValues(fields: ItemFields, type: String, existing: JSONObject = JSONObject()): JSONObject =
+        fields.applyTo(JSONObject(existing.toString()).put("type", type)).apply {
+        if (fields.areaId == null) remove("area_id")
+    }
+
+    fun newAttributes(fields: ItemFields, currency: String, type: String, draftValues: JSONObject = JSONObject()): JSONObject =
+        fields.applyTo(obj("type" to type, "status" to "in_use", "count" to 1, "original_price_currency" to currency).apply {
+            writableItemFields.filter { it != "draft" && !draftValues.isNull(it) }.forEach { put(it, draftValues.get(it)) }
+        })
+}

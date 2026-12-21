@@ -21,15 +21,33 @@ class RoutingTest(unittest.TestCase):
         self.check_paths(["apps/android/app/src/main/AndroidManifest.xml"], (True, False))
         self.check_paths([".github/workflows/android.yml"], (True, False))
         self.check_paths(["apps/android/README.md"], (False, False))
+        self.check_paths(["apps/android/screenshots/phone-portrait-light/04-item.webp"], (False, False))
 
     def test_api_implementation_changes_use_the_changed_server(self):
         for path in (
             "go/apiserver/item_types.go",
+            "go/apiserver/inbox.go",
+            "go/apiserver/intake.go",
+            "go/apiserver/trash.go",
+            "go/apiserver/commodity_covers.go",
+            "go/apiserver/commodity_loans.go",
+            "go/apiserver/commodity_services.go",
+            "go/apiserver/commodity_reminders.go",
+            "go/jsonapi/upcoming.go",
+            "go/services/upcoming_service.go",
+            "go/services/commodityquery/query.go",
+            "go/services/commodity_cover_service.go",
+            "go/services/commodity_scan_service.go",
+            "go/services/thumbnail_sizes.go",
+            "go/internal/valuation/valuation.go",
             "go/services/group_service.go",
             "go/registry/postgres/commodities.go",
             "go/registry/memory/file_links.go",
             "go/registry/memory/users.go",
             "go/registry/postgres/refresh_tokens.go",
+            "go/registry/postgres/trash.go",
+            "go/registry/postgres/commodity_reminders.go",
+            "go/registry/memory/maintenance_schedules.go",
         ):
             with self.subTest(path=path):
                 self.check_paths([path], (True, True))
@@ -37,8 +55,8 @@ class RoutingTest(unittest.TestCase):
     def test_unrelated_changes_skip_android(self):
         self.check_paths([
             "frontend/src/pages/Overview.tsx",
-            "go/apiserver/commodity_loans.go",
-            "go/registry/postgres/commodity_reminders.go",
+            "go/apiserver/commodities_bulk.go",
+            "go/registry/postgres/saved_views.go",
             "go/services/commodity_draft_service_test.go",
         ], (False, False))
 
