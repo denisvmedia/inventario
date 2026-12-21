@@ -154,6 +154,7 @@ jobs:
       - name: Smoke test on Android 16
         env:
           INVENTARIO_SMOKE_READY: ${{ runner.temp }}/inventario-smoke-ready
+          INVENTARIO_SMOKE_SERVER_LOG: ${{ runner.temp }}/server.log
         run: |
           set -euo pipefail
           app=apps/android/app/build/outputs/apk
@@ -169,12 +170,12 @@ jobs:
           serial=emulator-5554
           emulator -avd inventario -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
-          apps/android/tools/start-smoke-server.sh "$RUNNER_TEMP/inventario-android-fixture" > "$RUNNER_TEMP/server.log" 2>&1 &
+          apps/android/tools/start-smoke-server.sh "$RUNNER_TEMP/inventario-android-fixture" > "$RUNNER_TEMP/server-wrapper.log" 2>&1 &
           server_pid=$!
           trap 'kill "$emulator_pid" "$server_pid" 2>/dev/null || true' EXIT
           for _ in {1..120}; do
             if ! kill -0 "$emulator_pid" "$server_pid" 2>/dev/null; then
-              tail -50 "$RUNNER_TEMP/emulator.log" "$RUNNER_TEMP/server.log" >&2
+              tail -50 "$RUNNER_TEMP/emulator.log" "$RUNNER_TEMP/server-wrapper.log" >&2
               exit 1
             fi
             if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 && -f "$INVENTARIO_SMOKE_READY" ]]; then break; fi
@@ -222,6 +223,7 @@ jobs:
           path: |
             ${{ runner.temp }}/emulator.log
             ${{ runner.temp }}/server.log
+            ${{ runner.temp }}/server-wrapper.log
             ${{ runner.temp }}/android-smoke.log
             apps/android/app/build/reports/
 

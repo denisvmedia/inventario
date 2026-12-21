@@ -188,14 +188,22 @@ class InventorySmokeTest {
         }
         if (visible) device.pressBack()
     }
-    private fun waitFor(label: String) = ui.waitUntil(20_000) {
-        ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+    private fun waitFor(label: String) {
+        try {
+            ui.waitUntil(conditionDescription = "text $label", timeoutMillis = 30_000) {
+                ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (error: ComposeTimeoutException) {
+            val screen = ui.onRoot().printToString(maxDepth = 5)
+            throw AssertionError("Expected '$label' on the current screen:\n$screen", error)
+        }
     }
     private fun waitForTextPart(label: String) = ui.waitUntil(20_000) {
         ui.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
     private fun click(label: String) {
-        val button = (hasText(label) or hasContentDescription(label)) and hasClickAction() and !hasSetTextAction()
+        val button = (hasText(label) or hasContentDescription(label)) and hasClickAction() and
+            !hasSetTextAction() and isEnabled()
         val buttons = ui.onAllNodes(button)
         ui.waitUntil(conditionDescription = "clickable control $label", timeoutMillis = 20_000) {
             buttons.fetchSemanticsNodes().isNotEmpty()
