@@ -14,6 +14,31 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Added
+
+- Android can sign in through a server's configured OAuth providers, including
+  Authelia. The sign-in opens in the browser and returns to the app to finish
+  login, including any Inventario two-factor challenge.
+
+### Changed
+
+- Inventario for Android is distributed under the PolyForm Strict License 1.0.0.
+  **About and licenses** opens the bundled license and third-party notices
+  before sign-in or from **Settings**.
+  ([#3463](https://github.com/denisvmedia/inventario/pull/3463))
+
+### Fixed
+
+- Android can keep using or retry signing out of a session after a local
+  credential storage failure ([#3460](https://github.com/denisvmedia/inventario/pull/3460)).
+- Android flags changes in the shared scan review and asks for a fresh export
+  if inventory pages disagree during insurance CSV preparation
+  ([#3460](https://github.com/denisvmedia/inventario/pull/3460)).
+- Viewers can open and download photos and documents in their own group,
+  including Android item attachments. [#3453](https://github.com/denisvmedia/inventario/issues/3453)
+
 ## [0.8.0] - 2026-12-21
 
 ### Added
@@ -3387,7 +3412,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/denisvmedia/inventario/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/denisvmedia/inventario/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/denisvmedia/inventario/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/denisvmedia/inventario/compare/v0.5.1...v0.6.0
