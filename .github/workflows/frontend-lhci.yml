@@ -17,6 +17,9 @@ name: Frontend Lighthouse CI
 
 on:
   push:
+    paths-ignore:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
     branches:
       - master
   pull_request:

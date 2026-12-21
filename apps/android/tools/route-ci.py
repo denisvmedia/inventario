@@ -1,0 +1,91 @@
+"""Route Android CI from the merge diff and the API surface used by the app."""
+
+import argparse
+import json
+import re
+import subprocess
+from pathlib import Path
+
+SWAGGER = "go/docs/swagger.json"
+GROUP = "/g/{groupSlug}"
+PATHS = {
+    "/auth/login", "/auth/login/mfa", "/auth/logout", "/auth/refresh", "/auth/me", "/feature-flags", "/groups",
+    *(GROUP + suffix for suffix in (
+        "/areas", "/locations", "/item-types", "/commodities", "/commodities/{commodityID}", "/drafts", "/drafts/{draftID}/promote",
+        "/files", "/files/{fileID}/links", "/files/{fileID}/signed-url", "/uploads/file", "/document-references",
+    )),
+}
+# Keep the workflow's path prefilter in sync with this API boundary.
+SERVER = re.compile(
+    r"go/(?:apiserver/(?:apiserver|auth|auth_email|auth_mfa|feature_flags|groups\w*|commodities|commodity_drafts|"
+    r"item_types|areas|locations|files\w*|uploads\w*|document_references\w*|middlewares|csrf_middleware|"
+    r"jwt_middleware|signed_url_middleware|security_middleware|tenant_context)|"
+    r"jsonapi/(?:auth|areas|locations|commodities|commodity_drafts|item_types|files|groups|document_references)|"
+    r"models/(?:area|location\w*|group_membership|commodity|commodity_draft|item_type|user|file\w*)|"
+    r"registry/(?:[^/]+/)*(?:areas|commodities|commodity_drafts|document_references|file_links|files|"
+    r"group_memberships|item_types|location_groups|locations|refresh_tokens|users)|"
+    r"services/(?:auth_rate_limiter|group_service|mfa_service|commodity_draft_service|file_link_service|file_service|"
+    r"file_signing_service)|appctx/auth_cookie)\.go"
+)
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+
+def schema(ref):
+    document = json.loads(git("show", f"{ref}:{SWAGGER}"))
+    paths = {path: operations for path, operations in document["paths"].items() if path in PATHS}
+    definitions = {}
+    pending = set(re.findall(r'"#/definitions/([^"]+)"', json.dumps(paths)))
+    while pending:
+        name = pending.pop()
+        if name in definitions:
+            continue
+        definition = document["definitions"][name]
+        definitions[name] = definition
+        pending.update(re.findall(r'"#/definitions/([^"]+)"', json.dumps(definition)))
+    return paths, definitions
+
+
+def route(base, head):
+    changed = set(git("diff", "--name-only", "-z", base, head).decode().split("\0")) - {""}
+    android = any(
+        name.startswith("apps/android/") and not name.endswith((".md", ".gitignore"))
+        for name in changed
+    ) or ".github/workflows/android.yml" in changed
+    server = any(SERVER.fullmatch(name) and not name.endswith("_test.go") for name in changed)
+    contract = SWAGGER in changed and schema(base) != schema(head)
+    return android or server or contract, server or contract
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base")
+    parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--tag")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    if args.tag:
+        properties = dict(line.split("=", 1) for line in Path("apps/android/version.properties").read_text().splitlines())
+        if args.tag != f"android/v{properties['versionName']}" or not re.fullmatch(r"android/v\d+\.\d+\.\d+", args.tag):
+            raise SystemExit("Android tag must match versionName in apps/android/version.properties")
+        current_code = int(properties["versionCode"])
+        for previous in git("tag", "--list", "android/v*").decode().splitlines():
+            if previous == args.tag:
+                continue
+            older = dict(line.split("=", 1) for line in
+                         git("show", f"{previous}:apps/android/version.properties").decode().splitlines())
+            if int(older["versionCode"]) >= current_code:
+                raise SystemExit("Increment Android versionCode before cutting a new release")
+        run, server = True, False
+    elif args.base:
+        run, server = route(args.base, args.head)
+    else:
+        raise SystemExit("Supply a Git base for a change or an Android tag for a release")
+    with args.output.open("a") as out:
+        print(f"run={str(run).lower()}\nserver={str(server).lower()}", file=out)
+
+
+if __name__ == "__main__":
+    main()

@@ -18,6 +18,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
   push:
+    paths-ignore:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
     branches: [master]
     tags: ['v*']
 

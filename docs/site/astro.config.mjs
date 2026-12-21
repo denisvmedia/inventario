@@ -132,7 +132,7 @@ export default defineConfig({
         {
           label: 'Install',
           translations: { cs: 'Instalace', ru: 'Установка' },
-          items: [{ slug: 'self-hosting' }, { slug: 'sign-in-providers' }],
+          items: [{ slug: 'android' }, { slug: 'self-hosting' }, { slug: 'sign-in-providers' }],
         },
         {
           label: 'Help',

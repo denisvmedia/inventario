@@ -1,0 +1,230 @@
+package com.github.denisvmedia.inventario
+
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.provider.MediaStore
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class InventorySmokeTest {
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context get() = instrumentation.targetContext
+    private val device get() = UiDevice.getInstance(instrumentation)
+    private val password = "TestPassword123"
+
+    @Test fun importPhotoSaveReopenAndReadOnTablet() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val rawEndpoint = arguments.getString("server")
+        assumeTrue("Set the isolated Android smoke backend with -e server", !rawEndpoint.isNullOrBlank())
+        val address = rawEndpoint!!
+        val endpoint = Endpoint.parse(address, allowLocalHttp = true)
+        val helper = Connection(endpoint)
+        val photo = addPhoto()
+        val name = "Android smoke drill " + UUID.randomUUID().toString().take(7)
+        try {
+            val group = runBlocking {
+                helper.login("admin@test-org.com", password)
+                InventoryApi(helper).groups().single { it.role == "owner" }
+            }
+            configure(address)
+            login("admin@test-org.com")
+            pickGroup(group.name)
+            val webItem = arguments.getString("webItem")
+            val webArea = arguments.getString("webArea")
+            if (webItem != null && webArea != null) {
+                field("Search items or asset IDs").performTextReplacement(webItem)
+                waitFor(webItem)
+                hideKeyboard()
+                click(webItem)
+                waitFor("Edit item")
+                click("Refresh")
+                waitForTextPart(webArea)
+                waitFor("image/jpeg")
+                return
+            }
+            click("Add item")
+            field("Item name").performTextReplacement(name)
+            ui.activityRule.scenario.recreate()
+            field("Item name").assertTextContains(name)
+            hideKeyboard()
+            click("Attach a file")
+            click("Choose a photo")
+            choosePhoto()
+            waitFor("Remove selected file")
+            click("Save")
+            waitFor("Edit item")
+            waitFor("image/jpeg")
+
+            val updatedArea = runBlocking {
+                val api = InventoryApi(helper)
+                val found = api.items(group.slug, name).entries.single { it.name == name }
+                assertEquals(1, api.files(group.slug, found.id, 1).entries.size)
+                val location = api.areas(group.slug).first()
+                val current = api.item(group.slug, found.id)
+                api.update(group.slug, found.id, current.revision,
+                    ItemFields(current.name, current.brand, current.model, current.serial, current.comments, location.id))
+                val members = helper.api("groups", group.id, "members").rows()
+                val viewer = members.map { it.attributes() }
+                    .single { it.getJSONObject("user").getString("email") == "teammate@test-org.com" }
+                helper.api("groups", group.id, "members", viewer.getString("member_user_id"), method = "PATCH",
+                    body = obj("data" to resource("group_memberships", obj("role" to "viewer"))))
+                location
+            }
+
+            click("Refresh")
+            waitForTextPart(updatedArea.name)
+            click("Back")
+            field("Search items or asset IDs").performTextReplacement(name)
+            waitFor(name)
+            click(name)
+            waitFor("Edit item")
+            click("Back")
+
+            click("Settings")
+            click("Sign out")
+            login("teammate@test-org.com")
+            pickGroup(group.name)
+            waitFor("Items")
+            field("Search items or asset IDs").performTextReplacement(name)
+            waitFor(name)
+            hideKeyboard()
+            click(name)
+            waitFor("Files")
+            waitForTextPart(updatedArea.name)
+            ui.onNodeWithText("Edit item").assertDoesNotExist()
+            ui.onNodeWithText("Add item").assertDoesNotExist()
+
+            device.executeShellCommand("wm size 720x1080")
+            device.executeShellCommand("wm density 160")
+            click("Places")
+            click(updatedArea.name)
+            waitFor("Search items or asset IDs")
+            ui.waitUntil(conditionDescription = "area list with no prior item", timeoutMillis = 20_000) {
+                ui.onAllNodesWithText("Files").fetchSemanticsNodes().isEmpty()
+            }
+            click(name)
+            waitFor("Files")
+
+            device.executeShellCommand("wm size 1800x1200")
+            waitFor("Search items or asset IDs")
+            waitFor("Files")
+            waitForTextPart(updatedArea.name)
+            ui.onNodeWithText("Edit item").assertDoesNotExist()
+            device.setOrientationLeft()
+            waitFor("Search items or asset IDs")
+            waitFor("Files")
+        } finally {
+            helper.close()
+            try {
+                context.contentResolver.delete(photo, null, null)
+            } catch (_: SecurityException) {
+                // A virtual device can revoke ownership of a MediaStore row across installs.
+            } finally {
+                device.unfreezeRotation()
+                device.executeShellCommand("wm size reset")
+                device.executeShellCommand("wm density reset")
+            }
+        }
+    }
+
+    private fun configure(address: String) {
+        field("Server address").performTextReplacement(address)
+        click("Test connection")
+        waitFor("Server verified")
+        click("Use this server")
+    }
+
+    private fun login(email: String) {
+        waitFor("Sign in")
+        field("Email").performTextReplacement(email)
+        field("Password").performTextReplacement(password)
+        click("Sign in")
+    }
+
+    private fun pickGroup(name: String) {
+        ui.waitUntil(20000) {
+            ui.onAllNodesWithText("Choose an inventory").fetchSemanticsNodes().isNotEmpty() ||
+                ui.onAllNodesWithText("Search items or asset IDs").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (ui.onAllNodesWithText("Choose an inventory").fetchSemanticsNodes().isNotEmpty()) click(name)
+    }
+
+    private fun addPhoto(): android.net.Uri {
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "Android smoke photo.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/InventarioSmoke")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        })!!
+        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.rgb(34, 132, 71))
+        context.contentResolver.openOutputStream(uri)!!.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        bitmap.recycle()
+        context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+        return uri
+    }
+
+    private fun choosePhoto() {
+        val selector = By.descStartsWith("Photo taken on")
+        val thumbnail = device.wait(Until.findObject(selector), 12_000)
+        if (thumbnail == null) {
+            val tree = ByteArrayOutputStream().also(device::dumpWindowHierarchy).toString()
+            val visible = Regex("""(?:text|resource-id|content-desc)="[^"]+" """).findAll(tree)
+                .map { it.value.trim() }.distinct().joinToString()
+            fail("Photo Picker should display the test JPEG. Visible nodes: $visible")
+        }
+        thumbnail!!.click()
+    }
+
+    private fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label, substring = true))
+    private fun hideKeyboard() {
+        val visible = ui.runOnIdle {
+            ViewCompat.getRootWindowInsets(ui.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        if (visible) device.pressBack()
+    }
+    private fun waitFor(label: String) {
+        try {
+            ui.waitUntil(conditionDescription = "text $label", timeoutMillis = 30_000) {
+                ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (error: ComposeTimeoutException) {
+            val screen = ui.onRoot().printToString(maxDepth = 5)
+            throw AssertionError("Expected '$label' on the current screen:\n$screen", error)
+        }
+    }
+    private fun waitForTextPart(label: String) = ui.waitUntil(20_000) {
+        ui.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
+    }
+    private fun click(label: String) {
+        val button = (hasText(label) or hasContentDescription(label)) and hasClickAction() and
+            !hasSetTextAction() and isEnabled()
+        val buttons = ui.onAllNodes(button)
+        ui.waitUntil(conditionDescription = "clickable control $label", timeoutMillis = 20_000) {
+            buttons.fetchSemanticsNodes().isNotEmpty()
+        }
+        val node = buttons.onFirst()
+        runCatching { node.performScrollTo() }
+        node.performSemanticsAction(SemanticsActions.OnClick) { it() }
+    }
+}
