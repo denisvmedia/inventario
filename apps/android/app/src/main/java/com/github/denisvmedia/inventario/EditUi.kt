@@ -224,6 +224,8 @@ internal fun ItemEditor(
                 Box {
                     val current = itemTypes.firstOrNull { it.slug == selectedType }
                     OutlinedButton(enabled = editable && itemTypes.isNotEmpty(), onClick = { pickingType = true }) {
+                        GlyphIcon(itemGlyph(selectedType), Modifier.size(19.dp))
+                        Spacer(Modifier.width(8.dp))
                         val label = current?.let { itemTypeLabel(it) } ?: stringResource(R.string.loading)
                         Text(stringResource(R.string.item_type_value, label))
                     }
@@ -246,6 +248,8 @@ internal fun ItemEditor(
                 }
             }
             OutlinedButton(enabled = editable, onClick = { pickingArea = true }) {
+                GlyphIcon(Glyph.Place, Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(areas.firstOrNull { it.id == area }?.let { a ->
                     places.firstOrNull { it.id == a.locationId }?.name?.let { "$it / ${a.name}" } ?: a.name
                 } ?: stringResource(if (area.isEmpty()) R.string.unassigned else R.string.area))
@@ -258,11 +262,28 @@ internal fun ItemEditor(
                 modifier = Modifier.fillMaxWidth(), enabled = editable, label = { Text(stringResource(R.string.serial_number)) })
             OutlinedTextField(notes, { notes = it; changed() }, minLines = 2,
                 modifier = Modifier.fillMaxWidth(), enabled = editable, label = { Text(stringResource(R.string.notes)) })
-            if (filePath.isBlank()) OutlinedButton(enabled = enabled, onClick = { selecting = true }) {
-                Text(stringResource(R.string.attach_file))
-            } else {
-                Text(fileName, style = MaterialTheme.typography.bodyMedium)
-                TextButton(enabled = enabled, onClick = ::clearFile) { Text(stringResource(R.string.remove_file)) }
+            if (filePath.isBlank()) Surface(
+                onClick = { selecting = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer,
+            ) {
+                Row(Modifier.padding(13.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlyphTile(Glyph.Attach)
+                    Text(stringResource(R.string.attach_file), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    GlyphIcon(Glyph.Chevron, Modifier.size(18.dp))
+                }
+            } else Surface(
+                Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlyphTile(if (fileIsImage) Glyph.Photo else Glyph.Document)
+                    Column(Modifier.weight(1f)) {
+                        Text(fileName, style = MaterialTheme.typography.titleMedium)
+                        TextButton(enabled = enabled, onClick = ::clearFile) { Text(stringResource(R.string.remove_file)) }
+                    }
+                }
             }
             if (promotionPending && !busy) Text(stringResource(R.string.promotion_retry))
             if (partialSave) Text(stringResource(R.string.upload_retry), style = MaterialTheme.typography.bodyMedium)
@@ -293,15 +314,27 @@ internal fun ItemEditor(
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
                         takePhoto()
                     else permission.launch(Manifest.permission.CAMERA)
-                }) { Text(stringResource(R.string.take_photo)) }
+                }) {
+                    GlyphIcon(Glyph.Camera, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.take_photo))
+                }
                 TextButton(onClick = {
                     selecting = false
                     photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) { Text(stringResource(R.string.pick_photo)) }
+                }) {
+                    GlyphIcon(Glyph.Photo, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.pick_photo))
+                }
                 TextButton(onClick = {
                     selecting = false
                     documentPicker.launch(arrayOf("application/pdf", "image/*", "text/plain", "application/octet-stream"))
-                }) { Text(stringResource(R.string.pick_document)) }
+                }) {
+                    GlyphIcon(Glyph.Document, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.pick_document))
+                }
             }
         },
         confirmButton = { TextButton(onClick = { selecting = false }) { Text(stringResource(R.string.cancel)) } },

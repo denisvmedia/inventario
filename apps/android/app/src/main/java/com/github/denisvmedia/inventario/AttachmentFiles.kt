@@ -79,14 +79,46 @@ internal suspend fun readQr(context: Context, scope: String, uri: Uri): String =
     } finally { staged.file.delete() }
 }
 
-internal suspend fun thumbnail(context: Context, connection: Connection, group: String, attachment: Attachment): Bitmap? {
-    val local = withContext(Dispatchers.IO) { File.createTempFile("preview-", ".image", context.cacheDir) }
-    return try {
-        connection.download(group, attachment.id, thumbnail = true) { response ->
-            local.outputStream().use { sink -> response.body.byteStream().copyTo(sink) }
+internal suspend fun thumbnail(context: Context, connection: Connection, group: String, attachment: Attachment): Bitmap? =
+    loadPreview(context, 180) { file ->
+        connection.download(group, attachment.id, thumbnail = true) { response -> writePreview(response, file) }
+    }
+
+internal suspend fun coverBitmap(
+    context: Context, connection: Connection, group: String, cover: ItemCover, large: Boolean,
+): Bitmap? = loadPreview(context, if (large) 680 else 180) { file ->
+    connection.downloadCover(group, cover, large) { response ->
+        // The server returns a temporary GIF while it generates the requested JPEG.
+        val type = response.body.contentType()
+        if (type?.type == "image" && type.subtype == "jpeg") writePreview(response, file)
+    }
+}
+
+private suspend fun loadPreview(context: Context, side: Int, download: suspend (File) -> Unit): Bitmap? =
+    withContext(Dispatchers.IO) {
+        val local = File.createTempFile("preview-", ".image", context.cacheDir)
+        try {
+            download(local)
+            if (local.length() == 0L) null else decodeBounded(local, side)
+        } finally { local.delete() }
+    }
+
+private fun writePreview(response: okhttp3.Response, file: File) {
+    val limit = 6L * 1024 * 1024
+    if (response.body.contentLength() > limit) throw AppError(Failure.TooLarge)
+    response.body.byteStream().use { input ->
+        file.outputStream().use { output ->
+            val buffer = ByteArray(8192)
+            var remaining = limit
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                remaining -= count
+                if (remaining < 0) throw AppError(Failure.TooLarge)
+                output.write(buffer, 0, count)
+            }
         }
-        withContext(Dispatchers.IO) { decodeBounded(local, 360) }
-    } finally { local.delete() }
+    }
 }
 
 internal suspend fun openFile(context: Context, connection: Connection, group: String, attachment: Attachment) {

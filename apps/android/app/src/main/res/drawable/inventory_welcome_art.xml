@@ -1,0 +1,42 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="118dp"
+    android:viewportWidth="400" android:viewportHeight="236">
+    <path android:fillColor="#F4DEC2" android:pathData="M0,0h400v236H0z" />
+    <path android:fillColor="#F8EBD6" android:pathData="M0,28C95,-21 223,1 306,75L400,172V0H0z" />
+    <path android:fillColor="#EFCAA4" android:pathData="M0,189C104,208 252,171 400,190V236H0z" />
+    <path android:fillColor="#C88858" android:fillAlpha="0.22"
+        android:pathData="M50,196c0,-14 67,-25 155,-25s157,11 157,25 -70,25 -157,25 -155,-11 -155,-25z" />
+
+    <!-- Grid card and catalog tag behind the crate. -->
+    <path android:fillColor="#302920" android:pathData="M277,43l64,18 -24,103 -65,-19z" />
+    <path android:fillColor="#405047" android:pathData="M272,39l64,18 -24,103 -65,-19z" />
+    <path android:strokeColor="#829388" android:strokeWidth="1.2"
+        android:pathData="M277,49l48,13 -18,78 -49,-13z M268,77l49,13 M264,94l49,13 M260,111l49,13 M288,52l-18,78 M306,57l-18,78" />
+    <path android:fillColor="#FBF0D8" android:pathData="M90,49l48,-12 24,19 8,35 -66,16z" />
+    <path android:fillColor="#BA7954" android:pathData="M138,52a3,3 0,1 0,0 -6a3,3 0,1 0,0 6z" />
+    <path android:strokeColor="#B97751" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M106,63l28,-7 M109,73l36,-9 M112,84l18,-5" />
+
+    <!-- Dimensional box with a darker interior and a folded front label. -->
+    <path android:fillColor="#753C28" android:pathData="M73,107l137,-54 123,44 -132,55z" />
+    <path android:fillColor="#432B23" android:pathData="M96,107l114,-45 100,36 -109,44z" />
+    <path android:fillColor="#E7B478" android:pathData="M111,99l35,-37 83,2 -30,28 -64,18z" />
+    <path android:fillColor="#F9D694" android:pathData="M146,62l83,2 -16,14 -79,-2z" />
+    <path android:fillColor="#F5DD9F" android:pathData="M216,76l60,8 12,40 -66,11z" />
+    <path android:fillColor="#FFF1C9" android:pathData="M216,76l60,8 -9,10 -61,-8z" />
+    <path android:fillColor="#9B4F38" android:pathData="M73,107l128,45 -3,57 -120,-38z" />
+    <path android:fillColor="#D47C4E" android:pathData="M201,152l132,-55 -6,70 -129,42z" />
+    <path android:fillColor="#DF925F" android:pathData="M201,152l132,-55 -1,13 -132,53z" />
+    <path android:fillColor="#B36241" android:pathData="M73,107l128,45 -1,11 -126,-46z" />
+    <path android:fillColor="#F9E7C3" android:pathData="M249,158l48,-17 -2,25 -48,16z" />
+    <path android:strokeColor="#6D4433" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M256,161l30,-10 M256,167l23,-8" />
+
+    <!-- Small foreground inventory label. -->
+    <path android:fillColor="#FFF5DA" android:pathData="M54,161l39,10 8,20 -12,21 -46,-12z" />
+    <path android:fillColor="#AB6948" android:pathData="M87,181a3,3 0,1 0,0 -6a3,3 0,1 0,0 6z" />
+    <path android:strokeColor="#385049" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M54,177l17,4 M52,184l18,5 M50,192l12,3" />
+    <path android:strokeColor="#D59663" android:strokeWidth="1.3" android:strokeLineCap="round"
+        android:pathData="M33,119l16,-5 M33,127l11,-3 M351,143l15,-4 M351,151l21,-5 M62,70l-10,-9 M56,78l-13,-4" />
+</vector>

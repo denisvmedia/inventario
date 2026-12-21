@@ -20,7 +20,11 @@ internal class InventoryApi(private val connection: Connection) {
         if (area.isNotBlank()) query["area_id"] = area
         if (unassigned) query["unassigned"] = "true"
         val body = connection.api("g", group, "commodities", query = query)
-        return Page(body.rows().map(Wire::item), page < (body.optJSONObject("meta")?.optInt("total_pages") ?: 0))
+        val meta = body.optJSONObject("meta")
+        val covers = meta?.optJSONObject("covers")
+        val items = body.rows().map { row -> Wire.item(row, covers?.optJSONObject(row.getString("id"))) }
+        return Page(items, page < (meta?.optInt("total_pages") ?: 0),
+            meta?.optInt("commodities", -1)?.takeIf { it >= 0 })
     }
 
     suspend fun locations(group: String): List<Place> =
@@ -43,8 +47,10 @@ internal class InventoryApi(private val connection: Connection) {
     suspend fun itemTypes(group: String): List<ItemType> =
         connection.api("g", group, "item-types").rows().map(Wire::itemType)
 
-    suspend fun item(group: String, id: String) =
-        Wire.item(connection.api("g", group, "commodities", id).resource())
+    suspend fun item(group: String, id: String): Item {
+        val body = connection.api("g", group, "commodities", id)
+        return Wire.item(body.resource(), body.optJSONObject("meta")?.optJSONObject("cover"))
+    }
 
     suspend fun files(group: String, item: String, page: Int): Page<Attachment> {
         val body = connection.api("g", group, "files",

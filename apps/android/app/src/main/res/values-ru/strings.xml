@@ -98,4 +98,12 @@
     <string name="photo_file_name">Фотография</string>
     <string name="document_file_name">Документ</string>
     <string name="promotion_retry">Сохранение прервалось. Нажмите «Повторить», чтобы подтвердить сохранение вещи перед редактированием.</string>
+    <string name="storage_location">Место хранения</string>
+    <string name="open_photo">Открыть фотографию</string>
+    <plurals name="inventory_item_count">
+        <item quantity="one">%d предмет</item>
+        <item quantity="few">%d предмета</item>
+        <item quantity="many">%d предметов</item>
+        <item quantity="other">%d предмета</item>
+    </plurals>
 </resources>

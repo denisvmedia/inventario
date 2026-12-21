@@ -83,6 +83,49 @@ class ConnectionTest {
         }
     }
 
+    @Test fun expiredCoverRenewsTheLinkWithoutRefreshingTheSession() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val path = "/api/v1/files/download/thumbnails/cover/small"
+            val cover = ItemCover("cover", "$path?sig=expired", "", "")
+            a.enqueue(MockResponse().setResponseCode(401))
+            a.enqueue(response("""{"attributes":{"thumbnails":{"small":"$path?sig=fresh"}}}"""))
+            a.enqueue(MockResponse().setBody("thumbnail"))
+
+            assertEquals("thumbnail", connection.downloadCover("home", cover, large = false) { it.body?.string() })
+
+            val oldLink = nextRequest(a)
+            assertEquals("$path?sig=expired", oldLink.path)
+            assertNull(oldLink.getHeader("Authorization"))
+            val renewal = nextRequest(a)
+            assertEquals("/api/v1/g/home/files/cover/signed-url", renewal.path)
+            assertEquals("POST", renewal.method)
+            assertEquals("Bearer access-A", renewal.getHeader("Authorization"))
+            val freshLink = nextRequest(a)
+            assertEquals("$path?sig=fresh", freshLink.path)
+            assertEquals("refresh_token=refresh-A", freshLink.getHeader("Cookie"))
+            assertNull(freshLink.getHeader("Authorization"))
+            assertEquals(3, a.requestCount)
+        }
+    }
+
+    @Test fun coverDownloadsRejectOtherPortsAndOriginalFiles() = runBlocking {
+        servers { a, b ->
+            val connection = Connection(endpoint(a), session("A"))
+            val otherPort = b.url("/api/v1/files/download/thumbnails/cover/small").toString()
+            val original = "/api/v1/files/download/cover"
+            for (address in listOf(otherPort, original)) {
+                val cover = ItemCover("cover", address, "", "")
+                val failure = runCatching {
+                    connection.downloadCover("home", cover, large = false) { it.body?.string() }
+                }.exceptionOrNull() as AppError
+                assertEquals(Failure.Unexpected, failure.failure)
+            }
+            assertEquals(0, a.requestCount)
+            assertEquals(0, b.requestCount)
+        }
+    }
+
     @Test fun refreshSerializesRotationAndUsesNewCsrfForWrites() = runBlocking {
         servers { a, _ ->
             val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)

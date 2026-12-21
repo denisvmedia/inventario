@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: 6465b2dd93d23abe531b7e552bfcf920cd570f04
+sourceHash: 7cfb8ef91e2e480e4aa922cb3c329a3c8a30673c
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -23,6 +23,12 @@ V části **Položky** můžete hledat podle názvu nebo inventárního čísla.
 **Místa** ukazuje umístění a oblasti. Volba **Načíst QR štítek** otevře
 položku nebo oblast aktuálního inventáře. Štítek můžete načíst fotoaparátem
 nebo z fotografie. Na široké obrazovce vidíte seznam i podrobnosti vedle sebe.
+
+V aktualizovaném rozhraní pro Android se u položky v seznamu zobrazuje
+titulní fotografie, pokud je k dispozici. Jinak se zobrazí ikona typu
+položky. Klepnutím na titulní fotografii v podrobnostech ji zvětšíte.
+
+![Inventario pro Android na tabletu se seznamem položek vlevo a podrobnostmi vybrané položky s fotografií vpravo](../../../assets/screenshots/android-tablet-inventory.png)
 
 Podrobnosti ukazují, kde je položka uložená, a její fotografie, soubory
 a odkazy na dokumenty. Členové s právem úprav mohou přidávat a upravovat

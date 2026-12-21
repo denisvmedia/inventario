@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,8 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -135,6 +133,10 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
                     groups.orEmpty().forEach { option ->
                         ListItem(
                             headlineContent = { Text(option.name) },
+                            leadingContent = { GlyphTile(Glyph.Box) },
+                            supportingContent = if (option.canWrite) null else {
+                                { Text(stringResource(R.string.read_only)) }
+                            },
                             modifier = Modifier.clickable { groupSlug = option.slug; choosing = false },
                         )
                     }
@@ -145,10 +147,16 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     }
 }
 
-private enum class Section(val route: String, @get:StringRes val title: Int, val icon: ImageVector) {
-    Items("items", R.string.items, Icons.AutoMirrored.Filled.List),
-    Places("places", R.string.places, Icons.Default.LocationOn),
-    Settings("settings", R.string.settings, Icons.Default.Settings),
+private enum class Section(val route: String, @get:StringRes val title: Int) {
+    Items("items", R.string.items), Places("places", R.string.places), Settings("settings", R.string.settings);
+
+    @Composable fun Icon() {
+        when (this) {
+            Items -> GlyphIcon(Glyph.Box)
+            Places -> GlyphIcon(Glyph.Rooms)
+            Settings -> androidx.compose.material3.Icon(Icons.Filled.Settings, null)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,6 +179,7 @@ private fun InventoryWorkspace(
     var area by rememberSaveable { mutableStateOf("") }
     var unassigned by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val photos = remember(active.connection, group.slug) { CoverPhotos(active.connection, group.slug) }
     var lastQuery by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(search, area, unassigned) {
         val query = "$search\n$area\n$unassigned"
@@ -229,15 +238,20 @@ private fun InventoryWorkspace(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val rail = maxWidth >= 600.dp
         val split = maxWidth >= 840.dp
+        val listWidth = (maxWidth * 0.39f).coerceIn(320.dp, 472.dp)
+        val colors = MaterialTheme.colorScheme
         val details = route == "item/{id}"
         val nested = isEdit || details && !split
         Scaffold(
+            containerColor = colors.background,
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
                     title = {
-                        Text(
+                        if (section == Section.Items && !nested && !details) BrandLockup()
+                        else Text(
                             if (isEdit) stringResource(if (route == "new") R.string.add_item else R.string.edit_item)
-                            else if (nested) stringResource(R.string.items) else stringResource(section.title),
+                            else stringResource(section.title),
                         )
                     },
                     navigationIcon = {
@@ -251,16 +265,20 @@ private fun InventoryWorkspace(
                         if (isEdit) TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
                         if (!isEdit && section == Section.Items) {
                             Box {
-                                TextButton(onClick = { scanMenu = true }) { Text(stringResource(R.string.scan_label)) }
+                                FilledTonalIconButton(onClick = { scanMenu = true }, modifier = Modifier.padding(end = 10.dp)) {
+                                    GlyphIcon(Glyph.Scan, description = stringResource(R.string.scan_label))
+                                }
                                 DropdownMenu(expanded = scanMenu, onDismissRequest = { scanMenu = false }) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.scan_label)) }, onClick = {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.scan_label)) },
+                                        leadingIcon = { GlyphIcon(Glyph.Scan) }, onClick = {
                                         scanMenu = false
                                         val permission = android.Manifest.permission.CAMERA
                                         if (androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
                                             android.content.pm.PackageManager.PERMISSION_GRANTED) launchScanner()
                                         else cameraPermission.launch(permission)
                                     })
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.label_alternative)) }, onClick = {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.label_alternative)) },
+                                        leadingIcon = { GlyphIcon(Glyph.Photo) }, onClick = {
                                         scanMenu = false
                                         imageScan.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                     })
@@ -272,46 +290,47 @@ private fun InventoryWorkspace(
             },
             snackbarHost = { SnackbarHost(message) },
             bottomBar = {
-                if (!rail && !nested) NavigationBar {
+                if (!rail && !nested) NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
                     Section.entries.forEach { tab ->
                         NavigationBarItem(selected = section == tab, onClick = { nav.goTo(tab.route) },
-                            icon = { Icon(tab.icon, null) }, label = { Text(stringResource(tab.title)) })
+                            icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
                     }
                 }
             },
         ) { padding ->
             Row(Modifier.fillMaxSize().padding(padding)) {
-                if (rail && !isEdit) NavigationRail {
+                if (rail && !isEdit) NavigationRail(containerColor = colors.surface) {
                     Section.entries.forEach { tab ->
                         NavigationRailItem(selected = section == tab, onClick = { nav.goTo(tab.route) },
-                            icon = { Icon(tab.icon, null) }, label = { Text(stringResource(tab.title)) })
+                            icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
                     }
                 }
-                val inventory: @Composable (Modifier) -> Unit = { modifier ->
+                val inventory: @Composable (Modifier, String?) -> Unit = { modifier, selected ->
                     ItemList(modifier, group, api, search, { search = it }, area, unassigned,
                         { area = it; unassigned = false }, { area = ""; unassigned = it }, areas.orEmpty(),
-                        places.orEmpty(), listState, reload, { reload++ }, openItem, { nav.navigate("new") })
+                        places.orEmpty(), listState, reload, { reload++ }, photos, selected, openItem, { nav.navigate("new") })
                 }
                 val detail: @Composable (String, Modifier) -> Unit = { id, modifier ->
-                    ItemDetails(modifier, id, group, active.connection, api, places.orEmpty(), areas.orEmpty(), reload,
+                    ItemDetails(modifier, id, group, active.connection, api, places.orEmpty(), areas.orEmpty(), reload, photos,
                         { reload++ }, { nav.navigate("edit/${encodeRoute(id)}") }, message)
                 }
                 NavHost(nav, startDestination = Section.Items.route, modifier = Modifier.fillMaxSize()) {
                     composable(Section.Items.route) {
                         if (split) Row(Modifier.fillMaxSize()) {
-                            inventory(Modifier.weight(0.47f))
-                            VerticalDivider(Modifier.fillMaxHeight())
-                            Box(Modifier.weight(0.53f).fillMaxHeight().padding(24.dp), contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.select_item))
+                            inventory(Modifier.width(listWidth), null)
+                            VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
+                            Box(Modifier.weight(1f).fillMaxHeight().background(colors.surfaceContainerLow).padding(24.dp),
+                                contentAlignment = Alignment.Center) {
+                                EmptyInventory(Glyph.Box, stringResource(R.string.select_item))
                             }
-                        } else inventory(Modifier.fillMaxSize())
+                        } else inventory(Modifier.fillMaxSize(), null)
                     }
                     composable("item/{id}") { entry ->
                         val id = entry.arguments!!.getString("id")!!
                         if (split) Row(Modifier.fillMaxSize()) {
-                            inventory(Modifier.weight(0.47f))
-                            VerticalDivider(Modifier.fillMaxHeight())
-                            key(id) { detail(id, Modifier.weight(0.53f)) }
+                            inventory(Modifier.width(listWidth), id)
+                            VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
+                            key(id) { detail(id, Modifier.weight(1f).background(colors.surfaceContainerLow)) }
                         } else detail(id, Modifier.fillMaxSize())
                     }
                     composable(Section.Places.route) {
@@ -362,15 +381,39 @@ internal fun PlacesScreen(places: List<Place>?, areas: List<Area>?, failure: Fai
         }
     } else if (places == null || areas == null) Loading()
     else if (places.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(stringResource(R.string.no_places))
-    } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        items(places, key = Place::id) { place ->
-            Text(place.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 12.dp))
-            if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodyMedium)
-            areas.filter { it.locationId == place.id }.forEach { area ->
-                ListItem(headlineContent = { Text(area.name) }, modifier = Modifier.clickable { openArea(area.id) })
+        EmptyInventory(Glyph.Rooms, stringResource(R.string.no_places))
+    } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(Modifier.widthIn(max = 780.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            items(places, key = Place::id) { place ->
+                Surface(
+                    Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(15.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            GlyphIcon(Glyph.Rooms, Modifier.size(29.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(place.name, style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
+                        areas.filter { it.locationId == place.id }.forEach { area ->
+                            ListItem(
+                                headlineContent = { Text(area.name, style = MaterialTheme.typography.titleMedium) },
+                                leadingContent = { GlyphIcon(Glyph.Place, Modifier.size(20.dp)) },
+                                trailingContent = { GlyphIcon(Glyph.Chevron, Modifier.size(16.dp)) },
+                                modifier = Modifier.clickable { openArea(area.id) },
+                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+                            )
+                        }
+                    }
+                }
             }
-            HorizontalDivider()
         }
     }
 }
@@ -399,15 +442,17 @@ private fun SettingsScreen(
             Modifier.widthIn(max = 620.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.headlineSmall)
-            if (user.name.isNotBlank()) Text(user.email)
-            HorizontalDivider()
-            Text(current.connection.endpoint.display)
-            TextButton(onClick = changeServer, enabled = !busy) { Text(stringResource(R.string.change_server)) }
-            Text(group.name)
-            if (!group.canWrite) Text(stringResource(R.string.read_only))
-            TextButton(onClick = chooseGroup, enabled = !busy) { Text(stringResource(R.string.change_group)) }
-            HorizontalDivider()
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlyphTile(Glyph.Shield, size = 56.dp, glyphSize = 29.dp)
+                Column {
+                    Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.headlineSmall)
+                    if (user.name.isNotBlank()) Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            SettingsPanel(Glyph.Server, current.connection.endpoint.display, null,
+                stringResource(R.string.change_server), !busy, changeServer)
+            SettingsPanel(Glyph.Box, group.name, if (group.canWrite) null else stringResource(R.string.read_only),
+                stringResource(R.string.change_group), !busy, chooseGroup)
             TextButton(enabled = !busy, onClick = { perform(signOut) }) { Text(stringResource(R.string.sign_out)) }
             TextButton(enabled = !busy, onClick = { failure = null; deleting = true }) {
                 Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error)
@@ -456,5 +501,24 @@ private fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+
+@Composable
+private fun SettingsPanel(glyph: Glyph, title: String, description: String?, action: String, enabled: Boolean, click: () -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                GlyphTile(glyph)
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (description != null) Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            TextButton(onClick = click, enabled = enabled) { Text(action) }
+        }
     }
 }

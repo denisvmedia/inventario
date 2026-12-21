@@ -250,11 +250,40 @@ internal class Connection(
     }
 
     suspend fun <T> download(group: String, id: String, thumbnail: Boolean, read: (Response) -> T): T = authorized { auth ->
-        val signed = json(endpoint.api("g", group, "files", id, "signed-url"), "POST", emptyBody, auth).json.attributes()
+        val signed = fileLinks(group, id, auth)
         val preview = signed.optJSONObject("thumbnails")?.let { it.text("medium").ifBlank { it.text("small") } }.orEmpty()
-        val url = endpoint.download(if (thumbnail && preview.isNotBlank()) preview else signed.getString("url"))
-            ?: throw AppError(Failure.Unexpected)
-        send(request(url, "GET", null, auth, access = false)) {
+        readDownload(if (thumbnail && preview.isNotBlank()) preview else signed.getString("url"), auth, read = read)
+    }
+
+    suspend fun <T> downloadCover(group: String, cover: ItemCover, large: Boolean, read: (Response) -> T): T? {
+        val auth = session ?: throw AppError(Failure.Expired)
+        if (signingOut) throw CancellationException()
+        val address = cover.preview(large)
+        try {
+            return readDownload(address, auth, thumbnailOnly = true, read = read)
+        } catch (error: AppError) {
+            if (error.failure != Failure.Credentials) throw error
+        }
+        // Cover URLs can expire independently of the current sign-in session.
+        val sizes = authorized { current -> fileLinks(group, cover.fileId, current).optJSONObject("thumbnails") }
+            ?: return null
+        val preview = ItemCover(cover.fileId, sizes.text("small"), sizes.text("medium"), sizes.text("large")).preview(large)
+        val current = session ?: throw AppError(Failure.Expired)
+        return if (preview.isBlank() || signingOut) null
+        else readDownload(preview, current, thumbnailOnly = true, read = read)
+    }
+
+    private suspend fun fileLinks(group: String, id: String, auth: Session): JSONObject =
+        json(endpoint.api("g", group, "files", id, "signed-url"), "POST", emptyBody, auth).json.attributes()
+
+    private suspend fun <T> readDownload(
+        address: String, auth: Session, thumbnailOnly: Boolean = false, read: (Response) -> T,
+    ): T {
+        val url = endpoint.download(address) ?: throw AppError(Failure.Unexpected)
+        if (thumbnailOnly && url.pathSegments.getOrNull(endpoint.base.pathSize + 2) != "thumbnails") {
+            throw AppError(Failure.Unexpected)
+        }
+        return send(request(url, "GET", null, auth, access = false)) {
             requireSuccess(it)
             read(it)
         }

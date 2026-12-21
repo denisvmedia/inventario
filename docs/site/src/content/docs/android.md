@@ -22,6 +22,12 @@ Tap **Scan a QR label** to open an item or area label from the current
 inventory. Scan with the camera or choose an existing picture of the label.
 A wide screen shows the item list and the selected item side by side.
 
+In the updated Android interface, **Items** shows a cover photo when one is
+available and an icon for the item type otherwise. Tap the cover in the item
+details to see a larger photo.
+
+![Inventario for Android on a tablet, with the searchable item list on the left and the selected item and its cover photo on the right](../../assets/screenshots/android-tablet-inventory.png)
+
 Item details show where it is stored, along with photos, files, and linked
 documents. Members with edit access can add or edit items, change the area,
 and attach a photo or receipt using the system pickers or camera. If an

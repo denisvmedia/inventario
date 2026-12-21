@@ -22,11 +22,17 @@ internal data class Group(val id: String, val slug: String, val name: String, va
 internal data class Place(val id: String, val name: String, val address: String)
 internal data class Area(val id: String, val locationId: String, val name: String)
 internal data class ItemType(val slug: String, val name: String)
+internal data class ItemCover(val fileId: String, val small: String, val medium: String, val large: String) {
+    fun preview(preferLarge: Boolean): String =
+        if (preferLarge) large.ifBlank { medium }.ifBlank { small }
+        else small.ifBlank { medium }.ifBlank { large }
+}
 internal data class Item(
     val id: String, val name: String, val brand: String, val model: String, val serial: String, val comments: String,
     val areaId: String?, val type: String, val status: String, val count: Int, val asset: String, val revision: Long?,
+    val cover: ItemCover? = null,
 )
-internal data class Page<T>(val entries: List<T>, val hasMore: Boolean)
+internal data class Page<T>(val entries: List<T>, val hasMore: Boolean, val total: Int? = null)
 internal data class Attachment(val id: String, val title: String, val mime: String, val category: String)
 internal data class Reference(val title: String, val url: String)
 internal data class Draft(val id: String, val revision: Long)
@@ -69,12 +75,19 @@ internal object Wire {
         ItemType(it.getString("slug"), it.text("name"))
     }
 
-    fun item(row: JSONObject) = row.attributes().let {
+    fun item(row: JSONObject, cover: JSONObject? = null) = row.attributes().let {
         Item(row.getString("id"), it.getString("name"), it.text("brand"), it.text("model"),
             it.text("serial_number"), it.text("comments"), it.text("area_id").ifBlank { null },
             it.text("type"), it.text("status"), it.optInt("count", 1),
             it.optInt("asset_number").takeIf { n -> n > 0 }?.let { n -> "A-${n.toString().padStart(4, '0')}" }.orEmpty(),
-            it.optLong("revision").takeIf { revision -> revision > 0 })
+            it.optLong("revision").takeIf { revision -> revision > 0 }, itemCover(cover))
+    }
+
+    private fun itemCover(data: JSONObject?): ItemCover? {
+        val file = data?.text("file_id")?.takeIf(String::isNotBlank) ?: return null
+        val sizes = data.optJSONObject("thumbnails") ?: return null
+        return ItemCover(file, sizes.text("small"), sizes.text("medium"), sizes.text("large"))
+            .takeIf { it.preview(false).isNotBlank() }
     }
 
     fun file(row: JSONObject) = (row.optJSONObject("attributes") ?: row).let {

@@ -59,7 +59,9 @@ class InventorySmokeTest {
                 waitFor("Edit item")
                 click("Refresh")
                 waitForTextPart(webArea)
-                waitFor("image/jpeg")
+                ui.waitUntil(conditionDescription = "the uploaded photo appears as the item cover", timeoutMillis = 30_000) {
+                    ui.onAllNodesWithTag("inventory-detail-photo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                }
                 return
             }
             click("Add item")
@@ -73,7 +75,9 @@ class InventorySmokeTest {
             waitFor("Remove selected file")
             click("Save")
             waitFor("Edit item")
-            waitFor("image/jpeg")
+            ui.waitUntil(conditionDescription = "the imported photo appears as the item cover", timeoutMillis = 30_000) {
+                ui.onAllNodesWithTag("inventory-detail-photo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
 
             val updatedArea = runBlocking {
                 val api = InventoryApi(helper)

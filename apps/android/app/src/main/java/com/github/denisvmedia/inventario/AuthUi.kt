@@ -64,18 +64,41 @@ internal fun Loading() = Box(Modifier.fillMaxSize(), contentAlignment = Alignmen
 }
 
 @Composable
-internal fun SingleForm(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Scaffold { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.widthIn(max = 540.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary)
-                Text(title, style = MaterialTheme.typography.headlineMedium)
-                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge)
+internal fun SingleForm(
+    title: String, subtitle: String? = null, artwork: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
+            val wide = maxWidth >= 800.dp && artwork
+            val form: @Composable ColumnScope.() -> Unit = {
+                Text(title, style = MaterialTheme.typography.headlineLarge)
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 content()
+            }
+            Column(
+                Modifier.widthIn(max = if (wide) 1020.dp else 550.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                BrandLockup()
+                if (wide) Row(
+                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(26.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WelcomeArt(Modifier.weight(1f).heightIn(min = 260.dp).aspectRatio(1.45f))
+                    Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.padding(26.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
+                    }
+                } else {
+                    if (artwork) WelcomeArt(Modifier.fillMaxWidth().aspectRatio(1.95f))
+                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
+                    }
+                }
             }
         }
     }
@@ -96,11 +119,13 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
         val candidate = verified ?: return
         scope.launch { attempt({ failure = it }) { connections.select(candidate); done() } }
     }
-    SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro)) {
+    SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro), artwork = current == null) {
         OutlinedTextField(
             value = address, onValueChange = { address = it; verified = null; failure = null },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.server_address)) },
+            leadingIcon = { GlyphIcon(Glyph.Server) },
+            shape = MaterialTheme.shapes.large,
             placeholder = { Text("https://inventory.example.org") },
             enabled = !testing, isError = failure == Failure.InvalidAddress,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),

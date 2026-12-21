@@ -98,4 +98,10 @@
     <string name="photo_file_name">Photo</string>
     <string name="document_file_name">Document</string>
     <string name="promotion_retry">Saving was interrupted. Try again to confirm the item was saved before editing it.</string>
+    <string name="storage_location">Storage location</string>
+    <string name="open_photo">Open photo</string>
+    <plurals name="inventory_item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
 </resources>

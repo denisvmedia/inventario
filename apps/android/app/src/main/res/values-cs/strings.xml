@@ -98,4 +98,12 @@
     <string name="photo_file_name">Fotografie</string>
     <string name="document_file_name">Dokument</string>
     <string name="promotion_retry">Ukládání bylo přerušeno. Zkuste to znovu a ověřte uložení položky, než ji upravíte.</string>
+    <string name="storage_location">Umístění</string>
+    <string name="open_photo">Otevřít fotografii</string>
+    <plurals name="inventory_item_count">
+        <item quantity="one">%d položka</item>
+        <item quantity="few">%d položky</item>
+        <item quantity="many">%d položky</item>
+        <item quantity="other">%d položek</item>
+    </plurals>
 </resources>
