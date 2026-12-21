@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -134,8 +136,21 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
         )
         ErrorText(failure)
         if (verified != null) {
-            Text(stringResource(R.string.connected), color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Surface(
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.connected), style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
         if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
         OutlinedButton(
