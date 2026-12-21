@@ -27,9 +27,10 @@ change the sort order. Group owners and admins can add or edit locations
 and areas in **Places**. Deleting a place leaves its items in the inventory
 without an area.
 
-In the updated Android interface, **Items** shows a cover photo when one is
-available and an icon for the item type otherwise. Tap the cover in the item
-details to see a larger photo.
+Use **Show tiles** or **Show list** next to the inventory name to switch
+layouts. The app remembers your choice. Both layouts show cover photos,
+with an icon for items without a photo. Tap the cover in the item details
+to see a larger photo.
 
 ![Inventario for Android on a tablet, with the searchable item list on the left and the selected item and its cover photo on the right](../../assets/screenshots/android-tablet-inventory.png)
 
@@ -51,10 +52,16 @@ Choose **Save draft** in the new item form to come back to it later in
 Open **View Trash** in **Settings** to restore items or files. **View reports**
 shows inventory totals, warranty counts, and a CSV export for insurance.
 
-For loans, maintenance, sharing, and other web tools, open **More inventory
-tools** in **Settings**. These pages open in an Android browser tab on your
-server. Use **Open full item page on web** from the item actions for editing
-additional fields on the full item page.
+On a tablet, open **Lent out**, **In service**, **Warranties**, or
+**Upcoming** from the left navigation. On a phone, find them under **More**.
+Use the filters to find overdue loans and repairs, expiring warranties, and
+upcoming dates. Tap a row to open the item. Loan, repair, and warranty
+badges also appear in **Items**, and item details show the dates.
+
+Use **Open in browser** from these sections to manage the records on your
+server. For maintenance, sharing, and other web tools, open **More inventory
+tools** in **Settings**. Choose **Open full item page on web** from the item
+actions to edit additional fields.
 
 If saving a new item is interrupted, tap **Try again** to confirm the save
 before making more edits.

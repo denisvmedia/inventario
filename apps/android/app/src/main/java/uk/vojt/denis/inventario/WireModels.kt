@@ -23,10 +23,13 @@ internal data class Group(val id: String, val slug: String, val name: String, va
 internal data class Place(val id: String, val name: String, val address: String)
 internal data class Area(val id: String, val locationId: String, val name: String)
 internal data class ItemType(val slug: String, val name: String)
+internal enum class CoverSize(val targetPixels: Int) { Row(180), Tile(360), Detail(680) }
 internal data class ItemCover(val fileId: String, val small: String, val medium: String, val large: String) {
-    fun preview(preferLarge: Boolean): String =
-        if (preferLarge) large.ifBlank { medium }.ifBlank { small }
-        else small.ifBlank { medium }.ifBlank { large }
+    fun preview(size: CoverSize): String = when (size) {
+        CoverSize.Row -> small.ifBlank { medium }.ifBlank { large }
+        CoverSize.Tile -> medium.ifBlank { large }.ifBlank { small }
+        CoverSize.Detail -> large.ifBlank { medium }.ifBlank { small }
+    }
 }
 internal data class Item(
     val id: String, val name: String, val brand: String, val model: String, val serial: String, val comments: String,
@@ -34,6 +37,7 @@ internal data class Item(
     val cover: ItemCover? = null,
     val statusDate: String = "", val statusNote: String = "", val salePrice: String = "", val draft: Boolean = false,
     val currentPrice: String = "", val purchasePrice: String = "", val purchaseCurrency: String = "",
+    val warrantyExpiresAt: String = "",
 )
 internal data class Page<T>(val entries: List<T>, val hasMore: Boolean, val total: Int? = null)
 internal data class AttachmentLink(val id: String, val entityType: String, val entityId: String, val bucket: String)
@@ -97,14 +101,15 @@ internal object Wire {
             it.optInt("asset_number").takeIf { n -> n > 0 }?.let { n -> "A-${n.toString().padStart(4, '0')}" }.orEmpty(),
             it.optLong("revision").takeIf { revision -> revision > 0 }, itemCover(cover),
             it.text("status_date"), it.text("status_note"), it.text("sale_price"), it.optBoolean("draft"),
-            it.text("current_price"), it.text("original_price"), it.text("original_price_currency"))
+            it.text("current_price"), it.text("original_price"), it.text("original_price_currency"),
+            it.text("warranty_expires_at"))
     }
 
-    private fun itemCover(data: JSONObject?): ItemCover? {
+    fun itemCover(data: JSONObject?): ItemCover? {
         val file = data?.text("file_id")?.takeIf(String::isNotBlank) ?: return null
         val sizes = data.optJSONObject("thumbnails") ?: return null
         return ItemCover(file, sizes.text("small"), sizes.text("medium"), sizes.text("large"))
-            .takeIf { it.preview(false).isNotBlank() }
+            .takeIf { it.preview(CoverSize.Row).isNotBlank() }
     }
 
     fun file(row: JSONObject, urls: JSONObject? = null) = (row.optJSONObject("attributes") ?: row).let {

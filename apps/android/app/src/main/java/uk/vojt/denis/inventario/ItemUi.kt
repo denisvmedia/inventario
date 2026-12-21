@@ -4,7 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,11 +44,12 @@ private fun areaName(area: Area, places: List<Place>): String =
 internal fun ItemList(
     modifier: Modifier, group: Group, api: InventoryApi, search: String, searchChanged: (String) -> Unit,
     area: String, unassigned: Boolean, changeArea: (String) -> Unit, changeUnassigned: (Boolean) -> Unit,
-    areas: List<Area>, places: List<Place>, state: LazyListState, reload: Int, refresh: () -> Unit,
+    areas: List<Area>, places: List<Place>, layout: InventoryLayout, reload: Int, refresh: () -> Unit,
     photos: CoverPhotos, selected: String?, open: (String) -> Unit, add: () -> Unit,
-    type: String, status: String, sort: String, changeOptions: (String, String, String) -> Unit,
+    type: String, status: String, sort: String, warranty: String, onlyLent: Boolean,
+    changeOptions: (String, String, String, String, Boolean) -> Unit,
 ) {
-    val query = listOf(search, area, unassigned.toString(), type, status, sort)
+    val query = listOf(search, area, unassigned.toString(), type, status, sort, warranty, onlyLent.toString())
     var rows by remember(api, query, reload) { mutableStateOf<List<Item>?>(null) }
     var page by remember(api, query, reload) { mutableIntStateOf(1) }
     var more by remember(api, query, reload) { mutableStateOf(false) }
@@ -54,32 +58,60 @@ internal fun ItemList(
     var failure by remember { mutableStateOf<Failure?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var filtering by rememberSaveable { mutableStateOf(false) }
+    val visibleItems = rows.orEmpty()
+    var tracking by remember(api, query, reload) { mutableStateOf<Map<String, ItemActivity>>(emptyMap()) }
+    var trackingFailure by remember(api, query, reload) { mutableStateOf(false) }
     LaunchedEffect(api, query, page, reload, retry) {
         pending = true
         failure = null
         try {
             if (page == 1 && search.isNotBlank()) delay(250)
             attempt({ failure = it }) {
-                val result = api.items(group.slug, search, area, unassigned, page, type, status, sort)
+                val result = api.items(group.slug, search, area, unassigned, page, type, status, sort,
+                    warrantyStatus = warranty, onlyLent = onlyLent)
                 rows = (rows.orEmpty() + result.entries).distinctBy(Item::id)
                 more = result.hasMore
                 total = result.total
             }
         } finally { pending = false }
     }
+    LaunchedEffect(api, visibleItems, retry, reload) {
+        trackingFailure = false
+        val missing = visibleItems.map(Item::id).filterNot(tracking::containsKey)
+        attempt({ trackingFailure = true }) {
+            for (batch in missing.chunked(30)) tracking = tracking + api.itemActivity(group.slug, batch)
+        }
+    }
     val filter = when {
         unassigned -> stringResource(R.string.unassigned)
         area.isNotEmpty() -> areas.firstOrNull { it.id == area }?.name ?: stringResource(R.string.area)
+        type.isNotEmpty() || status.isNotEmpty() || warranty.isNotEmpty() || onlyLent -> stringResource(R.string.filtered_items)
         else -> stringResource(R.string.all_items)
     }
+    val noArea = stringResource(R.string.unassigned)
+    fun location(item: Item): String? =
+        areas.firstOrNull { it.id == item.areaId }?.let { areaName(it, places) }
+            ?: if (item.areaId == null) noArea else null
+
     Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(group.name, style = MaterialTheme.typography.headlineLarge)
-                total?.let { count ->
-                    Text(pluralStringResource(R.plurals.inventory_item_count, count, count),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(group.name, style = MaterialTheme.typography.headlineLarge)
+                    total?.let { count ->
+                        Text(pluralStringResource(R.plurals.inventory_item_count, count, count),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                FilledTonalIconButton(onClick = layout::toggle) {
+                    GlyphIcon(
+                        if (layout.showGrid) Glyph.List else Glyph.Grid,
+                        description = stringResource(if (layout.showGrid) R.string.show_list else R.string.show_grid),
+                    )
                 }
             }
             OutlinedTextField(
@@ -97,7 +129,8 @@ internal fun ItemList(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(
-                    selected = area.isNotEmpty() || unassigned || type.isNotEmpty() || status.isNotEmpty() || sort.isNotEmpty(),
+                    selected = area.isNotEmpty() || unassigned || type.isNotEmpty() || status.isNotEmpty() ||
+                        sort.isNotEmpty() || warranty.isNotEmpty() || onlyLent,
                     onClick = { filtering = true },
                     label = { Text(filter) }, leadingIcon = { GlyphIcon(Glyph.Filter, Modifier.size(18.dp)) },
                     modifier = Modifier.weight(1f, fill = false),
@@ -113,35 +146,61 @@ internal fun ItemList(
             }
         }
         if (filtering) CatalogOptions(
-            group, api, areas, places, area, unassigned, type, status, sort, close = { filtering = false },
-            apply = { newArea, onlyUnassigned, newType, newStatus, newSort ->
+            group, api, areas, places, area, unassigned, type, status, sort, warranty, onlyLent, close = { filtering = false },
+            apply = { newArea, onlyUnassigned, newType, newStatus, newSort, warrantyStatus, lent ->
                 if (onlyUnassigned) changeUnassigned(true) else changeArea(newArea)
-                changeOptions(newType, newStatus, newSort)
+                changeOptions(newType, newStatus, newSort, warrantyStatus, lent)
                 filtering = false
             },
         )
+        if (trackingFailure) TextButton(onClick = { retry++ }, modifier = Modifier.padding(horizontal = 12.dp)) {
+            Text(stringResource(R.string.retry_tracking))
+        }
         if (failure != null) Column(Modifier.padding(horizontal = 18.dp)) {
             ErrorText(failure)
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
         }
         if (pending) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 18.dp))
-        LazyColumn(
-            state = state, verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 16.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            if (rows?.isEmpty() == true && failure == null && !pending) item {
-                EmptyInventory(Glyph.Box, stringResource(R.string.no_items))
-            }
-            items(rows.orEmpty(), key = Item::id) { item ->
-                val location = areas.firstOrNull { it.id == item.areaId }?.let { areaName(it, places) }
-                    ?: if (item.areaId == null) stringResource(R.string.unassigned) else null
-                InventoryRow(item, photos.rememberCover(item.cover, large = false), location, item.id == selected) {
-                    open(item.id)
+        val padding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 16.dp)
+        val empty = rows?.isEmpty() == true && failure == null && !pending
+        val loadMore = more && failure == null
+        if (layout.showGrid) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val minimum = when {
+                    maxWidth < 430.dp -> 132.dp
+                    maxWidth < 560.dp -> 166.dp
+                    else -> 174.dp
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minimum), state = layout.grid, modifier = Modifier.fillMaxSize(),
+                    contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (empty) item(span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyInventory(Glyph.Box, stringResource(R.string.no_items))
+                    }
+                    gridItems(visibleItems, key = Item::id) { item ->
+                        InventoryTile(item, photos.rememberCover(item.cover, CoverSize.Tile), location(item),
+                            item.id == selected, tracking[item.id]) { open(item.id) }
+                    }
+                    if (loadMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                        TextButton(enabled = !pending, onClick = { page++ }) { Text(stringResource(R.string.load_more)) }
+                    }
                 }
             }
-            if (more && failure == null) item {
-                TextButton(enabled = !pending, onClick = { page++ }) { Text(stringResource(R.string.load_more)) }
+        } else {
+            LazyColumn(
+                state = layout.list, verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = padding, modifier = Modifier.weight(1f),
+            ) {
+                if (empty) item { EmptyInventory(Glyph.Box, stringResource(R.string.no_items)) }
+                items(visibleItems, key = Item::id) { item ->
+                    InventoryRow(item, photos.rememberCover(item.cover, CoverSize.Row), location(item),
+                        item.id == selected, tracking[item.id]) { open(item.id) }
+                }
+                if (loadMore) item {
+                    TextButton(onClick = { page++ }, enabled = !pending) { Text(stringResource(R.string.load_more)) }
+                }
             }
         }
     }
@@ -191,6 +250,9 @@ internal fun ItemDetails(
     var failure by remember { mutableStateOf<Failure?>(null) }
     var fileFailure by remember { mutableStateOf<Failure?>(null) }
     var referenceFailure by remember { mutableStateOf<Failure?>(null) }
+    var tracking by remember(id, group.slug, reload) { mutableStateOf<List<TrackingEntry>>(emptyList()) }
+    var trackingFailure by remember { mutableStateOf(false) }
+    var retryTracking by remember { mutableIntStateOf(0) }
     var itemMenu by remember { mutableStateOf(false) }
     var addingReference by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -202,6 +264,10 @@ internal fun ItemDetails(
     LaunchedEffect(id, api, reload) {
         failure = null
         attempt({ failure = it }) { item = api.item(group.slug, id) }
+    }
+    LaunchedEffect(id, api, reload, retryTracking) {
+        trackingFailure = false
+        attempt({ trackingFailure = true }) { tracking = api.itemTracking(group.slug, id) }
     }
     LaunchedEffect(id, api, reload, currentPage) {
         fileFailure = null
@@ -286,7 +352,28 @@ internal fun ItemDetails(
                     if (brandModel.isNotBlank()) Text(brandModel, style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                ItemPicture(photos.rememberCover(shown.cover, large = true), shown.type, shown.name)
+                val warrantyState = warrantyState(shown)
+                if (tracking.isNotEmpty() || warrantyState != null || trackingFailure) {
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(stringResource(R.string.item_tracking), style = MaterialTheme.typography.titleMedium)
+                            tracking.forEach { entry ->
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    TrackingEntryStatus(entry)
+                                    if (entry.detail.isNotBlank()) Text(entry.detail, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                            if (warrantyState != null) {
+                                TrackingBadge(warrantyState.label, warrantyState.warning)
+                                Text(trackingDate(shown.warrantyExpiresAt), style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (trackingFailure) TextButton(onClick = { retryTracking++ }) {
+                                Text(stringResource(R.string.retry_tracking))
+                            }
+                        }
+                    }
+                }
+                ItemPicture(photos.rememberCover(shown.cover, CoverSize.Detail), shown.type, shown.name)
                 val area = areas.firstOrNull { it.id == shown.areaId }
                 LocationCard(when {
                     area != null -> areaName(area, places)

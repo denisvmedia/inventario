@@ -2,6 +2,8 @@ package uk.vojt.denis.inventario
 
 import org.json.JSONObject
 import org.json.JSONArray
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 internal class InventoryApi(private val connection: Connection) {
     suspend fun groups(): List<Group> = buildList {
@@ -17,6 +19,8 @@ internal class InventoryApi(private val connection: Connection) {
         group: String, search: String = "", area: String = "", unassigned: Boolean = false, page: Int = 1,
         type: String = "", status: String = "", sort: String = "",
         includeInactive: Boolean = true,
+        warrantyStatus: String = "",
+        onlyLent: Boolean = false,
     ): Page<Item> {
         val query = mutableMapOf("page" to page.toString(), "per_page" to "30")
         if (search.isNotBlank()) query["q"] = search.trim()
@@ -26,6 +30,8 @@ internal class InventoryApi(private val connection: Connection) {
         if (status.isNotBlank()) query["status"] = status
         if (sort.isNotBlank()) query["sort"] = sort
         if (!includeInactive) query["include_inactive"] = "false"
+        if (warrantyStatus.isNotBlank()) query["warranty_status"] = warrantyStatus
+        if (onlyLent) query["lent_out"] = "true"
         val body = connection.api("g", group, "commodities", query = query)
         val meta = body.optJSONObject("meta")
         val covers = meta?.optJSONObject("covers")
@@ -73,6 +79,69 @@ internal class InventoryApi(private val connection: Connection) {
     suspend fun itemTypes(group: String): List<ItemType> =
         connection.api("g", group, "item-types").rows().map(Wire::itemType)
 
+    suspend fun itemActivity(group: String, ids: List<String>): Map<String, ItemActivity> = coroutineScope {
+        if (ids.isEmpty()) return@coroutineScope emptyMap()
+        val query = ids.map { "commodity_id" to it }
+        val loans = async { connection.api("g", group, "loans", "counts", repeatedQuery = query).resource() }
+        val services = async { connection.api("g", group, "services", "counts", repeatedQuery = query).resource() }
+        val loanCounts = loans.await()
+        val serviceCounts = services.await()
+        ids.associateWith { ItemActivity(loanCounts.optInt(it) > 0, serviceCounts.optInt(it) > 0) }
+    }
+
+    suspend fun tracking(group: String, kind: TrackingKind, filter: String, page: Int): Page<TrackingEntry> {
+        if (kind == TrackingKind.Warranties) {
+            val result = items(group, page = page, sort = "warranty_expires_at", includeInactive = false, warrantyStatus = filter)
+            return Page(result.entries.map { item ->
+                val state = WarrantyState.entries.firstOrNull { it.code == filter } ?: WarrantyState.Active
+                TrackingEntry(item.id, item.id, item.name, item.type, "", item.warrantyExpiresAt,
+                    state.label, kind.glyph, state.warning, item.cover)
+            }, result.hasMore, result.total)
+        }
+        val query = if (kind == TrackingKind.Upcoming) mapOf("days" to filter, "include" to "covers")
+        else mapOf("page" to page.toString(), "per_page" to "30", "state" to filter, "include" to "covers")
+        val body = connection.api("g", group, kind.path, query = query)
+        val rows = body.rows().map { row ->
+            val item = row.optJSONObject("commodity")
+            if (kind == TrackingKind.Upcoming) {
+                val category = when (row.text("kind")) {
+                    "warranty" -> R.string.report_warranty to Glyph.Shield
+                    "loan" -> R.string.lent_out to Glyph.Link
+                    "maintenance" -> R.string.web_maintenance to Glyph.Equipment
+                    else -> R.string.reminder to Glyph.Tag
+                }
+                TrackingEntry("${row.text("kind")}:${row.text("source_id")}", item?.text("id").orEmpty(), item?.text("name").orEmpty(),
+                    item?.text("type").orEmpty(), row.text("title"), row.text("date"), category.first, category.second,
+                    row.optInt("days_left") < 0, Wire.itemCover(item?.optJSONObject("cover")))
+            } else readTrackingEntry(kind, row)
+        }
+        val total = body.optJSONObject("meta")?.optInt("total", rows.size) ?: rows.size
+        return Page(rows, kind != TrackingKind.Upcoming && page * 30 < total, total)
+    }
+
+    suspend fun itemTracking(group: String, id: String): List<TrackingEntry> = coroutineScope {
+        val loans = async { connection.api("g", group, "commodities", id, "loans").rows() }
+        val services = async { connection.api("g", group, "commodities", id, "services").rows() }
+        loans.await().filter { it.text("returned_at").isBlank() }.map { readTrackingEntry(TrackingKind.Loans, it) } +
+            services.await().filter { it.text("returned_at").isBlank() }.map { readTrackingEntry(TrackingKind.Service, it) }
+    }
+
+    private fun readTrackingEntry(kind: TrackingKind, row: JSONObject): TrackingEntry {
+        val item = row.optJSONObject("commodity")
+        val loan = kind == TrackingKind.Loans
+        val date = row.text(if (loan) "due_back_at" else "expected_return_at")
+        val returned = row.text("returned_at")
+        val label = when {
+            returned.isNotBlank() && loan -> R.string.tracking_returned
+            returned.isNotBlank() -> R.string.tracking_completed
+            loan -> R.string.lent_out
+            else -> R.string.in_service
+        }
+        return TrackingEntry(row.getString("id"), item?.text("id") ?: row.text("commodity_id"), item?.text("name").orEmpty(),
+            item?.text("type").orEmpty(), row.text(if (loan) "borrower_name" else "provider_name"),
+            returned.ifBlank { date }, label, kind.glyph, returned.isBlank() && overdue(date),
+            Wire.itemCover(item?.optJSONObject("cover")))
+    }
     suspend fun report(group: String): InventoryReport {
         val counts = connection.api("g", group, "commodities", "counts").resource()
         val values = connection.api("g", group, "commodities", "values").resource().attributes()

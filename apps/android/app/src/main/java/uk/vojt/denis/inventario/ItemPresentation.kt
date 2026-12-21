@@ -24,6 +24,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,16 +39,16 @@ internal class CoverPhotos(private val connection: Connection, private val group
     }
 
     @Composable
-    fun rememberCover(cover: ItemCover?, large: Boolean): Bitmap? {
-        val url = cover?.preview(large).orEmpty()
-        val key = "${if (large) "hero" else "tile"}:$url"
+    fun rememberCover(cover: ItemCover?, size: CoverSize): Bitmap? {
+        val url = cover?.preview(size).orEmpty()
+        val key = "${size.name}:$url"
         val context = LocalContext.current
         val image by produceState(cache.get(key), this, key) {
             value = cache.get(key)
             if (value == null && cover != null && url.isNotBlank()) attempt({}) {
                 for (backoff in listOf(0L, 600L, 1600L, 3500L)) {
                     delay(backoff)
-                    val bitmap = coverBitmap(context, connection, group, cover, large) ?: continue
+                    val bitmap = coverBitmap(context, connection, group, cover, size) ?: continue
                     cache.put(key, bitmap)
                     value = bitmap
                     break
@@ -58,8 +60,47 @@ internal class CoverPhotos(private val connection: Connection, private val group
 }
 
 @Composable
+internal fun InventoryTile(
+    item: Item, photo: Bitmap?, location: String?, isSelected: Boolean, activity: ItemActivity?, open: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = open,
+        modifier = Modifier.fillMaxWidth().testTag("inventory-tile").semantics { selected = isSelected },
+        shape = MaterialTheme.shapes.large,
+        color = if (isSelected) colors.primaryContainer else colors.surface,
+        border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outlineVariant),
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(1.3f).clip(MaterialTheme.shapes.medium)
+                    .background(colors.surfaceContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (photo != null) Image(
+                    photo.asImageBitmap(), null, Modifier.fillMaxSize().testTag("inventory-tile-photo"),
+                    contentScale = ContentScale.Crop,
+                ) else GlyphTile(itemGlyph(item.type), size = 58.dp, glyphSize = 28.dp)
+            }
+            Text(item.name, style = MaterialTheme.typography.titleMedium, minLines = 2, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+            if (location != null) Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlyphIcon(Glyph.Place, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+                Text(location, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (item.asset.isNotBlank()) Text(item.asset, style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace, color = colors.onSurfaceVariant)
+            ItemBadges(item, activity)
+        }
+    }
+}
+
+@Composable
 internal fun InventoryRow(
-    item: Item, photo: Bitmap?, location: String?, selected: Boolean, open: () -> Unit,
+    item: Item, photo: Bitmap?, location: String?, selected: Boolean, activity: ItemActivity?, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -88,10 +129,25 @@ internal fun InventoryRow(
                 }
                 if (item.asset.isNotBlank()) Text(item.asset, style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace, color = colors.onSurfaceVariant)
+                ItemBadges(item, activity)
             }
             GlyphIcon(Glyph.Chevron, Modifier.size(17.dp),
                 tint = if (selected) colors.primary else colors.onSurfaceVariant)
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ItemBadges(item: Item, activity: ItemActivity?) {
+    val lifecycle = ItemStatus.entries.firstOrNull { it.code == item.status && it != ItemStatus.InUse }
+    val warranty = warrantyState(item)
+    if (activity?.onLoan != true && activity?.inService != true && lifecycle == null && warranty == null) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (activity?.onLoan == true) TrackingBadge(R.string.lent_out)
+        if (activity?.inService == true) TrackingBadge(R.string.in_service)
+        if (lifecycle != null) TrackingBadge(lifecycle.label)
+        if (warranty != null) TrackingBadge(warranty.label, warranty.warning)
     }
 }
 

@@ -30,6 +30,11 @@ class RoutingTest(unittest.TestCase):
             "go/apiserver/intake.go",
             "go/apiserver/trash.go",
             "go/apiserver/commodity_covers.go",
+            "go/apiserver/commodity_loans.go",
+            "go/apiserver/commodity_services.go",
+            "go/apiserver/commodity_reminders.go",
+            "go/jsonapi/upcoming.go",
+            "go/services/upcoming_service.go",
             "go/services/commodityquery/query.go",
             "go/services/commodity_cover_service.go",
             "go/services/commodity_scan_service.go",
@@ -41,6 +46,8 @@ class RoutingTest(unittest.TestCase):
             "go/registry/memory/users.go",
             "go/registry/postgres/refresh_tokens.go",
             "go/registry/postgres/trash.go",
+            "go/registry/postgres/commodity_reminders.go",
+            "go/registry/memory/maintenance_schedules.go",
         ):
             with self.subTest(path=path):
                 self.check_paths([path], (True, True))
@@ -48,8 +55,8 @@ class RoutingTest(unittest.TestCase):
     def test_unrelated_changes_skip_android(self):
         self.check_paths([
             "frontend/src/pages/Overview.tsx",
-            "go/apiserver/commodity_loans.go",
-            "go/registry/postgres/commodity_reminders.go",
+            "go/apiserver/commodities_bulk.go",
+            "go/registry/postgres/saved_views.go",
             "go/services/commodity_draft_service_test.go",
         ], (False, False))
 

@@ -92,7 +92,7 @@ class ConnectionTest {
             a.enqueue(response("""{"meta":{"signed_urls":{"cover":{"thumbnails":{"small":"$path?sig=fresh"}}}}}"""))
             a.enqueue(MockResponse().setBody("thumbnail"))
 
-            assertEquals("thumbnail", connection.downloadCover("home", cover, large = false) { it.body?.string() })
+            assertEquals("thumbnail", connection.downloadCover("home", cover, CoverSize.Row) { it.body?.string() })
 
             val oldLink = nextRequest(a)
             assertEquals("$path?sig=expired", oldLink.path)
@@ -143,7 +143,7 @@ class ConnectionTest {
             for (address in listOf(otherPort, original)) {
                 val cover = ItemCover("cover", address, "", "")
                 val failure = runCatching {
-                    connection.downloadCover("home", cover, large = false) { it.body?.string() }
+                    connection.downloadCover("home", cover, CoverSize.Row) { it.body?.string() }
                 }.exceptionOrNull() as AppError
                 assertEquals(Failure.Unexpected, failure.failure)
             }

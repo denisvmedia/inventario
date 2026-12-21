@@ -235,10 +235,12 @@ internal class Connection(
         method: String = "GET",
         body: JSONObject? = null,
         query: Map<String, String> = emptyMap(),
+        repeatedQuery: List<Pair<String, String>> = emptyList(),
     ): JSONObject =
         authorized { auth ->
             val url = endpoint.api(*segments).newBuilder().apply {
                 query.forEach { (key, value) -> addQueryParameter(key, value) }
+                repeatedQuery.forEach { (key, value) -> addQueryParameter(key, value) }
             }.build()
             json(url, method, body?.body() ?: if (method == "GET") null else emptyBody, auth).json
         }
@@ -271,10 +273,10 @@ internal class Connection(
         return readDownload(fresh, current, thumbnailOnly = thumbnail, read = read)
     }
 
-    suspend fun <T> downloadCover(group: String, cover: ItemCover, large: Boolean, read: (Response) -> T): T? {
+    suspend fun <T> downloadCover(group: String, cover: ItemCover, size: CoverSize, read: (Response) -> T): T? {
         val auth = session ?: throw AppError(Failure.Expired)
         if (signingOut) throw CancellationException()
-        val address = cover.preview(large)
+        val address = cover.preview(size)
         try {
             return readDownload(address, auth, thumbnailOnly = true, read = read)
         } catch (error: AppError) {
@@ -283,7 +285,7 @@ internal class Connection(
         // Cover URLs can expire independently of the current sign-in session.
         val sizes = authorized { current -> fileLinks(group, cover.fileId, current)?.optJSONObject("thumbnails") }
             ?: return null
-        val preview = ItemCover(cover.fileId, sizes.text("small"), sizes.text("medium"), sizes.text("large")).preview(large)
+        val preview = ItemCover(cover.fileId, sizes.text("small"), sizes.text("medium"), sizes.text("large")).preview(size)
         val current = session ?: throw AppError(Failure.Expired)
         return if (preview.isBlank() || signingOut) null
         else readDownload(preview, current, thumbnailOnly = true, read = read)

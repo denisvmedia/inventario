@@ -16,7 +16,12 @@ The app and server have independent releases.
 Use **Items** to search by name or asset ID. **Places** opens the items in an
 area. **Scan a QR label** opens Inventario item and area labels for the selected
 inventory. You can use the camera or choose a picture of the label. On a
-tablet, the list and item details can share the screen.
+tablet, the list and item details can share the screen. **Show tiles** switches
+the catalog to a photo grid and saves your layout preference.
+
+The tablet rail and the phone's **More** tab open **Lent out**, **In service**,
+**Warranties**, and **Upcoming**. These sections show item statuses and dates.
+Open a row to see the item or use **Open in browser** to manage the records.
 
 Open an item to see its area, photos, documents, and links. Members who can
 edit can choose a group item type when adding an item, change an item's
@@ -76,7 +81,9 @@ adb shell am instrument -w -e server http://10.0.2.2:33450 \
 
 The smoke test imports a photo using the system picker, checks the saved item
 and attachment through the server, refreshes a changed area, and opens the
-item as a viewer in the tablet layout.
+item as a viewer in the tablet layout. It also checks that the tile layout
+survives activity recreation and that tracking sections open from the phone
+and tablet navigation.
 
 ## Release Android
 

@@ -219,4 +219,27 @@
     <string name="full_item_on_web">Open full item page on web</string>
     <string name="scan_file_for_items">Scan for items</string>
     <string name="scan_file_confirmation">Scan %1$s for items. Review the results in Inbox.</string>
+    <string name="show_list">Show list</string>
+    <string name="show_grid">Show tiles</string>
+    <string name="filtered_items">Filtered items</string>
+    <string name="nav_more">More</string>
+    <string name="lent_out">Lent out</string>
+    <string name="in_service">In service</string>
+    <string name="upcoming">Upcoming</string>
+    <string name="warranty_active">Under warranty</string>
+    <string name="warranty_expiring">Warranty expiring</string>
+    <string name="warranty_expired">Warranty expired</string>
+    <string name="tracking_open">Open</string>
+    <string name="tracking_overdue">Overdue</string>
+    <string name="tracking_returned">Returned</string>
+    <string name="tracking_completed">Completed</string>
+    <string name="reminder">Reminder</string>
+    <string name="tracking_period">Time window</string>
+    <string name="tracking_days">Next %1$d days</string>
+    <string name="tracking_empty">No entries match this filter</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="tracking_overdue_date">Overdue · %1$s</string>
+    <string name="item_tracking">Loans, service, and warranty</string>
+    <string name="only_lent_out">Only lent-out items</string>
+    <string name="retry_tracking">Retry loading item statuses</string>
 </resources>

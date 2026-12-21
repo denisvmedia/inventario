@@ -221,4 +221,27 @@
     <string name="full_item_on_web">Открыть полную карточку на сайте</string>
     <string name="scan_file_for_items">Найти предметы в файле</string>
     <string name="scan_file_confirmation">Начать распознавание в файле «%1$s»? Результаты появятся во входящих.</string>
+    <string name="show_list">Показать список</string>
+    <string name="show_grid">Показать плитки</string>
+    <string name="filtered_items">Предметы с фильтрами</string>
+    <string name="nav_more">Ещё</string>
+    <string name="lent_out">Одолжено</string>
+    <string name="in_service">В ремонте</string>
+    <string name="upcoming">Предстоящие</string>
+    <string name="warranty_active">На гарантии</string>
+    <string name="warranty_expiring">Гарантия истекает</string>
+    <string name="warranty_expired">Гарантия истекла</string>
+    <string name="tracking_open">Открытые</string>
+    <string name="tracking_overdue">Просроченные</string>
+    <string name="tracking_returned">Возвращённые</string>
+    <string name="tracking_completed">Завершённые</string>
+    <string name="reminder">Напоминание</string>
+    <string name="tracking_period">Период</string>
+    <string name="tracking_days">Следующие %1$d дн.</string>
+    <string name="tracking_empty">По этому фильтру ничего не найдено</string>
+    <string name="open_in_browser">Открыть в браузере</string>
+    <string name="tracking_overdue_date">Просрочено · %1$s</string>
+    <string name="item_tracking">Займы, ремонт и гарантия</string>
+    <string name="only_lent_out">Только одолженные предметы</string>
+    <string name="retry_tracking">Загрузить статусы повторно</string>
 </resources>

@@ -221,4 +221,27 @@
     <string name="full_item_on_web">Otevřít celou položku na webu</string>
     <string name="scan_file_for_items">Vyhledat položky skenováním</string>
     <string name="scan_file_confirmation">Vyhledat položky v souboru %1$s. Výsledky zkontrolujete v doručených.</string>
+    <string name="show_list">Zobrazit seznam</string>
+    <string name="show_grid">Zobrazit dlaždice</string>
+    <string name="filtered_items">Filtrované položky</string>
+    <string name="nav_more">Další</string>
+    <string name="lent_out">Půjčeno</string>
+    <string name="in_service">V servisu</string>
+    <string name="upcoming">Nadcházející</string>
+    <string name="warranty_active">V záruce</string>
+    <string name="warranty_expiring">Záruka brzy vyprší</string>
+    <string name="warranty_expired">Záruka vypršela</string>
+    <string name="tracking_open">Otevřené</string>
+    <string name="tracking_overdue">Po termínu</string>
+    <string name="tracking_returned">Vrácené</string>
+    <string name="tracking_completed">Dokončené</string>
+    <string name="reminder">Připomínka</string>
+    <string name="tracking_period">Období</string>
+    <string name="tracking_days">Následujících %1$d dní</string>
+    <string name="tracking_empty">Filtru neodpovídají žádné záznamy</string>
+    <string name="open_in_browser">Otevřít v prohlížeči</string>
+    <string name="tracking_overdue_date">Po termínu · %1$s</string>
+    <string name="item_tracking">Výpůjčky, servis a záruka</string>
+    <string name="only_lent_out">Pouze půjčené položky</string>
+    <string name="retry_tracking">Znovu načíst stavy položek</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,44 +35,62 @@ internal fun ReportsScreen(group: Group, api: InventoryApi, places: List<Place>,
     var retry by remember { mutableIntStateOf(0) }
     var exporting by remember { mutableStateOf(false) }
     var exported by remember { mutableStateOf(false) }
+    var exportError by remember { mutableStateOf<Failure?>(null) }
+    var preparedPath by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(api, retry) {
         error = null
         attempt({ error = it }) { report = api.report(group.slug) }
     }
     val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) {
+        val source = preparedPath.takeIf(String::isNotBlank)?.let(::File)
+        preparedPath = ""
+        if (uri == null) {
+            source?.delete()
+        } else if (source != null) {
             exporting = true
-            exported = false
-            error = null
             scope.launch {
                 try {
-                    attempt({ error = it }) {
+                    attempt({ exportError = it }) {
                         withContext(Dispatchers.IO) {
-                            val areaNames = areas.associate { area ->
-                                area.id to listOfNotNull(places.firstOrNull { it.id == area.locationId }?.name, area.name)
-                                    .joinToString(" / ")
-                            }
-                            val staged = File.createTempFile("inventory-report-", ".csv", context.cacheDir)
                             try {
-                                staged.bufferedWriter().use { writer ->
-                                    writer.appendLine("asset_id,item,serial_number,area,quantity,current_price,group_currency,purchase_price,purchase_currency")
-                                    var page = 1
-                                    do {
-                                        val result = api.items(group.slug, page = page++, includeInactive = false)
-                                        result.entries.forEach { item ->
-                                            writer.appendLine(listOf(item.asset, item.name, item.serial,
-                                                areaNames[item.areaId].orEmpty(), item.count.toString(), item.currentPrice,
-                                                group.currency, item.purchasePrice, item.purchaseCurrency).joinToString(",", transform = ::csvCell))
-                                        }
-                                    } while (result.hasMore)
-                                }
+                                if (!source.isFile) throw AppError(Failure.Storage)
                                 val sink = context.contentResolver.openOutputStream(uri) ?: throw AppError(Failure.Storage)
-                                sink.use { output -> staged.inputStream().use { it.copyTo(output) } }
-                            } finally { staged.delete() }
+                                sink.use { output -> source.inputStream().use { it.copyTo(output) } }
+                            } catch (_: java.io.IOException) {
+                                throw AppError(Failure.Storage)
+                            } finally { source.delete() }
                         }
                         exported = true
                     }
                 } finally { exporting = false }
+            }
+        } else {
+            exportError = Failure.Storage
+        }
+    }
+    fun prepareExport() {
+        exporting = true
+        exported = false
+        exportError = null
+        scope.launch {
+            var staged: File? = null
+            var pickerLaunched = false
+            try {
+                attempt({ exportError = it }) {
+                    withContext(Dispatchers.IO) {
+                        staged = File.createTempFile("inventory-report-", ".csv", context.cacheDir)
+                        writeInventoryCsv(requireNotNull(staged), group, api, places, areas)
+                    }
+                    preparedPath = requireNotNull(staged).path
+                    destination.launch("inventario-insurance-inventory.csv")
+                    pickerLaunched = true
+                }
+            } finally {
+                if (!pickerLaunched) {
+                    staged?.delete()
+                    preparedPath = ""
+                }
+                exporting = false
             }
         }
     }
@@ -127,14 +146,36 @@ internal fun ReportsScreen(group: Group, api: InventoryApi, places: List<Place>,
                     }
                 }
                 item {
-                    Button(enabled = !exporting, onClick = { destination.launch("inventario-insurance-inventory.csv") }) {
+                    Button(enabled = !exporting && preparedPath.isBlank(), onClick = ::prepareExport) {
                         Text(stringResource(R.string.export_insurance_inventory))
                     }
                     if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    ErrorText(exportError)
                     if (exported) Text(stringResource(R.string.report_exported))
                 }
             }
         }
+    }
+}
+
+private suspend fun writeInventoryCsv(
+    file: File, group: Group, api: InventoryApi, places: List<Place>, areas: List<Area>,
+) {
+    val placeNames = places.associate { it.id to it.name }
+    val areaNames = areas.associate { area ->
+        area.id to listOfNotNull(placeNames[area.locationId], area.name).joinToString(" / ")
+    }
+    file.bufferedWriter().use { writer ->
+        writer.appendLine("asset_id,item,serial_number,area,quantity,current_price,group_currency,purchase_price,purchase_currency")
+        var page = 1
+        do {
+            val result = api.items(group.slug, page = page++, includeInactive = false)
+            result.entries.forEach { item ->
+                writer.appendLine(listOf(item.asset, item.name, item.serial, areaNames[item.areaId].orEmpty(),
+                    item.count.toString(), item.currentPrice, group.currency, item.purchasePrice,
+                    item.purchaseCurrency).joinToString(",", transform = ::csvCell))
+            }
+        } while (result.hasMore)
     }
 }
 

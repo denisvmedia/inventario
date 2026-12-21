@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: 7947a13cd72af1667b57101f7d1e81b9bf96b9b2
+sourceHash: 1ccc57b7df5603370e0d68a5042b61cd345f03ac
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -28,9 +28,10 @@ Filtrem nad seznamem vyberete oblast, typ nebo stav položky a změníte řazen�
 Vlastníci a správci skupiny mohou v části **Místa** přidávat a upravovat
 umístění i oblasti. Po smazání místa zůstanou jeho položky v inventáři bez oblasti.
 
-V aktualizovaném rozhraní pro Android se u položky v seznamu zobrazuje
-titulní fotografie, pokud je k dispozici. Jinak se zobrazí ikona typu
-položky. Klepnutím na titulní fotografii v podrobnostech ji zvětšíte.
+Volbami **Zobrazit dlaždice** a **Zobrazit seznam** vedle názvu inventáře
+přepnete rozvržení. Aplikace si vaši volbu zapamatuje. V obou rozvrženích
+se zobrazuje titulní fotografie nebo ikona typu položky. Klepnutím na
+titulní fotografii v podrobnostech ji zvětšíte.
 
 ![Inventario pro Android na tabletu se seznamem položek vlevo a podrobnostmi vybrané položky s fotografií vpravo](../../../assets/screenshots/android-tablet-inventory.png)
 
@@ -53,10 +54,16 @@ V **Nastavení** zvolte **Otevřít koš** a obnovte položky nebo soubory. Volb
 **Otevřít přehledy** zobrazí souhrn inventáře, počty záruk a export CSV pro
 pojištění.
 
-Výpůjčky, údržbu, sdílení a další webové nástroje najdete v **Nastavení**
-pod volbou **Další nástroje inventáře**. Stránky vašeho serveru se otevřou
-v kartě prohlížeče Androidu. Volba **Otevřít celou položku na webu** v
-nabídce položky zpřístupní úpravy dalších polí.
+Na tabletu najdete v levé navigaci části **Půjčeno**, **V servisu**,
+**Záruky** a **Nadcházející**. Na telefonu jsou v nabídce **Další**.
+Pomocí filtrů najdete výpůjčky a opravy po termínu, končící záruky i
+nadcházející termíny. Klepnutím na řádek otevřete položku. V části
+**Položky** uvidíte štítky výpůjček, oprav a záruk, v podrobnostech i data.
+
+Volbou **Otevřít v prohlížeči** přejdete na správu těchto záznamů na
+vašem serveru. Údržbu, sdílení a další webové nástroje najdete v
+**Nastavení** pod volbou **Další nástroje inventáře**. Volba **Otevřít
+celou položku na webu** v nabídce položky zpřístupní úpravy dalších polí.
 
 Pokud se ukládání nové položky přeruší, stiskněte **Zkusit znovu** a potvrďte
 uložení, než budete pokračovat v úpravách.

@@ -23,14 +23,17 @@ internal enum class ItemStatus(val code: String, val label: Int) {
 @Composable
 internal fun CatalogOptions(
     group: Group, api: InventoryApi, areas: List<Area>, places: List<Place>,
-    selectedArea: String, unassigned: Boolean, type: String, status: String, sort: String, close: () -> Unit,
-    apply: (area: String, unassigned: Boolean, type: String, status: String, sort: String) -> Unit,
+    selectedArea: String, unassigned: Boolean, type: String, status: String, sort: String,
+    warranty: String, onlyLent: Boolean, close: () -> Unit,
+    apply: (area: String, unassigned: Boolean, type: String, status: String, sort: String, warranty: String, lent: Boolean) -> Unit,
 ) {
     var pendingArea by rememberSaveable { mutableStateOf(selectedArea) }
     var onlyUnassigned by rememberSaveable { mutableStateOf(unassigned) }
     var pendingType by rememberSaveable { mutableStateOf(type) }
     var pendingStatus by rememberSaveable { mutableStateOf(status) }
     var pendingSort by rememberSaveable { mutableStateOf(sort) }
+    var pendingWarranty by rememberSaveable { mutableStateOf(warranty) }
+    var pendingLent by rememberSaveable { mutableStateOf(onlyLent) }
     var pickingArea by rememberSaveable { mutableStateOf(false) }
     var types by remember { mutableStateOf<List<ItemType>>(emptyList()) }
     var failure by remember { mutableStateOf<Failure?>(null) }
@@ -78,6 +81,10 @@ internal fun CatalogOptions(
                 if (failure != null) TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
                 CatalogSelect(R.string.filter_status, pendingStatus, listOf("" to stringResource(R.string.all_statuses)) +
                     ItemStatus.entries.map { it.code to stringResource(it.label) }) { pendingStatus = it }
+                CatalogSelect(R.string.report_warranty, pendingWarranty, listOf("" to stringResource(R.string.all_statuses)) +
+                    WarrantyState.entries.map { it.code to stringResource(it.label) }) { pendingWarranty = it }
+                FilterChip(selected = pendingLent, onClick = { pendingLent = !pendingLent },
+                    label = { Text(stringResource(R.string.only_lent_out)) })
                 CatalogSelect(R.string.sort_items, pendingSort, listOf(
                     "" to stringResource(R.string.sort_name),
                     "-name" to stringResource(R.string.sort_name_desc),
@@ -88,7 +95,7 @@ internal fun CatalogOptions(
             }
         },
         confirmButton = {
-            Button(onClick = { apply(pendingArea, onlyUnassigned, pendingType, pendingStatus, pendingSort) }) {
+            Button(onClick = { apply(pendingArea, onlyUnassigned, pendingType, pendingStatus, pendingSort, pendingWarranty, pendingLent) }) {
                 Text(stringResource(R.string.apply_filters))
             }
         },

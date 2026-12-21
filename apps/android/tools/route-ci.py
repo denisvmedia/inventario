@@ -15,6 +15,8 @@ PATHS = {
         "/areas", "/areas/{areaID}", "/locations", "/locations/{locationID}", "/item-types",
         "/commodities", "/commodities/counts", "/commodities/values",
         "/commodities/{commodityID}", "/commodities/{commodityID}/cover", "/commodities/{commodityID}/draft",
+        "/loans", "/loans/counts", "/services", "/services/counts", "/upcoming",
+        "/commodities/{commodityID}/loans", "/commodities/{commodityID}/services",
         "/drafts", "/drafts/{draftID}", "/drafts/{draftID}/promote", "/inbox",
         "/intake/sessions", "/intake/sessions/{sessionID}", "/intake/sessions/{sessionID}/drafts",
         "/intake/sessions/{sessionID}/candidates/{candidateID}",
@@ -28,14 +30,14 @@ PATHS = {
 }
 # Keep the workflow's path prefilter in sync with this API boundary.
 SERVER = re.compile(
-    r"go/(?:apiserver/(?:apiserver|auth|auth_email|auth_mfa|feature_flags|groups\w*|commodities|commodity_drafts|commodity_covers|"
+    r"go/(?:apiserver/(?:apiserver|auth|auth_email|auth_mfa|feature_flags|groups\w*|commodities|commodity_(?:drafts|covers|loans|services|reminders)|"
     r"item_types|areas|locations|files\w*|uploads\w*|document_references\w*|inbox|intake\w*|trash|values|middlewares|csrf_middleware|"
     r"jwt_middleware|signed_url_middleware|security_middleware|tenant_context)|"
-    r"jsonapi/(?:auth|areas|locations|commodities|commodity_drafts|item_types|files|groups|document_references|inbox|intake|trash|values)|"
-    r"models/(?:area|location\w*|group_membership|commodity|commodity_draft|item_type|user|file\w*|document_reference|intake\w*)|"
-    r"registry/(?:[^/]+/)*(?:areas|commodities|commodity_drafts|document_references|file_links|files|intake\w*|trash|"
+    r"jsonapi/(?:auth|areas|locations|commodities|commodity_(?:drafts|loans|services|reminders)|upcoming|maintenance_schedules|item_types|files|groups|document_references|inbox|intake|trash|values)|"
+    r"models/(?:area|location\w*|group_membership|commodity|commodity_(?:draft|loan|service|reminder)|maintenance_schedule|item_type|user|file\w*|document_reference|intake\w*)|"
+    r"registry/(?:[^/]+/)*(?:areas|commodities|commodity_(?:drafts|loans|services|reminders)|maintenance_schedules|document_references|file_links|files|intake\w*|trash|"
     r"group_memberships|item_types|location_groups|locations|refresh_tokens|users)|"
-    r"services/(?:auth_rate_limiter|group_service|mfa_service|commodity_draft_service|file_link_service|file_service|"
+    r"services/(?:auth_rate_limiter|group_service|mfa_service|commodity_(?:draft|loan|service|reminder)_service|upcoming_service|file_link_service|file_service|"
     r"file_signing_service|thumbnail_sizes|commodity_cover_service|commodity_scan_service|commodityquery/[^/]+|"
     r"entity_service|inbox_service|intake\w*|trash_service)|"
     r"internal/valuation/[^/]+|appctx/auth_cookie)\.go"

@@ -20,6 +20,13 @@ class SwaggerContractTest {
             listOf("/groups", "get", "200", "jsonapi.LocationGroupsResponse"),
             listOf("$scope/commodities", "get", "200", "jsonapi.CommoditiesResponse"),
             listOf("$scope/commodities/{commodityID}", "put", "200", "jsonapi.CommodityResponse"),
+            listOf("$scope/loans", "get", "200", "jsonapi.CommodityLoanListResponse"),
+            listOf("$scope/loans/counts", "get", "200", "jsonapi.CommodityLoanCountsResponse"),
+            listOf("$scope/commodities/{commodityID}/loans", "get", "200", "jsonapi.CommodityLoansResponse"),
+            listOf("$scope/services", "get", "200", "jsonapi.CommodityServiceListResponse"),
+            listOf("$scope/services/counts", "get", "200", "jsonapi.CommodityServiceCountsResponse"),
+            listOf("$scope/commodities/{commodityID}/services", "get", "200", "jsonapi.CommodityServicesResponse"),
+            listOf("$scope/upcoming", "get", "200", "jsonapi.UpcomingResponse"),
             listOf("$scope/areas", "get", "200", "jsonapi.AreasResponse"),
             listOf("$scope/item-types", "get", "200", "jsonapi.ItemTypesResponse"),
             listOf("$scope/locations", "get", "200", "jsonapi.LocationsResponse"),
@@ -43,6 +50,16 @@ class SwaggerContractTest {
         val itemFields = properties("models.Commodity")
         val edited = setOf("name", "brand", "model", "serial_number", "comments", "area_id", "revision")
         assertTrue((Wire.writableItemFields + edited).all(itemFields::has))
+        assertTrue(itemFields.has("warranty_expires_at"))
+        assertTrue(setOf("commodity", "borrower_name", "due_back_at", "returned_at").all(
+            properties("jsonapi.CommodityLoanListItem")::has,
+        ))
+        assertTrue(setOf("commodity", "provider_name", "expected_return_at", "returned_at").all(
+            properties("jsonapi.CommodityServiceListItem")::has,
+        ))
+        assertTrue(setOf("commodity", "kind", "date", "days_left", "title", "source_id").all(
+            properties("jsonapi.UpcomingItem")::has,
+        ))
         assertTrue(setOf("slug", "current_user_role", "group_currency").all(properties("models.LocationGroup")::has))
         assertTrue(setOf("access_token", "csrf_token", "expires_in", "user").all(properties("apiserver.LoginResponse")::has))
         assertTrue(setOf("client_key", "values").all(properties("jsonapi.CommodityDraftCreateAttributes")::has))

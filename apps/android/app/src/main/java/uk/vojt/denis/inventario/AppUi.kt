@@ -10,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -149,9 +149,14 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     }
 }
 
-private enum class Section(val route: String, @get:StringRes val title: Int) {
+private enum class Section(val route: String, @get:StringRes val title: Int, val tracking: TrackingKind? = null) {
     Items("items", R.string.items), Places("places", R.string.places),
-    Files("files", R.string.files), Inbox("inbox", R.string.inbox), Settings("settings", R.string.settings);
+    Files("files", R.string.files), Inbox("inbox", R.string.inbox),
+    Loans("loans", R.string.lent_out, TrackingKind.Loans),
+    Service("services", R.string.in_service, TrackingKind.Service),
+    Warranties("warranties", R.string.report_warranty, TrackingKind.Warranties),
+    Upcoming("upcoming", R.string.upcoming, TrackingKind.Upcoming),
+    Settings("settings", R.string.settings), More("more", R.string.nav_more);
 
     @Composable fun Icon() {
         when (this) {
@@ -160,6 +165,8 @@ private enum class Section(val route: String, @get:StringRes val title: Int) {
             Files -> GlyphIcon(Glyph.Document)
             Inbox -> GlyphIcon(Glyph.Receipt)
             Settings -> androidx.compose.material3.Icon(Icons.Filled.Settings, null)
+            More -> androidx.compose.material3.Icon(Icons.Filled.MoreVert, null)
+            Loans, Service, Warranties, Upcoming -> GlyphIcon(checkNotNull(tracking).glyph)
         }
     }
 }
@@ -176,10 +183,11 @@ private fun InventoryWorkspace(
     val isDraft = route == "draft/{id}"
     val isBatch = route == "batch/{id}"
     val isEdit = route == "new" || route == "edit/{id}" || isDraft
+    val sectionRoute = if (route == "item/{id}") nav.previousBackStackEntry?.destination?.route else route
     val section = when {
         route == "trash" || route == "reports" || route == "web-tools" -> Section.Settings
         isBatch || isDraft -> Section.Inbox
-        else -> Section.entries.firstOrNull { it.route == route } ?: Section.Items
+        else -> Section.entries.firstOrNull { it.route == sectionRoute } ?: Section.Items
     }
     val message = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -192,12 +200,14 @@ private fun InventoryWorkspace(
     var itemType by rememberSaveable { mutableStateOf("") }
     var itemStatus by rememberSaveable { mutableStateOf("") }
     var itemSort by rememberSaveable { mutableStateOf("") }
-    val listState = rememberLazyListState()
+    var warranty by rememberSaveable { mutableStateOf("") }
+    var onlyLent by rememberSaveable { mutableStateOf(false) }
+    val layout = rememberInventoryLayout()
     val photos = remember(active.connection, group.slug) { CoverPhotos(active.connection, group.slug) }
     var lastQuery by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(search, area, unassigned, itemType, itemStatus, itemSort) {
-        val query = listOf(search, area, unassigned, itemType, itemStatus, itemSort).joinToString("\n")
-        if (lastQuery.isNotEmpty() && query != lastQuery) listState.scrollToItem(0)
+    LaunchedEffect(search, area, unassigned, itemType, itemStatus, itemSort, warranty, onlyLent) {
+        val query = listOf(search, area, unassigned, itemType, itemStatus, itemSort, warranty, onlyLent).joinToString("\n")
+        if (lastQuery.isNotEmpty() && query != lastQuery) layout.resetScroll()
         lastQuery = query
     }
     var places by remember { mutableStateOf<List<Place>?>(null) }
@@ -258,6 +268,7 @@ private fun InventoryWorkspace(
         val trash = route == "trash"
         val reports = route == "reports"
         val webTools = route == "web-tools"
+        val fromMore = !rail && nav.previousBackStackEntry?.destination?.route == Section.More.route
         val nested = isEdit || trash || reports || webTools || isBatch || details && !split
         Scaffold(
             containerColor = colors.background,
@@ -280,7 +291,7 @@ private fun InventoryWorkspace(
                         )
                     },
                     navigationIcon = {
-                        if (details || isEdit || trash || reports || webTools || isBatch) IconButton(onClick = {
+                        if (details || isEdit || trash || reports || webTools || isBatch || fromMore) IconButton(onClick = {
                             if (isEdit) backDispatcher?.onBackPressed() else nav.popBackStack()
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -315,28 +326,34 @@ private fun InventoryWorkspace(
             snackbarHost = { SnackbarHost(message) },
             bottomBar = {
                 if (!rail && !nested) NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
-                    Section.entries.forEach { tab ->
-                        NavigationBarItem(selected = section == tab, onClick = { nav.goTo(tab.route) },
+                    val tabs = listOf(Section.Items, Section.Places, Section.Files, Section.Inbox, Section.More)
+                    tabs.forEach { tab ->
+                        NavigationBarItem(selected = section == tab || tab == Section.More && section !in tabs,
+                            onClick = { nav.goTo(tab.route) },
                             icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
                     }
                 }
             },
         ) { padding ->
             Row(Modifier.fillMaxSize().padding(padding)) {
-                if (rail && !isEdit) NavigationRail(containerColor = colors.surface) {
-                    Section.entries.forEach { tab ->
-                        NavigationRailItem(selected = section == tab, onClick = { nav.goTo(tab.route) },
-                            icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
+                if (rail && !isEdit) NavigationRail(containerColor = colors.surface, modifier = Modifier.width(100.dp)) {
+                    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        Section.entries.filter { it != Section.More }.forEach { tab ->
+                            NavigationRailItem(selected = section == tab, onClick = { nav.goTo(tab.route) },
+                                icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
+                        }
                     }
                 }
                 val inventory: @Composable (Modifier, String?) -> Unit = { modifier, selected ->
                     ItemList(modifier, group, api, search, { search = it }, area, unassigned,
                         { area = it; unassigned = false }, { area = ""; unassigned = it }, areas.orEmpty(),
-                        places.orEmpty(), listState, reload, { reload++ }, photos, selected, openItem, { nav.navigate("new") },
-                        itemType, itemStatus, itemSort, { type, status, sort ->
+                        places.orEmpty(), layout, reload, { reload++ }, photos, selected, openItem, { nav.navigate("new") },
+                        itemType, itemStatus, itemSort, warranty, onlyLent, { type, status, sort, warrantyStatus, lent ->
                             itemType = type
                             itemStatus = status
                             itemSort = sort
+                            warranty = warrantyStatus
+                            onlyLent = lent
                         })
                 }
                 val detail: @Composable (String, Modifier) -> Unit = { id, modifier ->
@@ -367,7 +384,7 @@ private fun InventoryWorkspace(
                     }
                     composable("item/{id}") { entry ->
                         val id = entry.arguments!!.getString("id")!!
-                        if (split) Row(Modifier.fillMaxSize()) {
+                        if (split && section == Section.Items) Row(Modifier.fillMaxSize()) {
                             inventory(Modifier.width(listWidth), id)
                             VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
                             key(id) { detail(id, Modifier.weight(1f).background(colors.surfaceContainerLow)) }
@@ -389,6 +406,13 @@ private fun InventoryWorkspace(
                         InboxScreen(group, api, reload, { reload++ }, openItem,
                             openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
                             openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
+                    }
+                    composable(Section.More.route) { MoreSections { nav.navigate(it.route) { launchSingleTop = true } } }
+                    Section.entries.forEach { tab ->
+                        val kind = tab.tracking ?: return@forEach
+                        composable(tab.route) {
+                            TrackingScreen(group, active.connection.endpoint, api, kind, photos, reload, openItem)
+                        }
                     }
                     composable(Section.Settings.route) {
                         SettingsScreen(active, group, api, changeServer, chooseGroup, signOut,
@@ -429,6 +453,30 @@ private fun InventoryWorkspace(
                             openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
                             done = { reload++; nav.popBackStack() })
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreSections(open: (Section) -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(Section.entries.filter { it.tracking != null || it == Section.Settings }) { tab ->
+            Surface(
+                onClick = { open(tab) }, shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    tab.Icon()
+                    Text(stringResource(tab.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    GlyphIcon(Glyph.Chevron, Modifier.size(18.dp))
                 }
             }
         }

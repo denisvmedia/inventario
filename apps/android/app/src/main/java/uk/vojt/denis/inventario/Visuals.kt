@@ -78,6 +78,7 @@ internal fun InventarioTheme(content: @Composable () -> Unit) {
 internal enum class Glyph(@get:DrawableRes val icon: Int) {
     Box(R.drawable.ic_work_box), Place(R.drawable.ic_work_place), Rooms(R.drawable.ic_work_rooms),
     Scan(R.drawable.ic_work_scan), Filter(R.drawable.ic_work_filter), Camera(R.drawable.ic_work_camera),
+    Grid(R.drawable.ic_work_grid), List(R.drawable.ic_work_list),
     Appliance(R.drawable.ic_work_appliance), Electronics(R.drawable.ic_work_electronics),
     Equipment(R.drawable.ic_work_equipment), Furniture(R.drawable.ic_work_furniture),
     Clothes(R.drawable.ic_work_clothes), Receipt(R.drawable.ic_work_receipt),

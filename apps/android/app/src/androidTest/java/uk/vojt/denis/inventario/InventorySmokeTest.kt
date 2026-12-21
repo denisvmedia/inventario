@@ -102,10 +102,21 @@ class InventorySmokeTest {
             click("Back")
             field("Search items or asset IDs").performTextReplacement(name)
             waitFor(name)
+            hideKeyboard()
+            click("Show tiles")
+            waitForTile()
+            ui.activityRule.scenario.recreate()
+            waitFor(name)
+            waitForTile()
+            click("Show list")
             click(name)
             waitFor("Edit item")
             click("Back")
 
+            click("More")
+            click("Lent out")
+            waitFor("Open in browser")
+            click("Back")
             click("Settings")
             click("Sign out")
             login("teammate@test-org.com")
@@ -135,6 +146,13 @@ class InventorySmokeTest {
 
             device.executeShellCommand("wm size 720x1080")
             device.executeShellCommand("wm density 160")
+            waitFor("Warranties")
+            click("Warranties")
+            waitFor("Warranty expiring")
+            click("In service")
+            waitFor("Open")
+            click("Upcoming")
+            waitFor("Next 30 days")
             click("Places")
             click(updatedArea.name)
             waitFor("Search items or asset IDs")
@@ -197,6 +215,12 @@ class InventorySmokeTest {
     private fun waitForDetails() {
         ui.waitUntil(conditionDescription = "the item detail pane is visible", timeoutMillis = 20_000) {
             ui.onAllNodesWithTag("inventory-details").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun waitForTile() {
+        ui.waitUntil(conditionDescription = "the searched item is displayed as a tile", timeoutMillis = 20_000) {
+            ui.onAllNodesWithTag("inventory-tile").onFirst().isDisplayed()
         }
     }
 

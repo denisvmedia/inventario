@@ -85,9 +85,9 @@ internal suspend fun thumbnail(context: Context, connection: Connection, group: 
     }
 
 internal suspend fun coverBitmap(
-    context: Context, connection: Connection, group: String, cover: ItemCover, large: Boolean,
-): Bitmap? = loadPreview(context, if (large) 680 else 180) { file ->
-    connection.downloadCover(group, cover, large) { response ->
+    context: Context, connection: Connection, group: String, cover: ItemCover, size: CoverSize,
+): Bitmap? = loadPreview(context, size.targetPixels) { file ->
+    connection.downloadCover(group, cover, size) { response ->
         // The server returns a temporary GIF while it generates the requested JPEG.
         val type = response.body.contentType()
         if (type?.type == "image" && type.subtype == "jpeg") writePreview(response, file)
