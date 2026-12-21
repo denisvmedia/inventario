@@ -44,7 +44,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-internal fun Inventario(connections: Connections) {
+internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
     val active by connections.active.collectAsStateWithLifecycle()
     var configuring by rememberSaveable { mutableStateOf(false) }
     val current = active
@@ -66,7 +66,7 @@ internal fun Inventario(connections: Connections) {
         ServerSetup(current?.connection?.endpoint, connections, { configuring = false }, { configuring = false })
     } else {
         screens.SaveableStateProvider(stateKey!!) {
-            if (current.account == null) SignIn(current) { configuring = true }
+            if (current.account == null) SignIn(current, mobileSignIn) { configuring = true }
             else SignedIn(current, connections) { configuring = true }
         }
         if (configuring) {

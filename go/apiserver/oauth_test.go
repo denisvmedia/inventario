@@ -18,6 +18,7 @@ import (
 
 	"go.5x5.cz/inventario/apiserver"
 	"go.5x5.cz/inventario/appctx"
+	csrfinmemory "go.5x5.cz/inventario/csrf/inmemory"
 	"go.5x5.cz/inventario/models"
 	"go.5x5.cz/inventario/registry"
 	memreg "go.5x5.cz/inventario/registry/memory"
@@ -215,6 +216,7 @@ func newOAuthFixture(t *testing.T, opts oauthFixtureOpts) *oauthFixture {
 		RefreshTokenRegistry:  refreshReg,
 		LoginEventRegistry:    loginEventReg,
 		MFARegistry:           mfaReg,
+		CSRFService:           csrfinmemory.New(),
 		AuditService:          audit,
 		JWTSecret:             jwtSecret,
 		OAuthRegistry:         reg,

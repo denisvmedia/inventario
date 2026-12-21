@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -40,6 +43,12 @@ internal fun Failure.message(): Int = when (this) {
     Failure.Storage -> R.string.error_storage
     Failure.Camera -> R.string.error_camera
     Failure.Label -> R.string.error_label
+    Failure.SsoCanceled -> R.string.sso_canceled
+    Failure.SsoUnavailable -> R.string.sso_unavailable
+    Failure.SsoExpired -> R.string.sso_expired
+    Failure.SsoBrowser -> R.string.sso_browser
+    Failure.SsoLinkRequired -> R.string.sso_link_required
+    Failure.SsoPendingApproval -> R.string.sso_pending_approval
 }
 
 internal suspend fun attempt(report: (Failure) -> Unit, work: suspend () -> Unit) {
@@ -186,7 +195,14 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
 }
 
 @Composable
-internal fun SignIn(active: Active, changeServer: () -> Unit) {
+internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: () -> Unit) {
+    val context = LocalContext.current
+    val mobileStatus by mobileSignIn.status.collectAsStateWithLifecycle()
+    val waiting = mobileStatus == MobileSignInStatus.Waiting
+    val exchanging = mobileStatus == MobileSignInStatus.Exchanging
+    val providers by produceState(emptyList<SignInProvider>(), active.connection) {
+        attempt({}) { value = active.connection.signInProviders() }
+    }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var challenge by remember { mutableStateOf("") }
@@ -195,23 +211,39 @@ internal fun SignIn(active: Active, changeServer: () -> Unit) {
     var failure by remember { mutableStateOf<Failure?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val mfa = challenge.isNotBlank()
+    val mobileChallenge = (mobileStatus as? MobileSignInStatus.Challenge)
+        ?.takeIf { it.connection === active.connection }
+    val mfaToken = mobileChallenge?.token ?: challenge
+    val mfa = mfaToken.isNotBlank()
+    val mobileFailure = (mobileStatus as? MobileSignInStatus.Failed)?.failure
+    BackHandler(enabled = waiting) { mobileSignIn.cancel() }
     fun submit() {
+        if (!mfa) mobileSignIn.cancel()
         failure = null
         busy = true
         scope.launch {
             try {
                 attempt({ failure = it }) {
-                    val result = if (mfa) active.connection.verify(challenge, code, backup)
+                    val result = if (mfa) active.connection.verify(mfaToken, code, backup)
                         else active.connection.login(email.trim(), password)
                     password = ""
                     code = ""
                     if (result is LoginResult.Challenge) challenge = result.token
+                    else mobileSignIn.cancel()
                 }
             } finally { busy = false }
         }
     }
     SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in), active.connection.endpoint.display) {
+        if (waiting || exchanging) {
+            Text(
+                stringResource(if (waiting) R.string.sso_waiting else R.string.sso_exchanging),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (exchanging) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (waiting) TextButton(onClick = mobileSignIn::cancel) { Text(stringResource(R.string.cancel)) }
+            return@SingleForm
+        }
         if (mfa) {
             OutlinedTextField(
                 value = code, onValueChange = { code = it }, singleLine = true, enabled = !busy,
@@ -224,6 +256,20 @@ internal fun SignIn(active: Active, changeServer: () -> Unit) {
                 Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup))
             }
         } else {
+            for (provider in providers) {
+                OutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    onClick = {
+                        password = ""
+                        failure = null
+                        mobileSignIn.start(active.connection, provider) { address ->
+                            openSignInBrowser(context, address)
+                        }
+                    },
+                ) { Text(stringResource(R.string.sso_continue, provider.label)) }
+            }
+            if (providers.isNotEmpty()) HorizontalDivider()
             OutlinedTextField(
                 value = email, onValueChange = { email = it }, singleLine = true, enabled = !busy,
                 label = { Text(stringResource(R.string.email)) }, modifier = Modifier.fillMaxWidth(),
@@ -237,14 +283,20 @@ internal fun SignIn(active: Active, changeServer: () -> Unit) {
             )
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        ErrorText(failure)
+        ErrorText(failure ?: mobileFailure)
         Button(
             enabled = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank()),
             onClick = ::submit,
         ) { Text(stringResource(if (mfa) R.string.verify else R.string.sign_in)) }
-        if (mfa) TextButton(enabled = !busy, onClick = { challenge = ""; failure = null; code = "" }) {
-            Text(stringResource(R.string.cancel))
-        }
-        TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
+        if (mfa) TextButton(enabled = !busy, onClick = {
+            challenge = ""
+            code = ""
+            failure = null
+            mobileSignIn.cancel()
+        }) { Text(stringResource(R.string.cancel)) }
+        TextButton(enabled = !busy, onClick = {
+            mobileSignIn.cancel()
+            changeServer()
+        }) { Text(stringResource(R.string.change_server)) }
     }
 }

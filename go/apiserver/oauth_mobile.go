@@ -1,0 +1,234 @@
+package apiserver
+
+import (
+	_ "embed"
+	"encoding/json"
+	"html/template"
+	"log/slog"
+	"mime"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"go.5x5.cz/inventario/models"
+	oauthsvc "go.5x5.cz/inventario/services/oauth"
+)
+
+const (
+	mobileStateCookieName = "oauth_mobile_state"
+	mobileMaxGrantLength  = 7000
+)
+
+//go:embed oauth_mobile_return.html
+var mobileReturnPage string
+
+var mobileReturnTemplate = template.Must(template.New("mobile-return").Parse(mobileReturnPage))
+
+type oauthSignInTarget struct {
+	redirectAfter string
+	mobile        bool
+}
+
+type mobileOAuthError struct {
+	Error string `json:"error"`
+}
+
+func (dst oauthSignInTarget) reject(w http.ResponseWriter, r *http.Request, reason string) {
+	if dst.mobile {
+		writeJSON(w, http.StatusForbidden, mobileOAuthError{Error: reason})
+		return
+	}
+	http.Redirect(w, r, oauthErrorURL(reason, dst.redirectAfter), http.StatusFound)
+}
+
+func (dst oauthSignInTarget) linkRequired(w http.ResponseWriter, r *http.Request, email string, provider models.OAuthProvider) {
+	if dst.mobile {
+		dst.reject(w, r, "link_required")
+		return
+	}
+	http.Redirect(w, r, oauthLinkRequiredURL(dst.redirectAfter, email, provider), http.StatusFound)
+}
+
+// @Summary List SSO providers available to native apps
+// @Tags oauth
+// @Produce json
+// @Success 200 {object} providerListResponse
+// @Router /auth/oauth/mobile/providers [get]
+func (api *OAuthAPI) handleMobileProviders(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	api.handleListProviders(w, r)
+}
+
+// @Summary Open the SSO provider in an external browser
+// @Tags oauth
+// @Param provider path string true "Configured OAuth provider"
+// @Param code_challenge query string true "Base64url-encoded S256 challenge"
+// @Param state query string true "Random base64url-encoded app state (32 bytes)"
+// @Param client query string false "Set to debug to return to the Android debug app"
+// @Success 302 "Redirect to the provider"
+// @Failure 400 {string} string "Invalid challenge or state"
+// @Failure 404 {string} string "Unknown provider"
+// @Router /auth/oauth/mobile/{provider}/start [get]
+func (api *OAuthAPI) handleMobileStart(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	providerName := models.OAuthProvider(chi.URLParam(r, "provider"))
+	provider, ok := api.lookupProvider(providerName)
+	if !ok {
+		http.Error(w, "Unknown OAuth provider", http.StatusNotFound)
+		return
+	}
+	st := oauthsvc.MobileState{
+		Provider:  string(providerName),
+		Tenant:    TenantIDFromContext(r.Context()),
+		Challenge: r.URL.Query().Get("code_challenge"),
+		AppState:  r.URL.Query().Get("state"),
+		Debug:     r.URL.Query().Get("client") == "debug",
+	}
+	if st.Tenant == "" || !oauthsvc.ValidMobileProof(st.Challenge) || !oauthsvc.ValidMobileProof(st.AppState) {
+		http.Error(w, "Invalid native sign-in request", http.StatusBadRequest)
+		return
+	}
+	if preparer, ok := provider.(oauthsvc.Preparer); ok {
+		if err := preparer.Prepare(r.Context()); err != nil {
+			slog.WarnContext(r.Context(), "Mobile OAuth provider unavailable", "provider", providerName, "error", err)
+			writeMobileReturn(w, r, st, "", "provider_unavailable")
+			return
+		}
+	}
+	sealed, err := api.state.SealMobileState(st)
+	if err != nil {
+		http.Error(w, "Failed to start sign-in", http.StatusInternalServerError)
+		return
+	}
+	writeOAuthStateCookie(w, r, mobileStateCookieName, sealed)
+	// #nosec G710 -- the endpoint comes from the operator-configured provider.
+	http.Redirect(w, r, provider.AuthCodeURL(sealed, st.Challenge), http.StatusFound)
+}
+
+func (api *OAuthAPI) handleMobileCallback(w http.ResponseWriter, r *http.Request, provider models.OAuthProvider, rawState string) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	cookie, err := r.Cookie(mobileStateCookieName)
+	if err != nil || cookie.Value != rawState {
+		http.Error(w, "Sign-in request expired. Return to Inventario and try again.", http.StatusBadRequest)
+		return
+	}
+	clearOAuthStateCookie(w, r, mobileStateCookieName)
+	st, err := api.state.OpenMobileState(rawState)
+	if err != nil || st.Provider != string(provider) || st.Tenant != TenantIDFromContext(r.Context()) {
+		http.Error(w, "Sign-in request expired. Return to Inventario and try again.", http.StatusBadRequest)
+		return
+	}
+
+	query := r.URL.Query()
+	if code := query.Get("error"); code != "" {
+		reason := "provider_unavailable"
+		if code == "access_denied" {
+			reason = "canceled"
+		}
+		writeMobileReturn(w, r, st, "", reason)
+		return
+	}
+	code := query.Get("code")
+	if code == "" || len(code) > 4096 {
+		writeMobileReturn(w, r, st, "", "provider_unavailable")
+		return
+	}
+	grant, err := api.state.SealMobileGrant(st, code)
+	if err != nil {
+		http.Error(w, "Failed to complete sign-in", http.StatusInternalServerError)
+		return
+	}
+	if len(grant) > mobileMaxGrantLength {
+		writeMobileReturn(w, r, st, "", "provider_unavailable")
+		return
+	}
+	writeMobileReturn(w, r, st, grant, "")
+}
+
+type mobileReturnPageData struct {
+	Language, Title, Body, Action string
+	State, Grant, Error           string
+	Debug                         bool
+}
+
+func writeMobileReturn(w http.ResponseWriter, r *http.Request, state oauthsvc.MobileState, grant, reason string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// The pre-rendered page is self-contained and cannot load external resources.
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	page := mobileReturnPageData{State: state.AppState, Grant: grant, Error: reason, Debug: state.Debug}
+	switch uiLanguageFromAcceptLanguage(r.Header.Get("Accept-Language")) {
+	case "cs":
+		page.Language, page.Title = "cs", "Návrat do Inventaria"
+		page.Body, page.Action = "Dokončete přihlášení v aplikaci Inventario.", "Otevřít Inventario"
+	case "ru":
+		page.Language, page.Title = "ru", "Вернуться в Inventario"
+		page.Body, page.Action = "Продолжите в приложении Inventario, чтобы завершить вход.", "Открыть Inventario"
+	default:
+		page.Language, page.Title = "en", "Return to Inventario"
+		page.Body, page.Action = "Continue in the Inventario app to finish signing in.", "Open Inventario"
+	}
+	if err := mobileReturnTemplate.Execute(w, page); err != nil {
+		slog.ErrorContext(r.Context(), "Could not write mobile sign-in return page", "error", err)
+	}
+}
+
+type mobileOAuthExchange struct {
+	Grant    string `json:"grant"`
+	Verifier string `json:"code_verifier"`
+}
+
+// @Summary Finish native SSO sign-in
+// @Description Redeems the browser handoff with the original S256 verifier. Returns a session or an Inventario MFA challenge.
+// @Tags oauth
+// @Accept json
+// @Produce json
+// @Param request body mobileOAuthExchange true "Browser handoff and original verifier"
+// @Success 200 {object} LoginResponse
+// @Failure 400 {object} mobileOAuthError "Invalid request"
+// @Failure 401 {object} mobileOAuthError "Invalid, used, or expired grant"
+// @Failure 403 {object} mobileOAuthError "Sign-in not permitted"
+// @Failure 415 {object} mobileOAuthError "Expected application/json"
+// @Router /auth/oauth/mobile/exchange [post]
+func (api *OAuthAPI) handleMobileExchange(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		writeJSON(w, http.StatusForbidden, mobileOAuthError{Error: "invalid_request"})
+		return
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeJSON(w, http.StatusUnsupportedMediaType, mobileOAuthError{Error: "invalid_request"})
+		return
+	}
+	if api.state == nil {
+		writeJSON(w, http.StatusUnauthorized, mobileOAuthError{Error: "invalid_grant"})
+		return
+	}
+	var req mobileOAuthExchange
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, mobileOAuthError{Error: "invalid_request"})
+		return
+	}
+	st, code, err := api.state.OpenMobileGrant(req.Grant, req.Verifier)
+	tenantID := TenantIDFromContext(r.Context())
+	if err != nil || st.Tenant != tenantID || tenantID == "" {
+		writeJSON(w, http.StatusUnauthorized, mobileOAuthError{Error: "invalid_grant"})
+		return
+	}
+	providerName := models.OAuthProvider(st.Provider)
+	provider, ok := api.lookupProvider(providerName)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, mobileOAuthError{Error: "invalid_grant"})
+		return
+	}
+	profile, err := provider.Exchange(r.Context(), code, req.Verifier)
+	if err != nil {
+		// Provider responses can contain credential material. Keep them out of logs.
+		slog.InfoContext(r.Context(), "Mobile OAuth code exchange rejected", "provider", providerName)
+		writeJSON(w, http.StatusUnauthorized, mobileOAuthError{Error: "invalid_grant"})
+		return
+	}
+	api.completeSignInFlow(w, r, providerName, profile, oauthSignInTarget{mobile: true}, tenantID, loginMethodFor(providerName))
+}

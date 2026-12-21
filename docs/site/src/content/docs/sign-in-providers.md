@@ -36,9 +36,11 @@ in this order:
    [Troubleshooting](../troubleshooting/#signing-in-with-google-github-or-single-sign-on-brings-me-back-to-the-sign-in-page)
    lists the messages people see.
 
-Someone who has [two-factor authentication](../settings-and-account/#two-factor-authentication)
-turned on cannot sign in with a provider alone. They sign in with their password
-and code; the provider stays linked.
+On the web, people who have [two-factor authentication](../settings-and-account/#two-factor-authentication)
+turned on sign in with their password and code. The provider stays linked.
+In [the Android app](../android/#sign-in-with-a-provider), they can sign in
+with the provider and complete the Inventario second factor in the app.
+Android uses the same server callback URL registered with the provider.
 
 ## Settings every provider needs
 

@@ -36,3 +36,15 @@ On the phone, **More** opens the same tracking sections as the tablet rail.
 
 The inventory photos are from the repository's [demo photo fixtures](../../../e2e/readme/photos/SOURCES.md).
 The first-run illustration was generated for Inventario with ImageGen.
+
+## Single sign-on
+
+These screens use the Android 16 emulator with the local test server and an
+OpenID Connect provider labeled **Test SSO**. The tablet captures use 800 ×
+1280 dp and 1280 × 800 dp display sizes.
+
+| Scenario | Phone light | Phone dark | Tablet portrait light | Tablet portrait dark | Tablet landscape light | Tablet landscape dark |
+| --- | --- | --- | --- | --- | --- | --- |
+| Start single sign-on | [Open](phone-portrait-light/20-sso.webp) | [Open](phone-portrait-dark/20-sso.webp) | [Open](tablet-portrait-light/20-sso.webp) | [Open](tablet-portrait-dark/20-sso.webp) | [Open](tablet-landscape-light/20-sso.webp) | [Open](tablet-landscape-dark/20-sso.webp) |
+
+[Inventario's two-factor prompt after returning from the browser](phone-portrait-dark/21-sso-mfa.webp)

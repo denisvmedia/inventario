@@ -15,6 +15,18 @@ to use your inventory on a phone or tablet with Android 8 or later.
 The app works with hosted and self-hosted Inventario servers. The Android
 compatibility tests run against Inventario v0.8.0.
 
+## Sign in with a provider
+
+If your server supports Android single sign-on, the sign-in screen shows
+**Continue with** followed by the provider's name, such as **Continue with
+Authelia**. Tap it to sign in through your browser. Then tap **Open Inventario**
+to return to the app. If your Inventario account uses two-factor authentication,
+enter its verification or backup code in the app before choosing an inventory.
+
+If you see only the email and password fields on a server that offers web
+single sign-on, ask your server operator whether it supports Android single
+sign-on. The server and app both need to support the feature.
+
 ## Use your inventory
 
 **Items** searches by name or asset ID. **Places** shows locations and areas.

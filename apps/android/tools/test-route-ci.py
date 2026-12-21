@@ -21,6 +21,7 @@ class RoutingTest(unittest.TestCase):
         self.check_paths(["apps/android/app/src/main/AndroidManifest.xml"], (True, False))
         self.check_paths([".github/workflows/android.yml"], (True, False))
         self.check_paths(["apps/android/README.md"], (False, False))
+        self.check_paths(["apps/android/screenshots/phone-portrait-light/20-sso.webp"], (False, False))
         self.check_paths(["apps/android/screenshots/phone-portrait-light/04-item.webp"], (False, False))
 
     def test_api_implementation_changes_use_the_changed_server(self):
@@ -40,6 +41,9 @@ class RoutingTest(unittest.TestCase):
             "go/services/commodity_scan_service.go",
             "go/services/thumbnail_sizes.go",
             "go/internal/valuation/valuation.go",
+            "go/apiserver/oauth_mobile.go",
+            "go/apiserver/oauth_mobile_return.html",
+            "go/services/oauth/mobile.go",
             "go/services/group_service.go",
             "go/registry/postgres/commodities.go",
             "go/registry/memory/file_links.go",
@@ -58,6 +62,7 @@ class RoutingTest(unittest.TestCase):
             "go/apiserver/commodities_bulk.go",
             "go/registry/postgres/saved_views.go",
             "go/services/commodity_draft_service_test.go",
+            "go/services/oauth/state_test.go",
         ], (False, False))
 
     def test_swagger_changes_follow_schemas_referenced_by_mobile_endpoints(self):

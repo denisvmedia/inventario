@@ -38,6 +38,27 @@ class ConnectionTest {
         }
     }
 
+    @Test fun ssoDiscoveryAndExchangeReuseTheSessionAndMfaContracts() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a))
+            a.enqueue(response("""{"providers":[{"name":"oidc","display_name":"Authelia"}]}"""))
+            assertEquals(listOf(SignInProvider("oidc", "Authelia")), connection.signInProviders())
+            assertEquals("/api/v1/auth/oauth/mobile/providers", a.takeRequest().path)
+            a.enqueue(response("""{"mfa_required":true,"mfa_token":"challenge"}"""))
+            assertEquals(LoginResult.Challenge("challenge"), connection.exchangeSignIn("grant", "verifier"))
+            val challenge = a.takeRequest()
+            assertEquals("/api/v1/auth/oauth/mobile/exchange", challenge.path)
+            assertNull(challenge.getHeader("Cookie"))
+            assertNull(challenge.getHeader("Authorization"))
+            val data = JSONObject(challenge.body.readUtf8())
+            assertEquals("grant", data.getString("grant"))
+            assertEquals("verifier", data.getString("code_verifier"))
+            a.enqueue(loginReply("B"))
+            val accepted = connection.exchangeSignIn("next-grant", "next-verifier") as LoginResult.Accepted
+            assertEquals("refresh-B", accepted.session.refresh)
+        }
+    }
+
     @Test fun checkingAServerIsAnonymousAndDoesNotFollowRedirects() = runBlocking {
         servers { a, b ->
             a.enqueue(MockResponse().setResponseCode(307).addHeader("Location", b.url("/wrong")))

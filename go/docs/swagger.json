@@ -2854,6 +2854,137 @@
                 }
             }
         },
+        "/auth/oauth/mobile/exchange": {
+            "post": {
+                "description": "Redeems the browser handoff with the original S256 verifier. Returns a session or an Inventario MFA challenge.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "oauth"
+                ],
+                "summary": "Finish native SSO sign-in",
+                "parameters": [
+                    {
+                        "description": "Browser handoff and original verifier",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthExchange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.LoginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    },
+                    "401": {
+                        "description": "Invalid, used, or expired grant",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    },
+                    "403": {
+                        "description": "Sign-in not permitted",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    },
+                    "415": {
+                        "description": "Expected application/json",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oauth/mobile/providers": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "oauth"
+                ],
+                "summary": "List SSO providers available to native apps",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.providerListResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oauth/mobile/{provider}/start": {
+            "get": {
+                "tags": [
+                    "oauth"
+                ],
+                "summary": "Open the SSO provider in an external browser",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Configured OAuth provider",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Base64url-encoded S256 challenge",
+                        "name": "code_challenge",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Random base64url-encoded app state (32 bytes)",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Set to debug to return to the Android debug app",
+                        "name": "client",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "Redirect to the provider"
+                    },
+                    "400": {
+                        "description": "Invalid challenge or state",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "404": {
+                        "description": "Unknown provider",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/oauth/providers": {
             "get": {
                 "description": "Returns the providers operators have configured (Google, GitHub, and one OpenID Connect provider named \"oidc\" whose display_name the operator sets). Empty list when OAuth is not configured.",
@@ -2917,7 +3048,7 @@
         },
         "/auth/oauth/{provider}/callback": {
             "get": {
-                "description": "Validates state + cookie, exchanges the code, and either signs the caller in (existing identity),\nauto-links a verified-email match, prompts a password sign-in (unverified email), or creates a new\naccount when the tenant's registration mode allows it (open: active, approval: inactive until an\nadministrator activates it, closed: refused). Redirects to the FE path the state carried after a\nsign-in. Every other outcome redirects to /login instead, whatever path the state carried: a refusal\nwith ?oauth_error=\u003ccode\u003e (for example registration_closed, account_disabled, email_unverified), an\naccount waiting for approval with ?oauth_error=pending_approval, an unverified email match with\n?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.",
+                "description": "Validates state + cookie, exchanges the code, and either signs the caller in (existing identity),\nauto-links a verified-email match, prompts a password sign-in (unverified email), or creates a new\naccount when the tenant's registration mode allows it (open: active, approval: inactive until an\nadministrator activates it, closed: refused). Redirects to the FE path the state carried after a\nsign-in. Every other outcome redirects to /login instead, whatever path the state carried: a refusal\nwith ?oauth_error=\u003ccode\u003e (for example registration_closed, account_disabled, email_unverified), an\naccount waiting for approval with ?oauth_error=pending_approval, an unverified email match with\n?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.\nNative app requests receive a browser page that returns an opaque grant or provider error to the app.",
                 "tags": [
                     "oauth"
                 ],
@@ -2934,8 +3065,13 @@
                         "type": "string",
                         "description": "Authorization code returned by the provider",
                         "name": "code",
-                        "in": "query",
-                        "required": true
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Provider refusal when no code is returned",
+                        "name": "error",
+                        "in": "query"
                     },
                     {
                         "type": "string",
@@ -2946,6 +3082,12 @@
                     }
                 ],
                 "responses": {
+                    "200": {
+                        "description": "Native browser handoff page",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
                     "302": {
                         "description": "Redirect to the FE redirect path the state carried"
                     },
@@ -16459,6 +16601,25 @@
                     "type": "string"
                 },
                 "provider": {
+                    "type": "string"
+                }
+            }
+        },
+        "apiserver.mobileOAuthError": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                }
+            }
+        },
+        "apiserver.mobileOAuthExchange": {
+            "type": "object",
+            "properties": {
+                "code_verifier": {
+                    "type": "string"
+                },
+                "grant": {
                     "type": "string"
                 }
             }
