@@ -37,7 +37,8 @@ internal class InventoryApi(private val connection: Connection) {
         val covers = meta?.optJSONObject("covers")
         val items = body.rows().map { row -> Wire.item(row, covers?.optJSONObject(row.getString("id"))) }
         return Page(items, page < (meta?.optInt("total_pages") ?: 0),
-            meta?.optInt("commodities", -1)?.takeIf { it >= 0 })
+            meta?.optInt("commodities", -1)?.takeIf { it >= 0 },
+            meta?.optString("selection_digest")?.takeIf(String::isNotBlank))
     }
 
     suspend fun locations(group: String): List<Place> =

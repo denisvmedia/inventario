@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: 93c6b3c6393b4e202fafa4ee2146cc5a55c7d275
+sourceHash: 963d7dc29cef2caf37989bf4cc8313e1d3b68d2a
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -56,13 +56,16 @@ jeho název. V editoru položky lze připojit i existující soubor.
 V nabídce podporovaného souboru zvolte **Vyhledat položky skenováním**.
 Jakmile server skenování dokončí, výsledky najdete v části **Doručené**.
 Pokud skenování selže nebo nenajde žádné položky, vraťte se do části
-**Soubory** a zkuste jinou fotografii nebo dokument.
+**Soubory** a zkuste jinou fotografii nebo dokument. Koncepty se vytvářejí
+podle sdíleného výběru na serveru. Pokud se výběr změní, v části **Doručené**
+zkontrolujte aktuální výběr a už vytvořené koncepty.
 
 Ve formuláři nové položky zvolte **Uložit koncept**. Později jej najdete v
 části **Doručené** spolu s položkami ke kontrole a dávkami ze souborů.
 V **Nastavení** zvolte **Otevřít koš** a obnovte položky nebo soubory. Volba
 **Otevřít přehledy** zobrazí souhrn inventáře, počty záruk a export CSV pro
-pojištění.
+pojištění. Pokud aplikace při přípravě exportu ohlásí změnu, spusťte
+export znovu.
 
 Na tabletu najdete v levé navigaci části **Půjčeno**, **V servisu**,
 **Záruky** a **Nadcházející**. Na telefonu jsou v nabídce **Další**.

@@ -130,7 +130,7 @@ Zranitelnost nahlaste neveřejně podle [SECURITY.md (anglicky)](SECURITY.md), n
 ## Licence
 
 Server a webová aplikace Inventario od [Denise Voytyuka](https://github.com/denisvmedia)
-jsou šířeny pod [licencí MIT](LICENSE). Aplikace pro Android je šířena pod
-[licencí PolyForm Strict 1.0.0](apps/android/LICENSE).
+jsou šířeny pod [licencí MIT (anglicky)](LICENSE). Aplikace pro Android je šířena pod
+[licencí PolyForm Strict 1.0.0 (anglicky)](apps/android/LICENSE).
 [Vydání Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
 bylo zveřejněno pod licencí MIT.

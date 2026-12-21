@@ -40,6 +40,8 @@ internal fun Failure.message(): Int = when (this) {
     Failure.Storage -> R.string.error_storage
     Failure.Camera -> R.string.error_camera
     Failure.Label -> R.string.error_label
+    Failure.ExportChanged -> R.string.export_changed
+    Failure.BatchChanged -> R.string.batch_changed
 }
 
 internal suspend fun attempt(report: (Failure) -> Unit, work: suspend () -> Unit) {

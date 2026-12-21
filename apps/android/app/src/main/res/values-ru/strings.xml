@@ -79,6 +79,9 @@
     <string name="error_forbidden">У вас нет разрешения на это действие.</string>
     <string name="error_rate">Слишком много попыток. Подождите и повторите.</string>
     <string name="error_missing">Эта запись больше недоступна.</string>
+    <string name="export_changed">Инвентарь изменился во время подготовки выгрузки. Повторите попытку.</string>
+    <string name="batch_changed">Результаты общей проверки изменились. Проверьте текущий выбор и уже созданные черновики.</string>
+    <string name="batch_shared_selection">Черновики создаются по текущему общему выбору на сервере.</string>
     <string name="error_conflict">Предмет изменился на сервере. Откройте его заново перед редактированием.</string>
     <string name="error_fields">Проверьте значения и повторите.</string>
     <string name="error_size">Файл превышает лимит загрузки.</string>

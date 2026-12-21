@@ -39,7 +39,9 @@ internal data class Item(
     val currentPrice: String = "", val purchasePrice: String = "", val purchaseCurrency: String = "",
     val warrantyExpiresAt: String = "",
 )
-internal data class Page<T>(val entries: List<T>, val hasMore: Boolean, val total: Int? = null)
+internal data class Page<T>(
+    val entries: List<T>, val hasMore: Boolean, val total: Int? = null, val selectionDigest: String? = null,
+)
 internal data class AttachmentLink(val id: String, val entityType: String, val entityId: String, val bucket: String)
 internal data class AttachmentUrls(val original: String, val preview: String) {
     fun address(thumbnail: Boolean): String = if (thumbnail) preview else original

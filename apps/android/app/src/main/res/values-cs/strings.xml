@@ -79,6 +79,9 @@
     <string name="error_forbidden">K této akci nemáte oprávnění.</string>
     <string name="error_rate">Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.</string>
     <string name="error_missing">Tento záznam už není dostupný.</string>
+    <string name="export_changed">Inventář se během přípravy exportu změnil. Zkuste to znovu.</string>
+    <string name="batch_changed">Sdílená kontrola se změnila. Zkontrolujte aktuální výběr a už vytvořené koncepty.</string>
+    <string name="batch_shared_selection">Koncepty se vytvoří podle aktuálního sdíleného výběru na serveru.</string>
     <string name="error_conflict">Položka se na serveru změnila. Před další úpravou ji znovu otevřete.</string>
     <string name="error_fields">Zkontrolujte hodnoty a zkuste to znovu.</string>
     <string name="error_size">Soubor překračuje limit pro nahrávání.</string>

@@ -135,7 +135,7 @@ class InventorySmokeTest {
             fill("Search items or asset IDs", name)
             waitFor(name)
             click(name)
-            waitForDetails()
+            waitForDetails(name)
             waitForTextPart(updatedArea.name)
             waitForAttachment()
             ui.onNodeWithText("Edit item").assertDoesNotExist()
@@ -169,16 +169,16 @@ class InventorySmokeTest {
                 ui.onAllNodesWithTag("inventory-details").fetchSemanticsNodes().isEmpty()
             }
             click(name)
-            waitForDetails()
+            waitForDetails(name)
 
             device.executeShellCommand("wm size 1800x1200")
             waitFor("Search items or asset IDs")
-            waitForDetails()
+            waitForDetails(name)
             waitForTextPart(updatedArea.name)
             ui.onNodeWithText("Edit item").assertDoesNotExist()
             device.setOrientationLeft()
             waitFor("Search items or asset IDs")
-            waitForDetails()
+            waitForDetails(name)
         } finally {
             helper.close()
             try {
@@ -230,9 +230,10 @@ class InventorySmokeTest {
         }
     }
 
-    private fun waitForDetails() {
-        ui.waitUntil(conditionDescription = "the item detail pane is visible", timeoutMillis = 20_000) {
-            ui.onAllNodesWithTag("inventory-details").fetchSemanticsNodes().isNotEmpty()
+    private fun waitForDetails(name: String) {
+        val heading = hasText(name) and hasAnyAncestor(hasTestTag("inventory-details"))
+        ui.waitUntil(conditionDescription = "the selected item's name is visible in the detail pane", timeoutMillis = 20_000) {
+            ui.onAllNodes(heading, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
