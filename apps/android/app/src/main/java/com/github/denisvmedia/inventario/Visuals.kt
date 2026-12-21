@@ -135,7 +135,7 @@ internal fun BrandLockup() {
 
 @Composable
 internal fun WelcomeArt(modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.inventory_welcome_art), contentDescription = null,
+    Image(painterResource(R.drawable.inventory_welcome_photo), contentDescription = null,
         modifier = modifier.clip(MaterialTheme.shapes.extraLarge), contentScale = ContentScale.Crop)
 }
 
