@@ -157,28 +157,38 @@ jobs:
         run: |
           set -euo pipefail
           app=apps/android/app/build/outputs/apk
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           sudo chmod a+rw /dev/kvm
-          echo no | avdmanager create avd --name inventario --package 'system-images;android-36;google_apis;x86_64'
-          emulator -avd inventario -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          avdmanager create avd --name inventario --force --device pixel_6 \
+            --path "$ANDROID_AVD_HOME/inventario.avd" --package 'system-images;android-36;google_apis;x86_64' </dev/null
+          emulator -list-avds | grep -Fx inventario
+          adb start-server
+          serial=emulator-5554
+          emulator -avd inventario -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           apps/android/tools/start-smoke-server.sh "$RUNNER_TEMP/inventario-android-fixture" > "$RUNNER_TEMP/server.log" 2>&1 &
           server_pid=$!
           trap 'kill "$emulator_pid" "$server_pid" 2>/dev/null || true' EXIT
-          timeout 180 adb wait-for-device
           for _ in {1..120}; do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 && -f "$INVENTARIO_SMOKE_READY" ]]; then break; fi
+            if ! kill -0 "$emulator_pid" "$server_pid" 2>/dev/null; then
+              tail -50 "$RUNNER_TEMP/emulator.log" "$RUNNER_TEMP/server.log" >&2
+              exit 1
+            fi
+            if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 && -f "$INVENTARIO_SMOKE_READY" ]]; then break; fi
             sleep 2
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" = 1
           test -f "$INVENTARIO_SMOKE_READY"
-          adb shell input keyevent 82
+          adb -s "$serial" shell input keyevent 82
           for key in window_animation_scale transition_animation_scale animator_duration_scale; do
-            adb shell settings put global "$key" 0
+            adb -s "$serial" shell settings put global "$key" 0
           done
-          adb install "$app/debug/app-debug.apk"
-          adb install "$app/androidTest/debug/app-debug-androidTest.apk"
-          set -o pipefail
-          adb shell am instrument -w -e server http://10.0.2.2:33450 \
+          adb -s "$serial" install "$app/debug/app-debug.apk"
+          adb -s "$serial" install "$app/androidTest/debug/app-debug-androidTest.apk"
+          adb -s "$serial" shell am instrument -w -e server http://10.0.2.2:33450 \
             com.github.denisvmedia.inventario.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/android-smoke.log"
           grep -Eq '^OK \([1-9][0-9]* tests?\)' "$RUNNER_TEMP/android-smoke.log"
       - name: Build Android App Bundle
