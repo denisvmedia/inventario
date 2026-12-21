@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -61,39 +62,47 @@ internal class CoverPhotos(private val connection: Connection, private val group
 
 @Composable
 internal fun InventoryTile(
-    item: Item, photo: Bitmap?, location: String?, isSelected: Boolean, activity: ItemActivity?, open: () -> Unit,
+    item: Item, photo: Bitmap?, location: String?, width: Dp, isSelected: Boolean, activity: ItemActivity?,
+    modifier: Modifier = Modifier, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val padding = 10.dp
     Surface(
         onClick = open,
-        modifier = Modifier.fillMaxWidth().testTag("inventory-tile").semantics { selected = isSelected },
+        modifier = modifier.testTag("inventory-tile").semantics { selected = isSelected },
         shape = MaterialTheme.shapes.large,
         color = if (isSelected) colors.primaryContainer else colors.surface,
         border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outlineVariant),
     ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1.3f).clip(MaterialTheme.shapes.medium)
-                    .background(colors.surfaceContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (photo != null) Image(
-                    photo.asImageBitmap(), null, Modifier.fillMaxSize().testTag("inventory-tile-photo"),
-                    contentScale = ContentScale.Crop,
-                ) else GlyphTile(itemGlyph(item.type), size = 58.dp, glyphSize = 28.dp)
+        Column(Modifier.padding(padding), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(1.3f).clip(MaterialTheme.shapes.medium)
+                        .background(colors.surfaceContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (photo != null) Image(
+                        photo.asImageBitmap(), null, Modifier.fillMaxSize().testTag("inventory-tile-photo"),
+                        contentScale = ContentScale.Crop,
+                    ) else GlyphTile(itemGlyph(item.type), size = 58.dp, glyphSize = 28.dp)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    if (location != null) Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlyphIcon(Glyph.Place, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+                        Text(location, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (item.asset.isNotBlank()) Text(item.asset, style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace, color = colors.onSurfaceVariant)
+                }
             }
-            Text(item.name, style = MaterialTheme.typography.titleMedium, minLines = 2, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-            if (location != null) Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlyphIcon(Glyph.Place, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
-                Text(location, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (item.asset.isNotBlank()) Text(item.asset, style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace, color = colors.onSurfaceVariant)
-            ItemBadges(item, activity)
+            val badgeWidth = (width - padding * 2).coerceAtLeast(1.dp)
+            ItemBadges(item, activity, Modifier.padding(top = 6.dp),
+                badgeModifier = Modifier.widthIn(max = badgeWidth).width(IntrinsicSize.Max))
         }
     }
 }
@@ -139,15 +148,17 @@ internal fun InventoryRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemBadges(item: Item, activity: ItemActivity?) {
+private fun ItemBadges(
+    item: Item, activity: ItemActivity?, modifier: Modifier = Modifier, badgeModifier: Modifier = Modifier,
+) {
     val lifecycle = ItemStatus.entries.firstOrNull { it.code == item.status && it != ItemStatus.InUse }
     val warranty = warrantyState(item)
     if (activity?.onLoan != true && activity?.inService != true && lifecycle == null && warranty == null) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (activity?.onLoan == true) TrackingBadge(R.string.lent_out)
-        if (activity?.inService == true) TrackingBadge(R.string.in_service)
-        if (lifecycle != null) TrackingBadge(lifecycle.label)
-        if (warranty != null) TrackingBadge(warranty.label, warranty.warning)
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (activity?.onLoan == true) TrackingBadge(R.string.lent_out, modifier = badgeModifier)
+        if (activity?.inService == true) TrackingBadge(R.string.in_service, modifier = badgeModifier)
+        if (lifecycle != null) TrackingBadge(lifecycle.label, modifier = badgeModifier)
+        if (warranty != null) TrackingBadge(warranty.label, warranty.warning, badgeModifier)
     }
 }
 

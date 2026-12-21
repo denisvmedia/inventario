@@ -144,9 +144,10 @@ internal fun TrackingScreen(
 }
 
 @Composable
-internal fun TrackingBadge(label: Int, warning: Boolean = false) {
+internal fun TrackingBadge(label: Int, warning: Boolean = false, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
+        modifier = modifier,
         shape = MaterialTheme.shapes.small,
         color = if (warning) colors.errorContainer else colors.secondaryContainer,
         contentColor = if (warning) colors.onErrorContainer else colors.onSecondaryContainer,

@@ -4,10 +4,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -161,7 +157,8 @@ internal fun ItemList(
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
         }
         if (pending) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 18.dp))
-        val padding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 16.dp)
+        val horizontalPadding = 18.dp
+        val padding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = 2.dp, bottom = 16.dp)
         val empty = rows?.isEmpty() == true && failure == null && !pending
         val loadMore = more && failure == null
         if (layout.showGrid) {
@@ -171,19 +168,34 @@ internal fun ItemList(
                     maxWidth < 560.dp -> 166.dp
                     else -> 174.dp
                 }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minimum), state = layout.grid, modifier = Modifier.fillMaxSize(),
-                    contentPadding = padding, horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                val spacing = 10.dp
+                val available = maxWidth - horizontalPadding * 2
+                val columns = ((available + spacing) / (minimum + spacing)).toInt().coerceAtLeast(1)
+                val tileWidth = (available - spacing * (columns - 1)) / columns
+                val tileRows = remember(visibleItems, columns) { visibleItems.chunked(columns) }
+                SideEffect { layout.resizeGrid(columns) }
+                LazyColumn(
+                    state = layout.grid, modifier = Modifier.fillMaxSize(), contentPadding = padding,
+                    verticalArrangement = Arrangement.spacedBy(spacing),
                 ) {
-                    if (empty) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (empty) item {
                         EmptyInventory(Glyph.Box, stringResource(R.string.no_items))
                     }
-                    gridItems(visibleItems, key = Item::id) { item ->
-                        InventoryTile(item, photos.rememberCover(item.cover, CoverSize.Tile), location(item),
-                            item.id == selected, tracking[item.id]) { open(item.id) }
+                    items(tileRows, key = { it.first().id }) { row ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(spacing)) {
+                            row.forEach { item ->
+                                key(item.id) {
+                                    InventoryTile(item, photos.rememberCover(item.cover, CoverSize.Tile), location(item), tileWidth,
+                                        item.id == selected, tracking[item.id], Modifier.weight(1f).fillMaxHeight()) {
+                                        open(item.id)
+                                    }
+                                }
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
-                    if (loadMore) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (loadMore) item {
                         TextButton(enabled = !pending, onClick = { page++ }) { Text(stringResource(R.string.load_more)) }
                     }
                 }

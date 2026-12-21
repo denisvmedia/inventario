@@ -65,6 +65,7 @@ class InventorySmokeTest {
                 waitForAttachment()
                 return
             }
+            verifyTileHeights()
             click("Add item")
             field("Item name").performTextReplacement(name)
             ui.activityRule.scenario.recreate()
@@ -231,6 +232,21 @@ class InventorySmokeTest {
         ui.waitUntil(conditionDescription = "the searched item is displayed as a tile", timeoutMillis = 20_000) {
             ui.onAllNodesWithTag("inventory-tile").onFirst().isDisplayed()
         }
+    }
+
+    private fun verifyTileHeights() {
+        click("Show tiles")
+        val tiles = hasTestTag("inventory-tile")
+        val bookshelf = ui.onNode(tiles and hasText("Bookshelf Set"))
+        val camera = ui.onAllNodes(tiles and hasText("Camera Lens") and hasText("Lent out"))
+        ui.waitUntil(conditionDescription = "the tile with a loan badge is displayed", timeoutMillis = 20_000) {
+            camera.fetchSemanticsNodes().isNotEmpty()
+        }
+        val plainTile = bookshelf.fetchSemanticsNode()
+        val tileWithBadges = camera.onFirst().fetchSemanticsNode()
+        assertEquals(plainTile.positionInRoot.y, tileWithBadges.positionInRoot.y, 1f)
+        assertEquals(plainTile.size.height, tileWithBadges.size.height)
+        click("Show list")
     }
 
     private fun addPhoto(): android.net.Uri {
