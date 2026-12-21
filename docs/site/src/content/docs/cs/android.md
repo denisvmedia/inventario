@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: ab7577f209c1e8bad2b70c19d42326cfe9b61204
+sourceHash: 40a715466dcadb643d478d2dec601aed0830b3c7
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -16,6 +16,13 @@ Aplikace funguje na telefonech a tabletech se systémem Android 8 nebo novějš�
 
 Aplikace funguje s hostovanými i vlastními servery Inventario. Testy
 kompatibility používají Inventario v0.8.0.
+
+## Licence {#license}
+
+Inventario pro Android používá [licenci PolyForm Strict 1.0.0](https://polyformproject.org/licenses/strict/1.0.0).
+Text licence a oznámení třetích stran si můžete přečíst i bez připojení v části
+**O aplikaci a licencích** na obrazovce připojení nebo v **Nastavení**.
+Výše odkazované vydání Android v0.1.0 bylo zveřejněno pod licencí MIT.
 
 ## Přihlášení přes poskytovatele {#sign-in-with-a-provider}
 

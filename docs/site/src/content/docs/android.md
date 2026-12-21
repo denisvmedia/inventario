@@ -15,6 +15,13 @@ to use your inventory on a phone or tablet with Android 8 or later.
 The app works with hosted and self-hosted Inventario servers. The Android
 compatibility tests run against Inventario v0.8.0.
 
+## License
+
+Inventario for Android uses the [PolyForm Strict License 1.0.0](https://polyformproject.org/licenses/strict/1.0.0).
+Open **About and licenses** on the connection screen or in **Settings** to read
+the license and third-party notices offline. The Android v0.1.0 release linked
+above was published under MIT.
+
 ## Sign in with a provider
 
 If your server supports Android single sign-on, the sign-in screen shows

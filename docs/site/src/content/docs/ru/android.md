@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Подключите телефон или планшет к серверу Inventario.
-sourceHash: ab7577f209c1e8bad2b70c19d42326cfe9b61204
+sourceHash: 40a715466dcadb643d478d2dec601aed0830b3c7
 ---
 
 [Скачайте Inventario для Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -16,6 +16,13 @@ sourceHash: ab7577f209c1e8bad2b70c19d42326cfe9b61204
 
 Приложение работает с облачным и с самостоятельно размещённым Inventario.
 Тесты совместимости используют Inventario v0.8.0.
+
+## Лицензия {#license}
+
+Inventario для Android распространяется по [лицензии PolyForm Strict 1.0.0](https://polyformproject.org/licenses/strict/1.0.0).
+Текст лицензии и уведомления о сторонних библиотеках доступны без интернета
+в разделе **О приложении и лицензиях** на экране подключения и в **Настройках**.
+Версия Android v0.1.0 по ссылке выше была выпущена по MIT.
 
 ## Вход через провайдера {#sign-in-with-a-provider}
 

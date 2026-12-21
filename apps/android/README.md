@@ -4,6 +4,17 @@ Inventario for Android runs on phones and tablets with Android 8 or later. It
 connects to an existing Inventario account on a hosted or self-hosted server.
 The app and server have independent releases.
 
+## License
+
+Inventario for Android is distributed under the
+[PolyForm Strict License 1.0.0](LICENSE) (`PolyForm-Strict-1.0.0`). To read the
+license and [third-party notices](THIRD_PARTY_NOTICES) offline, open **About and
+licenses** on the connection screen or in **Settings**.
+
+The [Android v0.1.0 release](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
+was published under MIT. The server and web app use the repository's [MIT
+License](../../LICENSE). The Gradle wrapper is distributed under Apache 2.0.
+
 ## Connect a device
 
 1. Open the app and enter the HTTPS address you use in your browser. You can
