@@ -107,7 +107,8 @@ jobs:
     name: Android tests and APK
     needs: changes
     if: needs.changes.outputs.run == 'true'
-    runs-on: ubuntu-latest
+    # The Ubuntu 24.04 runner image supplies the Android SDK and tools.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -117,10 +118,16 @@ jobs:
           java-version: '17'
           cache: gradle
           cache-dependency-path: apps/android/**/*.gradle.kts
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "${ANDROID_HOME:?}/cmdline-tools" -type f -path '*/bin/sdkmanager' -print -quit)"
+          test -x "$sdkmanager"
+          "$sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' platform-tools emulator 'system-images;android-36;google_apis;x86_64'
+          printf '%s\n' "$(dirname "$sdkmanager")" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
       - name: Build and lint Android
         working-directory: apps/android
         run: |
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' platform-tools emulator 'system-images;android-36;google_apis;x86_64'
           ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
           "${ANDROID_HOME}/build-tools/36.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
