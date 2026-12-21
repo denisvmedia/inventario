@@ -956,7 +956,7 @@ func (api *filesAPI) bulkDeleteFiles(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func Files(params Params) func(r chi.Router) {
+func Files(params Params, writeGate ...func(http.Handler) http.Handler) func(r chi.Router) {
 	fileSigningService := services.NewFileSigningService(params.FileSigningKey, params.FileURLExpiration)
 	tagService := services.NewTagService(params.FactorySet)
 	api := &filesAPI{
@@ -972,6 +972,10 @@ func Files(params Params) func(r chi.Router) {
 	}
 
 	return func(r chi.Router) {
+		// Issuing a signed URL is a read operation. Keep the existing POST
+		// contract for clients and rely on group membership and file scoping.
+		r.Post("/{fileID}/signed-url", api.generateSignedURL)
+		r = r.With(writeGate...)
 		r.Get("/", api.listFiles)   // GET /files
 		r.Post("/", api.createFile) // POST /files
 		// Aggregator for the per-category tiles on the FE Files page (#1411).
@@ -986,7 +990,6 @@ func Files(params Params) func(r chi.Router) {
 			r.Get("/", api.apiGetFile)                   // GET /files/123
 			r.Put("/", api.updateFile)                   // PUT /files/123
 			r.Delete("/", api.deleteFile)                // DELETE /files/123
-			r.Post("/signed-url", api.generateSignedURL) // POST /files/123/signed-url
 			r.Post("/links", api.attachFile)             // POST /files/123/links
 			r.Delete("/links/{linkID}", api.detachFile)  // DELETE /files/123/links/456
 			r.Get("/duplicates", api.listFileDuplicates) // GET /files/123/duplicates
