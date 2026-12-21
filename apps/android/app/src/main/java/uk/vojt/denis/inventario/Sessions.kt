@@ -140,6 +140,7 @@ internal class Connections(private val store: ConnectionStore) {
     }
 
     suspend fun signOut(current: Active) {
+        if (!current.connection.beginSignOut()) return
         // Try revocation briefly. Local credential removal also works offline.
         try {
             withTimeoutOrNull(2500) { current.connection.revokeSession() }
@@ -150,7 +151,12 @@ internal class Connections(private val store: ConnectionStore) {
                 synchronized(this@Connections) {
                     if (state.value?.connection === current.connection) {
                         val cleared = SavedConnection(current.connection.endpoint, UUID.randomUUID().toString(), null)
-                        store.write(cleared)
+                        try {
+                            store.write(cleared)
+                        } catch (error: Exception) {
+                            current.connection.cancelSignOut()
+                            throw error
+                        }
                         state.value = open(cleared)
                         current.connection.close()
                     }

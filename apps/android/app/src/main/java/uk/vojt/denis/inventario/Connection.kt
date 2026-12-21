@@ -33,6 +33,7 @@ internal enum class Failure {
     InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval,
+    ExportChanged, BatchChanged,
 }
 internal class AppError(val failure: Failure) : IOException()
 internal class Session(
@@ -221,8 +222,17 @@ internal class Connection(
             data.getString("csrf_token"), now() + data.getLong("expires_in") * 1000)
     }
 
-    suspend fun revokeSession() {
+    fun beginSignOut(): Boolean = synchronized(lock) {
+        if (closed || signingOut) return@synchronized false
         signingOut = true
+        true
+    }
+
+    fun cancelSignOut() {
+        signingOut = false
+    }
+
+    suspend fun revokeSession() {
         refreshLock.withLock {
             val current = session ?: return
             json(endpoint.api("auth", "logout"), "POST", emptyBody, current)

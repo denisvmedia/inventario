@@ -160,7 +160,7 @@ internal fun ReportsScreen(group: Group, api: InventoryApi) {
     }
 }
 
-private suspend fun writeInventoryCsv(
+internal suspend fun writeInventoryCsv(
     file: File, group: Group, api: InventoryApi, places: List<Place>, areas: List<Area>,
 ) {
     val placeNames = places.associate { it.id to it.name }
@@ -170,14 +170,22 @@ private suspend fun writeInventoryCsv(
     file.bufferedWriter().use { writer ->
         writer.appendLine("asset_id,item,serial_number,area,quantity,current_price,group_currency,purchase_price,purchase_currency")
         var page = 1
-        do {
-            val result = api.items(group.slug, page = page++, includeInactive = false)
+        var result = api.items(group.slug, page = page, includeInactive = false)
+        val total = result.total
+        val selection = result.selectionDigest
+        val seen = mutableSetOf<String>()
+        while (true) {
+            if (result.total != total || result.selectionDigest != selection) throw AppError(Failure.ExportChanged)
             result.entries.forEach { item ->
+                if (!seen.add(item.id)) throw AppError(Failure.ExportChanged)
                 writer.appendLine(listOf(item.asset, item.name, item.serial, areaNames[item.areaId].orEmpty(),
                     item.count.toString(), item.currentPrice, group.currency, item.purchasePrice,
                     item.purchaseCurrency).joinToString(",", transform = ::csvCell))
             }
-        } while (result.hasMore)
+            if (!result.hasMore) break
+            result = api.items(group.slug, page = ++page, includeInactive = false)
+        }
+        if (total != null && seen.size != total) throw AppError(Failure.ExportChanged)
     }
 }
 

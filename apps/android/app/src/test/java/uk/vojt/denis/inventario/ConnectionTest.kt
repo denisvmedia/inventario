@@ -242,6 +242,10 @@ class ConnectionTest {
             assertEquals(Failure.Storage, error.failure)
             assertEquals(active, coordinator.active.value)
             assertNotNull(store.read()?.session)
+            assertEquals("/api/v1/auth/logout", nextRequest(a).path)
+            a.enqueue(response("""{"email":"member@example.org"}"""))
+            assertEquals("member@example.org", active.connection.api("auth", "me").getString("email"))
+            assertEquals("/api/v1/auth/me", nextRequest(a).path)
             a.enqueue(MockResponse().setResponseCode(204))
             store.failWrites = false
             coordinator.signOut(active)
@@ -301,6 +305,31 @@ class ConnectionTest {
             val read = a.takeRequest(2, TimeUnit.SECONDS)!!
             assertEquals("refresh_token=refresh-B", read.getHeader("Cookie"))
             assertEquals(2, a.requestCount)
+        }
+    }
+
+    @Test fun insuranceExportRejectsPagesFromDifferentSelections() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            val group = Group("id", "home", "Home", "USD", "owner")
+            fun page(id: String, total: Int, digest: String) = response(
+                """{"data":[{"id":"$id","attributes":{"name":"Item"}}],"meta":{"commodities":$total,"total_pages":2,"selection_digest":"$digest"}}""",
+            )
+
+            for ((total, digest) in listOf(30 to "before", 31 to "after")) {
+                a.enqueue(page("first", 31, "before"))
+                a.enqueue(page("second", total, digest))
+                val file = File.createTempFile("inventory-export", ".csv")
+                try {
+                    val error = runCatching { writeInventoryCsv(file, group, InventoryApi(connection), emptyList(), emptyList()) }
+                        .exceptionOrNull() as AppError
+                    assertEquals(Failure.ExportChanged, error.failure)
+                    assertTrue(nextRequest(a).path!!.contains("page=1"))
+                    assertTrue(nextRequest(a).path!!.contains("page=2"))
+                } finally {
+                    file.delete()
+                }
+            }
         }
     }
 

@@ -130,7 +130,7 @@ cd inventario/example
 ## Лицензия
 
 Сервер и веб-приложение Inventario от [Denis Voytyuk](https://github.com/denisvmedia)
-распространяются по [лицензии MIT](LICENSE). Приложение для Android
-распространяется по [лицензии PolyForm Strict 1.0.0](apps/android/LICENSE).
+распространяются по [лицензии MIT (на английском)](LICENSE). Приложение для Android
+распространяется по [лицензии PolyForm Strict 1.0.0 (на английском)](apps/android/LICENSE).
 [Версия Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
 была выпущена по MIT.

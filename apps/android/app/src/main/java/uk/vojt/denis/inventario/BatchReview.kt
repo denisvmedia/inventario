@@ -102,13 +102,32 @@ internal fun BatchReview(
                 }
             }
             if (group.canWrite && batch?.candidates?.any { it.draftId.isBlank() } == true) item {
-                Button(enabled = !busy && batch?.state != "processing", onClick = {
-                    modify {
-                        val result = api.createBatchDrafts(group.slug, id)
-                        batch = result
-                        if (result.failedDrafts == 0) done()
-                    }
-                }) { Text(stringResource(R.string.create_batch_drafts)) }
+                Column {
+                    Text(stringResource(R.string.batch_shared_selection))
+                    Button(enabled = !busy && batch?.state != "processing", onClick = {
+                        val reviewed = batch ?: return@Button
+                        modify {
+                            val latest = api.batch(group.slug, id)
+                            batch = latest
+                            if (latest.candidates != reviewed.candidates || latest.state != reviewed.state) {
+                                throw AppError(Failure.BatchChanged)
+                            }
+
+                            val result = api.createBatchDrafts(group.slug, id)
+                            batch = result
+                            if (result.failedDrafts == 0) {
+                                val existing = reviewed.candidates.filter { it.draftId.isNotBlank() }
+                                    .map { it.id }.toSet()
+                                val expected = reviewed.candidates.filter { it.selected && it.id !in existing }
+                                    .map { it.id }.toSet()
+                                val created = result.candidates.filter { it.draftId.isNotBlank() && it.id !in existing }
+                                    .map { it.id }.toSet()
+                                if (created != expected) throw AppError(Failure.BatchChanged)
+                                done()
+                            }
+                        }
+                    }) { Text(stringResource(R.string.create_batch_drafts)) }
+                }
             }
         }
     }

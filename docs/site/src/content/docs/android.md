@@ -65,12 +65,15 @@ and upload files for the inventory. Choose **Rename file** from a file's menu
 to change its title. The item editor can also attach an existing file.
 Choose **Scan for items** from a supported file's menu and review the
 results in **Inbox** after the server finishes scanning. If the scan fails or
-finds no items, return to **Files** and try another photo or document.
+finds no items, return to **Files** and try another photo or document. Drafts
+use the server’s shared selection. If the selection changes, review the
+updated selection and any drafts already created in **Inbox**.
 
 Choose **Save draft** in the new item form to come back to it later in
 **Inbox**. The inbox also shows items for review and batches from files.
 Open **View Trash** in **Settings** to restore items or files. **View reports**
 shows inventory totals, warranty counts, and a CSV export for insurance.
+If the app reports a change while preparing the export, run the export again.
 
 On a tablet, open **Lent out**, **In service**, **Warranties**, or
 **Upcoming** from the left navigation. On a phone, find them under **More**.

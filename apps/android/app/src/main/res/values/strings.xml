@@ -79,6 +79,9 @@
     <string name="error_forbidden">You do not have permission for this action.</string>
     <string name="error_rate">Too many attempts. Wait a moment and try again.</string>
     <string name="error_missing">This record is no longer available.</string>
+    <string name="export_changed">Inventory changed while preparing the export. Try again.</string>
+    <string name="batch_changed">The shared review changed. Check the current selection and any drafts already created.</string>
+    <string name="batch_shared_selection">Drafts are created from the current shared selection on the server.</string>
     <string name="error_conflict">This item changed on the server. Reopen it before making another edit.</string>
     <string name="error_fields">Check the values and try again.</string>
     <string name="error_size">The file is larger than the upload limit.</string>

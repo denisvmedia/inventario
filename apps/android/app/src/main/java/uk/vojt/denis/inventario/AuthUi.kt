@@ -49,6 +49,8 @@ internal fun Failure.message(): Int = when (this) {
     Failure.SsoBrowser -> R.string.sso_browser
     Failure.SsoLinkRequired -> R.string.sso_link_required
     Failure.SsoPendingApproval -> R.string.sso_pending_approval
+    Failure.ExportChanged -> R.string.export_changed
+    Failure.BatchChanged -> R.string.batch_changed
 }
 
 internal suspend fun attempt(report: (Failure) -> Unit, work: suspend () -> Unit) {
