@@ -7,14 +7,14 @@ import android.provider.MediaStore
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -25,7 +25,9 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class InventorySmokeTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    // Queue recompositions so test frames cannot re-enter a dialog's active measure pass.
+    @OptIn(ExperimentalTestApi::class)
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
@@ -52,9 +54,8 @@ class InventorySmokeTest {
             val webItem = arguments.getString("webItem")
             val webArea = arguments.getString("webArea")
             if (webItem != null && webArea != null) {
-                field("Search items or asset IDs").performTextReplacement(webItem)
+                fill("Search items or asset IDs", webItem)
                 waitFor(webItem)
-                hideKeyboard()
                 click(webItem)
                 waitFor("Edit item")
                 click("Refresh")
@@ -67,10 +68,9 @@ class InventorySmokeTest {
             }
             verifyTileHeights()
             click("Add item")
-            field("Item name").performTextReplacement(name)
+            fill("Item name", name)
             ui.activityRule.scenario.recreate()
             field("Item name").assertTextContains(name)
-            hideKeyboard()
             click("Attach a file")
             click("Choose a photo")
             choosePhoto()
@@ -104,9 +104,8 @@ class InventorySmokeTest {
             click("Refresh")
             waitForTextPart(updatedArea.name)
             click("Back")
-            field("Search items or asset IDs").performTextReplacement(name)
+            fill("Search items or asset IDs", name)
             waitFor(name)
-            hideKeyboard()
             click("Show tiles")
             waitForTile()
             ui.activityRule.scenario.recreate()
@@ -130,9 +129,8 @@ class InventorySmokeTest {
             login("teammate@test-org.com")
             pickGroup(group.name)
             waitFor("Items")
-            field("Search items or asset IDs").performTextReplacement(name)
+            fill("Search items or asset IDs", name)
             waitFor(name)
-            hideKeyboard()
             click(name)
             waitForDetails()
             waitForTextPart(updatedArea.name)
@@ -193,7 +191,7 @@ class InventorySmokeTest {
     }
 
     private fun configure(address: String) {
-        field("Server address").performTextReplacement(address)
+        fill("Server address", address)
         click("Test connection")
         waitFor("Server verified")
         click("Use this server")
@@ -201,8 +199,8 @@ class InventorySmokeTest {
 
     private fun login(email: String) {
         waitFor("Sign in")
-        field("Email").performTextReplacement(email)
-        field("Password").performTextReplacement(password)
+        fill("Email", email)
+        fill("Password", password)
         click("Sign in")
     }
 
@@ -276,13 +274,19 @@ class InventorySmokeTest {
         thumbnail!!.click()
     }
 
-    private fun field(label: String) = ui.onNode(hasSetTextAction() and hasText(label, substring = true))
-    private fun hideKeyboard() {
-        val visible = ui.runOnIdle {
-            ViewCompat.getRootWindowInsets(ui.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    private fun field(label: String): SemanticsNodeInteraction {
+        val matcher = hasSetTextAction() and hasText(label, substring = true) and isEnabled()
+        val fields = ui.onAllNodes(matcher)
+        ui.waitUntil(conditionDescription = "editable field $label", timeoutMillis = 20_000) {
+            fields.fetchSemanticsNodes().isNotEmpty()
         }
-        if (visible) device.pressBack()
+        return ui.onNode(matcher)
     }
+
+    private fun fill(label: String, value: String) {
+        field(label).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
+    }
+
     private fun waitFor(label: String) {
         try {
             ui.waitUntil(conditionDescription = "text $label", timeoutMillis = 30_000) {
@@ -303,8 +307,6 @@ class InventorySmokeTest {
         ui.waitUntil(conditionDescription = "clickable control $label", timeoutMillis = 20_000) {
             buttons.fetchSemanticsNodes().isNotEmpty()
         }
-        val node = buttons.onFirst()
-        runCatching { node.performScrollTo() }
-        node.performSemanticsAction(SemanticsActions.OnClick) { it() }
+        buttons.onFirst().performSemanticsAction(SemanticsActions.OnClick) { it() }
     }
 }
