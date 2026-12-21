@@ -14,6 +14,8 @@ import (
 
 	"github.com/go-extras/errx"
 	errxtrace "github.com/go-extras/errx/stacktrace"
+
+	"go.5x5.cz/inventario/secrets"
 )
 
 // DefaultStateTTL is the lifetime of a signed state token. Five minutes is
@@ -74,8 +76,10 @@ type State struct {
 // callback for the same nonce arrives without a matching cookie). The
 // signer itself only enforces signature integrity + expiry + version.
 type StateSigner struct {
-	key []byte
-	ttl time.Duration
+	key            []byte
+	mobileStateKey []byte
+	mobileGrantKey []byte
+	ttl            time.Duration
 }
 
 // NewStateSigner constructs a StateSigner keyed by key. The key must be at
@@ -87,7 +91,15 @@ func NewStateSigner(key []byte) (*StateSigner, error) {
 	}
 	dup := make([]byte, len(key))
 	copy(dup, key)
-	return &StateSigner{key: dup, ttl: DefaultStateTTL}, nil
+	mobileStateKey, err := secrets.DeriveSubkey(dup, "oauth-mobile-state-v1")
+	if err != nil {
+		return nil, err
+	}
+	mobileGrantKey, err := secrets.DeriveSubkey(dup, "oauth-mobile-grant-v1")
+	if err != nil {
+		return nil, err
+	}
+	return &StateSigner{key: dup, mobileStateKey: mobileStateKey, mobileGrantKey: mobileGrantKey, ttl: DefaultStateTTL}, nil
 }
 
 // WithTTL returns a copy of s with a custom token lifetime. Tests use this
@@ -96,7 +108,9 @@ func (s *StateSigner) WithTTL(ttl time.Duration) *StateSigner {
 	if ttl <= 0 {
 		ttl = DefaultStateTTL
 	}
-	return &StateSigner{key: s.key, ttl: ttl}
+	updated := *s
+	updated.ttl = ttl
+	return &updated
 }
 
 // NewNonce returns a fresh random nonce suitable for State.Nonce. Returned

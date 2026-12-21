@@ -22,6 +22,18 @@ Open **About and licenses** on the connection screen or in **Settings** to read
 the license and third-party notices offline. The Android v0.1.0 release linked
 above was published under MIT.
 
+## Sign in with a provider
+
+If your server supports Android single sign-on, the sign-in screen shows
+**Continue with** followed by the provider's name, such as **Continue with
+Authelia**. Tap it to sign in through your browser. Then tap **Open Inventario**
+to return to the app. If your Inventario account uses two-factor authentication,
+enter its verification or backup code in the app before choosing an inventory.
+
+If you see only the email and password fields on a server that offers web
+single sign-on, ask your server operator whether it supports Android single
+sign-on. The server and app both need to support the feature.
+
 ## Use your inventory
 
 **Items** searches by name or asset ID. **Places** shows locations and areas.

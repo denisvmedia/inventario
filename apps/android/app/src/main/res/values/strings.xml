@@ -252,4 +252,13 @@
     <string name="third_party_notices">Third-party notices</string>
     <string name="hide_license_text">Hide license text</string>
     <string name="license_text_unavailable">License text is unavailable.</string>
+    <string name="sso_continue">Continue with %1$s</string>
+    <string name="sso_waiting">Finish signing in in your browser, then tap Open Inventario to return.</string>
+    <string name="sso_exchanging">Finishing sign-in…</string>
+    <string name="sso_canceled">Sign-in was canceled. You can try again.</string>
+    <string name="sso_unavailable">The sign-in provider is unavailable. Try again in a moment.</string>
+    <string name="sso_expired">This sign-in attempt expired or was already used. Start again.</string>
+    <string name="sso_browser">Install or enable a browser to sign in with this provider.</string>
+    <string name="sso_link_required">Sign in with your password first, then connect this provider under Connected Accounts on the web.</string>
+    <string name="sso_pending_approval">Your account is waiting for administrator approval.</string>
 </resources>

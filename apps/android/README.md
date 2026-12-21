@@ -24,6 +24,10 @@ License](../../LICENSE). The Gradle wrapper is distributed under Apache 2.0.
 3. Sign in with your server credentials, enter a two-factor code if required,
    and select an inventory.
 
+If the server supports Android single sign-on, choose **Continue with** your
+provider. Complete sign-in in the browser and tap **Open Inventario**. Enter
+your Inventario two-factor code in the app if prompted.
+
 Use **Items** to search by name or asset ID. **Places** opens the items in an
 area. **Scan a QR label** opens Inventario item and area labels for the selected
 inventory. You can use the camera or choose a picture of the label. On a

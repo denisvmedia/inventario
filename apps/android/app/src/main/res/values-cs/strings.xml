@@ -254,4 +254,13 @@
     <string name="third_party_notices">Oznámení třetích stran</string>
     <string name="hide_license_text">Skrýt text licence</string>
     <string name="license_text_unavailable">Text licence není dostupný.</string>
+    <string name="sso_continue">Pokračovat přes %1$s</string>
+    <string name="sso_waiting">Dokončete přihlášení v prohlížeči a poté klepněte na Otevřít Inventario.</string>
+    <string name="sso_exchanging">Dokončuje se přihlášení…</string>
+    <string name="sso_canceled">Přihlášení bylo zrušeno. Můžete to zkusit znovu.</string>
+    <string name="sso_unavailable">Poskytovatel přihlášení není dostupný. Zkuste to za chvíli.</string>
+    <string name="sso_expired">Platnost tohoto pokusu vypršela nebo již byl použit. Začněte znovu.</string>
+    <string name="sso_browser">Chcete-li se přihlásit přes tohoto poskytovatele, nainstalujte nebo povolte prohlížeč.</string>
+    <string name="sso_link_required">Nejprve se přihlaste heslem a pak připojte poskytovatele v části Propojené účty ve webové aplikaci.</string>
+    <string name="sso_pending_approval">Váš účet čeká na schválení správcem.</string>
 </resources>

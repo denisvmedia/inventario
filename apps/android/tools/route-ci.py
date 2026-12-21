@@ -10,6 +10,8 @@ SWAGGER = "go/docs/swagger.json"
 GROUP = "/g/{groupSlug}"
 PATHS = {
     "/auth/login", "/auth/login/mfa", "/auth/logout", "/auth/refresh", "/auth/me", "/feature-flags", "/groups",
+    "/auth/oauth/{provider}/callback",
+    "/auth/oauth/mobile/providers", "/auth/oauth/mobile/{provider}/start", "/auth/oauth/mobile/exchange",
     "/files/download/files/{fileID}", "/files/download/thumbnails/{fileID}/{size}",
     *(GROUP + suffix for suffix in (
         "/areas", "/areas/{areaID}", "/locations", "/locations/{locationID}", "/item-types",
@@ -30,7 +32,7 @@ PATHS = {
 }
 # Keep the workflow's path prefilter in sync with this API boundary.
 SERVER = re.compile(
-    r"go/(?:apiserver/(?:apiserver|auth|auth_email|auth_mfa|feature_flags|groups\w*|commodities|commodity_(?:drafts|covers|loans|services|reminders)|"
+    r"go/(?:apiserver/(?:apiserver|auth|auth_email|auth_mfa|oauth|oauth_mobile|feature_flags|groups\w*|commodities|commodity_(?:drafts|covers|loans|services|reminders)|"
     r"item_types|areas|locations|files\w*|uploads\w*|document_references\w*|inbox|intake\w*|trash|values|middlewares|csrf_middleware|"
     r"jwt_middleware|signed_url_middleware|security_middleware|tenant_context)|"
     r"jsonapi/(?:auth|areas|locations|commodities|commodity_(?:drafts|loans|services|reminders)|upcoming|maintenance_schedules|item_types|files|groups|document_references|inbox|intake|trash|values)|"
@@ -38,9 +40,9 @@ SERVER = re.compile(
     r"registry/(?:[^/]+/)*(?:areas|commodities|commodity_(?:drafts|loans|services|reminders)|maintenance_schedules|document_references|file_links|files|intake\w*|trash|"
     r"group_memberships|item_types|location_groups|locations|refresh_tokens|users)|"
     r"services/(?:auth_rate_limiter|group_service|mfa_service|commodity_(?:draft|loan|service|reminder)_service|upcoming_service|file_link_service|file_service|"
-    r"file_signing_service|thumbnail_sizes|commodity_cover_service|commodity_scan_service|commodityquery/[^/]+|"
+    r"file_signing_service|thumbnail_sizes|commodity_cover_service|commodity_scan_service|commodityquery/[^/]+|oauth/[^/]+|"
     r"entity_service|inbox_service|intake\w*|trash_service)|"
-    r"internal/valuation/[^/]+|appctx/auth_cookie)\.go"
+    r"internal/valuation/[^/]+|appctx/auth_cookie)\.go|go/apiserver/oauth_mobile_return\.html"
 )
 
 

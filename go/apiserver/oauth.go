@@ -134,6 +134,9 @@ func OAuth(params OAuthParams, requireAuth func(http.Handler) http.Handler) func
 	}
 	return func(r chi.Router) {
 		r.Get("/providers", api.handleListProviders)
+		r.Get("/mobile/providers", api.handleMobileProviders)
+		r.Get("/mobile/{provider}/start", api.handleMobileStart)
+		r.With(AuthLoginRateLimitMiddleware(api.auth.rateLimiter)).Post("/mobile/exchange", api.handleMobileExchange)
 		r.Get("/{provider}/start", api.handleStart)
 		r.Get("/{provider}/callback", api.handleCallback)
 		// link/start authenticates via the refresh cookie inside the handler
@@ -282,7 +285,7 @@ func (api *OAuthAPI) startAuthorizationCode(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	writeOAuthStateCookie(w, r, signed)
+	writeOAuthStateCookie(w, r, oauthStateCookieName, signed)
 	authURL := provider.AuthCodeURL(signed, pkce.Challenge)
 	// #nosec G710 -- authURL is built by oauth2.Config.AuthCodeURL against
 	// the provider's endpoint: hard-coded for Google and GitHub, and for
@@ -336,10 +339,13 @@ func (api *OAuthAPI) prepareProvider(w http.ResponseWriter, r *http.Request, pro
 // @Description with ?oauth_error=<code> (for example registration_closed, account_disabled, email_unverified), an
 // @Description account waiting for approval with ?oauth_error=pending_approval, an unverified email match with
 // @Description ?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.
+// @Description Native app requests receive a browser page that returns an opaque grant or provider error to the app.
 // @Tags oauth
 // @Param provider path string true "Provider name (google|github|oidc)"
-// @Param code query string true "Authorization code returned by the provider"
+// @Param code query string false "Authorization code returned by the provider"
+// @Param error query string false "Provider refusal when no code is returned"
 // @Param state query string true "Signed state token issued by /start"
+// @Success 200 {string} string "Native browser handoff page"
 // @Success 302 "Redirect to the FE redirect path the state carried"
 // @Failure 400 {string} string "Bad Request - invalid state or code"
 // @Failure 404 {string} string "Unknown provider"
@@ -353,6 +359,10 @@ func (api *OAuthAPI) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if rawState := r.URL.Query().Get("state"); oauthsvc.IsMobileState(rawState) {
+		api.handleMobileCallback(w, r, providerName, rawState)
+		return
+	}
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
 	rawState := strings.TrimSpace(r.URL.Query().Get("state"))
 	if code == "" || rawState == "" {
@@ -366,11 +376,11 @@ func (api *OAuthAPI) handleCallback(w http.ResponseWriter, r *http.Request) {
 		// back. Could be a replay across browser sessions, a cross-tab
 		// race, or someone forging a state. Drop the cookie just in
 		// case it's stale and 400 out.
-		clearOAuthStateCookie(w, r)
+		clearOAuthStateCookie(w, r, oauthStateCookieName)
 		http.Error(w, "OAuth state cookie mismatch", http.StatusBadRequest)
 		return
 	}
-	clearOAuthStateCookie(w, r)
+	clearOAuthStateCookie(w, r, oauthStateCookieName)
 
 	st, err := api.state.Verify(rawState)
 	if err != nil {
@@ -407,7 +417,7 @@ func (api *OAuthAPI) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Sign-in flow.
-	api.completeSignInFlow(w, r, providerName, profile, st, tenantID, method)
+	api.completeSignInFlow(w, r, providerName, profile, oauthSignInTarget{redirectAfter: st.RedirectAfter}, tenantID, method)
 }
 
 // completeSignInFlow runs the find-or-create-or-link branch documented on
@@ -422,7 +432,7 @@ func (api *OAuthAPI) handleCallback(w http.ResponseWriter, r *http.Request) {
 func (api *OAuthAPI) completeSignInFlow(
 	w http.ResponseWriter, r *http.Request,
 	providerName models.OAuthProvider, profile oauthsvc.Profile,
-	st oauthsvc.State, tenantID string, method models.LoginMethod,
+	target oauthSignInTarget, tenantID string, method models.LoginMethod,
 ) {
 	// Normalize the provider email up-front (REV-1). users.email is stored
 	// lowercase, GetByEmail does exact equality, and Google/GitHub return
@@ -456,7 +466,7 @@ func (api *OAuthAPI) completeSignInFlow(
 			slog.WarnContext(r.Context(), "OAuth callback: cross-tenant sign-in attempted (existing identity)",
 				"user_id", user.ID, "user_tenant_id", user.TenantID, "callback_tenant_id", tenantID, "provider", providerName)
 			api.auth.recordLoginEventWithMethod(r.Context(), tenantID, profile.Email, &user.ID, models.LoginOutcomeTenantMismatch, method, r)
-			http.Redirect(w, r, oauthErrorURL("tenant_mismatch", st.RedirectAfter), http.StatusFound)
+			target.reject(w, r, "tenant_mismatch")
 			return
 		}
 		// An inactive user is either deactivated or still waiting for an
@@ -467,10 +477,10 @@ func (api *OAuthAPI) completeSignInFlow(
 		if !user.IsActive {
 			slog.WarnContext(r.Context(), "OAuth callback: linked user is inactive", "user_id", user.ID, "provider", providerName)
 			api.auth.recordLoginEventWithMethod(r.Context(), tenantID, profile.Email, &user.ID, models.LoginOutcomeAccountDisabled, method, r)
-			http.Redirect(w, r, oauthErrorURL("account_disabled", st.RedirectAfter), http.StatusFound)
+			target.reject(w, r, "account_disabled")
 			return
 		}
-		api.completeOAuthLogin(w, r, user, providerName, tenantID, method, st.RedirectAfter)
+		api.completeOAuthLogin(w, r, user, providerName, tenantID, method, target)
 		return
 	}
 
@@ -492,7 +502,7 @@ func (api *OAuthAPI) completeSignInFlow(
 			slog.ErrorContext(r.Context(), "OAuth callback: cross-tenant sign-in attempted (email match)",
 				"user_id", user.ID, "user_tenant_id", user.TenantID, "callback_tenant_id", tenantID, "provider", providerName)
 			api.auth.recordLoginEventWithMethod(r.Context(), tenantID, profile.Email, &user.ID, models.LoginOutcomeTenantMismatch, method, r)
-			http.Redirect(w, r, oauthErrorURL("tenant_mismatch", st.RedirectAfter), http.StatusFound)
+			target.reject(w, r, "tenant_mismatch")
 			return
 		}
 		// SEC-2: refuse if the local user is deactivated — same outcome
@@ -503,7 +513,7 @@ func (api *OAuthAPI) completeSignInFlow(
 			slog.WarnContext(r.Context(), "OAuth callback: email-match auto-link refused for deactivated user",
 				"user_id", user.ID, "provider", providerName)
 			api.auth.recordLoginEventWithMethod(r.Context(), tenantID, profile.Email, &user.ID, models.LoginOutcomeAccountDisabled, method, r)
-			http.Redirect(w, r, oauthErrorURL("account_disabled", st.RedirectAfter), http.StatusFound)
+			target.reject(w, r, "account_disabled")
 			return
 		}
 		if !profile.EmailVerified {
@@ -512,7 +522,7 @@ func (api *OAuthAPI) completeSignInFlow(
 			// prompt the user to sign in with their password and
 			// link from settings.
 			api.auth.recordLoginEventWithMethod(r.Context(), tenantID, profile.Email, &user.ID, models.LoginOutcomeEmailNotVerified, method, r)
-			http.Redirect(w, r, oauthLinkRequiredURL(st.RedirectAfter, profile.Email, providerName), http.StatusFound)
+			target.linkRequired(w, r, profile.Email, providerName)
 			return
 		}
 		// Verified — auto-link.
@@ -521,7 +531,7 @@ func (api *OAuthAPI) completeSignInFlow(
 			http.Error(w, "OAuth link failed", http.StatusInternalServerError)
 			return
 		}
-		api.completeOAuthLogin(w, r, user, providerName, tenantID, method, st.RedirectAfter)
+		api.completeOAuthLogin(w, r, user, providerName, tenantID, method, target)
 		return
 	}
 
@@ -537,11 +547,11 @@ func (api *OAuthAPI) completeSignInFlow(
 		slog.WarnContext(r.Context(), "OAuth callback: refusing to provision new user from unverified provider email",
 			"provider", providerName, "email", profile.Email)
 		api.auth.recordLoginEventWithMethod(r.Context(), tenantID, profile.Email, nil, models.LoginOutcomeEmailNotVerified, method, r)
-		http.Redirect(w, r, oauthErrorURL("email_unverified", st.RedirectAfter), http.StatusFound)
+		target.reject(w, r, "email_unverified")
 		return
 	}
 
-	api.completeSignUp(w, r, providerName, profile, st, tenantID, method)
+	api.completeSignUp(w, r, providerName, profile, target, tenantID, method)
 }
 
 // completeSignUp creates the account for a verified provider profile that
@@ -554,7 +564,7 @@ func (api *OAuthAPI) completeSignInFlow(
 func (api *OAuthAPI) completeSignUp(
 	w http.ResponseWriter, r *http.Request,
 	providerName models.OAuthProvider, profile oauthsvc.Profile,
-	st oauthsvc.State, tenantID string, method models.LoginMethod,
+	target oauthSignInTarget, tenantID string, method models.LoginMethod,
 ) {
 	mode := resolveRegistrationMode(r.Context())
 	var activate bool
@@ -564,12 +574,12 @@ func (api *OAuthAPI) completeSignUp(
 	case models.RegistrationModeApproval:
 		activate = false
 	case models.RegistrationModeClosed:
-		api.refuseOAuthSignUp(w, r, tenantID, providerName, st, "registrations closed")
+		api.refuseOAuthSignUp(w, r, tenantID, providerName, target, "registrations closed")
 		return
 	default:
 		// Fail closed on unknown modes, as handleRegister does.
 		slog.ErrorContext(r.Context(), "OAuth callback: unknown registration mode, refusing sign-up", "mode", mode)
-		api.refuseOAuthSignUp(w, r, tenantID, providerName, st, "unknown registration mode")
+		api.refuseOAuthSignUp(w, r, tenantID, providerName, target, "unknown registration mode")
 		return
 	}
 
@@ -581,7 +591,7 @@ func (api *OAuthAPI) completeSignUp(
 		// User validation (no email, invalid characters, …), don't echo
 		// the validator output to the wire — surface a generic banner.
 		if errors.Is(err, errProvisionUserInvalidProfile) {
-			http.Redirect(w, r, oauthErrorURL("invalid_profile", st.RedirectAfter), http.StatusFound)
+			target.reject(w, r, "invalid_profile")
 			return
 		}
 		http.Error(w, "OAuth account creation failed", http.StatusInternalServerError)
@@ -607,10 +617,10 @@ func (api *OAuthAPI) completeSignUp(
 		// Approval mode: no session until an administrator activates the
 		// account. The identity is already linked, so the first sign-in
 		// after approval goes through the existing-identity branch.
-		http.Redirect(w, r, oauthErrorURL("pending_approval", st.RedirectAfter), http.StatusFound)
+		target.reject(w, r, "pending_approval")
 		return
 	}
-	api.completeOAuthLogin(w, r, newUser, providerName, tenantID, method, st.RedirectAfter)
+	api.completeOAuthLogin(w, r, newUser, providerName, tenantID, method, target)
 }
 
 // refuseOAuthSignUp ends a callback that would have created a new user in a
@@ -619,11 +629,11 @@ func (api *OAuthAPI) completeSignUp(
 // with the registration_closed banner.
 func (api *OAuthAPI) refuseOAuthSignUp(
 	w http.ResponseWriter, r *http.Request,
-	tenantID string, providerName models.OAuthProvider, st oauthsvc.State, reason string,
+	tenantID string, providerName models.OAuthProvider, target oauthSignInTarget, reason string,
 ) {
 	slog.InfoContext(r.Context(), "OAuth callback: sign-up refused", "provider", providerName, "reason", reason)
 	api.auth.logAuth(r.Context(), "oauth_register", nil, &tenantID, false, r, &reason)
-	http.Redirect(w, r, oauthErrorURL("registration_closed", st.RedirectAfter), http.StatusFound)
+	target.reject(w, r, "registration_closed")
 }
 
 // completeLinkFlow attaches the provider identity to the user who initiated
@@ -722,33 +732,9 @@ func (api *OAuthAPI) completeLinkFlow(
 func (api *OAuthAPI) completeOAuthLogin(
 	w http.ResponseWriter, r *http.Request,
 	user *models.User, providerName models.OAuthProvider,
-	tenantID string, method models.LoginMethod, redirectAfter string,
+	tenantID string, method models.LoginMethod, target oauthSignInTarget,
 ) {
-	// SEC-1: refuse to mint tokens when the user has TOTP enrolled.
-	// The password login path runs maybeIssueMFAChallenge between the
-	// password check and persistRefreshToken; the OAuth flow has to
-	// honour the same gate or a user with TOTP enabled could bypass
-	// the second factor by signing in via Google/GitHub. The OAuth
-	// callback is a browser 302 (not a JSON POST), so we don't mint an
-	// mfa_token here — the FE consumes mfa_token only on the JSON
-	// /auth/login step-1 path, and re-using it would require additional
-	// FE plumbing the v1 cut isn't ready for. Conservative behaviour:
-	// reject with a redirect to /login with a banner asking the user to
-	// sign in with email + password to complete MFA, after which they
-	// can use the OAuth provider freely (since the link is already
-	// recorded; no second pass is needed).
-	mfaEnabled, err := api.auth.userMFAEnabled(r.Context(), user)
-	if err != nil {
-		slog.ErrorContext(r.Context(), "OAuth callback: MFA enrollment lookup failed", "user_id", user.ID, "error", err)
-		http.Error(w, "Failed to verify MFA state", http.StatusInternalServerError)
-		return
-	}
-	if mfaEnabled {
-		slog.InfoContext(r.Context(), "OAuth callback: MFA enrolled — refusing OAuth-only sign-in",
-			"user_id", user.ID, "provider", providerName)
-		api.auth.recordLoginEventWithMethod(r.Context(), tenantID, user.Email, &user.ID, models.LoginOutcomeMFARequired, method, r)
-		api.auth.logAuth(r.Context(), "oauth_login_mfa_required", &user.ID, &user.TenantID, true, r, nil)
-		http.Redirect(w, r, oauthMFARequiredURL(redirectAfter, user.Email, providerName), http.StatusFound)
+	if api.oauthMFARequired(w, r, user, providerName, tenantID, method, target) {
 		return
 	}
 
@@ -772,7 +758,7 @@ func (api *OAuthAPI) completeOAuthLogin(
 		api.auth.auditRefusedSignIn(r, user, signInPath{action: "oauth_login", method: method, tenantID: tenantID}, err)
 		switch {
 		case errors.Is(err, errSignInAccountInactive):
-			http.Redirect(w, r, oauthErrorURL("account_disabled", redirectAfter), http.StatusFound)
+			target.reject(w, r, "account_disabled")
 		case errors.Is(err, errSignInTenantInactive):
 			// What PublicTenantMiddleware answers a callback on a suspended
 			// tenant's host.
@@ -784,15 +770,44 @@ func (api *OAuthAPI) completeOAuthLogin(
 	}
 	api.auth.setRefreshTokenCookie(w, r, rawRefreshToken)
 
-	// CSRF token is minted into the cookie store; FE picks it up on the
-	// /auth/me round-trip immediately after the redirect lands. Burn it
-	// in so the next request that needs CSRF protection finds a token.
-	_ = api.auth.generateCSRFTokenForUser(r.Context(), user.ID)
-
+	// The browser reads the CSRF token on its /auth/me round trip. Android
+	// uses the same JSON session response as password login.
+	csrfToken := api.auth.generateCSRFTokenForUser(r.Context(), user.ID)
 	api.recordOAuthLoginEvent(r, tenantID, user, method)
-	_ = accessTokenString // returned only via the cookie path on browser redirects
+	if target.mobile {
+		populateUserSystemAdminFlagFromAccessToken(r.Context(), accessTokenString, user)
+		writeLoginResponse(w, accessTokenString, csrfToken, user)
+		return
+	}
+	http.Redirect(w, r, redirectOrDefault(target.redirectAfter, "/"), http.StatusFound)
+}
 
-	http.Redirect(w, r, redirectOrDefault(redirectAfter, "/"), http.StatusFound)
+func (api *OAuthAPI) oauthMFARequired(
+	w http.ResponseWriter, r *http.Request, user *models.User, providerName models.OAuthProvider,
+	tenantID string, method models.LoginMethod, target oauthSignInTarget,
+) bool {
+	if target.mobile {
+		return api.auth.maybeIssueMFAChallenge(w, r, user, tenantID, method)
+	}
+
+	// The web callback only supports redirects. It sends enrolled users
+	// back to the password form to complete their Inventario second factor.
+	mfaEnabled, err := api.auth.userMFAEnabled(r.Context(), user)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "OAuth callback: MFA enrollment lookup failed", "user_id", user.ID, "error", err)
+		http.Error(w, "Failed to verify MFA state", http.StatusInternalServerError)
+		return true
+	}
+	if mfaEnabled {
+		slog.InfoContext(r.Context(), "OAuth callback: MFA enrolled — refusing OAuth-only sign-in",
+			"user_id", user.ID, "provider", providerName)
+		api.auth.recordLoginEventWithMethod(r.Context(), tenantID, user.Email, &user.ID, models.LoginOutcomeMFARequired, method, r)
+		api.auth.logAuth(r.Context(), "oauth_login_mfa_required", &user.ID, &user.TenantID, true, r, nil)
+		http.Redirect(w, r, oauthMFARequiredURL(target.redirectAfter, user.Email, providerName), http.StatusFound)
+		return true
+	}
+
+	return false
 }
 
 // recordOAuthLoginEvent writes a single OAuth-flavored login_event using
@@ -1043,11 +1058,11 @@ func (api *OAuthAPI) lookupProvider(name models.OAuthProvider) (oauthsvc.Provide
 }
 
 // writeOAuthStateCookie writes the per-request signed-state cookie.
-func writeOAuthStateCookie(w http.ResponseWriter, r *http.Request, value string) {
+func writeOAuthStateCookie(w http.ResponseWriter, r *http.Request, name, value string) {
 	secureCookie := requestIsTLS(r)
 	// #nosec G124 -- HttpOnly + SameSiteLax is required for cross-site OAuth redirect-back.
 	http.SetCookie(w, &http.Cookie{
-		Name:     oauthStateCookieName,
+		Name:     name,
 		Value:    value,
 		Path:     oauthStateCookiePath,
 		MaxAge:   oauthStateCookieMaxAge,
@@ -1062,11 +1077,11 @@ func writeOAuthStateCookie(w http.ResponseWriter, r *http.Request, value string)
 
 // clearOAuthStateCookie clears the state cookie so a stale value can't be
 // replayed across browser sessions.
-func clearOAuthStateCookie(w http.ResponseWriter, r *http.Request) {
+func clearOAuthStateCookie(w http.ResponseWriter, r *http.Request, name string) {
 	secureCookie := requestIsTLS(r)
 	// #nosec G124 -- HttpOnly + SameSiteLax mirror writeOAuthStateCookie.
 	http.SetCookie(w, &http.Cookie{
-		Name:     oauthStateCookieName,
+		Name:     name,
 		Value:    "",
 		Path:     oauthStateCookiePath,
 		MaxAge:   -1,

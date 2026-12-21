@@ -254,4 +254,13 @@
     <string name="third_party_notices">Уведомления третьих сторон</string>
     <string name="hide_license_text">Скрыть текст лицензии</string>
     <string name="license_text_unavailable">Текст лицензии недоступен.</string>
+    <string name="sso_continue">Продолжить через %1$s</string>
+    <string name="sso_waiting">Завершите вход в браузере и нажмите «Открыть Inventario», чтобы вернуться.</string>
+    <string name="sso_exchanging">Завершаем вход…</string>
+    <string name="sso_canceled">Вход отменён. Можно попробовать ещё раз.</string>
+    <string name="sso_unavailable">Сервис входа недоступен. Попробуйте чуть позже.</string>
+    <string name="sso_expired">Эта попытка входа истекла или уже использована. Начните заново.</string>
+    <string name="sso_browser">Установите или включите браузер, чтобы войти через этот сервис.</string>
+    <string name="sso_link_required">Сначала войдите с паролем, затем подключите этот сервис в разделе «Связанные аккаунты» веб-версии.</string>
+    <string name="sso_pending_approval">Ваш аккаунт ожидает одобрения администратора.</string>
 </resources>

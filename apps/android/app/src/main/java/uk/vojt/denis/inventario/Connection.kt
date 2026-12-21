@@ -32,6 +32,7 @@ import kotlin.coroutines.resume
 internal enum class Failure {
     InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
+    SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval,
     ExportChanged, BatchChanged,
 }
 internal class AppError(val failure: Failure) : IOException()
@@ -173,8 +174,41 @@ internal class Connection(
         authenticate("login", "mfa", data = obj("mfa_token" to token,
             (if (backup) "backup_code" else "totp_code") to code.trim()))
 
-    private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult {
-        val payload = json(endpoint.api("auth", *path), "POST", data.body(), access = false)
+    suspend fun signInProviders(): List<SignInProvider> {
+        val providers = json(endpoint.api("auth", "oauth", "mobile", "providers"), "GET")
+            .json.getJSONArray("providers")
+        return (0 until providers.length()).mapNotNull { index ->
+            val provider = providers.getJSONObject(index)
+            val name = provider.getString("name")
+            val label = provider.getString("display_name")
+            if (name in setOf("google", "github", "oidc") && label.isNotBlank()) {
+                SignInProvider(name, label)
+            } else null
+        }.distinctBy { it.name }
+    }
+
+    suspend fun exchangeSignIn(grant: String, verifier: String): LoginResult {
+        val url = endpoint.api("auth", "oauth", "mobile", "exchange")
+        val body = obj("grant" to grant, "code_verifier" to verifier).body()
+        val payload = send(request(url, "POST", body, auth = null, access = false)) { response ->
+            when (response.code) {
+                401 -> throw AppError(Failure.SsoExpired)
+                403 -> when (runCatching { JSONObject(response.body.string()).optString("error") }.getOrNull()) {
+                    "link_required" -> throw AppError(Failure.SsoLinkRequired)
+                    "pending_approval" -> throw AppError(Failure.SsoPendingApproval)
+                    else -> throw AppError(Failure.Forbidden)
+                }
+            }
+            requireSuccess(response)
+            Payload(JSONObject(response.body.string()), Cookie.parseAll(url, response.headers))
+        }
+        return loginResult(payload)
+    }
+
+    private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult =
+        loginResult(json(endpoint.api("auth", *path), "POST", data.body()))
+
+    private fun loginResult(payload: Payload): LoginResult {
         if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
         return LoginResult.Accepted(decodeSession(payload).also { replaceSession(it) })
     }

@@ -1,7 +1,7 @@
 ---
 title: Провайдеры входа
 description: Разрешите входить через Google, GitHub или собственный провайдер OpenID Connect, например Authelia, Keycloak или Authentik.
-sourceHash: "52faff0cf8341e96039d9fc046fd57a5c666aa06"
+sourceHash: 85814e9ed212792cd5d3395dde63621bd5e21521
 ---
 
 Кроме входа по адресу почты и паролю, Inventario может предлагать вход через
@@ -38,9 +38,11 @@ Google, через GitHub и через один собственный пров
    На странице [Устранение неполадок](../troubleshooting/#signing-in-with-google-github-or-single-sign-on-brings-me-back-to-the-sign-in-page)
    перечислены сообщения, которые при этом видят пользователи.
 
-Тот, у кого включена [двухфакторная аутентификация](../settings-and-account/#two-factor-authentication),
-не может войти только через провайдера. Он входит с паролем и кодом, а
-провайдер остаётся привязанным.
+В веб-версии пользователи с включённой [двухфакторной аутентификацией](../settings-and-account/#two-factor-authentication)
+входят с паролем и кодом. Провайдер остаётся привязанным.
+В [приложении для Android](../android/#sign-in-with-a-provider) можно войти
+через провайдера и подтвердить второй фактор Inventario в приложении.
+Android использует тот же адрес обратного вызова сервера, который зарегистрирован у провайдера.
 
 ## Настройки, нужные каждому провайдеру {#settings-every-provider-needs}
 

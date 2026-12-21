@@ -3785,6 +3785,184 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/auth/oauth/mobile/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish native SSO sign-in
+         * @description Redeems the browser handoff with the original S256 verifier. Returns a session or an Inventario MFA challenge.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Browser handoff and original verifier */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["apiserver.mobileOAuthExchange"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.LoginResponse"];
+                    };
+                };
+                /** @description Invalid request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+                /** @description Invalid, used, or expired grant */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+                /** @description Sign-in not permitted */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+                /** @description Expected application/json */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/mobile/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List SSO providers available to native apps */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.providerListResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oauth/mobile/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open the SSO provider in an external browser */
+        get: {
+            parameters: {
+                query: {
+                    /** @description Base64url-encoded S256 challenge */
+                    code_challenge: string;
+                    /** @description Random base64url-encoded app state (32 bytes) */
+                    state: string;
+                    /** @description Set to debug to return to the Android debug app */
+                    client?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Configured OAuth provider */
+                    provider: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Redirect to the provider */
+                302: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Invalid challenge or state */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": string;
+                    };
+                };
+                /** @description Unknown provider */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oauth/providers": {
         parameters: {
             query?: never;
@@ -3908,12 +4086,15 @@ export type paths = {
          *     with ?oauth_error=<code> (for example registration_closed, account_disabled, email_unverified), an
          *     account waiting for approval with ?oauth_error=pending_approval, an unverified email match with
          *     ?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.
+         *     Native app requests receive a browser page that returns an opaque grant or provider error to the app.
          */
         get: {
             parameters: {
                 query: {
                     /** @description Authorization code returned by the provider */
-                    code: string;
+                    code?: string;
+                    /** @description Provider refusal when no code is returned */
+                    error?: string;
                     /** @description Signed state token issued by /start */
                     state: string;
                 };
@@ -3926,6 +4107,15 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
+                /** @description Native browser handoff page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": string;
+                    };
+                };
                 /** @description Redirect to the FE redirect path the state carried */
                 302: {
                     headers: {
@@ -17998,6 +18188,13 @@ export type components = {
             email?: string;
             linked_at?: string;
             provider?: string;
+        };
+        "apiserver.mobileOAuthError": {
+            error?: string;
+        };
+        "apiserver.mobileOAuthExchange": {
+            code_verifier?: string;
+            grant?: string;
         };
         "apiserver.providerListEntry": {
             display_name?: string;

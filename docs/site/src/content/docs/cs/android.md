@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: 963d7dc29cef2caf37989bf4cc8313e1d3b68d2a
+sourceHash: f7af48646fedee09ad295b624470fb95a3e2de6f
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -23,6 +23,19 @@ Inventario pro Android používá [licenci PolyForm Strict 1.0.0](https://polyfo
 Text licence a oznámení třetích stran si můžete přečíst i bez připojení v části
 **O aplikaci a licencích** na obrazovce připojení nebo v **Nastavení**.
 Výše odkazované vydání Android v0.1.0 bylo zveřejněno pod licencí MIT.
+
+## Přihlášení přes poskytovatele {#sign-in-with-a-provider}
+
+Pokud server podporuje jednotné přihlášení pro Android, na přihlašovací
+obrazovce se zobrazí tlačítko **Pokračovat přes** s názvem poskytovatele,
+například **Pokračovat přes Authelia**. Klepněte na něj a přihlaste se
+v prohlížeči. Pak klepněte na **Otevřít Inventario**. Pokud má účet Inventario
+zapnuté dvoufaktorové ověření, před výběrem inventáře zadejte v aplikaci
+ověřovací nebo záložní kód.
+
+Pokud server nabízí jednotné přihlášení na webu, ale v aplikaci vidíte pouze
+pole pro e-mail a heslo, ověřte si u provozovatele, zda server podporuje
+jednotné přihlášení pro Android. Funkci musí podporovat server i aplikace.
 
 ## Práce s inventářem {#use-your-inventory}
 

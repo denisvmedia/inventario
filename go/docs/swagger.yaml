@@ -1256,6 +1256,18 @@ definitions:
       provider:
         type: string
     type: object
+  apiserver.mobileOAuthError:
+    properties:
+      error:
+        type: string
+    type: object
+  apiserver.mobileOAuthExchange:
+    properties:
+      code_verifier:
+        type: string
+      grant:
+        type: string
+    type: object
   apiserver.providerListEntry:
     properties:
       display_name:
@@ -10844,6 +10856,7 @@ paths:
         with ?oauth_error=<code> (for example registration_closed, account_disabled, email_unverified), an
         account waiting for approval with ?oauth_error=pending_approval, an unverified email match with
         ?oauth_link_required=1, and an MFA-enrolled user with ?mfa_required=1.
+        Native app requests receive a browser page that returns an opaque grant or provider error to the app.
       parameters:
       - description: Provider name (google|github|oidc)
         in: path
@@ -10853,7 +10866,10 @@ paths:
       - description: Authorization code returned by the provider
         in: query
         name: code
-        required: true
+        type: string
+      - description: Provider refusal when no code is returned
+        in: query
+        name: error
         type: string
       - description: Signed state token issued by /start
         in: query
@@ -10861,6 +10877,10 @@ paths:
         required: true
         type: string
       responses:
+        "200":
+          description: Native browser handoff page
+          schema:
+            type: string
         "302":
           description: Redirect to the FE redirect path the state carried
         "400":
@@ -10963,6 +10983,93 @@ paths:
           schema:
             type: string
       summary: List the caller's linked OAuth identities
+      tags:
+      - oauth
+  /auth/oauth/mobile/{provider}/start:
+    get:
+      parameters:
+      - description: Configured OAuth provider
+        in: path
+        name: provider
+        required: true
+        type: string
+      - description: Base64url-encoded S256 challenge
+        in: query
+        name: code_challenge
+        required: true
+        type: string
+      - description: Random base64url-encoded app state (32 bytes)
+        in: query
+        name: state
+        required: true
+        type: string
+      - description: Set to debug to return to the Android debug app
+        in: query
+        name: client
+        type: string
+      responses:
+        "302":
+          description: Redirect to the provider
+        "400":
+          description: Invalid challenge or state
+          schema:
+            type: string
+        "404":
+          description: Unknown provider
+          schema:
+            type: string
+      summary: Open the SSO provider in an external browser
+      tags:
+      - oauth
+  /auth/oauth/mobile/exchange:
+    post:
+      consumes:
+      - application/json
+      description: Redeems the browser handoff with the original S256 verifier. Returns
+        a session or an Inventario MFA challenge.
+      parameters:
+      - description: Browser handoff and original verifier
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.mobileOAuthExchange'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.LoginResponse'
+        "400":
+          description: Invalid request
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+        "401":
+          description: Invalid, used, or expired grant
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+        "403":
+          description: Sign-in not permitted
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+        "415":
+          description: Expected application/json
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+      summary: Finish native SSO sign-in
+      tags:
+      - oauth
+  /auth/oauth/mobile/providers:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.providerListResponse'
+      summary: List SSO providers available to native apps
       tags:
       - oauth
   /auth/oauth/providers:
