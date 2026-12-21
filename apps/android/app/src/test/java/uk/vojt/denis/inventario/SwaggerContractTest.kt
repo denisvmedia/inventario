@@ -51,6 +51,7 @@ class SwaggerContractTest {
         val edited = setOf("name", "brand", "model", "serial_number", "comments", "area_id", "revision")
         assertTrue((Wire.writableItemFields + edited).all(itemFields::has))
         assertTrue(itemFields.has("warranty_expires_at"))
+        assertTrue(itemFields.has("original_price_currency"))
         assertTrue(setOf("commodity", "borrower_name", "due_back_at", "returned_at").all(
             properties("jsonapi.CommodityLoanListItem")::has,
         ))
@@ -73,6 +74,9 @@ class SwaggerContractTest {
         assertEquals(20, editedItem.getInt("sale_price"))
         assertEquals("selected-cover", editedItem.getString("cover_file_id"))
         assertFalse(editedItem.has("acquisition_price"))
+        val sold = Wire.item(resource("commodities", obj("name" to "Camera", "sale_price" to 100,
+            "original_price_currency" to "EUR", "acquisition_currency" to "GBP"), "camera"))
+        assertEquals("EUR", sold.purchaseCurrency)
         val type = Wire.itemType(resource("item_types", obj("slug" to "tools", "name" to "Tools"), "custom-id"))
         assertEquals("Tools", type.name)
         assertEquals("tools", Wire.newAttributes(ItemFields("New", "", "", "", "", null), "USD", type.slug).getString("type"))

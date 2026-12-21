@@ -182,7 +182,7 @@ internal class InventoryApi(private val connection: Connection) {
     }
 
     suspend fun renameFile(group: String, id: String, title: String) {
-        val attributes = connection.api("g", group, "files", id).resource().attributes()
+        val attributes = connection.api("g", group, "files", id).attributes()
         connection.api("g", group, "files", id, method = "PUT",
             body = obj("data" to resource("files", obj(
                 "title" to title.trim(), "description" to attributes.text("description"),
@@ -320,7 +320,16 @@ internal class InventoryApi(private val connection: Connection) {
             val name = row.optJSONObject("fields")?.optJSONObject("name")?.text("value").orEmpty()
             BatchCandidate(row.getString("id"), name, row.optBoolean("selected"), row.text("draft_id"))
         }
-        return Batch(attributes.getString("state"), candidates, body.optJSONObject("meta")?.optInt("failed") ?: 0)
+        val sourceErrors = attributes.optJSONArray("sources")?.objects().orEmpty()
+            .filter { it.text("status") == "failed" }
+            .map { source ->
+                val titles = source.optJSONArray("files")?.objects().orEmpty().mapNotNull { file ->
+                    file.text("title").ifBlank { file.text("path") }.takeIf(String::isNotBlank)
+                }
+                BatchSourceError(source.text("error_code"), titles)
+            }
+        return Batch(attributes.getString("state"), candidates, body.optJSONObject("meta")?.optInt("failed") ?: 0,
+            sourceErrors)
     }
 
     suspend fun promote(group: Group, draft: Draft, key: String, fields: ItemFields, type: String): Item =

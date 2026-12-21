@@ -14,10 +14,15 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 internal data class BatchCandidate(val id: String, val name: String, val selected: Boolean, val draftId: String)
-internal data class Batch(val state: String, val candidates: List<BatchCandidate>, val failedDrafts: Int)
+internal data class BatchSourceError(val code: String, val files: List<String>)
+internal data class Batch(
+    val state: String, val candidates: List<BatchCandidate>, val failedDrafts: Int, val sourceErrors: List<BatchSourceError>,
+)
 
 @Composable
-internal fun BatchReview(group: Group, api: InventoryApi, id: String, openDraft: (String) -> Unit, done: () -> Unit) {
+internal fun BatchReview(
+    group: Group, api: InventoryApi, id: String, openDraft: (String) -> Unit, openFiles: () -> Unit, done: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var batch by remember(id) { mutableStateOf<Batch?>(null) }
     var retry by remember(id) { mutableIntStateOf(0) }
@@ -52,6 +57,25 @@ internal fun BatchReview(group: Group, api: InventoryApi, id: String, openDraft:
                     }
                     if (batch?.state == "processing") Text(stringResource(R.string.batch_processing))
                     if (batch?.failedDrafts?.let { it > 0 } == true) Text(stringResource(R.string.batch_partial))
+                }
+            }
+            val shown = batch
+            if (shown != null && shown.state != "processing") {
+                items(shown.sourceErrors) { source ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            source.files.forEach { Text(it, style = MaterialTheme.typography.titleSmall) }
+                            Text(stringResource(if (source.code == "no_details") R.string.batch_no_items else R.string.batch_scan_failed))
+                        }
+                    }
+                }
+                if (shown.candidates.isEmpty() || shown.sourceErrors.isNotEmpty()) item {
+                    if (shown.candidates.isEmpty() && shown.sourceErrors.isEmpty()) Text(stringResource(R.string.batch_no_items))
+                    TextButton(onClick = openFiles) { Text(stringResource(R.string.files)) }
                 }
             }
             items(batch?.candidates.orEmpty(), key = BatchCandidate::id) { candidate ->

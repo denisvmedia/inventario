@@ -42,10 +42,11 @@ attachment fails after the item saves, use **Try again** in the same form.
 Open the item's actions menu and choose **Change status** to record a sale,
 loss, or another status change. Use **Link a document** to attach an external
 address, such as a document from Paperless-ngx. In **Files**, you can search
-and upload files for the inventory. The item editor can also attach an
-existing file.
+and upload files for the inventory. Choose **Rename file** from a file's menu
+to change its title. The item editor can also attach an existing file.
 Choose **Scan for items** from a supported file's menu and review the
-results in **Inbox** after the server finishes scanning.
+results in **Inbox** after the server finishes scanning. If the scan fails or
+finds no items, return to **Files** and try another photo or document.
 
 Choose **Save draft** in the new item form to come back to it later in
 **Inbox**. The inbox also shows items for review and batches from files.
@@ -59,7 +60,8 @@ upcoming dates. Tap a row to open the item. Loan, repair, and warranty
 badges also appear in **Items**, and item details show the dates.
 
 Use **Open in browser** from these sections to manage the records on your
-server. For maintenance, sharing, and other web tools, open **More inventory
+server. Your list refreshes when you return to the app. For maintenance,
+sharing, and other web tools, open **More inventory
 tools** in **Settings**. Choose **Open full item page on web** from the item
 actions to edit additional fields.
 

@@ -329,7 +329,7 @@ private fun InventoryWorkspace(
                     val tabs = listOf(Section.Items, Section.Places, Section.Files, Section.Inbox, Section.More)
                     tabs.forEach { tab ->
                         NavigationBarItem(selected = section == tab || tab == Section.More && section !in tabs,
-                            onClick = { if (tab == Section.More) nav.openMore() else nav.goTo(tab.route) },
+                            onClick = { if (tab == Section.More) nav.openRoot(tab.route) else nav.goTo(tab.route) },
                             icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
                     }
                 }
@@ -368,7 +368,7 @@ private fun InventoryWorkspace(
                 fun afterDraftSaved() {
                     reload++
                     nav.popBackStack()
-                    nav.goTo(Section.Inbox.route)
+                    nav.openRoot(Section.Inbox.route)
                     scope.launch { message.showSnackbar(context.getString(R.string.draft_saved)) }
                 }
                 NavHost(nav, startDestination = Section.Items.route, modifier = Modifier.fillMaxSize()) {
@@ -420,7 +420,7 @@ private fun InventoryWorkspace(
                             openWebTools = { nav.navigate("web-tools") })
                     }
                     composable("trash") { if (group.canWrite) TrashScreen(group, api, message) { reload++ } }
-                    composable("reports") { ReportsScreen(group, api, places.orEmpty(), areas.orEmpty()) }
+                    composable("reports") { ReportsScreen(group, api) }
                     composable("web-tools") { WebTools(active.connection.endpoint, group) }
                     composable("new") {
                         if (group.canWrite) ItemEditor(null, active.scope, group, active.connection, api,
@@ -451,6 +451,7 @@ private fun InventoryWorkspace(
                     composable("batch/{id}") { entry ->
                         BatchReview(group, api, entry.arguments!!.getString("id")!!,
                             openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
+                            openFiles = { nav.popBackStack(); nav.openRoot(Section.Files.route) },
                             done = { reload++; nav.popBackStack() })
                     }
                 }
@@ -484,8 +485,7 @@ private fun MoreSections(open: (Section) -> Unit) {
 }
 
 private fun encodeRoute(value: String): String = android.net.Uri.encode(value)
-private fun NavHostController.openMore() {
-    val route = Section.More.route
+private fun NavHostController.openRoot(route: String) {
     if (currentDestination?.route == route || popBackStack(route, inclusive = false)) return
     clearBackStack(route)
     navigate(route) {

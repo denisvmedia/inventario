@@ -343,7 +343,7 @@ internal fun ItemDetails(
                         Text(stringResource(itemStatus.label), style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary)
                         listOf(shown.statusDate, shown.statusNote, shown.salePrice
-                            .takeIf(String::isNotBlank)?.let { "$it ${group.currency}" }.orEmpty())
+                            .takeIf(String::isNotBlank)?.let { "$it ${shown.purchaseCurrency.ifBlank { group.currency }}" }.orEmpty())
                             .filter(String::isNotBlank).forEach {
                                 Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -528,7 +528,7 @@ internal fun ItemDetails(
         confirm = { mutate(done = deleted) { api.moveToTrash(group.slug, id) } },
     )
     if (changingStatus && shown != null) StatusEditor(
-        shown, group.currency, mutating, mutationFailure, { changingStatus = false },
+        shown, shown.purchaseCurrency.ifBlank { group.currency }, mutating, mutationFailure, { changingStatus = false },
         save = { status, date, note, price ->
             mutate(done = { changingStatus = false; refresh() }) {
                 api.changeStatus(group.slug, shown, status, date, note, price)

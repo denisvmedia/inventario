@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -38,13 +40,21 @@ internal fun TrackingScreen(
         TrackingKind.Upcoming -> listOf(30, 60, 90).map { it.toString() to R.string.tracking_days }
     }
     var filter by rememberSaveable(group.slug, kind) { mutableStateOf(filters.first().first) }
-    var result by remember(api, kind, filter, reload) { mutableStateOf<Page<TrackingEntry>?>(null) }
-    var page by remember(api, kind, filter, reload) { mutableIntStateOf(1) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var awaitingBrowser by rememberSaveable { mutableStateOf(false) }
+    var result by remember(api, kind, filter, reload, refresh) { mutableStateOf<Page<TrackingEntry>?>(null) }
+    var page by remember(api, kind, filter, reload, refresh) { mutableIntStateOf(1) }
     var retry by remember { mutableIntStateOf(0) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var browserError by remember { mutableStateOf<Failure?>(null) }
     var loading by remember { mutableStateOf(false) }
-    LaunchedEffect(api, kind, filter, page, reload, retry) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (awaitingBrowser) {
+            awaitingBrowser = false
+            refresh++
+        }
+    }
+    LaunchedEffect(api, kind, filter, page, reload, retry, refresh) {
         failure = null
         loading = true
         try {
@@ -76,6 +86,7 @@ internal fun TrackingScreen(
                     browserError = null
                     try {
                         openWebTool(context, endpoint, "g", group.slug, kind.webPath)
+                        awaitingBrowser = true
                     } catch (_: ActivityNotFoundException) {
                         browserError = Failure.Missing
                     }
@@ -86,7 +97,7 @@ internal fun TrackingScreen(
                 }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            key(filter) {
+            key(filter, refresh) {
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 22.dp),

@@ -84,7 +84,10 @@ class InventorySmokeTest {
             val updatedArea = runBlocking {
                 val api = InventoryApi(helper)
                 val found = api.items(group.slug, name).entries.single { it.name == name }
-                assertEquals(1, api.files(group.slug, found.id, 1).entries.size)
+                val imported = api.files(group.slug, found.id, 1).entries.single()
+                val renamed = "$name attachment"
+                api.renameFile(group.slug, imported.id, renamed)
+                assertEquals(renamed, api.files(group.slug, found.id, 1).entries.single().title)
                 val location = api.areas(group.slug).first()
                 val current = api.item(group.slug, found.id)
                 api.update(group.slug, found.id, current.revision,

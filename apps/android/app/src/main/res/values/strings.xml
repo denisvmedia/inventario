@@ -242,4 +242,6 @@
     <string name="item_tracking">Loans, service, and warranty</string>
     <string name="only_lent_out">Only lent-out items</string>
     <string name="retry_tracking">Retry loading item statuses</string>
+    <string name="batch_no_items">The scan found no items. Try another photo or document from Files.</string>
+    <string name="batch_scan_failed">This file could not be scanned. Choose a different file from Files.</string>
 </resources>

@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Připojte telefon nebo tablet k serveru Inventario.
-sourceHash: 1ccc57b7df5603370e0d68a5042b61cd345f03ac
+sourceHash: d95116172b474a3599594a78474dd0a0d7e3e2d4
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -44,9 +44,12 @@ formuláři.
 V nabídce akcí položky zvolte **Změnit stav** a zaznamenejte prodej, ztrátu
 nebo jinou změnu stavu. Volbou **Připojit dokument** přidáte odkaz na externí
 dokument, například z Paperless-ngx. V části **Soubory** můžete hledat a
-nahrávat soubory inventáře. V editoru položky lze připojit i existující soubor.
+nahrávat soubory inventáře. Volbou **Přejmenovat soubor** v nabídce změníte
+jeho název. V editoru položky lze připojit i existující soubor.
 V nabídce podporovaného souboru zvolte **Vyhledat položky skenováním**.
 Jakmile server skenování dokončí, výsledky najdete v části **Doručené**.
+Pokud skenování selže nebo nenajde žádné položky, vraťte se do části
+**Soubory** a zkuste jinou fotografii nebo dokument.
 
 Ve formuláři nové položky zvolte **Uložit koncept**. Později jej najdete v
 části **Doručené** spolu s položkami ke kontrole a dávkami ze souborů.
@@ -61,7 +64,8 @@ nadcházející termíny. Klepnutím na řádek otevřete položku. V části
 **Položky** uvidíte štítky výpůjček, oprav a záruk, v podrobnostech i data.
 
 Volbou **Otevřít v prohlížeči** přejdete na správu těchto záznamů na
-vašem serveru. Údržbu, sdílení a další webové nástroje najdete v
+vašem serveru. Seznam se po návratu do aplikace obnoví.
+Údržbu, sdílení a další webové nástroje najdete v
 **Nastavení** pod volbou **Další nástroje inventáře**. Volba **Otevřít
 celou položku na webu** v nabídce položky zpřístupní úpravy dalších polí.
 

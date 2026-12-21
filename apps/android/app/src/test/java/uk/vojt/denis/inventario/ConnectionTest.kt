@@ -18,6 +18,26 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class ConnectionTest {
+    @Test fun failedScanRetainsTheSourceAndReason() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            a.enqueue(response("""{
+                "data":{"id":"session","attributes":{
+                    "state":"done",
+                    "sources":[
+                        {"status":"failed","error_code":"no_details","files":[{"title":"Receipt"}]},
+                        {"status":"scanned","files":[{"title":"Invoice"}]}
+                    ],
+                    "candidates":[]
+                }}
+            }"""))
+            val batch = InventoryApi(connection).batch("home", "session")
+            assertEquals("done", batch.state)
+            assertTrue(batch.candidates.isEmpty())
+            assertEquals(listOf(BatchSourceError("no_details", listOf("Receipt"))), batch.sourceErrors)
+        }
+    }
+
     @Test fun checkingAServerIsAnonymousAndDoesNotFollowRedirects() = runBlocking {
         servers { a, b ->
             a.enqueue(MockResponse().setResponseCode(307).addHeader("Location", b.url("/wrong")))

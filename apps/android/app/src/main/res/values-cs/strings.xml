@@ -244,4 +244,6 @@
     <string name="item_tracking">Výpůjčky, servis a záruka</string>
     <string name="only_lent_out">Pouze půjčené položky</string>
     <string name="retry_tracking">Znovu načíst stavy položek</string>
+    <string name="batch_no_items">Při skenování se nenašly žádné položky. V části Soubory vyberte jinou fotografii nebo dokument.</string>
+    <string name="batch_scan_failed">Tento soubor se nepodařilo naskenovat. V části Soubory vyberte jiný soubor.</string>
 </resources>

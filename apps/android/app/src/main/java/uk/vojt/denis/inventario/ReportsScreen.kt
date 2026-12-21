@@ -27,7 +27,7 @@ internal data class InventoryReport(
 )
 
 @Composable
-internal fun ReportsScreen(group: Group, api: InventoryApi, places: List<Place>, areas: List<Area>) {
+internal fun ReportsScreen(group: Group, api: InventoryApi) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var report by remember(api) { mutableStateOf<InventoryReport?>(null) }
@@ -78,6 +78,8 @@ internal fun ReportsScreen(group: Group, api: InventoryApi, places: List<Place>,
             try {
                 attempt({ exportError = it }) {
                     withContext(Dispatchers.IO) {
+                        val places = api.locations(group.slug)
+                        val areas = api.areas(group.slug)
                         staged = File.createTempFile("inventory-report-", ".csv", context.cacheDir)
                         writeInventoryCsv(requireNotNull(staged), group, api, places, areas)
                     }
