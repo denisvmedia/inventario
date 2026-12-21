@@ -19,7 +19,7 @@
     "@axe-core/playwright": "4.14.1",
     "@guidepup/guidepup": "0.41.0",
     "@guidepup/playwright": "0.21.0",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.11",
     "@types/wait-on": "5.3.4",
     "axios": "1.22.0",
