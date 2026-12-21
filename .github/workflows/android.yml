@@ -172,7 +172,13 @@ jobs:
           emulator_pid=$!
           apps/android/tools/start-smoke-server.sh "$RUNNER_TEMP/inventario-android-fixture" > "$RUNNER_TEMP/server-wrapper.log" 2>&1 &
           server_pid=$!
-          trap 'kill "$emulator_pid" "$server_pid" 2>/dev/null || true' EXIT
+          cleanup() {
+            if [[ $? != 0 ]]; then
+              adb -s "$serial" logcat -d -s AndroidRuntime > "$RUNNER_TEMP/android-runtime.log" 2>&1 || true
+            fi
+            kill "$emulator_pid" "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           for _ in {1..120}; do
             if ! kill -0 "$emulator_pid" "$server_pid" 2>/dev/null; then
               tail -50 "$RUNNER_TEMP/emulator.log" "$RUNNER_TEMP/server-wrapper.log" >&2
@@ -225,6 +231,7 @@ jobs:
             ${{ runner.temp }}/server.log
             ${{ runner.temp }}/server-wrapper.log
             ${{ runner.temp }}/android-smoke.log
+            ${{ runner.temp }}/android-runtime.log
             apps/android/app/build/reports/
 
   release:

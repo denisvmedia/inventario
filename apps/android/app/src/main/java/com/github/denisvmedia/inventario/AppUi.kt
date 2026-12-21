@@ -315,8 +315,9 @@ private fun InventoryWorkspace(
                         if (group.canWrite) ItemEditor(null, active.scope, group, active.connection, api,
                             places.orEmpty(), areas.orEmpty(), { nav.popBackStack() }, { id ->
                                 reload++
-                                nav.popBackStack()
-                                openItem(id)
+                                nav.navigate("item/${encodeRoute(id)}") {
+                                    popUpTo("new") { inclusive = true }
+                                }
                                 scope.launch { message.showSnackbar(context.getString(R.string.saved)) }
                             })
                     }

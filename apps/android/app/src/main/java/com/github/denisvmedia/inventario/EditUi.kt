@@ -156,6 +156,7 @@ internal fun ItemEditor(
         val fields = ItemFields(name, brand, model, serial, notes, area.ifBlank { null })
         scope.launch {
             try {
+                var completed = false
                 attempt({ error = it }) {
                     if (!savedValues) {
                         val item = if (savedItemId.isEmpty()) {
@@ -180,8 +181,9 @@ internal fun ItemEditor(
                         clearFile()
                     }
                     dirty = false
-                    done(savedItemId)
+                    completed = true
                 }
+                if (completed) done(savedItemId)
             } finally { busy = false }
         }
     }

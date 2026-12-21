@@ -125,10 +125,15 @@ class InventorySmokeTest {
             waitFor("Files")
         } finally {
             helper.close()
-            context.contentResolver.delete(photo, null, null)
-            device.unfreezeRotation()
-            device.executeShellCommand("wm size reset")
-            device.executeShellCommand("wm density reset")
+            try {
+                context.contentResolver.delete(photo, null, null)
+            } catch (_: SecurityException) {
+                // A virtual device can revoke ownership of a MediaStore row across installs.
+            } finally {
+                device.unfreezeRotation()
+                device.executeShellCommand("wm size reset")
+                device.executeShellCommand("wm density reset")
+            }
         }
     }
 
