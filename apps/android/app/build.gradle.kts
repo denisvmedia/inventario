@@ -9,7 +9,16 @@ val releaseVersion = Properties().apply {
     rootProject.file("version.properties").inputStream().use(::load)
 }
 
+val licenseAssets = layout.buildDirectory.dir("generated/license-assets")
+val bundleLicenses = tasks.register<Sync>("bundleLicenses") {
+    from(rootProject.file("LICENSE"))
+    from(rootProject.file("THIRD_PARTY_NOTICES"))
+    into(licenseAssets)
+}
+tasks.named("preBuild") { dependsOn(bundleLicenses) }
+
 android {
+    sourceSets.named("main") { assets.srcDir(licenseAssets) }
     namespace = "uk.vojt.denis.inventario"
     compileSdk = 36
 

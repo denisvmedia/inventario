@@ -653,6 +653,7 @@ private fun SettingsScreen(
                     failure = Failure.Missing
                 }
             }) { Text(stringResource(R.string.privacy)) }
+            AboutAndLicensesButton()
             Text(stringResource(R.string.app_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
         }
     }

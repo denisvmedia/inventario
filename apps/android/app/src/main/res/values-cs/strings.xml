@@ -246,4 +246,9 @@
     <string name="retry_tracking">Znovu načíst stavy položek</string>
     <string name="batch_no_items">Při skenování se nenašly žádné položky. V části Soubory vyberte jinou fotografii nebo dokument.</string>
     <string name="batch_scan_failed">Tento soubor se nepodařilo naskenovat. V části Soubory vyberte jiný soubor.</string>
+    <string name="about_and_licenses">O aplikaci a licencích</string>
+    <string name="polyform_license">PolyForm Strict License 1.0.0</string>
+    <string name="third_party_notices">Oznámení třetích stran</string>
+    <string name="hide_license_text">Skrýt text licence</string>
+    <string name="license_text_unavailable">Text licence není dostupný.</string>
 </resources>

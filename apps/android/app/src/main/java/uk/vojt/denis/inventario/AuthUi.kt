@@ -173,6 +173,7 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
             Text(stringResource(R.string.use_server))
         }
         if (activeAddress.isNotBlank()) TextButton(onClick = cancel) { Text(stringResource(R.string.cancel)) }
+        AboutAndLicensesButton()
     }
     if (confirm) {
         AlertDialog(
