@@ -246,4 +246,9 @@
     <string name="retry_tracking">Загрузить статусы повторно</string>
     <string name="batch_no_items">При сканировании предметы не найдены. Попробуйте другое фото или документ из раздела «Файлы».</string>
     <string name="batch_scan_failed">Этот файл не удалось просканировать. Выберите другой файл в разделе «Файлы».</string>
+    <string name="about_and_licenses">О приложении и лицензиях</string>
+    <string name="polyform_license">PolyForm Strict License 1.0.0</string>
+    <string name="third_party_notices">Уведомления третьих сторон</string>
+    <string name="hide_license_text">Скрыть текст лицензии</string>
+    <string name="license_text_unavailable">Текст лицензии недоступен.</string>
 </resources>

@@ -244,4 +244,9 @@
     <string name="retry_tracking">Retry loading item statuses</string>
     <string name="batch_no_items">The scan found no items. Try another photo or document from Files.</string>
     <string name="batch_scan_failed">This file could not be scanned. Choose a different file from Files.</string>
+    <string name="about_and_licenses">About and licenses</string>
+    <string name="polyform_license">PolyForm Strict License 1.0.0</string>
+    <string name="third_party_notices">Third-party notices</string>
+    <string name="hide_license_text">Hide license text</string>
+    <string name="license_text_unavailable">License text is unavailable.</string>
 </resources>

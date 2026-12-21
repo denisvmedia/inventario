@@ -122,6 +122,9 @@ class InventorySmokeTest {
             click("Back")
             click("Settings")
             waitFor("Sign out")
+            click("About and licenses")
+            waitFor("PolyForm Strict License 1.0.0")
+            click("Close")
             click("More")
             waitFor("Lent out")
             click("Settings")
@@ -191,6 +194,13 @@ class InventorySmokeTest {
     }
 
     private fun configure(address: String) {
+        click("About and licenses")
+        click("PolyForm Strict License 1.0.0")
+        waitForTextPart("Required Notice: Copyright 2026 Denis Vojťuk")
+        click("Hide license text")
+        click("Third-party notices")
+        waitForTextPart("The following bundled libraries are distributed under the Apache License")
+        click("Close")
         fill("Server address", address)
         click("Test connection")
         waitFor("Server verified")

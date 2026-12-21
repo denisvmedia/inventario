@@ -1,4 +1,4 @@
-<!-- sourceHash: ac4c7e2a728bb5a86694ab4fbb54427f7ecbf90d -->
+<!-- sourceHash: a10233cc531278fdb45c45e8c7b3f64887675959 -->
 <h1 align="center">
   <img src=".github/readme/logo.svg" alt="" width="72"><br>
   Inventario
@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="https://github.com/denisvmedia/inventario/releases/latest"><img src="https://img.shields.io/github/v/release/denisvmedia/inventario?sort=semver" alt="Poslední vydání"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/denisvmedia/inventario" alt="Licence: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/denisvmedia/inventario" alt="Licence MIT pro server a webovou aplikaci"></a>
 </p>
 
 <picture>
@@ -129,4 +129,8 @@ Zranitelnost nahlaste neveřejně podle [SECURITY.md (anglicky)](SECURITY.md), n
 
 ## Licence
 
-Inventario je šířeno pod [licencí MIT (anglicky)](LICENSE). Autor: [Denis Voytyuk](https://github.com/denisvmedia).
+Server a webová aplikace Inventario od [Denise Voytyuka](https://github.com/denisvmedia)
+jsou šířeny pod [licencí MIT](LICENSE). Aplikace pro Android je šířena pod
+[licencí PolyForm Strict 1.0.0](apps/android/LICENSE).
+[Vydání Android v0.1.0](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
+bylo zveřejněno pod licencí MIT.
