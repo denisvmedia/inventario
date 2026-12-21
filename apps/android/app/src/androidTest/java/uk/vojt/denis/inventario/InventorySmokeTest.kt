@@ -203,11 +203,13 @@ class InventorySmokeTest {
     }
 
     private fun pickGroup(name: String) {
-        ui.waitUntil(20000) {
-            ui.onAllNodesWithText("Choose an inventory").fetchSemanticsNodes().isNotEmpty() ||
-                ui.onAllNodesWithText("Search items or asset IDs").fetchSemanticsNodes().isNotEmpty()
+        val search = ui.onAllNodes(hasSetTextAction() and hasText("Search items or asset IDs", substring = true))
+        val choice = ui.onAllNodes(hasText(name) and hasClickAction() and isEnabled())
+        ui.waitUntil(conditionDescription = "the inventory opens or the group '$name' can be selected", timeoutMillis = 30_000) {
+            search.fetchSemanticsNodes().isNotEmpty() || choice.fetchSemanticsNodes().isNotEmpty()
         }
-        if (ui.onAllNodesWithText("Choose an inventory").fetchSemanticsNodes().isNotEmpty()) click(name)
+        if (search.fetchSemanticsNodes().isEmpty()) choice.onFirst().performClick()
+        waitFor(name)
     }
 
     private fun waitForAttachment() {
