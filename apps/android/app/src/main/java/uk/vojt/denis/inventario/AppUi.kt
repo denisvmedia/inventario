@@ -152,11 +152,11 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
 private enum class Section(val route: String, @get:StringRes val title: Int, val tracking: TrackingKind? = null) {
     Items("items", R.string.items), Places("places", R.string.places),
     Files("files", R.string.files), Inbox("inbox", R.string.inbox),
-    Loans("loans", R.string.lent_out, TrackingKind.Loans),
-    Service("services", R.string.in_service, TrackingKind.Service),
-    Warranties("warranties", R.string.report_warranty, TrackingKind.Warranties),
-    Upcoming("upcoming", R.string.upcoming, TrackingKind.Upcoming),
+    Loans(TrackingKind.Loans), Service(TrackingKind.Service),
+    Warranties(TrackingKind.Warranties), Upcoming(TrackingKind.Upcoming),
     Settings("settings", R.string.settings), More("more", R.string.nav_more);
+
+    constructor(tracking: TrackingKind) : this(tracking.path, tracking.label, tracking)
 
     @Composable fun Icon() {
         when (this) {
@@ -329,7 +329,7 @@ private fun InventoryWorkspace(
                     val tabs = listOf(Section.Items, Section.Places, Section.Files, Section.Inbox, Section.More)
                     tabs.forEach { tab ->
                         NavigationBarItem(selected = section == tab || tab == Section.More && section !in tabs,
-                            onClick = { nav.goTo(tab.route) },
+                            onClick = { if (tab == Section.More) nav.openMore() else nav.goTo(tab.route) },
                             icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
                     }
                 }
@@ -373,7 +373,7 @@ private fun InventoryWorkspace(
                 }
                 NavHost(nav, startDestination = Section.Items.route, modifier = Modifier.fillMaxSize()) {
                     composable(Section.Items.route) {
-                        if (split) Row(Modifier.fillMaxSize()) {
+                        if (split && !layout.showGrid) Row(Modifier.fillMaxSize()) {
                             inventory(Modifier.width(listWidth), null)
                             VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
                             Box(Modifier.weight(1f).fillMaxHeight().background(colors.surfaceContainerLow).padding(24.dp),
@@ -484,6 +484,16 @@ private fun MoreSections(open: (Section) -> Unit) {
 }
 
 private fun encodeRoute(value: String): String = android.net.Uri.encode(value)
+private fun NavHostController.openMore() {
+    val route = Section.More.route
+    if (currentDestination?.route == route || popBackStack(route, inclusive = false)) return
+    clearBackStack(route)
+    navigate(route) {
+        popUpTo(graph.startDestinationId) { saveState = true }
+        launchSingleTop = true
+    }
+}
+
 private fun NavHostController.goTo(route: String) {
     navigate(route) {
         popUpTo(graph.startDestinationId) { saveState = true }

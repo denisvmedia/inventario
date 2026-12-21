@@ -94,7 +94,7 @@ internal class InventoryApi(private val connection: Connection) {
             val result = items(group, page = page, sort = "warranty_expires_at", includeInactive = false, warrantyStatus = filter)
             return Page(result.entries.map { item ->
                 val state = WarrantyState.entries.firstOrNull { it.code == filter } ?: WarrantyState.Active
-                TrackingEntry(item.id, item.id, item.name, item.type, "", item.warrantyExpiresAt,
+                TrackingEntry(item.id, item.id, item.name, "", item.warrantyExpiresAt,
                     state.label, kind.glyph, state.warning, item.cover)
             }, result.hasMore, result.total)
         }
@@ -111,7 +111,7 @@ internal class InventoryApi(private val connection: Connection) {
                     else -> R.string.reminder to Glyph.Tag
                 }
                 TrackingEntry("${row.text("kind")}:${row.text("source_id")}", item?.text("id").orEmpty(), item?.text("name").orEmpty(),
-                    item?.text("type").orEmpty(), row.text("title"), row.text("date"), category.first, category.second,
+                    row.text("title"), row.text("date"), category.first, category.second,
                     row.optInt("days_left") < 0, Wire.itemCover(item?.optJSONObject("cover")))
             } else readTrackingEntry(kind, row)
         }
@@ -138,7 +138,7 @@ internal class InventoryApi(private val connection: Connection) {
             else -> R.string.in_service
         }
         return TrackingEntry(row.getString("id"), item?.text("id") ?: row.text("commodity_id"), item?.text("name").orEmpty(),
-            item?.text("type").orEmpty(), row.text(if (loan) "borrower_name" else "provider_name"),
+            row.text(if (loan) "borrower_name" else "provider_name"),
             returned.ifBlank { date }, label, kind.glyph, returned.isBlank() && overdue(date),
             Wire.itemCover(item?.optJSONObject("cover")))
     }

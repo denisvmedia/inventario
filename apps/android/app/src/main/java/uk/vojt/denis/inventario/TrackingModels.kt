@@ -30,7 +30,7 @@ internal fun warrantyState(item: Item): WarrantyState? {
 internal data class ItemActivity(val onLoan: Boolean, val inService: Boolean)
 
 internal data class TrackingEntry(
-    val id: String, val itemId: String, val name: String, val type: String, val detail: String,
+    val id: String, val itemId: String, val name: String, val detail: String,
     val date: String, val label: Int, val glyph: Glyph, val warning: Boolean = false, val cover: ItemCover? = null,
 )
 
