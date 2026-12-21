@@ -5,8 +5,11 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.security.KeyStore
@@ -97,23 +100,28 @@ internal class Connections(private val store: ConnectionStore) {
         Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting), value.session?.user, value.scope,
     )
 
-    suspend fun check(endpoint: Endpoint): Endpoint = Connection(endpoint).let {
+    // Closing a pooled TLS socket can write a close notification to the network.
+    suspend fun check(endpoint: Endpoint): Endpoint = withContext(Dispatchers.IO) {
+        val connection = Connection(endpoint)
         try {
-            it.probe()
+            connection.probe()
             endpoint
         } finally {
-            it.close()
+            connection.close()
         }
     }
 
-    @Synchronized
-    fun select(checked: Endpoint) {
-        if (state.value?.connection?.endpoint == checked) return
-        val saved = SavedConnection(checked, UUID.randomUUID().toString(), null)
-        store.write(saved)
-        val previous = state.value
-        state.value = open(saved)
-        previous?.connection?.close()
+    suspend fun select(checked: Endpoint) {
+        withContext(Dispatchers.IO) {
+            synchronized(this@Connections) {
+                if (state.value?.connection?.endpoint == checked) return@synchronized
+                val saved = SavedConnection(checked, UUID.randomUUID().toString(), null)
+                store.write(saved)
+                val previous = state.value
+                state.value = open(saved)
+                previous?.connection?.close()
+            }
+        }
     }
 
     @Synchronized
@@ -138,12 +146,14 @@ internal class Connections(private val store: ConnectionStore) {
         } catch (_: IOException) {
             // An offline server can be reached from its browser's session page later.
         } finally {
-            synchronized(this) {
-                if (state.value?.connection === current.connection) {
-                    val cleared = SavedConnection(current.connection.endpoint, UUID.randomUUID().toString(), null)
-                    store.write(cleared)
-                    state.value = open(cleared)
-                    current.connection.close()
+            withContext(NonCancellable + Dispatchers.IO) {
+                synchronized(this@Connections) {
+                    if (state.value?.connection === current.connection) {
+                        val cleared = SavedConnection(current.connection.endpoint, UUID.randomUUID().toString(), null)
+                        store.write(cleared)
+                        state.value = open(cleared)
+                        current.connection.close()
+                    }
                 }
             }
         }

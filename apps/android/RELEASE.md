@@ -12,6 +12,8 @@ warranty badges, and the details include dates. Use **Open in browser**
 to manage the records on your server. **More inventory tools** in Settings
 also opens advanced tools for maintenance, sharing, and account settings.
 
+Fixed an error that could reject a healthy HTTPS server during connection setup.
+
 The Android package ID is now `uk.vojt.denis.inventario`. Android installs this build separately from the APK published with `android/v0.1.0`. Open the new installation, connect to your existing server, and sign in to see your inventory.
 
 Use the testing APK to try this version. The unsigned Android App Bundle is provided for maintainers to sign with an upload key before submitting to Google Play.
