@@ -2,6 +2,9 @@ name: CLI Integration Test
 
 on:
   push:
+    paths-ignore:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
     branches: [ main, master ]
   # Run for every PR — PR-train branches (base != master) still want the
   # same coverage the final master-targeted PR would get.

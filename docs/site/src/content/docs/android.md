@@ -1,0 +1,65 @@
+---
+title: Android
+description: Connect a phone or tablet to your Inventario server.
+---
+
+[Download Inventario for Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
+to use your inventory on a phone or tablet with Android 8 or later.
+
+1. Enter your server's HTTPS address, such as `https://inventory.example.org:8443`.
+   A full API address ending in `/api/v1/` works too.
+2. Tap **Test connection**. Check the resolved address and tap **Use this server**.
+3. Sign in to your existing account and choose an inventory. If your account
+   uses two-factor authentication, enter your verification or backup code.
+
+The app works with hosted and self-hosted Inventario servers. The Android
+compatibility tests run against Inventario v0.8.0.
+
+## Use your inventory
+
+**Items** searches by name or asset ID. **Places** shows locations and areas.
+Tap **Scan a QR label** to open an item or area label from the current
+inventory. Scan with the camera or choose an existing picture of the label.
+A wide screen shows the item list and the selected item side by side.
+
+Item details show where it is stored, along with photos, files, and linked
+documents. Members with edit access can add or edit items, change the area,
+and attach a photo or receipt using the system pickers or camera. If an
+attachment fails after the item saves, use **Try again** in the same form.
+
+On server v0.8.0, viewers can see the item and its file list. Opening an
+attachment requires edit access.
+
+## Change servers or fix a connection
+
+Choose **Change server** in **Settings** or on the sign-in screen. The app
+keeps the previous connection until you confirm the new one. Changing servers
+ends the old local session and asks you to sign in again.
+
+- **Invalid address** — check the host, port, and `https://` prefix.
+- **Connection failed** — check Wi-Fi or VPN access and try opening your
+  Inventario site in the phone's browser.
+- **Certificate rejected** — check that your server uses a certificate trusted
+  by Android and that it matches the hostname.
+- **Unexpected response** — check that the address leads to Inventario's API.
+
+## Privacy {#privacy}
+
+The Android app sends sign-in details, inventory changes, and selected
+attachments to the Inventario server you configure. The connection test reads
+public feature flags. QR labels are read on your device. The client includes
+no analytics or advertising SDK. Opening a linked document hands its address
+to the browser you choose.
+
+Session details are protected by Android Keystore. Selected photos and files
+are staged in app-private storage while you work with them. Signing out or
+switching servers removes the local session and clears files still staged
+for it. When you open a downloaded file, Android grants the viewing app access
+to that file. You can clear the app's local data in Android Settings.
+
+The server operator controls server-side storage and retention. Use
+**Settings → Delete account** to request deletion on the selected server, or
+follow [the web account instructions](../settings-and-account/#your-profile).
+Contact the server operator if an account owns inventory that has to be
+transferred first. For questions about the Android client, see the
+[Inventario project](https://github.com/denisvmedia/inventario).

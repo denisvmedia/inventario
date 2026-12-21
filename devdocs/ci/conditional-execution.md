@@ -13,9 +13,10 @@ Playwright lanes; a README fix doesn't need any of it. Running the full
 matrix every time costs developer wait, CI minutes, and ghcr storage churn
 without adding signal.
 
-Pushes to `master` and pushes of `v*` tags continue to run the full pipeline
-unconditionally — they are the integration point where maximum confidence
-matters more than wall-time.
+The existing backend and web checks run on eligible pushes to `master` and
+backend release tags (`v*`). A push that only changes Android files skips
+those workflows. Android releases use `android/v*` and run the standalone
+Android workflow.
 
 ## How it works
 
@@ -43,11 +44,9 @@ matters more than wall-time.
      needs.changes.outputs.ci == 'true'
    ```
 
-   The first clause keeps `push` (to `master`) and `push` of tags running
-   unconditionally. The third clause forces the full pipeline back on whenever
-   the PR touches `.github/workflows/`, `.github/actions/`, or this filter
-   file itself — when CI is being edited we want every check to confirm the
-   edit didn't break it.
+   The first clause runs the job on pushes that pass the workflow's event
+   filters. The third clause reruns the backend and web pipeline when a PR
+   edits their workflows, shared actions, or this filter file.
 4. A job that evaluates to `false` in its `if:` is reported as `success`
    (skipped) by GitHub. It does not block merges.
 5. A **matrix** job is the exception, and it matters for branch protection.
@@ -78,7 +77,7 @@ matters more than wall-time.
 | `image_inputs`     | Anything that makes a fresh Docker image necessary or that a lane testing the image (the e2e, kind and Helm kind lanes of `docker.yml`) needs an image for: `Dockerfile`, `.dockerignore`, `docker-compose*.yaml`, `go/**`, `frontend/**`, `scripts/**`, `init-scripts/**`, `Makefile`, `.goreleaser.yaml`, `e2e/**`, `k8s/dev/**` |
 | `helm_kind`        | `Dockerfile`, `go/**`, `helm/**`, `infra/argocd/**`, `infra/helm-overlays/**`, `.github/scripts/preview-manifests.py`: what the Helm kind lane of `docker.yml` installs into kind. Gates that lane on pull requests together with `ci`; the image itself is built whenever `image_inputs` or `ci` matches |
 | `markdown`         | Any `**/*.md`, plus the linter's own config (`.markdownlint.jsonc`, `.markdownlint-cli2.jsonc`), `.github/scripts/changelog-assemble.sh` and `.github/scripts/readme-translations.sh`. Gates `markdown-lint.yml`, which also runs the changelog fragment check and the README translation check |
-| `ci`               | Anything under `.github/workflows/`, `.github/actions/`, or `.github/filters.yml`                                                                        |
+| `ci`               | Shared actions, `.github/filters.yml`, `mise.toml`, and workflows other than `android.yml`                                                                        |
 
 Markdown-only diffs at the repository root (e.g. `README.md`) match only the
 `markdown` filter, so the markdown-lint workflow is the only PR-gated job
@@ -107,8 +106,22 @@ under `dorny/paths-filter`'s default semantics.
 | Dockerfile / compose / scripts / init-scripts | `docker.yml` with the kind smoke test and e2e-tests-linux[chromium] (webkit + firefox skip unless the change is also frontend/e2e; the Helm kind smoke test runs for `Dockerfile`), `docker-compose-smoke-test` |
 | `k8s/dev/**` only                    | `docker.yml` with the kind smoke test and `e2e-tests-linux[chromium]`                                                                                                                      |
 | `renovate.json` only                 | `renovate-config-validation`                                                                                                                                                              |
-| Any change to `.github/workflows/**` | Full pipeline (the `ci` filter forces it)                                                                                                                                                  |
-| `master` push or `v*` tag            | Full pipeline (PR-only gating, always-on integration)                                                                                                                                      |
+| Shared CI workflow or action edit | Full backend and web pipeline (the `ci` filter forces it)                                                                                                                                                  |
+| Backend or web push to `master`, or a `v*` tag | Existing backend and web integration workflows                                                                                                                                      |
+
+## Android build and release
+
+- Android source and build changes run Android unit tests, lint, packaging,
+  and an emulator smoke test with the published compatible backend. The
+  backend and web workflows still report any required PR checks through
+  their existing change gates, without building images or running suites.
+- Changes to a server implementation used by the app, or its OpenAPI
+  operations and referenced schemas, run the Android smoke test with that
+  revision of the server. Unrelated Go, web, and OpenAPI changes skip the
+  Android build. The path prefilter in `android.yml` and
+  `apps/android/tools/route-ci.py` define that boundary.
+- `android/v*` tags build and publish Android artifacts. Backend version
+  discovery only considers root `v*` tags.
 
 ## e2e browser-matrix scoping
 

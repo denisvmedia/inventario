@@ -1,15 +1,17 @@
 name: CI Lint
 
-# Nothing checked the workflows themselves, which is how a verdict that read a
-# skipped producer as a published image reached master. Runs on every pull
-# request rather than behind a path filter: it takes under a minute, and a
-# workflow-level filter creates no check run at all on the pull requests it
-# skips, which is what stops a context from being required.
+# Lint workflow edits and other PRs. Android source-only PRs use their own
+# workflow, and this lint job has no required branch-protection context.
 on:
   push:
     branches:
       - master
+    paths-ignore:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
   pull_request:
+    paths-ignore:
+      - 'apps/android/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

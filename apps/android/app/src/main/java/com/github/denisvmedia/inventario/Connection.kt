@@ -1,0 +1,250 @@
+package com.github.denisvmedia.inventario
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.resume
+
+internal enum class Failure {
+    InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
+    Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
+}
+internal class AppError(val failure: Failure) : IOException()
+internal class Session(
+    val user: Account,
+    val access: String,
+    val refresh: String,
+    val csrf: String,
+    val expiresAt: Long,
+)
+internal sealed interface LoginResult {
+    data class Accepted(val session: Session) : LoginResult
+    data class Challenge(val token: String) : LoginResult
+}
+
+private val jsonType = "application/json".toMediaType()
+private fun JSONObject.body() = toString().toRequestBody(jsonType)
+private val emptyBody = ByteArray(0).toRequestBody()
+private const val refreshCookie = "refresh_token"
+
+internal fun Throwable.toFailure(): Failure = when (this) {
+    is AppError -> failure
+    is SSLException -> Failure.Certificate
+    is JSONException -> Failure.Unexpected
+    is IOException -> Failure.Network
+    else -> Failure.Unexpected
+}
+
+internal class Connection(
+    val endpoint: Endpoint,
+    initialSession: Session? = null,
+    private val sessionChanged: (Connection, Session?) -> Unit = { _, _ -> },
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val lock = Any()
+    private val refreshLock = Mutex()
+    private val client = OkHttpClient.Builder()
+        .cookieJar(CookieJar.NO_COOKIES)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(3, TimeUnit.MINUTES)
+        .build()
+    @Volatile private var closed = false
+    @Volatile private var session = initialSession
+
+    fun close() = synchronized(lock) {
+        closed = true
+        session = null
+        client.dispatcher.cancelAll()
+        client.connectionPool.evictAll()
+    }
+
+    private fun replaceSession(value: Session?) {
+        if (closed) throw CancellationException()
+        sessionChanged(this, value)
+        synchronized(lock) {
+            if (closed) throw CancellationException()
+            session = value
+        }
+    }
+
+    private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
+
+    private suspend fun <T> send(request: Request, read: (Response) -> T): T = suspendCancellableCoroutine { result ->
+        synchronized(lock) {
+            if (closed || !result.isActive) {
+                result.cancel()
+                return@synchronized
+            }
+            val call = client.newCall(request)
+            result.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (result.isActive) result.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    try {
+                        val value = response.use(read)
+                        if (closed) result.cancel()
+                        else if (result.isActive) result.resume(value)
+                    } catch (error: Exception) {
+                        if (result.isActive) result.resumeWithException(error)
+                    }
+                }
+            })
+        }
+    }
+
+    private fun request(url: HttpUrl, method: String, body: RequestBody?, auth: Session?, access: Boolean): Request {
+        if (!endpoint.owns(url)) throw AppError(Failure.Unexpected)
+        return Request.Builder().url(url).method(method, body).apply {
+            if (auth != null) {
+                if (access) header("Authorization", "Bearer ${auth.access}")
+                header("Cookie", "$refreshCookie=${auth.refresh}")
+                if (method !in setOf("GET", "HEAD")) header("X-CSRF-Token", auth.csrf)
+            }
+        }.build()
+    }
+
+    private suspend fun json(
+        url: HttpUrl, method: String, body: RequestBody? = null, auth: Session? = null, access: Boolean = true,
+    ): Payload = send(request(url, method, body, auth, access).newBuilder().header("Accept", "application/json").build()) {
+        requireSuccess(it)
+        val data = it.body.string()
+        Payload(if (data.isEmpty()) JSONObject() else JSONObject(data), Cookie.parseAll(url, it.headers))
+    }
+
+    suspend fun probe() {
+        val response = try {
+            json(endpoint.api("feature-flags"), "GET").json
+        } catch (_: AppError) {
+            throw AppError(Failure.Unexpected)
+        }
+        if (response.opt("public_scan") !is Boolean || response.opt("plans") !is Boolean) {
+            throw AppError(Failure.Unexpected)
+        }
+    }
+
+    suspend fun login(email: String, password: String): LoginResult =
+        authenticate("login", data = obj("email" to email, "password" to password))
+
+    suspend fun verify(token: String, code: String, backup: Boolean): LoginResult =
+        authenticate("login", "mfa", data = obj("mfa_token" to token,
+            (if (backup) "backup_code" else "totp_code") to code.trim()))
+
+    private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult {
+        val payload = json(endpoint.api("auth", *path), "POST", data.body(), access = false)
+        if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
+        return LoginResult.Accepted(decodeSession(payload).also(::replaceSession))
+    }
+
+    private fun decodeSession(payload: Payload): Session {
+        val data = payload.json
+        val refresh = payload.cookies.lastOrNull {
+            it.name == refreshCookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
+        }?.value ?: throw AppError(Failure.Unexpected)
+        return Session(Wire.account(data.getJSONObject("user")), data.getString("access_token"), refresh,
+            data.getString("csrf_token"), now() + data.getLong("expires_in") * 1000)
+    }
+
+    suspend fun revokeSession() {
+        val old = session ?: return
+        json(endpoint.api("auth", "logout"), "POST", emptyBody, old)
+    }
+
+    private suspend fun refresh(old: Session): Session = refreshLock.withLock {
+        val active = session ?: throw AppError(Failure.Expired)
+        if (active !== old) return@withLock active
+        try {
+            val reply = json(endpoint.api("auth", "refresh"), "POST", emptyBody, old, access = false)
+            return@withLock decodeSession(reply).also(::replaceSession)
+        } catch (error: AppError) {
+            if (error.failure == Failure.Credentials) {
+                replaceSession(null)
+                throw AppError(Failure.Expired)
+            }
+            throw error
+        }
+    }
+
+    private suspend fun <T> authorized(work: suspend (Session) -> T): T {
+        val current = session ?: throw AppError(Failure.Expired)
+        val valid = if (current.expiresAt - now() < 15_000) refresh(current) else current
+        return try {
+            work(valid)
+        } catch (error: AppError) {
+            if (error.failure != Failure.Credentials) throw error
+            work(refresh(valid))
+        }
+    }
+
+    suspend fun api(
+        vararg segments: String,
+        method: String = "GET",
+        body: JSONObject? = null,
+        query: Map<String, String> = emptyMap(),
+    ): JSONObject =
+        authorized { auth ->
+            val url = endpoint.api(*segments).newBuilder().apply {
+                query.forEach { (key, value) -> addQueryParameter(key, value) }
+            }.build()
+            json(url, method, body?.body() ?: if (method == "GET") null else emptyBody, auth).json
+        }
+
+    suspend fun upload(group: String, file: File, name: String, mime: String): Attachment = authorized { auth ->
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("file", name, file.asRequestBody(mime.toMediaType())).build()
+        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth).json)
+    }
+
+    suspend fun <T> download(group: String, id: String, thumbnail: Boolean, read: (Response) -> T): T = authorized { auth ->
+        val signed = json(endpoint.api("g", group, "files", id, "signed-url"), "POST", emptyBody, auth).json.attributes()
+        val preview = signed.optJSONObject("thumbnails")?.let { it.text("medium").ifBlank { it.text("small") } }.orEmpty()
+        val url = endpoint.download(if (thumbnail && preview.isNotBlank()) preview else signed.getString("url"))
+            ?: throw AppError(Failure.Unexpected)
+        send(request(url, "GET", null, auth, access = false)) {
+            requireSuccess(it)
+            read(it)
+        }
+    }
+
+    private fun requireSuccess(response: Response) {
+        if (response.isSuccessful) return
+        throw AppError(when (response.code) {
+            400, 422 -> Failure.InvalidFields
+            401 -> Failure.Credentials
+            403 -> Failure.Forbidden
+            404 -> Failure.Missing
+            409 -> Failure.Conflict
+            413 -> Failure.TooLarge
+            429 -> Failure.RateLimited
+            else -> Failure.Unexpected
+        })
+    }
+}
