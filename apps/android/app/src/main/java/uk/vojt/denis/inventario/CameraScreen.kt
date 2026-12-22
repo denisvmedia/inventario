@@ -163,7 +163,7 @@ internal fun CameraScreen(
     val session = remember { CameraSession(context) }
     val owner = LocalLifecycleOwner.current
     val labelMode by rememberUpdatedState(label)
-    LightStatusBarIcons(onPicture = true)
+    LightStatusBarIcons(onPicture = true, full = true)
     LaunchedEffect(allowed) {
         if (allowed) session.run(owner) { text ->
             if (found != text && isLabel(text)) {

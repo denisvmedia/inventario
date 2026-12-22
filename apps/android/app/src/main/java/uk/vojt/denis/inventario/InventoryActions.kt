@@ -1,6 +1,10 @@
 package uk.vojt.denis.inventario
 
 import android.app.Activity
+import android.graphics.Color
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,16 +68,26 @@ internal fun SystemBarIcons(dark: Boolean) {
     }
 }
 
-/** White system icons while a picture is behind the status bar. */
+/** Leaves both system bars clear, because the app draws its own background behind them. */
+internal fun ComponentActivity.drawBehindSystemBars() {
+    val clear = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+    enableEdgeToEdge(clear, clear)
+}
+
+/** White system icons while a picture is behind the status bar, or behind both bars on a [full] screen. */
 @Composable
-internal fun LightStatusBarIcons(onPicture: Boolean) {
+internal fun LightStatusBarIcons(onPicture: Boolean, full: Boolean = false) {
     val window = (LocalView.current.context as? Activity)?.window ?: return
     val view = LocalView.current
     val dark = LocalDark.current
     DisposableEffect(onPicture, dark) {
         val bars = WindowCompat.getInsetsController(window, view)
         bars.isAppearanceLightStatusBars = !dark && !onPicture
-        onDispose { bars.isAppearanceLightStatusBars = !dark }
+        if (full) bars.isAppearanceLightNavigationBars = !dark && !onPicture
+        onDispose {
+            bars.isAppearanceLightStatusBars = !dark
+            if (full) bars.isAppearanceLightNavigationBars = !dark
+        }
     }
 }
 

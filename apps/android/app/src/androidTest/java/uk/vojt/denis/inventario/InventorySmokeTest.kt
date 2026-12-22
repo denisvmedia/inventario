@@ -194,9 +194,7 @@ class InventorySmokeTest {
         click("Back")
         click("Back")
         fill("Server address", address)
-        click("Test connection")
-        waitFor("Server verified")
-        click("Use this server")
+        click("Connect")
     }
 
     private fun login(email: String) {

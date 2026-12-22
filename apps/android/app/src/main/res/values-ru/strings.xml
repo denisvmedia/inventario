@@ -3,9 +3,7 @@
     <string name="connect_title">Подключение к Inventario</string>
     <string name="connect_intro">Введите адрес, по которому открывается ваш инвентарь.</string>
     <string name="server_address">Адрес сервера</string>
-    <string name="test_connection">Проверить подключение</string>
-    <string name="connected">Сервер проверен</string>
-    <string name="use_server">Использовать этот сервер</string>
+    <string name="connect">Подключиться</string>
     <string name="switch_warning">При смене сервера сеанс завершится, а несохранённые изменения и ожидающие отправки файлы на этом устройстве будут удалены.</string>
     <string name="change_server">Сменить сервер</string>
     <string name="sign_in">Войти</string>

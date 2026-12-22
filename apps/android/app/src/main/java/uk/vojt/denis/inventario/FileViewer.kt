@@ -203,7 +203,7 @@ internal fun FileViewer(
 private fun SystemBars(visible: Boolean) {
     val view = LocalView.current
     val window = (view.context as? Activity)?.window ?: return
-    LightStatusBarIcons(onPicture = true)
+    LightStatusBarIcons(onPicture = true, full = true)
     LaunchedEffect(visible) {
         val bars = WindowCompat.getInsetsController(window, view)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

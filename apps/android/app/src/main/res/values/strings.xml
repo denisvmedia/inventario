@@ -3,9 +3,7 @@
     <string name="connect_title">Connect to Inventario</string>
     <string name="connect_intro">Enter the address you use to open your inventory.</string>
     <string name="server_address">Server address</string>
-    <string name="test_connection">Test connection</string>
-    <string name="connected">Server verified</string>
-    <string name="use_server">Use this server</string>
+    <string name="connect">Connect</string>
     <string name="switch_warning">Changing servers signs you out and clears unsaved edits and pending files on this device.</string>
     <string name="change_server">Change server</string>
     <string name="sign_in">Sign in</string>

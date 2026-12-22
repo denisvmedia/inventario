@@ -124,79 +124,55 @@ internal fun SingleForm(
 
 @Composable
 internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: () -> Unit, done: () -> Unit) {
-    var address by rememberSaveable(current) { mutableStateOf(current?.display.orEmpty()) }
+    var address by rememberSaveable(current) { mutableStateOf(current?.label.orEmpty()) }
     var verified by remember { mutableStateOf<Endpoint?>(null) }
     var failure by remember { mutableStateOf<Failure?>(null) }
-    var testing by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val resolved = remember(address) { runCatching { Endpoint.parse(address) }.getOrNull() }
-    val activeAddress = current?.display.orEmpty()
-    val changing = current != null && verified != current
-    fun select() {
-        val candidate = verified ?: return
-        scope.launch { attempt({ failure = it }) { connections.select(candidate); done() } }
+    fun use(endpoint: Endpoint) {
+        scope.launch { attempt({ failure = it }) { connections.select(endpoint); done() } }
     }
+    fun connect() {
+        val endpoint = runCatching { Endpoint.parse(address) }.getOrNull()
+        failure = if (endpoint == null) Failure.InvalidAddress else null
+        if (endpoint == null) return
+        busy = true
+        scope.launch {
+            try {
+                attempt({ failure = it }) {
+                    val answer = connections.check(endpoint)
+                    // Another server ends the session on this one, so that is asked first.
+                    if (current != null && answer != current) verified = answer else use(answer)
+                }
+            } finally { busy = false }
+        }
+    }
+    val ready = !busy && address.isNotBlank()
     SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro), artwork = current == null) {
         OutlinedTextField(
-            value = address, onValueChange = { address = it; verified = null; failure = null },
+            value = address, onValueChange = { address = it; failure = null },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.server_address)) },
             leadingIcon = { GlyphIcon(Glyph.Server) },
             shape = MaterialTheme.shapes.large,
-            placeholder = { Text("https://inventory.example.org") },
-            enabled = !testing, isError = failure == Failure.InvalidAddress,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            supportingText = resolved?.let { endpoint -> { Text(endpoint.display) } },
+            placeholder = { Text("inventory.example.org") },
+            enabled = !busy, isError = failure != null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (ready) connect() }),
         )
         ErrorText(failure)
-        if (verified != null) {
-            Surface(
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GlyphIcon(Glyph.CheckCircle, Modifier.size(18.dp))
-                    Text(stringResource(R.string.connected), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-        if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        OutlinedButton(
-            enabled = !testing && address.isNotBlank(),
-            onClick = {
-                failure = null
-                verified = null
-                val endpoint = resolved
-                if (endpoint == null) failure = Failure.InvalidAddress
-                else {
-                    testing = true
-                    scope.launch {
-                        try { attempt({ failure = it }) { verified = connections.check(endpoint) } }
-                        finally { testing = false }
-                    }
-                }
-            },
-        ) { Text(stringResource(R.string.test_connection)) }
-        Button(enabled = verified != null && !testing, onClick = { if (changing) confirm = true else select() }) {
-            Text(stringResource(R.string.use_server))
-        }
-        if (activeAddress.isNotBlank()) TextButton(onClick = cancel) { Text(stringResource(R.string.cancel)) }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Button(::connect, Modifier.fillMaxWidth(), enabled = ready) { Text(stringResource(R.string.connect)) }
+        if (current != null) TextButton(onClick = cancel) { Text(stringResource(R.string.cancel)) }
         AboutAndLicensesButton()
     }
-    if (confirm) {
+    verified?.let { endpoint ->
         AlertDialog(
-            onDismissRequest = { confirm = false },
+            onDismissRequest = { verified = null },
             title = { Text(stringResource(R.string.change_server)) },
             text = { Text(stringResource(R.string.switch_warning)) },
-            confirmButton = { TextButton(onClick = { confirm = false; select() }) { Text(stringResource(R.string.use_server)) } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { verified = null; use(endpoint) }) { Text(stringResource(R.string.change_server)) } },
+            dismissButton = { TextButton(onClick = { verified = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
