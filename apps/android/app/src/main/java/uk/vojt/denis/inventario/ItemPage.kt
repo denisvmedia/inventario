@@ -270,7 +270,7 @@ internal fun ItemPage(
         }
     }
     step?.let { chosen ->
-        CareSheet(chosen, group, api, id, { step = null }) { text ->
+        CareSheet(chosen, group, api, id, item?.count ?: 1, { step = null }) { text ->
             step = null
             refresh()
             scope.launch { message.showSnackbar(context.getString(text)) }

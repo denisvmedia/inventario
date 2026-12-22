@@ -804,6 +804,13 @@
     <string name="delivery_paperless">Версия 3.6.2 или новее. Добавьте в рабочий процесс вебхук с этим адресом и заголовком Authorization. Оставьте «Use parameters for webhook body» включённым, «Send webhook payload as JSON» выключенным и добавьте эти параметры. Кнопка «Поделиться» отправит их на компьютер.</string>
     <string name="delivery_guide">Настроить триггеры и фильтры</string>
     <string name="token_inventory">Инвентарь</string>
+    <string name="pieces_explanation">Передача, сервис и обслуживание ведутся для отдельных штук. Добавьте для нужной штуки отдельный предмет или укажите здесь количество 1.</string>
+    <plurals name="pieces_title">
+        <item quantity="one">%d штука в одной записи</item>
+        <item quantity="few">%d штуки в одной записи</item>
+        <item quantity="many">%d штук в одной записи</item>
+        <item quantity="other">%d штуки в одной записи</item>
+    </plurals>
     <plurals name="bulk_changed">
         <item quantity="one">Изменён %d предмет</item>
         <item quantity="few">Изменены %d предмета</item>

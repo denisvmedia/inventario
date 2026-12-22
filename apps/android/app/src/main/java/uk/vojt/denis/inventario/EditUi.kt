@@ -659,7 +659,7 @@ private fun CustomInputs(
         if (choosing == field.id) {
             val none = Choice("", stringResource(R.string.no_value), Glyph.Unlink)
             when (field.text("type")) {
-                "item_link" -> ItemPickSheet(api, group, { choosing = "" }) { set(it.ifBlank { null }); choosing = "" }
+                "item_link" -> ItemPickSheet(api, group, { choosing = "" }) { set(it?.id); choosing = "" }
                 "boolean" -> ChoiceSheet(name, listOf(none, Choice("true", stringResource(R.string.yes)), Choice("false", stringResource(R.string.no))),
                     value, { choosing = "" }) { set(it.ifBlank { null }?.toBooleanStrict()); choosing = "" }
                 else -> ChoiceSheet(name, listOf(none) + field.values.optJSONArray("options")?.objects().orEmpty().map { Choice(it.text("id"), it.text("label")) },
@@ -685,7 +685,7 @@ private fun LinkedItemField(id: String, name: String, enabled: Boolean, api: Inv
 /** Finds one item by name. A blank answer takes the link off. */
 @Composable
 internal fun ItemPickSheet(
-    api: InventoryApi, group: String, close: () -> Unit, optional: Boolean = true, choose: (String) -> Unit,
+    api: InventoryApi, group: String, close: () -> Unit, optional: Boolean = true, choose: (Item?) -> Unit,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     val list = rememberPaged(api, search, reload = 0, wait = if (search.isBlank()) 0 else 250) { page -> api.items(group, search, page = page) }
@@ -693,9 +693,9 @@ internal fun ItemPickSheet(
         OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp), singleLine = true,
             label = { Text(stringResource(R.string.search)) }, shape = MaterialTheme.shapes.medium)
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false)) {
-            if (optional) item { SheetAction(Glyph.Unlink, stringResource(R.string.no_value)) { choose("") } }
+            if (optional) item { SheetAction(Glyph.Unlink, stringResource(R.string.no_value)) { choose(null) } }
             paged(list, Item::id, { EmptyInventory(Glyph.Box, stringResource(R.string.no_items)) }) { item ->
-                SheetAction(itemGlyph(item.type), item.name, item.asset.ifBlank { null }) { choose(item.id) }
+                SheetAction(itemGlyph(item.type), item.name, item.asset.ifBlank { null }) { choose(item) }
             }
         }
     }
@@ -749,7 +749,7 @@ internal fun DateField(value: String, label: Int, enabled: Boolean, suggested: B
                 TextButton(enabled = state.selectedDateMillis != null, onClick = {
                     state.selectedDateMillis?.let { change(Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString()) }
                     open = false
-                }) { Text(stringResource(R.string.apply_filters)) }
+                }) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = {
                 if (value.isNotBlank() && !required) TextButton(onClick = { change(""); open = false }) { Text(stringResource(R.string.clear)) }

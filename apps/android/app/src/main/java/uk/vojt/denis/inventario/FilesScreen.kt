@@ -203,9 +203,9 @@ private fun FileActions(
             close = close, confirm = { mutation.run(::finish) { api.trashFile(group.slug, file.id) } },
         )
         FileStep.Link -> ItemPickSheet(api, group.slug, close, optional = false) { item ->
-            scope.launch {
+            if (item != null) scope.launch {
                 attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
-                    api.attach(group.slug, file.id, item, file.isPhoto)
+                    api.attach(group.slug, file.id, item.id, file.isPhoto)
                     scope.launch { message.showSnackbar(context.getString(R.string.changes_saved)) }
                     finish()
                 }
@@ -252,19 +252,19 @@ private fun EditFileSheet(
     }
     val enabled = current != null && !mutation.busy
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.edit_file)) {
-        SheetForm {
+        SheetForm(mutation.failure, actions = {
+            Button({
+                mutation.run(done) { api.editFile(group.slug, file.id, title, description ?: current!!.text("description"), shownTags) }
+            }, Modifier.weight(1f), enabled = enabled && title.isNotBlank()) {
+                Text(stringResource(if (mutation.busy) R.string.saving else R.string.save))
+            }
+        }) {
             OutlinedTextField(title, { title = it.takeRunes(255) }, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                 label = { Text(stringResource(R.string.file_title)) }, shape = MaterialTheme.shapes.medium)
             OutlinedTextField(description ?: current?.text("description").orEmpty(), { description = it.takeRunes(1000) }, Modifier.fillMaxWidth(),
                 enabled = enabled, minLines = 2, label = { Text(stringResource(R.string.description)) }, shape = MaterialTheme.shapes.medium)
             PickField(shownTags.joinToString(", ") { slug -> known.firstOrNull { it.text("slug") == slug }?.text("label") ?: slug },
                 stringResource(R.string.web_tags), Glyph.Tag, enabled) { tagging = true }
-            ErrorText(mutation.failure)
-            Button({
-                mutation.run(done) { api.editFile(group.slug, file.id, title, description ?: current!!.text("description"), shownTags) }
-            }, Modifier.fillMaxWidth(), enabled = enabled && title.isNotBlank()) {
-                Text(stringResource(if (mutation.busy) R.string.saving else R.string.save))
-            }
         }
     }
 }

@@ -792,6 +792,11 @@
     <string name="delivery_paperless">Version 3.6.2 or later. In a workflow add a webhook with this URL and the Authorization header. Keep “Use parameters for webhook body” on, “Send webhook payload as JSON” off, and add these parameters. The Share button sends them to your computer.</string>
     <string name="delivery_guide">Choose triggers and filters</string>
     <string name="token_inventory">Inventory</string>
+    <string name="pieces_explanation">Lending, service and maintenance are tracked for single pieces. Add a separate item for the piece, or set the quantity of this one to 1.</string>
+    <plurals name="pieces_title">
+        <item quantity="one">%d piece in one entry</item>
+        <item quantity="other">%d pieces in one entry</item>
+    </plurals>
     <plurals name="bulk_changed">
         <item quantity="one">%d item changed</item>
         <item quantity="other">%d items changed</item>

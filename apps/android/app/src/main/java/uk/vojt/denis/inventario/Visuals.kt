@@ -38,6 +38,7 @@ private val Day = lightColorScheme(
     surfaceContainer = Color(0xFFF2E9DD), surfaceContainerHigh = Color(0xFFECE0D3),
     surfaceContainerHighest = Color(0xFFE5D7C8),
     outline = Color(0xFF817367), outlineVariant = Color(0xFFDDD0C2),
+    inverseSurface = Color(0xFF3A322C), inverseOnSurface = Color(0xFFFBEFE5), inversePrimary = Color(0xFFFFB694),
 )
 
 private val Night = darkColorScheme(
@@ -54,6 +55,7 @@ private val Night = darkColorScheme(
     surfaceContainer = Color(0xFF2A241F), surfaceContainerHigh = Color(0xFF352D27),
     surfaceContainerHighest = Color(0xFF41372F),
     outline = Color(0xFFB2A091), outlineVariant = Color(0xFF625247),
+    inverseSurface = Color(0xFFF0E3D8), inverseOnSurface = Color(0xFF38302A), inversePrimary = Color(0xFF974529),
 )
 
 private val InventoryType = Typography().let { normal ->
@@ -112,7 +114,7 @@ internal enum class Glyph(@get:DrawableRes val icon: Int) {
     Delete(R.drawable.ic_delete), FlashOn(R.drawable.ic_flash_on), FlashOff(R.drawable.ic_flash_off),
     Copy(R.drawable.ic_copy), Lent(R.drawable.ic_lent), Service(R.drawable.ic_service), Clock(R.drawable.ic_clock),
     Calendar(R.drawable.ic_calendar), Logout(R.drawable.ic_logout), Report(R.drawable.ic_report),
-    Restore(R.drawable.ic_restore), Warning(R.drawable.ic_warning), Star(R.drawable.ic_star),
+    Restore(R.drawable.ic_restore), Repeat(R.drawable.ic_repeat), Warning(R.drawable.ic_warning), Star(R.drawable.ic_star),
     Swap(R.drawable.ic_swap), Info(R.drawable.ic_info), Rename(R.drawable.ic_rename), Person(R.drawable.ic_person),
     Hourglass(R.drawable.ic_hourglass), Sort(R.drawable.ic_sort), Error(R.drawable.ic_error),
     Car(R.drawable.ic_car), Bike(R.drawable.ic_bike), Boat(R.drawable.ic_boat), Plane(R.drawable.ic_plane),

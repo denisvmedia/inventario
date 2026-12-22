@@ -32,7 +32,9 @@ internal enum class CareKind(
     Maintenance("maintenance", "maintenance_schedules", Glyph.Maintenance, R.string.web_maintenance, R.string.add_maintenance,
         R.string.edit_maintenance, R.string.delete_maintenance),
     Supply("supplies", "commodity_supply_links", Glyph.Cart, R.string.supplies, R.string.add_supply,
-        R.string.edit_supply, R.string.delete_supply),
+        R.string.edit_supply, R.string.delete_supply);
+
+    val single get() = this == Loan || this == Service || this == Maintenance
 }
 
 internal data class CareRecord(val kind: CareKind, val record: Record) {
@@ -112,7 +114,7 @@ private fun careLines(kind: CareKind, create: Boolean): List<FormLine> = when (k
     CareKind.Reminder -> listOf(
         FormLine("title", R.string.reminder_title, required = true),
         FormLine("due_on", R.string.reminder_date, Input.Date, required = true),
-        FormLine("repeat_unit", R.string.repeat, Input.Choice, required = true, glyph = Glyph.Restore, choices = listOf(
+        FormLine("repeat_unit", R.string.repeat, Input.Choice, required = true, glyph = Glyph.Repeat, choices = listOf(
             "none" to R.string.repeat_never, "day" to R.string.repeat_days, "week" to R.string.repeat_weeks,
             "month" to R.string.repeat_months, "year" to R.string.repeat_years,
         ).map { (key, label) -> Choice(key, stringResource(label)) }),
@@ -163,11 +165,18 @@ internal data class CareStep(val kind: CareKind, val record: Record? = null, val
 /** The form for a new or an open record, and the date it was closed on. */
 @Composable
 internal fun CareSheet(
-    step: CareStep, group: Group, api: InventoryApi, item: String, close: () -> Unit, changed: (Int) -> Unit,
+    step: CareStep, group: Group, api: InventoryApi, item: String, pieces: Int, close: () -> Unit, changed: (Int) -> Unit,
 ) {
     val mutation = rememberMutation()
     val kind = step.kind
     val record = step.record
+    if (record == null && pieces > 1 && kind.single) {
+        // The server keeps these records for one piece only.
+        AlertDialog(close, { TextButton(close) { Text(stringResource(android.R.string.ok)) } },
+            icon = { GlyphIcon(kind.glyph) }, title = { Text(pluralStringResource(R.plurals.pieces_title, pieces, pieces)) },
+            text = { Text(stringResource(R.string.pieces_explanation)) })
+        return
+    }
     var removing by rememberSaveable { mutableStateOf(false) }
     if (removing && record != null) {
         ConfirmInventoryAction(kind.remove, stringResource(R.string.delete_record_confirmation, CareRecord(kind, record).title),

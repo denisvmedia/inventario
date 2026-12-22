@@ -134,20 +134,18 @@ internal fun FormSheet(
 ) {
     var values by rememberSaveable(stateSaver = ValuesSaver) { mutableStateOf(initial) }
     AppSheet({ if (!mutation.busy) close() }, title) {
-        SheetForm {
+        SheetForm(mutation.failure, actions = {
+            if (remove != null) OutlinedButton(remove, enabled = !mutation.busy,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text(stringResource(removeLabel))
+            }
+            Button({ save(values.mapValues { it.value.trim() }) }, Modifier.weight(1f),
+                enabled = !mutation.busy && formIsValid(lines, values)) {
+                Text(stringResource(if (mutation.busy) R.string.saving else action))
+            }
+        }) {
             if (intro != null) Text(intro, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormLines(lines, values, !mutation.busy) { values = it; mutation.reset() }
-            ErrorText(mutation.failure)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (remove != null) OutlinedButton(remove, enabled = !mutation.busy,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text(stringResource(removeLabel))
-                }
-                Button({ save(values.mapValues { it.value.trim() }) }, Modifier.weight(1f),
-                    enabled = !mutation.busy && formIsValid(lines, values)) {
-                    Text(stringResource(if (mutation.busy) R.string.saving else action))
-                }
-            }
         }
     }
 }

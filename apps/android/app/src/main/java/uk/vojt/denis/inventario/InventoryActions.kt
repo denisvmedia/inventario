@@ -96,7 +96,11 @@ internal fun LinkDocumentSheet(busy: Boolean, failure: Failure?, close: () -> Un
     var url by rememberSaveable { mutableStateOf("") }
     val valid = url.trim().toHttpUrlOrNull() != null
     AppSheet({ if (!busy) close() }, stringResource(R.string.link_document)) {
-        SheetForm {
+        SheetForm(failure, actions = {
+            Button(enabled = !busy && valid, onClick = { save(title, url) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(if (busy) R.string.saving else R.string.save))
+            }
+        }) {
             OutlinedTextField(
                 url, { url = it.takeRunes(2048) }, enabled = !busy, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.document_url)) },
@@ -106,10 +110,6 @@ internal fun LinkDocumentSheet(busy: Boolean, failure: Failure?, close: () -> Un
                 title, { title = it.takeRunes(255) }, enabled = !busy, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.document_title)) },
             )
-            ErrorText(failure)
-            Button(enabled = !busy && valid, onClick = { save(title, url) }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (busy) R.string.saving else R.string.save))
-            }
         }
     }
 }

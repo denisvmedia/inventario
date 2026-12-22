@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +33,7 @@ internal fun PlacesScreen(
     var pulled by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(places, areas, failure) { pulled = false }
+    val totals by produceState(emptyMap<String, PlaceValue>(), places, areas) { if (areas != null) attempt({}) { value = api.placeTotals(group.slug) } }
     fun edit(isArea: Boolean, id: String? = null, parent: String = "") {
         editingArea = isArea
         storageId = id
@@ -57,12 +59,13 @@ internal fun PlacesScreen(
                 }
                 places.orEmpty().forEach { place ->
                     item(key = place.id) {
-                        Row(Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp).heightIn(min = 48.dp),
+                        Row(Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable { openPlace(place.id) }) {
                                 Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                                if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                listOfNotNull(place.address.ifBlank { null }, totalText(totals[place.id], group.currency)).forEach { line ->
+                                    Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                             RowMenu(place.name, listOfNotNull(
                                 PlaceAction(Glyph.Box, R.string.show_items) { openPlace(place.id) },
@@ -82,6 +85,7 @@ internal fun PlacesScreen(
                     items(inside, key = Area::id) { area ->
                         ListItem(
                             headlineContent = { Text(area.name) }, leadingContent = { GlyphTile(Glyph.Place) },
+                            supportingContent = totalText(totals[area.id], group.currency)?.let { { Text(it) } },
                             trailingContent = {
                                 RowMenu(area.name, listOfNotNull(
                                     PlaceAction(Glyph.Edit, R.string.edit) { edit(true, area.id, place.id) }.takeIf { group.canManagePlaces },
@@ -110,6 +114,14 @@ internal fun PlacesScreen(
             reload()
         },
     )
+}
+
+/** "8 items · CZK 45,000" */
+@Composable
+private fun totalText(total: PlaceValue?, currency: String): String? {
+    if (total == null || total.items == 0) return null
+    val count = pluralStringResource(R.plurals.item_count, total.items, total.items)
+    return if (total.value.signum() > 0) "$count · ${money(total.value.toPlainString(), currency)}" else count
 }
 
 private class PlaceAction(val glyph: Glyph, val label: Int, val run: () -> Unit)

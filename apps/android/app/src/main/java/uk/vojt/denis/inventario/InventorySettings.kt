@@ -137,22 +137,22 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
             mutation.run({}) { invite = api.call("invites", token).resource().attributes() }
         }
     }
+    val found = invite
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.join_inventory)) {
-        SheetForm {
+        SheetForm(mutation.failure, actions = {
+            Button({ mutation.run(joined) { api.call("invites", token!!, "accept", method = "POST") } }, Modifier.weight(1f),
+                enabled = !mutation.busy && found != null && !found.optBoolean("expired") && !found.optBoolean("used")) {
+                Text(stringResource(R.string.join))
+            }
+        }) {
             OutlinedTextField(link, { link = it.take(500); mutation.reset() }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(stringResource(R.string.invite_link)) }, shape = MaterialTheme.shapes.medium,
                 isError = link.isNotBlank() && token == null,
                 supportingText = if (link.isNotBlank() && token == null) { { Text(stringResource(R.string.invite_link_error)) } } else null)
-            val found = invite
             if (found != null) {
                 val spent = found.optBoolean("expired") || found.optBoolean("used")
                 Notice(if (spent) Glyph.Error else Glyph.Group,
                     if (spent) stringResource(R.string.invite_spent) else stringResource(R.string.invite_to, found.text("group_name")))
-            }
-            ErrorText(mutation.failure)
-            Button({ mutation.run(joined) { api.call("invites", token!!, "accept", method = "POST") } }, Modifier.fillMaxWidth(),
-                enabled = !mutation.busy && found != null && !found.optBoolean("expired") && !found.optBoolean("used")) {
-                Text(stringResource(R.string.join))
             }
         }
     }

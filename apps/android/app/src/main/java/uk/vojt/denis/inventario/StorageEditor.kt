@@ -36,7 +36,20 @@ internal fun StorageEditor(
         mutation.busy, mutation.failure, close = { mutation.reset(); removing = false },
         confirm = { mutation.run({ saved(true) }) { api.removeStorage(group.slug, isArea, id) } },
     ) else AppSheet({ if (enabled) close() }, stringResource(title)) {
-        SheetForm {
+        SheetForm(mutation.failure, actions = {
+            if (id != null) OutlinedButton(enabled = enabled, onClick = { mutation.reset(); removing = true },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text(stringResource(R.string.delete_place))
+            }
+            Button(
+                enabled = enabled && name.isNotBlank() && (!isArea || parent.isNotBlank()), modifier = Modifier.weight(1f),
+                onClick = {
+                    mutation.run({ saved(false) }) {
+                        if (isArea) api.saveArea(group.slug, id, name, parent) else api.savePlace(group.slug, id, name, address)
+                    }
+                },
+            ) { Text(stringResource(if (mutation.busy) R.string.saving else R.string.save)) }
+        }) {
             OutlinedTextField(
                 name, { name = it }, modifier = Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                 label = { Text(stringResource(if (isArea) R.string.area_name else R.string.location_name)) },
@@ -49,21 +62,6 @@ internal fun StorageEditor(
                 address, { address = it }, modifier = Modifier.fillMaxWidth(), enabled = enabled,
                 label = { Text(stringResource(R.string.location_address)) },
             )
-            ErrorText(mutation.failure)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (id != null) OutlinedButton(enabled = enabled, onClick = { mutation.reset(); removing = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                    Text(stringResource(R.string.delete_place))
-                }
-                Button(
-                    enabled = enabled && name.isNotBlank() && (!isArea || parent.isNotBlank()), modifier = Modifier.weight(1f),
-                    onClick = {
-                        mutation.run({ saved(false) }) {
-                            if (isArea) api.saveArea(group.slug, id, name, parent) else api.savePlace(group.slug, id, name, address)
-                        }
-                    },
-                ) { Text(stringResource(if (mutation.busy) R.string.saving else R.string.save)) }
-            }
         }
     }
 }

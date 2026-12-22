@@ -302,9 +302,17 @@ internal fun LoadMoreRow(failure: Failure?, retry: () -> Unit) {
     }
 }
 
-/** A scrolling form or dialog body in a sheet, with its actions at the end. */
+/** A form in a sheet. The fields scroll; [failure] and [actions] stay in view above the keyboard. */
 @Composable
-internal fun SheetForm(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
-)
+internal fun ColumnScope.SheetForm(failure: Failure?, actions: @Composable RowScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Column(
+        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll).padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+    )
+    if (scroll.canScrollForward) HorizontalDivider()
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ErrorText(failure)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}

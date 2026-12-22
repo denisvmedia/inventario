@@ -150,7 +150,12 @@ internal fun TagSheet(
         typed = ""
     }
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.web_tags)) {
-        SheetForm {
+        SheetForm(mutation.failure, actions = {
+            Button({ enter(); save(add, remove) }, Modifier.weight(1f),
+                enabled = !mutation.busy && (!removable || add.isNotEmpty() || remove.isNotEmpty() || typed.isNotBlank())) {
+                Text(stringResource(if (mutation.busy) R.string.saving else R.string.apply_filters))
+            }
+        }) {
             if (intro != null) Text(intro, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(typed, { typed = it.takeRunes(64) }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.medium,
                 label = { Text(stringResource(R.string.find_or_add_tag)) },
@@ -178,11 +183,6 @@ internal fun TagSheet(
             }
             if (removable) Text(stringResource(R.string.tag_states_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ErrorText(mutation.failure)
-            Button({ enter(); save(add, remove) }, Modifier.fillMaxWidth(),
-                enabled = !mutation.busy && (!removable || add.isNotEmpty() || remove.isNotEmpty() || typed.isNotBlank())) {
-                Text(stringResource(if (mutation.busy) R.string.saving else R.string.apply_filters))
-            }
         }
     }
 }

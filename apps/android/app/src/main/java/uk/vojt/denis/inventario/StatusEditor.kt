@@ -30,7 +30,12 @@ internal fun StatusEditor(
     val validPrice = !sale || priceInput.isEmpty() || priceInput.toBigDecimalOrNull()?.signum()?.let { it >= 0 } == true
 
     AppSheet({ if (!busy) close() }, stringResource(R.string.change_status)) {
-        SheetForm {
+        SheetForm(failure, actions = {
+            Button(enabled = !busy && selected != null && validPrice, modifier = Modifier.weight(1f), onClick = {
+                if (selected != null) save(selected, date.takeUnless { active }, note.takeUnless { active }.orEmpty(),
+                    priceInput.takeIf { sale && it.isNotBlank() })
+            }) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
+        }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ItemStatus.entries.forEach { option ->
                     FilterChip(option == selected, { status = option.code }, { Text(stringResource(option.label)) }, enabled = !busy)
@@ -48,11 +53,6 @@ internal fun StatusEditor(
                     label = { Text(stringResource(R.string.notes)) },
                 )
             }
-            ErrorText(failure)
-            Button(enabled = !busy && selected != null && validPrice, modifier = Modifier.fillMaxWidth(), onClick = {
-                if (selected != null) save(selected, date.takeUnless { active }, note.takeUnless { active }.orEmpty(),
-                    priceInput.takeIf { sale && it.isNotBlank() })
-            }) { Text(stringResource(if (busy) R.string.saving else R.string.save)) }
         }
     }
 }

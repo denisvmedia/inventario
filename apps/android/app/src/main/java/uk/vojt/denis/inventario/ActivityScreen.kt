@@ -22,7 +22,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** A record of an item the user works with on this screen. */
-private data class OpenedCare(val item: String, val step: CareStep)
+private data class OpenedCare(val item: String, val step: CareStep, val pieces: Int = 1)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,10 +57,13 @@ internal fun ActivityScreen(
         }
     }
     adding?.let { care ->
-        ItemPickSheet(api, group.slug, { adding = null }, optional = false) { id -> adding = null; opened = OpenedCare(id, CareStep(care)) }
+        ItemPickSheet(api, group.slug, { adding = null }, optional = false) { item ->
+            adding = null
+            if (item != null) opened = OpenedCare(item.id, CareStep(care), item.count)
+        }
     }
-    opened?.let { (item, step) ->
-        CareSheet(step, group, api, item, { opened = null }) { text ->
+    opened?.let { (item, step, pieces) ->
+        CareSheet(step, group, api, item, pieces, { opened = null }) { text ->
             opened = null
             refresh()
             scope.launch { message.showSnackbar(context.getString(text)) }

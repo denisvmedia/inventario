@@ -146,8 +146,15 @@ internal class InventoryApi(val connection: Connection) {
     }
 
     private fun placeValues(values: JSONObject, key: String) = values.optJSONArray(key)?.objects().orEmpty().map {
-        PlaceValue(it.text("id"), it.text("name"), it.text("value").toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO, it.optInt("valued_count"))
+        PlaceValue(it.text("id"), it.text("name"), it.text("value").toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO,
+            listOf("valued_count", "unvalued_count", "draft_count", "inactive_count").sumOf { key -> it.optInt(key) })
     }.sortedByDescending(PlaceValue::value)
+
+    /** What is in every location and area, by its id. */
+    suspend fun placeTotals(group: String): Map<String, PlaceValue> {
+        val values = connection.api("g", group, "commodities", "values").resource().attributes()
+        return (placeValues(values, "location_totals") + placeValues(values, "area_totals")).associateBy(PlaceValue::id)
+    }
 
     suspend fun report(group: String): InventoryReport {
         val counts = connection.api("g", group, "commodities", "counts").resource()

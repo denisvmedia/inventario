@@ -804,6 +804,13 @@
     <string name="delivery_paperless">Verze 3.6.2 nebo novější. Do pracovního postupu přidejte webhook s touto adresou a hlavičkou Authorization. „Use parameters for webhook body“ nechte zapnuté, „Send webhook payload as JSON“ vypnuté a přidejte tyto parametry. Tlačítkem Sdílet je pošlete do počítače.</string>
     <string name="delivery_guide">Volba spouštěčů a filtrů</string>
     <string name="token_inventory">Inventář</string>
+    <string name="pieces_explanation">Zapůjčení, servis a údržba se sledují u jednotlivých kusů. Přidejte pro daný kus samostatnou položku, nebo u této nastavte množství 1.</string>
+    <plurals name="pieces_title">
+        <item quantity="one">%d kus v jedné položce</item>
+        <item quantity="few">%d kusy v jedné položce</item>
+        <item quantity="many">%d kusu v jedné položce</item>
+        <item quantity="other">%d kusů v jedné položce</item>
+    </plurals>
     <plurals name="bulk_changed">
         <item quantity="one">Změněna %d položka</item>
         <item quantity="few">Změněny %d položky</item>
