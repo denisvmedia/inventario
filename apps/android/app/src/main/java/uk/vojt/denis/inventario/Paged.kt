@@ -51,7 +51,7 @@ internal fun <T> LazyListScope.paged(
     val rows = list.rows
     if (rows == null) item(key = "loading") { if (list.failure == null) SkeletonRows() }
     else if (rows.isEmpty() && list.failure == null) item(key = "empty") { empty() }
-    items(rows.orEmpty(), key = key) { Box(Modifier.animateItem()) { row(it) } }
+    items(rows.orEmpty(), key = key) { Box(Modifier.animateItem(fadeInSpec = null)) { row(it) } }
     if (list.failure != null) item(key = "failure") { FailureRow(list.failure, list::retry) }
     else if (list.more && rows != null) item(key = "more") {
         LaunchedEffect(rows.size) { list.page++ }
@@ -66,7 +66,7 @@ internal fun <T> LazyGridScope.paged(
     val rows = list.rows
     if (rows == null) item(key = "loading", span = FullRow) { if (list.failure == null) SkeletonRows() }
     else if (rows.isEmpty() && list.failure == null) item(key = "empty", span = FullRow) { empty() }
-    items(rows.orEmpty(), key = key) { Box(Modifier.animateItem()) { row(it) } }
+    items(rows.orEmpty(), key = key) { Box(Modifier.animateItem(fadeInSpec = null)) { row(it) } }
     if (list.failure != null) item(key = "failure", span = FullRow) { FailureRow(list.failure, list::retry) }
     else if (list.more && rows != null) item(key = "more", span = FullRow) {
         LaunchedEffect(rows.size) { list.page++ }

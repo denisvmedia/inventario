@@ -345,7 +345,7 @@ internal fun SessionsScreen(api: InventoryApi, back: () -> Unit) {
                     trailingContent = if (own) null else {
                         { TextButton({ ending = session }) { Text(stringResource(R.string.end_session)) } }
                     },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem(fadeInSpec = null),
                 )
             }
         }
@@ -525,7 +525,7 @@ internal fun ConnectedScreen(api: InventoryApi, back: () -> Unit) {
                 ListItem(
                     headlineContent = { Text(provider.label) }, supportingContent = { Text(email) }, leadingContent = { GlyphTile(Glyph.Link) },
                     trailingContent = { TextButton({ leaving = provider }) { Text(stringResource(R.string.disconnect)) } },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem(fadeInSpec = null),
                 )
             }
         }

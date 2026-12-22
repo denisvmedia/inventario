@@ -500,7 +500,7 @@ private fun FileStrip(files: List<FormFile>, enabled: Boolean, remove: (FormFile
     }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(files, key = { it.path.ifEmpty { it.uploaded } }) { file ->
-            Box(Modifier.animateItem()) { Shot(file.staged, 104.dp, if (enabled) { { remove(file) } } else null) }
+            Box(Modifier.animateItem(fadeInSpec = null)) { Shot(file.staged, 104.dp, if (enabled) { { remove(file) } } else null) }
         }
         item(key = "add") {
             Surface(onClick = add, enabled = enabled, modifier = Modifier.size(104.dp), shape = MaterialTheme.shapes.medium,

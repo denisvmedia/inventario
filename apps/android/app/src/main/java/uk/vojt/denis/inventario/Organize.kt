@@ -75,7 +75,7 @@ private fun <T> KeptList(
                     rows?.isEmpty() == true -> EmptyInventory(glyph, stringResource(empty), stringResource(emptyHint))
                 }
             }
-            items(rows.orEmpty(), key = key) { Box(Modifier.animateItem()) { row(it) } }
+            items(rows.orEmpty(), key = key) { Box(Modifier.animateItem(fadeInSpec = null)) { row(it) } }
         }
     }
 }
@@ -406,7 +406,7 @@ internal fun SavedViewsScreen(group: Group, api: InventoryApi, back: () -> Unit,
                     trailingContent = if (view.flag("can_edit")) {
                         { IconButton({ editing = view }) { GlyphIcon(Glyph.Edit, description = stringResource(R.string.edit_view)) } }
                     } else null,
-                    modifier = Modifier.animateItem().clickable(enabled = view.values.isNull("query_error")) { open(view) },
+                    modifier = Modifier.animateItem(fadeInSpec = null).clickable(enabled = view.values.isNull("query_error")) { open(view) },
                 )
             }
         }

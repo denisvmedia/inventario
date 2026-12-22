@@ -68,7 +68,7 @@ internal fun BackupsScreen(
                     },
                     leadingContent = { GlyphTile(if (status == "failed") Glyph.Warning else Glyph.Backup) },
                     trailingContent = if (status in working) { { CircularProgressIndicator(Modifier.size(24.dp)) } } else null,
-                    modifier = Modifier.animateItem().clickable { open(backup.id) },
+                    modifier = Modifier.animateItem(fadeInSpec = null).clickable { open(backup.id) },
                 )
             }
         }

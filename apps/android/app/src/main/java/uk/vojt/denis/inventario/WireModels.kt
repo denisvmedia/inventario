@@ -140,6 +140,12 @@ internal object Wire {
             it.text("currency_migration_id").isNotBlank())
     }
 
+    /** The form of the server's answer, to keep an inventory between two starts. */
+    fun stored(group: Group): String = JSONObject().put("id", group.id).put("attributes", JSONObject()
+        .put("slug", group.slug).put("name", group.name).put("group_currency", group.currency)
+        .put("current_user_role", group.role).put("description", group.description)
+        .put("hidden_sections", JSONArray(group.hidden)).put("currency_migration_id", if (group.migrating) "running" else "")).toString()
+
     fun place(row: JSONObject) = row.attributes().let {
         Place(row.getString("id"), it.getString("name"), it.text("address"))
     }

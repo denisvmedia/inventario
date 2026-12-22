@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.edit
 import androidx.core.view.isVisible
 
 class MainActivity : ComponentActivity() {
@@ -85,5 +86,10 @@ internal val Context.appLock get() = (applicationContext as InventarioApplicatio
 class InventarioApplication : Application() {
     internal val mobileSignIn by lazy { MobileSignIn(connections) }
     internal val lock by lazy { AppLock.on(this) }
-    internal val connections by lazy { Connections(KeystoreStore(this)) { lock.remove() } }
+    internal val connections by lazy {
+        Connections(KeystoreStore(this)) {
+            lock.remove()
+            getSharedPreferences("inventory-display", MODE_PRIVATE).edit { remove(LAST_GROUP) }
+        }
+    }
 }

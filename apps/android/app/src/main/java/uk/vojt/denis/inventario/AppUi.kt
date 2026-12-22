@@ -45,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 private fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
@@ -93,12 +94,17 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     val api = remember(current.connection) { InventoryApi(current.connection) }
     val portrait = remember(current.connection) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(api) { attempt({}) { portrait.value = loadPortrait(api) } }
-    var groups by remember { mutableStateOf<List<Group>?>(null) }
     val context = LocalContext.current
     val settings = remember { context.getSharedPreferences("inventory-display", android.content.Context.MODE_PRIVATE) }
     val groupKey = "group-${current.mediaKey()}"
     var groupSlug by rememberSaveable { mutableStateOf(settings.getString(groupKey, "").orEmpty()) }
     LaunchedEffect(groupSlug) { if (groupSlug.isNotEmpty()) settings.edit { putString(groupKey, groupSlug) } }
+    // The last inventory opens at once, and the server's answer then replaces what was stored about it.
+    var groups by remember {
+        val stored = settings.getString(LAST_GROUP, null)?.takeIf { it.startsWith("$groupKey\n") }?.substringAfter('\n')
+        val last = stored?.let { runCatching { Wire.group(JSONObject(it)) }.getOrNull() }
+        mutableStateOf(last?.takeIf { it.slug == groupSlug }?.let(::listOf))
+    }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var joining by rememberSaveable { mutableStateOf(false) }
@@ -114,6 +120,7 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
         }
     }
     val group = groups?.firstOrNull { it.slug == groupSlug }
+    LaunchedEffect(group) { if (group != null) settings.edit { putString(LAST_GROUP, "$groupKey\n${Wire.stored(group)}") } }
     // The first start opens the inventory the account names as its default.
     LaunchedEffect(groups) {
         if (groupSlug.isEmpty() && groups.orEmpty().size > 1) attempt({}) {
@@ -124,7 +131,7 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     when {
         group != null -> key(group.slug) {
             CompositionLocalProvider(LocalPortrait provides portrait) {
-                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true },
+                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true; if (failure != null) retry++ },
                     refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
                     signOut = { connections.signOut(current) })
             }
@@ -650,6 +657,7 @@ private fun InventoryWorkspace(
     }
 }
 
+internal const val LAST_GROUP = "last-group"
 private const val ITEM = "item/{id}"
 private const val PANE_MOTION = 260
 

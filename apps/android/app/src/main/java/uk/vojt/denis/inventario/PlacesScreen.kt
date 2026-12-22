@@ -58,7 +58,7 @@ internal fun PlacesScreen(
                 }
                 places.orEmpty().forEach { place ->
                     item(key = place.id, span = FullRow) {
-                        Row(Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).heightIn(min = 48.dp),
+                        Row(Modifier.animateItem(fadeInSpec = null).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable { openPlace(place.id) }) {
                                 Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -91,7 +91,7 @@ internal fun PlacesScreen(
                                     PlaceAction(Glyph.Qr, R.string.print_label) { printLabels(listOf(area.id)) },
                                 ))
                             },
-                            modifier = Modifier.animateItem().combinedClickable(onLongClick = if (group.canManagePlaces) { {
+                            modifier = Modifier.animateItem(fadeInSpec = null).combinedClickable(onLongClick = if (group.canManagePlaces) { {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 edit(true, area.id, place.id)
                             } } else null) { openArea(area.id) },

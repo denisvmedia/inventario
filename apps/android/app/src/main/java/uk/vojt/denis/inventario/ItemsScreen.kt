@@ -114,7 +114,7 @@ internal fun ItemsScreen(
             ) {
                 item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { filters() }
                 items(rows.orEmpty(), key = Item::id) { item ->
-                    Box(Modifier.animateItem()) {
+                    Box(Modifier.animateItem(fadeInSpec = null)) {
                         val photo = photos.rememberCover(item.cover, CoverSize.Tile)
                         val mark = if (picking) item.id in picked else null
                         val hold = if (group.canWrite) { { toggle(item.id) } } else null
@@ -129,7 +129,7 @@ internal fun ItemsScreen(
             } else LazyColumn(Modifier.fillMaxSize(), layout.list, contentPadding = spacing) {
                 item(key = "filters") { filters() }
                 items(rows.orEmpty(), key = Item::id) { item ->
-                    Box(Modifier.animateItem()) {
+                    Box(Modifier.animateItem(fadeInSpec = null)) {
                         InventoryRow(item, photos.rememberCover(item.cover, CoverSize.Row), location(item),
                             item.id == selected, catalog.activity[item.id], if (picking) item.id in picked else null,
                             if (group.canWrite) { { toggle(item.id) } } else null) { tap(item.id) }

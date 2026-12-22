@@ -11,6 +11,13 @@ class WireModelsTest {
         assertThrows(org.json.JSONException::class.java) { JSONObject("""{"error":"no"}""").rows() }
     }
 
+    @Test fun anInventoryIsReadBackAsItWasStored() {
+        val group = Group("7", "home", "Home \"main\"", "CZK", "viewer", "Flat", listOf("loans", "files"), migrating = true)
+        assertEquals(group, Wire.group(JSONObject(Wire.stored(group))))
+        assertEquals(group.copy(hidden = emptyList(), migrating = false),
+            Wire.group(JSONObject(Wire.stored(group.copy(hidden = emptyList(), migrating = false)))))
+    }
+
     @Test fun readsOneOrSeveralRecognizedProducts() {
         fun products(attributes: String) = Wire.scannedProducts(JSONObject("""{"data":{"attributes":$attributes}}"""))
         val one = products("""{"fields":{"name":{"value":"Lamp","confidence":0.9},"brand":{"value":null},"count":{"value":2}}}""").single()
