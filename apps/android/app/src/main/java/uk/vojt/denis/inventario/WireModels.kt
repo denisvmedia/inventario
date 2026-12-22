@@ -16,7 +16,8 @@ internal fun JSONObject.attributes() = getJSONObject("attributes")
 internal fun resource(type: String, attributes: JSONObject, id: String? = null) =
     obj("type" to type, "attributes" to attributes).apply { if (id != null) put("id", id) }
 
-internal data class Account(val id: String, val name: String, val email: String)
+/** [role] is what an operator of the server may do. Other accounts have none here. */
+internal data class Account(val id: String, val name: String, val email: String, val role: String = "")
 internal data class Group(
     val id: String, val slug: String, val name: String, val currency: String, val role: String, val description: String = "",
     val hidden: List<String> = emptyList(), val migrating: Boolean = false, val icon: String = "",
@@ -138,7 +139,7 @@ internal fun String.takeRunes(limit: Int): String =
 
 internal object Wire {
     fun account(data: JSONObject) = Account(
-        data.getString("id"), data.text("name"), data.text("email"),
+        data.getString("id"), data.text("name"), data.text("email"), data.text("role"),
     )
 
     fun group(row: JSONObject) = row.attributes().let {

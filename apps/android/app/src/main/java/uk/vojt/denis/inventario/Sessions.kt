@@ -127,6 +127,7 @@ internal class Connections(private val store: ConnectionStore, private val signe
     }
 
     suspend fun select(checked: Endpoint) {
+        if (state.value?.connection?.endpoint != checked) leaveBackOffice()
         withContext(Dispatchers.IO) {
             synchronized(this@Connections) {
                 if (state.value?.connection?.endpoint == checked) return@synchronized
@@ -166,6 +167,7 @@ internal class Connections(private val store: ConnectionStore, private val signe
     }
 
     suspend fun leaveBackOffice() {
+        stopActing()
         val current = operator.value ?: return
         try {
             if (current.connection.beginSignOut()) withTimeoutOrNull(2500) { current.connection.revokeSession() }
@@ -207,8 +209,15 @@ internal class Connections(private val store: ConnectionStore, private val signe
         }
     }
 
+    /** Ends every session on this phone, also an operator's when the owner's own session has expired. */
+    suspend fun signOutAll() {
+        leaveBackOffice()
+        state.value?.takeIf { it.account != null }?.let { signOut(it) }
+    }
+
     suspend fun signOut(current: Active) {
         if (!current.connection.beginSignOut()) return
+        leaveBackOffice()
         // Try revocation briefly. Local credential removal also works offline.
         try {
             withTimeoutOrNull(2500) { current.connection.revokeSession() }

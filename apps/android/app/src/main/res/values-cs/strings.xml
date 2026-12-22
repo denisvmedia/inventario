@@ -950,6 +950,12 @@
         <item quantity="many">Zavřít fotoaparát a smazat %d fotky?</item>
         <item quantity="other">Zavřít fotoaparát a smazat %d fotek?</item>
     </plurals>
+    <plurals name="files_not_sent">
+        <item quantity="one">%d soubor se neodeslal. Čas přihlášení za uživatele vypršel.</item>
+        <item quantity="few">%d soubory se neodeslaly. Čas přihlášení za uživatele vypršel.</item>
+        <item quantity="many">%d souboru se neodeslalo. Čas přihlášení za uživatele vypršel.</item>
+        <item quantity="other">%d souborů se neodeslalo. Čas přihlášení za uživatele vypršel.</item>
+    </plurals>
     <plurals name="unsent_files_deleted">
         <item quantity="one">%d soubor, který ještě není na serveru, bude smazán.</item>
         <item quantity="few">%d soubory, které ještě nejsou na serveru, budou smazány.</item>

@@ -2,6 +2,7 @@ package uk.vojt.denis.inventario
 
 import java.io.File
 import java.security.MessageDigest
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -191,8 +192,8 @@ internal class InventoryApi(val connection: Connection) {
         return Page(entries, page * 30 < total)
     }
 
-    /** The id of a file with the content of [file] that was added lately and is not attached to anything, or null. */
-    suspend fun unusedCopy(group: String, file: File): String? {
+    /** The id of a file with the content of [file] that was added after [since] and is not attached to anything, or null. */
+    suspend fun unusedCopy(group: String, file: File, since: Instant, taken: Set<String>): String? {
         val sum = withContext(Dispatchers.IO) {
             val digest = MessageDigest.getInstance("SHA-256")
             file.forEachBlock { bytes, size -> digest.update(bytes, 0, size) }
@@ -200,7 +201,9 @@ internal class InventoryApi(val connection: Connection) {
         }
         return connection.api("g", group, "files", query = mapOf("page" to "1", "limit" to "100")).rows().firstOrNull {
             val values = it.optJSONObject("attributes") ?: it
-            values.text("sha256") == sum && (values.optJSONArray("links")?.length() ?: 0) == 0
+            val added = runCatching { Instant.parse(values.text("created_at")) }.getOrNull()
+            values.text("sha256") == sum && (values.optJSONArray("links")?.length() ?: 0) == 0 && added != null && added >= since &&
+                it.getString("id") !in taken
         }?.getString("id")
     }
 

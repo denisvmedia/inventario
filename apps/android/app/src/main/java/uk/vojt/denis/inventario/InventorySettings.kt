@@ -363,7 +363,8 @@ internal fun Providers(
     val (loaded, failure, reload) = rememberLoaded { api.call(*path).resource() }
     var settings by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(loaded) { if (loaded != null) settings = loaded }
-    var editing by rememberSaveable { mutableIntStateOf(-2) }
+    // The id of the provider in the form, or an empty text for a new one. Their order can change while the form is open.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val current = settings
     val providers = current?.optJSONArray("providers")?.objects().orEmpty()
     fun input(row: JSONObject) = obj("id" to row.text("id"), "kind" to row.text("kind"), "model" to row.text("model"),
@@ -395,7 +396,7 @@ internal fun Providers(
                 item {
                     Notice(Glyph.Sparkle, stringResource(source))
                     if (!allowed) Text(stringResource(if (tenant) R.string.ai_not_allowed_tenants else R.string.ai_not_allowed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (editing == -2) Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(mutation.failure) }
+                    if (editing == null) Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(mutation.failure) }
                 }
                 if (allowed) {
                     items(listOf(Triple("inherit", R.string.ai_inherit, R.string.ai_inherit_hint),
@@ -404,7 +405,7 @@ internal fun Providers(
                             headlineContent = { Text(stringResource(label)) }, supportingContent = { Text(stringResource(hint)) },
                             leadingContent = { RadioButton(mode == key, null, enabled = editable) },
                             modifier = Modifier.clickable(enabled = editable && !mutation.busy) {
-                                if (key == "custom" && providers.isEmpty()) editing = -1 else if (key != mode) save(key, providers)
+                                if (key == "custom" && providers.isEmpty()) editing = "" else if (key != mode) save(key, providers)
                             },
                         )
                     }
@@ -421,10 +422,10 @@ internal fun Providers(
                                     }, enabled = !mutation.busy) { GlyphIcon(Glyph.Upload, description = stringResource(R.string.ai_try_first)) }
                                 }
                             } else null,
-                            modifier = Modifier.clickable(enabled = editable) { editing = index },
+                            modifier = Modifier.clickable(enabled = editable) { editing = row.text("id") },
                         )
                     }
-                    if (editable && providers.size in 1..4) item { SheetAction(Glyph.Add, stringResource(R.string.ai_add), edge = 16.dp) { editing = -1 } }
+                    if (editable && providers.size in 1..4) item { SheetAction(Glyph.Add, stringResource(R.string.ai_add), edge = 16.dp) { editing = "" } }
                 }
                 if (tenant && allowed) item {
                     HorizontalDivider()
@@ -435,9 +436,9 @@ internal fun Providers(
             }
         }
     }
-    if (editing > -2 && current != null) {
-        val row = providers.getOrNull(editing)
-        fun close() { editing = -2; mutation.reset() }
+    val row = providers.firstOrNull { it.text("id") == editing }
+    if (current != null && (editing == "" || row != null)) {
+        fun close() { editing = null; mutation.reset() }
         fun merged(values: Map<String, String>) = JSONObject(values).put("id", row?.text("id").orEmpty())
         val efforts = listOf("" to R.string.effort_default, "minimal" to R.string.effort_minimal, "low" to R.string.effort_low,
             "medium" to R.string.effort_medium, "high" to R.string.effort_high, "xhigh" to R.string.effort_xhigh, "max" to R.string.effort_max)

@@ -107,7 +107,7 @@ private fun LockScreen(lock: AppLock, connections: Connections, activity: Compon
     }
     if (forgotten) ConfirmInventoryAction(R.string.lock_forgot_action, stringResource(R.string.lock_forgot_text) + unsentText(context.uploads), mutation.busy, mutation.failure,
         close = { forgotten = false }) {
-        mutation.run({ lock.remove() }) { connections.active.value?.takeIf { it.account != null }?.let { connections.signOut(it) } }
+        mutation.run({ lock.remove() }) { connections.signOutAll() }
     }
 }
 

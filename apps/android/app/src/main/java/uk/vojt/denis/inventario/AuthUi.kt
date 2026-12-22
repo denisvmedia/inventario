@@ -200,9 +200,8 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -
     val mobileStatus by mobileSignIn.status.collectAsStateWithLifecycle()
     val waiting = mobileStatus == MobileSignInStatus.Waiting
     val exchanging = mobileStatus == MobileSignInStatus.Exchanging
-    val providers by produceState(emptyList<SignInProvider>(), active.connection) {
-        attempt({}) { value = active.connection.signInProviders() }
-    }
+    val providers = rememberLoaded(active.connection) { active.connection.signInProviders() }
+    if (providers.failure == Failure.Network) OnConnected(providers.reload)
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var challenge by remember { mutableStateOf("") }
@@ -256,7 +255,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -
         if (mfa) {
             CodeFields(code, { code = it }, backup, { backup = it; code = ""; failure = null }, !busy) { if (ready) submit() }
         } else {
-            for (provider in providers) {
+            for (provider in providers.value.orEmpty()) {
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
@@ -269,7 +268,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -
                     },
                 ) { Text(stringResource(R.string.sso_continue, provider.label)) }
             }
-            if (providers.isNotEmpty()) HorizontalDivider()
+            if (!providers.value.isNullOrEmpty()) HorizontalDivider()
             EmailField(email, { email = it }, !busy, stringResource(R.string.email))
             PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !busy) { if (ready) submit() }
         }

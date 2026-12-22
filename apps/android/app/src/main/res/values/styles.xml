@@ -1,7 +1,9 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.Inventario" parent="Theme.Inventario.Base">
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowBackground">@color/window_background</item>
+        <!-- Sheets have a window of their own, where the system would draw a pale strip behind its buttons. -->
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
     </style>
     <style name="Theme.Inventario.Base" parent="android:style/Theme.Material.Light.NoActionBar" />
 </resources>

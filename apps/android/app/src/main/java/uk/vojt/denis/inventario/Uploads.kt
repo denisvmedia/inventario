@@ -11,6 +11,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -22,8 +24,8 @@ import org.json.JSONObject
 /** Where files go: to [item], or to the inventory itself when it is empty. [backup] marks a backup to import. */
 internal data class UploadTarget(val account: String, val group: String, val item: String = "", val backup: Boolean = false)
 
-/** A file on its way to the server. */
-internal class Upload(val id: String, val target: UploadTarget, file: StagedFile?, var sent: String = "", var tried: Boolean = false) {
+/** A file on its way to the server. [sent] is its id there, and [tried] the moment when it first left this phone. */
+internal class Upload(val id: String, val target: UploadTarget, file: StagedFile?, @Volatile var sent: String = "", @Volatile var tried: Long = 0) {
     /** The copy on this phone, or null while it is being made. */
     var file by mutableStateOf(file)
     var failure by mutableStateOf<Failure?>(null)
@@ -52,7 +54,9 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         stored.filter { it.extension != "json" && it.nameWithoutExtension !in known }.forEach(File::delete)
     }
 
-    fun of(account: String, group: String): List<Upload> = entries.filter { it.target.account == account && it.target.group == group }
+    fun of(account: String): List<Upload> = entries.filter { it.target.account == account }
+
+    fun of(account: String, group: String): List<Upload> = of(account).filter { it.target.group == group }
 
     fun add(target: UploadTarget, files: List<StagedFile>) {
         files.forEach { staged ->
@@ -96,8 +100,8 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         record(upload).delete()
     }
 
-    /** Files of another server or account do not stay on this phone. */
-    fun keepOnly(account: (String) -> Boolean) = discard(entries.filterNot { account(it.target.account) })
+    /** Files of another server or account do not stay on this phone. Returns how many were deleted. */
+    fun keepOnly(account: (String) -> Boolean): Int = entries.filterNot { account(it.target.account) }.also(::discard).size
 
     private fun record(upload: Upload) = File(folder, "${upload.id}.json")
 
@@ -123,7 +127,7 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         val values = JSONObject(record.readText())
         return Upload(record.nameWithoutExtension, UploadTarget(values.getString("account"), values.getString("group"), values.text("item"),
             values.optBoolean("backup")), StagedFile(file, values.getString("title"), values.getString("mime")), values.text("sent"),
-            values.optBoolean("tried"))
+            values.optLong("tried"))
     }
 
     private fun run() {
@@ -158,18 +162,27 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
         val (_, group, item, backup) = upload.target
         val api = InventoryApi(connection)
         // A file that is already on the server is not sent again. The answer to the last try can be lost on the way.
-        if (upload.sent.isEmpty() && upload.tried && !backup) upload.sent = api.unusedCopy(group, staged.file).orEmpty()
+        if (upload.sent.isEmpty() && upload.tried > 0) {
+            val taken = entries.map(Upload::sent).toSet()
+            upload.sent = api.unusedCopy(group, staged.file, Instant.ofEpochMilli(upload.tried) - CLOCKS, taken).orEmpty()
+            if (upload.sent.isNotEmpty()) write(upload, staged)
+        }
         if (upload.sent.isEmpty()) {
-            upload.tried = true
-            write(upload, staged)
             upload.sent = if (backup) connection.send(staged.file, staged.title, "application/octet-stream", "file", "g", group, "uploads", "restores")
                 .let { it.optJSONObject("attributes") ?: it.resource().attributes() }.strings("fileNames").first()
-            else connection.upload(group, staged.file, staged.title, staged.mime).id
+            else connection.upload(group, staged.file, staged.title, staged.mime) {
+                if (upload.tried == 0L) { upload.tried = System.currentTimeMillis(); write(upload, staged) }
+            }.id
             write(upload, staged)
         }
         if (backup) api.act("exports", obj("description" to staged.title, "source_file_name" to staged.title, "source_file_path" to upload.sent),
             "g", group, "exports", "import")
         else if (item.isNotEmpty()) api.attach(group, upload.sent, item, staged.isPhoto)
+    }
+
+    private companion object {
+        /** How far the clocks of the phone and the server may be apart. */
+        val CLOCKS: Duration = Duration.ofMinutes(10)
     }
 }
 

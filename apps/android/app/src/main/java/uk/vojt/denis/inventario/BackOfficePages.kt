@@ -154,7 +154,7 @@ internal fun OfficeInventoryPage(office: Office, id: String, back: () -> Unit, o
                     headlineContent = { Text(person) }, supportingContent = { Text(user?.text("email").orEmpty()) },
                     leadingContent = { Avatar(person, 40.dp, "", own = false) },
                     trailingContent = { Text(roleName(member.text("role")), style = MaterialTheme.typography.labelLarge) },
-                    modifier = Modifier.clickable { chosen = member },
+                    modifier = Modifier.clickable { step = ""; chosen = member },
                 )
             }
         }

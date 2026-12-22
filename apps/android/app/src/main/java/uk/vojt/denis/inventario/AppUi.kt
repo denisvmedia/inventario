@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
@@ -46,6 +47,7 @@ import androidx.navigation.compose.rememberNavController
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -59,11 +61,21 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
     val borrowed by connections.borrowed.collectAsStateWithLifecycle()
     var configuring by rememberSaveable { mutableStateOf(false) }
     var administering by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(administering) {
+        if (!administering) return@LaunchedEffect
+        // The operator signs in again after the app was closed, because that session is not stored.
+        connections.openBackOffice()
+        // Signing out, on whatever screen, also closes the administration.
+        connections.backOffice.first { it == null }
+        administering = false
+    }
     val current = active
     val screens = rememberSaveableStateHolder()
     val stateKey = current?.let { "${it.scope}:${it.account?.id.orEmpty()}" }
     var previousKey by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val resources = LocalResources.current
+    var helping by remember { mutableStateOf(false) }
     LaunchedEffect(stateKey, borrowed?.scope) {
         previousKey?.takeIf { it != stateKey }?.let(screens::removeState)
         previousKey = stateKey
@@ -75,7 +87,10 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
             mediaDirectory(context).listFiles()?.filter { file -> kept.none { it.mediaKey() == file.name } }?.forEach { it.deleteRecursively() }
             File(context.cacheDir, "opened").deleteRecursively()
         }
-        context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } }
+        val lost = context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } }
+        // The time as another user can run out in the middle of an upload.
+        if (helping && lost > 0) Toast.makeText(context, resources.getQuantityString(R.plurals.files_not_sent, lost, lost), Toast.LENGTH_LONG).show()
+        helping = borrowed != null
     }
     val acting = borrowed
     if (acting != null) {
@@ -86,8 +101,6 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
         return
     }
     if (administering && current != null) {
-        // The operator signs in again after the app was closed, because that session is not stored.
-        LaunchedEffect(current.scope) { connections.openBackOffice() }
         val office = operator
         if (office != null) screens.SaveableStateProvider("office-${office.scope}") { BackOffice(office, connections) { administering = false } }
         return
@@ -613,7 +626,7 @@ private fun InventoryWorkspace(
                     composable("backup/{id}") { entry ->
                         Pane { BackupScreen(entry.id(), group, api, message, { nav.popBackStack() }) { reload++ } }
                     }
-                    composable("account") { Pane { AccountScreen(api, groups, message, { nav.popBackStack() }) { nav.navigate(it) } } }
+                    composable("account") { Pane { AccountScreen(api, groups, message, active.borrowed, { nav.popBackStack() }) { nav.navigate(it) } } }
                     composable("two-step") { Pane { TwoStepScreen(api, message) { nav.popBackStack() } } }
                     composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
                     composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }

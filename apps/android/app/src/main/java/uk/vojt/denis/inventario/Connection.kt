@@ -88,12 +88,15 @@ internal fun Throwable.toFailure(): Failure = when (this) {
     else -> Failure.Unexpected
 }
 
-/** Knows whether a request has started to leave this phone. */
-private class Sending : EventListener() {
+/** Knows whether a request has started to leave this phone. [begin] runs right before that. */
+private class Sending(private val begin: () -> Unit = {}) : EventListener() {
     @Volatile var started = false
         private set
 
-    override fun requestHeadersStart(call: Call) { started = true }
+    override fun requestHeadersStart(call: Call) {
+        begin()
+        started = true
+    }
 }
 
 internal class Connection(
@@ -146,12 +149,14 @@ internal class Connection(
     private suspend fun <T> send(
         request: Request, http: OkHttpClient = client, read: (Response) -> T,
     ): T = suspendCancellableCoroutine { result ->
+        // A kept connection can be dead when it is used again, for example after the phone slept. Only a read is safe to repeat.
+        val caller = if (request.method == "GET") http.newBuilder().retryOnConnectionFailure(true).build() else http
         synchronized(lock) {
             if (closed || !result.isActive) {
                 result.cancel()
                 return@synchronized
             }
-            val call = http.newCall(request)
+            val call = caller.newCall(request)
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
@@ -348,10 +353,12 @@ internal class Connection(
             json(url, method, body?.body() ?: if (method == "GET") null else emptyBody, auth).json
         }
 
-    suspend fun upload(group: String, file: File, name: String, mime: String): Attachment = authorized { auth ->
+    /** [begin] runs on another thread right before the file leaves this phone. */
+    suspend fun upload(group: String, file: File, name: String, mime: String, begin: () -> Unit = {}): Attachment = authorized { auth ->
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", name, file.asRequestBody(mime.toMediaType())).build()
-        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth, http = transfers).json)
+        val http = transfers.newBuilder().eventListener(Sending(begin)).build()
+        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth, http = http).json)
     }
 
     /** Sends one file to an endpoint outside the file store of an inventory. */

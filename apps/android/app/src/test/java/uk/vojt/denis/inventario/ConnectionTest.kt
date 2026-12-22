@@ -2,6 +2,7 @@ package uk.vojt.denis.inventario
 
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeout
@@ -293,6 +294,64 @@ class ConnectionTest {
             assertNull(connections.borrowed.value)
             assertNotNull("the operator is still signed in", connections.backOffice.value!!.account)
             assertEquals("A", connections.shown!!.account!!.id)
+        }
+    }
+
+    @Test fun aForgottenPinEndsTheOperatorsSessionsToo() = runBlocking {
+        servers { a, _ ->
+            // The owner's own session has expired, so there is nobody to sign out but the operator.
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", null)))
+            connections.openBackOffice()
+            a.enqueue(operatorReply("ops"))
+            connections.backOffice.value!!.connection.login("ops@example.org", "fixture")
+            a.enqueue(response("""{"user":{"id":"B","email":"member@example.org"},"access_token":"access-B","csrf_token":"csrf-B","expires_in":1800}"""))
+            connections.actAs("B")
+            repeat(2) { nextRequest(a) }
+
+            a.enqueue(response("{}"))
+            a.enqueue(MockResponse().setResponseCode(204))
+            connections.signOutAll()
+            assertNull(connections.borrowed.value)
+            assertNull(connections.backOffice.value)
+            assertNull(connections.shown!!.account)
+            assertEquals("/api/v1/admin/impersonation/end", nextRequest(a).path)
+            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
+        }
+    }
+
+    @Test fun signingOutOrChangingTheServerEndsTheOperatorsSession() = runBlocking {
+        servers { a, b ->
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", session("A"))))
+            suspend fun operator() {
+                connections.openBackOffice()
+                a.enqueue(operatorReply("ops"))
+                connections.backOffice.value!!.connection.login("ops@example.org", "fixture")
+                nextRequest(a)
+                a.enqueue(MockResponse().setResponseCode(204))
+            }
+            operator()
+            a.enqueue(MockResponse().setResponseCode(204))
+            connections.signOut(connections.active.value!!)
+            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
+            assertEquals("/api/v1/auth/logout", nextRequest(a).path)
+            assertNull(connections.backOffice.value)
+
+            operator()
+            connections.select(endpoint(b))
+            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
+            assertNull(connections.backOffice.value)
+        }
+    }
+
+    @Test fun aKeptConnectionThatDiedDoesNotFailTheNextRead() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            // The phone and the server can both drop a connection that nobody uses.
+            a.enqueue(response("{}").setSocketPolicy(SocketPolicy.DISCONNECT_AT_END))
+            a.enqueue(response("""{"data":[]}"""))
+            connection.api("groups")
+            delay(200)
+            assertTrue(connection.api("groups").has("data"))
         }
     }
 

@@ -906,6 +906,10 @@
         <item quantity="one">Leave the camera and delete %d photo?</item>
         <item quantity="other">Leave the camera and delete %d photos?</item>
     </plurals>
+    <plurals name="files_not_sent">
+        <item quantity="one">%d file was not sent. The time as this user is over.</item>
+        <item quantity="other">%d files were not sent. The time as this user is over.</item>
+    </plurals>
     <plurals name="unsent_files_deleted">
         <item quantity="one">%d file that is not on the server yet is deleted.</item>
         <item quantity="other">%d files that are not on the server yet are deleted.</item>

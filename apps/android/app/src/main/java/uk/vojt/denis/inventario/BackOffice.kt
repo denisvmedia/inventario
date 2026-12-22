@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -16,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,10 +39,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val PLATFORM_ADMIN = "platform_admin"
+
 /** What the pages of the server administration share. */
-internal class Office(val api: InventoryApi, val message: SnackbarHostState, private val scope: CoroutineScope, private val text: (Int) -> String) {
+internal class Office(
+    val api: InventoryApi, role: String, val message: SnackbarHostState, private val scope: CoroutineScope, private val text: (Int) -> String,
+) {
     /** A support agent looks and helps, but does not change tenants or act as somebody else. The server decides, this only hides buttons. */
-    var full by mutableStateOf(true)
+    var full by mutableStateOf(role == PLATFORM_ADMIN)
 
     /** Goes up after every change, so that the pages below the open one read their lists again. */
     var changes by mutableIntStateOf(0)
@@ -61,9 +68,9 @@ internal fun BackOffice(current: Active, connections: Connections, close: () -> 
     val message = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val office = remember(current.connection) { Office(InventoryApi(current.connection), message, scope) { resources.getString(it) } }
+    val office = remember(current.connection) { Office(InventoryApi(current.connection), current.account.role, message, scope) { resources.getString(it) } }
     val profile = rememberLoaded(office) { Record.of(office.api.call("backoffice", "auth", "me")) }.value
-    LaunchedEffect(profile) { if (profile != null) office.full = profile.text("role") == "platform_admin" }
+    LaunchedEffect(profile) { if (profile != null) office.full = profile.text("role") == PLATFORM_ADMIN }
     val nav = rememberNavController()
     fun open(kind: String, id: String) = nav.navigate("$kind/${encodeRoute(id)}")
     fun back() { nav.popBackStack() }
@@ -94,7 +101,13 @@ private fun OperatorSignIn(connection: Connection, close: () -> Unit) {
     var backup by rememberSaveable { mutableStateOf(false) }
     val mutation = rememberMutation()
     val second = token.isNotEmpty()
-    fun leave() { if (second) { token = ""; code = ""; mutation.reset() } else close() }
+    fun leave() {
+        when {
+            !second -> close()
+            // A code that is on its way signs the operator in, so the page waits for the answer.
+            !mutation.busy -> { token = ""; code = ""; mutation.reset() }
+        }
+    }
     BackHandler(onBack = ::leave)
     fun submit() = mutation.run({}) {
         val result = try {
@@ -158,14 +171,14 @@ private fun OfficeHome(
         val account = current.account
         val texts = listOfNotNull(
             R.string.email to account?.email.orEmpty(),
-            profile?.let { R.string.role to stringResource(if (it.text("role") == "platform_admin") R.string.platform_admin else R.string.support_agent) },
+            profile?.let { R.string.role to stringResource(if (it.text("role") == PLATFORM_ADMIN) R.string.platform_admin else R.string.support_agent) },
             profile?.let { R.string.two_step to stringResource(if (it.flag("mfa_enforced")) R.string.two_step_required else R.string.two_step_optional) },
             profile?.text("last_login_at")?.takeIf(String::isNotBlank)?.let { R.string.last_sign_in to momentText(it) },
         )
         Text(account?.name.orEmpty(), Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.titleMedium)
         texts.forEach { (label, text) -> Fact(label, text, 24.dp) }
         SheetAction(Glyph.Logout, stringResource(R.string.sign_out), stringResource(R.string.operator_sign_out_hint), enabled = !mutation.busy) {
-            mutation.run({}) { connections.leaveBackOffice(); close() }
+            mutation.run({}) { connections.leaveBackOffice() }
         }
     }
 }
@@ -326,15 +339,13 @@ private fun jobType(key: String) = jobTypes[key]?.let { stringResource(it) } ?: 
 private fun JobList(office: Office, bottom: Dp, open: (String, String) -> Unit) {
     var type by rememberSaveable { mutableStateOf("") }
     var tenant by rememberSaveable { mutableStateOf("") }
+    var tenantName by rememberSaveable { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf("") }
     var clearing by rememberSaveable { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Record?>(null) }
-    val tenants = rememberLoaded(office) {
-        office.api.records("admin", "tenants", query = mapOf("per_page" to "100", "sort" to "name")).associate { it.id to it.text("name") }
-    }.value.orEmpty()
     val list = rememberOfficeList(office, "admin", "failed-jobs", query = mapOf("type" to type, "tenantID" to tenant))
     val typeText = if (type.isEmpty()) stringResource(R.string.all_kinds) else jobType(type)
-    val tenantText = tenants[tenant] ?: stringResource(R.string.all_tenants)
+    val tenantText = tenantName.ifEmpty { stringResource(R.string.all_tenants) }
     OfficeList(list, null, 0, R.string.failed_jobs_empty, Glyph.CheckCircle, bottom, list::again, {
         LazyRow(Modifier.padding(top = 8.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { PickChip(typeText, type.isNotEmpty()) { picking = "type" } }
@@ -360,11 +371,32 @@ private fun JobList(office: Office, bottom: Dp, open: (String, String) -> Unit) 
     when (picking) {
         "type" -> ChoiceSheet(stringResource(R.string.job_kind), listOf(Choice("", stringResource(R.string.all_kinds))) +
             jobTypes.map { (key, label) -> Choice(key, stringResource(label)) }, type, { picking = "" }) { type = it; picking = "" }
-        "tenant" -> ChoiceSheet(stringResource(R.string.tenant), listOf(Choice("", stringResource(R.string.all_tenants))) +
-            tenants.map { Choice(it.key, it.value) }, tenant, { picking = "" }) { tenant = it; picking = "" }
+        "tenant" -> TenantSheet(office, tenant, { picking = "" }) { id, name -> tenant = id; tenantName = name; picking = "" }
     }
     chosen?.let { JobSheet(office, it, { chosen = null }, open) }
     if (clearing) DiscardOlder(office, type, tenant, "$typeText · $tenantText") { clearing = false }
+}
+
+/** One tenant, or all of them. A server can have more tenants than one page holds, so the sheet has a search. */
+@Composable
+private fun TenantSheet(office: Office, chosen: String, close: () -> Unit, choose: (String, String) -> Unit) {
+    var search by rememberSaveable { mutableStateOf("") }
+    val list = rememberOfficeList(office, "admin", "tenants", search = search, query = mapOf("sort" to "name"))
+    val clear = ListItemDefaults.colors(containerColor = Color.Transparent)
+    AppSheet(close, stringResource(R.string.tenant)) {
+        Box(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp)) { SearchPill(search, { search = it.take(100) }, stringResource(R.string.search_tenants)) }
+        LazyColumn(Modifier.weight(1f, fill = false).heightIn(min = 320.dp)) {
+            if (search.isBlank()) item {
+                ListItem(headlineContent = { Text(stringResource(R.string.all_tenants)) }, leadingContent = { RadioButton(chosen.isEmpty(), null) },
+                    modifier = Modifier.clickable { choose("", "") }.padding(horizontal = 8.dp), colors = clear)
+            }
+            paged(list, Record::id, { EmptyInventory(Glyph.Briefcase, stringResource(R.string.tenants_empty)) }) { row ->
+                ListItem(headlineContent = { Text(row.text("name")) }, supportingContent = { Text(row.text("slug")) },
+                    leadingContent = { RadioButton(chosen == row.id, null) },
+                    modifier = Modifier.clickable { choose(row.id, row.text("name")) }.padding(horizontal = 8.dp), colors = clear)
+            }
+        }
+    }
 }
 
 @Composable
@@ -374,7 +406,7 @@ private fun PickChip(label: String, chosen: Boolean, click: () -> Unit) =
 @Composable
 private fun JobSheet(office: Office, job: Record, close: () -> Unit, open: (String, String) -> Unit) {
     val mutation = rememberMutation()
-    var discarding by rememberSaveable { mutableStateOf(false) }
+    var discarding by remember { mutableStateOf(false) }
     fun act(step: String, done: Int) {
         var text = done
         mutation.run({ close(); office.changed(text) }) {
@@ -463,7 +495,10 @@ private fun DiscardOlder(office: Office, type: String, tenant: String, scope: St
 @Composable
 internal fun ActingBanner(current: Active, connections: Connections) {
     val scope = rememberCoroutineScope()
+    val uploads = LocalContext.current.uploads
     var ending by remember { mutableStateOf(false) }
+    var warning by remember { mutableStateOf(false) }
+    val unsent = uploads.of(current.mediaKey())
     fun end() {
         if (ending) return
         ending = true
@@ -487,9 +522,11 @@ internal fun ActingBanner(current: Active, connections: Connections) {
             val minutes = (left.coerceAtLeast(0) / 1000).let { "%d:%02d".format(it / 60, it % 60) }
             val description = stringResource(R.string.acting_left, minutes)
             Text(minutes, Modifier.semantics { contentDescription = description }, style = MaterialTheme.typography.labelLarge)
-            TextButton(::end, enabled = !ending, colors = ButtonDefaults.textButtonColors(contentColor = colors.onTertiaryContainer)) {
+            TextButton({ if (unsent.isEmpty()) end() else warning = true }, enabled = !ending, colors = ButtonDefaults.textButtonColors(contentColor = colors.onTertiaryContainer)) {
                 Text(stringResource(R.string.acting_end))
             }
         }
     }
+    if (warning) ConfirmInventoryAction(R.string.acting_end, pluralStringResource(R.plurals.unsent_files_deleted, unsent.size, unsent.size), ending, null,
+        { warning = false }) { uploads.discard(unsent); end() }
 }

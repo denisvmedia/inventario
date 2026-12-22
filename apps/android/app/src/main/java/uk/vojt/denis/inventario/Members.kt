@@ -69,7 +69,7 @@ internal fun MembersScreen(
                     supportingContent = { Text(user?.text("email").orEmpty()) },
                     leadingContent = { Avatar(name, 40.dp, "", own = own) },
                     trailingContent = { Text(roleName(member.text("role")), style = MaterialTheme.typography.labelLarge) },
-                    modifier = Modifier.clickable(enabled = editable) { chosen = member },
+                    modifier = Modifier.clickable(enabled = editable) { step = ""; chosen = member },
                 )
             }
             if (!invites.isNullOrEmpty()) item { SectionLabel(stringResource(R.string.pending_invites)) }

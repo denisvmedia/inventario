@@ -56,7 +56,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The account as the profile endpoint gives it, with fields the session does not keep. */
 @Composable
 internal fun AccountScreen(
-    api: InventoryApi, groups: List<Group>, message: SnackbarHostState, back: () -> Unit, open: (String) -> Unit,
+    api: InventoryApi, groups: List<Group>, message: SnackbarHostState, borrowed: Boolean, back: () -> Unit, open: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -98,8 +98,11 @@ internal fun AccountScreen(
                     connected.ifBlank { stringResource(R.string.connected_none) }) { open("connected") }
                 SettingsRow(Glyph.Devices, stringResource(R.string.sessions), stringResource(R.string.sessions_hint)) { open("sessions") }
                 SettingsRow(Glyph.History, stringResource(R.string.login_history), stringResource(R.string.login_history_hint)) { open("login-history") }
-                SettingsRow(Glyph.Key, stringResource(R.string.api_tokens), stringResource(R.string.api_tokens_hint)) { open("api-tokens") }
-                SettingsRow(Glyph.Backup, stringResource(R.string.personal_export), stringResource(R.string.personal_export_hint)) { open("personal-export") }
+                // The server keeps both from an operator who is signed in as the user.
+                if (!borrowed) {
+                    SettingsRow(Glyph.Key, stringResource(R.string.api_tokens), stringResource(R.string.api_tokens_hint)) { open("api-tokens") }
+                    SettingsRow(Glyph.Backup, stringResource(R.string.personal_export), stringResource(R.string.personal_export_hint)) { open("personal-export") }
+                }
             }
         }
     }

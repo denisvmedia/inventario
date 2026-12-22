@@ -39,6 +39,7 @@ class UploadQueueTest {
         }
     }
 
+    private val picture = java.security.MessageDigest.getInstance("SHA-256").digest("picture".toByteArray()).joinToString("") { "%02x".format(it) }
     private fun photo() = StagedFile(java.io.File.createTempFile("photo-", ".jpg").apply { writeText("picture") }, "Bike.jpg", "image/jpeg")
     private suspend fun until(ready: () -> Boolean) = withTimeout(10_000) { while (!ready()) delay(10) }
     private fun ok(json: String = "{}") = MockResponse().setHeader("Content-Type", "application/json").setBody(json)
@@ -84,13 +85,14 @@ class UploadQueueTest {
         until { first.of(target.account, "home").single().failure == Failure.Network }
         server.takeRequest()
 
-        // The first file has the same content but belongs to another item, and the second is another picture.
+        // Not the file that arrived: one of another item, another picture, and one that was there long before.
         val sum = "0a0ae9f2a6772942557ab5355d76af442f8f65e01f0a0ae9f2a6772942557ab5"
-        val picture = java.security.MessageDigest.getInstance("SHA-256").digest("picture".toByteArray()).joinToString("") { "%02x".format(it) }
+        val now = java.time.Instant.now()
         server.enqueue(ok("""{"data":[
-            {"id":"used","attributes":{"sha256":"$picture","links":[{"id":"l","entity_type":"commodity","entity_id":"item-9"}]}},
-            {"id":"other","attributes":{"sha256":"$sum"}},
-            {"id":"arrived","attributes":{"sha256":"$picture"}}]}"""))
+            {"id":"used","attributes":{"sha256":"$picture","links":[{"id":"l","entity_type":"commodity","entity_id":"item-9"}],"created_at":"$now"}},
+            {"id":"other","attributes":{"sha256":"$sum","created_at":"$now"}},
+            {"id":"old","attributes":{"sha256":"$picture","created_at":"${now.minusSeconds(3600)}"}},
+            {"id":"arrived","attributes":{"sha256":"$picture","created_at":"$now"}}]}"""))
         server.enqueue(ok())
         val second = open()
         second.retry(second.of(target.account, "home"))
@@ -98,6 +100,45 @@ class UploadQueueTest {
         assertTrue(server.takeRequest().path!!.contains("/files?"))
         assertTrue("the file is linked, not sent", server.takeRequest().path!!.endsWith("/files/arrived/links"))
         assertEquals(0, second.size)
+    }
+
+    @Test fun anUploadDoesNotTakeTheFileOfAnotherOne() = queues { server, target, open ->
+        val queue = open()
+        val second = target.copy(item = "item-2")
+        // The first file arrives but cannot be attached. The answer about the second one is lost.
+        server.enqueue(ok(uploaded))
+        server.enqueue(MockResponse().setResponseCode(500))
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        queue.add(target, listOf(photo()))
+        queue.add(second, listOf(photo()))
+        until { queue.of(target.account, "home").all { it.failure != null } }
+        repeat(3) { server.takeRequest() }
+
+        server.enqueue(ok("""{"data":[{"id":"file-1","attributes":{"sha256":"$picture","created_at":"${java.time.Instant.now()}"}}]}"""))
+        server.enqueue(ok(uploaded.replace("file-1", "file-2")))
+        server.enqueue(ok())
+        queue.retry(queue.of(target.account, "home").filter { it.target == second })
+        until { queue.finished == 1 }
+        assertTrue(server.takeRequest().path!!.contains("/files?"))
+        assertTrue(server.takeRequest().path!!.endsWith("/uploads/file"))
+        assertTrue(server.takeRequest().path!!.endsWith("/files/file-2/links"))
+        assertEquals(listOf(target), queue.of(target.account, "home").map(Upload::target))
+    }
+
+    @Test fun aFileThatNeverLeftIsSentWithoutASearch() = queues { server, target, open ->
+        val address = server.port
+        server.shutdown()
+        val queue = open()
+        queue.add(target, listOf(photo()))
+        until { queue.of(target.account, "home").single().failure == Failure.Network }
+        MockWebServer().use { back ->
+            back.start(address)
+            back.enqueue(ok(uploaded))
+            back.enqueue(ok())
+            queue.retry(queue.of(target.account, "home"))
+            until { queue.finished == 1 }
+            assertTrue(back.takeRequest().path!!.endsWith("/uploads/file"))
+        }
     }
 
     @Test fun oneBadFileDoesNotStopTheOthers() = queues { server, target, open ->
