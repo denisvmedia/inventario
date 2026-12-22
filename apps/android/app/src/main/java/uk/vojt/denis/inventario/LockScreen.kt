@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.ui.unit.Dp
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -147,6 +148,12 @@ internal fun PinEntry(
         if (pin.length == length) submit()
     }
     fun erase() { pin = pin.dropLast(1) }
+    val finish: @Composable () -> Unit = {
+        if (length == null) Button(::submit, Modifier.width(256.dp), enabled = pin.length >= AppLock.SHORTEST) {
+            Text(stringResource(R.string.lock_continue))
+        }
+        footer()
+    }
     val head: @Composable () -> Unit = {
         Column(Modifier.widthIn(max = 340.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (brand) GlyphTile(Glyph.Lock, 56.dp, 28.dp)
@@ -167,28 +174,24 @@ internal fun PinEntry(
                 color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
         }
     }
-    val pad: @Composable () -> Unit = {
+    val pad: @Composable (Dp) -> Unit = { size ->
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf("123", "456", "789").forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { row.forEach { digit -> DigitKey(digit, enabled) { type(digit) } } }
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { row.forEach { digit -> DigitKey(digit, size, enabled) { type(digit) } } }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(size), contentAlignment = Alignment.Center) {
                     if (fingerprint != null) IconButton(fingerprint, Modifier.fillMaxSize()) {
                         GlyphIcon(Glyph.Fingerprint, Modifier.size(32.dp), stringResource(R.string.lock_fingerprint), MaterialTheme.colorScheme.primary)
                     }
                 }
-                DigitKey('0', enabled) { type('0') }
-                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                DigitKey('0', size, enabled) { type('0') }
+                Box(Modifier.size(size), contentAlignment = Alignment.Center) {
                     if (pin.isNotEmpty()) IconButton(::erase, Modifier.fillMaxSize()) {
                         GlyphIcon(Glyph.Backspace, Modifier.size(28.dp), stringResource(R.string.lock_erase))
                     }
                 }
             }
-            if (length == null) Button(::submit, Modifier.width(256.dp), enabled = pin.length >= AppLock.SHORTEST) {
-                Text(stringResource(R.string.lock_continue))
-            }
-            footer()
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().focusRequester(focus).onKeyEvent { event ->
@@ -202,16 +205,20 @@ internal fun PinEntry(
         }
         true
     }.focusable(), contentAlignment = Alignment.Center) {
-        if (maxHeight < 560.dp && maxWidth > maxHeight) Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { head(); pad() }
-        else Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp)) { head(); pad() }
+        // On a low screen the keys stand beside the title and shrink until all four rows fit.
+        val key = ((maxHeight - 52.dp) / 4).coerceIn(48.dp, 72.dp)
+        if (maxHeight < 560.dp && maxWidth > maxHeight) Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { head(); finish() }
+            pad(key)
+        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) { head(); pad(72.dp); finish() }
     }
 }
 
 @Composable
-private fun DigitKey(digit: Char, enabled: Boolean, press: () -> Unit) = FilledTonalButton(
-    press, Modifier.size(72.dp), enabled = enabled, shape = CircleShape, contentPadding = PaddingValues(0.dp),
+private fun DigitKey(digit: Char, size: Dp, enabled: Boolean, press: () -> Unit) = FilledTonalButton(
+    press, Modifier.size(size), enabled = enabled, shape = CircleShape, contentPadding = PaddingValues(0.dp),
     colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface),
 ) { Text(digit.toString(), style = MaterialTheme.typography.headlineMedium) }
