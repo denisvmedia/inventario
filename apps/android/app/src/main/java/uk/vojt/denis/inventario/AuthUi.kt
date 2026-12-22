@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +49,8 @@ internal fun Failure.message(): Int = when (this) {
     Failure.SsoPendingApproval -> R.string.sso_pending_approval
     Failure.ExportChanged -> R.string.export_changed
     Failure.BatchChanged -> R.string.batch_changed
+    Failure.ScanUnavailable -> R.string.scan_unavailable
+    Failure.ScanFailed -> R.string.scan_failed
 }
 
 internal suspend fun attempt(report: (Failure) -> Unit, work: suspend () -> Unit) {
@@ -158,7 +158,7 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    GlyphIcon(Glyph.CheckCircle, Modifier.size(18.dp))
                     Text(stringResource(R.string.connected), style = MaterialTheme.typography.labelLarge)
                 }
             }

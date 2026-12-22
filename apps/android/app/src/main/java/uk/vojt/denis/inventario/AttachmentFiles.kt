@@ -1,10 +1,15 @@
 package uk.vojt.denis.inventario
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
@@ -17,7 +22,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-internal data class StagedFile(val file: File, val title: String, val mime: String)
+/** A file on this device that waits for its upload. */
+internal data class StagedFile(val file: File, val title: String, val mime: String) {
+    val isPhoto get() = mime.startsWith("image/")
+}
+
+private const val SCAN_FILE_LIMIT = 10L * 1024 * 1024
+internal const val SCAN_PHOTO_COUNT = 5
+private val scanTypes = setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf")
+
+internal fun StagedFile.canScan() = mime in scanTypes
 
 internal fun captureDirectory(context: Context, scope: String) =
     File(context.filesDir, "capture/$scope").apply { mkdirs() }
@@ -53,19 +67,53 @@ internal suspend fun stageFile(
     }
 }
 
-private fun decodeBounded(file: File, side: Int): Bitmap? {
-    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.path, size)
-    if (size.outWidth <= 0 || size.outHeight <= 0) return null
-    var sample = 1
-    while (maxOf(size.outWidth, size.outHeight) / sample > side * 2) sample *= 2
-    return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+/** Decodes a picture upright, with its longer side close to [side] pixels. */
+internal fun decodePhoto(file: File, side: Int): Bitmap? = runCatching {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+            val longest = maxOf(info.size.width, info.size.height)
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            if (longest > side) decoder.setTargetSize(
+                (info.size.width.toLong() * side / longest).toInt().coerceAtLeast(1),
+                (info.size.height.toLong() * side / longest).toInt().coerceAtLeast(1),
+            )
+        }
+    } else {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, size)
+        var sample = 1
+        while (maxOf(size.outWidth, size.outHeight) / sample > side * 2) sample *= 2
+        val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+        val degrees = when (ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (degrees == 0f) bitmap
+        else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees) }, true)
+    }
+}.getOrNull()
+
+/** Smaller upright copies for recognition; the originals are uploaded with the item. */
+internal suspend fun scanCopies(context: Context, files: List<StagedFile>): List<StagedFile> = withContext(Dispatchers.IO) {
+    files.filter(StagedFile::canScan).take(SCAN_PHOTO_COUNT).map { staged ->
+        val photo = if (staged.isPhoto) decodePhoto(staged.file, 2048) else null
+        if (photo == null) {
+            if (staged.file.length() > SCAN_FILE_LIMIT) throw AppError(Failure.TooLarge)
+            return@map staged
+        }
+        val copy = File.createTempFile("scan-", ".jpg", context.cacheDir)
+        copy.outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        photo.recycle()
+        StagedFile(copy, staged.title.substringBeforeLast('.') + ".jpg", "image/jpeg")
+    }
 }
 
 internal suspend fun readQr(context: Context, scope: String, uri: Uri): String = withContext(Dispatchers.IO) {
     val staged = stageFile(context, scope, uri)
     try {
-        val map = decodeBounded(staged.file, 1000) ?: throw AppError(Failure.Label)
+        val map = decodePhoto(staged.file, 1400) ?: throw AppError(Failure.Label)
         try {
             val pixels = IntArray(map.width * map.height)
             map.getPixels(pixels, 0, map.width, 0, 0, map.width, map.height)
@@ -79,65 +127,38 @@ internal suspend fun readQr(context: Context, scope: String, uri: Uri): String =
     } finally { staged.file.delete() }
 }
 
-internal suspend fun thumbnail(context: Context, connection: Connection, group: String, attachment: Attachment): Bitmap? =
-    loadPreview(context, 180) { file ->
-        connection.download(group, attachment, thumbnail = true) { response -> writePreview(response, file) }
-    }
-
-internal suspend fun coverBitmap(
-    context: Context, connection: Connection, group: String, cover: ItemCover, size: CoverSize,
-): Bitmap? = loadPreview(context, size.targetPixels) { file ->
-    connection.downloadCover(group, cover, size) { response ->
-        // The server returns a temporary GIF while it generates the requested JPEG.
-        val type = response.body.contentType()
-        if (type?.type == "image" && type.subtype == "jpeg") writePreview(response, file)
-    }
+private fun Attachment.fileName(): String {
+    val name = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ").trim().ifBlank { id }
+    val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+    return if (extension == null || name.endsWith(".$extension", ignoreCase = true) || extension == "jpg" &&
+        name.endsWith(".jpeg", ignoreCase = true)) name else "$name.$extension"
 }
 
-private suspend fun loadPreview(context: Context, side: Int, download: suspend (File) -> Unit): Bitmap? =
-    withContext(Dispatchers.IO) {
-        val local = File.createTempFile("preview-", ".image", context.cacheDir)
-        try {
-            download(local)
-            if (local.length() == 0L) null else decodeBounded(local, side)
-        } finally { local.delete() }
-    }
-
-private fun writePreview(response: okhttp3.Response, file: File) {
-    val limit = 6L * 1024 * 1024
-    if (response.body.contentLength() > limit) throw AppError(Failure.TooLarge)
-    response.body.byteStream().use { input ->
-        file.outputStream().use { output ->
-            val buffer = ByteArray(8192)
-            var remaining = limit
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                remaining -= count
-                if (remaining < 0) throw AppError(Failure.TooLarge)
-                output.write(buffer, 0, count)
-            }
-        }
-    }
+/** Hands a copy with a readable name to another app. */
+private suspend fun sharedCopy(context: Context, source: File, attachment: Attachment): Uri = withContext(Dispatchers.IO) {
+    val directory = File(context.cacheDir, "opened/${attachment.id.asFileName()}").apply { mkdirs() }
+    localUri(context, source.copyTo(File(directory, attachment.fileName()), overwrite = true))
 }
 
-internal suspend fun openFile(context: Context, connection: Connection, group: String, attachment: Attachment) {
-    val directory = File(context.cacheDir, "opened").apply { mkdirs() }
-    val extension = attachment.mime.substringAfterLast('/').filter { it.isLetterOrDigit() }.take(12)
-    val file = File.createTempFile("document-", ".${extension.ifBlank { "bin" }}", directory)
+internal suspend fun shareFile(context: Context, source: File, attachment: Attachment) {
+    val uri = sharedCopy(context, source, attachment)
+    val type = attachment.mime.ifBlank { "application/octet-stream" }
+    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+        setType(type)
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = android.content.ClipData.newRawUri(attachment.title, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }, null))
+}
+
+internal suspend fun openElsewhere(context: Context, source: File, attachment: Attachment) {
+    val uri = sharedCopy(context, source, attachment)
     try {
-        connection.download(group, attachment, thumbnail = false) { response ->
-            file.outputStream().use { sink -> response.body.byteStream().copyTo(sink) }
-        }
         context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(localUri(context, file), attachment.mime.ifBlank { "application/octet-stream" })
+            setDataAndType(uri, attachment.mime.ifBlank { "application/octet-stream" })
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
-    } catch (error: android.content.ActivityNotFoundException) {
-        file.delete()
+    } catch (_: ActivityNotFoundException) {
         throw AppError(Failure.Missing)
-    } catch (error: Exception) {
-        file.delete()
-        throw error
     }
 }

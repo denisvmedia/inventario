@@ -5,7 +5,12 @@ import org.json.JSONArray
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-internal class InventoryApi(private val connection: Connection) {
+internal class InventoryApi(val connection: Connection) {
+    suspend fun call(
+        vararg path: String, method: String = "GET", body: JSONObject? = null, query: Map<String, String> = emptyMap(),
+        repeatedQuery: List<Pair<String, String>> = emptyList(),
+    ): JSONObject = connection.api(*path, method = method, body = body, query = query, repeatedQuery = repeatedQuery)
+
     suspend fun groups(): List<Group> = buildList {
         var page = 1
         do {
@@ -118,13 +123,6 @@ internal class InventoryApi(private val connection: Connection) {
         }
         val total = body.optJSONObject("meta")?.optInt("total", rows.size) ?: rows.size
         return Page(rows, kind != TrackingKind.Upcoming && page * 30 < total, total)
-    }
-
-    suspend fun itemTracking(group: String, id: String): List<TrackingEntry> = coroutineScope {
-        val loans = async { connection.api("g", group, "commodities", id, "loans").rows() }
-        val services = async { connection.api("g", group, "commodities", id, "services").rows() }
-        loans.await().filter { it.text("returned_at").isBlank() }.map { readTrackingEntry(TrackingKind.Loans, it) } +
-            services.await().filter { it.text("returned_at").isBlank() }.map { readTrackingEntry(TrackingKind.Service, it) }
     }
 
     private fun readTrackingEntry(kind: TrackingKind, row: JSONObject): TrackingEntry {
@@ -266,11 +264,16 @@ internal class InventoryApi(private val connection: Connection) {
             body = obj("data" to resource("commodities", attrs, id))).resource())
     }
 
-    suspend fun createDraft(group: String, key: String, fields: ItemFields, type: String): Draft = Wire.draft(
+    suspend fun createDraft(
+        group: String, key: String, fields: ItemFields, type: String, extra: JSONObject = JSONObject(),
+    ): Draft = Wire.draft(
         connection.api("g", group, "drafts", method = "POST",
             body = obj("data" to resource("commodity_drafts", obj("client_key" to key,
-                "values" to Wire.draftValues(fields, type))))),
+                "values" to Wire.draftValues(fields, type, extra))))),
     )
+
+    suspend fun scan(group: String, photos: List<StagedFile>): List<ScannedProduct> =
+        Wire.scannedProducts(connection.scan(group, photos))
 
     suspend fun inbox(group: String, reason: String, page: Int): Page<InboxEntry> {
         val query = mutableMapOf("page" to page.toString(), "per_page" to "30")
@@ -300,8 +303,8 @@ internal class InventoryApi(private val connection: Connection) {
     suspend fun batch(group: String, id: String): Batch =
         readBatch(connection.api("g", group, "intake", "sessions", id))
 
-    suspend fun startBatch(group: String, fileId: String, key: String): String {
-        val source = obj("file_ids" to JSONArray(listOf(fileId)))
+    suspend fun startBatch(group: String, files: List<String>, key: String): String {
+        val source = obj("file_ids" to JSONArray(files))
         return connection.api("g", group, "intake", "sessions", method = "POST",
             body = obj("data" to resource("intake_sessions", obj("client_key" to key,
                 "sources" to JSONArray(listOf(source)))))).resource().getString("id")

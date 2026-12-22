@@ -1,211 +1,184 @@
 package uk.vojt.denis.inventario
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+private enum class FileStep { Menu, Rename, Trash, Scan }
+
 @Composable
 internal fun FilesScreen(
-    active: Active, group: Group, api: InventoryApi, reload: Int, refresh: () -> Unit, message: SnackbarHostState,
-    openBatch: (String) -> Unit,
+    active: Active, group: Group, api: InventoryApi, photos: Photos, reload: Int, refresh: () -> Unit, message: SnackbarHostState,
+    view: (List<Attachment>, Int) -> Unit, openBatch: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     var search by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("") }
-    var page by remember(api, search, type, reload) { mutableIntStateOf(1) }
-    var rows by remember(api, search, type, reload) { mutableStateOf<List<Attachment>?>(null) }
-    var more by remember(api, search, type, reload) { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    var failure by remember { mutableStateOf<Failure?>(null) }
-    var uploadError by remember { mutableStateOf<Failure?>(null) }
-    var pending by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
-    var fileAction by remember { mutableStateOf<Attachment?>(null) }
-    var deleting by remember { mutableStateOf(false) }
-    var scanning by remember { mutableStateOf(false) }
-    var scanKey by rememberSaveable { mutableStateOf("") }
-    var title by rememberSaveable { mutableStateOf("") }
-    var actionFailure by remember { mutableStateOf<Failure?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    fun mutate(action: suspend () -> Unit) {
-        saving = true
-        actionFailure = null
-        scope.launch {
-            try {
-                attempt({ actionFailure = it }) {
-                    action()
-                    fileAction = null
-                    refresh()
-                }
-            } finally { saving = false }
-        }
+    var chosen by remember { mutableStateOf<Attachment?>(null) }
+    var step by remember { mutableStateOf(FileStep.Menu) }
+    val list = rememberPaged(api, type, search, reload = reload, wait = if (search.isBlank()) 0 else 250) { page ->
+        api.groupFiles(group.slug, search, type, page)
     }
-    LaunchedEffect(api, search, type, reload, page, retry) {
-        pending = true
-        failure = null
-        try {
-            if (page == 1 && search.isNotBlank()) delay(250)
-            attempt({ failure = it }) {
-                val response = api.groupFiles(group.slug, search, type, page)
-                rows = (rows.orEmpty() + response.entries).distinctBy(Attachment::id)
-                more = response.hasMore
-            }
-        } finally { pending = false }
-    }
-    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+    BackHandler(enabled = search.isNotEmpty()) { search = "" }
+    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
             uploading = true
-            uploadError = null
-            scope.launch {
-                try {
-                    attempt({ uploadError = it }) {
-                        val file = stageFile(context, active.scope, uri, asPhoto = false)
-                        try {
-                            active.connection.upload(group.slug, file.file, file.title, file.mime)
-                        } finally { file.file.delete() }
-                        refresh()
-                        scope.launch { message.showSnackbar(context.getString(R.string.file_uploaded)) }
+            try {
+                attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
+                    uris.forEach { uri ->
+                        val file = stageFile(context, active.scope, uri)
+                        try { active.connection.upload(group.slug, file.file, file.title, file.mime) } finally { file.file.delete() }
                     }
-                } finally { uploading = false }
+                    scope.launch { message.showSnackbar(context.getString(R.string.file_uploaded)) }
+                }
+            } finally {
+                uploading = false
+                refresh()
             }
         }
     }
-
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            Modifier.widthIn(max = 780.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        leadingIcon = { Icon(Icons.Filled.Search, null) },
-                        label = { Text(stringResource(R.string.search_files)) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        shape = MaterialTheme.shapes.large,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(selected = type.isEmpty(), onClick = { type = "" },
-                            label = { Text(stringResource(R.string.all_files)) })
-                        FilterChip(selected = type == "image", onClick = { type = "image" },
-                            label = { Text(stringResource(R.string.photo_files)) })
-                        FilterChip(selected = type == "document", onClick = { type = "document" },
-                            label = { Text(stringResource(R.string.document_files)) })
-                    }
-                    if (group.canWrite) Button(enabled = !uploading, onClick = { document.launch(arrayOf("*/*")) }) {
-                        Icon(Icons.Filled.Add, null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.upload_file))
-                    }
-                    ErrorText(uploadError)
-                    ErrorText(failure)
-                    if (failure != null) TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
-                    if (pending || uploading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    fun hold(file: Attachment) {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        step = FileStep.Menu
+        chosen = file
+    }
+    AppScreen(
+        title = { SearchPill(search, { search = it }, stringResource(R.string.search_files)) },
+        fab = {
+            if (group.canWrite) ExtendedFloatingActionButton(
+                onClick = { if (!uploading) document.launch(arrayOf("*/*")) }, text = { Text(stringResource(R.string.upload_file)) },
+                icon = { if (uploading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    else GlyphIcon(Glyph.Add, description = stringResource(R.string.upload_file)) },
+            )
+        },
+    ) { padding ->
+        val chips: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
+            LazyRow(contentPadding = PaddingValues(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("" to R.string.all_files, "image" to R.string.photo_files, "document" to R.string.document_files),
+                    key = { it.first }) { (key, label) ->
+                    FilterChip(type == key, { type = key }, { Text(stringResource(label)) })
                 }
             }
-            if (rows?.isEmpty() == true && failure == null && !pending) item {
-                EmptyInventory(Glyph.Document, stringResource(R.string.no_files))
-            }
-            items(rows.orEmpty(), key = Attachment::id) { attachment ->
-                AttachmentRow(context, active.connection, group, attachment, open = {
-                    scope.launch {
-                        attempt({ code ->
-                            scope.launch { message.showSnackbar(context.getString(code.message())) }
-                        }) { openFile(context, active.connection, group.slug, attachment) }
+        }
+        val rows = list.rows.orEmpty()
+        Refreshable(list.pulled, { list.pulled = true; refresh() }, padding.calculateTopPadding()) {
+            if (type == "image" && rows.isNotEmpty()) LazyVerticalGrid(
+                GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+                contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
+            ) {
+                item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { chips(16.dp) }
+                itemsIndexed(rows, key = { _, file -> file.id }) { index, file ->
+                    val photo = photos.rememberPreview(file, CoverSize.Tile)
+                    Box(
+                        Modifier.aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainer).testTag("file-tile")
+                            .combinedClickable(onLongClick = { hold(file) }, onClickLabel = stringResource(R.string.open_photo)) { view(rows, index) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (photo != null) Image(photo.asImageBitmap(), file.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        else GlyphIcon(Glyph.Photo, description = file.title, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }, actions = if (group.canWrite) buildList {
-                    add(R.string.rename_file to {
-                        actionFailure = null
-                        deleting = false
-                        scanning = false
-                        title = attachment.title
-                        fileAction = attachment
-                    })
-                    add(R.string.move_to_trash to {
-                        actionFailure = null
-                        deleting = true
-                        scanning = false
-                        fileAction = attachment
-                    })
-                    if (attachment.mime in setOf("image/jpeg", "image/png", "application/pdf")) {
-                        add(R.string.scan_file_for_items to {
-                            actionFailure = null
-                            deleting = false
-                            scanning = true
-                            scanKey = UUID.randomUUID().toString()
-                            fileAction = attachment
-                        })
-                    }
-                } else emptyList())
-            }
-            if (more && failure == null) item {
-                TextButton(enabled = !pending, onClick = { page++ }) { Text(stringResource(R.string.load_more)) }
+                }
+                if (list.more || list.failure != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                    if (list.failure == null) LaunchedEffect(rows.size) { list.page++ }
+                    LoadMoreRow(list.failure, list::retry)
+                }
+            } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
+                item(key = "filters") { chips(16.dp) }
+                paged(list, Attachment::id, { EmptyInventory(Glyph.Documents, stringResource(R.string.no_group_files)) }) { file ->
+                    AttachmentRow(file, photos, menu = if (group.canWrite) { {
+                        IconButton(onClick = { step = FileStep.Menu; chosen = file }) {
+                            GlyphIcon(Glyph.More, description = stringResource(R.string.attachment_actions))
+                        }
+                    } } else null) { view(rows, rows.indexOf(file)) }
+                }
             }
         }
     }
-    fileAction?.let { file ->
-        if (scanning) AlertDialog(
-            onDismissRequest = { if (!saving) fileAction = null },
+    chosen?.let { file -> FileActions(file, step, { step = it }, group, api, { chosen = null }, refresh, openBatch) }
+}
+
+@Composable
+private fun FileActions(
+    file: Attachment, step: FileStep, go: (FileStep) -> Unit, group: Group, api: InventoryApi, close: () -> Unit,
+    refresh: () -> Unit, openBatch: (String) -> Unit,
+) {
+    val mutation = rememberMutation()
+    var title by rememberSaveable(file.id) { mutableStateOf(file.title) }
+    // One key per opened menu, so a repeated tap does not start a second scan.
+    val scanKey = rememberSaveable(file.id) { UUID.randomUUID().toString() }
+    fun finish() { close(); refresh() }
+    when (step) {
+        FileStep.Menu -> AppSheet(close, file.title) {
+            if (!group.canWrite) return@AppSheet
+            if (file.mime in batchTypes) SheetAction(Glyph.Sparkle, stringResource(R.string.scan_file_for_items),
+                stringResource(R.string.scan_file_hint)) { go(FileStep.Scan) }
+            SheetAction(Glyph.Rename, stringResource(R.string.rename_file)) { go(FileStep.Rename) }
+            SheetAction(Glyph.Delete, stringResource(R.string.move_to_trash), danger = true) { go(FileStep.Trash) }
+        }
+        FileStep.Trash -> ConfirmInventoryAction(
+            R.string.move_to_trash, stringResource(R.string.trash_file_confirmation, file.title), mutation.busy, mutation.failure,
+            close = close, confirm = { mutation.run(::finish) { api.trashFile(group.slug, file.id) } },
+        )
+        FileStep.Rename -> AppSheet(close, stringResource(R.string.rename_file)) {
+            SheetForm {
+                OutlinedTextField(title, { title = it.takeRunes(255) }, modifier = Modifier.fillMaxWidth(), enabled = !mutation.busy,
+                    singleLine = true, label = { Text(stringResource(R.string.file_title)) })
+                ErrorText(mutation.failure)
+                Button(enabled = !mutation.busy && title.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+                    onClick = { mutation.run(::finish) { api.renameFile(group.slug, file.id, title) } }) {
+                    Text(stringResource(if (mutation.busy) R.string.saving else R.string.save))
+                }
+            }
+        }
+        FileStep.Scan -> AlertDialog(
+            onDismissRequest = { if (!mutation.busy) close() },
+            icon = { GlyphIcon(Glyph.Sparkle) },
             title = { Text(stringResource(R.string.scan_file_for_items)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.scan_file_confirmation, file.title))
-                    ErrorText(actionFailure)
-                    if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    ErrorText(mutation.failure)
+                    if (mutation.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
-                Button(enabled = !saving, onClick = {
-                    mutate { openBatch(api.startBatch(group.slug, file.id, scanKey)) }
-                }) { Text(stringResource(R.string.scan_file_for_items)) }
+                TextButton(enabled = !mutation.busy, onClick = {
+                    var batch = ""
+                    mutation.run({ close(); openBatch(batch) }) { batch = api.startBatch(group.slug, listOf(file.id), scanKey) }
+                }) { Text(stringResource(R.string.scan)) }
             },
-            dismissButton = {
-                TextButton(enabled = !saving, onClick = { fileAction = null }) { Text(stringResource(R.string.cancel)) }
-            },
-        ) else if (deleting) ConfirmInventoryAction(
-            R.string.move_to_trash, stringResource(R.string.trash_file_confirmation, file.title), saving, actionFailure,
-            close = { fileAction = null }, confirm = { mutate { api.trashFile(group.slug, file.id) } },
-        ) else AlertDialog(
-            onDismissRequest = { if (!saving) fileAction = null },
-            title = { Text(stringResource(R.string.rename_file)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        title, { title = it.takeRunes(255) }, modifier = Modifier.fillMaxWidth(),
-                        enabled = !saving, singleLine = true, label = { Text(stringResource(R.string.file_title)) },
-                    )
-                    ErrorText(actionFailure)
-                    if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-            },
-            confirmButton = {
-                Button(enabled = !saving && title.isNotBlank(), onClick = {
-                    mutate { api.renameFile(group.slug, file.id, title) }
-                }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = {
-                TextButton(enabled = !saving, onClick = { fileAction = null }) { Text(stringResource(R.string.cancel)) }
-            },
+            dismissButton = { TextButton(enabled = !mutation.busy, onClick = close) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

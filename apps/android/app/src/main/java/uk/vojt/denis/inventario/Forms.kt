@@ -1,0 +1,158 @@
+package uk.vojt.denis.inventario
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+internal enum class Input { Text, Notes, Email, Url, Number, Money, Currency, Password, Date, Choice, Options, Switch }
+
+/** One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. */
+internal class FormLine(
+    val key: String, val label: Int, val input: Input = Input.Text, val required: Boolean = false, val limit: Int = 200,
+    val choices: List<Choice> = emptyList(), val hint: Int? = null, val glyph: Glyph = Glyph.List, val title: String? = null,
+    val shown: (Map<String, String>) -> Boolean = { true },
+)
+
+private val ValuesSaver: Saver<Map<String, String>, Any> = mapSaver({ it }, { saved -> saved.mapValues { it.value as String } })
+
+internal fun String.isWebAddress() = trim().toHttpUrlOrNull() != null
+internal fun String.isEmailAddress() = trim().let { '@' in it.drop(1).dropLast(1) && ' ' !in it }
+
+private fun FormLine.problem(value: String): Int? = when {
+    value.isBlank() -> null
+    input == Input.Url && !value.isWebAddress() -> R.string.web_address_error
+    input == Input.Email && !value.isEmailAddress() -> R.string.email_error
+    input == Input.Money && !value.isAmount() -> R.string.amount_error
+    input == Input.Number && (value.toIntOrNull() ?: 0) < 1 -> R.string.amount_error
+    input == Input.Currency && value.length != 3 -> R.string.currency_error
+    else -> null
+}
+
+internal fun formIsValid(lines: List<FormLine>, values: Map<String, String>) = lines.filter { it.shown(values) }.all { line ->
+    val value = values[line.key].orEmpty()
+    (!line.required || value.isNotBlank()) && line.problem(value) == null
+}
+
+@Composable
+internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabled: Boolean, change: (Map<String, String>) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf("") }
+    lines.filter { it.shown(values) }.forEach { line ->
+        val value = values[line.key].orEmpty()
+        fun set(next: String) = change(values + (line.key to next))
+        val name = line.title ?: stringResource(line.label)
+        when (line.input) {
+            Input.Date -> DateField(value, line.label, enabled, required = line.required, name = line.title) { set(it) }
+            Input.Choice -> PickField(line.choices.firstOrNull { it.key == value }?.label.orEmpty(), name,
+                line.choices.firstOrNull { it.key == value }?.glyph ?: line.glyph, enabled) { picking = line.key }
+            Input.Options -> OptionChips(line, name, value, enabled, ::set)
+            Input.Switch -> Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .toggleable(value == "true", enabled, Role.Switch) { set(it.toString()) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                    if (line.hint != null) Text(stringResource(line.hint), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(value == "true", null, enabled = enabled)
+            }
+            else -> {
+                val problem = line.problem(value)
+                val support = problem ?: line.hint
+                OutlinedTextField(
+                    value, { typed ->
+                        set(when (line.input) {
+                            Input.Number -> typed.filter(Char::isDigit).take(5)
+                            Input.Currency -> typed.filter(Char::isLetter).uppercase().take(3)
+                            Input.Money -> typed.take(20)
+                            else -> typed.takeRunes(line.limit)
+                        })
+                    },
+                    Modifier.fillMaxWidth(), enabled = enabled, label = { Text(name) },
+                    singleLine = line.input != Input.Notes, minLines = if (line.input == Input.Notes) 3 else 1,
+                    isError = problem != null, supportingText = support?.let { { Text(stringResource(it)) } },
+                    visualTransformation = if (line.input == Input.Password) PasswordVisualTransformation() else VisualTransformation.None,
+                    shape = MaterialTheme.shapes.medium,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = if (line.input in setOf(Input.Text, Input.Notes)) KeyboardCapitalization.Sentences
+                        else KeyboardCapitalization.None,
+                        keyboardType = when (line.input) {
+                            Input.Email -> KeyboardType.Email
+                            Input.Url -> KeyboardType.Uri
+                            Input.Number -> KeyboardType.Number
+                            Input.Money -> KeyboardType.Decimal
+                            Input.Password -> KeyboardType.Password
+                            else -> KeyboardType.Text
+                        },
+                    ),
+                )
+            }
+        }
+        if (picking == line.key) ChoiceSheet(name, line.choices, value, { picking = "" }) { set(it); picking = "" }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OptionChips(line: FormLine, name: String, value: String, enabled: Boolean, set: (String) -> Unit) {
+    val chosen = value.lines().filter(String::isNotEmpty)
+    Column {
+        Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            line.choices.forEach { choice ->
+                val on = choice.key in chosen
+                FilterChip(on, { set((if (on) chosen - choice.key else chosen + choice.key).joinToString("\n")) },
+                    { Text(choice.label) }, enabled = enabled,
+                    leadingIcon = if (on) { { GlyphIcon(Glyph.Check, Modifier.size(18.dp)) } } else null)
+            }
+        }
+    }
+}
+
+/** A form in a sheet. It stays open, with the reason, when the server refuses the values. */
+@Composable
+internal fun FormSheet(
+    title: String, lines: List<FormLine>, initial: Map<String, String>, mutation: Mutation, close: () -> Unit,
+    action: Int = R.string.save, intro: String? = null, remove: (() -> Unit)? = null, removeLabel: Int = R.string.delete,
+    save: (Map<String, String>) -> Unit,
+) {
+    var values by rememberSaveable(stateSaver = ValuesSaver) { mutableStateOf(initial) }
+    AppSheet({ if (!mutation.busy) close() }, title) {
+        SheetForm {
+            if (intro != null) Text(intro, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FormLines(lines, values, !mutation.busy) { values = it; mutation.reset() }
+            ErrorText(mutation.failure)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (remove != null) OutlinedButton(remove, enabled = !mutation.busy,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Text(stringResource(removeLabel))
+                }
+                Button({ save(values.mapValues { it.value.trim() }) }, Modifier.weight(1f),
+                    enabled = !mutation.busy && formIsValid(lines, values)) {
+                    Text(stringResource(if (mutation.busy) R.string.saving else action))
+                }
+            }
+        }
+    }
+}
+
+/** A list row that opens something. */
+@Composable
+internal fun LinkRow(glyph: Glyph, title: String, description: String? = null, open: () -> Unit) =
+    SettingsRow(glyph, title, description, open)

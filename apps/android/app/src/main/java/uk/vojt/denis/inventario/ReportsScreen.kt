@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -17,8 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.NumberFormat
-import java.util.Currency
 
 internal data class ReportType(val type: ItemType, val count: Int)
 internal data class InventoryReport(
@@ -27,7 +24,7 @@ internal data class InventoryReport(
 )
 
 @Composable
-internal fun ReportsScreen(group: Group, api: InventoryApi) {
+internal fun ReportsScreen(group: Group, api: InventoryApi, back: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var report by remember(api) { mutableStateOf<InventoryReport?>(null) }
@@ -97,63 +94,56 @@ internal fun ReportsScreen(group: Group, api: InventoryApi) {
         }
     }
     val data = report
-    if (data == null && error == null) {
-        Loading()
-        return
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            Modifier.widthIn(max = 780.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+    val colors = MaterialTheme.colorScheme
+    AppScreen(title = { ScreenTitle(stringResource(R.string.reports)) }, back = back) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item {
-                ErrorText(error)
-                if (error != null && data == null) TextButton(onClick = { retry++ }) {
-                    Text(stringResource(R.string.retry))
-                }
+                FailureRow(error, { retry++ })
+                if (data == null && error == null) SkeletonRows(6)
             }
             if (data != null) {
                 item {
-                    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.recorded_inventory_value), style = MaterialTheme.typography.titleMedium)
-                            val value = data.value.toBigDecimalOrNull()
-                            val displayed = if (data.valued == 0 || value == null) stringResource(R.string.unknown_value)
-                            else runCatching {
-                                NumberFormat.getCurrencyInstance().apply { currency = Currency.getInstance(group.currency) }.format(value)
-                            }.getOrElse { "${data.value} ${group.currency}" }
-                            Text(displayed, style = MaterialTheme.typography.headlineLarge)
-                            Text(stringResource(R.string.report_value_coverage, data.valued, data.unknown))
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(R.string.recorded_inventory_value), color = colors.onSurfaceVariant)
+                        Text(if (data.valued == 0) stringResource(R.string.unknown_value) else money(data.value, group.currency),
+                            style = MaterialTheme.typography.displaySmall)
+                        Text(stringResource(R.string.report_value_coverage, data.valued, data.unknown),
+                            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    SectionTitle(stringResource(R.string.report_warranty))
+                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(R.string.warranty_active to data.warranted, R.string.warranty_expiring to data.expiring,
+                            R.string.warranty_expired to data.expired).forEach { (label, count) ->
+                            Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(count.toString(), style = MaterialTheme.typography.headlineSmall)
+                                    Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
+                    SectionTitle(stringResource(R.string.report_counts_by_type))
+                }
+                val total = data.types.sumOf(ReportType::count).coerceAtLeast(1)
+                items(data.types.filter { it.count > 0 }, key = { it.type.slug }) { entry ->
+                    ListItem(
+                        headlineContent = { Text(itemTypeLabel(entry.type)) }, leadingContent = { GlyphTile(itemGlyph(entry.type.slug)) },
+                        supportingContent = {
+                            LinearProgressIndicator({ entry.count / total.toFloat() }, Modifier.fillMaxWidth().padding(top = 6.dp),
+                                drawStopIndicator = {})
+                        },
+                        trailingContent = { Text(entry.count.toString(), style = MaterialTheme.typography.titleMedium) },
+                    )
                 }
                 item {
-                    Text(stringResource(R.string.report_warranty), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.report_warranty_counts, data.warranted, data.expiring, data.expired),
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                item {
-                    Text(stringResource(R.string.report_counts_by_type), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.report_item_total, data.types.sumOf(ReportType::count)),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                items(data.types, key = { it.type.slug }) { entry ->
-                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            GlyphTile(itemGlyph(entry.type.slug))
-                            Text(itemTypeLabel(entry.type), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            Text(entry.count.toString())
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(enabled = !exporting && preparedPath.isBlank(), onClick = ::prepareExport, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.export_insurance_inventory))
                         }
+                        if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        ErrorText(exportError)
+                        if (exported) Text(stringResource(R.string.report_exported))
                     }
-                }
-                item {
-                    Button(enabled = !exporting && preparedPath.isBlank(), onClick = ::prepareExport) {
-                        Text(stringResource(R.string.export_insurance_inventory))
-                    }
-                    if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    ErrorText(exportError)
-                    if (exported) Text(stringResource(R.string.report_exported))
                 }
             }
         }

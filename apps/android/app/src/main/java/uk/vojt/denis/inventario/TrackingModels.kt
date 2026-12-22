@@ -4,10 +4,10 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 internal enum class TrackingKind(val path: String, val webPath: String, val label: Int, val glyph: Glyph) {
-    Loans("loans", "lent", R.string.lent_out, Glyph.Link),
-    Service("services", "in-service", R.string.in_service, Glyph.Equipment),
+    Loans("loans", "lent", R.string.lent_out, Glyph.Lent),
+    Service("services", "in-service", R.string.in_service, Glyph.Service),
     Warranties("warranties", "warranties", R.string.report_warranty, Glyph.Shield),
-    Upcoming("upcoming", "upcoming", R.string.upcoming, Glyph.Tag),
+    Upcoming("upcoming", "upcoming", R.string.upcoming, Glyph.Clock),
 }
 
 internal enum class WarrantyState(val code: String, val label: Int, val warning: Boolean) {

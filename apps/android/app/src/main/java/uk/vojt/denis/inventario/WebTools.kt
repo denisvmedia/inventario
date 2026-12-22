@@ -3,12 +3,12 @@ package uk.vojt.denis.inventario
 import android.content.ActivityNotFoundException
 import android.content.Context
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 
 @Composable
-internal fun WebTools(endpoint: Endpoint, group: Group) {
+internal fun WebTools(endpoint: Endpoint, group: Group, back: () -> Unit) {
     val context = LocalContext.current
-    var error by remember { mutableStateOf<Failure?>(null) }
+    var failed by remember { mutableStateOf(false) }
     val routes = buildList {
         val groupPath = listOf("g", group.slug)
         add(R.string.web_loans to groupPath + "lent")
@@ -38,36 +38,24 @@ internal fun WebTools(endpoint: Endpoint, group: Group) {
         add(R.string.web_account to listOf("settings"))
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            Modifier.widthIn(max = 780.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    AppScreen(title = { ScreenTitle(stringResource(R.string.web_tools)) }, back = back) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item {
-                Text(stringResource(R.string.web_tools_intro), style = MaterialTheme.typography.bodyLarge,
+                Text(stringResource(R.string.web_tools_intro), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ErrorText(error)
+                if (failed) Notice(Glyph.Error, stringResource(R.string.error_open_link))
             }
             items(routes, key = { it.first }) { (label, route) ->
-                Surface(
-                    onClick = {
-                        error = null
-                        try {
+                ListItem(
+                    headlineContent = { Text(stringResource(label)) },
+                    trailingContent = { GlyphIcon(Glyph.Arrow, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    modifier = Modifier.clickable {
+                        failed = try {
                             openWebTool(context, endpoint, *route.toTypedArray())
-                        } catch (_: ActivityNotFoundException) {
-                            error = Failure.Missing
-                        }
+                            false
+                        } catch (_: ActivityNotFoundException) { true }
                     },
-                    modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
-                    Row(Modifier.padding(13.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        GlyphTile(Glyph.Link, size = 40.dp, glyphSize = 21.dp)
-                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        GlyphIcon(Glyph.Arrow, Modifier.size(19.dp))
-                    }
-                }
+                )
             }
         }
     }

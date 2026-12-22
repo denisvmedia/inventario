@@ -1,47 +1,42 @@
 package uk.vojt.denis.inventario
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+private fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
 @Composable
 internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
@@ -55,15 +50,16 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
     LaunchedEffect(stateKey) {
         previousKey?.takeIf { it != stateKey }?.let(screens::removeState)
         previousKey = stateKey
-    }
-    LaunchedEffect(current?.scope) {
-        val keep = current?.scope ?: return@LaunchedEffect
+        if (current == null) return@LaunchedEffect
+        // Files of another server or account do not stay on the device.
         withContext(Dispatchers.IO) {
-            File(context.filesDir, "capture").listFiles()?.filter { it.name != keep }?.forEach { it.deleteRecursively() }
+            File(context.filesDir, "capture").listFiles()?.filter { it.name != current.scope }?.forEach { it.deleteRecursively() }
+            mediaDirectory(context).listFiles()?.filter { it.name != current.mediaKey() }?.forEach { it.deleteRecursively() }
+            File(context.cacheDir, "opened").deleteRecursively()
         }
     }
     if (current == null) {
-        ServerSetup(current?.connection?.endpoint, connections, { configuring = false }, { configuring = false })
+        ServerSetup(null, connections, { configuring = false }, { configuring = false })
     } else {
         screens.SaveableStateProvider(stateKey!!) {
             if (current.account == null) SignIn(current, mobileSignIn) { configuring = true }
@@ -86,7 +82,11 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
 private fun SignedIn(current: Active, connections: Connections, changeServer: () -> Unit) {
     val api = remember(current.connection) { InventoryApi(current.connection) }
     var groups by remember { mutableStateOf<List<Group>?>(null) }
-    var groupSlug by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val settings = remember { context.getSharedPreferences("inventory-display", android.content.Context.MODE_PRIVATE) }
+    val groupKey = "group-${current.mediaKey()}"
+    var groupSlug by rememberSaveable { mutableStateOf(settings.getString(groupKey, "").orEmpty()) }
+    LaunchedEffect(groupSlug) { if (groupSlug.isNotEmpty()) settings.edit { putString(groupKey, groupSlug) } }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var retry by remember { mutableIntStateOf(0) }
@@ -100,119 +100,96 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
         }
     }
     val group = groups?.firstOrNull { it.slug == groupSlug }
-    if (group == null) {
-        SingleForm(stringResource(R.string.choose_group), current.account?.email) {
-            ErrorText(failure)
-            when {
-                failure != null -> Button(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
-                groups == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                groups?.isEmpty() == true -> Text(stringResource(R.string.no_groups))
-                else -> groups.orEmpty().forEach { available ->
-                    OutlinedButton(onClick = { groupSlug = available.slug }, modifier = Modifier.fillMaxWidth()) {
-                        Text(available.name)
-                    }
-                }
+    when {
+        group != null -> key(group.slug) {
+            InventoryWorkspace(current, group, api, changeServer,
+                chooseGroup = if (groups.orEmpty().size > 1) { { choosing = true } } else null,
+                signOut = { connections.signOut(current) })
+        }
+        groups == null && failure == null -> Loading()
+        else -> SingleForm(stringResource(R.string.choose_group), current.account?.email) {
+            FailureRow(failure, { retry++ })
+            if (failure == null && groups?.isEmpty() == true) Text(stringResource(R.string.no_groups))
+            groups.orEmpty().forEach { available ->
+                SheetAction(Glyph.Box, available.name) { groupSlug = available.slug }
             }
             TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
             TextButton(onClick = { scope.launch { attempt({ failure = it }) { connections.signOut(current) } } }) {
                 Text(stringResource(R.string.sign_out))
             }
         }
-    } else {
-        key(group.slug) {
-            InventoryWorkspace(
-                current, group, api, changeServer, { choosing = true },
-                { connections.signOut(current) },
-            )
-        }
     }
     if (choosing) {
-        AlertDialog(
-            onDismissRequest = { choosing = false },
-            title = { Text(stringResource(R.string.choose_group)) },
-            text = {
-                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-                    groups.orEmpty().forEach { option ->
-                        ListItem(
-                            headlineContent = { Text(option.name) },
-                            leadingContent = { GlyphTile(Glyph.Box) },
-                            supportingContent = if (option.canWrite) null else {
-                                { Text(stringResource(R.string.read_only)) }
-                            },
-                            modifier = Modifier.clickable { groupSlug = option.slug; choosing = false },
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.close)) } },
-        )
+        val readOnly = stringResource(R.string.read_only)
+        ChoiceSheet(stringResource(R.string.choose_group), groups.orEmpty().map {
+            Choice(it.slug, it.name, Glyph.Box, readOnly.takeUnless { _ -> it.canWrite })
+        }, groupSlug, { choosing = false }) { groupSlug = it; choosing = false }
     }
 }
 
-private enum class Section(val route: String, @get:StringRes val title: Int, val tracking: TrackingKind? = null) {
-    Items("items", R.string.items), Places("places", R.string.places),
-    Files("files", R.string.files), Inbox("inbox", R.string.inbox),
-    Loans(TrackingKind.Loans), Service(TrackingKind.Service),
-    Warranties(TrackingKind.Warranties), Upcoming(TrackingKind.Upcoming),
-    Settings("settings", R.string.settings), More("more", R.string.nav_more);
+private enum class Tab(
+    val route: String, @get:StringRes val title: Int, @get:DrawableRes val icon: Int, @get:DrawableRes val chosenIcon: Int,
+) {
+    Items("items", R.string.items, R.drawable.ic_box, R.drawable.ic_box_filled),
+    Places("places", R.string.places, R.drawable.ic_rooms, R.drawable.ic_rooms_filled),
+    Activity("activity", R.string.activity, R.drawable.ic_activity, R.drawable.ic_activity_filled),
+    Files("files", R.string.files, R.drawable.ic_documents, R.drawable.ic_documents_filled),
+    Inbox("inbox", R.string.inbox, R.drawable.ic_inbox, R.drawable.ic_inbox_filled),
+}
 
-    constructor(tracking: TrackingKind) : this(tracking.path, tracking.label, tracking)
+private const val SETTINGS = "settings"
+private val editorRoutes = setOf("new", "edit/{id}", "draft/{id}")
+private val nestedInSettings = setOf(SETTINGS, "trash", "reports", "web-tools", "about")
 
-    @Composable fun Icon() {
-        when (this) {
-            Items -> GlyphIcon(Glyph.Box)
-            Places -> GlyphIcon(Glyph.Rooms)
-            Files -> GlyphIcon(Glyph.Document)
-            Inbox -> GlyphIcon(Glyph.Receipt)
-            Settings -> androidx.compose.material3.Icon(Icons.Filled.Settings, null)
-            More -> androidx.compose.material3.Icon(Icons.Filled.MoreVert, null)
-            Loans, Service, Warranties, Upcoming -> GlyphIcon(checkNotNull(tracking).glyph)
-        }
+/** The camera is above every screen, so the screen that asked for photos keeps its state. */
+internal class CameraRequest(
+    val purpose: CameraPurpose, val limit: Int, val byHand: (() -> Unit)? = null, val done: (List<StagedFile>) -> Unit,
+)
+
+@Composable
+private fun TabIcon(tab: Tab, chosen: Boolean, count: Int) {
+    BadgedBox({ if (count > 0) Badge { Text(if (count > 99) "99+" else count.toString()) } }) {
+        Icon(painterResource(if (chosen) tab.chosenIcon else tab.icon), null)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun InventoryWorkspace(
-    active: Active, group: Group, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
+    active: Active, group: Group, api: InventoryApi, changeServer: () -> Unit, chooseGroup: (() -> Unit)?,
     signOut: suspend () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val nav = rememberNavController()
     val destination by nav.currentBackStackEntryAsState()
-    val route = destination?.destination?.route ?: Section.Items.route
-    val isDraft = route == "draft/{id}"
-    val isBatch = route == "batch/{id}"
-    val isEdit = route == "new" || route == "edit/{id}" || isDraft
-    val sectionRoute = if (route == "item/{id}") nav.previousBackStackEntry?.destination?.route else route
-    val section = when {
-        route == "trash" || route == "reports" || route == "web-tools" -> Section.Settings
-        isBatch || isDraft -> Section.Inbox
-        else -> Section.entries.firstOrNull { it.route == sectionRoute } ?: Section.Items
-    }
+    val route = destination?.destination?.route ?: Tab.Items.route
     val message = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     var reload by remember { mutableIntStateOf(0) }
-    var search by rememberSaveable { mutableStateOf("") }
-    var area by rememberSaveable { mutableStateOf("") }
-    var unassigned by rememberSaveable { mutableStateOf(false) }
-    var itemType by rememberSaveable { mutableStateOf("") }
-    var itemStatus by rememberSaveable { mutableStateOf("") }
-    var itemSort by rememberSaveable { mutableStateOf("") }
-    var warranty by rememberSaveable { mutableStateOf("") }
-    var onlyLent by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable(stateSaver = CatalogQuery.Saver) { mutableStateOf(CatalogQuery()) }
+    val catalog = remember(api, group.slug) { Catalog(api, group.slug) }
     val layout = rememberInventoryLayout()
-    val photos = remember(active.connection, group.slug) { CoverPhotos(active.connection, group.slug) }
-    var lastQuery by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(search, area, unassigned, itemType, itemStatus, itemSort, warranty, onlyLent) {
-        val query = listOf(search, area, unassigned, itemType, itemStatus, itemSort, warranty, onlyLent).joinToString("\n")
-        if (lastQuery.isNotEmpty() && query != lastQuery) layout.resetScroll()
-        lastQuery = query
+    val photos = remember(active.connection, group.slug) {
+        Photos(context.applicationContext, active.connection, group.slug, active.mediaKey())
     }
     var places by remember { mutableStateOf<List<Place>?>(null) }
     var areas by remember { mutableStateOf<List<Area>?>(null) }
+    var types by remember { mutableStateOf<List<ItemType>>(emptyList()) }
     var placeError by remember { mutableStateOf<Failure?>(null) }
+    var unfinished by remember { mutableIntStateOf(0) }
+    var camera by remember { mutableStateOf<CameraRequest?>(null) }
+    var viewed by remember { mutableStateOf<ViewedFiles?>(null) }
+    var captured by remember { mutableStateOf<List<StagedFile>>(emptyList()) }
+    var held by remember { mutableStateOf<Item?>(null) }
+
+    fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(context.getString(text)) } }
+    val uploads = remember(active.connection, group.slug) { Uploads(scope, active.connection, api, group.slug) }
+    LaunchedEffect(photos) { photos.trim() }
+    LaunchedEffect(catalog, query, reload) {
+        if (query.search != catalog.shownSearch) delay(250)
+        catalog.load(query)
+    }
     LaunchedEffect(api, reload) {
         placeError = null
         attempt({ placeError = it }) {
@@ -220,271 +197,321 @@ private fun InventoryWorkspace(
             areas = api.areas(group.slug)
         }
     }
-    val openItem: (String) -> Unit = { id -> nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true } }
-    val openArea: (String) -> Unit = { id ->
-        area = id
-        unassigned = false
-        nav.clearBackStack(Section.Items.route)
-        nav.navigate(Section.Items.route) {
-            popUpTo(Section.Items.route)
-            launchSingleTop = true
-        }
+    LaunchedEffect(api, reload) {
+        attempt({}) { types = api.itemTypes(group.slug) }
+        attempt({}) { unfinished = api.inbox(group.slug, "", 1).total ?: 0 }
+    }
+    fun search(next: CatalogQuery) {
+        if (next != query) layout.resetScroll()
+        query = next
+    }
+    fun openItem(id: String) = nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true }
+    fun openArea(id: String) {
+        search(CatalogQuery(area = id))
+        nav.openRoot(Tab.Items.route)
     }
     fun openLabel(value: String) {
+        camera = null
         val label = active.connection.endpoint.label(value)
-        if (label == null || label.group != group.slug) {
-            scope.launch { message.showSnackbar(context.getString(R.string.error_label)) }
-        } else if (label.area) openArea(label.id) else openItem(label.id)
+        if (label == null || label.group != group.slug) notify(R.string.error_label)
+        else if (label.area) openArea(label.id) else openItem(label.id)
     }
-    var scanMenu by remember { mutableStateOf(false) }
-    val scanner = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(::openLabel) }
-    val imageScan = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
-                val result = readQr(context, active.scope, uri)
-                withContext(Dispatchers.Main.immediate) { openLabel(result) }
+    fun enter(photosTaken: List<StagedFile>) {
+        captured = photosTaken
+        camera = null
+        nav.navigate("new") { launchSingleTop = true }
+    }
+    fun attach(item: String, files: List<StagedFile>) {
+        camera = null
+        uploads.add(item, files, done = { reload++ }) { failure ->
+            scope.launch {
+                val answer = message.showSnackbar(context.getString(failure.message()), context.getString(R.string.retry),
+                    withDismissAction = true, duration = SnackbarDuration.Long)
+                if (answer == SnackbarResult.ActionPerformed) uploads.retry(item) else uploads.forget(item)
             }
         }
     }
-    fun launchScanner() {
-        try {
-            scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setOrientationLocked(false).setBeepEnabled(false)
-                .setPrompt(context.getString(R.string.scan_label)))
-        } catch (_: Exception) {
-            scope.launch { message.showSnackbar(context.getString(R.string.error_camera)) }
-        }
-    }
-    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchScanner()
-        else scope.launch { message.showSnackbar(context.getString(R.string.camera_denied)) }
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val account = active.account
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         val rail = maxWidth >= 600.dp
         val split = maxWidth >= 840.dp
-        val listWidth = (maxWidth * 0.39f).coerceIn(320.dp, 472.dp)
-        val colors = MaterialTheme.colorScheme
-        val details = route == "item/{id}"
-        val trash = route == "trash"
-        val reports = route == "reports"
-        val webTools = route == "web-tools"
-        val fromMore = !rail && nav.previousBackStackEntry?.destination?.route == Section.More.route
-        val nested = isEdit || trash || reports || webTools || isBatch || details && !split
-        Scaffold(
-            containerColor = colors.background,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                    title = {
-                        if (section == Section.Items && !nested && !details) BrandLockup()
-                        else Text(
-                            stringResource(when {
-                                isDraft -> R.string.edit_draft
-                                route == "new" -> R.string.add_item
-                                isEdit -> R.string.edit_item
-                                trash -> R.string.trash
-                                reports -> R.string.reports
-                                webTools -> R.string.web_tools
-                                isBatch -> R.string.review_batch
-                                else -> section.title
-                            }),
-                        )
-                    },
-                    navigationIcon = {
-                        if (details || isEdit || trash || reports || webTools || isBatch || fromMore) IconButton(onClick = {
-                            if (isEdit) backDispatcher?.onBackPressed() else nav.popBackStack()
-                        }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+        val listWidth = (maxWidth * 0.39f).coerceIn(340.dp, 480.dp)
+        val chosen = Tab.entries.firstOrNull { it.route == route } ?: when (route) {
+            "draft/{id}", "batch/{id}" -> Tab.Inbox
+            in nestedInSettings -> null
+            else -> Tab.entries.firstOrNull { it.route == nav.previousBackStackEntry?.destination?.route } ?: Tab.Items
+        }
+        val root = Tab.entries.any { it.route == route }
+        val immersive = route == "viewer"
+        fun go(tab: Tab) {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            // A second tap on the open tab returns it to the top.
+            if (tab == Tab.Items && route == tab.route) scope.launch {
+                if (layout.showGrid) layout.grid.animateScrollToItem(0) else layout.list.animateScrollToItem(0)
+            } else if (route != tab.route) nav.goTo(tab.route)
+        }
+        Row(Modifier.fillMaxSize().then(if (immersive) Modifier else
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
+            AnimatedVisibility(rail && !immersive && route !in editorRoutes,
+                enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Tab.entries.forEach { tab ->
+                            NavigationRailItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title)) },
+                                icon = { TabIcon(tab, chosen == tab, if (tab == Tab.Inbox) unfinished else 0) })
                         }
-                    },
-                    actions = {
-                        if (!isEdit && !trash && section == Section.Items) {
-                            Box {
-                                FilledTonalIconButton(onClick = { scanMenu = true }, modifier = Modifier.padding(end = 10.dp)) {
-                                    GlyphIcon(Glyph.Scan, description = stringResource(R.string.scan_label))
-                                }
-                                DropdownMenu(expanded = scanMenu, onDismissRequest = { scanMenu = false }) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.scan_label)) },
-                                        leadingIcon = { GlyphIcon(Glyph.Scan) }, onClick = {
-                                        scanMenu = false
-                                        val permission = android.Manifest.permission.CAMERA
-                                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
-                                            android.content.pm.PackageManager.PERMISSION_GRANTED) launchScanner()
-                                        else cameraPermission.launch(permission)
-                                    })
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.label_alternative)) },
-                                        leadingIcon = { GlyphIcon(Glyph.Photo) }, onClick = {
-                                        scanMenu = false
-                                        imageScan.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                    })
-                                }
-                            }
-                        }
-                    },
+                        NavigationRailItem(route in nestedInSettings, { nav.openRoot(SETTINGS) },
+                            icon = { GlyphIcon(Glyph.Settings) }, label = { Text(stringResource(R.string.settings)) })
+                    }
+                }
+            }
+            SharedTransitionLayout(Modifier.weight(1f)) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val shared = this
+                @Composable
+                fun AnimatedContentScope.Pane(root: Boolean = false, content: @Composable () -> Unit) {
+                    val bars = WindowInsets.navigationBars
+                    val bar = with(density) { BottomBarHeight.roundToPx() }
+                    CompositionLocalProvider(
+                        LocalSharedScope provides shared.takeUnless { split }, LocalPane provides this.takeUnless { split },
+                        LocalBottomSpace provides if (root && !rail) bars.add(WindowInsets(bottom = bar)) else bars, content = content,
+                    )
+                }
+
+                @Composable
+                fun items(modifier: Modifier, selected: String?) = ItemsScreen(
+                    modifier, group, catalog, query, ::search, areas.orEmpty(), places.orEmpty(), types, layout, photos,
+                    selected, account, { reload++ }, ::openItem, { held = it }, add = { enter(emptyList()) },
+                    scanItem = { camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList()) }, ::enter) },
+                    scanLabel = { camera = CameraRequest(CameraPurpose.Label, 1) {} },
+                    openSettings = if (rail) null else { { nav.navigate(SETTINGS) { launchSingleTop = true } } },
                 )
-            },
-            snackbarHost = { SnackbarHost(message) },
-            bottomBar = {
-                if (!rail && !nested) NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
-                    val tabs = listOf(Section.Items, Section.Places, Section.Files, Section.Inbox, Section.More)
-                    tabs.forEach { tab ->
-                        NavigationBarItem(selected = section == tab || tab == Section.More && section !in tabs,
-                            onClick = { if (tab == Section.More) nav.openRoot(tab.route) else nav.goTo(tab.route) },
-                            icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
-                    }
-                }
-            },
-        ) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
-                if (rail && !isEdit) NavigationRail(containerColor = colors.surface, modifier = Modifier.width(100.dp)) {
-                    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-                        Section.entries.filter { it != Section.More }.forEach { tab ->
-                            NavigationRailItem(selected = section == tab, onClick = { nav.goTo(tab.route) },
-                                icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
-                        }
-                    }
-                }
-                val inventory: @Composable (Modifier, String?) -> Unit = { modifier, selected ->
-                    ItemList(modifier, group, api, search, { search = it }, area, unassigned,
-                        { area = it; unassigned = false }, { area = ""; unassigned = it }, areas.orEmpty(),
-                        places.orEmpty(), layout, reload, { reload++ }, photos, selected, openItem, { nav.navigate("new") },
-                        itemType, itemStatus, itemSort, warranty, onlyLent, { type, status, sort, warrantyStatus, lent ->
-                            itemType = type
-                            itemStatus = status
-                            itemSort = sort
-                            warranty = warrantyStatus
-                            onlyLent = lent
-                        })
-                }
-                val detail: @Composable (String, Modifier) -> Unit = { id, modifier ->
-                    ItemDetails(modifier, id, group, active.connection, api, places.orEmpty(), areas.orEmpty(), reload, photos,
-                        refresh = { reload++ }, edit = { nav.navigate("edit/${encodeRoute(id)}") },
+
+                @Composable
+                fun details(id: String, modifier: Modifier, back: (() -> Unit)?) {
+                    var attaching by rememberSaveable { mutableStateOf(false) }
+                    ItemPage(
+                        modifier, id, group, active.connection.endpoint, api, photos, catalog, places.orEmpty(),
+                        areas.orEmpty(), types, reload, uploads.pending(id), back, { reload++ },
+                        edit = { nav.navigate("edit/${encodeRoute(id)}") },
                         deleted = {
                             reload++
                             nav.popBackStack()
-                            scope.launch { message.showSnackbar(context.getString(R.string.item_trashed)) }
-                        }, message = message)
+                            notify(R.string.item_trashed)
+                        },
+                        ::openArea, attach = { attaching = true },
+                        view = { files, start, item -> viewed = ViewedFiles(files, start, item); nav.navigate("viewer") }, message,
+                    )
+                    AttachMenu(
+                        attaching, { attaching = false }, active.scope, group, api, id, draft = false,
+                        camera = { camera = CameraRequest(CameraPurpose.Attach, 10) { attach(id, it) } },
+                        picked = { attach(id, it) }, failed = { notify(it.message()) },
+                        existing = { file -> uploads.link(id, file, { reload++ }) { notify(it.message()) } },
+                    )
                 }
-                fun afterDraftSaved() {
-                    reload++
-                    nav.popBackStack()
-                    nav.openRoot(Section.Inbox.route)
-                    scope.launch { message.showSnackbar(context.getString(R.string.draft_saved)) }
-                }
-                NavHost(nav, startDestination = Section.Items.route, modifier = Modifier.fillMaxSize()) {
-                    composable(Section.Items.route) {
-                        if (split && !layout.showGrid) Row(Modifier.fillMaxSize()) {
-                            inventory(Modifier.width(listWidth), null)
-                            VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
-                            Box(Modifier.weight(1f).fillMaxHeight().background(colors.surfaceContainerLow).padding(24.dp),
-                                contentAlignment = Alignment.Center) {
-                                EmptyInventory(Glyph.Box, stringResource(R.string.select_item))
-                            }
-                        } else inventory(Modifier.fillMaxSize(), null)
+
+                @Composable
+                fun editor(id: String?, draft: String?) = ItemEditor(
+                    id, draft, captured, active.scope, group, active.connection, api, places.orEmpty(), areas.orEmpty(),
+                    back = { captured = emptyList(); nav.popBackStack() },
+                    takePhotos = { limit, done -> camera = CameraRequest(CameraPurpose.Attach, limit) { camera = null; done(it) } },
+                    done = { saved ->
+                        captured = emptyList()
+                        reload++
+                        val editing = nav.currentDestination?.route
+                        if (id != null) nav.popBackStack()
+                        else nav.navigate("item/${encodeRoute(saved)}") { editing?.let { popUpTo(it) { inclusive = true } } }
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        notify(R.string.saved)
+                    },
+                    draftSaved = {
+                        captured = emptyList()
+                        reload++
+                        nav.popBackStack()
+                        nav.openRoot(Tab.Inbox.route)
+                        notify(R.string.draft_saved)
+                    },
+                    openBatch = { batch ->
+                        captured = emptyList()
+                        reload++
+                        nav.popBackStack()
+                        nav.navigate("batch/${encodeRoute(batch)}")
+                    },
+                )
+
+                NavHost(
+                    nav, startDestination = Tab.Items.route, modifier = Modifier.fillMaxSize(),
+                    enterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else
+                        slideInHorizontally(tween(320)) { it / 6 } + fadeIn(tween(210, 40)) },
+                    exitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else
+                        slideOutHorizontally(tween(320)) { -it / 6 } + fadeOut(tween(160)) },
+                    popEnterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else
+                        slideInHorizontally(tween(320)) { -it / 6 } + fadeIn(tween(210, 40)) },
+                    popExitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else
+                        slideOutHorizontally(tween(320)) { it / 6 } + fadeOut(tween(160)) },
+                ) {
+                    composable(Tab.Items.route) {
+                        Pane(root = true) {
+                            if (split && !layout.showGrid) Row(Modifier.fillMaxSize()) {
+                                items(Modifier.width(listWidth), null)
+                                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                    EmptyInventory(Glyph.Box, stringResource(R.string.select_item))
+                                }
+                            } else items(Modifier.fillMaxSize(), null)
+                        }
                     }
                     composable("item/{id}") { entry ->
-                        val id = entry.arguments!!.getString("id")!!
-                        if (split && section == Section.Items) Row(Modifier.fillMaxSize()) {
-                            inventory(Modifier.width(listWidth), id)
-                            VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
-                            key(id) { detail(id, Modifier.weight(1f).background(colors.surfaceContainerLow)) }
-                        } else detail(id, Modifier.fillMaxSize())
+                        val id = entry.id()
+                        val fromItems = nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route }
+                        Pane {
+                            if (split && fromItems && !layout.showGrid) Row(Modifier.fillMaxSize()) {
+                                items(Modifier.width(listWidth), id)
+                                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                key(id) { details(id, Modifier.weight(1f), null) }
+                            } else details(id, Modifier.fillMaxSize()) { nav.popBackStack() }
+                        }
                     }
-                    composable(Section.Places.route) {
-                        PlacesScreen(places, areas, placeError, group, api, { reload++ }, openArea) { deletedArea ->
-                            if (area == deletedArea) {
-                                area = ""
-                                unassigned = false
+                    composable("viewer", enterTransition = { fadeIn(tween(240)) }, exitTransition = { fadeOut(tween(200)) },
+                        popEnterTransition = { fadeIn(tween(240)) }, popExitTransition = { fadeOut(tween(200)) }) {
+                        val files = viewed
+                        if (files == null) LaunchedEffect(Unit) { nav.popBackStack() }
+                        else Pane {
+                            FileViewer(files, group, api, photos, message, { nav.popBackStack("viewer", inclusive = true) }) { reload++ }
+                        }
+                    }
+                    composable(Tab.Places.route) {
+                        Pane(root = true) {
+                            PlacesScreen(places, areas, placeError, group, api, { reload++ }, ::openArea) { removed ->
+                                if (query.area == removed) search(query.copy(area = ""))
                             }
                         }
                     }
-                    composable(Section.Files.route) {
-                        FilesScreen(active, group, api, reload, { reload++ }, message,
-                            openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
+                    composable(Tab.Activity.route) {
+                        Pane(root = true) { ActivityScreen(group, active.connection.endpoint, api, photos, reload, ::openItem) }
                     }
-                    composable(Section.Inbox.route) {
-                        InboxScreen(group, api, reload, { reload++ }, openItem,
-                            openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
-                            openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
-                    }
-                    composable(Section.More.route) { MoreSections { nav.navigate(it.route) { launchSingleTop = true } } }
-                    Section.entries.forEach { tab ->
-                        val kind = tab.tracking ?: return@forEach
-                        composable(tab.route) {
-                            TrackingScreen(group, active.connection.endpoint, api, kind, photos, reload, openItem)
+                    composable(Tab.Files.route) {
+                        Pane(root = true) {
+                            FilesScreen(active, group, api, photos, reload, { reload++ }, message,
+                                view = { files, start -> viewed = ViewedFiles(files, start); nav.navigate("viewer") },
+                                openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
                         }
                     }
-                    composable(Section.Settings.route) {
-                        SettingsScreen(active, group, api, changeServer, chooseGroup, signOut,
-                            openTrash = { nav.navigate("trash") }, openReports = { nav.navigate("reports") },
-                            openWebTools = { nav.navigate("web-tools") })
+                    composable(Tab.Inbox.route) {
+                        Pane(root = true) {
+                            InboxScreen(group, api, reload, { reload++ }, ::openItem,
+                                openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
+                                openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
+                        }
                     }
-                    composable("trash") { if (group.canWrite) TrashScreen(group, api, message) { reload++ } }
-                    composable("reports") { ReportsScreen(group, api) }
-                    composable("web-tools") { WebTools(active.connection.endpoint, group) }
-                    composable("new") {
-                        if (group.canWrite) ItemEditor(null, active.scope, group, active.connection, api,
-                            places.orEmpty(), areas.orEmpty(), { nav.popBackStack() }, done = { id ->
-                                reload++
-                                nav.navigate("item/${encodeRoute(id)}") {
-                                    popUpTo("new") { inclusive = true }
-                                }
-                                scope.launch { message.showSnackbar(context.getString(R.string.saved)) }
-                            }, afterDraftSaved = ::afterDraftSaved)
+                    composable(SETTINGS) {
+                        Pane {
+                            SettingsScreen(active, group, api, { nav.popBackStack() }, changeServer, chooseGroup, signOut) { page ->
+                                nav.navigate(page) { launchSingleTop = true }
+                            }
+                        }
                     }
-                    composable("edit/{id}") { entry ->
-                        if (group.canWrite) ItemEditor(entry.arguments!!.getString("id"), active.scope, group,
-                            active.connection, api, places.orEmpty(), areas.orEmpty(), { nav.popBackStack() }, done = {
-                                reload++
-                                nav.popBackStack()
-                                scope.launch { message.showSnackbar(context.getString(R.string.saved)) }
-                            }, afterDraftSaved = ::afterDraftSaved)
+                    composable("trash") {
+                        Pane { if (group.canWrite) TrashScreen(group, api, message, { nav.popBackStack() }) { reload++ } }
                     }
-                    composable("draft/{id}") { entry ->
-                        if (group.canWrite) ItemEditor(null, active.scope, group, active.connection, api,
-                            places.orEmpty(), areas.orEmpty(), { nav.popBackStack() }, done = { id ->
-                                reload++
-                                nav.navigate("item/${encodeRoute(id)}") { popUpTo("draft/{id}") { inclusive = true } }
-                                scope.launch { message.showSnackbar(context.getString(R.string.saved)) }
-                            }, resumeDraft = entry.arguments!!.getString("id")!!, afterDraftSaved = ::afterDraftSaved)
-                    }
+                    composable("reports") { Pane { ReportsScreen(group, api) { nav.popBackStack() } } }
+                    composable("web-tools") { Pane { WebTools(active.connection.endpoint, group) { nav.popBackStack() } } }
+                    composable("about") { Pane { AboutScreen { nav.popBackStack() } } }
+                    composable("new") { Pane { if (group.canWrite) editor(null, null) } }
+                    composable("edit/{id}") { entry -> Pane { if (group.canWrite) editor(entry.id(), null) } }
+                    composable("draft/{id}") { entry -> Pane { if (group.canWrite) editor(null, entry.id()) } }
                     composable("batch/{id}") { entry ->
-                        BatchReview(group, api, entry.arguments!!.getString("id")!!,
-                            openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
-                            openFiles = { nav.popBackStack(); nav.openRoot(Section.Files.route) },
-                            done = { reload++; nav.popBackStack() })
+                        Pane {
+                            BatchReview(group, api, entry.id(), back = { nav.popBackStack() },
+                                openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
+                                openFiles = { nav.popBackStack(); nav.openRoot(Tab.Files.route) },
+                                done = { reload++; nav.popBackStack(); nav.openRoot(Tab.Inbox.route) })
+                        }
                     }
                 }
+            }
+        }
+        // Navigation buttons need a background; the gesture bar does not take space from the content.
+        if (!immersive) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)))
+        AnimatedVisibility(!rail && root, Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                Tab.entries.forEach { tab ->
+                    ShortNavigationBarItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title), maxLines = 1) },
+                        icon = { TabIcon(tab, chosen == tab, if (tab == Tab.Inbox) unfinished else 0) })
+                }
+            }
+        }
+        // The message stays clear of the bottom bar and of the buttons above it.
+        val lift = when (route) {
+            Tab.Items.route -> if (group.canWrite) 124.dp else 0.dp
+            Tab.Places.route -> if (group.canManagePlaces) 72.dp else 0.dp
+            Tab.Files.route, "item/{id}" -> if (group.canWrite) 72.dp else 0.dp
+            else -> 0.dp
+        } + if (!rail && root) BottomBarHeight else 0.dp
+        SnackbarHost(message, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = lift))
+        AnimatedContent(camera, transitionSpec = {
+            (slideInVertically(tween(280)) { it / 8 } + fadeIn(tween(200))) togetherWith fadeOut(tween(180))
+        }, label = "camera") { request ->
+            if (request != null) CameraScreen(
+                request.purpose, active.scope, request.limit, { active.connection.endpoint.label(it) != null },
+                close = { camera = null }, ::openLabel, request.done, request.byHand,
+            )
+        }
+    }
+    held?.let { item ->
+        ItemActions(item, group, api, { held = null }, { openItem(item.id) }, { nav.navigate("edit/${encodeRoute(item.id)}") }) { text ->
+            held = null
+            reload++
+            notify(text)
+        }
+    }
+}
+
+/** Actions for an item held in the list. */
+@Composable
+private fun ItemActions(
+    item: Item, group: Group, api: InventoryApi, close: () -> Unit, open: () -> Unit, edit: () -> Unit, changed: (Int) -> Unit,
+) {
+    var step by remember(item.id) { mutableStateOf("") }
+    val mutation = rememberMutation()
+    when (step) {
+        "status" -> StatusEditor(item, item.purchaseCurrency.ifBlank { group.currency }, mutation.busy, mutation.failure, close) {
+                status, date, note, price ->
+            mutation.run({ changed(R.string.saved) }) { api.changeStatus(group.slug, item, status, date, note, price) }
+        }
+        "trash" -> ConfirmInventoryAction(R.string.move_to_trash, stringResource(R.string.trash_item_confirmation, item.name),
+            mutation.busy, mutation.failure, close) {
+            mutation.run({ changed(R.string.item_trashed) }) { api.moveToTrash(group.slug, item.id) }
+        }
+        else -> AppSheet(close, item.name) {
+            SheetAction(Glyph.Box, stringResource(R.string.open_item)) { close(); open() }
+            if (group.canWrite) {
+                SheetAction(Glyph.Edit, stringResource(R.string.edit_item)) { close(); edit() }
+                SheetAction(Glyph.Swap, stringResource(R.string.change_status)) { step = "status" }
+                SheetAction(Glyph.Delete, stringResource(R.string.move_to_trash), danger = true) { step = "trash" }
             }
         }
     }
 }
 
-@Composable
-private fun MoreSections(open: (Section) -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(Section.entries.filter { it.tracking != null || it == Section.Settings }) { tab ->
-            Surface(
-                onClick = { open(tab) }, shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    tab.Icon()
-                    Text(stringResource(tab.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    GlyphIcon(Glyph.Chevron, Modifier.size(18.dp))
-                }
-            }
-        }
-    }
+private fun NavBackStackEntry.id(): String = arguments?.getString("id").orEmpty()
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
+    val roots = Tab.entries.map(Tab::route)
+    return initialState.destination.route in roots && targetState.destination.route in roots
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isListAndItem(): Boolean {
+    val pair = setOf(Tab.Items.route, "item/{id}")
+    return initialState.destination.route in pair && targetState.destination.route in pair
 }
 
 private fun encodeRoute(value: String): String = android.net.Uri.encode(value)
+
 private fun NavHostController.openRoot(route: String) {
     if (currentDestination?.route == route || popBackStack(route, inclusive = false)) return
     clearBackStack(route)
@@ -499,212 +526,5 @@ private fun NavHostController.goTo(route: String) {
         popUpTo(graph.startDestinationId) { saveState = true }
         restoreState = true
         launchSingleTop = true
-    }
-}
-
-@Composable
-internal fun PlacesScreen(
-    places: List<Place>?, areas: List<Area>?, failure: Failure?, group: Group, api: InventoryApi,
-    reload: () -> Unit, openArea: (String) -> Unit, clearArea: (String) -> Unit,
-) {
-    var editing by rememberSaveable { mutableStateOf(false) }
-    var editingArea by rememberSaveable { mutableStateOf(false) }
-    var storageId by rememberSaveable { mutableStateOf<String?>(null) }
-    var parentId by rememberSaveable { mutableStateOf("") }
-    fun edit(isArea: Boolean, id: String? = null, parent: String = "") {
-        editingArea = isArea
-        storageId = id
-        parentId = parent
-        editing = true
-    }
-
-    if (failure != null) {
-        Column(Modifier.padding(24.dp)) {
-            ErrorText(failure)
-            TextButton(onClick = reload) { Text(stringResource(R.string.retry)) }
-        }
-    } else if (places == null || areas == null) Loading()
-    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 780.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (group.canManagePlaces) item {
-                Button(onClick = { edit(false) }) {
-                    Icon(Icons.Filled.Add, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_location))
-                }
-            }
-            if (places.isEmpty()) item {
-                EmptyInventory(Glyph.Rooms, stringResource(R.string.no_places))
-            }
-            items(places, key = Place::id) { place ->
-                Surface(
-                    Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column {
-                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(15.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GlyphIcon(Glyph.Rooms, Modifier.size(29.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(place.name, style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            }
-                            if (group.canManagePlaces) IconButton(onClick = { edit(false, place.id) }) {
-                                Icon(Icons.Filled.Edit, stringResource(R.string.edit_named_place, place.name))
-                            }
-                        }
-                        areas.filter { it.locationId == place.id }.forEach { area ->
-                            ListItem(
-                                headlineContent = { Text(area.name, style = MaterialTheme.typography.titleMedium) },
-                                leadingContent = { GlyphIcon(Glyph.Place, Modifier.size(20.dp)) },
-                                trailingContent = {
-                                    if (group.canManagePlaces) IconButton(onClick = { edit(true, area.id, place.id) }) {
-                                        Icon(Icons.Filled.Edit, stringResource(R.string.edit_named_place, area.name))
-                                    } else GlyphIcon(Glyph.Chevron, Modifier.size(16.dp))
-                                },
-                                modifier = Modifier.clickable { openArea(area.id) },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                            )
-                        }
-                        if (group.canManagePlaces) TextButton(
-                            onClick = { edit(true, parent = place.id) },
-                            modifier = Modifier.padding(start = 12.dp, bottom = 5.dp),
-                        ) {
-                            Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.add_area))
-                        }
-                    }
-                }
-            }
-        }
-        if (editing) StorageEditor(
-            editingArea, storageId, parentId, group, api, places, areas,
-            close = { editing = false },
-            saved = { deleted ->
-                if (deleted) {
-                    if (editingArea) storageId?.let(clearArea)
-                    else areas.filter { it.locationId == storageId }.forEach { clearArea(it.id) }
-                }
-                editing = false
-                reload()
-            },
-        )
-    }
-}
-
-@Composable
-private fun SettingsScreen(
-    current: Active, group: Group, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
-    signOut: suspend () -> Unit, openTrash: () -> Unit, openReports: () -> Unit, openWebTools: () -> Unit,
-) {
-    val user = current.account ?: return
-    var deleting by rememberSaveable { mutableStateOf(false) }
-    var password by remember { mutableStateOf("") }
-    var failure by remember { mutableStateOf<Failure?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    fun perform(work: suspend () -> Unit) {
-        failure = null
-        busy = true
-        scope.launch {
-            try { attempt({ failure = it }, work) } finally { busy = false }
-        }
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 620.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlyphTile(Glyph.Shield, size = 56.dp, glyphSize = 29.dp)
-                Column {
-                    Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.headlineSmall)
-                    if (user.name.isNotBlank()) Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            SettingsPanel(Glyph.Server, current.connection.endpoint.display, null,
-                stringResource(R.string.change_server), !busy, changeServer)
-            SettingsPanel(Glyph.Box, group.name, if (group.canWrite) null else stringResource(R.string.read_only),
-                stringResource(R.string.change_group), !busy, chooseGroup)
-            if (group.canWrite) SettingsPanel(Glyph.Box, stringResource(R.string.trash), null,
-                stringResource(R.string.view_trash), !busy, openTrash)
-            SettingsPanel(Glyph.Document, stringResource(R.string.reports), null,
-                stringResource(R.string.view_reports), !busy, openReports)
-            SettingsPanel(Glyph.Link, stringResource(R.string.web_tools), null,
-                stringResource(R.string.view_web_tools), !busy, openWebTools)
-            TextButton(enabled = !busy, onClick = { perform(signOut) }) { Text(stringResource(R.string.sign_out)) }
-            TextButton(enabled = !busy, onClick = { failure = null; deleting = true }) {
-                Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error)
-            }
-            if (!deleting) ErrorText(failure)
-            TextButton(onClick = {
-                val language = java.util.Locale.getDefault().language
-                val localePath = if (language in setOf("cs", "ru")) "$language/" else ""
-                val uri = android.net.Uri.parse("https://denisvmedia.github.io/inventario/edge/${localePath}android/#privacy")
-                try {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
-                } catch (_: android.content.ActivityNotFoundException) {
-                    failure = Failure.Missing
-                }
-            }) { Text(stringResource(R.string.privacy)) }
-            AboutAndLicensesButton()
-            Text(stringResource(R.string.app_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-    if (deleting) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) { deleting = false; password = ""; failure = null } },
-            title = { Text(stringResource(R.string.delete_account)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.delete_intro))
-                    OutlinedTextField(
-                        password, { password = it }, enabled = !busy, singleLine = true,
-                        label = { Text(stringResource(R.string.password)) }, visualTransformation = PasswordVisualTransformation(),
-                    )
-                    if (failure != null) Text(stringResource(R.string.deletion_error), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !busy && password.isNotBlank(), onClick = {
-                    perform {
-                        api.deleteAccount(password)
-                        password = ""
-                        deleting = false
-                        signOut()
-                    }
-                }) { Text(stringResource(R.string.delete_confirm)) }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { deleting = false; password = ""; failure = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-}
-
-
-@Composable
-private fun SettingsPanel(glyph: Glyph, title: String, description: String?, action: String, enabled: Boolean, click: () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlyphTile(glyph)
-                Column {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    if (description != null) Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            TextButton(onClick = click, enabled = enabled) { Text(action) }
-        }
     }
 }

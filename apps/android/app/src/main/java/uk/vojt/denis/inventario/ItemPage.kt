@@ -1,0 +1,506 @@
+package uk.vojt.denis.inventario
+
+import android.content.ClipData
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.Currency
+
+/** Everything shown on an item page besides the item itself. */
+internal data class ItemExtras(
+    val files: List<Attachment>, val links: List<Reference>, val care: List<CareRecord>,
+    val filesFailure: Failure? = null, val careFailed: Boolean = false,
+) {
+    val photos get() = files.filter(Attachment::isPhoto)
+    val documents get() = files.filterNot(Attachment::isPhoto)
+}
+
+private suspend fun InventoryApi.itemExtras(group: String, id: String): ItemExtras = coroutineScope {
+    var filesFailure: Failure? = null
+    var careFailed = false
+    val files = async {
+        val found = mutableListOf<Attachment>()
+        attempt({ filesFailure = it }) {
+            var page = 1
+            do {
+                val result = files(group, id, page)
+                found += result.entries
+            } while (result.hasMore && page++ < 10)
+        }
+        found.distinctBy(Attachment::id)
+    }
+    val links = async {
+        var found = emptyList<Reference>()
+        // Servers without linked documents answer with an error.
+        attempt({}) { found = references(group, id) }
+        found
+    }
+    val care = async {
+        var found = emptyList<CareRecord>()
+        attempt({ careFailed = true }) { found = care(group, id) }
+        found
+    }
+    ItemExtras(files.await(), links.await(), care.await(), filesFailure, careFailed)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ItemPage(
+    modifier: Modifier, id: String, group: Group, endpoint: Endpoint, api: InventoryApi, photos: Photos, catalog: Catalog,
+    places: List<Place>, areas: List<Area>, types: List<ItemType>, reload: Int, uploading: Int,
+    back: (() -> Unit)?, refresh: () -> Unit, edit: () -> Unit, deleted: () -> Unit, openArea: (String) -> Unit,
+    attach: () -> Unit, view: (List<Attachment>, Int, Item) -> Unit, more: (ItemTask) -> Unit, lookups: ItemLookups,
+    message: SnackbarHostState,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // The page opens with what is already known and refreshes it in place.
+    var loaded by remember(id) { mutableStateOf(catalog.opened[id]?.first) }
+    var extras by remember(id) { mutableStateOf(catalog.opened[id]?.second) }
+    var failure by remember { mutableStateOf<Failure?>(null) }
+    var pulled by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var addingLink by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var changingStatus by rememberSaveable { mutableStateOf(false) }
+    var step by remember { mutableStateOf<CareStep?>(null) }
+    var removingLink by remember { mutableStateOf<Reference?>(null) }
+    val mutation = rememberMutation()
+    LaunchedEffect(id, api, reload) {
+        failure = null
+        try {
+            coroutineScope {
+                launch { attempt({ failure = it }) { loaded = api.item(group.slug, id) } }
+                launch { extras = api.itemExtras(group.slug, id) }
+            }
+            loaded?.let { item -> extras?.let { catalog.opened[id] = item to it } }
+        } finally { pulled = false }
+    }
+    val item = loaded ?: catalog.find(id)
+    if (item == null) {
+        AppScreen({}, modifier, back) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                if (failure == null) CircularProgressIndicator() else FailureRow(failure, refresh)
+            }
+        }
+        return
+    }
+    fun openLink(address: String) {
+        try {
+            val uri = android.net.Uri.parse(address)
+            if (uri.scheme != "https" && uri.scheme != "http") throw IllegalArgumentException()
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+        } catch (_: Exception) {
+            scope.launch { message.showSnackbar(context.getString(R.string.error_open_link)) }
+        }
+    }
+
+    val list = rememberLazyListState()
+    val pictures = remember(extras, item.cover) {
+        val all = extras?.photos.orEmpty()
+        val cover = item.cover ?: return@remember all
+        // The cover comes with the item, so it is there before the list of files.
+        val first = all.firstOrNull { it.id == cover.fileId } ?: Attachment(cover.fileId, item.name, "image/jpeg", "images",
+            urls = AttachmentUrls("", cover.preview(CoverSize.Tile), cover.preview(CoverSize.Detail)))
+        listOf(first) + all.filterNot { it.id == cover.fileId }
+    }
+    val files = pictures + extras?.documents.orEmpty()
+    val density = LocalDensity.current
+    val covered by remember(pictures.isEmpty()) {
+        derivedStateOf {
+            pictures.isEmpty() || list.firstVisibleItemIndex > 0 || with(density) { list.firstVisibleItemScrollOffset.toDp() } > 180.dp
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val barColor by animateColorAsState(if (covered) colors.surface else Color.Transparent, label = "bar")
+    LightStatusBarIcons(!covered)
+
+    Scaffold(
+        modifier, containerColor = colors.surface, contentWindowInsets = LocalBottomSpace.current,
+        floatingActionButton = {
+            if (group.canWrite) ExtendedFloatingActionButton(
+                onClick = edit, expanded = list.firstVisibleItemIndex == 0,
+                text = { Text(stringResource(R.string.edit_item)) },
+                icon = { GlyphIcon(Glyph.Edit, description = stringResource(R.string.edit_item)) },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            Refreshable(pulled, { pulled = true; refresh() }, 72.dp) {
+                LazyColumn(
+                    Modifier.fillMaxSize().testTag("inventory-details"), list,
+                    contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 88.dp),
+                ) {
+                    item(key = "photos") {
+                        if (pictures.isEmpty()) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).padding(top = 64.dp))
+                        else PhotoStrip(item, pictures, photos) { view(files, it, item) }
+                    }
+                    item(key = "title") {
+                        ItemHeading(item, group, areas.firstOrNull { it.id == item.areaId }, places, openArea)
+                    }
+                    if (failure != null) item(key = "failure") { FailureRow(failure, refresh) }
+                    if (uploading > 0) item(key = "uploading") { UploadRow(uploading) }
+                    if (item.draft && group.canWrite) item(key = "review") {
+                        Notice(Glyph.Info, stringResource(R.string.item_needs_review), stringResource(R.string.mark_reviewed),
+                            enabled = !mutation.busy) { mutation.run(refresh) { api.markReviewed(group.slug, id) } }
+                    }
+                    val open = extras?.care.orEmpty().filter(CareRecord::open)
+                    val (urgent, care) = open.partition { it.kind == CareKind.Loan || it.kind == CareKind.Service }
+                    if (group.canWrite && extras != null && item.status == ItemStatus.InUse.code) item(key = "actions") {
+                        CareActions(CareKind.entries.filter { kind -> urgent.none { it.kind == kind } }) { step = CareStep(it) }
+                    }
+                    items(urgent, key = { "care-${it.record.id}" }) { entry -> CareEntry(entry, group, ::openLink) { step = it } }
+                    item(key = "warranty") { ItemWarranty(item, extras, refresh) }
+                    item(key = "facts") { ItemFacts(item, group, types.firstOrNull { it.slug == item.type }, lookups, message) }
+                    if (item.comments.isNotBlank()) item(key = "notes") {
+                        SectionTitle(stringResource(R.string.notes))
+                        Text(item.comments, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    if (care.isNotEmpty()) item(key = "care-title") { SectionTitle(stringResource(R.string.care)) }
+                    items(care, key = { "care-${it.record.id}" }) { entry -> CareEntry(entry, group, ::openLink) { step = it } }
+                    item(key = "files-title") {
+                        SectionTitle(stringResource(R.string.photos_and_documents)) {
+                            if (group.canWrite) TextButton(onClick = attach) {
+                                GlyphIcon(Glyph.Add, Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.add))
+                            }
+                        }
+                        FailureRow(extras?.filesFailure, refresh)
+                        when {
+                            extras == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                            files.isEmpty() && extras?.filesFailure == null -> Text(stringResource(R.string.no_files),
+                                Modifier.padding(horizontal = 16.dp), color = colors.onSurfaceVariant)
+                        }
+                    }
+                    if (pictures.size > 1) item(key = "photo-tiles") {
+                        PhotoTiles(pictures, photos) { view(files, it, item) }
+                    }
+                    items(extras?.documents.orEmpty(), key = Attachment::id) { file ->
+                        AttachmentRow(file, photos) { view(files, files.indexOf(file), item) }
+                    }
+                    if (group.canWrite || extras?.links?.isNotEmpty() == true) item(key = "links-title") {
+                        SectionTitle(stringResource(R.string.linked_documents)) {
+                            if (group.canWrite) TextButton(onClick = { mutation.reset(); addingLink = true }) {
+                                GlyphIcon(Glyph.Link, Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.link_document))
+                            }
+                        }
+                    }
+                    items(extras?.links.orEmpty(), key = { "link-${it.id}" }) { link ->
+                        val host = android.net.Uri.parse(link.url).host.orEmpty()
+                        ListItem(
+                            headlineContent = { Text(link.title.ifBlank { host }) },
+                            supportingContent = if (link.title.isBlank()) null else { { Text(host) } },
+                            leadingContent = { GlyphTile(Glyph.Link) },
+                            trailingContent = {
+                                if (group.canWrite) IconButton(onClick = { mutation.reset(); removingLink = link }) {
+                                    GlyphIcon(Glyph.Unlink, description = stringResource(R.string.unlink_document))
+                                } else GlyphIcon(Glyph.Arrow)
+                            },
+                            modifier = Modifier.clickable { openLink(link.url) },
+                        )
+                    }
+                    item(key = "history") {
+                        Spacer(Modifier.height(8.dp))
+                        LinkRow(Glyph.History, stringResource(R.string.history), stringResource(R.string.history_hint)) { more(ItemTask.History) }
+                    }
+                }
+            }
+            TopAppBar(
+                title = { if (covered && (pictures.isNotEmpty() || list.firstVisibleItemIndex > 0)) ScreenTitle(item.name) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
+                navigationIcon = { if (back != null) BarButton(Glyph.Back, R.string.back, covered, back) },
+                actions = {
+                    if (group.canWrite && pictures.isNotEmpty()) BarButton(Glyph.Camera, R.string.add_photo, covered, attach)
+                    Box {
+                        BarButton(Glyph.More, R.string.item_actions, covered) { menu = true }
+                        DropdownMenu(menu, { menu = false }) {
+                            val entries = buildList {
+                                if (group.canWrite) add(Triple(Glyph.Swap, R.string.change_status) { mutation.reset(); changingStatus = true })
+                                add(Triple(Glyph.Print, R.string.print_label) { more(ItemTask.Label) })
+                                add(Triple(Glyph.Report, R.string.item_report) { more(ItemTask.Report) })
+                                add(Triple(Glyph.Share, R.string.share_link) {
+                                    shareText(context, endpoint.site("g", group.slug, "commodities", id).toString())
+                                })
+                                if (group.canWrite && lookups.movable) add(Triple(Glyph.Move, R.string.move_to_inventory) { more(ItemTask.Move) })
+                                if (group.canWrite) add(Triple(Glyph.Delete, R.string.move_to_trash) { mutation.reset(); deleting = true })
+                            }
+                            entries.forEach { (glyph, label, action) ->
+                                DropdownMenuItem(text = { Text(stringResource(label)) }, leadingIcon = { GlyphIcon(glyph) },
+                                    onClick = { menu = false; action() })
+                            }
+                        }
+                    }
+                },
+            )
+        }
+    }
+    step?.let { chosen ->
+        CareSheet(chosen, group, api, id, { step = null }) { text ->
+            step = null
+            refresh()
+            scope.launch { message.showSnackbar(context.getString(text)) }
+        }
+    }
+    if (addingLink) LinkDocumentSheet(mutation.busy, mutation.failure, { addingLink = false }) { title, url ->
+        mutation.run({ addingLink = false; refresh() }) { api.linkDocument(group.slug, id, title, url) }
+    }
+    if (deleting) ConfirmInventoryAction(
+        R.string.move_to_trash, stringResource(R.string.trash_item_confirmation, item.name), mutation.busy, mutation.failure,
+        close = { deleting = false }, confirm = { mutation.run(deleted) { api.moveToTrash(group.slug, id) } },
+    )
+    if (changingStatus) StatusEditor(
+        item, item.purchaseCurrency.ifBlank { group.currency }, mutation.busy, mutation.failure, { changingStatus = false },
+    ) { status, date, note, price ->
+        mutation.run({ changingStatus = false; refresh() }) { api.changeStatus(group.slug, item, status, date, note, price) }
+    }
+    removingLink?.let { link ->
+        ConfirmInventoryAction(
+            R.string.unlink_document, stringResource(R.string.unlink_document_confirmation), mutation.busy, mutation.failure,
+            close = { removingLink = null },
+            confirm = { mutation.run({ removingLink = null; refresh() }) { api.unlinkDocument(group.slug, id, link.id) } },
+        )
+    }
+}
+
+@Composable
+private fun BarButton(glyph: Glyph, label: Int, plain: Boolean, click: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    IconButton(onClick = click, colors = if (plain) IconButtonDefaults.iconButtonColors() else
+        IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.42f), contentColor = Color.White)) {
+        GlyphIcon(glyph, description = stringResource(label), tint = if (plain) colors.onSurface else Color.White)
+    }
+}
+
+@Composable
+private fun PhotoStrip(item: Item, pictures: List<Attachment>, photos: Photos, open: (Int) -> Unit) {
+    // The rest of the photos arrives after the cover, so the pager reads the current list.
+    val current by rememberUpdatedState(pictures)
+    val pager = rememberPagerState { current.size }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val height = (maxWidth * 0.86f).coerceAtMost(400.dp)
+        HorizontalPager(pager, Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceContainer),
+            key = { current.getOrNull(it)?.id ?: it }, beyondViewportPageCount = 1) { page ->
+            val picture = current.getOrNull(page) ?: return@HorizontalPager
+            val preview = photos.rememberPreview(picture, CoverSize.Detail)
+            val sharp = photos.rememberOriginal(picture, page == pager.settledPage &&
+                (photos.originalIsCheap() || picture.urls?.preview.isNullOrBlank()), 1440)
+            val bitmap = sharp ?: preview
+            Box(Modifier.fillMaxSize().clickable(onClickLabel = stringResource(R.string.open_photo)) { open(page) },
+                contentAlignment = Alignment.Center) {
+                if (bitmap != null) Image(
+                    bitmap.asImageBitmap(), stringResource(R.string.photo_of, item.name), contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().sharedPhoto(photoKey(item.id, picture.id)).testTag("inventory-detail-photo"),
+                ) else GlyphIcon(Glyph.Photo, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        // Keeps the system icons readable on a bright photo.
+        Box(Modifier.fillMaxWidth().height(96.dp).background(
+            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
+        if (pictures.size > 1) Surface(
+            Modifier.align(Alignment.BottomEnd).padding(12.dp), shape = CircleShape,
+            color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White,
+        ) {
+            Text("${pager.currentPage + 1} / ${pictures.size}", Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ItemHeading(item: Item, group: Group, area: Area?, places: List<Place>, openArea: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(item.name, style = MaterialTheme.typography.headlineSmall)
+        val maker = listOf(item.brand, item.model).filter(String::isNotBlank).joinToString(" ")
+        if (maker.isNotBlank()) Text(maker, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(
+                onClick = { area?.let { openArea(it.id) } }, enabled = area != null,
+                label = { Text(area?.let { areaName(it, places) } ?: stringResource(R.string.unassigned)) },
+                leadingIcon = { GlyphIcon(Glyph.Place, Modifier.size(18.dp)) },
+            )
+            if (item.asset.isNotBlank()) AssistChip(onClick = {}, enabled = false, label = { Text(item.asset, color = colors.onSurface) },
+                leadingIcon = { GlyphIcon(Glyph.Tag, Modifier.size(18.dp), tint = colors.onSurfaceVariant) })
+        }
+        val status = ItemStatus.entries.firstOrNull { it.code == item.status && it != ItemStatus.InUse }
+        if (status != null) {
+            val price = item.salePrice.takeIf(String::isNotBlank)?.let { money(it, item.purchaseCurrency.ifBlank { group.currency }) }
+            val date = item.statusDate.takeIf(String::isNotBlank)?.let { trackingDate(it) }
+            Text(listOfNotNull(stringResource(status.label), date, price).joinToString(" · "),
+                style = MaterialTheme.typography.titleSmall, color = colors.primary)
+            if (item.statusNote.isNotBlank()) Text(item.statusNote, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun UploadRow(count: Int) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.uploading_files, count, count),
+            style = MaterialTheme.typography.bodyMedium)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+internal fun Notice(glyph: Glyph, text: String, action: String? = null, enabled: Boolean = true, click: () -> Unit = {}) {
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(Modifier.padding(start = 14.dp, end = 6.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlyphIcon(glyph)
+            Text(text, Modifier.weight(1f).padding(vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
+            if (action != null) TextButton(onClick = click, enabled = enabled) { Text(action) }
+        }
+    }
+}
+
+@Composable
+private fun CareEntry(entry: CareRecord, group: Group, openLink: (String) -> Unit, choose: (CareStep) -> Unit) {
+    val edit = CareStep(entry.kind, entry.record)
+    CareRow(entry, group.canWrite,
+        open = { if (entry.kind == CareKind.Supply) openLink(entry.record.text("url")) else choose(edit) },
+        finish = { choose(if (entry.kind == CareKind.Supply) edit else edit.copy(finishing = true)) })
+}
+
+@Composable
+private fun ItemWarranty(item: Item, extras: ItemExtras?, retry: () -> Unit) {
+    val warranty = warrantyState(item)
+    if (warranty != null) ListItem(
+        headlineContent = { Text(stringResource(warranty.label)) },
+        supportingContent = {
+            Column {
+                Text(stringResource(R.string.warranty_until, trackingDate(item.warrantyExpiresAt)),
+                    color = if (warranty.warning) MaterialTheme.colorScheme.error else LocalContentColor.current)
+                if (item.warrantyNotes.isNotBlank()) Text(item.warrantyNotes)
+            }
+        },
+        leadingContent = { GlyphTile(Glyph.Shield) },
+    )
+    if (extras?.careFailed == true) Notice(Glyph.Info, stringResource(R.string.tracking_unavailable), stringResource(R.string.retry), click = retry)
+}
+
+internal fun money(value: String, code: String): String {
+    val amount = value.toBigDecimalOrNull() ?: return "$value $code"
+    return runCatching {
+        NumberFormat.getCurrencyInstance().apply {
+            currency = Currency.getInstance(code)
+            if (amount.stripTrailingZeros().scale() <= 0) maximumFractionDigits = 0
+        }.format(amount)
+    }.getOrElse { "$value $code" }
+}
+
+@Composable
+private fun ItemFacts(item: Item, group: Group, type: ItemType?, lookups: ItemLookups, message: SnackbarHostState) {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboard.current
+    val haptics = LocalHapticFeedback.current
+    val copied = stringResource(R.string.copied)
+    val context = LocalContext.current
+    val facts = buildList {
+        fun add(label: Int, value: String) = add(context.getString(label) to value)
+        type?.let { add(R.string.filter_type, itemTypeLabel(it)) }
+        if (item.count > 1) add(R.string.quantity_label, item.count.toString())
+        add(R.string.serial_number, (listOf(item.serial) + item.extraSerials).filter(String::isNotBlank).joinToString("\n"))
+        add(R.string.part_numbers, item.partNumbers.joinToString("\n"))
+        add(R.string.purchase_price, item.purchasePrice.takeIf(String::isNotBlank)
+            ?.let { money(it, item.purchaseCurrency.ifBlank { group.currency }) }.orEmpty())
+        add(R.string.current_value, item.currentPrice.takeIf(String::isNotBlank)?.let { money(it, group.currency) }.orEmpty())
+        add(R.string.purchase_date, item.purchaseDate.takeIf(String::isNotBlank)?.let { trackingDate(it) }.orEmpty())
+        add(R.string.seller, lookups.sellers.firstOrNull { it.id == item.sellerId }?.text("name").orEmpty())
+        add(R.string.web_tags, item.tags.joinToString(", ") { slug -> lookups.tagLabel(slug) })
+        lookups.fields.forEach { field -> add(field.text("name") to customFieldText(field, item.customFields, lookups)) }
+        add(R.string.web_addresses, item.urls.joinToString("\n"))
+    }.filter { it.second.isNotBlank() }
+    if (facts.isEmpty()) return
+    SectionTitle(stringResource(R.string.item_facts))
+    facts.forEach { (name, value) ->
+        Row(Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = stringResource(R.string.copy), onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(name, value)))
+                message.showSnackbar(copied)
+            }
+        }) {}.padding(horizontal = 16.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(name, Modifier.weight(0.42f), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhotoTiles(pictures: List<Attachment>, photos: Photos, open: (Int) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        pictures.forEachIndexed { index, picture ->
+            Box(Modifier.clickable(onClickLabel = stringResource(R.string.open_photo)) { open(index) }) {
+                Thumbnail(photos.rememberPreview(picture, CoverSize.Tile), Glyph.Photo, 84.dp)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AttachmentRow(
+    file: Attachment, photos: Photos, menu: (@Composable () -> Unit)? = null, open: () -> Unit,
+) {
+    ListItem(
+        headlineContent = { Text(file.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(fileKind(file)) },
+        leadingContent = {
+            Thumbnail(photos.rememberPreview(file, CoverSize.Row), when {
+                file.category == "invoices" -> Glyph.Receipt
+                file.isPhoto -> Glyph.Photo
+                else -> Glyph.Document
+            }, 48.dp)
+        },
+        trailingContent = menu,
+        modifier = Modifier.testTag("inventory-attachment-row").clickable(onClick = open),
+    )
+}
+
+@Composable
+internal fun fileKind(file: Attachment): String = when {
+    file.isPhoto -> stringResource(R.string.photo_file_name)
+    file.isPdf -> "PDF"
+    file.isText -> stringResource(R.string.text_file)
+    else -> file.title.substringAfterLast('.', "").takeIf { it.length in 1..5 }?.uppercase() ?: stringResource(R.string.document_file_name)
+}

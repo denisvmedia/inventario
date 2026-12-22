@@ -1,0 +1,110 @@
+package uk.vojt.denis.inventario
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun PlacesScreen(
+    places: List<Place>?, areas: List<Area>?, failure: Failure?, group: Group, api: InventoryApi,
+    reload: () -> Unit, openArea: (String) -> Unit, clearArea: (String) -> Unit,
+) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var editingArea by rememberSaveable { mutableStateOf(false) }
+    var storageId by rememberSaveable { mutableStateOf<String?>(null) }
+    var parentId by rememberSaveable { mutableStateOf("") }
+    var pulled by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(places, areas, failure) { pulled = false }
+    fun edit(isArea: Boolean, id: String? = null, parent: String = "") {
+        editingArea = isArea
+        storageId = id
+        parentId = parent
+        editing = true
+    }
+
+    AppScreen(
+        title = { ScreenTitle(stringResource(R.string.places)) },
+        fab = {
+            if (group.canManagePlaces && places != null) ExtendedFloatingActionButton(
+                onClick = { edit(false) }, text = { Text(stringResource(R.string.add_location)) }, icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.add_location)) },
+            )
+        },
+    ) { padding ->
+        Refreshable(pulled, { pulled = true; reload() }, padding.calculateTopPadding()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
+                item(key = "state") {
+                    FailureRow(failure, reload)
+                    if (failure == null && (places == null || areas == null)) SkeletonRows(6)
+                    if (places?.isEmpty() == true) EmptyInventory(Glyph.Rooms, stringResource(R.string.no_places))
+                }
+                places.orEmpty().forEach { place ->
+                    item(key = place.id) {
+                        Row(Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp).heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                                if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (group.canManagePlaces) {
+                                IconButton(onClick = { edit(true, parent = place.id) }) {
+                                    GlyphIcon(Glyph.Add, description = stringResource(R.string.add_area_to, place.name))
+                                }
+                                IconButton(onClick = { edit(false, place.id) }) {
+                                    GlyphIcon(Glyph.Edit, Modifier.size(20.dp), stringResource(R.string.edit_named_place, place.name))
+                                }
+                            }
+                        }
+                    }
+                    val inside = areas.orEmpty().filter { it.locationId == place.id }
+                    if (inside.isEmpty() && areas != null) item(key = "empty-${place.id}") {
+                        Text(stringResource(R.string.no_areas), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    items(inside, key = Area::id) { area ->
+                        ListItem(
+                            headlineContent = { Text(area.name) }, leadingContent = { GlyphTile(Glyph.Place) },
+                            trailingContent = {
+                                if (group.canManagePlaces) IconButton(onClick = { edit(true, area.id, place.id) }) {
+                                    GlyphIcon(Glyph.Edit, Modifier.size(20.dp), stringResource(R.string.edit_named_place, area.name))
+                                }
+                            },
+                            modifier = Modifier.animateItem().combinedClickable(onLongClick = if (group.canManagePlaces) { {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                edit(true, area.id, place.id)
+                            } } else null) { openArea(area.id) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (editing) StorageEditor(
+        editingArea, storageId, parentId, group, api, places.orEmpty(), areas.orEmpty(),
+        close = { editing = false },
+        saved = { deleted ->
+            if (deleted) {
+                if (editingArea) storageId?.let(clearArea)
+                else areas.orEmpty().filter { it.locationId == storageId }.forEach { clearArea(it.id) }
+            }
+            editing = false
+            reload()
+        },
+    )
+}

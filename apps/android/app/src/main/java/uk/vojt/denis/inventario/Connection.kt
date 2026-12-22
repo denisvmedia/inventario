@@ -33,7 +33,7 @@ internal enum class Failure {
     InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval,
-    ExportChanged, BatchChanged,
+    ExportChanged, BatchChanged, ScanUnavailable, ScanFailed,
 }
 internal class AppError(val failure: Failure) : IOException()
 internal class Session(
@@ -111,13 +111,15 @@ internal class Connection(
 
     private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
 
-    private suspend fun <T> send(request: Request, read: (Response) -> T): T = suspendCancellableCoroutine { result ->
+    private suspend fun <T> send(
+        request: Request, http: OkHttpClient = client, read: (Response) -> T,
+    ): T = suspendCancellableCoroutine { result ->
         synchronized(lock) {
             if (closed || !result.isActive) {
                 result.cancel()
                 return@synchronized
             }
-            val call = client.newCall(request)
+            val call = http.newCall(request)
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
@@ -152,8 +154,14 @@ internal class Connection(
         url: HttpUrl, method: String, body: RequestBody? = null, auth: Session? = null, access: Boolean = true,
     ): Payload = send(request(url, method, body, auth, access).newBuilder().header("Accept", "application/json").build()) {
         requireSuccess(it)
-        val data = it.body.string()
-        Payload(if (data.isEmpty()) JSONObject() else JSONObject(data), Cookie.parseAll(url, it.headers))
+        val data = it.body.string().trim()
+        // Most answers are objects. A plain list goes under "data", and a bare text carries nothing to read.
+        val json = when {
+            data.isEmpty() || data == "null" || data.startsWith('"') -> JSONObject()
+            data.startsWith('[') -> obj("data" to org.json.JSONArray(data))
+            else -> JSONObject(data)
+        }
+        Payload(json, Cookie.parseAll(url, it.headers))
     }
 
     suspend fun probe() {
@@ -295,10 +303,46 @@ internal class Connection(
         Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth).json)
     }
 
-    suspend fun <T> download(group: String, file: Attachment, thumbnail: Boolean, read: (Response) -> T): T? {
+    /** Sends one file to an endpoint outside the file store of an inventory. */
+    suspend fun send(file: File, name: String, mime: String, field: String, vararg path: String): JSONObject = authorized { auth ->
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart(field, name, file.asRequestBody(mime.toMediaType())).build()
+        json(endpoint.api(*path), "POST", body, auth).json
+    }
+
+    /** Reads a file at an address the server gave out. The address must be on the same server. */
+    suspend fun <T> fetch(address: String, read: (Response) -> T): T = authorized { auth ->
+        val url = endpoint.base.resolve(address)?.takeIf(endpoint::owns) ?: throw AppError(Failure.Unexpected)
+        send(request(url, "GET", null, auth, access = "sig" !in url.queryParameterNames)) {
+            requireSuccess(it)
+            read(it)
+        }
+    }
+
+    /** Asks the server to describe the products on the photos. Nothing is stored. */
+    suspend fun scan(group: String, photos: List<StagedFile>): JSONObject = authorized { auth ->
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
+            photos.forEach { addFormDataPart("photos", it.title, it.file.asRequestBody(it.mime.toMediaType())) }
+        }.build()
+        val request = request(endpoint.api("g", group, "commodities", "scan"), "POST", body, auth, access = true)
+        // Recognition takes longer than any other call.
+        val patient = client.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
+        send(request.newBuilder().header("Accept", "application/json").build(), patient) { response ->
+            when (response.code) {
+                503 -> throw AppError(Failure.ScanUnavailable)
+                415, 422, 502, 504 -> throw AppError(Failure.ScanFailed)
+            }
+            requireSuccess(response)
+            JSONObject(response.body.string())
+        }
+    }
+
+    suspend fun <T> download(
+        group: String, file: Attachment, thumbnail: Boolean, wide: Boolean = false, read: (Response) -> T,
+    ): T? {
         val auth = session ?: throw AppError(Failure.Expired)
         if (signingOut) throw CancellationException()
-        val listed = file.urls?.address(thumbnail).orEmpty()
+        val listed = file.urls?.address(thumbnail, wide).orEmpty()
         if (listed.isNotBlank()) {
             try {
                 return readDownload(listed, auth, thumbnailOnly = thumbnail, read = read)
@@ -307,7 +351,7 @@ internal class Connection(
             }
         }
         val fresh = authorized { current -> fileLinks(group, file.id, current) }
-            ?.let(Wire::attachmentUrls)?.address(thumbnail).orEmpty()
+            ?.let(Wire::attachmentUrls)?.address(thumbnail, wide).orEmpty()
         val current = session ?: throw AppError(Failure.Expired)
         if (signingOut) throw CancellationException()
         if (fresh.isBlank()) {

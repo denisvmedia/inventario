@@ -1,0 +1,308 @@
+package uk.vojt.denis.inventario
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.filter
+
+internal val BottomBarHeight = 64.dp
+
+/** Space at the bottom that the system bar and the app's own bar take from a screen. */
+internal val LocalBottomSpace = compositionLocalOf { WindowInsets(0) }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+internal val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
+internal val LocalPane = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+internal fun photoKey(item: String, file: String) = "photo/$item/$file"
+
+/** Lets a picture fly between the list, the item page and the viewer. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun Modifier.sharedPhoto(key: String?, corner: Dp = 0.dp): Modifier {
+    val shared = LocalSharedScope.current
+    val pane = LocalPane.current
+    if (key == null || shared == null || pane == null) return clip(RoundedCornerShape(corner))
+    return with(shared) {
+        this@sharedPhoto.sharedElement(
+            rememberSharedContentState(key), pane,
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(corner)),
+        ).clip(RoundedCornerShape(corner))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AppScreen(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    back: (() -> Unit)? = null,
+    close: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {},
+    fab: @Composable () -> Unit = {},
+    hidesOnScroll: Boolean = back == null,
+    atTop: (() -> Boolean)? = null,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val behavior = if (hidesOnScroll) TopAppBarDefaults.enterAlwaysScrollBehavior()
+    else TopAppBarDefaults.pinnedScrollBehavior()
+    val colors = MaterialTheme.colorScheme
+    // A jump to the start of the list is not a scroll gesture, so the bar has to be brought back here.
+    if (atTop != null) LaunchedEffect(behavior) {
+        snapshotFlow(atTop).filter { it }.collect {
+            animate(behavior.state.heightOffset, 0f) { value, _ -> behavior.state.heightOffset = value }
+        }
+    }
+    Scaffold(
+        modifier = modifier.nestedScroll(behavior.nestedScrollConnection),
+        containerColor = colors.surface,
+        contentWindowInsets = LocalBottomSpace.current,
+        floatingActionButton = fab,
+        topBar = {
+            TopAppBar(
+                title = title, actions = actions, scrollBehavior = behavior,
+                navigationIcon = {
+                    if (back != null) IconButton(onClick = back) {
+                        GlyphIcon(if (close) Glyph.Close else Glyph.Back,
+                            description = stringResource(if (close) R.string.close else R.string.back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = colors.surface,
+                    scrolledContainerColor = if (hidesOnScroll) colors.surface else colors.surfaceContainer,
+                ),
+            )
+        },
+        content = content,
+    )
+}
+
+@Composable
+internal fun ScreenTitle(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+/** Pull to refresh with its spinner below the app bar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Refreshable(
+    refreshing: Boolean, refresh: () -> Unit, top: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit,
+) {
+    val state = rememberPullToRefreshState()
+    val haptics = LocalHapticFeedback.current
+    PullToRefreshBox(
+        isRefreshing = refreshing, state = state, modifier = modifier,
+        onRefresh = {
+            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            refresh()
+        },
+        indicator = {
+            PullToRefreshDefaults.Indicator(state, refreshing, Modifier.align(Alignment.TopCenter).padding(top = top))
+        },
+        content = content,
+    )
+}
+
+/** The search field that takes the place of an app bar title. */
+@Composable
+internal fun SearchPill(
+    value: String, change: (String) -> Unit, placeholder: String, trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val colors = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
+    Surface(
+        Modifier.fillMaxWidth().padding(end = 12.dp).height(52.dp), shape = CircleShape, color = colors.surfaceContainerHigh,
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlyphIcon(Glyph.Search, tint = colors.onSurfaceVariant)
+            BasicTextField(
+                value, change, singleLine = true, cursorBrush = SolidColor(colors.primary),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = placeholder },
+                decorationBox = { field ->
+                    Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        field()
+                    }
+                },
+            )
+            if (value.isNotEmpty()) IconButton(onClick = { change("") }) {
+                GlyphIcon(Glyph.Close, description = stringResource(R.string.clear_search))
+            }
+            trailing()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AppSheet(dismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        if (title != null) Text(title, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge)
+        content()
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+internal fun SheetAction(
+    glyph: Glyph, label: String, description: String? = null, danger: Boolean = false, enabled: Boolean = true, click: () -> Unit,
+) {
+    val tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    ListItem(
+        headlineContent = { Text(label, color = tint) },
+        supportingContent = description?.let { { Text(it) } },
+        leadingContent = { GlyphIcon(glyph, tint = if (danger) tint else MaterialTheme.colorScheme.primary) },
+        modifier = Modifier.clickable(enabled = enabled, onClick = click).padding(horizontal = 8.dp),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+internal data class Choice(val key: String, val label: String, val glyph: Glyph? = null, val description: String? = null)
+
+@Composable
+private fun ChoiceRow(choice: Choice, chosen: Boolean, indent: Boolean = false, click: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    ListItem(
+        headlineContent = { Text(choice.label) },
+        supportingContent = choice.description?.let { { Text(it) } },
+        leadingContent = choice.glyph?.let { { GlyphIcon(it, tint = if (chosen) colors.primary else colors.onSurfaceVariant) } },
+        trailingContent = if (chosen) { { GlyphIcon(Glyph.Check, tint = colors.primary) } } else null,
+        modifier = Modifier.semantics { selected = chosen }.clickable(onClick = click)
+            .padding(start = if (indent) 20.dp else 8.dp, end = 8.dp),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+@Composable
+internal fun ChoiceSheet(title: String, choices: List<Choice>, chosen: String?, dismiss: () -> Unit, choose: (String) -> Unit) {
+    AppSheet(dismiss, title) {
+        LazyColumn { items(choices, key = Choice::key) { ChoiceRow(it, it.key == chosen) { choose(it.key) } } }
+    }
+}
+
+/** Areas grouped by location. [extra] choices come first; their keys are passed to [choose] as they are. */
+@Composable
+internal fun AreaSheet(
+    areas: List<Area>, places: List<Place>, extra: List<Choice>, chosen: String?, dismiss: () -> Unit, choose: (String) -> Unit,
+) {
+    AppSheet(dismiss, stringResource(R.string.area)) {
+        LazyColumn {
+            items(extra, key = Choice::key) { ChoiceRow(it, it.key == chosen) { choose(it.key) } }
+            places.forEach { place ->
+                val inside = areas.filter { it.locationId == place.id }
+                if (inside.isNotEmpty()) {
+                    item(key = "place-${place.id}") { SectionLabel(place.name) }
+                    items(inside, key = Area::id) { area ->
+                        ChoiceRow(Choice(area.id, area.name, Glyph.Place), area.id == chosen) { choose(area.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SectionLabel(text: String, modifier: Modifier = Modifier) = Text(
+    text, modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+)
+
+@Composable
+internal fun SectionTitle(text: String, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        action?.invoke()
+    }
+}
+
+/** A failed load with the one thing the user can do about it. */
+@Composable
+internal fun FailureRow(failure: Failure?, retry: () -> Unit, modifier: Modifier = Modifier) {
+    if (failure == null) return
+    Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlyphIcon(Glyph.Error, tint = MaterialTheme.colorScheme.error)
+        Text(stringResource(failure.message()), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = retry) { Text(stringResource(R.string.retry)) }
+    }
+}
+
+/** Placeholder rows for the first load. */
+@Composable
+internal fun SkeletonRows(count: Int = 9) {
+    val pulse by rememberInfiniteTransition(label = "loading").animateFloat(
+        0.45f, 1f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "loading",
+    )
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    Column(Modifier.graphicsLayer { alpha = pulse }) {
+        repeat(count) { index ->
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(56.dp).background(color, RoundedCornerShape(12.dp)))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size((130 + index * 37 % 90).dp, 14.dp).background(color, CircleShape))
+                    Box(Modifier.size((90 + index * 23 % 60).dp, 11.dp).background(color, CircleShape))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LoadMoreRow(failure: Failure?, retry: () -> Unit) {
+    if (failure != null) FailureRow(failure, retry)
+    else Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+    }
+}
+
+/** A scrolling form or dialog body in a sheet, with its actions at the end. */
+@Composable
+internal fun SheetForm(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+)
