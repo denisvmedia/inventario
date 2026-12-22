@@ -10,6 +10,7 @@ internal data class Endpoint private constructor(val base: HttpUrl) {
 
     /** The address as people type it. "http://" stays, because such a connection is not private. */
     val label: String get() = display.removePrefix("https://").removeSuffix("/").removeSuffix("/api/v1")
+    val origin: String get() = base.newBuilder().encodedPath("/").build().toString().removeSuffix("/")
     private val prefix get() = base.pathSegments.dropLast(2)
 
     fun api(vararg segments: String): HttpUrl = base.newBuilder().apply {

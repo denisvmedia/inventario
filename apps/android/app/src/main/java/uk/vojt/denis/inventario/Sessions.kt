@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -90,12 +92,24 @@ internal class KeystoreStore(context: Context) : ConnectionStore {
     }
 }
 
-internal data class Active(val connection: Connection, val account: Account?, val scope: String)
+/** [until] is the end of a session that an operator holds as somebody else, or 0 for the owner of this phone. */
+internal data class Active(val connection: Connection, val account: Account?, val scope: String, val until: Long = 0) {
+    val borrowed get() = until > 0
+}
 
 /** [signedOut] runs after the owner signs out, not after a session expires. */
 internal class Connections(private val store: ConnectionStore, private val signedOut: () -> Unit = {}) {
     private val state = MutableStateFlow(store.read()?.let(::open))
     val active = state.asStateFlow()
+
+    // The two sessions of a server operator are only in memory: after a restart the operator signs in again.
+    private val operator = MutableStateFlow<Active?>(null)
+    private val acting = MutableStateFlow<Active?>(null)
+    val backOffice = operator.asStateFlow()
+    val borrowed = acting.asStateFlow()
+
+    /** The account whose inventories are on the screen. */
+    val shown get() = acting.value ?: state.value
 
     private fun open(value: SavedConnection) = Active(
         Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting), value.session?.user, value.scope,
@@ -121,6 +135,7 @@ internal class Connections(private val store: ConnectionStore, private val signe
                 val previous = state.value
                 state.value = open(saved)
                 previous?.connection?.close()
+                closeBackOffice()
             }
         }
     }
@@ -138,6 +153,58 @@ internal class Connections(private val store: ConnectionStore, private val signe
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
         if (!refreshed || session != null) store.write(SavedConnection(owner.endpoint, current.scope, session))
         state.value = current.copy(account = session?.user)
+    }
+
+    /** Prepares the sign-in of an operator on the current server. */
+    fun openBackOffice() {
+        val endpoint = state.value?.connection?.endpoint ?: return
+        if (operator.value != null) return
+        val connection = Connection(endpoint, sessionChanged = { owner, session, _ ->
+            operator.update { if (it?.connection === owner) it.copy(account = session?.user) else it }
+        }, plane = Plane.Operator)
+        operator.value = Active(connection, null, UUID.randomUUID().toString())
+    }
+
+    suspend fun leaveBackOffice() {
+        val current = operator.value ?: return
+        try {
+            if (current.connection.beginSignOut()) withTimeoutOrNull(2500) { current.connection.revokeSession() }
+        } catch (_: IOException) {
+            // The session ends on this phone in any case.
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { closeBackOffice() }
+        }
+    }
+
+    private fun closeBackOffice() {
+        acting.getAndUpdate { null }?.connection?.close()
+        operator.getAndUpdate { null }?.connection?.close()
+    }
+
+    /** Opens the app as the user [id], for as long as the server allows it. */
+    suspend fun actAs(id: String) {
+        val office = operator.value?.connection ?: return
+        val answer = office.api("admin", "users", id, "impersonate", method = "POST", body = JSONObject())
+        val until = System.currentTimeMillis() + answer.getLong("expires_in") * 1000
+        val session = Session(Wire.account(answer.getJSONObject("user")), answer.getString("access_token"), "", answer.text("csrf_token"), until)
+        val connection = Connection(office.endpoint, session, sessionChanged = { owner, next, _ ->
+            if (next == null) acting.update { if (it?.connection === owner) null else it }
+        })
+        acting.value = Active(connection, session.user, UUID.randomUUID().toString(), until)
+    }
+
+    /** Returns to the operator's own session. The server ends the other one by itself if it cannot be reached. */
+    suspend fun stopActing() {
+        val current = acting.value ?: return
+        try {
+            withTimeoutOrNull(2500) { current.connection.api("admin", "impersonation", "end", method = "POST") }
+        } catch (_: IOException) {
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                acting.compareAndSet(current, null)
+                current.connection.close()
+            }
+        }
     }
 
     suspend fun signOut(current: Active) {
@@ -160,6 +227,7 @@ internal class Connections(private val store: ConnectionStore, private val signe
                         }
                         state.value = open(cleared)
                         current.connection.close()
+                        closeBackOffice()
                         signedOut()
                     }
                 }

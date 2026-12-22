@@ -1,6 +1,8 @@
 package uk.vojt.denis.inventario
 
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.autofill.ContentType
 import androidx.activity.compose.BackHandler
@@ -34,6 +36,7 @@ internal fun Failure.message(): Int = when (this) {
     Failure.Certificate -> R.string.error_certificate
     Failure.Unexpected -> R.string.error_unexpected
     Failure.Credentials -> R.string.error_credentials
+    Failure.WrongCode -> R.string.error_wrong_code
     Failure.Expired -> R.string.error_expired
     Failure.Forbidden -> R.string.error_forbidden
     Failure.RateLimited -> R.string.error_rate
@@ -55,6 +58,20 @@ internal fun Failure.message(): Int = when (this) {
     Failure.BatchChanged -> R.string.batch_changed
     Failure.ScanUnavailable -> R.string.scan_unavailable
     Failure.ScanFailed -> R.string.scan_failed
+    Failure.LastOwner -> R.string.error_last_owner
+    Failure.LastMember -> R.string.error_last_member
+    Failure.WrongSlug -> R.string.error_wrong_slug
+    Failure.OperatorTwoStep -> R.string.error_operator_two_step
+    Failure.OperatorRole -> R.string.error_operator_role
+    Failure.SlugTaken -> R.string.error_slug_taken
+    Failure.DomainTaken -> R.string.error_domain_taken
+    Failure.DomainReserved -> R.string.error_domain_reserved
+    Failure.OwnAddress -> R.string.error_own_address
+    Failure.OwnAccount -> R.string.error_own_account
+    Failure.OperatorAccount -> R.string.error_operator_account
+    Failure.UserBlocked -> R.string.error_user_blocked
+    Failure.TenantStopped -> R.string.error_tenant_stopped
+    Failure.SettingsChanged -> R.string.error_settings_changed
 }
 
 internal suspend fun attempt(report: (Failure) -> Unit, work: suspend () -> Unit) {
@@ -178,7 +195,7 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
 }
 
 @Composable
-internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: () -> Unit) {
+internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -> Unit, changeServer: () -> Unit) {
     val context = LocalContext.current
     val mobileStatus by mobileSignIn.status.collectAsStateWithLifecycle()
     val waiting = mobileStatus == MobileSignInStatus.Waiting
@@ -237,16 +254,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             return@SingleForm
         }
         if (mfa) {
-            OutlinedTextField(
-                value = code, onValueChange = { code = it }, singleLine = true, enabled = !busy, shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.SmsOtpCode },
-                label = { Text(stringResource(if (backup) R.string.backup_code else R.string.code)) },
-                keyboardOptions = KeyboardOptions(keyboardType = if (backup) KeyboardType.Password else KeyboardType.Number, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { if (ready) submit() }),
-            )
-            TextButton(onClick = { backup = !backup; code = ""; failure = null }) {
-                Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup))
-            }
+            CodeFields(code, { code = it }, backup, { backup = it; code = ""; failure = null }, !busy) { if (ready) submit() }
         } else {
             for (provider in providers) {
                 OutlinedButton(
@@ -262,12 +270,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                 ) { Text(stringResource(R.string.sso_continue, provider.label)) }
             }
             if (providers.isNotEmpty()) HorizontalDivider()
-            OutlinedTextField(
-                value = email, onValueChange = { email = it }, singleLine = true, enabled = !busy, shape = MaterialTheme.shapes.medium,
-                label = { Text(stringResource(R.string.email)) },
-                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress + ContentType.Username },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            )
+            EmailField(email, { email = it }, !busy, stringResource(R.string.email))
             PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !busy) { if (ready) submit() }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -276,6 +279,9 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
         if (!mfa) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton({ asking = "forgot-password" }, enabled = !busy) { Text(stringResource(R.string.forgot_password)) }
             TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
+        }
+        if (!mfa) TextButton({ mobileSignIn.cancel(); administer() }, Modifier.align(Alignment.CenterHorizontally), enabled = !busy) {
+            Text(stringResource(R.string.office), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (mfa) TextButton(enabled = !busy, onClick = {
             challenge = ""
@@ -293,6 +299,34 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             text = { Text(stringResource(text)) })
     }
 }
+
+@Composable
+internal fun EmailField(value: String, change: (String) -> Unit, enabled: Boolean, label: String) = OutlinedTextField(
+    value, change, Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress + ContentType.Username },
+    enabled = enabled, singleLine = true, shape = MaterialTheme.shapes.medium, label = { Text(label) },
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+)
+
+/** The second step of a sign-in: a code from the authenticator app, or one of the [backup] codes. */
+@Composable
+internal fun CodeFields(code: String, change: (String) -> Unit, backup: Boolean, changeKind: (Boolean) -> Unit, enabled: Boolean, done: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    // The field is disabled while the server checks a code, and that takes the focus away.
+    LaunchedEffect(enabled, backup) { if (enabled) runCatching { focus.requestFocus() } }
+    // The code of an authenticator app is complete with its sixth digit.
+    LaunchedEffect(code) { if (enabled && !backup && code.length == CODE_LENGTH) done() }
+    OutlinedTextField(
+        value = code, onValueChange = { change(if (backup) it else it.filter(Char::isDigit).take(CODE_LENGTH)) },
+        singleLine = true, enabled = enabled, shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentType = ContentType.SmsOtpCode },
+        label = { Text(stringResource(if (backup) R.string.backup_code else R.string.code)) },
+        keyboardOptions = KeyboardOptions(keyboardType = if (backup) KeyboardType.Password else KeyboardType.Number, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { done() }),
+    )
+    TextButton(onClick = { changeKind(!backup) }) { Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup)) }
+}
+
+private const val CODE_LENGTH = 6
 
 /** Creates an account, or asks for a letter with a link to reset the password. [done] gets the text to show. */
 @Composable

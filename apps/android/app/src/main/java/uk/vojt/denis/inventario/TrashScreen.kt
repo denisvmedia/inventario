@@ -81,7 +81,7 @@ internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostS
                 ListItem(
                     headlineContent = { Text(row.text("name").ifBlank { row.text("title").ifBlank { row.text("path") } }) },
                     supportingContent = if (until.isBlank()) null else {
-                        { Text(stringResource(R.string.kept_until, trackingDate(until.take(10)))) }
+                        { Text(stringResource(R.string.kept_until, trackingDate(until))) }
                     },
                     leadingContent = {
                         Box {

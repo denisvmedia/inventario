@@ -106,7 +106,7 @@ class InventarioApplication : Application() {
 
     /** For work that goes on when its screen is closed. */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { connections.active.value } }
+    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { connections.shown } }
     internal val connections: Connections by lazy {
         Connections(KeystoreStore(this)) {
             lock.remove()

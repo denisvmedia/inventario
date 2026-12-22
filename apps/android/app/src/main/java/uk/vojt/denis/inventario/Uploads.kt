@@ -23,7 +23,7 @@ import org.json.JSONObject
 internal data class UploadTarget(val account: String, val group: String, val item: String = "", val backup: Boolean = false)
 
 /** A file on its way to the server. */
-internal class Upload(val id: String, val target: UploadTarget, file: StagedFile?, var sent: String = "") {
+internal class Upload(val id: String, val target: UploadTarget, file: StagedFile?, var sent: String = "", var tried: Boolean = false) {
     /** The copy on this phone, or null while it is being made. */
     var file by mutableStateOf(file)
     var failure by mutableStateOf<Failure?>(null)
@@ -116,13 +116,14 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
 
     private fun write(upload: Upload, staged: StagedFile) = record(upload).writeText(obj(
         "account" to upload.target.account, "group" to upload.target.group, "item" to upload.target.item, "backup" to upload.target.backup,
-        "title" to staged.title, "mime" to staged.mime, "sent" to upload.sent).toString())
+        "title" to staged.title, "mime" to staged.mime, "sent" to upload.sent, "tried" to upload.tried).toString())
 
     private fun read(record: File): Upload? {
         val file = File(folder, "${record.nameWithoutExtension}.asset").takeIf(File::isFile) ?: return null
         val values = JSONObject(record.readText())
         return Upload(record.nameWithoutExtension, UploadTarget(values.getString("account"), values.getString("group"), values.text("item"),
-            values.optBoolean("backup")), StagedFile(file, values.getString("title"), values.getString("mime")), values.text("sent"))
+            values.optBoolean("backup")), StagedFile(file, values.getString("title"), values.getString("mime")), values.text("sent"),
+            values.optBoolean("tried"))
     }
 
     private fun run() {
@@ -155,14 +156,17 @@ internal class UploadQueue(private val folder: File, private val scope: Coroutin
     private suspend fun send(connection: Connection, upload: Upload) {
         val staged = upload.file?.takeIf { it.file.isFile } ?: throw AppError(Failure.Storage)
         val (_, group, item, backup) = upload.target
-        // A file that is already on the server is not sent again.
+        val api = InventoryApi(connection)
+        // A file that is already on the server is not sent again. The answer to the last try can be lost on the way.
+        if (upload.sent.isEmpty() && upload.tried && !backup) upload.sent = api.unusedCopy(group, staged.file).orEmpty()
         if (upload.sent.isEmpty()) {
+            upload.tried = true
+            write(upload, staged)
             upload.sent = if (backup) connection.send(staged.file, staged.title, "application/octet-stream", "file", "g", group, "uploads", "restores")
                 .let { it.optJSONObject("attributes") ?: it.resource().attributes() }.strings("fileNames").first()
             else connection.upload(group, staged.file, staged.title, staged.mime).id
             write(upload, staged)
         }
-        val api = InventoryApi(connection)
         if (backup) api.act("exports", obj("description" to staged.title, "source_file_name" to staged.title, "source_file_path" to upload.sent),
             "g", group, "exports", "import")
         else if (item.isNotEmpty()) api.attach(group, upload.sent, item, staged.isPhoto)

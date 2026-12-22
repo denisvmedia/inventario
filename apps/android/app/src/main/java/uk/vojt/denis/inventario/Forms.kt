@@ -28,7 +28,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-internal enum class Input { Text, Notes, Email, Url, Number, Money, Currency, Password, Date, Choice, Options, Switch, Icon }
+/** [Input.Code] is a short name for machines: small letters without spaces. */
+internal enum class Input { Text, Notes, Code, Email, Url, Number, Money, Currency, Password, Date, Choice, Options, Switch, Icon }
 
 /** One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. */
 internal class FormLine(
@@ -96,6 +97,7 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                             Input.Number -> typed.filter(Char::isDigit).take(5)
                             Input.Currency -> typed.filter(Char::isLetter).uppercase().take(3)
                             Input.Money -> typed.take(20)
+                            Input.Code -> typed.lowercase().filterNot(Char::isWhitespace).takeRunes(line.limit)
                             else -> typed.takeRunes(line.limit)
                         })
                     },
@@ -174,7 +176,7 @@ internal val groupIcons = listOf(
 @Composable
 internal fun FormSheet(
     title: String, lines: List<FormLine>, initial: Map<String, String>, mutation: Mutation, close: () -> Unit,
-    action: Int = R.string.save, intro: String? = null, remove: (() -> Unit)? = null, removeLabel: Int = R.string.delete,
+    action: Int = R.string.save, intro: String? = null, remove: (() -> Unit)? = null, removeLabel: Int = R.string.delete, danger: Boolean = false,
     save: (Map<String, String>) -> Unit,
 ) {
     var values by rememberSaveable(stateSaver = ValuesSaver) { mutableStateOf(initial) }
@@ -188,7 +190,8 @@ internal fun FormSheet(
                 // A space at the end of a password belongs to it.
                 if (lines.any { it.key == key && it.input == Input.Password }) value else value.trim()
             }) }, Modifier.weight(1f),
-                enabled = !mutation.busy && formIsValid(lines, values)) {
+                enabled = !mutation.busy && formIsValid(lines, values), colors = if (danger) ButtonDefaults.buttonColors(
+                    MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError) else ButtonDefaults.buttonColors()) {
                 Text(stringResource(if (mutation.busy) R.string.saving else action))
             }
         }) {

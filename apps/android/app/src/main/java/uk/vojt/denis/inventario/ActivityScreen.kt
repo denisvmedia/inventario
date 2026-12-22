@@ -17,6 +17,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.coroutines.launch
@@ -153,10 +155,15 @@ internal fun TrackingDate(entry: TrackingEntry) {
         color = if (entry.warning) MaterialTheme.colorScheme.error else LocalContentColor.current)
 }
 
+/** The day in [value]: a date as it is, a moment as the day it falls on [where] the owner is. */
+internal fun dayOf(value: String, where: ZoneId = ZoneId.systemDefault()): LocalDate =
+    if (value.length == 10 || value.startsWith("T00:00:00", 10)) LocalDate.parse(value.take(10))
+    else OffsetDateTime.parse(value).atZoneSameInstant(where).toLocalDate()
+
 @Composable
 internal fun trackingDate(value: String): String {
     val locale = LocalConfiguration.current.locales[0]
     return runCatching {
-        LocalDate.parse(value.take(10)).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
+        dayOf(value).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
     }.getOrDefault(value)
 }

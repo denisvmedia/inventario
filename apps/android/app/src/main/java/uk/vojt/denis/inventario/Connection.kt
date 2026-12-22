@@ -35,8 +35,29 @@ internal enum class Failure {
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
+    LastOwner, LastMember, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
+    OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
 }
 internal class AppError(val failure: Failure) : IOException()
+
+/** The reasons a server names itself. For the others the HTTP status has to do. */
+private val refusals = mapOf(
+    "group.last_owner" to Failure.LastOwner, "group.last_member" to Failure.LastMember,
+    "backoffice.mfa_not_implemented" to Failure.OperatorTwoStep, "admin.role_required" to Failure.OperatorRole,
+    "tenant.slug_taken" to Failure.SlugTaken, "tenant.domain_taken" to Failure.DomainTaken,
+    "tenant.domain_reserved" to Failure.DomainReserved, "admin.tenant.serves_this_host" to Failure.OwnAddress,
+    "admin.block.self_blocked" to Failure.OwnAccount, "admin.block.admin_requires_force" to Failure.OperatorAccount,
+    "admin.impersonate.target_is_admin" to Failure.OperatorAccount, "admin.impersonate.target_blocked" to Failure.UserBlocked,
+    "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
+)
+
+/** The server keeps its operators apart from the users of the inventories, with a sign-in of their own. */
+internal enum class Plane(val cookie: String, vararg val path: String) {
+    Inventory("refresh_token", "auth"),
+    Operator("backoffice_refresh_token", "backoffice", "auth"),
+}
+
+/** An empty [refresh] marks a session that the server does not renew. */
 internal class Session(
     val user: Account,
     val access: String,
@@ -58,7 +79,6 @@ private val refreshBody = object : RequestBody() {
     override fun isOneShot() = true
     override fun writeTo(sink: BufferedSink) = Unit
 }
-private const val refreshCookie = "refresh_token"
 
 internal fun Throwable.toFailure(): Failure = when (this) {
     is AppError -> failure
@@ -82,6 +102,7 @@ internal class Connection(
     private val sessionChanged: (Connection, Session?, Boolean) -> Unit = { _, _, _ -> },
     private val refreshStarting: (Connection) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val plane: Plane = Plane.Inventory,
 ) {
     private val lock = Any()
     private val refreshLock = Mutex()
@@ -155,8 +176,10 @@ internal class Connection(
         return Request.Builder().url(url).method(method, body).apply {
             if (auth != null) {
                 if (access) header("Authorization", "Bearer ${auth.access}")
-                header("Cookie", "$refreshCookie=${auth.refresh}")
-                if (method !in setOf("GET", "HEAD")) header("X-CSRF-Token", auth.csrf)
+                if (auth.refresh.isNotEmpty()) header("Cookie", "${plane.cookie}=${auth.refresh}")
+                if (method !in setOf("GET", "HEAD") && auth.csrf.isNotEmpty()) header("X-CSRF-Token", auth.csrf)
+                // The server renews an operator's session only for a request that names its own address.
+                if (plane == Plane.Operator) header("Origin", endpoint.origin)
             }
         }.build()
     }
@@ -189,9 +212,12 @@ internal class Connection(
     suspend fun login(email: String, password: String): LoginResult =
         authenticate("login", data = obj("email" to email, "password" to password))
 
-    suspend fun verify(token: String, code: String, backup: Boolean): LoginResult =
+    suspend fun verify(token: String, code: String, backup: Boolean): LoginResult = try {
         authenticate("login", "mfa", data = obj("mfa_token" to token,
             (if (backup) "backup_code" else "totp_code") to code.trim()))
+    } catch (error: AppError) {
+        throw if (error.failure == Failure.Credentials) AppError(Failure.WrongCode) else error
+    }
 
     /** Requests a person makes before signing in: a new account or a link to reset the password. */
     suspend fun ask(path: String, data: JSONObject): JSONObject = json(endpoint.api(path), "POST", data.body()).json
@@ -228,7 +254,7 @@ internal class Connection(
     }
 
     private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult =
-        loginResult(json(endpoint.api("auth", *path), "POST", data.body()))
+        loginResult(json(endpoint.api(*plane.path, *path), "POST", data.body()))
 
     private fun loginResult(payload: Payload): LoginResult {
         if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
@@ -238,10 +264,10 @@ internal class Connection(
     private fun decodeSession(payload: Payload): Session {
         val data = payload.json
         val refresh = payload.cookies.lastOrNull {
-            it.name == refreshCookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
+            it.name == plane.cookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
         }?.value ?: throw AppError(Failure.Unexpected)
         return Session(Wire.account(data.getJSONObject("user")), data.getString("access_token"), refresh,
-            data.getString("csrf_token"), now() + data.getLong("expires_in") * 1000)
+            if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000)
     }
 
     fun beginSignOut(): Boolean = synchronized(lock) {
@@ -257,7 +283,7 @@ internal class Connection(
     suspend fun revokeSession() {
         refreshLock.withLock {
             val current = session ?: return
-            json(endpoint.api("auth", "logout"), "POST", emptyBody, current)
+            json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, current)
         }
     }
 
@@ -265,13 +291,17 @@ internal class Connection(
         if (signingOut) throw CancellationException()
         val active = session ?: throw AppError(Failure.Expired)
         if (active !== old) return@withLock active
+        if (old.refresh.isEmpty()) {
+            replaceSession(null, refreshed = true)
+            throw AppError(Failure.Expired)
+        }
         // The server can consume the old token even if the initiating screen goes away.
         withContext(NonCancellable) {
             refreshStarting(this@Connection)
             val sending = Sending()
             val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
-                decodeSession(json(endpoint.api("auth", "refresh"), "POST", refreshBody, old, access = false, http = http))
+                decodeSession(json(endpoint.api(*plane.path, "refresh"), "POST", refreshBody, old, access = false, http = http))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -420,7 +450,11 @@ internal class Connection(
 
     private fun requireSuccess(response: Response) {
         if (response.isSuccessful) return
-        throw AppError(when (response.code) {
+        val reason = runCatching {
+            val answer = JSONObject(response.peekBody(16_384).string())
+            (answer.optJSONArray("errors")?.optJSONObject(0) ?: answer).text("code")
+        }.getOrNull()
+        throw AppError(refusals[reason] ?: when (response.code) {
             400, 422 -> Failure.InvalidFields
             401 -> Failure.Credentials
             403 -> Failure.Forbidden

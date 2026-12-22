@@ -52,4 +52,14 @@ class FormRulesTest {
         assertNull(server.invitation("https://home.example/inventory/items/$token"))
         assertNull(server.invitation("hello"))
     }
+
+    @Test fun aMomentIsShownAsTheDayOfTheOwner() {
+        val prague = java.time.ZoneId.of("Europe/Prague")
+        fun day(value: String) = dayOf(value, prague).toString()
+        assertEquals("2026-12-22", day("2026-12-22"))
+        assertEquals("2026-12-23", day("2026-12-22T23:30:00.157106Z"))
+        assertEquals("2026-12-22", day("2026-12-22T22:30:00Z"))
+        assertEquals("a date without a time is not moved", "2026-12-22",
+            dayOf("2026-12-22T00:00:00Z", java.time.ZoneId.of("America/New_York")).toString())
+    }
 }

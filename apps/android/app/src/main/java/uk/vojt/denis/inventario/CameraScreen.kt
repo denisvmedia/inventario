@@ -58,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -217,7 +218,9 @@ internal fun CameraScreen(
     }
     LaunchedEffect(flash) { if (flash) { delay(90); flash = false } }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag("camera")) {
+    val title = stringResource(R.string.scan_item)
+    // The page under the camera gets no touches, and a screen reader does not find it.
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {}.semantics { paneTitle = title }.testTag("camera")) {
         if (allowed && !session.failed) Viewfinder(session, label)
         else CameraOff(session.failed, asked) {
             if (asked && !(context as Activity).shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) context.startActivity(

@@ -11,6 +11,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -57,10 +58,12 @@ class UploadQueueTest {
         val kept = second.of(target.account, "home").single()
         assertEquals(target, kept.target)
         assertEquals("Bike.jpg", kept.file!!.title)
+        server.enqueue(ok("""{"data":[]}"""))
         server.enqueue(ok(uploaded))
         server.enqueue(MockResponse().setResponseCode(500))
         second.retry(listOf(kept))
         until { kept.failure != null }
+        assertTrue("it asks first whether the file has arrived", server.takeRequest().path!!.contains("/files?"))
         assertTrue(server.takeRequest().path!!.endsWith("/uploads/file"))
         assertTrue(server.takeRequest().path!!.endsWith("/files/file-1/links"))
 
@@ -72,6 +75,29 @@ class UploadQueueTest {
         assertTrue(server.takeRequest().path!!.endsWith("/files/file-1/links"))
         assertEquals(0, third.size)
         assertEquals("nothing stays on the phone", 0, temporary.root.listFiles()!!.size)
+    }
+
+    @Test fun aLostAnswerDoesNotMakeASecondFile() = queues { server, target, open ->
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        val first = open()
+        first.add(target, listOf(photo()))
+        until { first.of(target.account, "home").single().failure == Failure.Network }
+        server.takeRequest()
+
+        // The first file has the same content but belongs to another item, and the second is another picture.
+        val sum = "0a0ae9f2a6772942557ab5355d76af442f8f65e01f0a0ae9f2a6772942557ab5"
+        val picture = java.security.MessageDigest.getInstance("SHA-256").digest("picture".toByteArray()).joinToString("") { "%02x".format(it) }
+        server.enqueue(ok("""{"data":[
+            {"id":"used","attributes":{"sha256":"$picture","links":[{"id":"l","entity_type":"commodity","entity_id":"item-9"}]}},
+            {"id":"other","attributes":{"sha256":"$sum"}},
+            {"id":"arrived","attributes":{"sha256":"$picture"}}]}"""))
+        server.enqueue(ok())
+        val second = open()
+        second.retry(second.of(target.account, "home"))
+        until { second.finished == 1 }
+        assertTrue(server.takeRequest().path!!.contains("/files?"))
+        assertTrue("the file is linked, not sent", server.takeRequest().path!!.endsWith("/files/arrived/links"))
+        assertEquals(0, second.size)
     }
 
     @Test fun oneBadFileDoesNotStopTheOthers() = queues { server, target, open ->

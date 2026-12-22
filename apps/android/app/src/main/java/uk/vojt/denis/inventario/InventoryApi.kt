@@ -1,9 +1,13 @@
 package uk.vojt.denis.inventario
 
-import org.json.JSONObject
-import org.json.JSONArray
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal class InventoryApi(val connection: Connection) {
     suspend fun call(
@@ -185,6 +189,19 @@ internal class InventoryApi(val connection: Connection) {
         val entries = Wire.files(body)
         val total = body.optJSONObject("meta")?.optInt("total", 0) ?: 0
         return Page(entries, page * 30 < total)
+    }
+
+    /** The id of a file with the content of [file] that was added lately and is not attached to anything, or null. */
+    suspend fun unusedCopy(group: String, file: File): String? {
+        val sum = withContext(Dispatchers.IO) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.forEachBlock { bytes, size -> digest.update(bytes, 0, size) }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        return connection.api("g", group, "files", query = mapOf("page" to "1", "limit" to "100")).rows().firstOrNull {
+            val values = it.optJSONObject("attributes") ?: it
+            values.text("sha256") == sum && (values.optJSONArray("links")?.length() ?: 0) == 0
+        }?.getString("id")
     }
 
     suspend fun groupFiles(group: String, search: String, type: String, page: Int, picker: Boolean = false): Page<Attachment> {

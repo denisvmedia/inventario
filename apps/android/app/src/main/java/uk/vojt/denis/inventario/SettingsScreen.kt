@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScreen(
-    current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: (() -> Unit)?, changeServer: () -> Unit, chooseGroup: () -> Unit,
+    current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: (() -> Unit)?, changeServer: () -> Unit, administer: () -> Unit, chooseGroup: () -> Unit,
     signOut: suspend () -> Unit, open: (String) -> Unit,
 ) {
     val user = current.account ?: return
@@ -88,7 +88,10 @@ internal fun SettingsScreen(
                 trailingContent = { Switch(appearance.wallpaperColors, null) },
                 modifier = Modifier.toggleable(appearance.wallpaperColors, role = Role.Switch) { appearance.wallpaperColors = it },
             )
-            SettingsRow(Glyph.Server, stringResource(R.string.server), current.connection.endpoint.label, changeServer)
+            if (!current.borrowed) {
+                SettingsRow(Glyph.Server, stringResource(R.string.server), current.connection.endpoint.label, changeServer)
+                SettingsRow(Glyph.Key, stringResource(R.string.office), stringResource(R.string.office_hint), administer)
+            }
             SettingsRow(Glyph.Shield, stringResource(R.string.privacy), if (linkFailed) stringResource(R.string.error_open_link) else null) {
                 val language = Locale.getDefault().language
                 val localePath = if (language in setOf("cs", "ru")) "$language/" else ""
@@ -101,9 +104,12 @@ internal fun SettingsScreen(
             SettingsRow(Glyph.Mail, stringResource(R.string.feedback), stringResource(R.string.feedback_hint)) { writing = true }
             SettingsRow(Glyph.Info, stringResource(R.string.about_and_licenses),
                 stringResource(R.string.app_version, BuildConfig.VERSION_NAME)) { open("about") }
-            SectionLabel(stringResource(R.string.settings_account))
-            SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { mutation.reset(); leaving = true }
-            SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true, edge = 16.dp) { mutation.reset(); deleting = true }
+            // An operator who uses the app as somebody else ends that in the strip above.
+            if (!current.borrowed) {
+                SectionLabel(stringResource(R.string.settings_account))
+                SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { mutation.reset(); leaving = true }
+                SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true, edge = 16.dp) { mutation.reset(); deleting = true }
+            }
         }
     }
     if (theming) ChoiceSheet(stringResource(R.string.theme), themes, appearance.theme, { theming = false }) { appearance.theme = it; theming = false }

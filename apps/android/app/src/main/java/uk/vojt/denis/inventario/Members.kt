@@ -23,7 +23,7 @@ internal val roles = linkedMapOf(
 internal fun roleName(role: String) = roles[role]?.let { stringResource(it.first) } ?: role
 
 @Composable
-private fun roleChoices(owner: Boolean) = roles.filterKeys { it != "owner" || owner }.map { (key, texts) ->
+internal fun roleChoices(owner: Boolean) = roles.filterKeys { it != "owner" || owner }.map { (key, texts) ->
     Choice(key, stringResource(texts.first), description = stringResource(texts.second))
 }
 

@@ -55,30 +55,49 @@ internal fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFil
 @Composable
 internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
     val active by connections.active.collectAsStateWithLifecycle()
+    val operator by connections.backOffice.collectAsStateWithLifecycle()
+    val borrowed by connections.borrowed.collectAsStateWithLifecycle()
     var configuring by rememberSaveable { mutableStateOf(false) }
+    var administering by rememberSaveable { mutableStateOf(false) }
     val current = active
     val screens = rememberSaveableStateHolder()
     val stateKey = current?.let { "${it.scope}:${it.account?.id.orEmpty()}" }
     var previousKey by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    LaunchedEffect(stateKey) {
+    LaunchedEffect(stateKey, borrowed?.scope) {
         previousKey?.takeIf { it != stateKey }?.let(screens::removeState)
         previousKey = stateKey
         if (current == null) return@LaunchedEffect
+        val kept = listOfNotNull(current, borrowed)
         // Files of another server or account do not stay on the device.
         withContext(Dispatchers.IO) {
-            File(context.filesDir, "capture").listFiles()?.filter { it.name != current.scope }?.forEach { it.deleteRecursively() }
-            mediaDirectory(context).listFiles()?.filter { it.name != current.mediaKey() }?.forEach { it.deleteRecursively() }
+            File(context.filesDir, "capture").listFiles()?.filter { file -> kept.none { it.scope == file.name } }?.forEach { it.deleteRecursively() }
+            mediaDirectory(context).listFiles()?.filter { file -> kept.none { it.mediaKey() == file.name } }?.forEach { it.deleteRecursively() }
             File(context.cacheDir, "opened").deleteRecursively()
         }
-        context.uploads.keepOnly { if (current.account == null) it.startsWith(current.scope.asFileName()) else it == current.mediaKey() }
+        context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } }
+    }
+    val acting = borrowed
+    if (acting != null) {
+        Column {
+            ActingBanner(acting, connections)
+            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { key(acting.scope) { SignedIn(acting, connections, {}, {}) } }
+        }
+        return
+    }
+    if (administering && current != null) {
+        // The operator signs in again after the app was closed, because that session is not stored.
+        LaunchedEffect(current.scope) { connections.openBackOffice() }
+        val office = operator
+        if (office != null) screens.SaveableStateProvider("office-${office.scope}") { BackOffice(office, connections) { administering = false } }
+        return
     }
     if (current == null) {
         ServerSetup(null, connections, { configuring = false }, { configuring = false })
     } else {
         screens.SaveableStateProvider(stateKey!!) {
-            if (current.account == null) SignIn(current, mobileSignIn) { configuring = true }
-            else SignedIn(current, connections) { configuring = true }
+            if (current.account == null) SignIn(current, mobileSignIn, { administering = true }) { configuring = true }
+            else SignedIn(current, connections, { administering = true }) { configuring = true }
         }
         if (configuring) {
             Dialog(
@@ -94,7 +113,7 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
 }
 
 @Composable
-private fun SignedIn(current: Active, connections: Connections, changeServer: () -> Unit) {
+private fun SignedIn(current: Active, connections: Connections, administer: () -> Unit, changeServer: () -> Unit) {
     val api = remember(current.connection) { InventoryApi(current.connection) }
     val portrait = remember(current.connection) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(api) { attempt({}) { portrait.value = loadPortrait(api) } }
@@ -102,7 +121,7 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     val settings = remember { context.getSharedPreferences("inventory-display", android.content.Context.MODE_PRIVATE) }
     val groupKey = "group-${current.mediaKey()}"
     var groupSlug by rememberSaveable { mutableStateOf(settings.getString(groupKey, "").orEmpty()) }
-    LaunchedEffect(groupSlug) { if (groupSlug.isNotEmpty()) settings.edit { putString(groupKey, groupSlug) } }
+    LaunchedEffect(groupSlug) { if (groupSlug.isNotEmpty() && !current.borrowed) settings.edit { putString(groupKey, groupSlug) } }
     // The last inventory opens at once, and the server's answer then replaces what was stored about it.
     var groups by remember {
         val stored = settings.getString(LAST_GROUP, null)?.takeIf { it.startsWith("$groupKey\n") }?.substringAfter('\n')
@@ -123,13 +142,14 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
             if (available.size == 1) groupSlug = available.single().slug
         }
     }
+    suspend fun signOut() = if (current.borrowed) connections.stopActing() else connections.signOut(current)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, current.connection) {
         // Files that found no connection are tried again while the app is open.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { context.uploads.resume(); delay(30_000) } }
     }
     val group = groups?.firstOrNull { it.slug == groupSlug }
-    LaunchedEffect(group) { if (group != null) settings.edit { putString(LAST_GROUP, "$groupKey\n${Wire.stored(group)}") } }
+    LaunchedEffect(group) { if (group != null && !current.borrowed) settings.edit { putString(LAST_GROUP, "$groupKey\n${Wire.stored(group)}") } }
     // The first start opens the inventory the account names as its default.
     LaunchedEffect(groups) {
         if (groupSlug.isEmpty() && groups.orEmpty().size > 1) attempt({}) {
@@ -140,9 +160,9 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     when {
         group != null -> key(group.slug) {
             CompositionLocalProvider(LocalPortrait provides portrait) {
-                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true; if (failure != null) retry++ },
+                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, administer, chooseGroup = { choosing = true; if (failure != null) retry++ },
                     refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
-                    signOut = { connections.signOut(current) })
+                    signOut = ::signOut)
             }
         }
         groups == null && failure == null -> Loading()
@@ -156,9 +176,9 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
                 Button({ creating = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_inventory)) }
                 OutlinedButton({ joining = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.join_inventory)) }
             }
-            TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
-            TextButton(onClick = { scope.launch { attempt({ failure = it }) { connections.signOut(current) } } }) {
-                Text(stringResource(R.string.sign_out))
+            if (!current.borrowed) {
+                TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
+                TextButton(onClick = { scope.launch { attempt({ failure = it }) { signOut() } } }) { Text(stringResource(R.string.sign_out)) }
             }
         }
     }
@@ -223,7 +243,7 @@ private fun TabIcon(tab: Tab, chosen: Boolean, count: Int) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun InventoryWorkspace(
-    active: Active, group: Group, groups: List<Group>, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
+    active: Active, group: Group, groups: List<Group>, api: InventoryApi, changeServer: () -> Unit, administer: () -> Unit, chooseGroup: () -> Unit,
     refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
 ) {
     val context = LocalContext.current
@@ -466,14 +486,10 @@ private fun InventoryWorkspace(
 
                 NavHost(
                     nav, startDestination = Tab.Items.route, modifier = Modifier.fillMaxSize(),
-                    enterTransition = { if (split && isListAndItem()) slideInHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeIn(tween(210, 60)) else if (isTabSwitch()) fadeIn(tween(210, 60)) else
-                        slideInHorizontally(tween(320)) { it / 6 } + fadeIn(tween(210, 40)) },
-                    exitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else
-                        slideOutHorizontally(tween(320)) { -it / 6 } + fadeOut(tween(160)) },
-                    popEnterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else
-                        slideInHorizontally(tween(320)) { -it / 6 } + fadeIn(tween(210, 40)) },
-                    popExitTransition = { if (split && isListAndItem()) slideOutHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeOut(tween(PANE_MOTION)) else if (isTabSwitch()) fadeOut(tween(90)) else
-                        slideOutHorizontally(tween(320)) { it / 6 } + fadeOut(tween(160)) },
+                    enterTransition = { if (split && isListAndItem()) slideInHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeIn(tween(210, 60)) else if (isTabSwitch()) fadeIn(tween(210, 60)) else PageMotion.enter },
+                    exitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else PageMotion.exit },
+                    popEnterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else PageMotion.popEnter },
+                    popExitTransition = { if (split && isListAndItem()) slideOutHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeOut(tween(PANE_MOTION)) else if (isTabSwitch()) fadeOut(tween(90)) else PageMotion.popExit },
                 ) {
                     composable(Tab.Items.route) {
                         Pane(root = true) {
@@ -526,7 +542,7 @@ private fun InventoryWorkspace(
                     }
                     composable(SETTINGS) {
                         Pane {
-                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, chooseGroup, signOut) { page ->
+                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, administer, chooseGroup, signOut) { page ->
                                 if (page == "labels") {
                                     taskItems = emptyList()
                                     labelAreas = areas.orEmpty().map(Area::id)
@@ -629,9 +645,7 @@ private fun InventoryWorkspace(
                 }
             }
         }
-        // Navigation buttons need a background; the gesture bar does not take space from the content.
-        if (!immersive) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)))
+        if (!immersive) SystemButtonStrip()
         AnimatedVisibility(!rail && root, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
             ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
@@ -685,6 +699,14 @@ internal const val LAST_GROUP = "last-group"
 private const val ITEM = "item/{id}"
 private const val PANE_MOTION = 260
 
+/** How one page takes the place of another, and how it leaves again. */
+internal object PageMotion {
+    val enter = slideInHorizontally(tween(320)) { it / 6 } + fadeIn(tween(210, 40))
+    val exit = slideOutHorizontally(tween(320)) { -it / 6 } + fadeOut(tween(160))
+    val popEnter = slideInHorizontally(tween(320)) { -it / 6 } + fadeIn(tween(210, 40))
+    val popExit = slideOutHorizontally(tween(320)) { it / 6 } + fadeOut(tween(160))
+}
+
 /**
  * The list of a wide screen. It is as wide as the window, or [narrow] while an item is [open] beside it. Its content
  * takes the new width at once and only the edge moves, so the list is laid out one time and not on every frame.
@@ -707,7 +729,7 @@ private fun ListPane(open: Boolean, narrow: Dp, content: @Composable () -> Unit)
     ) { content() }
 }
 
-private fun NavBackStackEntry.id(): String = arguments?.getString("id").orEmpty()
+internal fun NavBackStackEntry.id(): String = arguments?.getString("id").orEmpty()
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
     val roots = Tab.entries.map(Tab::route)
@@ -719,7 +741,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isListAndItem(): B
     return initialState.destination.route in pair && targetState.destination.route in pair
 }
 
-private fun encodeRoute(value: String): String = android.net.Uri.encode(value)
+internal fun encodeRoute(value: String): String = android.net.Uri.encode(value)
 
 private fun NavHostController.openRoot(route: String) {
     if (currentDestination?.route == route || popBackStack(route, inclusive = false)) return

@@ -22,6 +22,9 @@ internal class Paged<T> {
 
     fun retry() { attempt++ }
 
+    /** Reads the pages that are here one more time. */
+    fun again() { loaded = 0; attempt++ }
+
     /** Asks for the next page, unless one is on its way. */
     fun next() { if (page == loaded) page++ }
 }
@@ -36,10 +39,7 @@ internal fun <T> rememberPaged(
 ): Paged<T> {
     val list = remember(*keys) { Paged<T>() }
     val latest by rememberUpdatedState(load)
-    LaunchedEffect(list, reload) {
-        list.loaded = 0
-        list.attempt++
-    }
+    LaunchedEffect(list, reload) { list.again() }
     LaunchedEffect(list, list.page, list.attempt) {
         if (list.attempt == 0) return@LaunchedEffect
         list.failure = null

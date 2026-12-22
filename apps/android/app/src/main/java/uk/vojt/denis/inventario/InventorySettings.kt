@@ -329,14 +329,38 @@ internal fun CurrencyScreen(group: Group, api: InventoryApi, back: () -> Unit, c
 
 private val aiKinds = linkedMapOf("anthropic" to "Anthropic (Claude)", "openai" to "OpenAI")
 
-/** Which provider reads the photos of this inventory. A stored key never comes back from the server. */
 @Composable
 internal fun RecognitionScreen(group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
+    val mutation = rememberMutation()
+    val (documents, _, reloadDocuments) = rememberLoaded { api.call("groups", group.id, "ai-vision", "delivered-documents").resource() }
+    AppScreen({ ScreenTitle(stringResource(R.string.recognition)) }, back = back) { padding ->
+        Providers(api, arrayOf("groups", group.id, "ai-vision"), message, padding) {
+            if (documents?.optBoolean("available") == true) {
+                HorizontalDivider()
+                ToggleRow(Glyph.Documents, R.string.ai_documents, R.string.ai_documents_hint, documents.optBoolean("enabled"), !mutation.busy) { on ->
+                    mutation.run(reloadDocuments) {
+                        api.call("groups", group.id, "ai-vision", "delivered-documents", method = "PUT", body = obj("enabled" to on))
+                    }
+                }
+                Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(mutation.failure) }
+            }
+        }
+    }
+}
+
+/**
+ * Which provider reads the photos of one inventory, or of all inventories of a [tenant]. A stored key never comes back from
+ * the server. [extra] stands at the end of the list.
+ */
+@Composable
+internal fun Providers(
+    api: InventoryApi, path: Array<String>, message: SnackbarHostState, padding: PaddingValues, tenant: Boolean = false,
+    editable: Boolean = true, extra: @Composable () -> Unit = {},
+) {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
-    val (loaded, failure, reload) = rememberLoaded { api.call("groups", group.id, "ai-vision").resource() }
-    val (documents, _, reloadDocuments) = rememberLoaded { api.call("groups", group.id, "ai-vision", "delivered-documents").resource() }
+    val (loaded, failure, reload) = rememberLoaded { api.call(*path).resource() }
     var settings by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(loaded) { if (loaded != null) settings = loaded }
     var editing by rememberSaveable { mutableIntStateOf(-2) }
@@ -344,11 +368,14 @@ internal fun RecognitionScreen(group: Group, api: InventoryApi, message: Snackba
     val providers = current?.optJSONArray("providers")?.objects().orEmpty()
     fun input(row: JSONObject) = obj("id" to row.text("id"), "kind" to row.text("kind"), "model" to row.text("model"),
         "base_url" to row.text("base_url"), "effort" to row.text("effort"), "api_key" to row.text("api_key"))
-    fun save(mode: String, rows: List<JSONObject>, done: () -> Unit = {}) = mutation.run(done) {
-        settings = api.call("groups", group.id, "ai-vision", method = "PUT",
-            body = obj("revision" to current!!.optInt("revision"), "mode" to mode, "providers" to JSONArray(rows.map(::input)))).resource()
+    suspend fun put(mode: String, rows: List<JSONObject>, groups: Boolean = current!!.optBoolean("groups_allowed")) {
+        val body = obj("revision" to current!!.optInt("revision"), "mode" to mode, "providers" to JSONArray(rows.map(::input)))
+        settings = api.call(*path, method = "PUT", body = if (tenant) body.put("groups_allowed", groups) else body).resource()
     }
-    AppScreen({ ScreenTitle(stringResource(R.string.recognition)) }, back = back) { padding ->
+    fun save(mode: String, rows: List<JSONObject>, done: () -> Unit = {}) = mutation.run(done) { put(mode, rows) }
+    // Somebody else was faster. The list shows what they saved, and the reason stays below it.
+    LaunchedEffect(mutation.failure) { if (mutation.failure in setOf(Failure.Conflict, Failure.SettingsChanged)) reload() }
+    Box {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item {
                 FailureRow(failure, reload)
@@ -359,23 +386,24 @@ internal fun RecognitionScreen(group: Group, api: InventoryApi, message: Snackba
                     "group" -> R.string.ai_source_group
                     "group_off", "off" -> R.string.ai_source_off
                     "none" -> R.string.ai_source_none
-                    "tenant" -> R.string.ai_source_tenant
+                    "tenant" -> if (tenant) R.string.ai_source_own else R.string.ai_source_tenant
                     else -> R.string.ai_source_server
                 }
-                val allowed = current.optBoolean("allowed")
+                val allowed = current.optBoolean(if (tenant) "tenant_providers_allowed" else "allowed")
+                val custom = if (tenant) R.string.ai_custom_tenant_hint else R.string.ai_custom_hint
                 val mode = current.text("mode")
                 item {
                     Notice(Glyph.Sparkle, stringResource(source))
-                    if (!allowed) Text(stringResource(R.string.ai_not_allowed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!allowed) Text(stringResource(if (tenant) R.string.ai_not_allowed_tenants else R.string.ai_not_allowed), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (editing == -2) Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(mutation.failure) }
                 }
                 if (allowed) {
                     items(listOf(Triple("inherit", R.string.ai_inherit, R.string.ai_inherit_hint),
-                        Triple("custom", R.string.ai_custom, R.string.ai_custom_hint), Triple("off", R.string.ai_off, R.string.ai_off_hint))) { (key, label, hint) ->
+                        Triple("custom", R.string.ai_custom, custom), Triple("off", R.string.ai_off, R.string.ai_off_hint))) { (key, label, hint) ->
                         ListItem(
                             headlineContent = { Text(stringResource(label)) }, supportingContent = { Text(stringResource(hint)) },
-                            leadingContent = { RadioButton(mode == key, null) },
-                            modifier = Modifier.clickable(enabled = !mutation.busy) {
+                            leadingContent = { RadioButton(mode == key, null, enabled = editable) },
+                            modifier = Modifier.clickable(enabled = editable && !mutation.busy) {
                                 if (key == "custom" && providers.isEmpty()) editing = -1 else if (key != mode) save(key, providers)
                             },
                         )
@@ -386,26 +414,24 @@ internal fun RecognitionScreen(group: Group, api: InventoryApi, message: Snackba
                             headlineContent = { Text(aiKinds[row.text("kind")] ?: row.text("kind")) },
                             supportingContent = { Text(listOf(row.text("model"), stringResource(R.string.ai_key_hint, row.text("api_key_hint"))).joinToString(" · ")) },
                             leadingContent = { GlyphTile(Glyph.Sparkle) },
-                            trailingContent = if (index > 0) {
+                            trailingContent = if (editable && index > 0) {
                                 {
                                     IconButton({
                                         save(mode, providers.toMutableList().apply { add(index - 1, removeAt(index)) })
                                     }, enabled = !mutation.busy) { GlyphIcon(Glyph.Upload, description = stringResource(R.string.ai_try_first)) }
                                 }
                             } else null,
-                            modifier = Modifier.clickable { editing = index },
+                            modifier = Modifier.clickable(enabled = editable) { editing = index },
                         )
                     }
-                    if (providers.size in 1..4) item { SheetAction(Glyph.Add, stringResource(R.string.ai_add), edge = 16.dp) { editing = -1 } }
+                    if (editable && providers.size in 1..4) item { SheetAction(Glyph.Add, stringResource(R.string.ai_add), edge = 16.dp) { editing = -1 } }
                 }
-                if (documents?.optBoolean("available") == true) item {
+                if (tenant && allowed) item {
                     HorizontalDivider()
-                    ToggleRow(Glyph.Documents, R.string.ai_documents, R.string.ai_documents_hint, documents.optBoolean("enabled"), !mutation.busy) { on ->
-                        mutation.run(reloadDocuments) {
-                            api.call("groups", group.id, "ai-vision", "delivered-documents", method = "PUT", body = obj("enabled" to on))
-                        }
-                    }
+                    ToggleRow(Glyph.Box, R.string.ai_groups_allowed, R.string.ai_groups_allowed_hint, current.optBoolean("groups_allowed"),
+                        editable && !mutation.busy) { on -> mutation.run({}) { put(mode, providers, on) } }
                 }
+                item { extra() }
             }
         }
     }
@@ -426,14 +452,12 @@ internal fun RecognitionScreen(group: Group, api: InventoryApi, message: Snackba
             remove = row?.let { { val rest = providers - it; save(if (rest.isEmpty()) "inherit" else current.text("mode"), rest, ::close) } }) { values ->
             val next = merged(values)
             mutation.run(::close) {
-                val test = api.call("groups", group.id, "ai-vision", "test", method = "POST", body = obj("provider" to next)).resource()
+                val test = api.call(*path, "test", method = "POST", body = obj("provider" to next)).resource()
                 if (!test.optBoolean("ok")) {
                     scope.launch { message.showSnackbar(resources.getString(if (test.text("error") == "auth") R.string.ai_test_key else R.string.ai_test_failed)) }
                     throw AppError(Failure.ScanUnavailable)
                 }
-                val rows = if (row == null) providers + next else providers.map { if (it === row) next else it }
-                settings = api.call("groups", group.id, "ai-vision", method = "PUT", body = obj("revision" to current.optInt("revision"),
-                    "mode" to "custom", "providers" to JSONArray(rows.map(::input)))).resource()
+                put("custom", if (row == null) providers + next else providers.map { if (it === row) next else it })
             }
         }
     }

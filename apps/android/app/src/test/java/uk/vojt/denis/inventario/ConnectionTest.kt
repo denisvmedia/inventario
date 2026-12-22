@@ -231,6 +231,84 @@ class ConnectionTest {
         }
     }
 
+    @Test fun aWrongCodeIsNotTakenForAWrongPassword() = runBlocking {
+        servers { a, _ ->
+            repeat(2) { a.enqueue(MockResponse().setResponseCode(401)) }
+            val connection = Connection(endpoint(a))
+            assertEquals(Failure.Credentials, failure { connection.login("member@example.org", "fixture") })
+            assertEquals(Failure.WrongCode, failure { connection.verify("challenge", "123456", backup = false) })
+        }
+    }
+
+    @Test fun theOperatorHasASessionOfItsOwnThatIsNotStored() = runBlocking {
+        servers { a, _ ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connections = Connections(store)
+            connections.openBackOffice()
+            val office = connections.backOffice.value!!.connection
+            a.enqueue(operatorReply("old", expiresIn = 0))
+            assertTrue(office.login("ops@example.org", "fixture") is LoginResult.Accepted)
+            assertEquals("ops@example.org", connections.backOffice.value!!.account!!.email)
+            assertEquals("/api/v1/backoffice/auth/login", nextRequest(a).path)
+
+            // The access token is over, so the next request renews the session first.
+            a.enqueue(operatorReply("new"))
+            a.enqueue(response("{}"))
+            office.api("admin", "tenants", method = "POST", body = obj("name" to "Office"))
+            val refresh = nextRequest(a)
+            assertEquals("/api/v1/backoffice/auth/refresh", refresh.path)
+            assertEquals("backoffice_refresh_token=refresh-old", refresh.getHeader("Cookie"))
+            assertEquals("the server renews only for its own address", a.url("/").toString().trimEnd('/'), refresh.getHeader("Origin"))
+            val write = nextRequest(a)
+            assertEquals("Bearer access-new", write.getHeader("Authorization"))
+            assertNull(write.getHeader("X-CSRF-Token"))
+
+            assertEquals("the owner stays signed in", "A", connections.active.value!!.account!!.id)
+            assertEquals("access-A", store.read()!!.session!!.access)
+            a.enqueue(MockResponse().setResponseCode(204))
+            connections.leaveBackOffice()
+            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
+            assertNull(connections.backOffice.value)
+            assertEquals("A", connections.shown!!.account!!.id)
+        }
+    }
+
+    @Test fun aBorrowedSessionEndsWithoutBeingRenewed() = runBlocking {
+        servers { a, _ ->
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", session("A"))))
+            connections.openBackOffice()
+            a.enqueue(operatorReply("ops"))
+            connections.backOffice.value!!.connection.login("ops@example.org", "fixture")
+            a.enqueue(response("""{"user":{"id":"B","email":"member@example.org"},"access_token":"access-B","csrf_token":"csrf-B","expires_in":1800}"""))
+            connections.actAs("B")
+            repeat(2) { nextRequest(a) }
+            val borrowed = connections.shown!!
+            assertTrue(borrowed.borrowed)
+            assertEquals("B", borrowed.account!!.id)
+
+            a.enqueue(MockResponse().setResponseCode(401))
+            assertEquals(Failure.Expired, failure { borrowed.connection.api("groups") })
+            assertEquals("Bearer access-B", nextRequest(a).getHeader("Authorization"))
+            assertEquals("nothing asks for a new session", 3, a.requestCount)
+            assertNull(connections.borrowed.value)
+            assertNotNull("the operator is still signed in", connections.backOffice.value!!.account)
+            assertEquals("A", connections.shown!!.account!!.id)
+        }
+    }
+
+    @Test fun theReasonTheServerNamesIsShownAheadOfTheStatus() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            fun refuse(status: Int, body: String) = a.enqueue(response(body).setResponseCode(status))
+            refuse(422, """{"errors":[{"status":"422","code":"group.last_owner"}]}""")
+            refuse(501, """{"code":"backoffice.mfa_not_implemented"}""")
+            refuse(409, """{"errors":[{"status":"409","code":"something.new"}]}""")
+            refuse(409, "not an object")
+            assertEquals(listOf(Failure.LastOwner, Failure.OperatorTwoStep, Failure.Conflict, Failure.Conflict),
+                List(4) { failure { connection.api("groups") } })
+        }
+    }
+
     @Test fun failedLocalSignOutRemainsVisibleUntilItCanClearTheStoredSession() = runBlocking {
         servers { a, _ ->
             val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
@@ -406,6 +484,10 @@ class ConnectionTest {
     private fun response(json: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(json)
     private fun loginReply(id: String) = response("""{"user":{"id":"$id","email":"member@example.org"},"access_token":"access-$id","csrf_token":"csrf-$id","expires_in":900}""")
         .addHeader("Set-Cookie", "refresh_token=refresh-$id; HttpOnly; Path=/api/v1")
+    private fun operatorReply(id: String, expiresIn: Int = 900) =
+        response("""{"user":{"id":"operator","email":"ops@example.org"},"access_token":"access-$id","expires_in":$expiresIn}""")
+            .addHeader("Set-Cookie", "backoffice_refresh_token=refresh-$id; HttpOnly; Path=/api/v1/backoffice")
+    private suspend fun failure(work: suspend () -> Unit) = runCatching { work() }.exceptionOrNull().let { (it as AppError).failure }
     private fun session(id: String) = Session(Account(id, "Member", "member@example.org"), "access-$id",
         "refresh-$id", "csrf-$id", System.currentTimeMillis() + 999_000L)
 

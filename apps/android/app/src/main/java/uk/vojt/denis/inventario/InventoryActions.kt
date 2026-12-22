@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,7 +78,8 @@ internal fun SystemBarIcons(dark: Boolean) {
     val bars = LocalDarkBars.current
     val status = !dark && bars.status.isEmpty()
     val navigation = !dark && bars.navigation.isEmpty()
-    LaunchedEffect(status, navigation) {
+    // enableEdgeToEdge puts its own style back each time the configuration changes, for example when the phone turns.
+    LaunchedEffect(status, navigation, LocalConfiguration.current) {
         WindowCompat.getInsetsController(window, view).run {
             isAppearanceLightStatusBars = status
             isAppearanceLightNavigationBars = navigation

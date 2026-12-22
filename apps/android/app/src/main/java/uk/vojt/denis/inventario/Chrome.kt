@@ -131,6 +131,11 @@ internal fun AppScreen(
 @Composable
 internal fun ScreenTitle(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
+/** The background that the system's navigation buttons need. The gesture bar does not take space from the content. */
+@Composable
+internal fun BoxScope.SystemButtonStrip() = Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+    .windowInsetsBottomHeight(WindowInsets.tappableElement).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)))
+
 /** The padding of a list that ends with room for the button floating above it. */
 @Composable
 internal fun PaddingValues.withButton(): PaddingValues {
