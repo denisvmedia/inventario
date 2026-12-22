@@ -138,8 +138,9 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
         }
     }
     val found = invite
+    val wrong = link.isNotBlank() && (token == null || mutation.failure == Failure.Missing)
     AppSheet({ if (!mutation.busy) close() }, stringResource(R.string.join_inventory)) {
-        SheetForm(mutation.failure, actions = {
+        SheetForm(mutation.failure.takeUnless { wrong }, actions = {
             Button({ mutation.run(joined) { api.call("invites", token!!, "accept", method = "POST") } }, Modifier.weight(1f),
                 enabled = !mutation.busy && found != null && !found.optBoolean("expired") && !found.optBoolean("used")) {
                 Text(stringResource(R.string.join))
@@ -147,8 +148,8 @@ internal fun JoinSheet(api: InventoryApi, given: String, close: () -> Unit, join
         }) {
             OutlinedTextField(link, { link = it.take(500); mutation.reset() }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(stringResource(R.string.invite_link)) }, shape = MaterialTheme.shapes.medium,
-                isError = link.isNotBlank() && token == null,
-                supportingText = if (link.isNotBlank() && token == null) { { Text(stringResource(R.string.invite_link_error)) } } else null)
+                isError = wrong,
+                supportingText = if (wrong) { { Text(stringResource(R.string.invite_link_error)) } } else null)
             if (found != null) {
                 val spent = found.optBoolean("expired") || found.optBoolean("used")
                 Notice(if (spent) Glyph.Error else Glyph.Group,

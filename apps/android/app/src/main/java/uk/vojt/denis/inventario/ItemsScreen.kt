@@ -65,7 +65,7 @@ internal fun ItemsScreen(
                 ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
                 return@AppScreen
             }
-            val placeholder = catalog.total?.takeIf { query == query.copy(search = "").withoutFilters() }
+            val placeholder = catalog.total?.takeIf { it > 0 && query == query.copy(search = "").withoutFilters() }
                 ?.let { pluralStringResource(R.plurals.search_item_count, it, it) } ?: stringResource(R.string.search)
             SearchPill(query.search, { change(query.copy(search = it)) }, placeholder) {
                 if (query.search.isEmpty()) IconButton(onClick = scanLabel) {
@@ -89,9 +89,10 @@ internal fun ItemsScreen(
         val start = padding.calculateStartPadding(LocalLayoutDirection.current)
         val spacing = PaddingValues(start = start, top = padding.calculateTopPadding(),
             bottom = padding.calculateBottomPadding() + if (group.canWrite) 144.dp else 16.dp)
+        val narrowed = query.search.isNotEmpty() || query.filters > 0
         val filters: @Composable () -> Unit = {
             Column {
-                FilterRow(query, change, areas, types, lookups, places, layout.showGrid, openFilters = { filtering = true }, saveView, manageViews, toggle = {
+                if (rows?.isEmpty() != true || narrowed || catalog.loading) FilterRow(query, change, areas, types, lookups, places, layout.showGrid, openFilters = { filtering = true }, saveView, manageViews, toggle = {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     layout.toggle()
                 })
@@ -100,7 +101,6 @@ internal fun ItemsScreen(
                 when {
                     rows == null && catalog.failure == null -> SkeletonRows()
                     rows?.isEmpty() == true && !catalog.loading -> {
-                        val narrowed = query.search.isNotEmpty() || query.filters > 0
                         EmptyInventory(Glyph.Box, stringResource(if (narrowed) R.string.no_items else R.string.empty_inventory),
                             if (narrowed || !group.canWrite) null else stringResource(R.string.empty_inventory_hint))
                     }
@@ -157,19 +157,10 @@ private fun MoreItems(catalog: Catalog, layout: InventoryLayout) {
 }
 
 @Composable
-internal fun AccountButton(account: Account, open: () -> Unit) {
-    val label = stringResource(R.string.settings)
-    val initials = account.name.ifBlank { account.email }.split(' ', '.', '@').filter(String::isNotBlank)
-        .take(2).joinToString("") { it.take(1).uppercase() }
+internal fun AccountButton(account: Account, open: () -> Unit) =
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = open), contentAlignment = Alignment.Center) {
-        Surface(Modifier.size(36.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(initials, Modifier.clearAndSetSemantics { contentDescription = label },
-                    style = MaterialTheme.typography.labelLarge)
-            }
-        }
+        Avatar(account.name.ifBlank { account.email }, 36.dp, stringResource(R.string.settings))
     }
-}
 
 @Composable
 private fun FilterRow(

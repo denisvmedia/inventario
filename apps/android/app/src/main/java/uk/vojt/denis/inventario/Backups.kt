@@ -184,7 +184,7 @@ internal fun BackupScreen(
             mutation.run(back) { api.remove("g", group.slug, "exports", id) }
         }
         "restore" -> FormSheet(stringResource(R.string.restore), listOf(
-            FormLine("strategy", R.string.restore_way, Input.Choice, required = true, glyph = Glyph.Restore, choices = listOf(
+            FormLine("strategy", R.string.restore_way, Input.Choice, required = true, glyph = Glyph.Backup, choices = listOf(
                 Choice("merge_add", stringResource(R.string.restore_add), description = stringResource(R.string.restore_add_hint)),
                 Choice("merge_update", stringResource(R.string.restore_update), description = stringResource(R.string.restore_update_hint)),
                 Choice("full_replace", stringResource(R.string.restore_replace), description = stringResource(R.string.restore_replace_hint)))),

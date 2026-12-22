@@ -784,7 +784,7 @@
     <string name="account_needs_email">Open the link in the letter we sent you, then sign in.</string>
     <string name="show">Show</string>
     <string name="warranty">Warranty</string>
-    <string name="delivery">Documents from other systems</string>
+    <string name="delivery">Document delivery</string>
     <string name="delivery_hint">Receipts and invoices from Paperless</string>
     <string name="delivery_intro">Another program can send receipts, invoices and manuals here. They appear in Inbox.</string>
     <string name="delivery_token">Create delivery token</string>

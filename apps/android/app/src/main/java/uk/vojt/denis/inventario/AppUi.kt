@@ -81,6 +81,8 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
 @Composable
 private fun SignedIn(current: Active, connections: Connections, changeServer: () -> Unit) {
     val api = remember(current.connection) { InventoryApi(current.connection) }
+    val portrait = remember(current.connection) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(api) { attempt({}) { portrait.value = loadPortrait(api) } }
     var groups by remember { mutableStateOf<List<Group>?>(null) }
     val context = LocalContext.current
     val settings = remember { context.getSharedPreferences("inventory-display", android.content.Context.MODE_PRIVATE) }
@@ -111,9 +113,11 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     }
     when {
         group != null -> key(group.slug) {
-            InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true },
-                refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
-                signOut = { connections.signOut(current) })
+            CompositionLocalProvider(LocalPortrait provides portrait) {
+                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true },
+                    refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
+                    signOut = { connections.signOut(current) })
+            }
         }
         groups == null && failure == null -> Loading()
         else -> SingleForm(stringResource(R.string.choose_group), current.account?.email) {

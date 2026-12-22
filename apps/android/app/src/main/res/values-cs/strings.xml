@@ -796,7 +796,7 @@
     <string name="account_needs_email">Otevřete odkaz v e-mailu, který jsme vám poslali, a potom se přihlaste.</string>
     <string name="show">Zobrazit</string>
     <string name="warranty">Záruka</string>
-    <string name="delivery">Dokumenty z jiných systémů</string>
+    <string name="delivery">Doručování dokumentů</string>
     <string name="delivery_hint">Účtenky a faktury z Paperless</string>
     <string name="delivery_intro">Jiný program sem může posílat účtenky, faktury a návody. Objeví se v Doručených.</string>
     <string name="delivery_token">Vytvořit token pro doručování</string>

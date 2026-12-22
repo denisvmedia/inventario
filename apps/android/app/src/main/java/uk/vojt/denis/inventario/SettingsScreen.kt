@@ -41,7 +41,7 @@ internal fun SettingsScreen(
             Surface({ open("account") }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlyphTile(Glyph.Person, 52.dp, 28.dp)
+                    Avatar(user.name.ifBlank { user.email }, 52.dp, stringResource(R.string.profile_photo))
                     Column(Modifier.weight(1f)) {
                         Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(R.string.account_hint), style = MaterialTheme.typography.bodyMedium,

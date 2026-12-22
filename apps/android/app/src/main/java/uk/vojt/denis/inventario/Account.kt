@@ -33,6 +33,8 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,16 +59,9 @@ internal fun AccountScreen(
     val mutation = rememberMutation()
     val (me, failure, reload) = rememberLoaded { Record.of(api.call("auth", "me")) }
     val (mfa, _, reloadMfa) = rememberLoaded { api.call("auth", "mfa", "status") }
-    var picture by remember { mutableStateOf<Bitmap?>(null) }
+    var picture by LocalPortrait.current
     var step by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(me?.text("avatar_url"), me?.text("avatar_path")) {
-        picture = null
-        if (me != null && me.text("avatar_path").isNotBlank()) attempt({}) {
-            picture = api.connection.fetch("auth/me/avatar".let { "${api.connection.endpoint.base}/$it" }) {
-                BitmapFactory.decodeStream(it.body.byteStream())
-            }
-        }
-    }
+    LaunchedEffect(me) { if (me != null) attempt({}) { picture = loadPortrait(api) } }
     fun close() { step = ""; mutation.reset() }
     fun finish(text: Int) { close(); reload(); reloadMfa(); scope.launch { message.showSnackbar(context.getString(text)) } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -79,7 +74,8 @@ internal fun AccountScreen(
             if (me != null) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Avatar(picture, me.text("name").ifBlank { me.text("email") }, 96.dp) { step = "photo" }
+                    Avatar(me.text("name").ifBlank { me.text("email") }, 96.dp, stringResource(R.string.profile_photo),
+                        Modifier.clip(CircleShape).clickable { step = "photo" })
                     Text(me.text("name"), style = MaterialTheme.typography.headlineSmall)
                     Text(me.text("email"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (mutation.busy) LinearProgressIndicator()
@@ -127,14 +123,24 @@ internal fun AccountScreen(
     }
 }
 
+/** The profile photo of the signed-in user, or null while there is none. */
+internal val LocalPortrait = compositionLocalOf<MutableState<Bitmap?>> { mutableStateOf(null) }
+
+internal suspend fun loadPortrait(api: InventoryApi): Bitmap? {
+    if (api.call("auth", "me").text("avatar_path").isBlank()) return null
+    return api.connection.fetch(api.connection.endpoint.api("auth", "me", "avatar").toString()) { BitmapFactory.decodeStream(it.body.byteStream()) }
+}
+
+/** The photo of the signed-in user, or the initials of [name]. */
 @Composable
-private fun Avatar(picture: Bitmap?, name: String, size: Dp, change: () -> Unit) {
+internal fun Avatar(name: String, size: Dp, label: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val label = stringResource(R.string.profile_photo)
-    Box(Modifier.size(size).clip(CircleShape).background(colors.primary).clickable(onClickLabel = label, onClick = change),
-        contentAlignment = Alignment.Center) {
+    val picture = LocalPortrait.current.value
+    val initials = name.split(' ', '.', '@').filter(String::isNotBlank).take(2).joinToString("") { it.take(1).uppercase() }
+    Box(modifier.size(size).clip(CircleShape).background(colors.primary), contentAlignment = Alignment.Center) {
         if (picture != null) Image(picture.asImageBitmap(), label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(name.take(1).uppercase(), color = colors.onPrimary, style = MaterialTheme.typography.displaySmall)
+        else Text(initials, Modifier.clearAndSetSemantics { contentDescription = label }, color = colors.onPrimary, maxLines = 1,
+            style = if (size > 64.dp) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.labelLarge)
     }
 }
 

@@ -796,7 +796,7 @@
     <string name="account_needs_email">Откройте ссылку в письме, которое мы отправили, и войдите.</string>
     <string name="show">Показать</string>
     <string name="warranty">Гарантия</string>
-    <string name="delivery">Документы из других систем</string>
+    <string name="delivery">Доставка документов</string>
     <string name="delivery_hint">Чеки и счета из Paperless</string>
     <string name="delivery_intro">Другая программа может присылать сюда чеки, счета и инструкции. Они появятся во входящих.</string>
     <string name="delivery_token">Создать токен для доставки</string>

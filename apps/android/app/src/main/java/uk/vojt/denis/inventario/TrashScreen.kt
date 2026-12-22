@@ -85,7 +85,7 @@ internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostS
                     },
                     leadingContent = {
                         Box {
-                            GlyphTile(if (files) Glyph.Document else itemGlyph(row.text("type")))
+                            GlyphTile(if (files && row.text("mime_type").startsWith("image/")) Glyph.Photo else if (files) Glyph.Document else itemGlyph(row.text("type")))
                             if (picked.isNotEmpty()) PickMark(on, Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp))
                         }
                     },
