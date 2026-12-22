@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Весь инвентарь на телефоне или планшете с Android.
-sourceHash: 43145a2b47cd5265bab5b002a0356ec54059b74f
+sourceHash: baf1da4d4fc8c28fe268298e1f3676e5c64c11d6
 ---
 
 [Скачайте Inventario для Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
