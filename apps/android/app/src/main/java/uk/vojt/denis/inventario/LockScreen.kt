@@ -1,6 +1,5 @@
 package uk.vojt.denis.inventario
 
-import androidx.compose.ui.unit.Dp
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -32,10 +31,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -229,6 +230,7 @@ private enum class PinStep(val title: Int) { None(0), Prove(R.string.lock_enter)
 @Composable
 internal fun AppLockScreen(lock: AppLock, message: SnackbarHostState, back: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val first = remember { if (lock.enabled) PinStep.Prove else PinStep.None }
     var step by remember { mutableStateOf(first) }
@@ -239,7 +241,7 @@ internal fun AppLockScreen(lock: AppLock, message: SnackbarHostState, back: () -
     val state = lock.state
     val wait = rememberWait(lock).takeIf { step == PinStep.Prove }
     fun go(next: PinStep) { note = null; step = next }
-    fun tell(text: Int) { scope.launch { message.showSnackbar(context.getString(text)) } }
+    fun tell(text: Int) { scope.launch { message.showSnackbar(resources.getString(text)) } }
     val leave = { if (step == PinStep.None || step == PinStep.Prove) back() else go(PinStep.None) }
     BackHandler(step == PinStep.Choose || step == PinStep.Repeat) { go(PinStep.None) }
     AppScreen({ ScreenTitle(stringResource(R.string.app_lock)) }, back = leave) { padding ->
@@ -248,14 +250,14 @@ internal fun AppLockScreen(lock: AppLock, message: SnackbarHostState, back: () -
                 when (step) { PinStep.Prove -> state?.digits; PinStep.Repeat -> chosen.length; else -> null }, wait == null, Modifier.padding(padding)) { pin ->
                 when (step) {
                     PinStep.Prove -> lock.check(pin).also { right ->
-                        if (right) go(PinStep.None) else note = context.getString(R.string.lock_wrong)
+                        if (right) go(PinStep.None) else note = resources.getString(R.string.lock_wrong)
                     }
                     PinStep.Choose -> (!AppLock.isEasy(pin)).also { good ->
-                        if (good) { chosen = pin; go(PinStep.Repeat) } else note = context.getString(R.string.lock_easy)
+                        if (good) { chosen = pin; go(PinStep.Repeat) } else note = resources.getString(R.string.lock_easy)
                     }
                     else -> (pin == chosen).also { same ->
                         if (same) { lock.choose(pin); go(PinStep.None); tell(R.string.lock_is_on) }
-                        else { go(PinStep.Choose); note = context.getString(R.string.lock_differs) }
+                        else { go(PinStep.Choose); note = resources.getString(R.string.lock_differs) }
                         chosen = ""
                     }
                 }

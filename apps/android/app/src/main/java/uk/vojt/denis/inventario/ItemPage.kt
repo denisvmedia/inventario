@@ -1,7 +1,5 @@
 package uk.vojt.denis.inventario
 
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
 import android.content.ClipData
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
@@ -20,25 +18,29 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import java.text.NumberFormat
+import java.util.Currency
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Currency
 
 /** Everything shown on an item page besides the item itself. */
 internal data class ItemExtras(
@@ -87,6 +89,7 @@ internal fun ItemPage(
     message: SnackbarHostState,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     // The page opens with what is already known and refreshes it in place.
     var loaded by remember(id) { mutableStateOf(catalog.opened[id]?.first) }
@@ -121,11 +124,11 @@ internal fun ItemPage(
     }
     fun openLink(address: String) {
         try {
-            val uri = android.net.Uri.parse(address)
+            val uri = address.toUri()
             if (uri.scheme != "https" && uri.scheme != "http") throw IllegalArgumentException()
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
         } catch (_: Exception) {
-            scope.launch { message.showSnackbar(context.getString(R.string.error_open_link)) }
+            scope.launch { message.showSnackbar(resources.getString(R.string.error_open_link)) }
         }
     }
 
@@ -148,6 +151,7 @@ internal fun ItemPage(
         }
     }
     val colors = MaterialTheme.colorScheme
+    val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
     val barColor by animateColorAsState(if (covered) colors.surface else Color.Transparent, label = "bar")
     LightStatusBarIcons(!covered)
 
@@ -156,7 +160,7 @@ internal fun ItemPage(
         containerColor = colors.surface, contentWindowInsets = LocalBottomSpace.current,
         floatingActionButton = {
             if (group.canWrite) ExtendedFloatingActionButton(
-                onClick = edit, expanded = list.firstVisibleItemIndex == 0,
+                onClick = edit, expanded = atTop,
                 text = { Text(stringResource(R.string.edit)) },
                 icon = { GlyphIcon(Glyph.Edit, description = stringResource(R.string.edit_item)) },
             )
@@ -213,7 +217,7 @@ internal fun ItemPage(
                                 Modifier.padding(horizontal = 16.dp), color = colors.onSurfaceVariant)
                         }
                     }
-                    if (pictures.size > 1) item(key = "photo-tiles") {
+                    if (pictures.isNotEmpty()) item(key = "photo-tiles") {
                         PhotoTiles(pictures, photos) { view(files, it, item) }
                     }
                     items(extras?.documents.orEmpty(), key = Attachment::id) { file ->
@@ -229,7 +233,7 @@ internal fun ItemPage(
                         }
                     }
                     items(extras?.links.orEmpty(), key = { "link-${it.id}" }) { link ->
-                        val host = android.net.Uri.parse(link.url).host.orEmpty()
+                        val host = link.url.toUri().host.orEmpty()
                         ListItem(
                             headlineContent = { Text(link.title.ifBlank { host }) },
                             supportingContent = if (link.title.isBlank()) null else { { Text(host) } },
@@ -249,7 +253,7 @@ internal fun ItemPage(
                 }
             } }
             TopAppBar(
-                title = { if (covered && (pictures.isNotEmpty() && !beside || list.firstVisibleItemIndex > 0)) ScreenTitle(item.name) },
+                title = { if (covered && (pictures.isNotEmpty() && !beside || !atTop)) ScreenTitle(item.name) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
                 navigationIcon = { if (back != null) BarButton(Glyph.Back, R.string.back, covered, back) },
                 actions = {
@@ -281,7 +285,7 @@ internal fun ItemPage(
         CareSheet(chosen, group, api, id, item?.count ?: 1, { step = null }) { text ->
             step = null
             refresh()
-            scope.launch { message.showSnackbar(context.getString(text)) }
+            scope.launch { message.showSnackbar(resources.getString(text)) }
         }
     }
     if (addingLink) LinkDocumentSheet(mutation.busy, mutation.failure, { addingLink = false }) { title, url ->
@@ -444,9 +448,9 @@ private fun ItemFacts(
     val clipboard = LocalClipboard.current
     val haptics = LocalHapticFeedback.current
     val copied = stringResource(R.string.copied)
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val facts = buildList {
-        fun add(label: Int, value: String) = add(context.getString(label) to value)
+        fun add(label: Int, value: String) = add(resources.getString(label) to value)
         type?.let { add(R.string.filter_type, itemTypeLabel(it)) }
         if (item.count > 1) add(R.string.quantity_label, item.count.toString())
         add(R.string.serial_number, (listOf(item.serial) + item.extraSerials).filter(String::isNotBlank).joinToString("\n"))

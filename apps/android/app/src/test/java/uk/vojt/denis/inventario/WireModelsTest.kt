@@ -1,0 +1,56 @@
+package uk.vojt.denis.inventario
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class WireModelsTest {
+    @Test fun anEmptyListCanArriveAsNull() {
+        assertEquals(0, JSONObject("""{"data":null}""").rows().size)
+        assertEquals(0, JSONObject("""{"data":[]}""").rows().size)
+        assertThrows(org.json.JSONException::class.java) { JSONObject("""{"error":"no"}""").rows() }
+    }
+
+    @Test fun readsOneOrSeveralRecognizedProducts() {
+        fun products(attributes: String) = Wire.scannedProducts(JSONObject("""{"data":{"attributes":$attributes}}"""))
+        val one = products("""{"fields":{"name":{"value":"Lamp","confidence":0.9},"brand":{"value":null},"count":{"value":2}}}""").single()
+        assertEquals("Lamp", one.name)
+        assertEquals(setOf("name", "count"), one.values.keys().asSequence().toSet())
+        assertEquals(listOf("Lamp", "Chair"), products("""{"fields":{"name":{"value":"Lamp"}},"items":[
+            {"fields":{"name":{"value":"Lamp"}}},{"fields":{"name":{"value":"Chair"}}},{"fields":{}}]}""").map(ScannedProduct::name))
+        assertEquals("a photo with nothing on it", 0, products("""{"fields":{}}""").size)
+    }
+
+    @Test fun aBlankPriceClearsTheStoredOne() {
+        fun write(purchase: PurchaseFields, count: Int = 1) = ItemFields("Lamp", "", "", "", "", null, count = count, purchase = purchase)
+            .applyTo(JSONObject("""{"original_price":"10","converted_original_price":"250","short_name":"Lamp"}"""))
+        val cleared = write(PurchaseFields("", "", "", "", ""))
+        assertTrue(cleared.has("original_price") && cleared.isNull("original_price"))
+        assertTrue(cleared.isNull("converted_original_price"))
+        val kept = write(PurchaseFields("10", "EUR", "250", "2026-01-31", "2028-01-31", keepConversion = true))
+        assertEquals("250", kept.getString("converted_original_price"))
+        assertEquals("2028-01-31", kept.getString("warranty_expires_at"))
+        assertTrue("several pieces have no warranty of their own",
+            write(PurchaseFields("10", "EUR", "250", "", "2028-01-31"), count = 3).isNull("warranty_expires_at"))
+    }
+
+    @Test fun shortNamesAreCutBetweenCharacters() {
+        assertEquals("🚲🚲", "🚲🚲🚲".takeRunes(2))
+        assertEquals("bike", "bike".takeRunes(40))
+    }
+
+    @Test fun readsWebAddressesInBothForms() {
+        val expected = listOf("https://a.example", "https://b.example")
+        assertEquals(expected, Wire.webAddresses(JSONObject("""{"urls":["https://a.example","https://b.example"]}""")))
+        assertEquals(expected, Wire.webAddresses(JSONObject("""{"urls":"https://a.example\nhttps://b.example\n"}""")))
+        assertEquals(emptyList<String>(), Wire.webAddresses(JSONObject()))
+    }
+
+    @Test fun tellsABackupFromOtherFiles() {
+        fun file(kind: String) = Wire.file(JSONObject("""{"id":"f","attributes":{"path":"x.xml","mime_type":"application/xml",
+            "links":[{"id":"l","entity_type":"$kind","entity_id":"e"}]}}"""))
+        assertTrue(file("export").isBackup)
+        assertFalse(file("commodity").isBackup)
+        assertEquals("x.xml", file("export").title)
+    }
+}

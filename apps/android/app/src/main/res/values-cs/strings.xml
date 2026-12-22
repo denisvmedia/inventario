@@ -433,7 +433,12 @@
     <string name="delete">Smazat</string>
     <string name="delete_backup">Smazat zálohu</string>
     <string name="delete_backup_confirmation">Soubor zálohy se odstraní ze serveru. Položky zůstanou.</string>
-    <string name="delete_field_confirmation">Smazat pole „%1$s“? Jeho hodnota se odstraní u %2$d položek.</string>
+    <plurals name="delete_field_confirmation">
+        <item quantity="one">Smazat pole „%1$s“? Jeho hodnota se odstraní u %2$d položky.</item>
+        <item quantity="few">Smazat pole „%1$s“? Jeho hodnota se odstraní u %2$d položek.</item>
+        <item quantity="many">Smazat pole „%1$s“? Jeho hodnota se odstraní u %2$d položky.</item>
+        <item quantity="other">Smazat pole „%1$s“? Jeho hodnota se odstraní u %2$d položek.</item>
+    </plurals>
     <string name="delete_inventory">Smazat inventář</string>
     <string name="delete_inventory_confirmation">Smaže „%1$s“ se všemi místy, položkami, soubory a zálohami pro všechny členy. Nelze vrátit zpět.</string>
     <string name="delete_loan">Smazat výpůjčku</string>
@@ -441,7 +446,12 @@
     <string name="delete_named_confirmation">Smazat „%1$s“?</string>
     <string name="delete_record_confirmation">Smazat „%1$s“? Nelze vrátit zpět.</string>
     <string name="delete_reminder">Smazat připomínku</string>
-    <string name="delete_seller_confirmation">Smazat „%1$s“? Odebere se u %2$d položek.</string>
+    <plurals name="delete_seller_confirmation">
+        <item quantity="one">Smazat „%1$s“? Odebere se u %2$d položky.</item>
+        <item quantity="few">Smazat „%1$s“? Odebere se u %2$d položek.</item>
+        <item quantity="many">Smazat „%1$s“? Odebere se u %2$d položky.</item>
+        <item quantity="other">Smazat „%1$s“? Odebere se u %2$d položek.</item>
+    </plurals>
     <string name="delete_service">Smazat servisní záznam</string>
     <string name="delete_supply">Smazat spotřební materiál</string>
     <string name="delete_tag_confirmation">Smazat štítek „%1$s“? Odebere se všude, kde je použitý (%2$d).</string>

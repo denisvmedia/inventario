@@ -204,7 +204,7 @@ internal fun SellersScreen(
         RemovableForm(
             stringResource(if (seller == null) R.string.add_seller else R.string.edit_seller), sellerLines,
             sellerLines.associate { it.key to seller?.text(it.key).orEmpty() }, mutation, ::close,
-            seller?.let { stringResource(R.string.delete_seller_confirmation, it.text("name"), it.int("item_count")) },
+            seller?.let { pluralStringResource(R.plurals.delete_seller_confirmation, it.int("item_count"), it.text("name"), it.int("item_count")) },
             { mutation.run(::finish) { api.remove("g", group.slug, "sellers", seller!!.id) } },
         ) { values -> mutation.run(::finish) { api.saveRecord("sellers", seller?.id, JSONObject(values), "g", group.slug, "sellers") } }
     }
@@ -333,7 +333,7 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
             stringResource(if (field == null) R.string.add_field else R.string.edit_field), lines,
             mapOf("name" to field?.text("name").orEmpty(), "type" to (field?.text("type") ?: "text"),
                 "options" to options.joinToString("\n") { it.text("label") }, "templates" to templates.joinToString("\n") { it.text("item_type_id") }),
-            mutation, ::close, field?.let { stringResource(R.string.delete_field_confirmation, it.text("name"), used) },
+            mutation, ::close, field?.let { pluralStringResource(R.plurals.delete_field_confirmation, used, it.text("name"), used) },
             {
                 mutation.run(::finish) {
                     api.remove("g", group.slug, "custom-fields", field!!.id,

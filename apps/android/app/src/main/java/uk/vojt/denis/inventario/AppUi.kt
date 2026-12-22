@@ -1,6 +1,5 @@
 package uk.vojt.denis.inventario
 
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,16 +26,17 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
@@ -202,6 +203,7 @@ private fun InventoryWorkspace(
     refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val nav = rememberNavController()
@@ -233,7 +235,7 @@ private fun InventoryWorkspace(
     var lookups by remember { mutableStateOf(ItemLookups()) }
     var savingView by rememberSaveable { mutableStateOf(false) }
 
-    fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(context.getString(text)) } }
+    fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(resources.getString(text)) } }
     val uploads = remember(active.connection, group.slug) { Uploads(scope, active.connection, api, group.slug) }
     LaunchedEffect(photos) { photos.trim() }
     LaunchedEffect(catalog, query, reload) {
@@ -301,7 +303,7 @@ private fun InventoryWorkspace(
         camera = null
         uploads.add(item, files, done = { reload++ }) { failure ->
             scope.launch {
-                val answer = message.showSnackbar(context.getString(failure.message()), context.getString(R.string.retry),
+                val answer = message.showSnackbar(resources.getString(failure.message()), resources.getString(R.string.retry),
                     withDismissAction = true, duration = SnackbarDuration.Long)
                 if (answer == SnackbarResult.ActionPerformed) uploads.retry(item) else uploads.forget(item)
             }
@@ -621,7 +623,7 @@ private fun InventoryWorkspace(
             }
             if (result.failed.isNotEmpty()) refused = result
             else scope.launch {
-                message.showSnackbar(context.resources.getQuantityString(R.plurals.bulk_changed, result.changed.size, result.changed.size))
+                message.showSnackbar(resources.getQuantityString(R.plurals.bulk_changed, result.changed.size, result.changed.size))
             }
         }
     }

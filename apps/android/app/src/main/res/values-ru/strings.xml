@@ -433,7 +433,12 @@
     <string name="delete">Удалить</string>
     <string name="delete_backup">Удалить копию</string>
     <string name="delete_backup_confirmation">Файл копии будет удалён с сервера. Предметы останутся.</string>
-    <string name="delete_field_confirmation">Удалить поле «%1$s»? Его значение исчезнет у предметов: %2$d.</string>
+    <plurals name="delete_field_confirmation">
+        <item quantity="one">Удалить поле «%1$s»? Его значение исчезнет у %2$d предмета.</item>
+        <item quantity="few">Удалить поле «%1$s»? Его значение исчезнет у %2$d предметов.</item>
+        <item quantity="many">Удалить поле «%1$s»? Его значение исчезнет у %2$d предметов.</item>
+        <item quantity="other">Удалить поле «%1$s»? Его значение исчезнет у %2$d предмета.</item>
+    </plurals>
     <string name="delete_inventory">Удалить инвентарь</string>
     <string name="delete_inventory_confirmation">Удалит «%1$s» со всеми местами, предметами, файлами и копиями для всех участников. Это нельзя отменить.</string>
     <string name="delete_loan">Удалить займ</string>
@@ -441,7 +446,12 @@
     <string name="delete_named_confirmation">Удалить «%1$s»?</string>
     <string name="delete_record_confirmation">Удалить «%1$s»? Это нельзя отменить.</string>
     <string name="delete_reminder">Удалить напоминание</string>
-    <string name="delete_seller_confirmation">Удалить «%1$s»? Он будет убран у предметов: %2$d.</string>
+    <plurals name="delete_seller_confirmation">
+        <item quantity="one">Удалить «%1$s»? Он будет убран у %2$d предмета.</item>
+        <item quantity="few">Удалить «%1$s»? Он будет убран у %2$d предметов.</item>
+        <item quantity="many">Удалить «%1$s»? Он будет убран у %2$d предметов.</item>
+        <item quantity="other">Удалить «%1$s»? Он будет убран у %2$d предмета.</item>
+    </plurals>
     <string name="delete_service">Удалить запись о ремонте</string>
     <string name="delete_supply">Удалить расходник</string>
     <string name="delete_tag_confirmation">Удалить тег «%1$s»? Он будет снят отовсюду, где используется (%2$d).</string>

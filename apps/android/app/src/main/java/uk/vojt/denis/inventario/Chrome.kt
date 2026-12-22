@@ -1,6 +1,7 @@
 package uk.vojt.denis.inventario
 
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -174,7 +175,7 @@ internal fun SearchPill(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = placeholder },
+                modifier = Modifier.weight(1f).fillMaxHeight().testTag("search").semantics { contentDescription = placeholder },
                 decorationBox = { field ->
                     Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge,

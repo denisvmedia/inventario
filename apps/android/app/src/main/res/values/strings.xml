@@ -210,7 +210,7 @@
     <string name="third_party_notices">Third-party notices</string>
     <string name="license_text_unavailable">License text is unavailable.</string>
     <string name="sso_continue">Continue with %1$s</string>
-    <string name="sso_waiting">Finish signing in in your browser, then tap Open Inventario to return.</string>
+    <string name="sso_waiting">Complete the sign-in in your browser, then tap Open Inventario to return.</string>
     <string name="sso_exchanging">Finishing sign-in…</string>
     <string name="sso_canceled">Sign-in was canceled. You can try again.</string>
     <string name="sso_unavailable">The sign-in provider is unavailable. Try again in a moment.</string>
@@ -421,7 +421,10 @@
     <string name="delete">Delete</string>
     <string name="delete_backup">Delete backup</string>
     <string name="delete_backup_confirmation">The backup file is removed from the server. Your items stay.</string>
-    <string name="delete_field_confirmation">Delete the field “%1$s”? Its value is removed from %2$d items.</string>
+    <plurals name="delete_field_confirmation">
+        <item quantity="one">Delete the field “%1$s”? Its value is removed from %2$d item.</item>
+        <item quantity="other">Delete the field “%1$s”? Its value is removed from %2$d items.</item>
+    </plurals>
     <string name="delete_inventory">Delete inventory</string>
     <string name="delete_inventory_confirmation">Deletes “%1$s” with all places, items, files and backups for every member. This cannot be undone.</string>
     <string name="delete_loan">Delete loan</string>
@@ -429,7 +432,10 @@
     <string name="delete_named_confirmation">Delete “%1$s”?</string>
     <string name="delete_record_confirmation">Delete “%1$s”? This cannot be undone.</string>
     <string name="delete_reminder">Delete reminder</string>
-    <string name="delete_seller_confirmation">Delete “%1$s”? It is taken off %2$d items.</string>
+    <plurals name="delete_seller_confirmation">
+        <item quantity="one">Delete “%1$s”? It is taken off %2$d item.</item>
+        <item quantity="other">Delete “%1$s”? It is taken off %2$d items.</item>
+    </plurals>
     <string name="delete_service">Delete service record</string>
     <string name="delete_supply">Delete supply</string>
     <string name="delete_tag_confirmation">Delete the tag “%1$s”? It is taken off everything that has it (%2$d).</string>

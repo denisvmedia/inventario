@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -31,6 +32,7 @@ internal fun MembersScreen(
     group: Group, me: Account, endpoint: Endpoint, api: InventoryApi, message: SnackbarHostState, back: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val (members, failure, reload) = rememberLoaded { api.records("groups", group.id, "members") }
     val (invites, inviteFailure, reloadInvites) = rememberLoaded {
@@ -43,7 +45,7 @@ internal fun MembersScreen(
     val mutation = rememberMutation()
     fun link(record: Record) = endpoint.site("invite", record.text("token")).toString()
     fun close() { chosen = null; invite = null; inviting = false; step = ""; mutation.reset() }
-    fun finish(text: Int) { close(); reload(); reloadInvites(); scope.launch { message.showSnackbar(context.getString(text)) } }
+    fun finish(text: Int) { close(); reload(); reloadInvites(); scope.launch { message.showSnackbar(resources.getString(text)) } }
 
     AppScreen(
         { ScreenTitle(stringResource(R.string.members)) }, back = back,

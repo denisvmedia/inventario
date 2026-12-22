@@ -54,16 +54,12 @@ class InventorySmokeTest {
             val webItem = arguments.getString("webItem")
             val webArea = arguments.getString("webArea")
             if (webItem != null && webArea != null) {
-                fill("Search items or asset IDs", webItem)
-                waitFor(webItem)
+                search(webItem)
                 click(webItem)
                 waitFor("Edit item")
-                click("Refresh")
+                refreshItem()
                 waitForTextPart(webArea)
-                ui.waitUntil(conditionDescription = "the uploaded photo appears as the item cover", timeoutMillis = 30_000) {
-                    ui.onAllNodesWithTag("inventory-detail-photo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-                }
-                waitForAttachment()
+                waitForPhoto()
                 return
             }
             verifyTileHeights()
@@ -71,23 +67,19 @@ class InventorySmokeTest {
             fill("Item name", name)
             ui.activityRule.scenario.recreate()
             field("Item name").assertTextContains(name)
-            click("Attach a file")
-            click("Choose a photo")
-            choosePhoto()
-            waitFor("Remove selected file")
             click("Save")
             waitFor("Edit item")
-            ui.waitUntil(conditionDescription = "the imported photo appears as the item cover", timeoutMillis = 30_000) {
-                ui.onAllNodesWithTag("inventory-detail-photo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            }
-            waitForAttachment()
+            click("Add")
+            click("Choose a photo")
+            choosePhoto()
+            waitForPhoto()
 
             val updatedArea = runBlocking {
                 val api = InventoryApi(helper)
                 val found = api.items(group.slug, name).entries.single { it.name == name }
                 val imported = api.files(group.slug, found.id, 1).entries.single()
                 val renamed = "$name attachment"
-                api.renameFile(group.slug, imported.id, renamed)
+                api.editFile(group.slug, imported.id, renamed, "", emptyList())
                 assertEquals(renamed, api.files(group.slug, found.id, 1).entries.single().title)
                 val location = api.areas(group.slug).first()
                 val current = api.item(group.slug, found.id)
@@ -101,45 +93,46 @@ class InventorySmokeTest {
                 location
             }
 
-            click("Refresh")
+            refreshItem()
             waitForTextPart(updatedArea.name)
+            waitForPhoto()
+            ui.onAllNodesWithTag("inventory-detail-photo", useUnmergedTree = true).onFirst().performClick()
+            waitForTag("file-viewer")
             click("Back")
-            fill("Search items or asset IDs", name)
-            waitFor(name)
+            waitForDetails(name)
+            click("Back")
+            search(name)
             click("Show tiles")
             waitForTile()
             ui.activityRule.scenario.recreate()
-            waitFor(name)
             waitForTile()
             click("Show list")
             click(name)
             waitFor("Edit item")
             click("Back")
 
-            click("More")
+            click("Activity")
+            waitFor("Next 30 days")
             click("Lent out")
-            waitFor("Open in browser")
-            click("Back")
+            waitFor("Camera Lens")
+            click("Items")
             click("Settings")
-            waitFor("Sign out")
+            click("Sellers")
+            waitFor("Add seller")
+            click("Back")
             click("About and licenses")
             waitFor("PolyForm Strict License 1.0.0")
-            click("Close")
-            click("More")
-            waitFor("Lent out")
-            click("Settings")
+            click("Back")
             click("Sign out")
+            click("Sign out", last = true)
             login("teammate@test-org.com")
             pickGroup(group.name)
-            waitFor("Items")
-            fill("Search items or asset IDs", name)
-            waitFor(name)
+            search(name)
             click(name)
             waitForDetails(name)
             waitForTextPart(updatedArea.name)
-            waitForAttachment()
-            ui.onNodeWithText("Edit item").assertDoesNotExist()
-            ui.onNodeWithText("Add item").assertDoesNotExist()
+            waitForPhoto()
+            listOf("Edit item", "Add a photo", "Add").forEach { ui.onNode(hasLabel(it) and hasClickAction()).assertDoesNotExist() }
             val viewer = Connection(endpoint)
             try {
                 runBlocking {
@@ -155,16 +148,14 @@ class InventorySmokeTest {
 
             device.executeShellCommand("wm size 720x1080")
             device.executeShellCommand("wm density 160")
-            waitFor("Warranties")
+            click("Activity")
             click("Warranties")
             waitFor("Warranty expiring")
-            click("In service")
-            waitFor("Open")
             click("Upcoming")
             waitFor("Next 30 days")
             click("Places")
             click(updatedArea.name)
-            waitFor("Search items or asset IDs")
+            waitForTag("search")
             ui.waitUntil(conditionDescription = "area list with no prior item", timeoutMillis = 20_000) {
                 ui.onAllNodesWithTag("inventory-details").fetchSemanticsNodes().isEmpty()
             }
@@ -172,12 +163,12 @@ class InventorySmokeTest {
             waitForDetails(name)
 
             device.executeShellCommand("wm size 1800x1200")
-            waitFor("Search items or asset IDs")
+            waitForTag("search")
             waitForDetails(name)
             waitForTextPart(updatedArea.name)
-            ui.onNodeWithText("Edit item").assertDoesNotExist()
+            ui.onNode(hasLabel("Edit item")).assertDoesNotExist()
             device.setOrientationLeft()
-            waitFor("Search items or asset IDs")
+            waitForTag("search")
             waitForDetails(name)
         } finally {
             helper.close()
@@ -197,10 +188,11 @@ class InventorySmokeTest {
         click("About and licenses")
         click("PolyForm Strict License 1.0.0")
         waitForTextPart("Required Notice: Copyright 2026 Denis Vojťuk")
-        click("Hide license text")
+        click("Back")
         click("Third-party notices")
         waitForTextPart("The following bundled libraries are distributed under the Apache License")
-        click("Close")
+        click("Back")
+        click("Back")
         fill("Server address", address)
         click("Test connection")
         waitFor("Server verified")
@@ -215,20 +207,29 @@ class InventorySmokeTest {
     }
 
     private fun pickGroup(name: String) {
-        val search = ui.onAllNodes(hasSetTextAction() and hasText("Search items or asset IDs", substring = true))
+        val search = ui.onAllNodesWithTag("search")
         val choice = ui.onAllNodes(hasText(name) and hasClickAction() and isEnabled())
         ui.waitUntil(conditionDescription = "the inventory opens or the group '$name' can be selected", timeoutMillis = 30_000) {
             search.fetchSemanticsNodes().isNotEmpty() || choice.fetchSemanticsNodes().isNotEmpty()
         }
         if (search.fetchSemanticsNodes().isEmpty()) choice.onFirst().performClick()
-        waitFor(name)
+        waitForTag("search")
     }
 
-    private fun waitForAttachment() {
-        ui.waitUntil(conditionDescription = "the attachment row is rendered", timeoutMillis = 20_000) {
-            ui.onAllNodesWithTag("inventory-attachment-row", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
+    private fun search(value: String) {
+        waitForTag("search")
+        ui.onNodeWithTag("search").performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
+        waitFor(value)
     }
+
+    // The bar covers the top of the list, so the pull starts below it.
+    private fun refreshItem() = ui.onNodeWithTag("inventory-details").performTouchInput { swipeDown(startY = height * 0.4f, durationMillis = 600) }
+
+    private fun waitForTag(tag: String) = ui.waitUntil(conditionDescription = "the $tag is on the screen", timeoutMillis = 30_000) {
+        ui.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun waitForPhoto() = waitForTag("inventory-detail-photo")
 
     private fun waitForDetails(name: String) {
         val heading = hasText(name) and hasAnyAncestor(hasTestTag("inventory-details"))
@@ -253,8 +254,8 @@ class InventorySmokeTest {
         }
         val plainTile = bookshelf.fetchSemanticsNode()
         val tileWithBadges = camera.onFirst().fetchSemanticsNode()
-        assertEquals(plainTile.positionInRoot.y, tileWithBadges.positionInRoot.y, 1f)
-        assertEquals(plainTile.size.height, tileWithBadges.size.height)
+        // The columns of the grid can differ by a pixel, and the photos are square.
+        assertEquals(plainTile.size.height.toFloat(), tileWithBadges.size.height.toFloat(), 1f)
         click("Show list")
     }
 
@@ -283,7 +284,11 @@ class InventorySmokeTest {
             fail("Photo Picker should display the test JPEG. Visible nodes: $visible")
         }
         thumbnail!!.click()
+        // The picker takes several photos, so the choice is confirmed.
+        device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(Add|Done).*"))), 8_000)?.click()
     }
+
+    private fun hasLabel(label: String) = hasText(label) or hasContentDescription(label)
 
     private fun field(label: String): SemanticsNodeInteraction {
         val matcher = hasSetTextAction() and hasText(label, substring = true) and isEnabled()
@@ -301,7 +306,7 @@ class InventorySmokeTest {
     private fun waitFor(label: String) {
         try {
             ui.waitUntil(conditionDescription = "text $label", timeoutMillis = 30_000) {
-                ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+                ui.onAllNodes(hasLabel(label)).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (error: ComposeTimeoutException) {
             val screen = ui.onRoot().printToString(maxDepth = 5)
@@ -311,13 +316,13 @@ class InventorySmokeTest {
     private fun waitForTextPart(label: String) = ui.waitUntil(20_000) {
         ui.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
-    private fun click(label: String) {
-        val button = (hasText(label) or hasContentDescription(label)) and hasClickAction() and
+    private fun click(label: String, last: Boolean = false) {
+        val button = hasLabel(label) and hasClickAction() and
             !hasSetTextAction() and isEnabled()
         val buttons = ui.onAllNodes(button)
         ui.waitUntil(conditionDescription = "clickable control $label", timeoutMillis = 20_000) {
             buttons.fetchSemanticsNodes().isNotEmpty()
         }
-        buttons.onFirst().performSemanticsAction(SemanticsActions.OnClick) { it() }
+        (if (last) buttons.onLast() else buttons.onFirst()).performSemanticsAction(SemanticsActions.OnClick) { it() }
     }
 }

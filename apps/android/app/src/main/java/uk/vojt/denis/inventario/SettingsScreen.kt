@@ -2,8 +2,8 @@ package uk.vojt.denis.inventario
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.provider.Settings
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +15,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -29,6 +31,7 @@ internal fun SettingsScreen(
 ) {
     val user = current.account ?: return
     val context = LocalContext.current
+    val resources = LocalResources.current
     val appearance = LocalAppearance.current
     val scope = rememberCoroutineScope()
     var writing by rememberSaveable { mutableStateOf(false) }
@@ -75,7 +78,7 @@ internal fun SettingsScreen(
             SettingsRow(Glyph.Contrast, stringResource(R.string.theme), themes.first { it.key == appearance.theme }.label) { theming = true }
             // The system keeps the language of one app since Android 13.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SettingsRow(Glyph.Translate, stringResource(R.string.language),
-                Locale.getDefault().run { getDisplayLanguage(this).replaceFirstChar { it.titlecase(this) } }) {
+                LocalLocale.current.platformLocale.run { getDisplayLanguage(this).replaceFirstChar { it.titlecase(this) } }) {
                 runCatching { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, "package:${context.packageName}".toUri())) }
             }
             if (appearance.available) ListItem(
@@ -106,7 +109,7 @@ internal fun SettingsScreen(
     if (theming) ChoiceSheet(stringResource(R.string.theme), themes, appearance.theme, { theming = false }) { appearance.theme = it; theming = false }
     if (writing) FeedbackSheet(api, { writing = false }) {
         writing = false
-        scope.launch { message.showSnackbar(context.getString(R.string.feedback_sent)) }
+        scope.launch { message.showSnackbar(resources.getString(R.string.feedback_sent)) }
     }
     if (leaving) ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation), mutation.busy, mutation.failure,
         close = { leaving = false }) { mutation.run({ leaving = false }, signOut) }

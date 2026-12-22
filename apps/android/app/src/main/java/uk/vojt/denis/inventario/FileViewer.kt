@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,8 +57,6 @@ import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.ZoomableContentLocation
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
-import java.io.File
-import kotlin.math.abs
 
 /** Files opened together: the photos and documents of an item, or the list the user tapped. */
 internal data class ViewedFiles(val files: List<Attachment>, val start: Int, val item: Item? = null)
@@ -69,6 +70,7 @@ internal fun FileViewer(
     close: () -> Unit, changed: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val files = viewed.files
     val pager = rememberPagerState(viewed.start.coerceIn(files.indices)) { files.size }
@@ -91,7 +93,7 @@ internal fun FileViewer(
         scope.launch {
             try {
                 attempt({ code ->
-                    scope.launch { message.showSnackbar(context.getString(if (code == Failure.Missing) R.string.error_open else code.message())) }
+                    scope.launch { message.showSnackbar(resources.getString(if (code == Failure.Missing) R.string.error_open else code.message())) }
                 }) { action(photos.original(current)) }
             } finally { working = false }
         }
@@ -158,7 +160,7 @@ internal fun FileViewer(
                                             menu = false
                                             mutation.run({
                                                 changed()
-                                                scope.launch { message.showSnackbar(context.getString(R.string.cover_set)) }
+                                                scope.launch { message.showSnackbar(resources.getString(R.string.cover_set)) }
                                             }) { api.setCover(group.slug, item.id, current.id) }
                                         })
                                     DropdownMenuItem({ Text(stringResource(R.string.unlink_file)) }, leadingIcon = { GlyphIcon(Glyph.Unlink) },

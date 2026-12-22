@@ -1,9 +1,9 @@
 package uk.vojt.denis.inventario
 
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -12,14 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.launch
 
 /** A record of an item the user works with on this screen. */
 private data class OpenedCare(val item: String, val step: CareStep, val pieces: Int = 1)
@@ -29,7 +29,7 @@ private data class OpenedCare(val item: String, val step: CareStep, val pieces: 
 internal fun ActivityScreen(
     group: Group, api: InventoryApi, photos: Photos, reload: Int, refresh: () -> Unit, message: SnackbarHostState, openItem: (String) -> Unit,
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val tabs = TrackingKind.entries.filter { it.section !in group.hidden }.ifEmpty { listOf(TrackingKind.Loans) }
     val pager = rememberPagerState { tabs.size }
@@ -66,7 +66,7 @@ internal fun ActivityScreen(
         CareSheet(step, group, api, item, pieces, { opened = null }) { text ->
             opened = null
             refresh()
-            scope.launch { message.showSnackbar(context.getString(text)) }
+            scope.launch { message.showSnackbar(resources.getString(text)) }
         }
     }
 }
@@ -132,7 +132,7 @@ private fun ActivityList(
 }
 
 @Composable
-internal fun TrackingBadge(label: Int, warning: Boolean = false, modifier: Modifier = Modifier) {
+internal fun TrackingBadge(label: Int, warning: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,

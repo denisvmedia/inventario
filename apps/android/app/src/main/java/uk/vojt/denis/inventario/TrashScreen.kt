@@ -9,7 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -21,7 +21,7 @@ private enum class TrashStep { Purge, Empty }
 /** Deleted items and files, until the server removes them for good. */
 @Composable
 internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit, restored: () -> Unit) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
     var files by rememberSaveable { mutableStateOf(false) }
@@ -43,7 +43,7 @@ internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostS
             restored()
             if (result.failed.isNotEmpty()) refused = result
             else scope.launch {
-                message.showSnackbar(context.getString(when {
+                message.showSnackbar(resources.getString(when {
                     action == "purge" -> R.string.deleted
                     files -> R.string.file_restored
                     else -> R.string.item_restored

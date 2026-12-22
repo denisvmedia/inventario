@@ -31,13 +31,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
 
 /** One label: the code opens [link], the lines say what it is. */
 internal data class PrintLabel(val title: String, val name: String, val detail: String, val link: String)
@@ -254,6 +255,7 @@ private fun PaperScreen(
     options: @Composable () -> Unit, make: suspend (File) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var ready by remember { mutableStateOf<File?>(null) }
     var failure by remember { mutableStateOf<Failure?>(null) }
@@ -277,7 +279,7 @@ private fun PaperScreen(
     AppScreen({ ScreenTitle(stringResource(title)) }, back = back, hidesOnScroll = false, fill = true, actions = {
         IconButton({
             if (file != null) scope.launch {
-                attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
+                attempt({ code -> scope.launch { message.showSnackbar(resources.getString(code.message())) } }) {
                     shareFile(context, file, Attachment("paper", name, "application/pdf", "documents"))
                 }
             }
@@ -340,6 +342,7 @@ internal fun InsuranceScreen(
     photos: Photos, message: SnackbarHostState, back: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var large by rememberSaveable { mutableStateOf(false) }
     var place by rememberSaveable { mutableStateOf(start.place) }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -368,7 +371,7 @@ internal fun InsuranceScreen(
         }
         val detailed = chosen.size == 1
         fun day(value: String) = runCatching { dates.format(java.sql.Date.valueOf(value.take(10))) }.getOrDefault(value)
-        fun text(id: Int) = context.getString(id)
+        fun text(id: Int) = resources.getString(id)
         val rows = chosen.map { item ->
             val pictures = when {
                 detailed -> api.files(group.slug, item.id, 1).entries.filter(Attachment::isPhoto).take(12)
@@ -399,7 +402,7 @@ internal fun InsuranceScreen(
             subtitle = listOf(group.name, places.firstOrNull { it.id == place }?.name, today).filterNotNull().joinToString(" · "),
             totals = if (detailed) emptyList() else listOf(text(R.string.items) to chosen.size.toString(),
                 text(R.string.recorded_inventory_value) to money(total.toPlainString(), group.currency)),
-            items = rows, footer = context.getString(R.string.report_footer, group.name, today), largePhotos = large,
+            items = rows, footer = resources.getString(R.string.report_footer, group.name, today), largePhotos = large,
         ))
     }
     if (picking) ChoiceSheet(stringResource(R.string.report_scope), listOf(Choice("", everything, Glyph.Box)) +

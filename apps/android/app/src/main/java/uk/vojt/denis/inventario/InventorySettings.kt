@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -7,12 +8,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -27,12 +27,12 @@ import org.json.JSONObject
 internal fun InventorySettingsScreen(
     group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit, open: (String) -> Unit, changed: () -> Unit, gone: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
     var step by rememberSaveable { mutableStateOf("") }
     fun close() { step = ""; mutation.reset() }
-    fun finish(text: Int) { close(); changed(); scope.launch { message.showSnackbar(context.getString(text)) } }
+    fun finish(text: Int) { close(); changed(); scope.launch { message.showSnackbar(resources.getString(text)) } }
     val sections = listOf("warranties" to R.string.report_warranty, "maintenance" to R.string.web_maintenance,
         "loans" to R.string.section_loans, "upcoming" to R.string.web_upcoming)
     AppScreen({ ScreenTitle(stringResource(R.string.inventory_settings)) }, back = back) { padding ->
@@ -332,7 +332,7 @@ private val aiKinds = linkedMapOf("anthropic" to "Anthropic (Claude)", "openai" 
 /** Which provider reads the photos of this inventory. A stored key never comes back from the server. */
 @Composable
 internal fun RecognitionScreen(group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
     val (loaded, failure, reload) = rememberLoaded { api.call("groups", group.id, "ai-vision").resource() }
@@ -428,7 +428,7 @@ internal fun RecognitionScreen(group: Group, api: InventoryApi, message: Snackba
             mutation.run(::close) {
                 val test = api.call("groups", group.id, "ai-vision", "test", method = "POST", body = obj("provider" to next)).resource()
                 if (!test.optBoolean("ok")) {
-                    scope.launch { message.showSnackbar(context.getString(if (test.text("error") == "auth") R.string.ai_test_key else R.string.ai_test_failed)) }
+                    scope.launch { message.showSnackbar(resources.getString(if (test.text("error") == "auth") R.string.ai_test_key else R.string.ai_test_failed)) }
                     throw AppError(Failure.ScanUnavailable)
                 }
                 val rows = if (row == null) providers + next else providers.map { if (it === row) next else it }

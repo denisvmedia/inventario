@@ -23,13 +23,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.util.UUID
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.util.UUID
 
 private enum class FileStep { Menu, Edit, Trash, Scan, Link }
 private enum class FilesStep { Tags, Trash }
@@ -40,6 +41,7 @@ internal fun FilesScreen(
     view: (List<Attachment>, Int) -> Unit, openBatch: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var search by rememberSaveable { mutableStateOf("") }
@@ -62,12 +64,12 @@ internal fun FilesScreen(
         if (uris.isNotEmpty()) scope.launch {
             uploading = true
             try {
-                attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
+                attempt({ code -> scope.launch { message.showSnackbar(resources.getString(code.message())) } }) {
                     uris.forEach { uri ->
                         val file = stageFile(context, active.scope, uri)
                         try { active.connection.upload(group.slug, file.file, file.title, file.mime) } finally { file.file.delete() }
                     }
-                    scope.launch { message.showSnackbar(context.getString(R.string.file_uploaded)) }
+                    scope.launch { message.showSnackbar(resources.getString(R.string.file_uploaded)) }
                 }
             } finally {
                 uploading = false
@@ -157,12 +159,12 @@ internal fun FilesScreen(
                 api.attach(group.slug, file.id, item.id, file.isPhoto)
                 refresh()
             }
-            message.showSnackbar(context.getString(text))
+            message.showSnackbar(resources.getString(text))
         }
     }, finish = { text ->
         chosen = null
         refresh()
-        scope.launch { message.showSnackbar(context.getString(text)) }
+        scope.launch { message.showSnackbar(resources.getString(text)) }
     }, openBatch) }
     several?.let { current ->
         val mutation = rememberMutation()
@@ -173,7 +175,7 @@ internal fun FilesScreen(
                 picked = emptySet()
                 refresh()
                 if (result.failed.isNotEmpty()) refused = result
-                else scope.launch { message.showSnackbar(context.getString(if (action == "bulk-delete") R.string.moved_to_trash else R.string.changes_saved)) }
+                else scope.launch { message.showSnackbar(resources.getString(if (action == "bulk-delete") R.string.moved_to_trash else R.string.changes_saved)) }
             }) { result = api.bulk("files", picked, fields, "g", group.slug, "files", action) }
         }
         val count = pluralStringResource(R.plurals.file_count, picked.size, picked.size)

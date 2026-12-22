@@ -12,13 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 private val working = setOf("pending", "in_progress", "running")
 
@@ -28,6 +29,7 @@ internal fun BackupsScreen(
     group: Group, api: InventoryApi, places: List<Place>, message: SnackbarHostState, back: () -> Unit, open: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
     val (rows, failure, reload) = rememberLoaded { api.records("g", group.slug, "exports") }
@@ -35,7 +37,7 @@ internal fun BackupsScreen(
     val busy = rows.orEmpty().any { it.text("status") in working }
     LaunchedEffect(rows) { if (busy) { delay(2_500); reload() } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) mutation.run({ reload(); scope.launch { message.showSnackbar(context.getString(R.string.backup_imported)) } }) {
+        if (uri != null) mutation.run({ reload(); scope.launch { message.showSnackbar(resources.getString(R.string.backup_imported)) } }) {
             importBackup(context, api, group, uri)
         }
     }

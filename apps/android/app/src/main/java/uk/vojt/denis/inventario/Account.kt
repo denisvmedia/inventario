@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,16 +39,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.time.LocalDate
-import java.time.ZoneId
 
 /** The account as the profile endpoint gives it, with fields the session does not keep. */
 @Composable
@@ -55,6 +57,7 @@ internal fun AccountScreen(
     api: InventoryApi, groups: List<Group>, message: SnackbarHostState, back: () -> Unit, open: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
     val (me, failure, reload) = rememberLoaded { Record.of(api.call("auth", "me")) }
@@ -68,7 +71,7 @@ internal fun AccountScreen(
     var step by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(me) { if (me != null) attempt({}) { picture = loadPortrait(api) } }
     fun close() { step = ""; mutation.reset() }
-    fun finish(text: Int) { close(); reload(); reloadMfa(); scope.launch { message.showSnackbar(context.getString(text)) } }
+    fun finish(text: Int) { close(); reload(); reloadMfa(); scope.launch { message.showSnackbar(resources.getString(text)) } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) mutation.run({ finish(R.string.changes_saved) }) { sendAvatar(context, api, uri) }
     }
@@ -176,6 +179,7 @@ private fun twoStepState(status: org.json.JSONObject): String =
 @Composable
 internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
     val (status, failure, reload) = rememberLoaded { api.call("auth", "mfa", "status") }
@@ -209,9 +213,9 @@ internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: 
                     val link = prepared.text("qr_code_url")
                     Text(stringResource(R.string.two_step_scan))
                     Button({
-                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(link))
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, link.toUri())
                         try { context.startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
-                            scope.launch { message.showSnackbar(context.getString(R.string.no_authenticator)) }
+                            scope.launch { message.showSnackbar(resources.getString(R.string.no_authenticator)) }
                         }
                     }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_authenticator)) }
                     QrPicture(link, Modifier.align(Alignment.CenterHorizontally).size(200.dp))
@@ -280,7 +284,7 @@ internal fun QrPicture(text: String, modifier: Modifier = Modifier) {
 /** A value to copy to another program. */
 @Composable
 internal fun SecretRow(label: String, value: String, message: SnackbarHostState) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -295,7 +299,7 @@ internal fun SecretRow(label: String, value: String, message: SnackbarHostState)
                     val clip = ClipData.newPlainText(label, value)
                     clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                     clipboard.setClipEntry(ClipEntry(clip))
-                    message.showSnackbar(context.getString(R.string.copied))
+                    message.showSnackbar(resources.getString(R.string.copied))
                 }
             }) { GlyphIcon(Glyph.Copy, description = stringResource(R.string.copy)) }
         }
@@ -549,6 +553,7 @@ internal class FileSaver(private val start: (String, String, suspend (java.io.Ou
 @Composable
 internal fun rememberFileSaver(message: SnackbarHostState): FileSaver {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val busy = remember { mutableStateOf(false) }
     var writer by remember { mutableStateOf<(suspend (java.io.OutputStream) -> Unit)?>(null) }
@@ -572,7 +577,7 @@ internal fun rememberFileSaver(message: SnackbarHostState): FileSaver {
                 val failed = problem
                 // A file that was cut off must not look like a finished one.
                 if (failed != null) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
-                scope.launch { message.showSnackbar(context.getString(failed?.message() ?: R.string.file_saved)) }
+                scope.launch { message.showSnackbar(resources.getString(failed?.message() ?: R.string.file_saved)) }
             } finally { busy.value = false }
         }
     }

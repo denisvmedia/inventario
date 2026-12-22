@@ -13,6 +13,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -242,7 +243,7 @@ private fun CareRecord.heading(): String = when (kind) {
 internal fun CareRow(entry: CareRecord, canWrite: Boolean, open: () -> Unit, finish: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val detail = when (entry.kind) {
-        CareKind.Supply -> android.net.Uri.parse(entry.record.text("url")).host
+        CareKind.Supply -> entry.record.text("url").toUri().host
         CareKind.Maintenance -> entry.record.int("interval_days").let { days ->
             listOfNotNull(if (!entry.record.flag("enabled")) stringResource(R.string.paused) else trackingDate(entry.date),
                 pluralStringResource(R.plurals.every_days, days, days)).joinToString(" · ")
