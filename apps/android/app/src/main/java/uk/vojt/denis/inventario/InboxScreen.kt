@@ -46,7 +46,7 @@ internal fun InboxScreen(
                         leadingContent = { GlyphTile(if (entry.type.isBlank()) Glyph.Document else itemGlyph(entry.type), 48.dp, 24.dp) },
                         trailingContent = {
                             if (entry.kind == "draft" && group.canWrite) IconButton(onClick = { mutation.reset(); discarding = entry }) {
-                                GlyphIcon(Glyph.Delete, description = stringResource(R.string.discard))
+                                GlyphIcon(Glyph.Delete, description = stringResource(R.string.delete))
                             } else if (entry.kind != "draft") GlyphIcon(Glyph.Chevron)
                         },
                         modifier = Modifier.clickable(enabled = entry.kind != "draft" || group.canWrite) {
@@ -63,7 +63,7 @@ internal fun InboxScreen(
     }
     discarding?.let { entry ->
         ConfirmInventoryAction(
-            R.string.discard, stringResource(R.string.discard_saved_draft_confirmation), mutation.busy, mutation.failure,
+            R.string.delete, stringResource(R.string.discard_saved_draft_confirmation), mutation.busy, mutation.failure,
             close = { discarding = null },
             confirm = { mutation.run({ discarding = null; refresh() }) { api.discardDraft(group.slug, entry.id) } },
         )

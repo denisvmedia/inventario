@@ -193,13 +193,13 @@ internal fun UploadsRow(files: List<Upload>, queue: UploadQueue, modifier: Modif
                     }
                 }
                 Row(Modifier.align(Alignment.End)) {
-                    TextButton({ discarding = true }) { Text(stringResource(R.string.discard)) }
+                    TextButton({ discarding = true }) { Text(stringResource(R.string.delete)) }
                     TextButton({ queue.retry(failed) }) { Text(stringResource(R.string.retry)) }
                 }
             }
         }
     }
-    if (discarding) ConfirmInventoryAction(R.string.discard, pluralStringResource(R.plurals.discard_files, failed.size, failed.size), false, null,
+    if (discarding) ConfirmInventoryAction(R.string.delete, pluralStringResource(R.plurals.discard_files, failed.size, failed.size), false, null,
         { discarding = false }) { discarding = false; queue.discard(failed) }
 }
 

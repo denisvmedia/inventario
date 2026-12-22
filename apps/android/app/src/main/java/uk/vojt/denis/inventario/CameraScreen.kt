@@ -182,7 +182,7 @@ internal fun CameraScreen(
     var leaving by remember { mutableStateOf(false) }
     fun ask() { if (shots.isEmpty()) leave() else leaving = true }
     androidx.activity.compose.BackHandler(onBack = ::ask)
-    if (leaving) ConfirmInventoryAction(R.string.discard, pluralStringResource(R.plurals.discard_photos, shots.size, shots.size), false, null,
+    if (leaving) ConfirmInventoryAction(R.string.delete, pluralStringResource(R.plurals.discard_photos, shots.size, shots.size), false, null,
         { leaving = false }, ::leave)
     fun stage(uris: List<Uri>, photos: Boolean) {
         if (uris.isEmpty()) return

@@ -90,6 +90,11 @@ filters. Tap **Upload file** to add one. In a file's menu, choose
 **Scan for items** to have its contents recognized. The results appear in
 **Inbox**.
 
+You can add photos and files without a connection. They wait on the phone, even
+after you close the app, and upload when the server can be reached again. Until
+then, the item and **Files** show how many are waiting, with **Try again** and
+**Delete**.
+
 ### Lend, repair, and maintain
 
 The buttons under an item's name record a loan, a repair, maintenance, a
@@ -102,14 +107,16 @@ report, share a link, move it to another inventory, or move it to Trash.
 
 ### Places, inbox, and settings
 
-**Places** lists your locations and areas with the number and value of the
-items in each. Tap an area to see its items. **Inbox** has drafts, items to
+**Places** lists your locations and areas with their pictures and the number and
+value of the items in each. Tap an area to see its items. **Inbox** has drafts, items to
 review, and items found in files.
 
 To open **Settings**, tap your picture in **Items**. On a tablet, it is in the
 navigation on the left. There you can switch inventories, invite members, choose
 notifications, edit tags, item types, sellers and custom fields, view reports,
 print area labels, back up and restore, open Trash, and manage your account.
+When you change your password there, your other devices are signed out and the
+phone signs in again by itself.
 
 ### Theme and language
 
@@ -170,7 +177,8 @@ choose.
 Session details are protected by Android Keystore. The app lock PIN stays on the
 phone and is stored so that it cannot be read back. The app does not see your
 fingerprint or face: Android only tells it whether they matched. Selected photos
-and files are staged in app-private storage while you work with them. Signing out
+and files are staged in app-private storage while you work with them and until the server
+has them. Signing out
 or switching servers removes the local session and clears files still staged for
 it. When you open a downloaded file, Android grants the viewing app access
 to that file. You can clear the app's local data in Android Settings.

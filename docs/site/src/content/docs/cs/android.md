@@ -93,6 +93,11 @@ a filtry. Nový soubor přidáte volbou **Nahrát soubor**. Volba **Vyhledat pol
 skenováním** v nabídce souboru rozpozná jeho obsah. Výsledky najdete v části
 **Doručené**.
 
+Fotky a soubory můžete přidávat i bez připojení. Čekají v telefonu, i když
+aplikaci zavřete, a nahrají se, jakmile bude server zase dostupný. Do té doby
+položka a část **Soubory** ukazují, kolik jich čeká, s volbami **Zkusit znovu**
+a **Smazat**.
+
 ### Půjčky, opravy a údržba {#lend-repair-and-maintain}
 
 Tlačítky pod názvem položky zapíšete výpůjčku, opravu, údržbu, připomínku nebo
@@ -105,15 +110,16 @@ odkazu, přesun do jiného inventáře nebo do koše.
 
 ### Místa, doručené a nastavení {#places-inbox-and-settings}
 
-Část **Místa** ukazuje umístění a oblasti s počtem a hodnotou položek. Klepnutím
-na oblast zobrazíte její položky. V části **Doručené** jsou koncepty, položky ke
+Část **Místa** ukazuje umístění a oblasti s jejich obrázky a s počtem a hodnotou
+položek. Klepnutím na oblast zobrazíte její položky. V části **Doručené** jsou koncepty, položky ke
 kontrole a položky nalezené v souborech.
 
 **Nastavení** otevřete klepnutím na svůj obrázek v části **Položky**. Na tabletu
 je v navigaci vlevo. Můžete tu přepnout inventář, pozvat členy, zvolit
 oznámení, upravit štítky, typy položek, prodejce a vlastní pole, zobrazit
 přehledy, vytisknout štítky oblastí, zálohovat a obnovit data, otevřít koš
-a spravovat svůj účet.
+a spravovat svůj účet. Když tu změníte heslo, ostatní zařízení se odhlásí
+a telefon se znovu přihlásí sám.
 
 ### Motiv a jazyk {#theme-and-language}
 
@@ -173,8 +179,8 @@ otevírá ve zvoleném prohlížeči.
 
 Relaci chrání Android Keystore. PIN zámku aplikace zůstává v telefonu a je
 uložený tak, že ho nelze přečíst zpět. Otisk ani obličej aplikace nevidí, Android
-jí jen sdělí, zda souhlasí. Vybrané fotografie a soubory se dočasně
-ukládají v soukromém úložišti aplikace. Odhlášení nebo změna serveru odstraní
+jí jen sdělí, zda souhlasí. Vybrané fotografie a soubory zůstávají
+v soukromém úložišti aplikace, dokud s nimi pracujete a dokud je nemá server. Odhlášení nebo změna serveru odstraní
 místní relaci i její dosud připravené soubory. Při otevření staženého souboru
 Android umožní zvolené aplikaci k souboru přístup. Místní data lze vymazat
 v nastavení Androidu.

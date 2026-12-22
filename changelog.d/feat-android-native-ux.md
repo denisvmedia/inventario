@@ -18,6 +18,10 @@
   with zoom and swiping to the next file
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
 
+- Photos and files added in the Android app without a connection wait on the
+  phone and upload when the server can be reached again
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+
 ### Changed
 
 - The item list of the Android app uses the whole screen: the search bar and
