@@ -1,6 +1,5 @@
 package uk.vojt.denis.inventario
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -12,37 +11,29 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private val working = setOf("pending", "in_progress", "running")
 
 /** Backups the server keeps: make one, save it to the phone, bring one from a file, restore. */
 @Composable
 internal fun BackupsScreen(
-    group: Group, api: InventoryApi, places: List<Place>, message: SnackbarHostState, back: () -> Unit, open: (String) -> Unit,
+    active: Active, group: Group, api: InventoryApi, places: List<Place>, uploads: List<Upload>, back: () -> Unit, open: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
-    val (rows, failure, reload) = rememberLoaded { api.records("g", group.slug, "exports") }
+    var refused by remember { mutableStateOf<Failure?>(null) }
+    val list = rememberLoaded(context.uploads.finished) { api.records("g", group.slug, "exports") }
+    val (rows, failure, reload) = list
     var creating by rememberSaveable { mutableStateOf(false) }
-    val busy = rows.orEmpty().any { it.text("status") in working }
-    LaunchedEffect(rows) { if (busy) { delay(2_500); reload() } }
+    list.Watch(rows.orEmpty().any { it.text("status") in working })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) mutation.run({ reload(); scope.launch { message.showSnackbar(resources.getString(R.string.backup_imported)) } }) {
-            importBackup(context, api, group, uri)
-        }
+        refused = null
+        if (uri != null) context.uploads.take(context, UploadTarget(active.mediaKey(), group.slug, backup = true), listOf(uri), asPhoto = false) { refused = it }
     }
     AppScreen({ ScreenTitle(stringResource(R.string.web_backups)) }, back = back, actions = {
-        IconButton({ picker.launch(arrayOf("*/*")) }, enabled = !mutation.busy) {
+        IconButton({ picker.launch(arrayOf("*/*")) }) {
             GlyphIcon(Glyph.Upload, description = stringResource(R.string.import_backup))
         }
     }, fab = {
@@ -51,8 +42,8 @@ internal fun BackupsScreen(
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
             item {
-                if (mutation.busy && !creating) LinearProgressIndicator(Modifier.fillMaxWidth())
-                FailureRow(failure ?: mutation.failure.takeIf { !creating }, reload)
+                UploadsRow(uploads, context.uploads)
+                FailureRow(failure ?: refused, { refused = null; reload() })
                 when {
                     rows == null && failure == null -> SkeletonRows(4)
                     rows?.isEmpty() == true -> EmptyInventory(Glyph.Backup, stringResource(R.string.backups_empty), stringResource(R.string.backups_empty_hint))
@@ -94,38 +85,20 @@ internal fun BackupsScreen(
     }
 }
 
-private suspend fun importBackup(context: android.content.Context, api: InventoryApi, group: Group, uri: Uri) {
-    val name = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-        ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "backup.inb"
-    val copy = withContext(Dispatchers.IO) { File.createTempFile("restore-", ".inb", context.cacheDir) }
-    try {
-        withContext(Dispatchers.IO) {
-            val stream = context.contentResolver.openInputStream(uri) ?: throw AppError(Failure.Storage)
-            stream.use { input -> copy.outputStream().use { input.copyTo(it) } }
-        }
-        val path = api.connection.send(copy, name, "application/octet-stream", "file", "g", group.slug, "uploads", "restores")
-            .let { it.optJSONObject("attributes") ?: it.resource().attributes() }.strings("fileNames").first()
-        api.act("exports", obj("description" to name, "source_file_name" to name, "source_file_path" to path), "g", group.slug, "exports", "import")
-    } finally {
-        copy.delete()
-    }
-}
-
 @Composable
 internal fun BackupScreen(
     id: String, group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit, restored: () -> Unit,
 ) {
     val mutation = rememberMutation()
     val saving = rememberFileSaver(message)
-    val (backup, failure, reload) = rememberLoaded(id) { api.record("g", group.slug, "exports", id) }
-    val (restores, _, reloadRestores) = rememberLoaded(id) { api.records("g", group.slug, "exports", id, "restores") }
+    val record = rememberLoaded(id) { api.record("g", group.slug, "exports", id) }
+    val (backup, failure, reload) = record
+    val history = rememberLoaded(id) { api.records("g", group.slug, "exports", id, "restores") }
+    val (restores, _, reloadRestores) = history
     var step by rememberSaveable { mutableStateOf("") }
     val running = restores.orEmpty().any { it.text("status") in working }
-    var watched by remember { mutableStateOf(false) }
-    LaunchedEffect(restores) {
-        if (running) { watched = true; delay(2_000); reloadRestores() } else if (watched) { watched = false; restored() }
-    }
-    LaunchedEffect(backup) { if (backup?.text("status") in working) { delay(2_000); reload() } }
+    history.Watch(running, restored)
+    record.Watch(backup?.text("status") in working)
     fun close() { step = ""; mutation.reset() }
     AppScreen({ ScreenTitle(stringResource(R.string.backup)) }, back = back) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {

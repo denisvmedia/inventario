@@ -10,14 +10,21 @@ import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusTarget
 import androidx.core.content.edit
 import androidx.core.view.isVisible
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val lock get() = (application as InventarioApplication).lock
@@ -30,7 +37,13 @@ class MainActivity : ComponentActivity() {
         acceptSignInReturn(intent)
         setContent {
             // Nothing is loaded or shown until the first unlock.
-            InventarioTheme { if (opened) Inventario(app.connections, app.mobileSignIn) else Surface(Modifier.fillMaxSize()) {} }
+            // After typing on a hardware keyboard Android focuses the first thing that can have the focus. Here it is the
+            // screen itself, so a search field does not open the keyboard over the list.
+            InventarioTheme {
+                Box(Modifier.fillMaxSize().focusTarget()) {
+                    if (opened) Inventario(app.connections, app.mobileSignIn) else Surface(Modifier.fillMaxSize()) {}
+                }
+            }
         }
     }
 
@@ -42,15 +55,19 @@ class MainActivity : ComponentActivity() {
         lock.comeBack()
         if (lock.locked) {
             startActivity(Intent(this, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
-        } else {
-            opened = true
-            hidden.forEach { it.visibility = View.VISIBLE }
-            hidden = emptyList()
-        }
+        } else reveal()
+    }
+
+    private fun reveal() {
+        opened = true
+        hidden.forEach { it.visibility = View.VISIBLE }
+        hidden = emptyList()
     }
 
     override fun onResume() {
         super.onResume()
+        // A quick unlock can end before this screen was stopped, and then it is not started again.
+        if (!lock.locked) reveal()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
@@ -66,7 +83,7 @@ class MainActivity : ComponentActivity() {
         if (isChangingConfigurations || !lock.enabled || lock.locked) return
         lock.leave()
         val windows = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WindowInspector.getGlobalWindowViews() else listOf(window.decorView)
-        hidden = windows.filter { it.isVisible }.onEach { it.visibility = View.INVISIBLE }
+        hidden += windows.filter { it.isVisible }.onEach { it.visibility = View.INVISIBLE }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -86,9 +103,14 @@ internal val Context.appLock get() = (applicationContext as InventarioApplicatio
 class InventarioApplication : Application() {
     internal val mobileSignIn by lazy { MobileSignIn(connections) }
     internal val lock by lazy { AppLock.on(this) }
-    internal val connections by lazy {
+
+    /** For work that goes on when its screen is closed. */
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { connections.active.value } }
+    internal val connections: Connections by lazy {
         Connections(KeystoreStore(this)) {
             lock.remove()
+            scope.launch { uploads.keepOnly { false } }
             getSharedPreferences("inventory-display", MODE_PRIVATE).edit { remove(LAST_GROUP) }
         }
     }

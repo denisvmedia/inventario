@@ -87,7 +87,7 @@ private fun ActivityList(
         TrackingKind.Upcoming -> listOf(30, 60, 90).map { it.toString() to R.string.tracking_days }
     }
     var filter by rememberSaveable { mutableStateOf(filters.first().first) }
-    val list = rememberPaged(api, kind, filter, reload = reload) { page -> api.tracking(group.slug, kind, filter, page) }
+    val list = rememberPaged(api, kind, filter, reload = reload, key = TrackingEntry::id) { page -> api.tracking(group.slug, kind, filter, page) }
     Refreshable(list.pulled, { list.pulled = true; refresh() }, 0.dp) {
         LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 88.dp)) {
             if (filters.size > 1) item(key = "filters", span = FullRow) {

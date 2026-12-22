@@ -59,10 +59,11 @@ internal fun PlacesScreen(
                 places.orEmpty().forEach { place ->
                     item(key = place.id, span = FullRow) {
                         Row(Modifier.animateItem(fadeInSpec = null).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (place.icon.isNotBlank()) Text(place.icon, style = MaterialTheme.typography.headlineSmall)
                             Column(Modifier.weight(1f).clickable { openPlace(place.id) }) {
                                 Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                                listOfNotNull(place.address.ifBlank { null }, totalText(totals[place.id], group.currency)).forEach { line ->
+                                listOfNotNull(place.description.ifBlank { null }, place.address.ifBlank { null }, totalText(totals[place.id], group.currency)).forEach { line ->
                                     Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -83,7 +84,7 @@ internal fun PlacesScreen(
                     }
                     items(inside, key = Area::id) { area ->
                         ListItem(
-                            headlineContent = { Text(area.name) }, leadingContent = { GlyphTile(Glyph.Place) },
+                            headlineContent = { Text(area.name) }, leadingContent = { if (area.icon.isBlank()) GlyphTile(Glyph.Place) else IconTile(area.icon) },
                             supportingContent = totalText(totals[area.id], group.currency)?.let { { Text(it) } },
                             trailingContent = {
                                 RowMenu(area.name, listOfNotNull(

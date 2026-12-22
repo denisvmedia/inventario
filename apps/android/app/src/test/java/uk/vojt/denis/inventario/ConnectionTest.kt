@@ -372,6 +372,19 @@ class ConnectionTest {
         }
     }
 
+    @Test fun aServerThatCannotBeReachedDoesNotEndTheSession() = runBlocking {
+        servers { a, _ ->
+            val expired = Session(session("A").user, "expired", "refresh-A", "csrf-A", 0)
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", expired))
+            val coordinator = Connections(store)
+            a.shutdown()
+            val error = runCatching { coordinator.active.value!!.connection.api("auth", "me") }.exceptionOrNull()!!
+            assertEquals(Failure.Network, error.toFailure())
+            assertEquals("refresh-A", store.read()?.session?.refresh)
+            assertEquals("A", coordinator.active.value?.account?.id)
+        }
+    }
+
     private fun pauseRefresh(server: MockWebServer): CountDownLatch {
         val release = CountDownLatch(1)
         server.dispatcher = object : Dispatcher() {

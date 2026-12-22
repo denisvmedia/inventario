@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.scale
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -333,6 +334,14 @@ internal fun LabelsScreen(
     }
 }
 
+/** 80 MB for the pictures of one report. */
+private const val REPORT_PIXELS = 20_000_000f
+
+private fun Bitmap.atMost(side: Int): Bitmap {
+    val scale = side.toFloat() / maxOf(width, height)
+    return if (scale >= 1f) this else scale((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1))
+}
+
 /** What the insurance report covers. */
 internal data class ReportScope(val items: List<String> = emptyList(), val place: String = "")
 
@@ -372,11 +381,13 @@ internal fun InsuranceScreen(
         val detailed = chosen.size == 1
         fun day(value: String) = runCatching { dates.format(java.sql.Date.valueOf(value.take(10))) }.getOrDefault(value)
         fun text(id: Int) = resources.getString(id)
+        // The document keeps every picture until it is written, so a long report takes smaller ones.
+        val side = kotlin.math.sqrt(REPORT_PIXELS / chosen.size.coerceAtLeast(1)).toInt()
         val rows = chosen.map { item ->
             val pictures = when {
                 detailed -> api.files(group.slug, item.id, 1).entries.filter(Attachment::isPhoto).take(12)
                     .mapNotNull { photo -> decodePhoto(photos.original(photo), if (large) 1400 else 700) }
-                item.cover != null -> listOfNotNull(photos.cover(item.cover, if (large) CoverSize.Detail else CoverSize.Tile))
+                item.cover != null -> listOfNotNull(photos.cover(item.cover, if (large) CoverSize.Detail else CoverSize.Tile)?.atMost(side))
                 else -> emptyList()
             }
             val area = areas.firstOrNull { it.id == item.areaId }

@@ -16,7 +16,7 @@ internal fun ExistingFilePicker(
     group: Group, api: InventoryApi, entityId: String, draft: Boolean, close: () -> Unit, selected: (Attachment) -> Unit,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
-    val list = rememberPaged(api, search, reload = 0, wait = if (search.isBlank()) 0 else 250) { page ->
+    val list = rememberPaged(api, search, reload = 0, key = Attachment::id, wait = if (search.isBlank()) 0 else 250) { page ->
         api.groupFiles(group.slug, search, "", page, picker = true)
     }
     AppSheet(close, stringResource(R.string.attach_existing_file)) {

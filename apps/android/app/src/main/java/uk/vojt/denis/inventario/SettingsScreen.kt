@@ -58,7 +58,7 @@ internal fun SettingsScreen(
                 }
             }
             SectionLabel(stringResource(R.string.settings_inventory))
-            SettingsRow(Glyph.Box, group.name, stringResource(if (group.canWrite) R.string.current_inventory else R.string.read_only), chooseGroup)
+            SettingsRow(Glyph.Box, group.title, stringResource(if (group.canWrite) R.string.current_inventory else R.string.read_only), chooseGroup)
             SettingsRow(Glyph.Settings, stringResource(R.string.inventory_settings), stringResource(R.string.inventory_settings_hint)) { open("inventory") }
             SettingsRow(Glyph.Group, stringResource(R.string.members), stringResource(R.string.members_hint)) { open("members") }
             SettingsRow(Glyph.Bell, stringResource(R.string.notifications), stringResource(R.string.notifications_hint)) { open("notifications") }
@@ -111,7 +111,7 @@ internal fun SettingsScreen(
         writing = false
         scope.launch { message.showSnackbar(resources.getString(R.string.feedback_sent)) }
     }
-    if (leaving) ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation), mutation.busy, mutation.failure,
+    if (leaving) ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation) + unsentText(context.uploads), mutation.busy, mutation.failure,
         close = { leaving = false }) { mutation.run({ leaving = false }, signOut) }
     if (deleting) {
         fun close() { deleting = false; password = ""; mutation.reset() }

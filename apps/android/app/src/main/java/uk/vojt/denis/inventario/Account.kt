@@ -47,9 +47,11 @@ import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The account as the profile endpoint gives it, with fields the session does not keep. */
 @Composable
@@ -128,6 +130,8 @@ internal fun AccountScreen(
         ), emptyMap(), mutation, ::close, R.string.change_password, stringResource(R.string.change_password_hint)) { values ->
             mutation.run({ finish(R.string.password_changed) }) {
                 api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
+                // The server has ended every session. A second factor is asked for on the sign-in screen.
+                attempt({}) { api.connection.login(me?.text("email").orEmpty(), values["new_password"].orEmpty()) }
             }
         }
     }
@@ -554,7 +558,6 @@ internal class FileSaver(private val start: (String, String, suspend (java.io.Ou
 internal fun rememberFileSaver(message: SnackbarHostState): FileSaver {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
     val busy = remember { mutableStateOf(false) }
     var writer by remember { mutableStateOf<(suspend (java.io.OutputStream) -> Unit)?>(null) }
     val target = rememberLauncherForActivityResult(object : ActivityResultContracts.CreateDocument("*/*") {
@@ -565,20 +568,26 @@ internal fun rememberFileSaver(message: SnackbarHostState): FileSaver {
         writer = null
         if (uri == null || write == null) return@rememberLauncherForActivityResult
         busy.value = true
-        scope.launch {
+        // The file is written to the end when the user leaves the screen.
+        (context.applicationContext as InventarioApplication).scope.launch {
+            var problem: Failure? = Failure.Unexpected
             try {
-                var problem: Failure? = null
                 attempt({ problem = it }) {
                     withContext(Dispatchers.IO) {
                         val output = context.contentResolver.openOutputStream(uri) ?: throw AppError(Failure.Storage)
                         output.use { write(it) }
                     }
+                    problem = null
                 }
+            } finally {
                 val failed = problem
+                busy.value = false
                 // A file that was cut off must not look like a finished one.
-                if (failed != null) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
-                scope.launch { message.showSnackbar(resources.getString(failed?.message() ?: R.string.file_saved)) }
-            } finally { busy.value = false }
+                if (failed != null) withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                }
+                launch { withTimeoutOrNull(10_000) { message.showSnackbar(resources.getString(failed?.message() ?: R.string.file_saved)) } }
+            }
         }
     }
     return remember { FileSaver({ name, mime, write -> writer = write; target.launch("$name|$mime") }, busy) }

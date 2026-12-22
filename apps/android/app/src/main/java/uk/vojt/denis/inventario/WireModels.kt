@@ -19,13 +19,14 @@ internal fun resource(type: String, attributes: JSONObject, id: String? = null) 
 internal data class Account(val id: String, val name: String, val email: String)
 internal data class Group(
     val id: String, val slug: String, val name: String, val currency: String, val role: String, val description: String = "",
-    val hidden: List<String> = emptyList(), val migrating: Boolean = false,
+    val hidden: List<String> = emptyList(), val migrating: Boolean = false, val icon: String = "",
 ) {
+    val title get() = listOf(icon, name).filter(String::isNotBlank).joinToString(" ")
     val canWrite get() = role in setOf("user", "admin", "owner")
     val canManagePlaces get() = role == "admin" || role == "owner"
 }
-internal data class Place(val id: String, val name: String, val address: String)
-internal data class Area(val id: String, val locationId: String, val name: String)
+internal data class Place(val id: String, val name: String, val address: String, val icon: String = "", val description: String = "")
+internal data class Area(val id: String, val locationId: String, val name: String, val icon: String = "")
 internal data class ItemType(val slug: String, val name: String, val icon: String = "", val id: String = "")
 internal enum class CoverSize(val targetPixels: Int) { Row(180), Tile(360), Detail(680) }
 internal data class ItemCover(val fileId: String, val small: String, val medium: String, val large: String) {
@@ -137,21 +138,21 @@ internal object Wire {
     fun group(row: JSONObject) = row.attributes().let {
         Group(row.getString("id"), it.getString("slug"), it.getString("name"),
             it.text("group_currency"), it.text("current_user_role"), it.text("description"), it.strings("hidden_sections"),
-            it.text("currency_migration_id").isNotBlank())
+            it.text("currency_migration_id").isNotBlank(), it.text("icon"))
     }
 
     /** The form of the server's answer, to keep an inventory between two starts. */
     fun stored(group: Group): String = JSONObject().put("id", group.id).put("attributes", JSONObject()
         .put("slug", group.slug).put("name", group.name).put("group_currency", group.currency)
-        .put("current_user_role", group.role).put("description", group.description)
+        .put("current_user_role", group.role).put("icon", group.icon).put("description", group.description)
         .put("hidden_sections", JSONArray(group.hidden)).put("currency_migration_id", if (group.migrating) "running" else "")).toString()
 
     fun place(row: JSONObject) = row.attributes().let {
-        Place(row.getString("id"), it.getString("name"), it.text("address"))
+        Place(row.getString("id"), it.getString("name"), it.text("address"), it.text("icon"), it.text("description"))
     }
 
     fun area(row: JSONObject) = row.attributes().let {
-        Area(row.getString("id"), it.getString("location_id"), it.getString("name"))
+        Area(row.getString("id"), it.getString("location_id"), it.getString("name"), it.text("icon"))
     }
 
     fun itemType(row: JSONObject): ItemType = row.attributes().let {

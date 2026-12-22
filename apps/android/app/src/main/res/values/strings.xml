@@ -143,7 +143,6 @@
     <string name="photo_files">Photos</string>
     <string name="document_files">Documents</string>
     <string name="upload_file">Upload file</string>
-    <string name="file_uploaded">File uploaded</string>
     <string name="inbox">Inbox</string>
     <string name="inbox_drafts">Drafts</string>
     <string name="inbox_review">Items to review</string>
@@ -364,7 +363,6 @@
     <string name="backup_codes_hint">Each code signs you in once when your phone is not at hand. They are shown only now.</string>
     <string name="backup_files">Include photos and files</string>
     <string name="backup_files_hint">Makes the backup larger</string>
-    <string name="backup_imported">Backup file imported</string>
     <string name="backup_intro">The server prepares a file with your items. You can download it or restore from it later.</string>
     <string name="backup_of">Backup of %1$s</string>
     <string name="backup_places">Locations</string>
@@ -380,7 +378,7 @@
     <string name="change_currency_intro">All prices of this inventory are now in %1$s. They are converted at the rate you give.</string>
     <string name="change_currency_warning">This cannot be undone. Make a backup first if you may need the old prices.</string>
     <string name="change_password">Change password</string>
-    <string name="change_password_hint">Other devices are signed out after the change.</string>
+    <string name="change_password_hint">Every device is signed out and API tokens stop working. This phone signs in again by itself.</string>
     <string name="change_role">Change role</string>
     <string name="change_tags">Change tags</string>
     <string name="change_type">Change type</string>
@@ -890,5 +888,29 @@
     <plurals name="two_step_on">
         <item quantity="one">On, %d backup code left</item>
         <item quantity="other">On, %d backup codes left</item>
+    </plurals>
+    <string name="upload_waits">Kept on this phone until the server can be reached.</string>
+    <string name="upload_offline">No connection. The files are kept on this phone.</string>
+    <string name="icon">Picture</string>
+    <string name="field_default">Default value · %1$s</string>
+    <plurals name="files_not_uploaded">
+        <item quantity="one">%d file is not uploaded yet</item>
+        <item quantity="other">%d files are not uploaded yet</item>
+    </plurals>
+    <plurals name="discard_files">
+        <item quantity="one">Delete %d file from this phone? The server does not have it.</item>
+        <item quantity="other">Delete %d files from this phone? The server does not have them.</item>
+    </plurals>
+    <plurals name="discard_photos">
+        <item quantity="one">Leave the camera and delete %d photo?</item>
+        <item quantity="other">Leave the camera and delete %d photos?</item>
+    </plurals>
+    <plurals name="unsent_files_deleted">
+        <item quantity="one">%d file that is not on the server yet is deleted.</item>
+        <item quantity="other">%d files that are not on the server yet are deleted.</item>
+    </plurals>
+    <plurals name="removed_options">
+        <item quantity="one">%1$s: this value is cleared on %2$d item.</item>
+        <item quantity="other">%1$s: this value is cleared on %2$d items.</item>
     </plurals>
 </resources>

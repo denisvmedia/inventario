@@ -87,7 +87,7 @@ private suspend fun InventoryApi.itemExtras(group: String, id: String): ItemExtr
 @Composable
 internal fun ItemPage(
     modifier: Modifier, id: String, group: Group, endpoint: Endpoint, api: InventoryApi, photos: Photos, catalog: Catalog,
-    places: List<Place>, areas: List<Area>, types: List<ItemType>, reload: Int, lastPhoto: String?, uploading: Int,
+    places: List<Place>, areas: List<Area>, types: List<ItemType>, reload: Int, lastPhoto: String?, uploading: List<Upload>,
     back: () -> Unit, besideList: Boolean, besideRail: Boolean, refresh: () -> Unit, edit: () -> Unit, deleted: () -> Unit, openArea: (String) -> Unit, openItem: (String) -> Unit,
     attach: () -> Unit, view: (List<Attachment>, Int, Item) -> Unit, more: (ItemTask) -> Unit, lookups: ItemLookups,
     message: SnackbarHostState,
@@ -188,7 +188,7 @@ internal fun ItemPage(
                         ItemHeading(item, group, areas.firstOrNull { it.id == item.areaId }, places, openArea)
                     }
                     if (failure != null) item(key = "failure") { FailureRow(failure, refresh) }
-                    if (uploading > 0) item(key = "uploading") { UploadRow(uploading) }
+                    if (uploading.isNotEmpty()) item(key = "uploading") { UploadsRow(uploading, context.uploads) }
                     if (item.draft && group.canWrite) item(key = "review") {
                         Notice(Glyph.Info, stringResource(R.string.item_needs_review), stringResource(R.string.mark_reviewed),
                             enabled = !mutation.busy) { mutation.run(refresh) { api.markReviewed(group.slug, id) } }
@@ -397,15 +397,6 @@ private fun ItemHeading(item: Item, group: Group, area: Area?, places: List<Plac
                 style = MaterialTheme.typography.titleSmall, color = colors.primary)
             if (item.statusNote.isNotBlank()) Text(item.statusNote, color = colors.onSurfaceVariant)
         }
-    }
-}
-
-@Composable
-private fun UploadRow(count: Int) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.uploading_files, count, count),
-            style = MaterialTheme.typography.bodyMedium)
-        LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 

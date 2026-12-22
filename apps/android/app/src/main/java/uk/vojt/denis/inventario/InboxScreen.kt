@@ -20,7 +20,7 @@ internal fun InboxScreen(
     var reason by rememberSaveable { mutableStateOf("") }
     var discarding by remember { mutableStateOf<InboxEntry?>(null) }
     val mutation = rememberMutation()
-    val list = rememberPaged(api, reason, reload = reload) { page -> api.inbox(group.slug, reason, page) }
+    val list = rememberPaged(api, reason, reload = reload, key = { "${it.kind}/${it.id}" }) { page -> api.inbox(group.slug, reason, page) }
     AppScreen(title = { ScreenTitle(stringResource(R.string.inbox)) }) { padding ->
         Refreshable(list.pulled, { list.pulled = true; refresh() }, padding.calculateTopPadding()) {
             LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding) {

@@ -12,7 +12,7 @@ class WireModelsTest {
     }
 
     @Test fun anInventoryIsReadBackAsItWasStored() {
-        val group = Group("7", "home", "Home \"main\"", "CZK", "viewer", "Flat", listOf("loans", "files"), migrating = true)
+        val group = Group("7", "home", "Home \"main\"", "CZK", "viewer", "Flat", listOf("loans", "files"), migrating = true, icon = "🏡")
         assertEquals(group, Wire.group(JSONObject(Wire.stored(group))))
         assertEquals(group.copy(hidden = emptyList(), migrating = false),
             Wire.group(JSONObject(Wire.stored(group.copy(hidden = emptyList(), migrating = false)))))
@@ -39,6 +39,17 @@ class WireModelsTest {
         assertEquals("2028-01-31", kept.getString("warranty_expires_at"))
         assertTrue("several pieces have no warranty of their own",
             write(PurchaseFields("10", "EUR", "250", "", "2028-01-31"), count = 3).isNull("warranty_expires_at"))
+    }
+
+    @Test fun aTypeStartsEmptyFieldsWithItsValue() {
+        fun field(id: String, value: String) = Record(id, JSONObject("""{"templates":[{"item_type_id":"t1","default_value":$value}]}"""))
+        val fields = listOf(field("color", "\"red\""), field("price", """{"amount":"5","currency":"CZK"}"""), field("size", "null"), field("used", "false"))
+        val filled = withDefaults(fields, "t1", JSONObject("""{"color":"blue","used":null}"""))
+        assertEquals("a value that is there stays", "blue", filled.text("color"))
+        assertEquals("5", filled.getJSONObject("price").text("amount"))
+        assertFalse(filled.has("size"))
+        assertEquals("false", filled.text("used"))
+        assertEquals(1, withDefaults(fields, "another", JSONObject("""{"color":"blue"}""")).length())
     }
 
     @Test fun shortNamesAreCutBetweenCharacters() {

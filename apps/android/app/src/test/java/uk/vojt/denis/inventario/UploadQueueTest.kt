@@ -1,0 +1,99 @@
+package uk.vojt.denis.inventario
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.newSingleThreadContext
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class, kotlinx.coroutines.DelicateCoroutinesApi::class)
+class UploadQueueTest {
+    @get:Rule val temporary = TemporaryFolder()
+    private val uploaded = """{"id":"file-1","type":"files","attributes":{"path":"photo","mime_type":"image/jpeg","type":"image"}}"""
+
+    /** Runs [work] on one thread, as the app does. */
+    private fun queues(work: suspend (server: MockWebServer, target: UploadTarget, open: () -> UploadQueue) -> Unit) = runBlocking {
+        MockWebServer().use { server ->
+            val session = Session(Account("A", "Member", "member@example.org"), "access", "refresh", "csrf", System.currentTimeMillis() + 999_000L)
+            val endpoint = Endpoint.parse(server.url("/").toString(), true)
+            val active = Active(Connection(endpoint, session), session.user, "scope")
+            newSingleThreadContext("main").use { main ->
+                val scope = CoroutineScope(SupervisorJob() + main)
+                try {
+                    withContext(main) {
+                        work(server, UploadTarget(active.mediaKey(), "home", "item-1")) { UploadQueue(temporary.root, scope) { active } }
+                    }
+                } finally { scope.cancel() }
+            }
+        }
+    }
+
+    private fun photo() = StagedFile(java.io.File.createTempFile("photo-", ".jpg").apply { writeText("picture") }, "Bike.jpg", "image/jpeg")
+    private suspend fun until(ready: () -> Boolean) = withTimeout(10_000) { while (!ready()) delay(10) }
+    private fun ok(json: String = "{}") = MockResponse().setHeader("Content-Type", "application/json").setBody(json)
+
+    @Test fun aFailedFileStaysUntilTheServerHasIt() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(500))
+        val source = photo()
+        val first = open()
+        first.add(target, listOf(source))
+        until { first.of(target.account, "home").single().failure != null }
+        assertFalse("the queue has taken the file over", source.file.exists())
+        assertEquals("picture", first.of(target.account, "home").single().file!!.file.readText())
+        server.takeRequest()
+
+        // The app was closed and opened again.
+        val second = open()
+        val kept = second.of(target.account, "home").single()
+        assertEquals(target, kept.target)
+        assertEquals("Bike.jpg", kept.file!!.title)
+        server.enqueue(ok(uploaded))
+        server.enqueue(MockResponse().setResponseCode(500))
+        second.retry(listOf(kept))
+        until { kept.failure != null }
+        assertTrue(server.takeRequest().path!!.endsWith("/uploads/file"))
+        assertTrue(server.takeRequest().path!!.endsWith("/files/file-1/links"))
+
+        // The server has the file, so it is only linked again.
+        val third = open()
+        server.enqueue(ok())
+        third.retry(third.of(target.account, "home"))
+        until { third.finished == 1 }
+        assertTrue(server.takeRequest().path!!.endsWith("/files/file-1/links"))
+        assertEquals(0, third.size)
+        assertEquals("nothing stays on the phone", 0, temporary.root.listFiles()!!.size)
+    }
+
+    @Test fun oneBadFileDoesNotStopTheOthers() = queues { server, target, open ->
+        server.enqueue(MockResponse().setResponseCode(413))
+        repeat(2) { server.enqueue(ok(uploaded)); server.enqueue(ok()) }
+        val queue = open()
+        queue.add(target, List(3) { photo() })
+        until { queue.finished == 1 }
+        assertEquals(listOf(Failure.TooLarge), queue.of(target.account, "home").map(Upload::failure))
+        queue.discard(queue.of(target.account, "home"))
+        assertEquals(0, temporary.root.listFiles()!!.size)
+    }
+
+    @Test fun filesOfAnotherAccountAreRemoved() = queues { server, target, open ->
+        repeat(2) { server.enqueue(MockResponse().setResponseCode(500)) }
+        val queue = open()
+        queue.add(target.copy(account = "other"), listOf(photo()))
+        queue.add(target, listOf(photo()))
+        until { queue.of(target.account, "home").single().failure != null }
+        assertEquals("another account sends nothing", 1, server.requestCount)
+        queue.keepOnly { it == target.account }
+        assertEquals(1, queue.size)
+        assertEquals(2, temporary.root.listFiles()!!.size)
+    }
+}

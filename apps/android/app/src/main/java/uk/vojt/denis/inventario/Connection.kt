@@ -10,6 +10,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Cookie
 import okhttp3.CookieJar
+import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -67,6 +68,14 @@ internal fun Throwable.toFailure(): Failure = when (this) {
     else -> Failure.Unexpected
 }
 
+/** Knows whether a request has started to leave this phone. */
+private class Sending : EventListener() {
+    @Volatile var started = false
+        private set
+
+    override fun requestHeadersStart(call: Call) { started = true }
+}
+
 internal class Connection(
     val endpoint: Endpoint,
     initialSession: Session? = null,
@@ -86,6 +95,8 @@ internal class Connection(
         .writeTimeout(60, TimeUnit.SECONDS)
         .callTimeout(3, TimeUnit.MINUTES)
         .build()
+    // The length of a transfer depends on the file. It ends when the other side goes silent.
+    private val transfers = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
     @Volatile private var closed = false
     @Volatile private var signingOut = false
     @Volatile private var session = initialSession
@@ -151,8 +162,8 @@ internal class Connection(
     }
 
     private suspend fun json(
-        url: HttpUrl, method: String, body: RequestBody? = null, auth: Session? = null, access: Boolean = true,
-    ): Payload = send(request(url, method, body, auth, access).newBuilder().header("Accept", "application/json").build()) {
+        url: HttpUrl, method: String, body: RequestBody? = null, auth: Session? = null, access: Boolean = true, http: OkHttpClient = client,
+    ): Payload = send(request(url, method, body, auth, access).newBuilder().header("Accept", "application/json").build(), http) {
         requireSuccess(it)
         val data = it.body.string().trim()
         // Most answers are objects. A plain list goes under "data", and a bare text carries nothing to read.
@@ -257,11 +268,18 @@ internal class Connection(
         // The server can consume the old token even if the initiating screen goes away.
         withContext(NonCancellable) {
             refreshStarting(this@Connection)
+            val sending = Sending()
+            val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
-                decodeSession(json(endpoint.api("auth", "refresh"), "POST", refreshBody, old, access = false))
+                decodeSession(json(endpoint.api("auth", "refresh"), "POST", refreshBody, old, access = false, http = http))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                // Without a connection nothing was sent, so the old token is still good.
+                if (error is IOException && error !is AppError && !sending.started) {
+                    replaceSession(old, refreshed = true)
+                    throw error
+                }
                 // A missing response cannot tell us whether the old token was consumed.
                 replaceSession(null, refreshed = true)
                 throw if (error is AppError && error.failure == Failure.Credentials)
@@ -303,20 +321,20 @@ internal class Connection(
     suspend fun upload(group: String, file: File, name: String, mime: String): Attachment = authorized { auth ->
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", name, file.asRequestBody(mime.toMediaType())).build()
-        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth).json)
+        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth, http = transfers).json)
     }
 
     /** Sends one file to an endpoint outside the file store of an inventory. */
     suspend fun send(file: File, name: String, mime: String, field: String, vararg path: String): JSONObject = authorized { auth ->
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart(field, name, file.asRequestBody(mime.toMediaType())).build()
-        json(endpoint.api(*path), "POST", body, auth).json
+        json(endpoint.api(*path), "POST", body, auth, http = transfers).json
     }
 
     /** Reads a file at an address the server gave out. The address must be on the same server. */
     suspend fun <T> fetch(address: String, read: (Response) -> T): T = authorized { auth ->
         val url = endpoint.base.resolve(address)?.takeIf(endpoint::owns) ?: throw AppError(Failure.Unexpected)
-        send(request(url, "GET", null, auth, access = "sig" !in url.queryParameterNames)) {
+        send(request(url, "GET", null, auth, access = "sig" !in url.queryParameterNames), transfers) {
             requireSuccess(it)
             read(it)
         }
@@ -394,7 +412,7 @@ internal class Connection(
         if (thumbnailOnly && url.pathSegments.getOrNull(endpoint.base.pathSize + 2) != "thumbnails") {
             throw AppError(Failure.Unexpected)
         }
-        return send(request(url, "GET", null, auth, access = false)) {
+        return send(request(url, "GET", null, auth, access = false), transfers) {
             requireSuccess(it)
             read(it)
         }

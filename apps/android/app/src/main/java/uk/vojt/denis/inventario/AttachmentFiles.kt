@@ -44,8 +44,12 @@ internal fun defaultPhotoName(context: Context, mime: String): String {
     return "${context.getString(R.string.photo_file_name)}.$extension"
 }
 
+internal suspend fun stageFile(context: Context, scope: String, uri: Uri, asPhoto: Boolean = false): StagedFile =
+    stageFile(context, captureDirectory(context, scope), uri, asPhoto)
+
+/** Copies a file that another app offers into [folder]. The access to the original ends with the screen that asked for it. */
 internal suspend fun stageFile(
-    context: Context, scope: String, uri: Uri, asPhoto: Boolean = false,
+    context: Context, folder: File, uri: Uri, asPhoto: Boolean,
 ): StagedFile = withContext(Dispatchers.IO) {
     val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
     val display = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -54,7 +58,7 @@ internal suspend fun stageFile(
     // Some Photo Picker providers expose a numeric media ID as the display name.
     val name = if (asPhoto && display.substringBeforeLast('.').all(Char::isDigit)) defaultPhotoName(context, mime)
     else display.ifBlank { context.getString(R.string.document_file_name) }
-    val local = File.createTempFile("upload-", ".asset", captureDirectory(context, scope))
+    val local = File.createTempFile("upload-", ".asset", folder)
     try {
         context.contentResolver.openInputStream(uri)?.use { source ->
             local.outputStream().use { sink -> source.copyTo(sink) }

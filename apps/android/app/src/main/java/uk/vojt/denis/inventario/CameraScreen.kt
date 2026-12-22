@@ -179,7 +179,11 @@ internal fun CameraScreen(
         shots.forEach { it.file.delete() }
         close()
     }
-    androidx.activity.compose.BackHandler(onBack = ::leave)
+    var leaving by remember { mutableStateOf(false) }
+    fun ask() { if (shots.isEmpty()) leave() else leaving = true }
+    androidx.activity.compose.BackHandler(onBack = ::ask)
+    if (leaving) ConfirmInventoryAction(R.string.discard, pluralStringResource(R.plurals.discard_photos, shots.size, shots.size), false, null,
+        { leaving = false }, ::leave)
     fun stage(uris: List<Uri>, photos: Boolean) {
         if (uris.isEmpty()) return
         busy = true
@@ -187,7 +191,7 @@ internal fun CameraScreen(
             try {
                 attempt({ problem = it }) {
                     if (label) openLabel(readQr(context, scopeName, uris.first()))
-                    else done(shots + uris.take(limit - shots.size).map { stageFile(context, scopeName, it, asPhoto = photos) })
+                    else done(shots + uris.map { stageFile(context, scopeName, it, asPhoto = photos) })
                 }
             } finally { busy = false }
         }
@@ -223,7 +227,7 @@ internal fun CameraScreen(
         AnimatedVisibility(flash, enter = fadeIn(), exit = fadeOut()) { Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.7f))) }
 
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Glyph.Close, R.string.close, ::leave)
+            RoundButton(Glyph.Close, R.string.close, ::ask)
             Text(
                 stringResource(when {
                     label -> R.string.camera_label_hint
@@ -245,7 +249,7 @@ internal fun CameraScreen(
             .navigationBarsPadding().padding(top = 32.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val link = found
-            if (link != null && !label) Button(onClick = { shots.forEach { it.file.delete() }; openLabel(link) }) {
+            if (link != null && !label && shots.isEmpty()) Button(onClick = { openLabel(link) }) {
                 GlyphIcon(Glyph.Scan, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.open_found_label))

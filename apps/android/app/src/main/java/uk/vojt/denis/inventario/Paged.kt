@@ -14,31 +14,49 @@ internal class Paged<T> {
     var more by mutableStateOf(false)
     var failure by mutableStateOf<Failure?>(null)
     var pulled by mutableStateOf(false)
+
+    /** The last page that arrived, and the one that is wanted. */
+    var loaded by mutableIntStateOf(0)
     var page by mutableIntStateOf(1)
     var attempt by mutableIntStateOf(0)
 
     fun retry() { attempt++ }
+
+    /** Asks for the next page, unless one is on its way. */
+    fun next() { if (page == loaded) page++ }
 }
 
-/** The list for [keys]. A change of [reload] reads it again and keeps the old rows on the screen until then. */
+/**
+ * The list for [keys]. A change of [reload] reads it again, as far as it was read before, and keeps the old rows on the screen
+ * until then. A row that moved to another page between two requests comes once: [key] tells the rows apart.
+ */
 @Composable
-internal fun <T> rememberPaged(vararg keys: Any?, reload: Int, wait: Long = 0, load: suspend (Int) -> Page<T>): Paged<T> {
+internal fun <T> rememberPaged(
+    vararg keys: Any?, reload: Int, key: (T) -> Any, wait: Long = 0, load: suspend (Int) -> Page<T>,
+): Paged<T> {
     val list = remember(*keys) { Paged<T>() }
     val latest by rememberUpdatedState(load)
     LaunchedEffect(list, reload) {
-        list.page = 1
+        list.loaded = 0
         list.attempt++
     }
     LaunchedEffect(list, list.page, list.attempt) {
         if (list.attempt == 0) return@LaunchedEffect
         list.failure = null
-        val page = list.page
-        if (page == 1) kotlinx.coroutines.delay(wait)
+        val last = list.page
+        val again = list.loaded == 0
+        if (again) kotlinx.coroutines.delay(wait)
         try {
             attempt({ list.failure = it }) {
-                val result = latest(page)
-                list.rows = if (page == 1) result.entries else (list.rows.orEmpty() + result.entries).distinct()
-                list.more = result.hasMore
+                val found = if (again) mutableListOf() else list.rows.orEmpty().toMutableList()
+                var number = if (again) 1 else last
+                do {
+                    val result = latest(number)
+                    found += result.entries
+                    list.more = result.hasMore
+                } while (result.hasMore && number++ < last)
+                list.rows = found.distinctBy(key)
+                list.loaded = last
             }
         } finally { list.pulled = false }
     }
@@ -54,7 +72,7 @@ internal fun <T> LazyListScope.paged(
     items(rows.orEmpty(), key = key) { Box(Modifier.animateItem(fadeInSpec = null)) { row(it) } }
     if (list.failure != null) item(key = "failure") { FailureRow(list.failure, list::retry) }
     else if (list.more && rows != null) item(key = "more") {
-        LaunchedEffect(rows.size) { list.page++ }
+        LaunchedEffect(list.loaded) { list.next() }
         LoadMoreRow(null) {}
     }
 }
@@ -69,7 +87,7 @@ internal fun <T> LazyGridScope.paged(
     items(rows.orEmpty(), key = key) { Box(Modifier.animateItem(fadeInSpec = null)) { row(it) } }
     if (list.failure != null) item(key = "failure", span = FullRow) { FailureRow(list.failure, list::retry) }
     else if (list.more && rows != null) item(key = "more", span = FullRow) {
-        LaunchedEffect(rows.size) { list.page++ }
+        LaunchedEffect(list.loaded) { list.next() }
         LoadMoreRow(null) {}
     }
 }

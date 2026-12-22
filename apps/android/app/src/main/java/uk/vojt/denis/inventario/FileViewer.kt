@@ -47,6 +47,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -276,6 +277,9 @@ private fun Filmstrip(files: List<Attachment>, current: Int, photos: Photos, mod
     }
 }
 
+/** 48 MB for the picture of one page. The system refuses to draw one of 100 MB. */
+private const val PAGE_PIXELS = 12_000_000f
+
 /** Renders pages one at a time; the platform renderer allows a single open page. */
 private class PdfPages(file: File) : AutoCloseable {
     private val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -284,14 +288,20 @@ private class PdfPages(file: File) : AutoCloseable {
     private var closed = false
     val ratios = List(renderer.pageCount) { index -> renderer.openPage(index).use { it.width.toFloat() / it.height } }
 
-    suspend fun render(index: Int, width: Int): Bitmap? = withContext(Dispatchers.IO) {
+    /** Draws a page [wanted] pixels wide, or narrower when the page is so long that its picture would not fit in memory. */
+    suspend fun render(index: Int, wanted: Int): Bitmap? = withContext(Dispatchers.IO) {
+        val width = minOf(wanted, sqrt(PAGE_PIXELS * ratios[index]).toInt()).coerceAtLeast(1)
         turn.withLock {
             if (closed) return@withLock null
-            renderer.openPage(index).use { page ->
-                Bitmap.createBitmap(width, (width / ratios[index]).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
-                    it.eraseColor(android.graphics.Color.WHITE)
-                    page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            try {
+                renderer.openPage(index).use { page ->
+                    Bitmap.createBitmap(width, (width / ratios[index]).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
+                        it.eraseColor(android.graphics.Color.WHITE)
+                        page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    }
                 }
+            } catch (_: OutOfMemoryError) {
+                null
             }
         }
     }
@@ -305,10 +315,10 @@ private class PdfPages(file: File) : AutoCloseable {
     }
 }
 
-private sealed interface Loaded<out T> {
-    data object Waiting : Loaded<Nothing>
-    data class Ready<T>(val value: T) : Loaded<T>
-    data class Failed(val failure: Failure) : Loaded<Nothing>
+private sealed interface Opened<out T> {
+    data object Waiting : Opened<Nothing>
+    data class Ready<T>(val value: T) : Opened<T>
+    data class Failed(val failure: Failure) : Opened<Nothing>
 }
 
 /** Pages of a document on the phone, below whatever takes [top] of the screen. */
@@ -322,19 +332,19 @@ internal fun PdfPreview(file: File, top: androidx.compose.ui.unit.Dp, modifier: 
 
 @Composable
 private fun PdfPage(file: Attachment, photos: Photos, elsewhere: () -> Unit) {
-    var document by remember(file.id) { mutableStateOf<Loaded<PdfPages>>(Loaded.Waiting) }
+    var document by remember(file.id) { mutableStateOf<Opened<PdfPages>>(Opened.Waiting) }
     LaunchedEffect(file.id) {
-        attempt({ document = Loaded.Failed(it) }) {
+        attempt({ document = Opened.Failed(it) }) {
             val source = photos.original(file)
-            document = Loaded.Ready(withContext(Dispatchers.IO) { PdfPages(source) })
+            document = Opened.Ready(withContext(Dispatchers.IO) { PdfPages(source) })
         }
     }
     val state = document
-    DisposableEffect(state) { onDispose { (state as? Loaded.Ready)?.value?.close() } }
+    DisposableEffect(state) { onDispose { (state as? Opened.Ready)?.value?.close() } }
     when (state) {
-        Loaded.Waiting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-        is Loaded.Failed -> OtherPage(file, state.failure.takeIf { it != Failure.Unexpected }, elsewhere)
-        is Loaded.Ready -> PdfContent(state.value, WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp)
+        Opened.Waiting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+        is Opened.Failed -> OtherPage(file, state.failure.takeIf { it != Failure.Unexpected }, elsewhere)
+        is Opened.Ready -> PdfContent(state.value, WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp)
     }
 }
 
@@ -416,19 +426,19 @@ private fun PageCounter(list: LazyListState, count: Int, modifier: Modifier) {
 
 @Composable
 private fun TextPage(file: Attachment, photos: Photos, elsewhere: () -> Unit) {
-    var text by remember(file.id) { mutableStateOf<Loaded<String>>(Loaded.Waiting) }
+    var text by remember(file.id) { mutableStateOf<Opened<String>>(Opened.Waiting) }
     LaunchedEffect(file.id) {
-        attempt({ text = Loaded.Failed(it) }) {
+        attempt({ text = Opened.Failed(it) }) {
             val source = photos.original(file)
-            text = Loaded.Ready(withContext(Dispatchers.IO) {
+            text = Opened.Ready(withContext(Dispatchers.IO) {
                 source.reader().use { reader -> CharArray(400_000).let { String(it, 0, reader.read(it).coerceAtLeast(0)) } }
             })
         }
     }
     when (val state = text) {
-        Loaded.Waiting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
-        is Loaded.Failed -> OtherPage(file, state.failure, elsewhere)
-        is Loaded.Ready -> SelectionContainer {
+        Opened.Waiting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
+        is Opened.Failed -> OtherPage(file, state.failure, elsewhere)
+        is Opened.Ready -> SelectionContainer {
             Text(state.value, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).systemBarsPadding()
                 .padding(top = 72.dp, start = 16.dp, end = 16.dp, bottom = 24.dp),
                 color = Color.White, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)

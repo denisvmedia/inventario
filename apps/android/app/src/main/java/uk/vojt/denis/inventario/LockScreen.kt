@@ -76,6 +76,7 @@ private fun LockScreen(lock: AppLock, connections: Connections, activity: Compon
     var note by remember { mutableStateOf<String?>(null) }
     var forgotten by rememberSaveable { mutableStateOf(false) }
     var asking by remember { mutableStateOf<CancellationSignal?>(null) }
+    val context = LocalContext.current
     val mutation = rememberMutation()
     val wrong = stringResource(R.string.lock_wrong)
     val changed = stringResource(R.string.lock_fingerprints_changed)
@@ -104,7 +105,7 @@ private fun LockScreen(lock: AppLock, connections: Connections, activity: Compon
             if (lock.check(pin)) { asking?.cancel(); lock.unlock(); true } else { note = wrong; false }
         }
     }
-    if (forgotten) ConfirmInventoryAction(R.string.lock_forgot_action, stringResource(R.string.lock_forgot_text), mutation.busy, mutation.failure,
+    if (forgotten) ConfirmInventoryAction(R.string.lock_forgot_action, stringResource(R.string.lock_forgot_text) + unsentText(context.uploads), mutation.busy, mutation.failure,
         close = { forgotten = false }) {
         mutation.run({ lock.remove() }) { connections.active.value?.takeIf { it.account != null }?.let { connections.signOut(it) } }
     }

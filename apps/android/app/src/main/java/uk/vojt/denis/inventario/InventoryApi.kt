@@ -57,12 +57,14 @@ internal class InventoryApi(val connection: Connection) {
     suspend fun areas(group: String): List<Area> =
         pages(group, "areas", "areas").map(Wire::area)
 
-    suspend fun savePlace(group: String, id: String?, name: String, address: String) {
-        saveStorage("locations", group, id, obj("name" to name.trim(), "address" to address.trim()))
+    // The server replaces the whole record, so every field goes with each change.
+    suspend fun savePlace(group: String, id: String?, name: String, address: String, icon: String, description: String) {
+        saveStorage("locations", group, id, obj("name" to name.trim(), "address" to address.trim(), "icon" to icon,
+            "description" to description.trim()))
     }
 
-    suspend fun saveArea(group: String, id: String?, name: String, placeId: String) {
-        saveStorage("areas", group, id, obj("name" to name.trim(), "location_id" to placeId))
+    suspend fun saveArea(group: String, id: String?, name: String, placeId: String, icon: String) {
+        saveStorage("areas", group, id, obj("name" to name.trim(), "location_id" to placeId, "icon" to icon))
     }
 
     private suspend fun saveStorage(kind: String, group: String, id: String?, fields: JSONObject) {

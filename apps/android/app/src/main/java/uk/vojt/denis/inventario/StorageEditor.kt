@@ -19,6 +19,8 @@ internal fun StorageEditor(
     var name by rememberSaveable(id, isArea) { mutableStateOf(place?.name ?: area?.name.orEmpty()) }
     var address by rememberSaveable(id) { mutableStateOf(place?.address.orEmpty()) }
     var parent by rememberSaveable(id, parentId) { mutableStateOf(area?.locationId ?: parentId) }
+    var icon by rememberSaveable(id, isArea) { mutableStateOf(place?.icon ?: area?.icon.orEmpty()) }
+    var description by rememberSaveable(id) { mutableStateOf(place?.description.orEmpty()) }
     var removing by rememberSaveable { mutableStateOf(false) }
     val mutation = rememberMutation()
     val enabled = !mutation.busy
@@ -45,13 +47,14 @@ internal fun StorageEditor(
                 enabled = enabled && name.isNotBlank() && (!isArea || parent.isNotBlank()), modifier = Modifier.weight(1f),
                 onClick = {
                     mutation.run({ saved(false) }) {
-                        if (isArea) api.saveArea(group.slug, id, name, parent) else api.savePlace(group.slug, id, name, address)
+                        if (isArea) api.saveArea(group.slug, id, name, parent, icon)
+                        else api.savePlace(group.slug, id, name, address, icon, description)
                     }
                 },
             ) { Text(stringResource(if (mutation.busy) R.string.saving else R.string.save)) }
         }) {
             OutlinedTextField(
-                name, { name = it }, modifier = Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+                name, { name = it.takeRunes(200) }, modifier = Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                 label = { Text(stringResource(if (isArea) R.string.area_name else R.string.location_name)) },
                 shape = MaterialTheme.shapes.medium,
             )
@@ -59,11 +62,18 @@ internal fun StorageEditor(
                 places.forEach { location ->
                     FilterChip(parent == location.id, { parent = location.id }, { Text(location.name) }, enabled = enabled)
                 }
-            } else OutlinedTextField(
-                address, { address = it }, modifier = Modifier.fillMaxWidth(), enabled = enabled,
-                label = { Text(stringResource(R.string.location_address)) },
-                shape = MaterialTheme.shapes.medium,
-            )
+            } else {
+                OutlinedTextField(
+                    description, { description = it.replace('\n', ' ').takeRunes(200) }, modifier = Modifier.fillMaxWidth(), enabled = enabled,
+                    label = { Text(stringResource(R.string.description)) }, shape = MaterialTheme.shapes.medium,
+                )
+                OutlinedTextField(
+                    address, { address = it.takeRunes(2000) }, modifier = Modifier.fillMaxWidth(), enabled = enabled,
+                    label = { Text(stringResource(R.string.location_address)) },
+                    shape = MaterialTheme.shapes.medium,
+                )
+            }
+            IconPicker(if (isArea) areaIcons else placeIcons, icon, enabled) { icon = it }
         }
     }
 }

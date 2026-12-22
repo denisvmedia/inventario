@@ -199,6 +199,12 @@ internal fun GlyphIcon(
     tint: Color = LocalContentColor.current,
 ) = Icon(painterResource(glyph.icon), description, modifier, tint)
 
+/** The picture the user chose, in the place where others have a symbol. */
+@Composable
+internal fun IconTile(icon: String, size: Dp = 40.dp) = Box(
+    Modifier.size(size).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(size / 4)), contentAlignment = Alignment.Center,
+) { Text(icon, style = MaterialTheme.typography.titleLarge) }
+
 @Composable
 internal fun GlyphTile(glyph: Glyph, size: Dp = 40.dp, glyphSize: Dp = 22.dp, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme

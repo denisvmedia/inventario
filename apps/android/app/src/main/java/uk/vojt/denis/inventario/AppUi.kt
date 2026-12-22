@@ -1,5 +1,7 @@
 package uk.vojt.denis.inventario
 
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
@@ -32,7 +34,10 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -47,7 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-private fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
+internal fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
 @Composable
 internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
@@ -68,6 +73,7 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
             mediaDirectory(context).listFiles()?.filter { it.name != current.mediaKey() }?.forEach { it.deleteRecursively() }
             File(context.cacheDir, "opened").deleteRecursively()
         }
+        context.uploads.keepOnly { if (current.account == null) it.startsWith(current.scope.asFileName()) else it == current.mediaKey() }
     }
     if (current == null) {
         ServerSetup(null, connections, { configuring = false }, { configuring = false })
@@ -119,6 +125,11 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
             if (available.size == 1) groupSlug = available.single().slug
         }
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, current.connection) {
+        // Files that found no connection are tried again while the app is open.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { context.uploads.resume(); delay(30_000) } }
+    }
     val group = groups?.firstOrNull { it.slug == groupSlug }
     LaunchedEffect(group) { if (group != null) settings.edit { putString(LAST_GROUP, "$groupKey\n${Wire.stored(group)}") } }
     // The first start opens the inventory the account names as its default.
@@ -141,7 +152,7 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
             FailureRow(failure, { retry++ })
             if (failure == null && groups?.isEmpty() == true) Text(stringResource(R.string.no_groups))
             groups.orEmpty().forEach { available ->
-                SheetAction(Glyph.Box, available.name) { groupSlug = available.slug }
+                SheetAction(Glyph.Box, available.title) { groupSlug = available.slug }
             }
             if (groups != null) {
                 Button({ creating = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_inventory)) }
@@ -158,7 +169,7 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             groups.orEmpty().forEach { available ->
                 val label = listOfNotNull(available.currency, readOnly.takeUnless { available.canWrite }).joinToString(" · ")
-                SheetAction(if (available.slug == groupSlug) Glyph.Check else Glyph.Box, available.name, label) {
+                SheetAction(if (available.slug == groupSlug) Glyph.Check else Glyph.Box, available.title, label) {
                     groupSlug = available.slug
                     choosing = false
                 }
@@ -177,6 +188,22 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
         joining = false
         retry++
         if (group != null) choosing = true
+    }
+}
+
+/** Calls [act] each time the phone gets a network. */
+@Composable
+private fun OnConnected(act: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val latest by rememberUpdatedState(act)
+    DisposableEffect(context) {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { scope.launch { latest() } }
+        }
+        networks.registerDefaultNetworkCallback(callback)
+        onDispose { networks.unregisterNetworkCallback(callback) }
     }
 }
 
@@ -251,7 +278,20 @@ private fun InventoryWorkspace(
     var savingView by rememberSaveable { mutableStateOf(false) }
 
     fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(resources.getString(text)) } }
-    val uploads = remember(active.connection, group.slug) { Uploads(scope, active.connection, api, group.slug) }
+    val queue = context.uploads
+    val uploads = queue.of(active.mediaKey(), group.slug)
+    val sent = remember { queue.finished }
+    LaunchedEffect(queue.finished) { if (queue.finished != sent) reload++ }
+    OnConnected {
+        queue.resume()
+        if (catalog.failure == Failure.Network || placeError == Failure.Network) reload++
+    }
+    val stuck = uploads.firstNotNullOfOrNull(Upload::failure)
+    LaunchedEffect(stuck) {
+        // An item page and the list of files say it themselves.
+        if (stuck != null && route != ITEM && route != Tab.Files.route)
+            message.showSnackbar(resources.getString(if (stuck == Failure.Network) R.string.upload_offline else stuck.message()))
+    }
     LaunchedEffect(photos) { photos.trim() }
     LaunchedEffect(catalog, query, reload) {
         if (query.search != catalog.shownSearch) delay(250)
@@ -281,7 +321,11 @@ private fun InventoryWorkspace(
         launch { attempt({}) { val found = api.records("g", group.slug, "saved-views"); lookups = lookups.copy(views = found) } }
     }
     fun search(next: CatalogQuery) {
-        if (next != query) layout.resetScroll()
+        if (next != query) {
+            layout.resetScroll()
+            // An action on several items never includes one that is out of sight.
+            picked = emptySet()
+        }
         query = next
     }
     fun openItem(id: String) = nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true }
@@ -314,16 +358,12 @@ private fun InventoryWorkspace(
         camera = null
         nav.navigate("new") { launchSingleTop = true }
     }
-    fun attach(item: String, files: List<StagedFile>) {
-        camera = null
-        uploads.add(item, files, done = { reload++ }) { failure ->
-            scope.launch {
-                val answer = message.showSnackbar(resources.getString(failure.message()), resources.getString(R.string.retry),
-                    withDismissAction = true, duration = SnackbarDuration.Long)
-                if (answer == SnackbarResult.ActionPerformed) uploads.retry(item) else uploads.forget(item)
-            }
-        }
+    fun marks(tab: Tab) = when (tab) {
+        Tab.Inbox -> unfinished
+        Tab.Files -> uploads.count { it.failure != null && !it.target.backup }
+        else -> 0
     }
+    fun target(item: String) = UploadTarget(active.mediaKey(), group.slug, item)
     val account = active.account
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -355,7 +395,7 @@ private fun InventoryWorkspace(
                         verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Tab.entries.forEach { tab ->
                             NavigationRailItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title)) },
-                                icon = { TabIcon(tab, chosen == tab, if (tab == Tab.Inbox) unfinished else 0) })
+                                icon = { TabIcon(tab, chosen == tab, marks(tab)) })
                         }
                         NavigationRailItem(route in nestedInSettings, { nav.openRoot(SETTINGS) },
                             icon = { GlyphIcon(Glyph.Settings) }, label = { Text(stringResource(R.string.settings)) })
@@ -392,7 +432,7 @@ private fun InventoryWorkspace(
                     val lastPhoto = remember { viewed?.last }
                     ItemPage(
                         modifier, id, group, active.connection.endpoint, api, photos, catalog, places.orEmpty(),
-                        areas.orEmpty(), types, reload, lastPhoto, uploads.pending(id), { nav.popBackStack() }, beside, rail, { reload++ },
+                        areas.orEmpty(), types, reload, lastPhoto, uploads.filter { it.target.item == id }, { nav.popBackStack() }, beside, rail, { reload++ },
                         edit = { nav.navigate("edit/${encodeRoute(id)}") },
                         deleted = {
                             reload++
@@ -404,10 +444,12 @@ private fun InventoryWorkspace(
                         more = { start(it, listOf(id)) }, lookups = lookups, message = message,
                     )
                     AttachMenu(
-                        attaching, { attaching = false }, active.scope, group, api, id, draft = false,
-                        camera = { camera = CameraRequest(CameraPurpose.Attach, 10) { attach(id, it) } },
-                        picked = { attach(id, it) }, failed = { notify(it.message()) },
-                        existing = { file -> uploads.link(id, file, { reload++ }) { notify(it.message()) } },
+                        attaching, { attaching = false }, group, api, id, draft = false,
+                        camera = { camera = CameraRequest(CameraPurpose.Attach, 10) { camera = null; queue.add(target(id), it) } },
+                        picked = { files, photo -> queue.take(context, target(id), files, photo) { notify(it.message()) } },
+                        existing = { file ->
+                            scope.launch { attempt({ notify(it.message()) }) { api.attach(group.slug, file.id, id, file.isPhoto); reload++ } }
+                        },
                     )
                 }
 
@@ -488,7 +530,7 @@ private fun InventoryWorkspace(
                     }
                     composable(Tab.Files.route) {
                         Pane(root = true) {
-                            FilesScreen(active, group, api, photos, reload, { reload++ }, message,
+                            FilesScreen(active, group, api, photos, uploads.filterNot { it.target.backup }, reload, { reload++ }, message,
                                 view = { files, start -> viewed = ViewedFiles(files, start); nav.navigate("viewer") },
                                 openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
                         }
@@ -567,7 +609,7 @@ private fun InventoryWorkspace(
                     composable("notifications") { Pane { NotificationsScreen(group, api) { nav.popBackStack() } } }
                     composable("backups") {
                         Pane {
-                            BackupsScreen(group, api, places.orEmpty(), message, { nav.popBackStack() }) { nav.navigate("backup/${encodeRoute(it)}") }
+                            BackupsScreen(active, group, api, places.orEmpty(), uploads.filter { it.target.backup }, { nav.popBackStack() }) { nav.navigate("backup/${encodeRoute(it)}") }
                         }
                     }
                     composable("backup/{id}") { entry ->
@@ -613,7 +655,7 @@ private fun InventoryWorkspace(
             ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { tab ->
                     ShortNavigationBarItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title), maxLines = 1) },
-                        icon = { TabIcon(tab, chosen == tab, if (tab == Tab.Inbox) unfinished else 0) })
+                        icon = { TabIcon(tab, chosen == tab, marks(tab)) })
                 }
             }
         }

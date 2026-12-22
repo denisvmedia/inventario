@@ -38,7 +38,7 @@ internal fun InventorySettingsScreen(
     AppScreen({ ScreenTitle(stringResource(R.string.inventory_settings)) }, back = back) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             val admin = group.canManagePlaces
-            SettingsRow(Glyph.Edit, group.name, group.description.ifBlank { stringResource(R.string.no_description) },
+            SettingsRow(Glyph.Edit, group.title, group.description.ifBlank { stringResource(R.string.no_description) },
                 if (admin) { { step = "name" } } else null)
             SettingsRow(Glyph.Exchange, stringResource(R.string.currency), if (group.migrating) stringResource(R.string.currency_changing) else group.currency,
                 if (admin && !group.migrating) { { open("currency") } } else null)
@@ -76,7 +76,8 @@ internal fun InventorySettingsScreen(
         "name" -> FormSheet(stringResource(R.string.inventory_settings), listOf(
             FormLine("name", R.string.inventory_name, required = true, limit = 100),
             FormLine("description", R.string.description, Input.Notes, limit = 200),
-        ), mapOf("name" to group.name, "description" to group.description), mutation, ::close) { values ->
+            FormLine("icon", R.string.icon, Input.Icon, choices = groupIcons.map { Choice(it, it) }),
+        ), mapOf("name" to group.name, "description" to group.description, "icon" to group.icon), mutation, ::close) { values ->
             mutation.run({ finish(R.string.changes_saved) }) { api.saveRecord("groups", group.id, JSONObject(values), "groups") }
         }
         "leave" -> ConfirmInventoryAction(R.string.leave_inventory, stringResource(R.string.leave_inventory_confirmation, group.name),
@@ -103,6 +104,7 @@ internal fun NewInventorySheet(api: InventoryApi, currency: String, close: () ->
         FormLine("name", R.string.inventory_name, required = true, limit = 100),
         FormLine("group_currency", R.string.currency, Input.Currency, required = true, hint = R.string.currency_hint),
         FormLine("description", R.string.description, Input.Notes, limit = 200),
+        FormLine("icon", R.string.icon, Input.Icon, choices = groupIcons.map { Choice(it, it) }),
         FormLine("collection_set", R.string.collection_set, Input.Switch, hint = R.string.collection_set_hint),
     ), mapOf("group_currency" to currency), mutation, close, R.string.create) { values ->
         var slug = ""
@@ -260,14 +262,12 @@ internal fun ToggleRow(glyph: Glyph?, label: Int, hint: Int, on: Boolean, enable
 @Composable
 internal fun CurrencyScreen(group: Group, api: InventoryApi, back: () -> Unit, changed: () -> Unit) {
     val mutation = rememberMutation()
-    val (history, failure, reload) = rememberLoaded { api.records("g", group.slug, "currency-migrations") }
+    val list = rememberLoaded { api.records("g", group.slug, "currency-migrations") }
+    val (history, failure, reload) = list
     var values by remember { mutableStateOf(mapOf("to" to "", "rate" to "")) }
     var preview by remember { mutableStateOf<JSONObject?>(null) }
     val running = history?.firstOrNull { it.text("status") in setOf("pending", "running") }
-    val was = remember { mutableStateOf(false) }
-    LaunchedEffect(history) {
-        if (running != null) { was.value = true; delay(2_000); reload() } else if (was.value) { was.value = false; changed() }
-    }
+    list.Watch(running != null, changed)
     val rate = values["rate"].orEmpty().asAmount().toBigDecimalOrNull()
     val lines = listOf(FormLine("to", R.string.new_currency, Input.Currency, required = true),
         FormLine("rate", R.string.exchange_rate, Input.Money, required = true))

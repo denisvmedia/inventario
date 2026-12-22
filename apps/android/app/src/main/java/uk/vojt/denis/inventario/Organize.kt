@@ -80,18 +80,43 @@ private fun <T> KeptList(
     }
 }
 
+/** A value from the server. [answers] counts the requests that ended, so that two equal answers are still two. */
+internal class Loaded<T>(val value: T?, val failure: Failure?, val answers: Int, val reload: () -> Unit) {
+    operator fun component1() = value
+    operator fun component2() = failure
+    operator fun component3() = reload
+
+    /** Reads the value again while the server is [working] on it, and then calls [done]. */
+    @Composable
+    fun Watch(working: Boolean, done: () -> Unit = {}) {
+        var watched by remember { mutableStateOf(false) }
+        LaunchedEffect(answers) {
+            if (working) {
+                watched = true
+                kotlinx.coroutines.delay(2_000)
+                reload()
+            } else if (watched) {
+                watched = false
+                done()
+            }
+        }
+    }
+}
+
 /** Loads a value again whenever [keys] change and keeps the old one on the screen until then. */
 @Composable
-internal fun <T> rememberLoaded(vararg keys: Any?, load: suspend () -> T): Triple<T?, Failure?, () -> Unit> {
+internal fun <T> rememberLoaded(vararg keys: Any?, load: suspend () -> T): Loaded<T> {
     var value by remember { mutableStateOf<T?>(null) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var turn by remember { mutableIntStateOf(0) }
+    var answers by remember { mutableIntStateOf(0) }
     val latest by rememberUpdatedState(load)
     LaunchedEffect(*keys, turn) {
         failure = null
         attempt({ failure = it }) { value = latest() }
+        answers++
     }
-    return Triple(value, failure) { turn++ }
+    return Loaded(value, failure, answers) { turn++ }
 }
 
 @Composable
@@ -320,6 +345,51 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
         val options = field?.values?.optJSONArray("options")?.objects().orEmpty()
         val templates = field?.values?.optJSONArray("templates")?.objects().orEmpty()
         val used = field?.let { it.int("item_count") + it.int("trashed_item_count") + it.int("draft_count") } ?: 0
+        var losing by remember { mutableStateOf<Map<String, String>?>(null) }
+        val none = Choice("", stringResource(R.string.no_value))
+        // A new field can still become any type, so each type has its own line for the value an item starts with.
+        val defaults = types.flatMap { type ->
+            val title = stringResource(R.string.field_default, itemTypeLabel(type))
+            fieldTypes.keys.filter { kind -> kind != "item_link" && (if (field == null) kind != "select" else kind == field.text("type")) }.map { kind ->
+                FormLine(defaultKey(kind, type.id), R.string.field_default, when (kind) {
+                    "long_text" -> Input.Notes
+                    "number", "money" -> Input.Money
+                    "date" -> Input.Date
+                    "url" -> Input.Url
+                    "boolean", "select" -> Input.Choice
+                    else -> Input.Text
+                }, limit = 2000, title = title, glyph = Glyph.Fields, choices = when (kind) {
+                    "boolean" -> listOf(none, Choice("true", stringResource(R.string.yes)), Choice("false", stringResource(R.string.no)))
+                    "select" -> listOf(none) + options.map { Choice(it.text("id"), it.text("label")) }
+                    else -> emptyList()
+                }) { it["type"] == kind && type.id in it["templates"].orEmpty().lines() }
+            }
+        }
+        fun kept(values: Map<String, String>): List<Pair<String?, String>> {
+            // A line that keeps its place or its text stays the same option, so items keep their value.
+            val written = values["options"].orEmpty().lines().map(String::trim).filter(String::isNotEmpty).distinct()
+            return keepOptions(options.map { it.text("id") to it.text("label") }, written)
+        }
+        fun save(values: Map<String, String>) = mutation.run(::finish) {
+            val kind = field?.text("type") ?: values["type"].orEmpty()
+            val body = obj("name" to values["name"], "type" to kind)
+            if (kind == "select") body.put("options", JSONArray(kept(values).map { (id, label) ->
+                obj("label" to label).apply { if (id != null) put("id", id) }
+            }))
+            body.put("templates", JSONArray(values["templates"].orEmpty().lines().filter(String::isNotEmpty).map { type ->
+                val before = templates.firstOrNull { it.text("item_type_id") == type }
+                val text = values[defaultKey(kind, type)].orEmpty()
+                obj("item_type_id" to type, "default_value" to when {
+                    text.isBlank() || kind == "select" && kept(values).none { it.first == text } -> null
+                    kind == "boolean" -> text.toBooleanStrict()
+                    kind == "money" -> obj("amount" to text.asAmount(),
+                        "currency" to (before?.optJSONObject("default_value")?.text("currency")?.ifBlank { null } ?: group.currency))
+                    kind == "number" -> text.asAmount()
+                    else -> text
+                })
+            }))
+            api.saveRecord("custom_fields", field?.id, body, "g", group.slug, "custom-fields")
+        }
         val lines = listOfNotNull(
             FormLine("name", R.string.field_name, required = true, limit = 60),
             FormLine("type", R.string.field_type, Input.Choice, required = true, glyph = Glyph.Fields,
@@ -328,11 +398,13 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
                 it["type"] == "select"
             },
             FormLine("templates", R.string.field_types_shown, Input.Options, choices = types.map { Choice(it.id, itemTypeLabel(it)) }),
-        )
+        ) + defaults
         RemovableForm(
             stringResource(if (field == null) R.string.add_field else R.string.edit_field), lines,
             mapOf("name" to field?.text("name").orEmpty(), "type" to (field?.text("type") ?: "text"),
-                "options" to options.joinToString("\n") { it.text("label") }, "templates" to templates.joinToString("\n") { it.text("item_type_id") }),
+                "options" to options.joinToString("\n") { it.text("label") }, "templates" to templates.joinToString("\n") { it.text("item_type_id") }) + templates.associate {
+                    defaultKey(field!!.text("type"), it.text("item_type_id")) to (it.optJSONObject("default_value")?.text("amount") ?: it.text("default_value"))
+                },
             mutation, ::close, field?.let { pluralStringResource(R.plurals.delete_field_confirmation, used, it.text("name"), used) },
             {
                 mutation.run(::finish) {
@@ -341,21 +413,30 @@ internal fun CustomFieldsScreen(group: Group, api: InventoryApi, types: List<Ite
                 }
             },
         ) { values ->
-            mutation.run(::finish) {
-                val body = obj("name" to values["name"], "type" to (field?.text("type") ?: values["type"]))
-                if (values["type"] == "select") {
-                    // A line that keeps its place or its text stays the same option, so items keep their value.
-                    val written = values["options"].orEmpty().lines().map(String::trim).filter(String::isNotEmpty).distinct()
-                    body.put("options", JSONArray(keepOptions(options.map { it.text("id") to it.text("label") }, written).map { (id, label) ->
-                        obj("label" to label).apply { if (id != null) put("id", id) }
-                    }))
-                }
-                body.put("templates", JSONArray(values["templates"].orEmpty().lines().filter(String::isNotEmpty).map { type ->
-                    templates.firstOrNull { it.text("item_type_id") == type } ?: obj("item_type_id" to type)
-                }))
-                api.saveRecord("custom_fields", field?.id, body, "g", group.slug, "custom-fields")
-            }
+            val ids = kept(values).map { it.first }
+            if (field?.text("type") == "select" && options.any { it.text("id") !in ids && it.optInt("item_count") > 0 }) losing = values
+            else save(values)
         }
+        losing?.let { values ->
+            val ids = kept(values).map { it.first }
+            val removed = options.filter { it.text("id") !in ids }
+            val items = removed.sumOf { it.optInt("item_count") }
+            ConfirmInventoryAction(R.string.save, pluralStringResource(R.plurals.removed_options, items,
+                removed.filter { it.optInt("item_count") > 0 }.joinToString(", ") { it.text("label") }, items), mutation.busy, mutation.failure,
+                { losing = null; mutation.reset() }) { save(values) }
+        }
+    }
+}
+
+private fun defaultKey(kind: String, type: String) = "default/$kind/$type"
+
+/**
+ * The values of an item with the ones its type starts with. A value that is there already stays.
+ */
+internal fun withDefaults(fields: List<Record>, type: String, values: JSONObject): JSONObject = JSONObject(values.toString()).apply {
+    fields.forEach { field ->
+        val template = field.values.optJSONArray("templates")?.objects()?.firstOrNull { it.text("item_type_id") == type } ?: return@forEach
+        if (text(field.id).isBlank() && !template.isNull("default_value")) put(field.id, template.get("default_value"))
     }
 }
 

@@ -143,7 +143,6 @@
     <string name="photo_files">Фото</string>
     <string name="document_files">Документы</string>
     <string name="upload_file">Загрузить файл</string>
-    <string name="file_uploaded">Файл загружен</string>
     <string name="inbox">Входящие</string>
     <string name="inbox_drafts">Черновики</string>
     <string name="inbox_review">Предметы на проверку</string>
@@ -376,7 +375,6 @@
     <string name="backup_codes_hint">Каждый код один раз впускает в аккаунт, если телефона нет под рукой. Они показаны только сейчас.</string>
     <string name="backup_files">Включить фото и файлы</string>
     <string name="backup_files_hint">Копия будет больше</string>
-    <string name="backup_imported">Файл копии импортирован</string>
     <string name="backup_intro">Сервер подготовит файл с вашими предметами. Его можно скачать или восстановить из него данные позже.</string>
     <string name="backup_of">Копия от %1$s</string>
     <string name="backup_places">Локации</string>
@@ -392,7 +390,7 @@
     <string name="change_currency_intro">Все цены этого инвентаря сейчас в %1$s. Они будут пересчитаны по указанному курсу.</string>
     <string name="change_currency_warning">Это нельзя отменить. Если старые цены могут понадобиться, сначала сделайте копию.</string>
     <string name="change_password">Сменить пароль</string>
-    <string name="change_password_hint">После смены пароля на других устройствах будет выполнен выход.</string>
+    <string name="change_password_hint">На всех устройствах будет выполнен выход, токены API перестанут работать. Этот телефон войдёт снова сам.</string>
     <string name="change_role">Изменить роль</string>
     <string name="change_tags">Изменить теги</string>
     <string name="change_type">Изменить тип</string>
@@ -928,5 +926,39 @@
         <item quantity="few">Включён, осталось %d резервных кода</item>
         <item quantity="many">Включён, осталось %d резервных кодов</item>
         <item quantity="other">Включён, осталось %d резервного кода</item>
+    </plurals>
+    <string name="upload_waits">Хранится на этом телефоне, пока сервер недоступен.</string>
+    <string name="upload_offline">Нет связи. Файлы хранятся на этом телефоне.</string>
+    <string name="icon">Картинка</string>
+    <string name="field_default">Значение по умолчанию · %1$s</string>
+    <plurals name="files_not_uploaded">
+        <item quantity="one">%d файл ещё не загружен</item>
+        <item quantity="few">%d файла ещё не загружены</item>
+        <item quantity="many">%d файлов ещё не загружены</item>
+        <item quantity="other">%d файла ещё не загружены</item>
+    </plurals>
+    <plurals name="discard_files">
+        <item quantity="one">Удалить с этого телефона %d файл? На сервере его нет.</item>
+        <item quantity="few">Удалить с этого телефона %d файла? На сервере их нет.</item>
+        <item quantity="many">Удалить с этого телефона %d файлов? На сервере их нет.</item>
+        <item quantity="other">Удалить с этого телефона %d файла? На сервере их нет.</item>
+    </plurals>
+    <plurals name="discard_photos">
+        <item quantity="one">Закрыть камеру и удалить %d фото?</item>
+        <item quantity="few">Закрыть камеру и удалить %d фото?</item>
+        <item quantity="many">Закрыть камеру и удалить %d фото?</item>
+        <item quantity="other">Закрыть камеру и удалить %d фото?</item>
+    </plurals>
+    <plurals name="unsent_files_deleted">
+        <item quantity="one">%d файл, которого ещё нет на сервере, будет удалён.</item>
+        <item quantity="few">%d файла, которых ещё нет на сервере, будут удалены.</item>
+        <item quantity="many">%d файлов, которых ещё нет на сервере, будут удалены.</item>
+        <item quantity="other">%d файла, которых ещё нет на сервере, будут удалены.</item>
+    </plurals>
+    <plurals name="removed_options">
+        <item quantity="one">%1$s: значение сотрётся у %2$d предмета.</item>
+        <item quantity="few">%1$s: значение сотрётся у %2$d предметов.</item>
+        <item quantity="many">%1$s: значение сотрётся у %2$d предметов.</item>
+        <item quantity="other">%1$s: значение сотрётся у %2$d предмета.</item>
     </plurals>
 </resources>

@@ -175,6 +175,18 @@ internal fun ItemEditor(
         }
     }
 
+    // A type can start the fields of the inventory with a value.
+    var filledFor by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(loaded, form.type, itemTypes, lookups.fields) {
+        if (!loaded) return@LaunchedEffect
+        // An item or a draft that was opened keeps what it has until its type changes.
+        if (filledFor == null && (id != null || resumeDraft != null)) filledFor = form.type
+        val type = itemTypes.firstOrNull { it.slug == form.type } ?: return@LaunchedEffect
+        if (filledFor == form.type || lookups.fields.isEmpty()) return@LaunchedEffect
+        filledFor = form.type
+        form = form.copy(custom = withDefaults(lookups.fields, type.id, JSONObject(form.custom)).toString())
+    }
+
     /** Fills the fields the user has not written in. A new choice replaces only earlier suggestions. */
     fun use(product: ScannedProduct) {
         val values = product.values
@@ -466,8 +478,10 @@ internal fun ItemEditor(
             { picking = ""; reviewAll() }) { use(it); picking = "" }
     }
     AttachMenu(
-        picking == "file", { picking = "" }, connectionScope, group, api, savedItemId.ifBlank { draftId }, savedItemId.isBlank(),
-        camera = { takePhotos(10, ::add) }, picked = ::add, failed = { error = it },
+        picking == "file", { picking = "" }, group, api, savedItemId.ifBlank { draftId }, savedItemId.isBlank(),
+        camera = { takePhotos(10, ::add) }, picked = { chosen, photo ->
+            scope.launch { attempt({ error = it }) { add(chosen.map { stageFile(context, connectionScope, it, photo) }) } }
+        },
         existing = { file ->
             files = files + FormFile("", file.title, file.mime, file.id)
             dirty = true
@@ -736,7 +750,7 @@ internal fun ItemPickSheet(
     api: InventoryApi, group: String, close: () -> Unit, optional: Boolean = true, choose: (Item?) -> Unit,
 ) {
     var search by rememberSaveable { mutableStateOf("") }
-    val list = rememberPaged(api, search, reload = 0, wait = if (search.isBlank()) 0 else 250) { page -> api.items(group, search, page = page) }
+    val list = rememberPaged(api, search, reload = 0, key = Item::id, wait = if (search.isBlank()) 0 else 250) { page -> api.items(group, search, page = page) }
     AppSheet(close, stringResource(R.string.choose_item)) {
         OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp), singleLine = true,
             label = { Text(stringResource(R.string.search)) }, shape = MaterialTheme.shapes.medium)

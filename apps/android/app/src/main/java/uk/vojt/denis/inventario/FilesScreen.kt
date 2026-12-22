@@ -36,7 +36,7 @@ private enum class FilesStep { Tags, Trash }
 
 @Composable
 internal fun FilesScreen(
-    active: Active, group: Group, api: InventoryApi, photos: Photos, reload: Int, refresh: () -> Unit, message: SnackbarHostState,
+    active: Active, group: Group, api: InventoryApi, photos: Photos, uploads: List<Upload>, reload: Int, refresh: () -> Unit, message: SnackbarHostState,
     view: (List<Attachment>, Int) -> Unit, openBatch: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -45,10 +45,9 @@ internal fun FilesScreen(
     val haptics = LocalHapticFeedback.current
     var search by rememberSaveable { mutableStateOf("") }
     var type by rememberSaveable { mutableStateOf("") }
-    var uploading by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Attachment?>(null) }
     var step by remember { mutableStateOf(FileStep.Menu) }
-    val list = rememberPaged(api, type, search, reload = reload, wait = if (search.isBlank()) 0 else 250) { page ->
+    val list = rememberPaged(api, type, search, reload = reload, key = Attachment::id, wait = if (search.isBlank()) 0 else 250) { page ->
         api.groupFiles(group.slug, search, type, page)
     }
     var picked by rememberSaveable(stateSaver = SetSaver) { mutableStateOf(emptySet()) }
@@ -60,20 +59,8 @@ internal fun FilesScreen(
     BackHandler(enabled = search.isNotEmpty() && !picking) { search = "" }
     BackHandler(enabled = picking) { picked = emptySet() }
     val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) scope.launch {
-            uploading = true
-            try {
-                attempt({ code -> scope.launch { message.showSnackbar(resources.getString(code.message())) } }) {
-                    uris.forEach { uri ->
-                        val file = stageFile(context, active.scope, uri)
-                        try { active.connection.upload(group.slug, file.file, file.title, file.mime) } finally { file.file.delete() }
-                    }
-                    scope.launch { message.showSnackbar(resources.getString(R.string.file_uploaded)) }
-                }
-            } finally {
-                uploading = false
-                refresh()
-            }
+        context.uploads.take(context, UploadTarget(active.mediaKey(), group.slug), uris, asPhoto = false) { failure ->
+            scope.launch { message.showSnackbar(resources.getString(failure.message())) }
         }
     }
     fun toggle(file: Attachment) { picked = if (file.id in picked) picked - file.id else picked + file.id }
@@ -98,17 +85,19 @@ internal fun FilesScreen(
         },
         fab = {
             if (group.canWrite && !picking) ExtendedFloatingActionButton(
-                onClick = { if (!uploading) document.launch(arrayOf("*/*")) }, text = { Text(stringResource(R.string.upload_file)) },
-                icon = { if (uploading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                    else GlyphIcon(Glyph.Add, description = stringResource(R.string.upload_file)) },
+                onClick = { document.launch(arrayOf("*/*")) }, text = { Text(stringResource(R.string.upload_file)) },
+                icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.upload_file)) },
             )
         },
     ) { padding ->
         val chips: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { edge ->
-            LazyRow(contentPadding = PaddingValues(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("" to R.string.all_files, "image" to R.string.photo_files, "document" to R.string.document_files),
-                    key = { it.first }) { (key, label) ->
-                    FilterChip(type == key, { type = key }, { Text(stringResource(label)) })
+            Column {
+                UploadsRow(uploads, context.uploads)
+                LazyRow(contentPadding = PaddingValues(horizontal = edge), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf("" to R.string.all_files, "image" to R.string.photo_files, "document" to R.string.document_files),
+                        key = { it.first }) { (key, label) ->
+                        FilterChip(type == key, { type = key; picked = emptySet() }, { Text(stringResource(label)) })
+                    }
                 }
             }
         }
@@ -134,7 +123,7 @@ internal fun FilesScreen(
                     }
                 }
                 if (list.more || list.failure != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                    if (list.failure == null) LaunchedEffect(rows.size) { list.page++ }
+                    if (list.failure == null) LaunchedEffect(list.loaded) { list.next() }
                     LoadMoreRow(list.failure, list::retry)
                 }
             } else LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
@@ -183,7 +172,7 @@ internal fun FilesScreen(
                 change(obj("patch" to obj("tags" to obj("add" to add.toJson(), "remove" to remove.toJson()))), "bulk-update")
             }
             FilesStep.Trash -> ConfirmInventoryAction(R.string.move_to_trash, stringResource(R.string.trash_items_confirmation, count) +
-                (if (list.rows.orEmpty().any { it.id in picked && it.isBackup }) " " + stringResource(R.string.trash_with_backups) else ""),
+                (if (picked.any { id -> list.rows.orEmpty().firstOrNull { it.id == id }?.isBackup != false }) " " + stringResource(R.string.trash_with_backups) else ""),
                 mutation.busy, mutation.failure, { several = null }) { change(JSONObject(), "bulk-delete") }
         }
     }

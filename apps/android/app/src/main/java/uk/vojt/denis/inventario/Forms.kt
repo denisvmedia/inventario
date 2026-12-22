@@ -5,6 +5,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,7 +28,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-internal enum class Input { Text, Notes, Email, Url, Number, Money, Currency, Password, Date, Choice, Options, Switch }
+internal enum class Input { Text, Notes, Email, Url, Number, Money, Currency, Password, Date, Choice, Options, Switch, Icon }
 
 /** One line of a form. Every value is a string; [Input.Options] keeps the chosen keys one per line. */
 internal class FormLine(
@@ -64,6 +68,7 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
             Input.Date -> DateField(value, line.label, enabled, required = line.required, name = line.title) { set(it) }
             Input.Choice -> PickField(line.choices.firstOrNull { it.key == value }?.label.orEmpty(), name,
                 line.choices.firstOrNull { it.key == value }?.glyph ?: line.glyph, enabled) { picking = line.key }
+            Input.Icon -> IconPicker(line.choices.map(Choice::key), value, enabled, ::set)
             Input.Options -> OptionChips(line, name, value, enabled, ::set)
             Input.Switch -> Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -133,6 +138,38 @@ private fun OptionChips(line: FormLine, name: String, value: String, enabled: Bo
     }
 }
 
+/** The small pictures that mark a place or an inventory. A second tap on the chosen one takes it off. */
+@Composable
+internal fun IconPicker(icons: List<String>, value: String, enabled: Boolean, change: (String) -> Unit) {
+    // Another app may have set a picture that is not on the list.
+    val shown = remember(icons) { if (value.isBlank() || value in icons) icons else listOf(value) + icons }
+    val grid = rememberLazyGridState((shown.indexOf(value) - 4).coerceAtLeast(0))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.icon), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyHorizontalGrid(GridCells.Fixed(2), Modifier.fillMaxWidth().height(104.dp), grid,
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(shown.size, key = { shown[it] }) { index ->
+                val icon = shown[index]
+                val on = icon == value
+                Surface(checked = on, { change(if (on) "" else icon) }, Modifier.size(48.dp), enabled, MaterialTheme.shapes.medium,
+                    if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = if (on) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null) {
+                    Box(contentAlignment = Alignment.Center) { Text(icon, style = MaterialTheme.typography.titleLarge) }
+                }
+            }
+        }
+    }
+}
+
+internal val placeIcons = listOf("🏠", "🏡", "🏢", "🏗️", "🏚️", "🚗", "🌿", "🌊", "⛺", "🏕️", "🔑", "📦")
+internal val areaIcons = listOf("🍳", "🛋️", "💼", "🧺", "🪣", "🛏️", "🚿", "🎮", "📚", "🔧", "🪴", "🍷", "🎨", "🏋️", "🧹", "📦", "🚗", "🌿", "🔑", "⚡")
+
+/** The server accepts only these for an inventory (`go/models/group_icons.go`). */
+internal val groupIcons = listOf(
+    "🏠", "🏡", "🏘️", "🏰", "🛏️", "🛋️", "🏢", "🏛️", "💼", "💻", "🖨️", "📇", "📦", "🗄️", "🗃️", "🗂️", "📁", "🧰", "🌳", "🌲", "🌵", "🌷", "🍀",
+    "⛰️", "🚗", "🚚", "🚲", "✈️", "🧳", "⛵", "🎨", "🎸", "🎮", "📚", "📷", "⚽", "🎲", "🧩", "⭐", "💎", "🔥", "⚙️", "🛠️", "🎯", "🏷️",
+)
+
 /** A form in a sheet. It stays open, with the reason, when the server refuses the values. */
 @Composable
 internal fun FormSheet(
@@ -147,7 +184,10 @@ internal fun FormSheet(
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(stringResource(removeLabel))
             }
-            Button({ save(values.mapValues { it.value.trim() }) }, Modifier.weight(1f),
+            Button({ save(values.mapValues { (key, value) ->
+                // A space at the end of a password belongs to it.
+                if (lines.any { it.key == key && it.input == Input.Password }) value else value.trim()
+            }) }, Modifier.weight(1f),
                 enabled = !mutation.busy && formIsValid(lines, values)) {
                 Text(stringResource(if (mutation.busy) R.string.saving else action))
             }

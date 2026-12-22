@@ -278,7 +278,7 @@ internal fun HistoryScreen(
     group: Group, api: InventoryApi, item: String, areas: List<Area>, places: List<Place>, reload: Int, back: () -> Unit,
 ) {
     var refresh by remember { mutableIntStateOf(0) }
-    val events = rememberPaged(api, item, reload = reload + refresh) { page ->
+    val events = rememberPaged(api, item, reload = reload + refresh, key = Record::id) { page ->
         api.recordPage("g", group.slug, "commodities", item, "events", page = page, count = "events")
     }
     AppScreen({ ScreenTitle(stringResource(R.string.history)) }, back = back) { padding ->

@@ -143,7 +143,6 @@
     <string name="photo_files">Fotografie</string>
     <string name="document_files">Dokumenty</string>
     <string name="upload_file">Nahrát soubor</string>
-    <string name="file_uploaded">Soubor byl nahrán</string>
     <string name="inbox">Doručené</string>
     <string name="inbox_drafts">Koncepty</string>
     <string name="inbox_review">Položky ke kontrole</string>
@@ -376,7 +375,6 @@
     <string name="backup_codes_hint">Každý kód vás jednou přihlásí, když nemáte telefon po ruce. Zobrazují se jen teď.</string>
     <string name="backup_files">Zahrnout fotky a soubory</string>
     <string name="backup_files_hint">Záloha bude větší</string>
-    <string name="backup_imported">Soubor zálohy importován</string>
     <string name="backup_intro">Server připraví soubor s vašimi položkami. Můžete ho stáhnout nebo z něj později obnovit data.</string>
     <string name="backup_of">Záloha z %1$s</string>
     <string name="backup_places">Umístění</string>
@@ -392,7 +390,7 @@
     <string name="change_currency_intro">Všechny ceny tohoto inventáře jsou teď v %1$s. Přepočtou se podle zadaného kurzu.</string>
     <string name="change_currency_warning">Změnu nelze vrátit. Pokud můžete potřebovat původní ceny, nejdřív vytvořte zálohu.</string>
     <string name="change_password">Změnit heslo</string>
-    <string name="change_password_hint">Ostatní zařízení budou po změně odhlášena.</string>
+    <string name="change_password_hint">Všechna zařízení budou odhlášena a tokeny API přestanou platit. Tento telefon se znovu přihlásí sám.</string>
     <string name="change_role">Změnit roli</string>
     <string name="change_tags">Změnit štítky</string>
     <string name="change_type">Změnit typ</string>
@@ -928,5 +926,39 @@
         <item quantity="few">Zapnuto, zbývají %d záložní kódy</item>
         <item quantity="many">Zapnuto, zbývá %d záložního kódu</item>
         <item quantity="other">Zapnuto, zbývá %d záložních kódů</item>
+    </plurals>
+    <string name="upload_waits">Zůstává v tomto telefonu, dokud nebude server dostupný.</string>
+    <string name="upload_offline">Bez připojení. Soubory zůstávají v tomto telefonu.</string>
+    <string name="icon">Obrázek</string>
+    <string name="field_default">Výchozí hodnota · %1$s</string>
+    <plurals name="files_not_uploaded">
+        <item quantity="one">%d soubor zatím není nahraný</item>
+        <item quantity="few">%d soubory zatím nejsou nahrané</item>
+        <item quantity="many">%d souboru zatím není nahráno</item>
+        <item quantity="other">%d souborů zatím není nahráno</item>
+    </plurals>
+    <plurals name="discard_files">
+        <item quantity="one">Smazat z tohoto telefonu %d soubor? Server ho nemá.</item>
+        <item quantity="few">Smazat z tohoto telefonu %d soubory? Server je nemá.</item>
+        <item quantity="many">Smazat z tohoto telefonu %d souboru? Server je nemá.</item>
+        <item quantity="other">Smazat z tohoto telefonu %d souborů? Server je nemá.</item>
+    </plurals>
+    <plurals name="discard_photos">
+        <item quantity="one">Zavřít fotoaparát a smazat %d fotku?</item>
+        <item quantity="few">Zavřít fotoaparát a smazat %d fotky?</item>
+        <item quantity="many">Zavřít fotoaparát a smazat %d fotky?</item>
+        <item quantity="other">Zavřít fotoaparát a smazat %d fotek?</item>
+    </plurals>
+    <plurals name="unsent_files_deleted">
+        <item quantity="one">%d soubor, který ještě není na serveru, bude smazán.</item>
+        <item quantity="few">%d soubory, které ještě nejsou na serveru, budou smazány.</item>
+        <item quantity="many">%d souboru, které ještě nejsou na serveru, bude smazáno.</item>
+        <item quantity="other">%d souborů, které ještě nejsou na serveru, bude smazáno.</item>
+    </plurals>
+    <plurals name="removed_options">
+        <item quantity="one">%1$s: hodnota se vymaže u %2$d položky.</item>
+        <item quantity="few">%1$s: hodnota se vymaže u %2$d položek.</item>
+        <item quantity="many">%1$s: hodnota se vymaže u %2$d položky.</item>
+        <item quantity="other">%1$s: hodnota se vymaže u %2$d položek.</item>
     </plurals>
 </resources>
