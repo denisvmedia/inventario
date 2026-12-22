@@ -52,8 +52,7 @@ internal fun MembersScreen(
                 icon = { GlyphIcon(Glyph.PersonAdd, description = stringResource(R.string.invite)) })
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
-            top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
             item {
                 FailureRow(failure ?: inviteFailure, { reload(); reloadInvites() })
                 if (members == null && failure == null) SkeletonRows(4)
@@ -66,7 +65,7 @@ internal fun MembersScreen(
                 ListItem(
                     headlineContent = { Text(if (own) stringResource(R.string.member_you, name) else name) },
                     supportingContent = { Text(user?.text("email").orEmpty()) },
-                    leadingContent = { GlyphTile(Glyph.Person) },
+                    leadingContent = { Avatar(name, 40.dp, "", own = own) },
                     trailingContent = { Text(roleName(member.text("role")), style = MaterialTheme.typography.labelLarge) },
                     modifier = Modifier.clickable(enabled = editable) { chosen = member },
                 )

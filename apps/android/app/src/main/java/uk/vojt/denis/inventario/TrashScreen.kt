@@ -94,9 +94,8 @@ internal fun TrashScreen(group: Group, api: InventoryApi, message: SnackbarHostS
                     },
                     colors = ListItemDefaults.colors(containerColor = if (on) MaterialTheme.colorScheme.secondaryContainer
                         else MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.select), onLongClick = ::toggle) {
-                        if (picked.isNotEmpty()) toggle()
-                    },
+                    modifier = Modifier.combinedClickable(onLongClickLabel = stringResource(R.string.select), onLongClick = ::toggle,
+                        onClickLabel = stringResource(R.string.select), enabled = !mutation.busy, onClick = ::toggle),
                 )
             }
         }

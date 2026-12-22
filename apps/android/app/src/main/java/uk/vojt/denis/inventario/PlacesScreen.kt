@@ -1,11 +1,11 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,15 +50,14 @@ internal fun PlacesScreen(
         },
     ) { padding ->
         Refreshable(pulled, { pulled = true; reload() }, padding.calculateTopPadding()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
-                top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
-                item(key = "state") {
+            LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
+                item(key = "state", span = FullRow) {
                     FailureRow(failure, reload)
                     if (failure == null && (places == null || areas == null)) SkeletonRows(6)
                     if (places?.isEmpty() == true) EmptyInventory(Glyph.Rooms, stringResource(R.string.no_places))
                 }
                 places.orEmpty().forEach { place ->
-                    item(key = place.id) {
+                    item(key = place.id, span = FullRow) {
                         Row(Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable { openPlace(place.id) }) {
@@ -78,7 +77,7 @@ internal fun PlacesScreen(
                         }
                     }
                     val inside = areas.orEmpty().filter { it.locationId == place.id }
-                    if (inside.isEmpty() && areas != null) item(key = "empty-${place.id}") {
+                    if (inside.isEmpty() && areas != null) item(key = "empty-${place.id}", span = FullRow) {
                         Text(stringResource(R.string.no_areas), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

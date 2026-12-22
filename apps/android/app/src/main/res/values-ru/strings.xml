@@ -775,8 +775,8 @@
     <string name="insurance_hint">PDF с фото, ценами и серийными номерами</string>
     <string name="export_csv_hint">Таблица для Excel и других программ</string>
     <string name="delete_forever">Удалить навсегда</string>
-    <string name="delete_forever_confirmation">Выбрано: %1$d. После этого их нельзя восстановить.</string>
-    <string name="empty_trash">Очистить</string>
+    <string name="delete_forever_confirmation">Выбрано: %1$d. Это действие нельзя отменить.</string>
+    <string name="empty_trash">Очистить корзину</string>
     <string name="empty_trash_confirmation">Всё в корзине будет удалено навсегда: и предметы, и файлы.</string>
     <string name="kept_until">Хранится до %1$s</string>
     <string name="moved_to_trash">Перемещено в корзину</string>

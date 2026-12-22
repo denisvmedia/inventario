@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
@@ -487,7 +488,7 @@ private fun InventoryWorkspace(
                     }
                     composable(SETTINGS) {
                         Pane {
-                            SettingsScreen(active, group, api, message, { nav.popBackStack() }, changeServer, chooseGroup, signOut) { page ->
+                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, chooseGroup, signOut) { page ->
                                 if (page == "labels") {
                                     taskItems = emptyList()
                                     labelAreas = areas.orEmpty().map(Area::id)
@@ -656,6 +657,11 @@ private fun NavHostController.openRoot(route: String) {
 }
 
 private fun NavHostController.goTo(route: String) {
+    // The first tab lies under all others. Navigation would restore the last saved tab in its place.
+    if (route == graph.findStartDestination().route) {
+        popBackStack(route, inclusive = false, saveState = true)
+        return
+    }
     navigate(route) {
         popUpTo(graph.startDestinationId) { saveState = true }
         restoreState = true

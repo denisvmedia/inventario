@@ -7,7 +7,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -137,9 +136,8 @@ internal fun FilesScreen(
                     if (list.failure == null) LaunchedEffect(rows.size) { list.page++ }
                     LoadMoreRow(list.failure, list::retry)
                 }
-            } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
-                top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
-                item(key = "filters") { chips(16.dp) }
+            } else LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
+                item(key = "filters", span = FullRow) { chips(16.dp) }
                 paged(list, Attachment::id, { EmptyInventory(Glyph.Documents, stringResource(R.string.no_group_files)) }) { file ->
                     AttachmentRow(file, photos, hold = if (group.canWrite) { { hold(file) } } else null,
                         picked = if (picking) file.id in picked else null, menu = if (group.canWrite && !picking) { {

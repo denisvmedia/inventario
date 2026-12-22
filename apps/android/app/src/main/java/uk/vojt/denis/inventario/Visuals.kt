@@ -143,7 +143,7 @@ internal enum class Glyph(@get:DrawableRes val icon: Int) {
     Copy(R.drawable.ic_copy), Lent(R.drawable.ic_lent), Service(R.drawable.ic_service), Clock(R.drawable.ic_clock),
     Calendar(R.drawable.ic_calendar), Logout(R.drawable.ic_logout), Report(R.drawable.ic_report),
     Restore(R.drawable.ic_restore), Repeat(R.drawable.ic_repeat), Warning(R.drawable.ic_warning), Star(R.drawable.ic_star),
-    Swap(R.drawable.ic_swap), Info(R.drawable.ic_info), Rename(R.drawable.ic_rename), Person(R.drawable.ic_person),
+    Swap(R.drawable.ic_swap), Info(R.drawable.ic_info), Rename(R.drawable.ic_rename),
     Hourglass(R.drawable.ic_hourglass), Sort(R.drawable.ic_sort), Error(R.drawable.ic_error),
     Car(R.drawable.ic_car), Bike(R.drawable.ic_bike), Boat(R.drawable.ic_boat), Plane(R.drawable.ic_plane),
     Phone(R.drawable.ic_phone), Tv(R.drawable.ic_tv), Headphones(R.drawable.ic_headphones), Gamepad(R.drawable.ic_gamepad),

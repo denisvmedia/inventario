@@ -66,8 +66,7 @@ private fun <T> KeptList(
                 icon = { GlyphIcon(Glyph.Add, description = stringResource(add)) }, text = { Text(stringResource(add)) })
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
-            top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
             item(key = "top") {
                 top()
                 FailureRow(failure, reload)

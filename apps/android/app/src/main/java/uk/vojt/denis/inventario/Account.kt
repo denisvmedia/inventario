@@ -138,11 +138,11 @@ internal suspend fun loadPortrait(api: InventoryApi): Bitmap? {
     return api.connection.fetch(api.connection.endpoint.api("auth", "me", "avatar").toString()) { BitmapFactory.decodeStream(it.body.byteStream()) }
 }
 
-/** The photo of the signed-in user, or the initials of [name]. */
+/** The photo of the signed-in user, or the initials of [name]. Of other people the server shows no photo. */
 @Composable
-internal fun Avatar(name: String, size: Dp, label: String, modifier: Modifier = Modifier) {
+internal fun Avatar(name: String, size: Dp, label: String, modifier: Modifier = Modifier, own: Boolean = true) {
     val colors = MaterialTheme.colorScheme
-    val picture = LocalPortrait.current.value
+    val picture = LocalPortrait.current.value.takeIf { own }
     val initials = name.split(' ', '.', '@').filter(String::isNotBlank).take(2).joinToString("") { it.take(1).uppercase() }
     Box(modifier.size(size).clip(CircleShape).background(colors.primary), contentAlignment = Alignment.Center) {
         if (picture != null) Image(picture.asImageBitmap(), label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -393,8 +393,7 @@ internal fun ApiTokensScreen(api: InventoryApi, groups: List<Group>, message: Sn
         ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.create_token)) },
             icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.create_token)) })
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
-            top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
             item {
                 if (secret.isNotEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.token_once))

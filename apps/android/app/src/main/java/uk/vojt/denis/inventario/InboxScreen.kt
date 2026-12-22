@@ -1,8 +1,8 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -23,8 +23,8 @@ internal fun InboxScreen(
     val list = rememberPaged(api, reason, reload = reload) { page -> api.inbox(group.slug, reason, page) }
     AppScreen(title = { ScreenTitle(stringResource(R.string.inbox)) }) { padding ->
         Refreshable(list.pulled, { list.pulled = true; refresh() }, padding.calculateTopPadding()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-                item(key = "filters") {
+            LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = padding) {
+                item(key = "filters", span = FullRow) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(listOf("" to R.string.all, "draft" to R.string.inbox_drafts, "item_draft" to R.string.inbox_review,
                             "intake" to R.string.inbox_batches), key = { it.first }) { (key, label) ->

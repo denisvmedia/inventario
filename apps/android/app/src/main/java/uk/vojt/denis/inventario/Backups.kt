@@ -47,8 +47,7 @@ internal fun BackupsScreen(
         ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.make_backup)) },
             icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.make_backup)) })
     }) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
-            top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
             item {
                 if (mutation.busy && !creating) LinearProgressIndicator(Modifier.fillMaxWidth())
                 FailureRow(failure ?: mutation.failure.takeIf { !creating }, reload)

@@ -1,8 +1,8 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
@@ -89,8 +89,8 @@ private fun ActivityList(
     var filter by rememberSaveable { mutableStateOf(filters.first().first) }
     val list = rememberPaged(api, kind, filter, reload = reload) { page -> api.tracking(group.slug, kind, filter, page) }
     Refreshable(list.pulled, { list.pulled = true; refresh() }, 0.dp) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 88.dp)) {
-            if (filters.size > 1) item(key = "filters") {
+        LazyVerticalGrid(RowColumns, Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 88.dp)) {
+            if (filters.size > 1) item(key = "filters", span = FullRow) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filters, key = { it.first }) { (key, label) ->
                         FilterChip(filter == key, { filter = key }, {

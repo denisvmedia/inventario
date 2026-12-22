@@ -775,8 +775,8 @@
     <string name="insurance_hint">PDF s fotkami, cenami a sériovými čísly</string>
     <string name="export_csv_hint">Tabulka pro tabulkový procesor</string>
     <string name="delete_forever">Smazat natrvalo</string>
-    <string name="delete_forever_confirmation">Vybráno: %1$d. Potom už je nelze obnovit.</string>
-    <string name="empty_trash">Vysypat</string>
+    <string name="delete_forever_confirmation">Vybráno: %1$d. Akci nelze vrátit zpět.</string>
+    <string name="empty_trash">Vysypat koš</string>
     <string name="empty_trash_confirmation">Vše v koši se smaže natrvalo, položky i soubory.</string>
     <string name="kept_until">Uchováno do %1$s</string>
     <string name="moved_to_trash">Přesunuto do koše</string>

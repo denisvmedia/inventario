@@ -1,5 +1,7 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import android.content.ClipData
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
@@ -110,7 +112,7 @@ internal fun ItemPage(
     }
     val item = loaded ?: catalog.find(id)
     if (item == null) {
-        AppScreen({}, modifier, back) { padding ->
+        AppScreen({}, modifier, back, fill = true) { padding ->
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 if (failure == null) CircularProgressIndicator() else FailureRow(failure, refresh)
             }
@@ -138,9 +140,11 @@ internal fun ItemPage(
     }
     val files = pictures + extras?.documents.orEmpty()
     val density = LocalDensity.current
+    // A wide page shows the photos beside the text, and the bar has a line of its own.
+    var beside by remember { mutableStateOf(false) }
     val covered by remember(pictures.isEmpty()) {
         derivedStateOf {
-            pictures.isEmpty() || list.firstVisibleItemIndex > 0 || with(density) { list.firstVisibleItemScrollOffset.toDp() } > 180.dp
+            pictures.isEmpty() || beside || list.firstVisibleItemIndex > 0 || with(density) { list.firstVisibleItemScrollOffset.toDp() } > 180.dp
         }
     }
     val colors = MaterialTheme.colorScheme
@@ -148,7 +152,8 @@ internal fun ItemPage(
     LightStatusBarIcons(!covered)
 
     Scaffold(
-        modifier, containerColor = colors.surface, contentWindowInsets = LocalBottomSpace.current,
+        modifier.onSizeChanged { beside = with(density) { it.width.toDp() } >= 840.dp && pictures.isNotEmpty() },
+        containerColor = colors.surface, contentWindowInsets = LocalBottomSpace.current,
         floatingActionButton = {
             if (group.canWrite) ExtendedFloatingActionButton(
                 onClick = edit, expanded = list.firstVisibleItemIndex == 0,
@@ -158,13 +163,16 @@ internal fun ItemPage(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
-            Refreshable(pulled, { pulled = true; refresh() }, 72.dp) {
+            Refreshable(pulled, { pulled = true; refresh() }, 72.dp) { Row {
+                if (beside) PhotoStrip(item, pictures, photos, Modifier.weight(0.8f).statusBarsPadding()
+                    .padding(start = 16.dp, top = 72.dp, end = 8.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
+                    .clip(MaterialTheme.shapes.extraLarge), beside = true) { view(files, it, item) }
                 LazyColumn(
-                    Modifier.fillMaxSize().testTag("inventory-details"), list,
+                    Modifier.weight(1f).fillMaxHeight().testTag("inventory-details"), list,
                     contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 88.dp),
                 ) {
                     item(key = "photos") {
-                        if (pictures.isEmpty()) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).padding(top = 64.dp))
+                        if (pictures.isEmpty() || beside) Spacer(Modifier.padding(top = 64.dp).windowInsetsTopHeight(WindowInsets.statusBars))
                         else PhotoStrip(item, pictures, photos) { view(files, it, item) }
                     }
                     item(key = "title") {
@@ -239,9 +247,9 @@ internal fun ItemPage(
                         LinkRow(Glyph.History, stringResource(R.string.history), stringResource(R.string.history_hint)) { more(ItemTask.History) }
                     }
                 }
-            }
+            } }
             TopAppBar(
-                title = { if (covered && (pictures.isNotEmpty() || list.firstVisibleItemIndex > 0)) ScreenTitle(item.name) },
+                title = { if (covered && (pictures.isNotEmpty() && !beside || list.firstVisibleItemIndex > 0)) ScreenTitle(item.name) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
                 navigationIcon = { if (back != null) BarButton(Glyph.Back, R.string.back, covered, back) },
                 actions = {
@@ -307,12 +315,14 @@ private fun BarButton(glyph: Glyph, label: Int, plain: Boolean, click: () -> Uni
 }
 
 @Composable
-private fun PhotoStrip(item: Item, pictures: List<Attachment>, photos: Photos, open: (Int) -> Unit) {
+private fun PhotoStrip(
+    item: Item, pictures: List<Attachment>, photos: Photos, modifier: Modifier = Modifier, beside: Boolean = false, open: (Int) -> Unit,
+) {
     // The rest of the photos arrives after the cover, so the pager reads the current list.
     val current by rememberUpdatedState(pictures)
     val pager = rememberPagerState { current.size }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val height = (maxWidth * 0.86f).coerceAtMost(400.dp)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val height = if (beside) maxHeight else (maxWidth * 0.86f).coerceAtMost(400.dp)
         HorizontalPager(pager, Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceContainer),
             key = { current.getOrNull(it)?.id ?: it }, beyondViewportPageCount = 1) { page ->
             val picture = current.getOrNull(page) ?: return@HorizontalPager
@@ -329,7 +339,7 @@ private fun PhotoStrip(item: Item, pictures: List<Attachment>, photos: Photos, o
             }
         }
         // Keeps the system icons readable on a bright photo.
-        Box(Modifier.fillMaxWidth().height(96.dp).background(
+        if (!beside) Box(Modifier.fillMaxWidth().height(96.dp).background(
             Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
         if (pictures.size > 1) Surface(
             Modifier.align(Alignment.BottomEnd).padding(12.dp), shape = CircleShape,

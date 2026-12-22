@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -63,7 +64,8 @@ internal fun BatchReview(
 
     AppScreen(title = { ScreenTitle(stringResource(R.string.review_batch)) }, back = back) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = padding.calculateStartPadding(LocalLayoutDirection.current),
+                end = padding.calculateEndPadding(LocalLayoutDirection.current))) {
                 item {
                     FailureRow(failure, { retry++ })
                     FailureRow(mutation.failure, { mutation.reset(); retry++ })

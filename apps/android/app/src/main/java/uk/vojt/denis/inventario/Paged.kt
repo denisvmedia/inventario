@@ -1,5 +1,7 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -52,6 +54,21 @@ internal fun <T> LazyListScope.paged(
     items(rows.orEmpty(), key = key) { Box(Modifier.animateItem()) { row(it) } }
     if (list.failure != null) item(key = "failure") { FailureRow(list.failure, list::retry) }
     else if (list.more && rows != null) item(key = "more") {
+        LaunchedEffect(rows.size) { list.page++ }
+        LoadMoreRow(null) {}
+    }
+}
+
+/** The same list in columns. */
+internal fun <T> LazyGridScope.paged(
+    list: Paged<T>, key: (T) -> Any, empty: @Composable () -> Unit, row: @Composable (T) -> Unit,
+) {
+    val rows = list.rows
+    if (rows == null) item(key = "loading", span = FullRow) { if (list.failure == null) SkeletonRows() }
+    else if (rows.isEmpty() && list.failure == null) item(key = "empty", span = FullRow) { empty() }
+    items(rows.orEmpty(), key = key) { Box(Modifier.animateItem()) { row(it) } }
+    if (list.failure != null) item(key = "failure", span = FullRow) { FailureRow(list.failure, list::retry) }
+    else if (list.more && rows != null) item(key = "more", span = FullRow) {
         LaunchedEffect(rows.size) { list.page++ }
         LoadMoreRow(null) {}
     }

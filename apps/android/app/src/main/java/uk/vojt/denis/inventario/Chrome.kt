@@ -1,5 +1,9 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -79,8 +83,11 @@ internal fun AppScreen(
     fab: @Composable () -> Unit = {},
     hidesOnScroll: Boolean = back == null,
     atTop: (() -> Boolean)? = null,
+    fill: Boolean = back == null,
     content: @Composable (PaddingValues) -> Unit,
-) {
+) = BoxWithConstraints(modifier) {
+    // A page that does not fill a wide window keeps its rows short and stands in the middle.
+    val side = if (fill) 0.dp else ((maxWidth - 720.dp) / 2).coerceAtLeast(0.dp)
     val behavior = if (hidesOnScroll) TopAppBarDefaults.enterAlwaysScrollBehavior()
     else TopAppBarDefaults.pinnedScrollBehavior()
     val colors = MaterialTheme.colorScheme
@@ -91,13 +98,14 @@ internal fun AppScreen(
         }
     }
     Scaffold(
-        modifier = modifier.nestedScroll(behavior.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         containerColor = colors.surface,
-        contentWindowInsets = LocalBottomSpace.current,
+        contentWindowInsets = LocalBottomSpace.current.add(WindowInsets(left = side, right = side)),
         floatingActionButton = fab,
         topBar = {
             TopAppBar(
                 title = title, actions = actions, scrollBehavior = behavior,
+                windowInsets = TopAppBarDefaults.windowInsets.add(WindowInsets(left = side, right = side)),
                 navigationIcon = {
                     if (back != null) IconButton(onClick = back) {
                         GlyphIcon(if (close) Glyph.Close else Glyph.Back,
@@ -116,6 +124,17 @@ internal fun AppScreen(
 
 @Composable
 internal fun ScreenTitle(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+/** The padding of a list that ends with room for the button floating above it. */
+@Composable
+internal fun PaddingValues.withButton(): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    return PaddingValues(calculateStartPadding(direction), calculateTopPadding(), calculateEndPadding(direction), calculateBottomPadding() + 88.dp)
+}
+
+/** One column of rows on a phone, more of them on a wide screen. */
+internal val RowColumns = GridCells.Adaptive(340.dp)
+internal val FullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** Pull to refresh with its spinner below the app bar. */
 @OptIn(ExperimentalMaterial3Api::class)

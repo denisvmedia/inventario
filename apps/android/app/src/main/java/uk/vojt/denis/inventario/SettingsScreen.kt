@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScreen(
-    current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit, changeServer: () -> Unit, chooseGroup: () -> Unit,
+    current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: (() -> Unit)?, changeServer: () -> Unit, chooseGroup: () -> Unit,
     signOut: suspend () -> Unit, open: (String) -> Unit,
 ) {
     val user = current.account ?: return
@@ -40,7 +40,7 @@ internal fun SettingsScreen(
     var password by remember { mutableStateOf("") }
     var linkFailed by remember { mutableStateOf(false) }
     val mutation = rememberMutation()
-    AppScreen(title = { ScreenTitle(stringResource(R.string.settings)) }, back = back) { padding ->
+    AppScreen(title = { ScreenTitle(stringResource(R.string.settings)) }, back = back, hidesOnScroll = false, fill = false) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
             Surface({ open("account") }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainer) {

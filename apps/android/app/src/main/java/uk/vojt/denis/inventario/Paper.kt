@@ -274,7 +274,7 @@ private fun PaperScreen(
         onDispose { file?.delete() }
     }
     val file = ready
-    AppScreen({ ScreenTitle(stringResource(title)) }, back = back, hidesOnScroll = false, actions = {
+    AppScreen({ ScreenTitle(stringResource(title)) }, back = back, hidesOnScroll = false, fill = true, actions = {
         IconButton({
             if (file != null) scope.launch {
                 attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {

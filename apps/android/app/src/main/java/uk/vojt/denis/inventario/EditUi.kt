@@ -359,6 +359,7 @@ internal fun ItemEditor(
         else -> R.string.new_item
     }
     AppScreen(
+        fill = true,
         title = { ScreenTitle(stringResource(title)) }, back = ::closeEditor, close = true,
         actions = {
             if (loaded) Button(

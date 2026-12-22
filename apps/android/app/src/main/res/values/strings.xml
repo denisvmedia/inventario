@@ -763,8 +763,8 @@
     <string name="insurance_hint">PDF with photos, prices and serial numbers</string>
     <string name="export_csv_hint">Table for a spreadsheet program</string>
     <string name="delete_forever">Delete for good</string>
-    <string name="delete_forever_confirmation">Selected: %1$d. They cannot be restored after this.</string>
-    <string name="empty_trash">Empty</string>
+    <string name="delete_forever_confirmation">Selected: %1$d. This cannot be undone.</string>
+    <string name="empty_trash">Empty Trash</string>
     <string name="empty_trash_confirmation">Everything in Trash is deleted for good, items and files.</string>
     <string name="kept_until">Kept until %1$s</string>
     <string name="moved_to_trash">Moved to Trash</string>
