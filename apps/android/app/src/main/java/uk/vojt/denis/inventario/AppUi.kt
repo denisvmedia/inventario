@@ -381,9 +381,11 @@ private fun InventoryWorkspace(
                 @Composable
                 fun details(id: String, modifier: Modifier, beside: Boolean) {
                     var attaching by rememberSaveable { mutableStateOf(false) }
+                    // Read one time, so that the page that is closing under the viewer stays as it is.
+                    val lastPhoto = remember { viewed?.last }
                     ItemPage(
                         modifier, id, group, active.connection.endpoint, api, photos, catalog, places.orEmpty(),
-                        areas.orEmpty(), types, reload, uploads.pending(id), { nav.popBackStack() }, beside, rail, { reload++ },
+                        areas.orEmpty(), types, reload, lastPhoto, uploads.pending(id), { nav.popBackStack() }, beside, rail, { reload++ },
                         edit = { nav.navigate("edit/${encodeRoute(id)}") },
                         deleted = {
                             reload++

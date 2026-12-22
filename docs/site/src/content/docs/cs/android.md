@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 72128b61c0874fedb582c205767739f97ee604f9
+sourceHash: 43145a2b47cd5265bab5b002a0356ec54059b74f
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).

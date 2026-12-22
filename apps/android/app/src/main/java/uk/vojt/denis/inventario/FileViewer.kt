@@ -59,7 +59,10 @@ import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
 
 /** Files opened together: the photos and documents of an item, or the list the user tapped. */
-internal data class ViewedFiles(val files: List<Attachment>, val start: Int, val item: Item? = null)
+internal class ViewedFiles(val files: List<Attachment>, val start: Int, val item: Item? = null) {
+    /** The file on the screen when the viewer closes. */
+    var last: String? = null
+}
 
 private val Paper = Color(0xFF17181A)
 
@@ -86,6 +89,7 @@ internal fun FileViewer(
     val away = (abs(drag.value) / height * 2.5f).coerceIn(0f, 1f)
     SystemBars(visible = controls)
     LaunchedEffect(current.id) { if (!current.isPhoto) controls = true }
+    SideEffect { viewed.last = current.id }
 
     fun hand(action: suspend (File) -> Unit) {
         if (working) return

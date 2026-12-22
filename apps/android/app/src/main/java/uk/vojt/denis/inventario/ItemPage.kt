@@ -87,7 +87,7 @@ private suspend fun InventoryApi.itemExtras(group: String, id: String): ItemExtr
 @Composable
 internal fun ItemPage(
     modifier: Modifier, id: String, group: Group, endpoint: Endpoint, api: InventoryApi, photos: Photos, catalog: Catalog,
-    places: List<Place>, areas: List<Area>, types: List<ItemType>, reload: Int, uploading: Int,
+    places: List<Place>, areas: List<Area>, types: List<ItemType>, reload: Int, lastPhoto: String?, uploading: Int,
     back: () -> Unit, besideList: Boolean, besideRail: Boolean, refresh: () -> Unit, edit: () -> Unit, deleted: () -> Unit, openArea: (String) -> Unit, openItem: (String) -> Unit,
     attach: () -> Unit, view: (List<Attachment>, Int, Item) -> Unit, more: (ItemTask) -> Unit, lookups: ItemLookups,
     message: SnackbarHostState,
@@ -173,7 +173,7 @@ internal fun ItemPage(
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             Refreshable(pulled, { pulled = true; refresh() }, 72.dp) { Row {
-                if (beside) PhotoStrip(item, pictures, photos, Modifier.weight(0.8f).statusBarsPadding()
+                if (beside) PhotoStrip(item, pictures, lastPhoto, photos, Modifier.weight(0.8f).statusBarsPadding()
                     .padding(start = 16.dp, top = 72.dp, end = 8.dp).aspectRatio(1f, matchHeightConstraintsFirst = true)
                     .clip(MaterialTheme.shapes.extraLarge), beside = true) { view(files, it, item) }
                 LazyColumn(
@@ -182,7 +182,7 @@ internal fun ItemPage(
                 ) {
                     item(key = "photos") {
                         if (pictures.isEmpty() || beside) Spacer(Modifier.padding(top = 64.dp).windowInsetsTopHeight(WindowInsets.statusBars))
-                        else PhotoStrip(item, pictures, photos, if (besideRail) Modifier.statusBarsPadding() else Modifier) { view(files, it, item) }
+                        else PhotoStrip(item, pictures, lastPhoto, photos, if (besideRail) Modifier.statusBarsPadding() else Modifier) { view(files, it, item) }
                     }
                     item(key = "title") {
                         ItemHeading(item, group, areas.firstOrNull { it.id == item.areaId }, places, openArea)
@@ -332,11 +332,14 @@ private fun BarButton(glyph: Glyph, label: Int, plain: Boolean, click: () -> Uni
 
 @Composable
 private fun PhotoStrip(
-    item: Item, pictures: List<Attachment>, photos: Photos, modifier: Modifier = Modifier, beside: Boolean = false, open: (Int) -> Unit,
+    item: Item, pictures: List<Attachment>, lastPhoto: String?, photos: Photos, modifier: Modifier = Modifier, beside: Boolean = false, open: (Int) -> Unit,
 ) {
     // The rest of the photos arrives after the cover, so the pager reads the current list.
     val current by rememberUpdatedState(pictures)
-    val pager = rememberPagerState { current.size }
+    // After the viewer closes, the page stays on the photo that was open there.
+    val pager = key(lastPhoto) {
+        rememberPagerState(pictures.indexOfFirst { it.id == lastPhoto }.coerceAtLeast(0)) { current.size }
+    }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // On a low screen, such as a phone on its side, the name stays in view below the photo.
         val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
