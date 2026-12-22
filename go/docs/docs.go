@@ -2919,6 +2919,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/oauth/mobile/link": {
+            "post": {
+                "description": "Redeems a browser handoff that was started with purpose=link. The request carries the access token and the refresh cookie of the same session. The provider's email address does not have to match the account's.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "oauth"
+                ],
+                "summary": "Connect an SSO provider to the signed-in account from a native app",
+                "parameters": [
+                    {
+                        "description": "Browser handoff and original verifier",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthExchange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.linkedIdentityEntry"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid request, or an invalid, used, or expired grant",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "403": {
+                        "description": "The session cannot connect a provider",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    },
+                    "409": {
+                        "description": "The provider account is connected to another user, or the user has another account of this provider",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    },
+                    "415": {
+                        "description": "Expected application/json",
+                        "schema": {
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
+                        }
+                    }
+                }
+            }
+        },
         "/auth/oauth/mobile/providers": {
             "get": {
                 "produces": [
@@ -2932,7 +2996,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/apiserver.providerListResponse"
+                            "$ref": "#/definitions/apiserver.mobileProviderListResponse"
                         }
                     }
                 }
@@ -2971,6 +3035,15 @@ const docTemplate = `{
                         "description": "Set to debug to return to the Android debug app",
                         "name": "client",
                         "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "link"
+                        ],
+                        "type": "string",
+                        "description": "Set to link to connect the provider to a signed-in account through /auth/oauth/mobile/link",
+                        "name": "purpose",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -2978,7 +3051,7 @@ const docTemplate = `{
                         "description": "Redirect to the provider"
                     },
                     "400": {
-                        "description": "Invalid challenge or state",
+                        "description": "Invalid challenge, state, or purpose",
                         "schema": {
                             "type": "string"
                         }
@@ -16628,6 +16701,20 @@ const docTemplate = `{
                 },
                 "grant": {
                     "type": "string"
+                }
+            }
+        },
+        "apiserver.mobileProviderListResponse": {
+            "type": "object",
+            "properties": {
+                "can_link": {
+                    "type": "boolean"
+                },
+                "providers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apiserver.providerListEntry"
+                    }
                 }
             }
         },

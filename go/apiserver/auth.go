@@ -1944,6 +1944,12 @@ func (api *AuthAPI) userFromBrowserSession(r *http.Request) (*models.User, error
 	}
 
 	// 2) Refresh-cookie path — the real browser navigation.
+	return api.userFromRefreshCookie(r)
+}
+
+// userFromRefreshCookie resolves the user from the refresh-token cookie alone.
+// It does not consume or rotate the token.
+func (api *AuthAPI) userFromRefreshCookie(r *http.Request) (*models.User, error) {
 	if api.refreshTokenRegistry == nil {
 		return nil, errors.New("refresh tokens not supported")
 	}

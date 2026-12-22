@@ -137,6 +137,7 @@ func OAuth(params OAuthParams, requireAuth func(http.Handler) http.Handler) func
 		r.Get("/mobile/providers", api.handleMobileProviders)
 		r.Get("/mobile/{provider}/start", api.handleMobileStart)
 		r.With(AuthLoginRateLimitMiddleware(api.auth.rateLimiter)).Post("/mobile/exchange", api.handleMobileExchange)
+		r.With(requireAuth, AuthLoginRateLimitMiddleware(api.auth.rateLimiter)).Post("/mobile/link", api.handleMobileLink)
 		r.Get("/{provider}/start", api.handleStart)
 		r.Get("/{provider}/callback", api.handleCallback)
 		// link/start authenticates via the refresh cookie inside the handler
@@ -156,22 +157,28 @@ func OAuth(params OAuthParams, requireAuth func(http.Handler) http.Handler) func
 // @Success 200 {object} providerListResponse "OK"
 // @Router /auth/oauth/providers [get]
 func (api *OAuthAPI) handleListProviders(w http.ResponseWriter, _ *http.Request) {
-	resp := providerListResponse{Providers: []providerListEntry{}}
-	if api.registry != nil {
-		for _, name := range api.registry.Enabled() {
-			displayName := displayNameFor(name)
-			if p, ok := api.registry.Get(name); ok {
-				if dn, ok := p.(oauthsvc.DisplayNamer); ok {
-					displayName = dn.DisplayName()
-				}
-			}
-			resp.Providers = append(resp.Providers, providerListEntry{
-				Name:        string(name),
-				DisplayName: displayName,
-			})
-		}
+	writeJSON(w, http.StatusOK, providerListResponse{Providers: api.enabledProviders()})
+}
+
+// enabledProviders lists the configured providers with their display names.
+func (api *OAuthAPI) enabledProviders() []providerListEntry {
+	providers := []providerListEntry{}
+	if api.registry == nil {
+		return providers
 	}
-	writeJSON(w, http.StatusOK, resp)
+	for _, name := range api.registry.Enabled() {
+		displayName := displayNameFor(name)
+		if p, ok := api.registry.Get(name); ok {
+			if dn, ok := p.(oauthsvc.DisplayNamer); ok {
+				displayName = dn.DisplayName()
+			}
+		}
+		providers = append(providers, providerListEntry{
+			Name:        string(name),
+			DisplayName: displayName,
+		})
+	}
+	return providers
 }
 
 // displayNameFor returns a human-friendly label for the provider. Kept
@@ -636,29 +643,60 @@ func (api *OAuthAPI) refuseOAuthSignUp(
 	target.reject(w, r, "registration_closed")
 }
 
+// Reasons attachIdentity refuses a link, apart from a failed read or write.
+var (
+	errLinkUserUnavailable = errors.New("oauth: the linking user is missing or inactive")
+	errLinkTenantMismatch  = errors.New("oauth: the linking user belongs to another tenant")
+	errLinkTaken           = errors.New("oauth: the provider account is linked to another user")
+)
+
 // completeLinkFlow attaches the provider identity to the user who initiated
-// the link request. Refuses if either:
-//   - the (provider, provider_user_id) row is already attached to a
-//     different user (cross-account fraud guard), or
-//   - the same provider is already attached to this user (no-op).
+// the link request and sends the browser back to the page it came from.
 func (api *OAuthAPI) completeLinkFlow(
 	w http.ResponseWriter, r *http.Request,
 	providerName models.OAuthProvider, profile oauthsvc.Profile,
 	st oauthsvc.State, tenantID string, method models.LoginMethod,
 ) {
+	_, err := api.attachIdentity(r, providerName, profile, st.LinkUserID, tenantID, method)
+	switch {
+	case errors.Is(err, errLinkUserUnavailable):
+		http.Error(w, "User account is not available", http.StatusForbidden)
+	case errors.Is(err, errLinkTenantMismatch):
+		http.Redirect(w, r, oauthErrorURL("tenant_mismatch", st.RedirectAfter), http.StatusFound)
+	case errors.Is(err, errLinkTaken):
+		http.Error(w, "This account is already linked to a different user", http.StatusConflict)
+	case err != nil:
+		http.Error(w, "OAuth link failed", http.StatusInternalServerError)
+	default:
+		// #nosec G710 -- the redirect target is a server-built relative path:
+		// st.RedirectAfter was passed through sanitizeAllowedRedirect (allow-list)
+		// in handleLinkStart before being signed into the state, and oauthLinkedURL
+		// only appends the server-controlled oauth_linked=<provider> query param.
+		// No untrusted host/scheme component is present.
+		http.Redirect(w, r, oauthLinkedURL(st.RedirectAfter, providerName), http.StatusFound)
+	}
+}
+
+// attachIdentity links the provider account to userID and returns the stored
+// row. An account that this user has linked already is returned as it is. It
+// refuses an account that another user has linked: that would let someone take
+// over an account by linking its provider. It mints no session.
+func (api *OAuthAPI) attachIdentity(
+	r *http.Request, providerName models.OAuthProvider, profile oauthsvc.Profile,
+	userID, tenantID string, method models.LoginMethod,
+) (*models.OAuthIdentity, error) {
 	// Normalize the provider email — same reason as completeSignInFlow
 	// (REV-1). The link path writes the email into user_oauth_identities;
 	// we don't want a row's email column to drift away from lowercase.
 	profile.Email = strings.ToLower(strings.TrimSpace(profile.Email))
 
-	user, err := api.userRegistry.Get(r.Context(), st.LinkUserID)
+	user, err := api.userRegistry.Get(r.Context(), userID)
 	if err != nil || user == nil || !user.IsActive {
-		slog.WarnContext(r.Context(), "OAuth link: user from state missing or inactive", "user_id", st.LinkUserID, "error", err)
-		http.Error(w, "User account is not available", http.StatusForbidden)
-		return
+		slog.WarnContext(r.Context(), "OAuth link: user missing or inactive", "user_id", userID, "error", err)
+		return nil, errLinkUserUnavailable
 	}
-	// SEC: reject cross-tenant link completions. The link flow takes the
-	// user ID from the signed state token, which was minted in handleLinkStart
+	// SEC: reject cross-tenant link completions. The web flow takes the user
+	// ID from the signed state token, which was minted in handleLinkStart
 	// against the user's session on tenant A. If the callback URL is then
 	// completed against tenant B's host (e.g. the user manually rewrote the
 	// callback host, or a stolen state replayed elsewhere), refuse to attach
@@ -669,59 +707,36 @@ func (api *OAuthAPI) completeLinkFlow(
 		slog.WarnContext(r.Context(), "OAuth link: cross-tenant link attempted",
 			"user_id", user.ID, "user_tenant_id", user.TenantID, "callback_tenant_id", tenantID, "provider", providerName)
 		api.auth.recordLoginEventWithMethod(r.Context(), tenantID, user.Email, &user.ID, models.LoginOutcomeTenantMismatch, method, r)
-		http.Redirect(w, r, oauthErrorURL("tenant_mismatch", st.RedirectAfter), http.StatusFound)
-		return
+		return nil, errLinkTenantMismatch
 	}
 
-	// Refuse if the same provider account is already linked to a
-	// different user — this would otherwise let a malicious user
-	// commandeer someone else's OAuth account.
-	existingIdentity, err := api.identityStore.GetByProviderSubject(r.Context(), providerName, profile.ProviderUserID)
+	identity, err := api.identityStore.GetByProviderSubject(r.Context(), providerName, profile.ProviderUserID)
 	if err != nil && !errors.Is(err, registry.ErrNotFound) {
 		slog.ErrorContext(r.Context(), "OAuth link: identity lookup failed", "provider", providerName, "error", err)
-		http.Error(w, "OAuth link failed", http.StatusInternalServerError)
-		return
+		return nil, err
 	}
-	if existingIdentity != nil && existingIdentity.UserID != user.ID {
+	if identity != nil && identity.UserID != user.ID {
 		slog.WarnContext(r.Context(), "OAuth link: provider account already attached to another user",
-			"user_id", user.ID, "existing_user_id", existingIdentity.UserID,
+			"user_id", user.ID, "existing_user_id", identity.UserID,
 			"provider", providerName)
-		http.Error(w, "This account is already linked to a different user", http.StatusConflict)
-		return
+		return nil, errLinkTaken
 	}
-	if existingIdentity != nil && existingIdentity.UserID == user.ID {
-		// Idempotent re-link — emit identity_linked so the audit reader
-		// doesn't count this as a fresh credential check (REV-8) and
-		// write a security-audit row (SEC-3) just like the create path.
-		api.auth.recordLoginEventWithMethod(r.Context(), tenantID, user.Email, &user.ID, models.LoginOutcomeIdentityLinked, method, r)
-		api.auth.logAuth(r.Context(), "oauth_link_added", &user.ID, &user.TenantID, true, r, nil)
-		// #nosec G710 -- the redirect target is a server-built relative path:
-		// st.RedirectAfter was passed through sanitizeAllowedRedirect (allow-list)
-		// in handleLinkStart before being signed into the state, and oauthLinkedURL
-		// only appends the server-controlled oauth_linked=<provider> query param.
-		// No untrusted host/scheme component is present.
-		http.Redirect(w, r, oauthLinkedURL(st.RedirectAfter, providerName), http.StatusFound)
-		return
+	if identity == nil {
+		identity, err = api.createIdentity(r.Context(), user, providerName, profile)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "OAuth link: persistence failed", "user_id", user.ID, "error", err)
+			return nil, err
+		}
+		slog.InfoContext(r.Context(), "OAuth identity linked", "user_id", user.ID, "provider", providerName)
 	}
-
-	if _, err := api.createIdentity(r.Context(), user, providerName, profile); err != nil {
-		slog.ErrorContext(r.Context(), "OAuth link: persistence failed", "user_id", user.ID, "error", err)
-		http.Error(w, "OAuth link failed", http.StatusInternalServerError)
-		return
-	}
-	// REV-8: distinct outcome so successful link events do not double-
-	// count as sign-ins in the audit history page.
+	// REV-8: a distinct outcome, so that a link does not count as a sign-in in
+	// the login history. A repeated link is recorded the same way.
 	api.auth.recordLoginEventWithMethod(r.Context(), tenantID, user.Email, &user.ID, models.LoginOutcomeIdentityLinked, method, r)
 	// SEC-3: mirror the audit pattern used elsewhere in auth.go for
 	// security-sensitive events so security ops can search a single
 	// stream for "OAuth provider attached to account".
 	api.auth.logAuth(r.Context(), "oauth_link_added", &user.ID, &user.TenantID, true, r, nil)
-	slog.InfoContext(r.Context(), "OAuth identity linked", "user_id", user.ID, "provider", providerName)
-	_ = method // method is informational here; the link path does not mint tokens.
-	// #nosec G710 -- see the idempotent-relink branch above: the target is a
-	// server-built relative path (allow-list-sanitized RedirectAfter + a
-	// server-controlled oauth_linked query param), not attacker-controlled.
-	http.Redirect(w, r, oauthLinkedURL(st.RedirectAfter, providerName), http.StatusFound)
+	return identity, nil
 }
 
 // completeOAuthLogin runs the same token-issue + cookie-write sequence as

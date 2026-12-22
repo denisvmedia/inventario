@@ -213,7 +213,7 @@
     <string name="sso_unavailable">Сервис входа недоступен. Попробуйте чуть позже.</string>
     <string name="sso_expired">Эта попытка входа истекла или уже использована. Начните заново.</string>
     <string name="sso_browser">Установите или включите браузер, чтобы войти через этот сервис.</string>
-    <string name="sso_link_required">Сначала войдите с паролем, затем подключите этот сервис в разделе «Связанные аккаунты» веб-версии.</string>
+    <string name="sso_link_required">Сначала войдите с паролем, затем свяжите этого провайдера в своём аккаунте, в разделе «Связанные аккаунты».</string>
     <string name="sso_pending_approval">Ваш аккаунт ожидает одобрения администратора.</string>
     <string name="activity">Активность</string>
     <string name="add">Добавить</string>
@@ -854,7 +854,13 @@
     <string name="save_to_phone">Сохранить на телефон</string>
     <string name="connected_accounts">Связанные аккаунты</string>
     <string name="connected_none">Нет</string>
-    <string name="connected_hint">Эти аккаунты открывают ваш аккаунт Inventario без пароля. Чтобы связать аккаунт, войдите через него один раз. Адрес почты должен совпадать.</string>
+    <string name="connected_hint">Эти аккаунты открывают ваш аккаунт Inventario без пароля.</string>
+    <string name="connected_by_sign_in">Чтобы связать ещё один аккаунт, войдите через него в Inventario один раз или свяжите его на веб-странице вашего сервера.</string>
+    <string name="connected_not">Не связан</string>
+    <string name="connect_provider">Связать</string>
+    <string name="connected_finishing">Связываем аккаунт…</string>
+    <string name="connected_done">Аккаунт %s связан</string>
+    <string name="sso_taken">Этот аккаунт уже открывает другой аккаунт Inventario. Сначала отвяжите его там.</string>
     <string name="disconnect">Отвязать</string>
     <string name="disconnect_confirmation">Войти через %s больше не получится. Сам аккаунт останется.</string>
     <string name="error_last_sign_in">Это единственный способ войти. Сначала задайте пароль или свяжите другой аккаунт.</string>

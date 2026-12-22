@@ -213,7 +213,7 @@
     <string name="sso_unavailable">The sign-in provider is unavailable. Try again in a moment.</string>
     <string name="sso_expired">This sign-in attempt expired or was already used. Start again.</string>
     <string name="sso_browser">Install or enable a browser to sign in with this provider.</string>
-    <string name="sso_link_required">Sign in with your password first, then connect this provider under Connected Accounts on the web.</string>
+    <string name="sso_link_required">Sign in with your password first, then connect this provider in your account, under Connected accounts.</string>
     <string name="sso_pending_approval">Your account is waiting for administrator approval.</string>
     <string name="activity">Activity</string>
     <string name="add">Add</string>
@@ -838,7 +838,13 @@
     <string name="save_to_phone">Save to phone</string>
     <string name="connected_accounts">Connected accounts</string>
     <string name="connected_none">None</string>
-    <string name="connected_hint">These accounts open your Inventario account without its password. To connect one, sign in with it once. Its email address must be the same as here.</string>
+    <string name="connected_hint">These accounts open your Inventario account without its password.</string>
+    <string name="connected_by_sign_in">To connect another one, sign in to Inventario with it once, or connect it on the web page of your server.</string>
+    <string name="connected_not">Not connected</string>
+    <string name="connect_provider">Connect</string>
+    <string name="connected_finishing">Connecting the account…</string>
+    <string name="connected_done">%s is connected</string>
+    <string name="sso_taken">This account already opens another Inventario account. Disconnect it there first.</string>
     <string name="disconnect">Disconnect</string>
     <string name="disconnect_confirmation">You will no longer be able to sign in with %s. The account itself stays.</string>
     <string name="error_last_sign_in">This is your only way to sign in. Set a password or connect another account first.</string>

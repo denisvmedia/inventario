@@ -11,7 +11,7 @@ GROUP = "/g/{groupSlug}"
 PATHS = {
     "/auth/login", "/auth/login/mfa", "/auth/logout", "/auth/refresh", "/auth/me", "/feature-flags", "/groups",
     "/auth/oauth/{provider}/callback",
-    "/auth/oauth/mobile/providers", "/auth/oauth/mobile/{provider}/start", "/auth/oauth/mobile/exchange",
+    "/auth/oauth/mobile/providers", "/auth/oauth/mobile/{provider}/start", "/auth/oauth/mobile/exchange", "/auth/oauth/mobile/link",
     "/files/download/files/{fileID}", "/files/download/thumbnails/{fileID}/{size}",
     *(GROUP + suffix for suffix in (
         "/areas", "/areas/{areaID}", "/locations", "/locations/{locationID}", "/item-types",

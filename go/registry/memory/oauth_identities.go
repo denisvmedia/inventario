@@ -37,6 +37,8 @@ func NewOAuthIdentityRegistry() *OAuthIdentityRegistry {
 // The (provider, provider_user_id) pair must be globally unique; a duplicate
 // returns ErrAlreadyExists so the callback can distinguish "first-time link"
 // from "already attached to some account" without an extra round-trip.
+// A user has one identity per provider, and a second one returns
+// ErrAlreadyExists too.
 //
 // The duplicate check + insert run under the same write lock so two
 // concurrent Create calls cannot both pass the check and insert a clashing
@@ -77,6 +79,16 @@ func (r *OAuthIdentityRegistry) Create(_ context.Context, oi models.OAuthIdentit
 			"provider", string(oi.Provider),
 			"provider_user_id", oi.ProviderUserID,
 		))
+	}
+
+	for pair := r.items.Oldest(); pair != nil; pair = pair.Next() {
+		if row := pair.Value; row.TenantID == oi.TenantID && row.UserID == oi.UserID && row.Provider == oi.Provider {
+			return nil, errxtrace.Classify(registry.ErrAlreadyExists, errx.Attrs(
+				"entity_type", "OAuthIdentity",
+				"provider", string(oi.Provider),
+				"user_id", oi.UserID,
+			))
+		}
 	}
 
 	r.items.Set(oi.ID, &oi)

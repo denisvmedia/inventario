@@ -1268,6 +1268,15 @@ definitions:
       grant:
         type: string
     type: object
+  apiserver.mobileProviderListResponse:
+    properties:
+      can_link:
+        type: boolean
+      providers:
+        items:
+          $ref: '#/definitions/apiserver.providerListEntry'
+        type: array
+    type: object
   apiserver.providerListEntry:
     properties:
       display_name:
@@ -11007,11 +11016,18 @@ paths:
         in: query
         name: client
         type: string
+      - description: Set to link to connect the provider to a signed-in account through
+          /auth/oauth/mobile/link
+        enum:
+        - link
+        in: query
+        name: purpose
+        type: string
       responses:
         "302":
           description: Redirect to the provider
         "400":
-          description: Invalid challenge or state
+          description: Invalid challenge, state, or purpose
           schema:
             type: string
         "404":
@@ -11060,6 +11076,51 @@ paths:
       summary: Finish native SSO sign-in
       tags:
       - oauth
+  /auth/oauth/mobile/link:
+    post:
+      consumes:
+      - application/json
+      description: Redeems a browser handoff that was started with purpose=link. The
+        request carries the access token and the refresh cookie of the same session.
+        The provider's email address does not have to match the account's.
+      parameters:
+      - description: Browser handoff and original verifier
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/apiserver.mobileOAuthExchange'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/apiserver.linkedIdentityEntry'
+        "400":
+          description: Invalid request, or an invalid, used, or expired grant
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+        "401":
+          description: Unauthorized
+          schema:
+            type: string
+        "403":
+          description: The session cannot connect a provider
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+        "409":
+          description: The provider account is connected to another user, or the user
+            has another account of this provider
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+        "415":
+          description: Expected application/json
+          schema:
+            $ref: '#/definitions/apiserver.mobileOAuthError'
+      summary: Connect an SSO provider to the signed-in account from a native app
+      tags:
+      - oauth
   /auth/oauth/mobile/providers:
     get:
       produces:
@@ -11068,7 +11129,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/apiserver.providerListResponse'
+            $ref: '#/definitions/apiserver.mobileProviderListResponse'
       summary: List SSO providers available to native apps
       tags:
       - oauth

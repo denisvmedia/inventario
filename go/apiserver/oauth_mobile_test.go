@@ -15,6 +15,7 @@ import (
 	"time"
 
 	qt "github.com/frankban/quicktest"
+	"github.com/golang-jwt/jwt/v5"
 
 	"go.5x5.cz/inventario/apiserver"
 	"go.5x5.cz/inventario/models"
@@ -34,7 +35,7 @@ func (p *singleUseOIDC) Exchange(_ context.Context, code, verifier string) (oaut
 	return p.profile, nil
 }
 
-func startMobileOAuth(c *qt.C, f *oauthFixture) (oauthsvc.PKCE, string, *url.URL, *http.Cookie, *singleUseOIDC) {
+func startMobileOAuth(c *qt.C, f *oauthFixture, purpose ...string) (oauthsvc.PKCE, string, *url.URL, *http.Cookie, *singleUseOIDC) {
 	c.Helper()
 	pkce, err := oauthsvc.NewPKCE()
 	c.Assert(err, qt.IsNil)
@@ -58,7 +59,11 @@ func startMobileOAuth(c *qt.C, f *oauthFixture) (oauthsvc.PKCE, string, *url.URL
 	providers := f.get("/auth/oauth/mobile/providers")
 	c.Assert(providers.Code, qt.Equals, http.StatusOK)
 	c.Assert(providers.Body.String(), qt.Contains, `"display_name":"Authelia"`)
+	c.Assert(providers.Body.String(), qt.Contains, `"can_link":true`)
 	query := url.Values{"code_challenge": {pkce.Challenge}, "state": {state.Verifier}}
+	if len(purpose) > 0 {
+		query["purpose"] = purpose
+	}
 	start := f.get("/auth/oauth/mobile/oidc/start?" + query.Encode())
 	c.Assert(start.Code, qt.Equals, http.StatusFound)
 	loc, err := url.Parse(start.Header().Get("Location"))
@@ -91,12 +96,28 @@ func mobileReturnQuery(c *qt.C, rec *httptest.ResponseRecorder, appState string)
 
 func mobileExchange(f *oauthFixture, grant, verifier string) *httptest.ResponseRecorder {
 	f.t.Helper()
+	return mobileRedeem(f, "/auth/oauth/mobile/exchange", grant, verifier, "")
+}
+
+func mobileLink(f *oauthFixture, grant, verifier, bearer string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	f.t.Helper()
+	return mobileRedeem(f, "/auth/oauth/mobile/link", grant, verifier, bearer, cookies...)
+}
+
+func mobileRedeem(f *oauthFixture, path, grant, verifier, bearer string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	f.t.Helper()
 	data, err := json.Marshal(map[string]string{"grant": grant, "code_verifier": verifier})
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/auth/oauth/mobile/exchange", bytes.NewReader(data))
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(data))
 	req.Header.Set("Content-Type", "application/json")
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for _, cookie := range cookies {
+		req.AddCookie(cookie)
+	}
 	rec := httptest.NewRecorder()
 	f.router.ServeHTTP(rec, req)
 	return rec
@@ -216,5 +237,148 @@ func TestOAuthMobileExchangeRequiresSameSiteJSONOrNativeClient(t *testing.T) {
 		rec := httptest.NewRecorder()
 		f.router.ServeHTTP(rec, req)
 		c.Assert(rec.Code, qt.Equals, tt.status)
+	}
+}
+
+// impersonationToken mints the access token of an operator who acts as user.
+func (f *oauthFixture) impersonationToken(user *models.User) string {
+	f.t.Helper()
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"jti":             "impersonation-session",
+		"user_id":         user.ID,
+		"token_type":      "access",
+		"imp":             true,
+		"impersonator_id": "operator",
+		"iat":             time.Now().Unix(),
+		"exp":             time.Now().Add(5 * time.Minute).Unix(),
+	})
+	signed, err := token.SignedString(f.jwtSecret)
+	if err != nil {
+		f.t.Fatalf("sign impersonation token: %v", err)
+	}
+	return signed
+}
+
+// mobileLinkGrant walks the browser part of a link and returns the grant that
+// the app receives.
+func mobileLinkGrant(c *qt.C, f *oauthFixture) (grant, verifier string, provider *singleUseOIDC) {
+	c.Helper()
+	pkce, appState, loc, cookie, provider := startMobileOAuth(c, f, "link")
+	query := url.Values{"state": {loc.Query().Get("state")}, "code": {"provider-issued-code"}}
+	rec := f.get("/auth/oauth/oidc/callback?"+query.Encode(), cookie)
+	c.Assert(rec.Body.String(), qt.Contains, "connect the account")
+	return mobileReturnQuery(c, rec, appState).Get("grant"), pkce.Verifier, provider
+}
+
+func TestOAuthMobileLinkConnectsProviderWithAnotherEmail(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	user := f.seedUser("bob@example.com", true)
+	grant, verifier, provider := mobileLinkGrant(c, f)
+	provider.profile.EmailVerified = false
+
+	rec := mobileLink(f, grant, verifier, f.bearerToken(user), f.refreshCookie(user))
+	c.Assert(rec.Code, qt.Equals, http.StatusOK)
+	c.Assert(rec.Header().Get("Cache-Control"), qt.Equals, "no-store")
+	c.Assert(rec.Header().Get("Set-Cookie"), qt.Equals, "")
+	c.Assert(rec.Body.String(), qt.Not(qt.Contains), "access_token")
+	var linked struct {
+		Provider string `json:"provider"`
+		Email    string `json:"email"`
+	}
+	c.Assert(json.Unmarshal(rec.Body.Bytes(), &linked), qt.IsNil)
+	c.Assert(linked.Provider, qt.Equals, "oidc")
+	c.Assert(linked.Email, qt.Equals, "alice@example.com")
+
+	rows := f.listIdentities(user)
+	c.Assert(rows, qt.HasLen, 1)
+	c.Assert(rows[0].ProviderUserID, qt.Equals, "authelia-member")
+	events := f.loginEvents()
+	c.Assert(events, qt.HasLen, 1)
+	c.Assert(events[0].Outcome, qt.Equals, models.LoginOutcomeIdentityLinked)
+
+	c.Assert(mobileLink(f, grant, verifier, f.bearerToken(user), f.refreshCookie(user)).Code, qt.Equals, http.StatusBadRequest)
+}
+
+func TestOAuthMobileLinkNeedsTheWholeSession(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	user := f.seedUser("bob@example.com", true)
+	other := f.seedUser("carol@example.com", true)
+	grant, verifier, provider := mobileLinkGrant(c, f)
+	marker := &http.Cookie{Name: "refresh_token", Value: "imp:session"} // #nosec G124 -- test-only request cookie.
+
+	for _, tt := range []struct {
+		name    string
+		bearer  string
+		cookies []*http.Cookie
+		status  int
+	}{
+		{"nothing", "", nil, http.StatusUnauthorized},
+		{"refresh cookie only", "", []*http.Cookie{f.refreshCookie(user)}, http.StatusUnauthorized},
+		{"access token only", f.bearerToken(user), nil, http.StatusForbidden},
+		{"another user's cookie", f.bearerToken(user), []*http.Cookie{f.refreshCookie(other)}, http.StatusForbidden},
+		{"expired cookie", f.bearerToken(user), []*http.Cookie{f.refreshCookieExpiring(user, time.Now().Add(-time.Minute))}, http.StatusForbidden},
+		{"impersonation token", f.impersonationToken(user), []*http.Cookie{f.refreshCookie(user)}, http.StatusForbidden},
+		{"impersonation cookie", f.bearerToken(user), []*http.Cookie{marker}, http.StatusForbidden},
+	} {
+		c.Run(tt.name, func(c *qt.C) {
+			c.Assert(mobileLink(f, grant, verifier, tt.bearer, tt.cookies...).Code, qt.Equals, tt.status)
+		})
+	}
+	c.Assert(provider.redeemed.Load(), qt.IsFalse)
+	c.Assert(f.listIdentities(user), qt.HasLen, 0)
+	c.Assert(f.listIdentities(other), qt.HasLen, 0)
+}
+
+func TestOAuthMobileGrantServesOnePurpose(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	user := f.seedUser("alice@example.com", true)
+
+	grant, verifier, provider := mobileLinkGrant(c, f)
+	c.Assert(mobileExchange(f, grant, verifier).Code, qt.Equals, http.StatusUnauthorized)
+	c.Assert(provider.redeemed.Load(), qt.IsFalse)
+
+	signIn := newOAuthFixture(t, oauthFixtureOpts{})
+	user = signIn.seedUser(user.Email, true)
+	pkce, appState, loc, cookie, provider := startMobileOAuth(c, signIn)
+	query := url.Values{"state": {loc.Query().Get("state")}, "code": {"provider-issued-code"}}
+	grant = mobileReturnQuery(c, signIn.get("/auth/oauth/oidc/callback?"+query.Encode(), cookie), appState).Get("grant")
+	rec := mobileLink(signIn, grant, pkce.Verifier, signIn.bearerToken(user), signIn.refreshCookie(user))
+	c.Assert(rec.Code, qt.Equals, http.StatusBadRequest)
+	c.Assert(rec.Body.String(), qt.Contains, "invalid_grant")
+	c.Assert(provider.redeemed.Load(), qt.IsFalse)
+
+	bad := signIn.get("/auth/oauth/mobile/oidc/start?" + url.Values{
+		"code_challenge": {pkce.Challenge}, "state": {appState}, "purpose": {"other"},
+	}.Encode())
+	c.Assert(bad.Code, qt.Equals, http.StatusBadRequest)
+}
+
+func TestOAuthMobileLinkRefusesTakenAccounts(t *testing.T) {
+	c := qt.New(t)
+	for _, tt := range []struct {
+		name string
+		seed func(f *oauthFixture, user *models.User)
+	}{
+		{"linked to another user", func(f *oauthFixture, _ *models.User) {
+			f.seedIdentity(f.seedUser("carol@example.com", true), models.OAuthProviderOIDC, "authelia-member", "alice@example.com")
+		}},
+		{"another account of the provider", func(f *oauthFixture, user *models.User) {
+			f.seedIdentity(user, models.OAuthProviderOIDC, "authelia-other", "bob@example.com")
+		}},
+	} {
+		c.Run(tt.name, func(c *qt.C) {
+			f := newOAuthFixture(t, oauthFixtureOpts{})
+			user := f.seedUser("bob@example.com", true)
+			tt.seed(f, user)
+			before := len(f.listIdentities(user))
+			grant, verifier, _ := mobileLinkGrant(c, f)
+			rec := mobileLink(f, grant, verifier, f.bearerToken(user), f.refreshCookie(user))
+			c.Assert(rec.Code, qt.Equals, http.StatusConflict)
+			c.Assert(rec.Body.String(), qt.Contains, "already_linked")
+			c.Assert(f.listIdentities(user), qt.HasLen, before)
+		})
 	}
 }
