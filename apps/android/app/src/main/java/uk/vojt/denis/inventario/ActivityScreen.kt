@@ -132,13 +132,13 @@ private fun ActivityList(
 }
 
 @Composable
-internal fun TrackingBadge(label: Int, warning: Boolean, modifier: Modifier = Modifier) {
+internal fun TrackingBadge(label: Int, warning: Boolean, modifier: Modifier = Modifier, onSelected: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = if (warning) colors.errorContainer else colors.secondaryContainer,
-        contentColor = if (warning) colors.onErrorContainer else colors.onSecondaryContainer,
+        color = if (warning) colors.errorContainer else if (onSelected) colors.surface else colors.secondaryContainer,
+        contentColor = if (warning) colors.onErrorContainer else if (onSelected) colors.onSurface else colors.onSecondaryContainer,
     ) {
         Text(stringResource(label), Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall, maxLines = 1)

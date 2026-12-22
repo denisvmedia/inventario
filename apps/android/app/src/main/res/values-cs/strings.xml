@@ -28,7 +28,6 @@
     <string name="unassigned">Nezařazeno</string>
     <string name="no_items">Žádné odpovídající položky</string>
     <string name="no_places">Zatím žádná umístění ani oblasti</string>
-    <string name="select_item">Vyberte položku a zobrazte její podrobnosti.</string>
     <string name="area">Oblast</string>
     <string name="brand">Značka</string>
     <string name="model">Model</string>

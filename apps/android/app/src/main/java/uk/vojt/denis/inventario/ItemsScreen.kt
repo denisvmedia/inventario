@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -32,7 +31,7 @@ import kotlinx.coroutines.flow.filter
 internal fun ItemsScreen(
     modifier: Modifier, group: Group, catalog: Catalog, query: CatalogQuery, change: (CatalogQuery) -> Unit,
     areas: List<Area>, places: List<Place>, types: List<ItemType>, layout: InventoryLayout, photos: Photos,
-    selected: String?, account: Account?, refresh: () -> Unit, open: (String) -> Unit, picked: Set<String>, pick: (Set<String>) -> Unit,
+    wide: Boolean, selected: String?, account: Account?, refresh: () -> Unit, open: (String) -> Unit, picked: Set<String>, pick: (Set<String>) -> Unit,
     act: (ItemTask) -> Unit, movable: Boolean, lookups: ItemLookups, saveView: () -> Unit, manageViews: () -> Unit,
     add: () -> Unit, scanItem: () -> Unit, scanLabel: () -> Unit, openSettings: (() -> Unit)?,
 ) {
@@ -44,19 +43,19 @@ internal fun ItemsScreen(
     var pulled by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(catalog.loading) { if (!catalog.loading) pulled = false }
-    BackHandler(enabled = !picking && (query.search.isNotEmpty() || query.filters > 0)) {
+    BackHandler(enabled = !picking && selected == null && (query.search.isNotEmpty() || query.filters > 0)) {
         change(if (query.search.isNotEmpty()) query.copy(search = "") else query.withoutFilters())
     }
     val rows = catalog.rows
     val noArea = stringResource(R.string.unassigned)
     fun location(item: Item): String? =
         areas.firstOrNull { it.id == item.areaId }?.let { areaName(it, places) } ?: if (item.areaId == null) noArea else null
-    val atTop by remember {
-        derivedStateOf { if (layout.showGrid) layout.grid.firstVisibleItemIndex == 0 else layout.list.firstVisibleItemIndex == 0 }
-    }
+    val view = layout.view(wide)
+    val atTop by remember(view) { derivedStateOf { layout.first(view) == 0 } }
+    SideEffect { layout.settle(view, wide, selected) }
 
     AppScreen(
-        modifier = modifier, atTop = { atTop }, back = if (picking) { { pick(emptySet()) } } else null, close = picking, hidesOnScroll = !picking,
+        modifier = modifier, atTop = { atTop }, back = if (picking) { { pick(emptySet()) } } else null, close = picking, hidesOnScroll = !picking, fill = true,
         actions = {
             if (picking) SelectionActions(act, { pick(catalog.rows.orEmpty().map(Item::id).toSet()) }, movable)
         },
@@ -92,14 +91,14 @@ internal fun ItemsScreen(
         val narrowed = query.search.isNotEmpty() || query.filters > 0
         val filters: @Composable () -> Unit = {
             Column {
-                if (rows?.isEmpty() != true || narrowed || catalog.loading) FilterRow(query, change, areas, types, lookups, places, layout.showGrid, openFilters = { filtering = true }, saveView, manageViews, toggle = {
+                if (rows?.isEmpty() != true || narrowed || catalog.loading) FilterRow(query, change, areas, types, lookups, places, view, openFilters = { filtering = true }, saveView, manageViews, toggle = {
                     haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     layout.toggle()
                 })
                 if (catalog.loading && !pulled && rows != null) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
                 FailureRow(catalog.failure, refresh)
                 when {
-                    rows == null && catalog.failure == null -> SkeletonRows()
+                    rows == null && catalog.failure == null -> if (view == ItemsView.Rows) SkeletonRows() else SkeletonCards()
                     rows?.isEmpty() == true && !catalog.loading -> {
                         EmptyInventory(Glyph.Box, stringResource(if (narrowed) R.string.no_items else R.string.empty_inventory),
                             if (narrowed || !group.canWrite) null else stringResource(R.string.empty_inventory_hint))
@@ -108,17 +107,20 @@ internal fun ItemsScreen(
             }
         }
         Refreshable(catalog.loading && pulled, { pulled = true; refresh() }, padding.calculateTopPadding()) {
-            if (layout.showGrid) LazyVerticalGrid(
-                GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), layout.grid, contentPadding = PaddingValues(
+            if (view != ItemsView.Rows) LazyVerticalGrid(
+                if (view == ItemsView.Tiles) PhotoColumns else CardColumns, Modifier.fillMaxSize(), layout.grid(view), contentPadding = PaddingValues(
                     start = 16.dp + start, end = 16.dp, top = spacing.calculateTopPadding(), bottom = spacing.calculateBottomPadding()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
             ) {
                 item(key = "filters", span = { GridItemSpan(maxLineSpan) }) { filters() }
                 items(rows.orEmpty(), key = Item::id) { item ->
                     Box(Modifier.animateItem()) {
-                        InventoryTile(item, photos.rememberCover(item.cover, CoverSize.Tile), location(item),
-                            item.id == selected, catalog.activity[item.id], if (picking) item.id in picked else null,
-                            if (group.canWrite) { { toggle(item.id) } } else null) { tap(item.id) }
+                        val photo = photos.rememberCover(item.cover, CoverSize.Tile)
+                        val mark = if (picking) item.id in picked else null
+                        val hold = if (group.canWrite) { { toggle(item.id) } } else null
+                        if (view == ItemsView.Tiles) InventoryTile(item, photo, location(item), item.id == selected,
+                            catalog.activity[item.id], mark, hold) { tap(item.id) }
+                        else InventoryCard(item, photo, location(item), group.currency, catalog.activity[item.id], mark, hold) { tap(item.id) }
                     }
                 }
                 if (catalog.hasMore) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
@@ -137,12 +139,10 @@ internal fun ItemsScreen(
             }
         }
         // The next page is requested before the end of the list comes into view.
-        LaunchedEffect(catalog, layout.showGrid) {
+        LaunchedEffect(catalog, view) {
             snapshotFlow {
                 val count = catalog.rows?.size ?: 0
-                val last = if (layout.showGrid) layout.grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-                else layout.list.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-                Triple(count, catalog.hasMore && !catalog.loading, (last ?: 0) >= count - 10)
+                Triple(count, catalog.hasMore && !catalog.loading, layout.last(view) >= count - 10)
             }.distinctUntilChanged().filter { (count, more, near) -> count > 0 && more && near }.collect { catalog.more() }
         }
     }
@@ -165,11 +165,11 @@ internal fun AccountButton(account: Account, open: () -> Unit) =
 @Composable
 private fun FilterRow(
     query: CatalogQuery, change: (CatalogQuery) -> Unit, areas: List<Area>, types: List<ItemType>, lookups: ItemLookups, places: List<Place>,
-    grid: Boolean, openFilters: () -> Unit, saveView: () -> Unit, manageViews: () -> Unit, toggle: () -> Unit,
+    view: ItemsView, openFilters: () -> Unit, saveView: () -> Unit, manageViews: () -> Unit, toggle: () -> Unit,
 ) {
     var views by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = if (grid) 0.dp else 16.dp, end = 8.dp),
+        LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(start = if (view == ItemsView.Rows) 16.dp else 0.dp, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "filters") {
                 FilterChip(query.filters > 0 || query.sort.isNotEmpty(), openFilters,
@@ -231,9 +231,9 @@ private fun FilterRow(
                     label = { Text(stringResource(R.string.unassigned)) })
             }
         }
-        IconButton(onClick = toggle, modifier = Modifier.padding(end = if (grid) 0.dp else 8.dp)) {
-            GlyphIcon(if (grid) Glyph.List else Glyph.Grid,
-                description = stringResource(if (grid) R.string.show_list else R.string.show_grid))
+        IconButton(onClick = toggle, modifier = Modifier.padding(end = if (view == ItemsView.Rows) 8.dp else 0.dp)) {
+            GlyphIcon(if (view == ItemsView.Tiles) Glyph.List else Glyph.Grid,
+                description = stringResource(if (view == ItemsView.Tiles) R.string.show_list else R.string.show_grid))
         }
     }
 }

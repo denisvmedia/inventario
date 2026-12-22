@@ -28,7 +28,6 @@
     <string name="unassigned">Без зоны</string>
     <string name="no_items">Ничего не найдено</string>
     <string name="no_places">Пока нет локаций и зон</string>
-    <string name="select_item">Выберите предмет, чтобы открыть его карточку.</string>
     <string name="area">Зона</string>
     <string name="brand">Марка</string>
     <string name="model">Модель</string>

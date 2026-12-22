@@ -119,8 +119,8 @@ internal fun InventarioTheme(content: @Composable () -> Unit) {
         else -> Day
     }
     MaterialTheme(colorScheme = colors, typography = InventoryType) {
-        CompositionLocalProvider(LocalAppearance provides appearance, LocalDark provides dark) {
-            SystemBarIcons(!dark)
+        CompositionLocalProvider(LocalAppearance provides appearance, LocalDark provides dark, LocalDarkBars provides remember { DarkBars() }) {
+            SystemBarIcons(dark)
             content()
         }
     }

@@ -55,38 +55,47 @@ internal fun rememberMutation(): Mutation {
     return remember { Mutation(scope) }
 }
 
-/** Dark icons of the system on a light app and the other way round. */
-@Composable
-internal fun SystemBarIcons(dark: Boolean) {
-    val view = LocalView.current
-    val window = (view.context as? Activity)?.window ?: return
-    LaunchedEffect(dark) {
-        WindowCompat.getInsetsController(window, view).run {
-            isAppearanceLightStatusBars = dark
-            isAppearanceLightNavigationBars = dark
-        }
-    }
-}
-
 /** Leaves both system bars clear, because the app draws its own background behind them. */
 internal fun ComponentActivity.drawBehindSystemBars() {
     val clear = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
     enableEdgeToEdge(clear, clear)
 }
 
+/** The screens that have a dark picture behind the system bars now. One can close after the next one has opened. */
+internal class DarkBars {
+    val status = mutableStateListOf<Any>()
+    val navigation = mutableStateListOf<Any>()
+}
+
+internal val LocalDarkBars = staticCompositionLocalOf<DarkBars> { error("No system bars") }
+
+/** System icons that are readable on a [dark] or light app and on the pictures of its screens. */
+@Composable
+internal fun SystemBarIcons(dark: Boolean) {
+    val view = LocalView.current
+    val window = (view.context as? Activity)?.window ?: return
+    val bars = LocalDarkBars.current
+    val status = !dark && bars.status.isEmpty()
+    val navigation = !dark && bars.navigation.isEmpty()
+    LaunchedEffect(status, navigation) {
+        WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = status
+            isAppearanceLightNavigationBars = navigation
+        }
+    }
+}
+
 /** White system icons while a picture is behind the status bar, or behind both bars on a [full] screen. */
 @Composable
 internal fun LightStatusBarIcons(onPicture: Boolean, full: Boolean = false) {
-    val window = (LocalView.current.context as? Activity)?.window ?: return
-    val view = LocalView.current
-    val dark = LocalDark.current
-    DisposableEffect(onPicture, dark) {
-        val bars = WindowCompat.getInsetsController(window, view)
-        bars.isAppearanceLightStatusBars = !dark && !onPicture
-        if (full) bars.isAppearanceLightNavigationBars = !dark && !onPicture
+    val bars = LocalDarkBars.current
+    DisposableEffect(onPicture, full) {
+        val screen = Any()
+        if (onPicture) bars.status += screen
+        if (onPicture && full) bars.navigation += screen
         onDispose {
-            bars.isAppearanceLightStatusBars = !dark
-            if (full) bars.isAppearanceLightNavigationBars = !dark
+            bars.status -= screen
+            bars.navigation -= screen
         }
     }
 }

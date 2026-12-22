@@ -28,7 +28,6 @@
     <string name="unassigned">Unassigned</string>
     <string name="no_items">No matching items</string>
     <string name="no_places">No locations or areas yet</string>
-    <string name="select_item">Select an item to see its details.</string>
     <string name="area">Area</string>
     <string name="brand">Brand</string>
     <string name="model">Model</string>

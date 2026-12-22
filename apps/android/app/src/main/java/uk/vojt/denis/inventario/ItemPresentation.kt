@@ -89,7 +89,41 @@ internal fun InventoryRow(
         }
         val marks = marks(item, activity)
         if (marks.isNotEmpty()) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            marks.take(2).forEach { (label, warning) -> TrackingBadge(label, warning) }
+            marks.take(2).forEach { (label, warning) -> TrackingBadge(label, warning, onSelected = isSelected || picked == true) }
+        }
+    }
+}
+
+/** An item on a wide screen: a large photo beside everything a row says, and the value. */
+@Composable
+internal fun InventoryCard(
+    item: Item, photo: Bitmap?, location: String?, currency: String, activity: ItemActivity?, picked: Boolean?,
+    hold: (() -> Unit)?, open: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().height(CardHeight).testTag("inventory-card").semantics { selected = picked == true }
+            .clip(RoundedCornerShape(18.dp)).background(if (picked == true) colors.secondaryContainer else colors.surfaceContainerLow)
+            .pressable(open, hold),
+    ) {
+        Box(Modifier.size(CardHeight).background(colors.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            if (photo != null) Image(
+                photo.asImageBitmap(), null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().sharedPhoto(item.cover?.let { photoKey(item.id, it.fileId) }).testTag("inventory-card-photo"),
+            ) else GlyphIcon(itemGlyph(item.type), Modifier.size(44.dp), tint = colors.onSurfaceVariant)
+            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(8.dp))
+            Column(Modifier.align(Alignment.BottomStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                marks(item, activity).take(2).forEach { (label, warning) -> TrackingBadge(label, warning) }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (location != null) Text(location, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.asset, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            val value = item.currentPrice.takeIf { (it.toBigDecimalOrNull()?.signum() ?: 0) > 0 }
+            if (value != null) Text(money(value, currency), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
     }
 }

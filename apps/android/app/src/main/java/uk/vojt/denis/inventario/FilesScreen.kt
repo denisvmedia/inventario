@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -116,7 +115,7 @@ internal fun FilesScreen(
         val rows = list.rows.orEmpty()
         Refreshable(list.pulled, { list.pulled = true; refresh() }, padding.calculateTopPadding()) {
             if (type == "image" && rows.isNotEmpty()) LazyVerticalGrid(
-                GridCells.Adaptive(108.dp), Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp),
+                PhotoColumns, Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
                 contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
             ) {

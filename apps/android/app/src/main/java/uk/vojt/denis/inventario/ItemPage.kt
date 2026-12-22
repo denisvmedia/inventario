@@ -1,7 +1,10 @@
 package uk.vojt.denis.inventario
 
 import android.content.ClipData
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +88,7 @@ private suspend fun InventoryApi.itemExtras(group: String, id: String): ItemExtr
 internal fun ItemPage(
     modifier: Modifier, id: String, group: Group, endpoint: Endpoint, api: InventoryApi, photos: Photos, catalog: Catalog,
     places: List<Place>, areas: List<Area>, types: List<ItemType>, reload: Int, uploading: Int,
-    back: (() -> Unit)?, refresh: () -> Unit, edit: () -> Unit, deleted: () -> Unit, openArea: (String) -> Unit, openItem: (String) -> Unit,
+    back: () -> Unit, besideList: Boolean, besideRail: Boolean, refresh: () -> Unit, edit: () -> Unit, deleted: () -> Unit, openArea: (String) -> Unit, openItem: (String) -> Unit,
     attach: () -> Unit, view: (List<Attachment>, Int, Item) -> Unit, more: (ItemTask) -> Unit, lookups: ItemLookups,
     message: SnackbarHostState,
 ) {
@@ -115,7 +119,7 @@ internal fun ItemPage(
     }
     val item = loaded ?: catalog.find(id)
     if (item == null) {
-        AppScreen({}, modifier, back, fill = true) { padding ->
+        AppScreen({}, modifier, back, close = besideList, fill = true) { padding ->
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 if (failure == null) CircularProgressIndicator() else FailureRow(failure, refresh)
             }
@@ -153,7 +157,8 @@ internal fun ItemPage(
     val colors = MaterialTheme.colorScheme
     val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
     val barColor by animateColorAsState(if (covered) colors.surface else Color.Transparent, label = "bar")
-    LightStatusBarIcons(!covered)
+    // A photo that does not take the whole width starts below the status bar, whose icons are over other things too.
+    LightStatusBarIcons(!covered && !besideRail)
 
     Scaffold(
         modifier.onSizeChanged { beside = with(density) { it.width.toDp() } >= 840.dp && pictures.isNotEmpty() },
@@ -177,7 +182,7 @@ internal fun ItemPage(
                 ) {
                     item(key = "photos") {
                         if (pictures.isEmpty() || beside) Spacer(Modifier.padding(top = 64.dp).windowInsetsTopHeight(WindowInsets.statusBars))
-                        else PhotoStrip(item, pictures, photos) { view(files, it, item) }
+                        else PhotoStrip(item, pictures, photos, if (besideRail) Modifier.statusBarsPadding() else Modifier) { view(files, it, item) }
                     }
                     item(key = "title") {
                         ItemHeading(item, group, areas.firstOrNull { it.id == item.areaId }, places, openArea)
@@ -190,8 +195,13 @@ internal fun ItemPage(
                     }
                     val open = extras?.care.orEmpty().filter(CareRecord::open)
                     val (urgent, care) = open.partition { it.kind == CareKind.Loan || it.kind == CareKind.Service }
-                    if (group.canWrite && extras != null && item.status == ItemStatus.InUse.code) item(key = "actions") {
-                        CareActions(CareKind.entries.filter { kind -> urgent.none { it.kind == kind } }) { step = CareStep(it) }
+                    if (group.canWrite && item.status == ItemStatus.InUse.code) item(key = "actions") {
+                        // The place is kept while the records load, so that nothing below moves.
+                        Column(Modifier.fillMaxWidth().height(64.dp)) {
+                            AnimatedVisibility(extras != null, enter = fadeIn(), exit = fadeOut()) {
+                                CareActions(CareKind.entries.filter { kind -> urgent.none { it.kind == kind } }) { step = CareStep(it) }
+                            }
+                        }
                     }
                     items(urgent, key = { "care-${it.record.id}" }) { entry -> CareEntry(entry, group, ::openLink) { step = it } }
                     item(key = "warranty") { ItemWarranty(item, extras, refresh) }
@@ -255,7 +265,9 @@ internal fun ItemPage(
             TopAppBar(
                 title = { if (covered && (pictures.isNotEmpty() && !beside || !atTop)) ScreenTitle(item.name) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
-                navigationIcon = { if (back != null) BarButton(Glyph.Back, R.string.back, covered, back) },
+                navigationIcon = {
+                    if (besideList) BarButton(Glyph.Close, R.string.close, covered, back) else BarButton(Glyph.Back, R.string.back, covered, back)
+                },
                 actions = {
                     if (group.canWrite && pictures.isNotEmpty()) BarButton(Glyph.Camera, R.string.add_photo, covered, attach)
                     Box {
@@ -326,7 +338,9 @@ private fun PhotoStrip(
     val current by rememberUpdatedState(pictures)
     val pager = rememberPagerState { current.size }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val height = if (beside) maxHeight else (maxWidth * 0.86f).coerceAtMost(400.dp)
+        // On a low screen, such as a phone on its side, the name stays in view below the photo.
+        val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+        val height = if (beside) maxHeight else minOf(maxWidth * 0.86f, 400.dp, window * 0.5f)
         HorizontalPager(pager, Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceContainer),
             key = { current.getOrNull(it)?.id ?: it }, beyondViewportPageCount = 1) { page ->
             val picture = current.getOrNull(page) ?: return@HorizontalPager

@@ -3,6 +3,7 @@ package uk.vojt.denis.inventario
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -14,13 +15,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
@@ -322,11 +330,13 @@ private fun InventoryWorkspace(
         }
         val root = Tab.entries.any { it.route == route }
         val immersive = route == "viewer"
+        // On a wide screen the list fills the window until an item is opened, and then makes room for it.
+        val besideList = split && route == ITEM && nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route }
         fun go(tab: Tab) {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             // A second tap on the open tab returns it to the top.
             if (tab == Tab.Items && route == tab.route) scope.launch {
-                if (layout.showGrid) layout.grid.animateScrollToItem(0) else layout.list.animateScrollToItem(0)
+                layout.scrollToTop()
             } else if (route != tab.route) nav.goTo(tab.route)
         }
         Row(Modifier.fillMaxSize().then(if (immersive) Modifier else
@@ -359,9 +369,9 @@ private fun InventoryWorkspace(
                 }
 
                 @Composable
-                fun items(modifier: Modifier, selected: String?) = ItemsScreen(
+                fun items(modifier: Modifier, wide: Boolean, selected: String?) = ItemsScreen(
                     modifier, group, catalog, query, ::search, areas.orEmpty(), places.orEmpty(), types, layout, photos,
-                    selected, account, { reload++ }, ::openItem, picked, { picked = it }, { start(it, picked.toList()) }, lookups.movable, lookups,
+                    wide, selected, account, { reload++ }, ::openItem, picked, { picked = it }, { start(it, picked.toList()) }, lookups.movable, lookups,
                     saveView = { savingView = true }, manageViews = { nav.navigate("views") }, add = { enter(emptyList()) },
                     scanItem = { camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList()) }, ::enter) },
                     scanLabel = { camera = CameraRequest(CameraPurpose.Label, 1) {} },
@@ -369,11 +379,11 @@ private fun InventoryWorkspace(
                 )
 
                 @Composable
-                fun details(id: String, modifier: Modifier, back: (() -> Unit)?) {
+                fun details(id: String, modifier: Modifier, beside: Boolean) {
                     var attaching by rememberSaveable { mutableStateOf(false) }
                     ItemPage(
                         modifier, id, group, active.connection.endpoint, api, photos, catalog, places.orEmpty(),
-                        areas.orEmpty(), types, reload, uploads.pending(id), back, { reload++ },
+                        areas.orEmpty(), types, reload, uploads.pending(id), { nav.popBackStack() }, beside, rail, { reload++ },
                         edit = { nav.navigate("edit/${encodeRoute(id)}") },
                         deleted = {
                             reload++
@@ -423,35 +433,28 @@ private fun InventoryWorkspace(
 
                 NavHost(
                     nav, startDestination = Tab.Items.route, modifier = Modifier.fillMaxSize(),
-                    enterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else
+                    enterTransition = { if (split && isListAndItem()) slideInHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeIn(tween(210, 60)) else if (isTabSwitch()) fadeIn(tween(210, 60)) else
                         slideInHorizontally(tween(320)) { it / 6 } + fadeIn(tween(210, 40)) },
                     exitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else
                         slideOutHorizontally(tween(320)) { -it / 6 } + fadeOut(tween(160)) },
                     popEnterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else
                         slideInHorizontally(tween(320)) { -it / 6 } + fadeIn(tween(210, 40)) },
-                    popExitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else
+                    popExitTransition = { if (split && isListAndItem()) slideOutHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeOut(tween(PANE_MOTION)) else if (isTabSwitch()) fadeOut(tween(90)) else
                         slideOutHorizontally(tween(320)) { it / 6 } + fadeOut(tween(160)) },
                 ) {
                     composable(Tab.Items.route) {
                         Pane(root = true) {
-                            if (split && !layout.showGrid) Row(Modifier.fillMaxSize()) {
-                                items(Modifier.width(listWidth), null)
-                                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                    EmptyInventory(Glyph.Box, stringResource(R.string.select_item))
-                                }
-                            } else items(Modifier.fillMaxSize(), null)
+                            // On a wide screen the list lies over this place, see ListPane.
+                            if (!split) items(Modifier.fillMaxSize(), rail, null)
                         }
                     }
-                    composable("item/{id}") { entry ->
+                    composable(ITEM) { entry ->
                         val id = entry.id()
-                        val fromItems = nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route }
+                        val beside = split && remember(entry.id) { nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route } }
                         Pane {
-                            if (split && fromItems && !layout.showGrid) Row(Modifier.fillMaxSize()) {
-                                items(Modifier.width(listWidth), id)
-                                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                key(id) { details(id, Modifier.weight(1f), null) }
-                            } else details(id, Modifier.fillMaxSize()) { nav.popBackStack() }
+                            Box(Modifier.fillMaxSize().padding(start = if (beside) listWidth else 0.dp)) {
+                                key(id) { details(id, Modifier.fillMaxSize(), beside) }
+                            }
                         }
                     }
                     composable("viewer", enterTransition = { fadeIn(tween(240)) }, exitTransition = { fadeOut(tween(200)) },
@@ -581,6 +584,16 @@ private fun InventoryWorkspace(
                         }
                     }
                 }
+                val listShown = split && (route == Tab.Items.route || besideList)
+                // While another page covers the list, it keeps its last shape.
+                var shownItem by remember { mutableStateOf<String?>(null) }
+                if (listShown) shownItem = if (besideList) destination?.id() else null
+                AnimatedVisibility(listShown, enter = fadeIn(tween(210)), exit = fadeOut(tween(160))) {
+                    val bars = WindowInsets.navigationBars
+                    CompositionLocalProvider(LocalPhotos provides photos, LocalBottomSpace provides bars) {
+                        ListPane(shownItem != null, listWidth) { items(Modifier.fillMaxSize(), shownItem == null, shownItem) }
+                    }
+                }
             }
         }
         // Navigation buttons need a background; the gesture bar does not take space from the content.
@@ -599,7 +612,7 @@ private fun InventoryWorkspace(
         val lift = when (route) {
             Tab.Items.route -> if (group.canWrite) 124.dp else 0.dp
             Tab.Places.route -> if (group.canManagePlaces) 72.dp else 0.dp
-            Tab.Files.route, "item/{id}" -> if (group.canWrite) 72.dp else 0.dp
+            Tab.Files.route, ITEM -> if (group.canWrite) 72.dp else 0.dp
             else -> 0.dp
         } + if (!rail && root) BottomBarHeight else 0.dp
         SnackbarHost(message, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = lift))
@@ -618,7 +631,7 @@ private fun InventoryWorkspace(
             picked = emptySet()
             reload++
             // An item that left the inventory has no page to return to.
-            if (current in setOf(ItemTask.Trash, ItemTask.Move) && result.changed.isNotEmpty() && nav.currentDestination?.route == "item/{id}") {
+            if (current in setOf(ItemTask.Trash, ItemTask.Move) && result.changed.isNotEmpty() && nav.currentDestination?.route == ITEM) {
                 nav.popBackStack()
             }
             if (result.failed.isNotEmpty()) refused = result
@@ -635,6 +648,31 @@ private fun InventoryWorkspace(
     }
 }
 
+private const val ITEM = "item/{id}"
+private const val PANE_MOTION = 260
+
+/**
+ * The list of a wide screen. It is as wide as the window, or [narrow] while an item is [open] beside it. Its content
+ * takes the new width at once and only the edge moves, so the list is laid out one time and not on every frame.
+ */
+@Composable
+private fun ListPane(open: Boolean, narrow: Dp, content: @Composable () -> Unit) {
+    val share by animateFloatAsState(if (open) 1f else 0f, tween(PANE_MOTION), label = "list")
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxHeight().clipToBounds().background(colors.surface).drawWithContent {
+            drawContent()
+            val line = 1.dp.toPx()
+            drawRect(colors.outlineVariant.copy(alpha = share), Offset(size.width - line, 0f), Size(line, size.height))
+        }.layout { measurable, constraints ->
+            val full = constraints.maxWidth
+            val width = if (open) narrow.roundToPx() else full
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(lerp(full, narrow.roundToPx(), share), placeable.height) { placeable.place(0, 0) }
+        },
+    ) { content() }
+}
+
 private fun NavBackStackEntry.id(): String = arguments?.getString("id").orEmpty()
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
@@ -643,7 +681,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boo
 }
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.isListAndItem(): Boolean {
-    val pair = setOf(Tab.Items.route, "item/{id}")
+    val pair = setOf(Tab.Items.route, ITEM)
     return initialState.destination.route in pair && targetState.destination.route in pair
 }
 

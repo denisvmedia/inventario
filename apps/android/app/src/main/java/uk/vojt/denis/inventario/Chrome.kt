@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.filter
 
@@ -135,6 +136,19 @@ internal fun PaddingValues.withButton(): PaddingValues {
 
 /** One column of rows on a phone, more of them on a wide screen. */
 internal val RowColumns = GridCells.Adaptive(340.dp)
+
+/** Item cards of a wide screen. */
+internal val CardColumns = GridCells.Adaptive(320.dp)
+internal val CardGap = 10.dp
+internal val CardHeight = 132.dp
+
+/** Three photos in a row on a phone, and larger ones where there is room. */
+internal val PhotoColumns = object : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val least = if (availableSize < 520.dp.roundToPx()) 108.dp else 156.dp
+        return with(GridCells.Adaptive(least)) { calculateCrossAxisCellSizes(availableSize, spacing) }
+    }
+}
 internal val FullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** Pull to refresh with its spinner below the app bar. */
@@ -294,6 +308,25 @@ internal fun FailureRow(failure: Failure?, retry: () -> Unit, modifier: Modifier
 }
 
 /** Placeholder rows for the first load. */
+/** Stands in for the cards or tiles while they load. */
+@Composable
+internal fun SkeletonCards() = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val pulse by rememberInfiniteTransition(label = "loading").animateFloat(
+        0.45f, 1f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "loading",
+    )
+    val columns = ((maxWidth + CardGap) / (320.dp + CardGap)).toInt().coerceAtLeast(1)
+    Column(Modifier.graphicsLayer { alpha = pulse }.padding(top = CardGap), verticalArrangement = Arrangement.spacedBy(CardGap)) {
+        repeat(6) {
+            Row(horizontalArrangement = Arrangement.spacedBy(CardGap)) {
+                repeat(columns) {
+                    Box(Modifier.weight(1f).height(CardHeight)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(18.dp)))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun SkeletonRows(count: Int = 9) {
     val pulse by rememberInfiniteTransition(label = "loading").animateFloat(
