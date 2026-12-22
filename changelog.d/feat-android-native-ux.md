@@ -20,6 +20,10 @@
 - Photos and files added in the Android app without a connection wait on the
   phone and upload when the server can be reached again
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- **Server administration** in the Android app is the back office for operators:
+  tenants, their users and inventories, recognition settings, failed background
+  tasks, and signing in as a user for support
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
 
 ### Changed
 
