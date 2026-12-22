@@ -153,7 +153,7 @@ internal fun BackupScreen(
                         }
                     }
                 }
-                val counts = listOf("location_count" to R.string.places, "area_count" to R.string.area, "commodity_count" to R.string.items,
+                val counts = listOf("location_count" to R.string.backup_places, "area_count" to R.string.areas, "commodity_count" to R.string.items,
                     "file_count" to R.string.files).filter { backup.int(it.first) > 0 }
                 items(counts) { (key, label) ->
                     ListItem(headlineContent = { Text(stringResource(label)) }, trailingContent = { Text(backup.int(key).toString()) })
@@ -175,7 +175,7 @@ internal fun BackupScreen(
                         trailingContent = if (restore.text("status") in working) { { CircularProgressIndicator(Modifier.size(24.dp)) } } else null,
                     )
                 }
-                item { SheetAction(Glyph.Delete, stringResource(R.string.delete_backup), danger = true) { step = "delete" } }
+                item { SheetAction(Glyph.Delete, stringResource(R.string.delete_backup), danger = true, edge = 16.dp) { step = "delete" } }
             }
         }
     }

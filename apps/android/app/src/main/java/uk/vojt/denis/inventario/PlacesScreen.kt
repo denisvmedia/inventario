@@ -64,17 +64,14 @@ internal fun PlacesScreen(
                                 if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (group.canManagePlaces) {
-                                IconButton(onClick = { edit(true, parent = place.id) }) {
-                                    GlyphIcon(Glyph.Add, description = stringResource(R.string.add_area_to, place.name))
-                                }
-                                if (areas.orEmpty().any { it.locationId == place.id }) IconButton(onClick = {
+                            RowMenu(place.name, listOfNotNull(
+                                PlaceAction(Glyph.Box, R.string.show_items) { openPlace(place.id) },
+                                PlaceAction(Glyph.Add, R.string.add_area) { edit(true, parent = place.id) }.takeIf { group.canManagePlaces },
+                                PlaceAction(Glyph.Edit, R.string.edit) { edit(false, place.id) }.takeIf { group.canManagePlaces },
+                                PlaceAction(Glyph.Qr, R.string.print_labels) {
                                     printLabels(areas.orEmpty().filter { it.locationId == place.id }.map(Area::id))
-                                }) { GlyphIcon(Glyph.Qr, description = stringResource(R.string.print_labels)) }
-                                IconButton(onClick = { edit(false, place.id) }) {
-                                    GlyphIcon(Glyph.Edit, Modifier.size(20.dp), stringResource(R.string.edit_named_place, place.name))
-                                }
-                            }
+                                }.takeIf { areas.orEmpty().any { it.locationId == place.id } },
+                            ))
                         }
                     }
                     val inside = areas.orEmpty().filter { it.locationId == place.id }
@@ -86,9 +83,10 @@ internal fun PlacesScreen(
                         ListItem(
                             headlineContent = { Text(area.name) }, leadingContent = { GlyphTile(Glyph.Place) },
                             trailingContent = {
-                                if (group.canManagePlaces) IconButton(onClick = { edit(true, area.id, place.id) }) {
-                                    GlyphIcon(Glyph.Edit, Modifier.size(20.dp), stringResource(R.string.edit_named_place, area.name))
-                                }
+                                RowMenu(area.name, listOfNotNull(
+                                    PlaceAction(Glyph.Edit, R.string.edit) { edit(true, area.id, place.id) }.takeIf { group.canManagePlaces },
+                                    PlaceAction(Glyph.Qr, R.string.print_label) { printLabels(listOf(area.id)) },
+                                ))
                             },
                             modifier = Modifier.animateItem().combinedClickable(onLongClick = if (group.canManagePlaces) { {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -112,4 +110,20 @@ internal fun PlacesScreen(
             reload()
         },
     )
+}
+
+private class PlaceAction(val glyph: Glyph, val label: Int, val run: () -> Unit)
+
+@Composable
+private fun RowMenu(name: String, actions: List<PlaceAction>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { GlyphIcon(Glyph.More, description = stringResource(R.string.actions_for, name)) }
+        DropdownMenu(open, { open = false }) {
+            actions.forEach { action ->
+                DropdownMenuItem({ Text(stringResource(action.label)) }, leadingIcon = { GlyphIcon(action.glyph) },
+                    onClick = { open = false; action.run() })
+            }
+        }
+    }
 }

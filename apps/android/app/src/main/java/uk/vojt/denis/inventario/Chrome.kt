@@ -188,14 +188,15 @@ internal fun AppSheet(dismiss: () -> Unit, title: String? = null, content: @Comp
 
 @Composable
 internal fun SheetAction(
-    glyph: Glyph, label: String, description: String? = null, danger: Boolean = false, enabled: Boolean = true, click: () -> Unit,
+    glyph: Glyph, label: String, description: String? = null, danger: Boolean = false, enabled: Boolean = true,
+    edge: androidx.compose.ui.unit.Dp = 24.dp, click: () -> Unit,
 ) {
     val tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     ListItem(
         headlineContent = { Text(label, color = tint) },
         supportingContent = description?.let { { Text(it) } },
         leadingContent = { GlyphIcon(glyph, tint = if (danger) tint else MaterialTheme.colorScheme.primary) },
-        modifier = Modifier.clickable(enabled = enabled, onClick = click).padding(horizontal = 8.dp),
+        modifier = Modifier.clickable(enabled = enabled, onClick = click).padding(horizontal = edge - 16.dp),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
@@ -234,7 +235,7 @@ internal fun AreaSheet(
             places.forEach { place ->
                 val inside = areas.filter { it.locationId == place.id }
                 if (inside.isNotEmpty()) {
-                    item(key = "place-${place.id}") { SectionLabel(place.name) }
+                    item(key = "place-${place.id}") { SectionLabel(place.name, 24.dp) }
                     items(inside, key = Area::id) { area ->
                         ChoiceRow(Choice(area.id, area.name, Glyph.Place), area.id == chosen) { choose(area.id) }
                     }
@@ -244,9 +245,10 @@ internal fun AreaSheet(
     }
 }
 
+/** [edge] is the margin of the rows below: 16 dp on a screen, 24 dp in a sheet. */
 @Composable
-internal fun SectionLabel(text: String, modifier: Modifier = Modifier) = Text(
-    text, modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+internal fun SectionLabel(text: String, edge: androidx.compose.ui.unit.Dp = 16.dp) = Text(
+    text, Modifier.padding(start = edge, end = edge, top = 16.dp, bottom = 4.dp).semantics { heading() },
     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
 )
 

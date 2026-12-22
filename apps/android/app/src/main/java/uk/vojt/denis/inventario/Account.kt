@@ -86,11 +86,11 @@ internal fun AccountScreen(
                     if (step.isEmpty()) ErrorText(mutation.failure)
                 }
                 SettingsRow(Glyph.Edit, stringResource(R.string.edit_profile), stringResource(R.string.edit_profile_hint)) { step = "profile" }
-                SettingsRow(Glyph.Key, stringResource(R.string.change_password), null) { step = "password" }
-                SettingsRow(Glyph.Lock, stringResource(R.string.two_step), mfa?.let { twoStepState(it) }) { open("two-step") }
+                SettingsRow(Glyph.Lock, stringResource(R.string.change_password), null) { step = "password" }
+                SettingsRow(Glyph.Shield, stringResource(R.string.two_step), mfa?.let { twoStepState(it) }) { open("two-step") }
                 SettingsRow(Glyph.Devices, stringResource(R.string.sessions), stringResource(R.string.sessions_hint)) { open("sessions") }
                 SettingsRow(Glyph.History, stringResource(R.string.login_history), stringResource(R.string.login_history_hint)) { open("login-history") }
-                SettingsRow(Glyph.Qr, stringResource(R.string.api_tokens), stringResource(R.string.api_tokens_hint)) { open("api-tokens") }
+                SettingsRow(Glyph.Key, stringResource(R.string.api_tokens), stringResource(R.string.api_tokens_hint)) { open("api-tokens") }
                 SettingsRow(Glyph.Backup, stringResource(R.string.personal_export), stringResource(R.string.personal_export_hint)) { open("personal-export") }
             }
         }
@@ -369,14 +369,12 @@ internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
 }
 
 @Composable
-internal fun ApiTokensScreen(api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
+internal fun ApiTokensScreen(api: InventoryApi, groups: List<Group>, message: SnackbarHostState, back: () -> Unit) {
     val mutation = rememberMutation()
     val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of) }
-    val (mfa, _, _) = rememberLoaded { api.call("auth", "mfa", "status") }
     var creating by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Record?>(null) }
     var secret by remember { mutableStateOf("") }
-    val scopes = listOf("read_only" to R.string.token_read, "read_write" to R.string.token_write, "intake" to R.string.token_intake)
     fun close() { creating = false; removing = null; mutation.reset() }
     AppScreen({ ScreenTitle(stringResource(R.string.api_tokens)) }, back = back, fab = {
         ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.create_token)) },
@@ -400,7 +398,8 @@ internal fun ApiTokensScreen(api: InventoryApi, message: SnackbarHostState, back
                 ListItem(
                     headlineContent = { Text(token.text("name")) },
                     supportingContent = {
-                        Text(listOfNotNull(scopes.firstOrNull { it.first == token.text("scope") }?.let { stringResource(it.second) },
+                        Text(listOfNotNull(tokenScopes.firstOrNull { it.first == token.text("scope") }?.let { stringResource(it.second) },
+                            groups.firstOrNull { it.id == token.text("group_id") }?.name,
                             when {
                                 token.flag("expired") -> stringResource(R.string.token_expired)
                                 token.text("expires_at").isNotBlank() -> stringResource(R.string.token_until, trackingDate(token.text("expires_at")))
@@ -417,21 +416,10 @@ internal fun ApiTokensScreen(api: InventoryApi, message: SnackbarHostState, back
             }
         }
     }
-    if (creating) FormSheet(stringResource(R.string.create_token), listOfNotNull(
-        FormLine("name", R.string.token_name, required = true, limit = 100),
-        FormLine("scope", R.string.token_scope, Input.Choice, required = true, glyph = Glyph.Key,
-            choices = scopes.map { (key, label) -> Choice(key, stringResource(label)) }),
-        FormLine("expires_at", R.string.token_expiry, Input.Date),
-        FormLine("current_password", R.string.current_password, Input.Password, required = true),
-        FormLine("totp_code", R.string.verification_code, Input.Password, required = true).takeIf { mfa?.text("state") == "active" },
-    ), mapOf("scope" to "read_only", "expires_at" to LocalDate.now().plusDays(90).toString()), mutation, ::close, R.string.create) { values ->
-        mutation.run({ close(); reload() }) {
-            val body = org.json.JSONObject(values.filterValues(String::isNotBlank))
-            values["expires_at"]?.takeIf(String::isNotBlank)?.let { day ->
-                body.put("expires_at", LocalDate.parse(day).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toString())
-            }
-            secret = api.call("users", "me", "api-tokens", method = "POST", body = body).text("secret")
-        }
+    if (creating) TokenSheet(api, groups, null, "", ::close) {
+        close()
+        secret = it
+        reload()
     }
     val token = removing
     if (token != null) ConfirmInventoryAction(R.string.revoke_token, stringResource(R.string.revoke_token_confirmation, token.text("name")),

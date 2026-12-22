@@ -89,7 +89,7 @@ internal fun SettingsScreen(
                 stringResource(R.string.app_version, BuildConfig.VERSION_NAME)) { open("about") }
             SectionLabel(stringResource(R.string.settings_account))
             SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { mutation.reset(); leaving = true }
-            SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true) { mutation.reset(); deleting = true }
+            SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true, edge = 16.dp) { mutation.reset(); deleting = true }
         }
     }
     if (writing) FeedbackSheet(api, { writing = false }) {

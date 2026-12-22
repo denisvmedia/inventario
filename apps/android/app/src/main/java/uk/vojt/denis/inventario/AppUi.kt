@@ -176,7 +176,7 @@ private const val SETTINGS = "settings"
 private val editorRoutes = setOf("new", "edit/{id}", "draft/{id}")
 private val nestedInSettings = setOf(SETTINGS, "trash", "reports", "about", "inventory", "currency", "storage", "recognition", "collection",
     "failed-jobs", "members", "notifications", "backups", "backup/{id}", "tags", "sellers", "types", "fields", "views", "insurance", "labels",
-    "account", "two-step", "sessions", "login-history", "api-tokens", "personal-export")
+    "account", "two-step", "sessions", "login-history", "api-tokens", "personal-export", "delivery")
 
 /** The camera is above every screen, so the screen that asked for photos keeps its state. */
 internal class CameraRequest(
@@ -373,9 +373,9 @@ private fun InventoryWorkspace(
                             nav.popBackStack()
                             notify(R.string.item_trashed)
                         },
-                        ::openArea, attach = { attaching = true },
+                        ::openArea, ::openItem, attach = { attaching = true },
                         view = { files, start, item -> viewed = ViewedFiles(files, start, item); nav.navigate("viewer") },
-                        more = { start(it, listOf(id)) }, lookups, message,
+                        more = { start(it, listOf(id)) }, lookups = lookups, message = message,
                     )
                     AttachMenu(
                         attaching, { attaching = false }, active.scope, group, api, id, draft = false,
@@ -543,6 +543,7 @@ private fun InventoryWorkspace(
                     composable("recognition") { Pane { RecognitionScreen(group, api, message) { nav.popBackStack() } } }
                     composable("collection") { Pane { CollectionScreen(group, api, { nav.popBackStack() }) { reload++ } } }
                     composable("failed-jobs") { Pane { FailedJobsScreen(group, api) { nav.popBackStack() } } }
+                    composable("delivery") { Pane { DeliveryScreen(group, api, message) { nav.popBackStack() } } }
                     composable("notifications") { Pane { NotificationsScreen(group, api) { nav.popBackStack() } } }
                     composable("backups") {
                         Pane {
@@ -556,7 +557,7 @@ private fun InventoryWorkspace(
                     composable("two-step") { Pane { TwoStepScreen(api, message) { nav.popBackStack() } } }
                     composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
                     composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }
-                    composable("api-tokens") { Pane { ApiTokensScreen(api, message) { nav.popBackStack() } } }
+                    composable("api-tokens") { Pane { ApiTokensScreen(api, groups, message) { nav.popBackStack() } } }
                     composable("personal-export") { Pane { PersonalExportScreen(api, message) { nav.popBackStack() } } }
                     composable("about") { Pane { AboutScreen { nav.popBackStack() } } }
                     composable("new") { Pane { if (group.canWrite) editor(null, null) } }

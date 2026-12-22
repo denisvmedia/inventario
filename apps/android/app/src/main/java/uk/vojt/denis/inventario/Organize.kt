@@ -122,7 +122,7 @@ internal fun TagsScreen(
             supportingContent = { Text(if (kind == "commodity") itemCount(count) else pluralStringResource(R.plurals.file_count, count, count)) },
             leadingContent = { TagDot(tag.text("color")) },
             trailingContent = if (kind == "commodity" && count > 0) {
-                { TextButton({ showItems(tag.text("slug")) }) { Text(stringResource(R.string.show_items)) } }
+                { TextButton({ showItems(tag.text("slug")) }) { Text(stringResource(R.string.show)) } }
             } else null,
             modifier = Modifier.clickable(enabled = group.canWrite) { editing = tag },
         )
@@ -193,7 +193,7 @@ internal fun SellersScreen(
             headlineContent = { Text(seller.text("name")) },
             supportingContent = { Text(listOf(itemCount(count), seller.text("contact")).filter(String::isNotBlank).joinToString(" · "), maxLines = 1) },
             leadingContent = { GlyphTile(Glyph.Store) },
-            trailingContent = if (count > 0) { { TextButton({ showItems(seller.id) }) { Text(stringResource(R.string.show_items)) } } } else null,
+            trailingContent = if (count > 0) { { TextButton({ showItems(seller.id) }) { Text(stringResource(R.string.show)) } } } else null,
             modifier = Modifier.clickable(enabled = group.canWrite) { editing = seller },
         )
     }
@@ -223,7 +223,7 @@ internal fun ItemTypesScreen(group: Group, api: InventoryApi, back: () -> Unit, 
             headlineContent = { Text(itemTypeLabel(ItemType(type.text("slug"), type.text("name")))) },
             supportingContent = { Text(itemCount(count)) },
             leadingContent = { GlyphTile(typeIcons[type.text("icon")] ?: itemGlyph(type.text("slug"))) },
-            trailingContent = if (count > 0) { { TextButton({ showItems(type.text("slug")) }) { Text(stringResource(R.string.show_items)) } } } else null,
+            trailingContent = if (count > 0) { { TextButton({ showItems(type.text("slug")) }) { Text(stringResource(R.string.show)) } } } else null,
             modifier = Modifier.clickable(enabled = group.canWrite) { editing = type },
         )
     }

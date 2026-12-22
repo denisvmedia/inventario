@@ -80,7 +80,7 @@ private suspend fun InventoryApi.itemExtras(group: String, id: String): ItemExtr
 internal fun ItemPage(
     modifier: Modifier, id: String, group: Group, endpoint: Endpoint, api: InventoryApi, photos: Photos, catalog: Catalog,
     places: List<Place>, areas: List<Area>, types: List<ItemType>, reload: Int, uploading: Int,
-    back: (() -> Unit)?, refresh: () -> Unit, edit: () -> Unit, deleted: () -> Unit, openArea: (String) -> Unit,
+    back: (() -> Unit)?, refresh: () -> Unit, edit: () -> Unit, deleted: () -> Unit, openArea: (String) -> Unit, openItem: (String) -> Unit,
     attach: () -> Unit, view: (List<Attachment>, Int, Item) -> Unit, more: (ItemTask) -> Unit, lookups: ItemLookups,
     message: SnackbarHostState,
 ) {
@@ -183,7 +183,7 @@ internal fun ItemPage(
                     }
                     items(urgent, key = { "care-${it.record.id}" }) { entry -> CareEntry(entry, group, ::openLink) { step = it } }
                     item(key = "warranty") { ItemWarranty(item, extras, refresh) }
-                    item(key = "facts") { ItemFacts(item, group, types.firstOrNull { it.slug == item.type }, lookups, message) }
+                    item(key = "facts") { ItemFacts(item, group, types.firstOrNull { it.slug == item.type }, lookups, message, ::openLink, openItem) }
                     if (item.comments.isNotBlank()) item(key = "notes") {
                         SectionTitle(stringResource(R.string.notes))
                         Text(item.comments, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyLarge)
@@ -427,7 +427,9 @@ internal fun money(value: String, code: String): String {
 }
 
 @Composable
-private fun ItemFacts(item: Item, group: Group, type: ItemType?, lookups: ItemLookups, message: SnackbarHostState) {
+private fun ItemFacts(
+    item: Item, group: Group, type: ItemType?, lookups: ItemLookups, message: SnackbarHostState, openLink: (String) -> Unit, openItem: (String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val haptics = LocalHapticFeedback.current
@@ -446,21 +448,27 @@ private fun ItemFacts(item: Item, group: Group, type: ItemType?, lookups: ItemLo
         add(R.string.seller, lookups.sellers.firstOrNull { it.id == item.sellerId }?.text("name").orEmpty())
         add(R.string.web_tags, item.tags.joinToString(", ") { slug -> lookups.tagLabel(slug) })
         lookups.fields.forEach { field -> add(field.text("name") to customFieldText(field, item.customFields, lookups)) }
-        add(R.string.web_addresses, item.urls.joinToString("\n"))
+        item.urls.forEach { add(R.string.web_link, it) }
     }.filter { it.second.isNotBlank() }
     if (facts.isEmpty()) return
     SectionTitle(stringResource(R.string.item_facts))
+    val linked = lookups.fields.filter { it.text("type") == "item_link" }.associate { it.text("name") to item.customFields.text(it.id) }
     facts.forEach { (name, value) ->
+        val target = linked[name]
+        val opens = value.isWebAddress() || !target.isNullOrBlank()
         Row(Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = stringResource(R.string.copy), onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             scope.launch {
                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(name, value)))
                 message.showSnackbar(copied)
             }
-        }) {}.padding(horizontal = 16.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        }) {
+            if (!target.isNullOrBlank()) openItem(target) else if (opens) openLink(value)
+        }.padding(horizontal = 16.dp, vertical = if (opens) 12.dp else 7.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(name, Modifier.weight(0.42f), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodyMedium)
+            Text(if (value.isWebAddress()) value.substringAfter("://").trimEnd('/') else value, Modifier.weight(0.58f),
+                style = MaterialTheme.typography.bodyMedium, color = if (opens) MaterialTheme.colorScheme.primary else Color.Unspecified)
         }
     }
 }
@@ -480,20 +488,25 @@ private fun PhotoTiles(pictures: List<Attachment>, photos: Photos, open: (Int) -
 
 @Composable
 internal fun AttachmentRow(
-    file: Attachment, photos: Photos, menu: (@Composable () -> Unit)? = null, open: () -> Unit,
+    file: Attachment, photos: Photos, hold: (() -> Unit)? = null, picked: Boolean? = null, menu: (@Composable () -> Unit)? = null, open: () -> Unit,
 ) {
     ListItem(
         headlineContent = { Text(file.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(fileKind(file)) },
         leadingContent = {
-            Thumbnail(photos.rememberPreview(file, CoverSize.Row), when {
-                file.category == "invoices" -> Glyph.Receipt
-                file.isPhoto -> Glyph.Photo
-                else -> Glyph.Document
-            }, 48.dp)
+            Box {
+                Thumbnail(photos.rememberPreview(file, CoverSize.Row), when {
+                    file.category == "invoices" -> Glyph.Receipt
+                    file.isPhoto -> Glyph.Photo
+                    else -> Glyph.Document
+                }, 48.dp)
+                if (picked != null) PickMark(picked, Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp))
+            }
         },
         trailingContent = menu,
-        modifier = Modifier.testTag("inventory-attachment-row").clickable(onClick = open),
+        colors = ListItemDefaults.colors(containerColor = if (picked == true) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surface),
+        modifier = Modifier.testTag("inventory-attachment-row").combinedClickable(onLongClick = hold, onClick = open),
     )
 }
 

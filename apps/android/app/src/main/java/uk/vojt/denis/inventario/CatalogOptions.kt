@@ -119,7 +119,7 @@ internal fun ChipGroup(
     title: Int, options: List<Pair<String, String>>, chosen: String, required: Boolean = false, enabled: Boolean = true,
     choose: (String) -> Unit,
 ) {
-    SectionLabel(stringResource(title))
+    SectionLabel(stringResource(title), 24.dp)
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (key, label) ->
             val on = key == chosen
@@ -133,7 +133,7 @@ internal fun ChipGroup(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToggleGroup(title: Int, options: List<Pair<String, String>>, chosen: List<String>, change: (List<String>) -> Unit) {
-    SectionLabel(stringResource(title))
+    SectionLabel(stringResource(title), 24.dp)
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (key, label) ->
             val on = key in chosen

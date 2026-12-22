@@ -43,6 +43,7 @@ internal fun InventorySettingsScreen(
             SettingsRow(Glyph.Exchange, stringResource(R.string.currency), if (group.migrating) stringResource(R.string.currency_changing) else group.currency,
                 if (admin && !group.migrating) { { open("currency") } } else null)
             SettingsRow(Glyph.Storage, stringResource(R.string.storage), stringResource(R.string.storage_hint)) { open("storage") }
+            if (group.canWrite) SettingsRow(Glyph.Inbox, stringResource(R.string.delivery), stringResource(R.string.delivery_hint)) { open("delivery") }
             if (admin) {
                 SettingsRow(Glyph.Sparkle, stringResource(R.string.recognition), stringResource(R.string.recognition_hint)) { open("recognition") }
                 SettingsRow(Glyph.Layers, stringResource(R.string.collection_set), stringResource(R.string.collection_set_hint)) { open("collection") }
@@ -67,8 +68,8 @@ internal fun InventorySettingsScreen(
                 if (step.isEmpty()) Box(Modifier.padding(16.dp)) { ErrorText(mutation.failure) }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SheetAction(Glyph.Logout, stringResource(R.string.leave_inventory), danger = true) { step = "leave" }
-            if (group.role == "owner") SheetAction(Glyph.Delete, stringResource(R.string.delete_inventory), danger = true) { step = "delete" }
+            SheetAction(Glyph.Logout, stringResource(R.string.leave_inventory), danger = true, edge = 16.dp) { step = "leave" }
+            if (group.role == "owner") SheetAction(Glyph.Delete, stringResource(R.string.delete_inventory), danger = true, edge = 16.dp) { step = "delete" }
         }
     }
     when (step) {
@@ -394,7 +395,7 @@ internal fun RecognitionScreen(group: Group, api: InventoryApi, message: Snackba
                             modifier = Modifier.clickable { editing = index },
                         )
                     }
-                    if (providers.size in 1..4) item { SheetAction(Glyph.Add, stringResource(R.string.ai_add)) { editing = -1 } }
+                    if (providers.size in 1..4) item { SheetAction(Glyph.Add, stringResource(R.string.ai_add), edge = 16.dp) { editing = -1 } }
                 }
                 if (documents?.optBoolean("available") == true) item {
                     HorizontalDivider()

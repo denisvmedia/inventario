@@ -182,6 +182,9 @@ internal class Connection(
         authenticate("login", "mfa", data = obj("mfa_token" to token,
             (if (backup) "backup_code" else "totp_code") to code.trim()))
 
+    /** Requests a person makes before signing in: a new account or a link to reset the password. */
+    suspend fun ask(path: String, data: JSONObject): JSONObject = json(endpoint.api(path), "POST", data.body()).json
+
     suspend fun signInProviders(): List<SignInProvider> {
         val providers = json(endpoint.api("auth", "oauth", "mobile", "providers"), "GET")
             .json.getJSONArray("providers")

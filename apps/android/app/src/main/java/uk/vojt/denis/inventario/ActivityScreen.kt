@@ -48,7 +48,7 @@ internal fun ActivityScreen(
             PrimaryScrollableTabRow(pager.currentPage, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.surface) {
                 tabs.forEachIndexed { index, entry ->
                     Tab(pager.currentPage == index, { scope.launch { pager.animateScrollToPage(index) } },
-                        text = { Text(stringResource(entry.label)) })
+                        text = { Text(stringResource(entry.label)) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { tabs[it].name }) { page ->

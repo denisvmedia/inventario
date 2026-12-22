@@ -219,6 +219,8 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
     val mfaToken = mobileChallenge?.token ?: challenge
     val mfa = mfaToken.isNotBlank()
     val mobileFailure = (mobileStatus as? MobileSignInStatus.Failed)?.failure
+    var asking by rememberSaveable { mutableStateOf("") }
+    var answer by rememberSaveable { mutableStateOf<Int?>(null) }
     BackHandler(enabled = waiting) { mobileSignIn.cancel() }
     fun submit() {
         if (!mfa) mobileSignIn.cancel()
@@ -291,6 +293,10 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             enabled = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank()),
             onClick = ::submit,
         ) { Text(stringResource(if (mfa) R.string.verify else R.string.sign_in)) }
+        if (!mfa) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton({ asking = "forgot-password" }, enabled = !busy) { Text(stringResource(R.string.forgot_password)) }
+            TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
+        }
         if (mfa) TextButton(enabled = !busy, onClick = {
             challenge = ""
             code = ""
@@ -301,5 +307,41 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             mobileSignIn.cancel()
             changeServer()
         }) { Text(stringResource(R.string.change_server)) }
+    }
+    if (asking.isNotEmpty()) AskSheet(asking == "register", active.connection, email, { asking = "" }) { sent ->
+        asking = ""
+        answer = sent
+    }
+    answer?.let { text ->
+        AlertDialog({ answer = null }, confirmButton = { TextButton({ answer = null }) { Text(stringResource(R.string.close)) } },
+            text = { Text(stringResource(text)) })
+    }
+}
+
+/** Creates an account, or asks for a letter with a link to reset the password. [done] gets the text to show. */
+@Composable
+private fun AskSheet(register: Boolean, connection: Connection, email: String, close: () -> Unit, done: (Int) -> Unit) {
+    val mutation = rememberMutation()
+    val address = FormLine("email", R.string.email, Input.Email, required = true, limit = 254)
+    FormSheet(stringResource(if (register) R.string.create_account else R.string.forgot_password), if (register) listOf(
+        FormLine("name", R.string.your_name, required = true, limit = 100), address,
+        FormLine("password", R.string.password, Input.Password, required = true, hint = R.string.password_rules),
+        FormLine("invite", R.string.invite_link, Input.Url, limit = 2048, hint = R.string.invite_link_optional),
+    ) else listOf(address), mapOf("email" to email.trim()), mutation, close, if (register) R.string.create_account else R.string.send,
+        if (register) null else stringResource(R.string.forgot_password_hint)) { values ->
+        var answer = R.string.reset_link_sent
+        mutation.run({ done(answer) }) {
+            if (!register) connection.ask("forgot-password", obj("email" to values["email"]?.trim()))
+            else {
+                val token = values["invite"].orEmpty().takeIf(String::isNotBlank)?.let(connection.endpoint::invitation)
+                val reply = connection.ask("register", obj("name" to values["name"]?.trim(), "email" to values["email"]?.trim(),
+                    "password" to values["password"], "invite_token" to token))
+                answer = when (reply.text("status")) {
+                    "active" -> R.string.account_ready
+                    "approval_required" -> R.string.account_needs_approval
+                    else -> R.string.account_needs_email
+                }
+            }
+        }
     }
 }

@@ -116,7 +116,7 @@ internal class InventoryApi(val connection: Connection) {
             val item = row.optJSONObject("commodity")
             if (kind == TrackingKind.Upcoming) {
                 val category = when (row.text("kind")) {
-                    "warranty" -> R.string.report_warranty to Glyph.Shield
+                    "warranty" -> R.string.warranty to Glyph.Shield
                     "loan" -> R.string.lent_out to Glyph.Lent
                     "maintenance" -> R.string.web_maintenance to Glyph.Maintenance
                     else -> R.string.reminder to Glyph.Bell
@@ -189,13 +189,9 @@ internal class InventoryApi(val connection: Connection) {
         return Page(entries, page * 30 < total, total)
     }
 
-    suspend fun renameFile(group: String, id: String, title: String) {
-        val attributes = connection.api("g", group, "files", id).attributes()
-        connection.api("g", group, "files", id, method = "PUT",
-            body = obj("data" to resource("files", obj(
-                "title" to title.trim(), "description" to attributes.text("description"),
-                "tags" to (attributes.optJSONArray("tags") ?: org.json.JSONArray()),
-            ), id)))
+    suspend fun editFile(group: String, id: String, title: String, description: String, tags: List<String>) {
+        connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files",
+            obj("title" to title.trim(), "description" to description.trim(), "tags" to tags.toJson()), id)))
     }
 
     suspend fun unlinkFile(group: String, fileId: String, linkId: String) {
@@ -241,27 +237,6 @@ internal class InventoryApi(val connection: Connection) {
         item.revision?.let { attributes.put("revision", it) }
         connection.api("g", group, "commodities", item.id, method = "PUT",
             body = obj("data" to resource("commodities", attributes, item.id)))
-    }
-
-    suspend fun trash(group: String, page: Int): Page<Item> {
-        val result = connection.api("g", group, "trash", "commodities",
-            query = mapOf("page" to page.toString(), "per_page" to "30"))
-        val meta = result.optJSONObject("meta")
-        return Page(result.rows().map { Wire.item(it) }, page < (meta?.optInt("total_pages") ?: 0))
-    }
-
-    suspend fun restore(group: String, item: String) {
-        connection.api("g", group, "trash", "commodities", item, "restore", method = "POST")
-    }
-
-    suspend fun trashedFiles(group: String, page: Int): Page<Attachment> {
-        val result = connection.api("g", group, "trash", "files",
-            query = mapOf("page" to page.toString(), "per_page" to "30"))
-        return Page(Wire.files(result), page < (result.optJSONObject("meta")?.optInt("total_pages") ?: 0))
-    }
-
-    suspend fun restoreFile(group: String, file: String) {
-        connection.api("g", group, "trash", "files", file, "restore", method = "POST")
     }
 
     suspend fun update(group: String, id: String, baseRevision: Long?, fields: ItemFields): Item {

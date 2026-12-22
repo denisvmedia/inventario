@@ -345,7 +345,7 @@ internal fun InsuranceScreen(
     var picking by rememberSaveable { mutableStateOf(false) }
     val everything = stringResource(R.string.whole_inventory)
     val dates = android.text.format.DateFormat.getMediumDateFormat(context)
-    PaperScreen(R.string.web_insurance, stringResource(R.string.report_file), PrintAttributes.MediaSize.ISO_A4, message, back,
+    PaperScreen(R.string.report_file, stringResource(R.string.report_file), PrintAttributes.MediaSize.ISO_A4, message, back,
         large, place, start, options = {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (start.items.isEmpty()) item {
@@ -395,7 +395,7 @@ internal fun InsuranceScreen(
         val total = chosen.mapNotNull { it.currentPrice.toBigDecimalOrNull() }.fold(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)
         val today = dates.format(java.util.Date())
         writeReport(file, Report(
-            title = text(R.string.web_insurance),
+            title = text(R.string.report_file),
             subtitle = listOf(group.name, places.firstOrNull { it.id == place }?.name, today).filterNotNull().joinToString(" · "),
             totals = if (detailed) emptyList() else listOf(text(R.string.items) to chosen.size.toString(),
                 text(R.string.recorded_inventory_value) to money(total.toPlainString(), group.currency)),

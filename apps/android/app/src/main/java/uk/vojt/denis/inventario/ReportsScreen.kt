@@ -119,10 +119,10 @@ internal fun ReportsScreen(
                             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
                     SectionTitle(stringResource(R.string.report_warranty))
-                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(WarrantyState.Active to data.warranted, WarrantyState.Expiring to data.expiring,
                             WarrantyState.Expired to data.expired).forEach { (state, count) ->
-                            Surface({ show(CatalogQuery(warranty = state.code)) }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer) {
+                            Surface({ show(CatalogQuery(warranty = state.code)) }, Modifier.weight(1f).fillMaxHeight(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(count.toString(), style = MaterialTheme.typography.headlineSmall)
                                     Text(stringResource(state.label), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -154,11 +154,16 @@ internal fun ReportsScreen(
                 val most = parts.maxOfOrNull { it.value.toFloat() }?.coerceAtLeast(1f) ?: 1f
                 items(parts, key = { "value-${it.id}" }) { part ->
                     ListItem(
-                        headlineContent = { Text(part.name) }, leadingContent = { GlyphTile(if (byArea) Glyph.Rooms else Glyph.Place) },
+                        headlineContent = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(part.name, Modifier.weight(1f))
+                                Text(money(part.value.toPlainString(), group.currency), style = MaterialTheme.typography.titleSmall)
+                            }
+                        },
+                        leadingContent = { GlyphTile(if (byArea) Glyph.Rooms else Glyph.Place) },
                         supportingContent = {
                             LinearProgressIndicator({ part.value.toFloat() / most }, Modifier.fillMaxWidth().padding(top = 6.dp), drawStopIndicator = {})
                         },
-                        trailingContent = { Text(money(part.value.toPlainString(), group.currency), style = MaterialTheme.typography.labelLarge) },
                         modifier = Modifier.clickable { show(if (byArea) CatalogQuery(area = part.id) else CatalogQuery(place = part.id)) },
                     )
                 }
@@ -166,12 +171,17 @@ internal fun ReportsScreen(
                 val total = data.types.sumOf(ReportType::count).coerceAtLeast(1)
                 items(data.types.filter { it.count > 0 }, key = { it.type.slug }) { entry ->
                     ListItem(
-                        headlineContent = { Text(itemTypeLabel(entry.type)) }, leadingContent = { GlyphTile(itemGlyph(entry.type.slug)) },
+                        headlineContent = {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(itemTypeLabel(entry.type), Modifier.weight(1f))
+                                Text(entry.count.toString(), style = MaterialTheme.typography.titleSmall)
+                            }
+                        },
+                        leadingContent = { GlyphTile(itemGlyph(entry.type.slug)) },
                         supportingContent = {
                             LinearProgressIndicator({ entry.count / total.toFloat() }, Modifier.fillMaxWidth().padding(top = 6.dp),
                                 drawStopIndicator = {})
                         },
-                        trailingContent = { Text(entry.count.toString(), style = MaterialTheme.typography.titleMedium) },
                         modifier = Modifier.clickable { show(CatalogQuery(type = entry.type.slug)) },
                     )
                 }
