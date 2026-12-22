@@ -109,7 +109,7 @@ internal fun writeLabels(file: File, labels: List<PrintLabel?>, sheet: LabelShee
 }
 
 /** An item as the report prints it. */
-internal class ReportItem(val name: String, val lines: List<Pair<String, String>>, val price: String, val value: String, val photos: List<Bitmap>)
+internal class ReportItem(val name: String, val lines: List<Pair<String, String>>, val photos: List<Bitmap>)
 
 internal class Report(
     val title: String, val subtitle: String, val totals: List<Pair<String, String>>, val items: List<ReportItem>, val footer: String,
@@ -401,18 +401,25 @@ internal fun InsuranceScreen(
                 text(R.string.purchase_date) to item.purchaseDate.takeIf(String::isNotBlank)?.let(::day).orEmpty(),
                 text(R.string.purchase_price) to item.purchasePrice.takeIf(String::isNotBlank)?.let { money(it, item.purchaseCurrency.ifBlank { group.currency }) }.orEmpty(),
                 text(R.string.seller) to lookups.sellers.firstOrNull { it.id == item.sellerId }?.text("name").orEmpty(),
-                text(R.string.current_value) to item.currentPrice.takeIf(String::isNotBlank)?.let { money(it, group.currency) }.orEmpty(),
+                text(R.string.estimated_value) to item.worth(group.currency)?.let { money(it.toPlainString(), group.currency) }.orEmpty(),
                 text(R.string.warranty_end) to item.warrantyExpiresAt.takeIf(String::isNotBlank)?.let(::day).orEmpty(),
                 text(R.string.notes) to if (detailed) item.comments else "",
-            ), item.purchasePrice, item.currentPrice, pictures)
+            ), pictures)
         }
-        val total = chosen.mapNotNull { it.currentPrice.toBigDecimalOrNull() }.fold(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)
+        /** The sum of the amounts that are known, and how many items it leaves out. */
+        fun sum(amounts: List<java.math.BigDecimal?>): String {
+            val known = amounts.filterNotNull()
+            val missing = amounts.size - known.size
+            return money(known.fold(java.math.BigDecimal.ZERO, java.math.BigDecimal::add).toPlainString(), group.currency) +
+                if (missing == 0) "" else " (" + resources.getQuantityString(R.plurals.report_left_out, missing, missing) + ")"
+        }
         val today = dates.format(java.util.Date())
         writeReport(file, Report(
             title = text(R.string.report_file),
             subtitle = listOf(group.name, places.firstOrNull { it.id == place }?.name, today).filterNotNull().joinToString(" · "),
             totals = if (detailed) emptyList() else listOf(text(R.string.items) to chosen.size.toString(),
-                text(R.string.recorded_inventory_value) to money(total.toPlainString(), group.currency)),
+                text(R.string.report_cost) to sum(chosen.map { it.cost(group.currency) }),
+                text(R.string.report_worth) to sum(chosen.map { it.worth(group.currency) })),
             items = rows, footer = resources.getString(R.string.report_footer, group.name, today), largePhotos = large,
         ))
     }

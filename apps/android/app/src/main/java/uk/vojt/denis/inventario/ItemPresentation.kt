@@ -122,8 +122,8 @@ internal fun InventoryCard(
                 color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.asset, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
             Spacer(Modifier.weight(1f))
-            val value = item.currentPrice.takeIf { (it.toBigDecimalOrNull()?.signum() ?: 0) > 0 }
-            if (value != null) Text(money(value, currency), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            val value = item.worth(currency)?.takeIf { it.signum() > 0 }
+            if (value != null) Text(money(value.toPlainString(), currency), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         }
     }
 }

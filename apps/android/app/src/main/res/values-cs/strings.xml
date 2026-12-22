@@ -961,4 +961,13 @@
         <item quantity="many">%1$s: hodnota se vymaže u %2$d položky.</item>
         <item quantity="other">%1$s: hodnota se vymaže u %2$d položek.</item>
     </plurals>
+    <string name="estimated_value">Odhadovaná hodnota</string>
+    <string name="report_cost">Pořizovací cena celkem</string>
+    <string name="report_worth">Odhad celkové hodnoty</string>
+    <plurals name="report_left_out">
+        <item quantity="one">%d položka nemá částku</item>
+        <item quantity="few">%d položky nemají částku</item>
+        <item quantity="many">%d položky nemá částku</item>
+        <item quantity="other">%d položek nemá částku</item>
+    </plurals>
 </resources>

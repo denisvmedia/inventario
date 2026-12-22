@@ -913,4 +913,11 @@
         <item quantity="one">%1$s: this value is cleared on %2$d item.</item>
         <item quantity="other">%1$s: this value is cleared on %2$d items.</item>
     </plurals>
+    <string name="estimated_value">Estimated value</string>
+    <string name="report_cost">Purchase total</string>
+    <string name="report_worth">Estimated total value</string>
+    <plurals name="report_left_out">
+        <item quantity="one">%d item has no amount</item>
+        <item quantity="other">%d items have no amount</item>
+    </plurals>
 </resources>

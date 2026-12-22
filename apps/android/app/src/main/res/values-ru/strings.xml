@@ -961,4 +961,13 @@
         <item quantity="many">%1$s: значение сотрётся у %2$d предметов.</item>
         <item quantity="other">%1$s: значение сотрётся у %2$d предмета.</item>
     </plurals>
+    <string name="estimated_value">Оценочная стоимость</string>
+    <string name="report_cost">Цена покупки, всего</string>
+    <string name="report_worth">Оценочная стоимость, всего</string>
+    <plurals name="report_left_out">
+        <item quantity="one">у %d предмета нет суммы</item>
+        <item quantity="few">у %d предметов нет суммы</item>
+        <item quantity="many">у %d предметов нет суммы</item>
+        <item quantity="other">у %d предмета нет суммы</item>
+    </plurals>
 </resources>

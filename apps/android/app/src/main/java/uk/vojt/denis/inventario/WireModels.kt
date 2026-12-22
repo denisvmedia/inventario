@@ -45,8 +45,14 @@ internal data class Item(
     val warrantyExpiresAt: String = "", val purchaseDate: String = "", val tags: List<String> = emptyList(),
     val warrantyNotes: String = "", val sellerId: String = "", val shortName: String = "",
     val extraSerials: List<String> = emptyList(), val partNumbers: List<String> = emptyList(), val urls: List<String> = emptyList(),
-    val customFields: JSONObject = JSONObject(),
-)
+    val customFields: JSONObject = JSONObject(), val convertedPrice: String = "",
+) {
+    /** What the item cost in the currency of its inventory, `null` when that is unknown. Unknown is not zero. */
+    fun cost(currency: String) = (if (purchaseCurrency.equals(currency, ignoreCase = true)) purchasePrice else convertedPrice).toBigDecimalOrNull()
+
+    /** Its current value, else what it cost: the rule of the server's totals (`models.Commodity.Value`). */
+    fun worth(currency: String) = currentPrice.toBigDecimalOrNull() ?: cost(currency)
+}
 internal data class Page<T>(
     val entries: List<T>, val hasMore: Boolean, val total: Int? = null, val selectionDigest: String? = null,
 )
@@ -169,7 +175,8 @@ internal object Wire {
             it.text("current_price"), it.text("original_price"), it.text("original_price_currency"),
             it.text("warranty_expires_at"), it.text("purchase_date"),
             it.strings("tags").filter(String::isNotBlank), it.text("warranty_notes"), it.text("seller_id"), it.text("short_name"),
-            it.strings("extra_serial_numbers"), it.strings("part_numbers"), webAddresses(it), it.optJSONObject("custom_fields") ?: JSONObject())
+            it.strings("extra_serial_numbers"), it.strings("part_numbers"), webAddresses(it), it.optJSONObject("custom_fields") ?: JSONObject(),
+            it.text("converted_original_price"))
     }
 
     /** The server keeps the addresses as text, one per line, and accepts them as a list. */

@@ -1,7 +1,5 @@
 package uk.vojt.denis.inventario
 
-import android.net.ConnectivityManager
-import android.net.Network
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
@@ -188,22 +186,6 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
         joining = false
         retry++
         if (group != null) choosing = true
-    }
-}
-
-/** Calls [act] each time the phone gets a network. */
-@Composable
-private fun OnConnected(act: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val latest by rememberUpdatedState(act)
-    DisposableEffect(context) {
-        val networks = context.getSystemService(ConnectivityManager::class.java)
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { scope.launch { latest() } }
-        }
-        networks.registerDefaultNetworkCallback(callback)
-        onDispose { networks.unregisterNetworkCallback(callback) }
     }
 }
 

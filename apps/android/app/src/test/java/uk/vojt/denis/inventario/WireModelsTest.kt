@@ -41,6 +41,15 @@ class WireModelsTest {
             write(PurchaseFields("10", "EUR", "250", "", "2028-01-31"), count = 3).isNull("warranty_expires_at"))
     }
 
+    @Test fun anItemIsWorthItsCurrentValueElseWhatItCost() {
+        fun item(prices: String) = Wire.item(JSONObject("""{"id":"i","attributes":{"name":"Chair",$prices}}"""))
+        assertEquals("5749.77", item(""""original_price":"249.99","original_price_currency":"USD","converted_original_price":"5749.77"""").worth("CZK")?.toPlainString())
+        assertEquals("300", item(""""original_price":"4500","original_price_currency":"CZK","current_price":"300"""").worth("CZK")?.toPlainString())
+        assertEquals("a converted price does not apply to the currency of the inventory", null,
+            item(""""original_price":null,"original_price_currency":"CZK","converted_original_price":"0"""").worth("CZK"))
+        assertEquals("a free item has a price", 0, item(""""original_price":"0","original_price_currency":"CZK"""").worth("CZK")?.signum())
+    }
+
     @Test fun aTypeStartsEmptyFieldsWithItsValue() {
         fun field(id: String, value: String) = Record(id, JSONObject("""{"templates":[{"item_type_id":"t1","default_value":$value}]}"""))
         val fields = listOf(field("color", "\"red\""), field("price", """{"amount":"5","currency":"CZK"}"""), field("size", "null"), field("used", "false"))

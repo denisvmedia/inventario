@@ -1,10 +1,7 @@
 package uk.vojt.denis.inventario
 
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.GridCells
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -13,6 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,8 +34,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -43,10 +46,11 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
 internal val BottomBarHeight = 64.dp
 
@@ -295,10 +299,31 @@ internal fun SectionTitle(text: String, action: (@Composable () -> Unit)? = null
     }
 }
 
+/** Calls [act] when the phone gets a network after it had none. */
+@Composable
+internal fun OnConnected(act: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val latest by rememberUpdatedState(act)
+    DisposableEffect(context) {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            /** Android reports the network that is there already as the first one. */
+            private var known = networks.activeNetwork != null
+            override fun onAvailable(network: Network) {
+                if (known) known = false else scope.launch { latest() }
+            }
+        }
+        networks.registerDefaultNetworkCallback(callback)
+        onDispose { networks.unregisterNetworkCallback(callback) }
+    }
+}
+
 /** A failed load with the one thing the user can do about it. */
 @Composable
 internal fun FailureRow(failure: Failure?, retry: () -> Unit, modifier: Modifier = Modifier) {
     if (failure == null) return
+    if (failure == Failure.Network) OnConnected(retry)
     Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GlyphIcon(Glyph.Error, tint = MaterialTheme.colorScheme.error)
@@ -307,7 +332,6 @@ internal fun FailureRow(failure: Failure?, retry: () -> Unit, modifier: Modifier
     }
 }
 
-/** Placeholder rows for the first load. */
 /** Stands in for the cards or tiles while they load. */
 @Composable
 internal fun SkeletonCards() = BoxWithConstraints(Modifier.fillMaxWidth()) {
