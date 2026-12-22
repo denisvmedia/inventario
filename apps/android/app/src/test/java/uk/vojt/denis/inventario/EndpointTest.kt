@@ -41,4 +41,10 @@ class EndpointTest {
             endpoint.site("g", "home inventory", "lent").toString())
         assertEquals("https://inventory.example.org:8443/proxy/settings", endpoint.site("settings").toString())
     }
+
+    @Test fun showsTheAddressAsPeopleTypeIt() {
+        assertEquals("home.example", Endpoint.parse("https://home.example/api/v1").label)
+        assertEquals("home.example:8443/inventory", Endpoint.parse("home.example:8443/inventory/").label)
+        assertEquals("http://10.0.2.2:33450", Endpoint.parse("http://10.0.2.2:33450", allowLocalHttp = true).label)
+    }
 }

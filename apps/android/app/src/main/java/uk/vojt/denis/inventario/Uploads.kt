@@ -1,0 +1,226 @@
+package uk.vojt.denis.inventario
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+/** Where files go: to [item], or to the inventory itself when it is empty. [backup] marks a backup to import. */
+internal data class UploadTarget(val account: String, val group: String, val item: String = "", val backup: Boolean = false)
+
+/** A file on its way to the server. [sent] is its id there, and [tried] the moment when it first left this phone. */
+internal class Upload(val id: String, val target: UploadTarget, file: StagedFile?, @Volatile var sent: String = "", @Volatile var tried: Long = 0) {
+    /** The copy on this phone, or null while it is being made. */
+    var file by mutableStateOf(file)
+    var failure by mutableStateOf<Failure?>(null)
+    var queued = file != null
+}
+
+/**
+ * Sends files while the user does something else. A file stays on this phone until the server has it or the user discards it,
+ * also when the app is closed in between.
+ */
+internal class UploadQueue(private val folder: File, private val scope: CoroutineScope, private val active: () -> Active?) {
+    private val entries = mutableStateListOf<Upload>()
+    private var worker: Job? = null
+
+    /** Goes up when files have reached the server, so that the screens read their lists again. */
+    var finished by mutableIntStateOf(0)
+        private set
+    val size get() = entries.size
+
+    init {
+        val stored = folder.listFiles().orEmpty()
+        stored.filter { it.extension == "json" }.sortedBy(File::lastModified).forEach { record ->
+            runCatching { read(record) }.getOrNull()?.let(entries::add) ?: record.delete()
+        }
+        val known = entries.map(Upload::id).toSet()
+        stored.filter { it.extension != "json" && it.nameWithoutExtension !in known }.forEach(File::delete)
+    }
+
+    fun of(account: String): List<Upload> = entries.filter { it.target.account == account }
+
+    fun of(account: String, group: String): List<Upload> = of(account).filter { it.target.group == group }
+
+    fun add(target: UploadTarget, files: List<StagedFile>) {
+        files.forEach { staged ->
+            val upload = Upload(UUID.randomUUID().toString(), target, null)
+            entries += upload
+            keep(upload, staged)
+        }
+        run()
+    }
+
+    /** Copies what the user picked in another app and then sends it. */
+    fun take(context: Context, target: UploadTarget, picked: List<Uri>, asPhoto: Boolean, failed: (Failure) -> Unit) {
+        val waiting = picked.map { it to Upload(UUID.randomUUID().toString(), target, null) }
+        entries += waiting.map { it.second }
+        folder.mkdirs()
+        scope.launch {
+            waiting.forEach { (uri, upload) ->
+                attempt({ entries -= upload; failed(it) }) {
+                    val staged = stageFile(context, folder, uri, asPhoto)
+                    if (upload in entries) keep(upload, staged) else staged.file.delete()
+                    run()
+                }
+            }
+        }
+    }
+
+    fun retry(files: List<Upload>) {
+        files.filter { it.file != null }.forEach { it.failure = null; it.queued = true }
+        run()
+    }
+
+    /** Tries again what failed because of the connection or the session. */
+    fun resume() {
+        entries.filter { it.failure in setOf(Failure.Network, Failure.Expired) }.forEach { it.queued = true }
+        run()
+    }
+
+    fun discard(files: List<Upload>) = files.toList().forEach { upload ->
+        entries -= upload
+        upload.file?.file?.delete()
+        record(upload).delete()
+    }
+
+    /** Files of another server or account do not stay on this phone. Returns how many were deleted. */
+    fun keepOnly(account: (String) -> Boolean): Int = entries.filterNot { account(it.target.account) }.also(::discard).size
+
+    private fun record(upload: Upload) = File(folder, "${upload.id}.json")
+
+    private fun keep(upload: Upload, staged: StagedFile) {
+        folder.mkdirs()
+        val file = File(folder, "${upload.id}.asset")
+        // The record comes first: a file without one is taken for a leftover.
+        write(upload, staged)
+        if (!staged.file.renameTo(file)) {
+            staged.file.copyTo(file, overwrite = true)
+            staged.file.delete()
+        }
+        upload.file = staged.copy(file = file)
+        upload.queued = true
+    }
+
+    private fun write(upload: Upload, staged: StagedFile) = record(upload).writeText(obj(
+        "account" to upload.target.account, "group" to upload.target.group, "item" to upload.target.item, "backup" to upload.target.backup,
+        "title" to staged.title, "mime" to staged.mime, "sent" to upload.sent, "tried" to upload.tried).toString())
+
+    private fun read(record: File): Upload? {
+        val file = File(folder, "${record.nameWithoutExtension}.asset").takeIf(File::isFile) ?: return null
+        val values = JSONObject(record.readText())
+        return Upload(record.nameWithoutExtension, UploadTarget(values.getString("account"), values.getString("group"), values.text("item"),
+            values.optBoolean("backup")), StagedFile(file, values.getString("title"), values.getString("mime")), values.text("sent"),
+            values.optLong("tried"))
+    }
+
+    private fun run() {
+        if (worker?.isActive == true) return
+        worker = scope.launch {
+            var fresh = false
+            while (true) {
+                val current = active()?.takeIf { it.account != null } ?: break
+                val next = entries.firstOrNull { it.queued && it.target.account == current.mediaKey() } ?: break
+                try {
+                    attempt({ next.failure = it }) {
+                        send(current.connection, next)
+                        discard(listOf(next))
+                        fresh = true
+                    }
+                } catch (_: CancellationException) {
+                    // The connection was closed. The file waits until this account is open again.
+                    ensureActive()
+                    break
+                }
+                next.queued = false
+                if (fresh && entries.none { it.queued && it.target == next.target }) {
+                    fresh = false
+                    finished++
+                }
+            }
+        }
+    }
+
+    private suspend fun send(connection: Connection, upload: Upload) {
+        val staged = upload.file?.takeIf { it.file.isFile } ?: throw AppError(Failure.Storage)
+        val (_, group, item, backup) = upload.target
+        val api = InventoryApi(connection)
+        // A file that is already on the server is not sent again. The answer to the last try can be lost on the way.
+        if (upload.sent.isEmpty() && upload.tried > 0) {
+            val taken = entries.map(Upload::sent).toSet()
+            upload.sent = api.unusedCopy(group, staged.file, Instant.ofEpochMilli(upload.tried) - CLOCKS, taken).orEmpty()
+            if (upload.sent.isNotEmpty()) write(upload, staged)
+        }
+        if (upload.sent.isEmpty()) {
+            upload.sent = if (backup) connection.send(staged.file, staged.title, "application/octet-stream", "file", "g", group, "uploads", "restores")
+                .let { it.optJSONObject("attributes") ?: it.resource().attributes() }.strings("fileNames").first()
+            else connection.upload(group, staged.file, staged.title, staged.mime) {
+                if (upload.tried == 0L) { upload.tried = System.currentTimeMillis(); write(upload, staged) }
+            }.id
+            write(upload, staged)
+        }
+        if (backup) api.act("exports", obj("description" to staged.title, "source_file_name" to staged.title, "source_file_path" to upload.sent),
+            "g", group, "exports", "import")
+        else if (item.isNotEmpty()) api.attach(group, upload.sent, item, staged.isPhoto)
+    }
+
+    private companion object {
+        /** How far the clocks of the phone and the server may be apart. */
+        val CLOCKS: Duration = Duration.ofMinutes(10)
+    }
+}
+
+internal val Context.uploads get() = (applicationContext as InventarioApplication).uploads
+
+/** The files that are on their way, or why they are not. */
+@Composable
+internal fun UploadsRow(files: List<Upload>, queue: UploadQueue, modifier: Modifier = Modifier) {
+    if (files.isEmpty()) return
+    var discarding by remember { mutableStateOf(false) }
+    val failed = files.filter { it.failure != null }
+    val failure = failed.firstOrNull()?.failure
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (failure == null) {
+            Text(pluralStringResource(R.plurals.uploading_files, files.size, files.size), style = MaterialTheme.typography.bodyMedium)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlyphIcon(Glyph.Upload, tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text(pluralStringResource(R.plurals.files_not_uploaded, failed.size, failed.size), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(if (failure == Failure.Network) R.string.upload_waits else failure.message()),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Row(Modifier.align(Alignment.End)) {
+                    TextButton({ discarding = true }) { Text(stringResource(R.string.delete)) }
+                    TextButton({ queue.retry(failed) }) { Text(stringResource(R.string.retry)) }
+                }
+            }
+        }
+    }
+    if (discarding) ConfirmInventoryAction(R.string.delete, pluralStringResource(R.plurals.discard_files, failed.size, failed.size), false, null,
+        { discarding = false }) { discarding = false; queue.discard(failed) }
+}
+
+/** What signing out does to the files that are not on the server yet, or nothing when there are none. */
+@Composable
+internal fun unsentText(queue: UploadQueue): String =
+    if (queue.size == 0) "" else " " + pluralStringResource(R.plurals.unsent_files_deleted, queue.size, queue.size)

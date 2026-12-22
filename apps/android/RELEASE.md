@@ -1,25 +1,20 @@
 # Inventario for Android
 
-Switch between a list and photo tiles from Items. The app remembers your choice. Both layouts show cover photos and use category icons for items without photos. Open an item to see its storage location, files, and a larger view of the cover.
+The app is rebuilt around the phone. It covers what the web app does for your inventories and your account.
 
-The tablet layout keeps the list and selected item visible side by side. The updated light and dark themes carry through setup, browsing, and editing, and the first-run screen includes a new illustration.
+- **Items** gives the screen to your things. The search bar and filters scroll away, and rows and photo tiles are denser.
+- **Scan item** opens the camera. Point it at an item, its label, or a receipt, and Inventario fills in the form if recognition is set up on your server.
+- Photos open on the whole screen. Swipe to the next one, zoom, and swipe down to close. PDF and text files open in the app too.
+- Loans, repairs, maintenance, reminders, supplies, share links, labels, history, and actions on several items are now in the app.
+- **Settings** has members and invitations, notifications, tags, item types, sellers, custom fields, reports, backups, and your account.
+- **App lock** asks for a PIN, fingerprint, or face, so that somebody holding your unlocked phone cannot open your inventory.
+- Choose a light or dark theme and the language of the app.
+- Tablets and phones on their side use the full width.
+- Connecting to a server takes one button.
 
-Filter and sort the Items list, change an item's status, organize locations and areas, and attach photos, existing files, or links to external documents. Files and Inbox have their own tabs. Trash lets you restore items and files, and Reports can export a CSV inventory for insurance.
+The Android package ID is `uk.vojt.denis.inventario`. Android installs this build next to the APK published with `android/v0.1.0`. Open the new installation, connect to your server, and sign in to see your inventory.
 
-**Lent out**, **In service**, **Warranties**, and **Upcoming** are available
-from the tablet rail or **More** on phones. Item cards show activity and
-warranty badges, and the details include dates. Use **Open in browser**
-to manage the records on your server. **More inventory tools** in Settings
-also opens advanced tools for maintenance, sharing, and account settings.
-
-Fixed an error that could reject a healthy HTTPS server during connection setup.
-Successful checks show a green confirmation badge.
-
-The Android package ID is now `uk.vojt.denis.inventario`. Android installs this build separately from the APK published with `android/v0.1.0`. Open the new installation, connect to your existing server, and sign in to see your inventory.
-
-Inventario for Android is distributed under the PolyForm Strict License 1.0.0.
-Open **About and licenses** on the connection screen or in **Settings** to
-read the bundled terms and third-party notices.
+Inventario for Android is distributed under the PolyForm Strict License 1.0.0. Open **About and licenses** on the connection screen or in **Settings** to read the bundled terms and third-party notices.
 
 Use the testing APK to try this version. The unsigned Android App Bundle is provided for maintainers to sign with an upload key before submitting to Google Play.
 

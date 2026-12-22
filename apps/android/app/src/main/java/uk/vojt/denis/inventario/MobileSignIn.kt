@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.net.toUri
 import okhttp3.HttpUrl
 import java.net.URI
 import java.nio.charset.StandardCharsets
@@ -156,7 +157,7 @@ internal class MobileSignIn(private val connections: Connections) {
 }
 
 internal fun openSignInBrowser(context: Context, address: HttpUrl) {
-    val uri = Uri.parse(address.toString())
+    val uri = address.toString().toUri()
     val browser = CustomTabsClient.getPackageName(context, emptyList())
     if (browser != null) {
         val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
@@ -166,7 +167,7 @@ internal fun openSignInBrowser(context: Context, address: HttpUrl) {
         // Resolve against a generic web intent so App Links for this server
         // can't substitute an app for the external browser.
         context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
-            selector = Intent(Intent.ACTION_VIEW, Uri.parse("https://"))
+            selector = Intent(Intent.ACTION_VIEW, "https://".toUri())
                 .addCategory(Intent.CATEGORY_BROWSABLE)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         })

@@ -1,11 +1,21 @@
 package uk.vojt.denis.inventario
 
-import org.json.JSONObject
-import org.json.JSONArray
+import java.io.File
+import java.security.MessageDigest
+import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
-internal class InventoryApi(private val connection: Connection) {
+internal class InventoryApi(val connection: Connection) {
+    suspend fun call(
+        vararg path: String, method: String = "GET", body: JSONObject? = null, query: Map<String, String> = emptyMap(),
+        repeatedQuery: List<Pair<String, String>> = emptyList(),
+    ): JSONObject = connection.api(*path, method = method, body = body, query = query, repeatedQuery = repeatedQuery)
+
     suspend fun groups(): List<Group> = buildList {
         var page = 1
         do {
@@ -22,17 +32,22 @@ internal class InventoryApi(private val connection: Connection) {
         warrantyStatus: String = "",
         onlyLent: Boolean = false,
     ): Page<Item> {
-        val query = mutableMapOf("page" to page.toString(), "per_page" to "30")
-        if (search.isNotBlank()) query["q"] = search.trim()
-        if (area.isNotBlank()) query["area_id"] = area
-        if (unassigned) query["unassigned"] = "true"
-        if (type.isNotBlank()) query["type"] = type
-        if (status.isNotBlank()) query["status"] = status
-        if (sort.isNotBlank()) query["sort"] = sort
-        if (!includeInactive) query["include_inactive"] = "false"
-        if (warrantyStatus.isNotBlank()) query["warranty_status"] = warrantyStatus
-        if (onlyLent) query["lent_out"] = "true"
-        val body = connection.api("g", group, "commodities", query = query)
+        return itemPage(group, buildList {
+            if (search.isNotBlank()) add("q" to search.trim())
+            if (area.isNotBlank()) add("area_id" to area)
+            if (unassigned) add("unassigned" to "true")
+            if (type.isNotBlank()) add("type" to type)
+            if (status.isNotBlank()) add("status" to status)
+            if (sort.isNotBlank()) add("sort" to sort)
+            if (!includeInactive) add("include_inactive" to "false")
+            if (warrantyStatus.isNotBlank()) add("warranty_status" to warrantyStatus)
+            if (onlyLent) add("lent_out" to "true")
+        }, page)
+    }
+
+    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int): Page<Item> {
+        val body = connection.api("g", group, "commodities", repeatedQuery = conditions +
+            listOf("page" to page.toString(), "per_page" to "30"))
         val meta = body.optJSONObject("meta")
         val covers = meta?.optJSONObject("covers")
         val items = body.rows().map { row -> Wire.item(row, covers?.optJSONObject(row.getString("id"))) }
@@ -47,12 +62,14 @@ internal class InventoryApi(private val connection: Connection) {
     suspend fun areas(group: String): List<Area> =
         pages(group, "areas", "areas").map(Wire::area)
 
-    suspend fun savePlace(group: String, id: String?, name: String, address: String) {
-        saveStorage("locations", group, id, obj("name" to name.trim(), "address" to address.trim()))
+    // The server replaces the whole record, so every field goes with each change.
+    suspend fun savePlace(group: String, id: String?, name: String, address: String, icon: String, description: String) {
+        saveStorage("locations", group, id, obj("name" to name.trim(), "address" to address.trim(), "icon" to icon,
+            "description" to description.trim()))
     }
 
-    suspend fun saveArea(group: String, id: String?, name: String, placeId: String) {
-        saveStorage("areas", group, id, obj("name" to name.trim(), "location_id" to placeId))
+    suspend fun saveArea(group: String, id: String?, name: String, placeId: String, icon: String) {
+        saveStorage("areas", group, id, obj("name" to name.trim(), "location_id" to placeId, "icon" to icon))
     }
 
     private suspend fun saveStorage(kind: String, group: String, id: String?, fields: JSONObject) {
@@ -106,10 +123,10 @@ internal class InventoryApi(private val connection: Connection) {
             val item = row.optJSONObject("commodity")
             if (kind == TrackingKind.Upcoming) {
                 val category = when (row.text("kind")) {
-                    "warranty" -> R.string.report_warranty to Glyph.Shield
-                    "loan" -> R.string.lent_out to Glyph.Link
-                    "maintenance" -> R.string.web_maintenance to Glyph.Equipment
-                    else -> R.string.reminder to Glyph.Tag
+                    "warranty" -> R.string.warranty to Glyph.Shield
+                    "loan" -> R.string.lent_out to Glyph.Lent
+                    "maintenance" -> R.string.web_maintenance to Glyph.Maintenance
+                    else -> R.string.reminder to Glyph.Bell
                 }
                 TrackingEntry("${row.text("kind")}:${row.text("source_id")}", item?.text("id").orEmpty(), item?.text("name").orEmpty(),
                     row.text("title"), row.text("date"), category.first, category.second,
@@ -120,29 +137,32 @@ internal class InventoryApi(private val connection: Connection) {
         return Page(rows, kind != TrackingKind.Upcoming && page * 30 < total, total)
     }
 
-    suspend fun itemTracking(group: String, id: String): List<TrackingEntry> = coroutineScope {
-        val loans = async { connection.api("g", group, "commodities", id, "loans").rows() }
-        val services = async { connection.api("g", group, "commodities", id, "services").rows() }
-        loans.await().filter { it.text("returned_at").isBlank() }.map { readTrackingEntry(TrackingKind.Loans, it) } +
-            services.await().filter { it.text("returned_at").isBlank() }.map { readTrackingEntry(TrackingKind.Service, it) }
-    }
-
     private fun readTrackingEntry(kind: TrackingKind, row: JSONObject): TrackingEntry {
         val item = row.optJSONObject("commodity")
-        val loan = kind == TrackingKind.Loans
-        val date = row.text(if (loan) "due_back_at" else "expected_return_at")
-        val returned = row.text("returned_at")
+        val entry = CareRecord(requireNotNull(kind.care), Record.of(row))
+        val returned = entry.record.text("returned_at")
         val label = when {
-            returned.isNotBlank() && loan -> R.string.tracking_returned
+            kind == TrackingKind.Maintenance -> if (entry.record.flag("enabled")) R.string.web_maintenance else R.string.paused
+            returned.isNotBlank() && kind == TrackingKind.Loans -> R.string.tracking_returned
             returned.isNotBlank() -> R.string.tracking_completed
-            loan -> R.string.lent_out
+            kind == TrackingKind.Loans -> R.string.lent_out
             else -> R.string.in_service
         }
-        return TrackingEntry(row.getString("id"), item?.text("id") ?: row.text("commodity_id"), item?.text("name").orEmpty(),
-            row.text(if (loan) "borrower_name" else "provider_name"),
-            returned.ifBlank { date }, label, kind.glyph, returned.isBlank() && overdue(date),
-            Wire.itemCover(item?.optJSONObject("cover")))
+        return TrackingEntry(entry.record.id, item?.text("id") ?: entry.record.text("commodity_id"), item?.text("name").orEmpty(),
+            entry.title, returned.ifBlank { entry.date }, label, kind.glyph, entry.late, Wire.itemCover(item?.optJSONObject("cover")), entry)
     }
+
+    private fun placeValues(values: JSONObject, key: String) = values.optJSONArray(key)?.objects().orEmpty().map {
+        PlaceValue(it.text("id"), it.text("name"), it.text("value").toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO,
+            listOf("valued_count", "unvalued_count", "draft_count", "inactive_count").sumOf { key -> it.optInt(key) })
+    }.sortedByDescending(PlaceValue::value)
+
+    /** What is in every location and area, by its id. */
+    suspend fun placeTotals(group: String): Map<String, PlaceValue> {
+        val values = connection.api("g", group, "commodities", "values").resource().attributes()
+        return (placeValues(values, "location_totals") + placeValues(values, "area_totals")).associateBy(PlaceValue::id)
+    }
+
     suspend fun report(group: String): InventoryReport {
         val counts = connection.api("g", group, "commodities", "counts").resource()
         val values = connection.api("g", group, "commodities", "values").resource().attributes()
@@ -154,7 +174,8 @@ internal class InventoryApi(private val connection: Connection) {
         val warranties = counts.optJSONObject("warranty_statuses")
         return InventoryReport(buckets, values.text("global_total"), values.optInt("valued_count"),
             values.optInt("unvalued_count"), warranties?.optInt("active") ?: 0,
-            warranties?.optInt("expiring") ?: 0, warranties?.optInt("expired") ?: 0)
+            warranties?.optInt("expiring") ?: 0, warranties?.optInt("expired") ?: 0,
+            placeValues(values, "location_totals"), placeValues(values, "area_totals"))
     }
 
     suspend fun item(group: String, id: String): Item {
@@ -171,6 +192,21 @@ internal class InventoryApi(private val connection: Connection) {
         return Page(entries, page * 30 < total)
     }
 
+    /** The id of a file with the content of [file] that was added after [since] and is not attached to anything, or null. */
+    suspend fun unusedCopy(group: String, file: File, since: Instant, taken: Set<String>): String? {
+        val sum = withContext(Dispatchers.IO) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.forEachBlock { bytes, size -> digest.update(bytes, 0, size) }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        return connection.api("g", group, "files", query = mapOf("page" to "1", "limit" to "100")).rows().firstOrNull {
+            val values = it.optJSONObject("attributes") ?: it
+            val added = runCatching { Instant.parse(values.text("created_at")) }.getOrNull()
+            values.text("sha256") == sum && (values.optJSONArray("links")?.length() ?: 0) == 0 && added != null && added >= since &&
+                it.getString("id") !in taken
+        }?.getString("id")
+    }
+
     suspend fun groupFiles(group: String, search: String, type: String, page: Int, picker: Boolean = false): Page<Attachment> {
         val query = mutableMapOf("page" to page.toString(), "limit" to "30")
         if (search.isNotBlank()) query["search"] = search.trim()
@@ -182,13 +218,9 @@ internal class InventoryApi(private val connection: Connection) {
         return Page(entries, page * 30 < total, total)
     }
 
-    suspend fun renameFile(group: String, id: String, title: String) {
-        val attributes = connection.api("g", group, "files", id).attributes()
-        connection.api("g", group, "files", id, method = "PUT",
-            body = obj("data" to resource("files", obj(
-                "title" to title.trim(), "description" to attributes.text("description"),
-                "tags" to (attributes.optJSONArray("tags") ?: org.json.JSONArray()),
-            ), id)))
+    suspend fun editFile(group: String, id: String, title: String, description: String, tags: List<String>) {
+        connection.api("g", group, "files", id, method = "PUT", body = obj("data" to resource("files",
+            obj("title" to title.trim(), "description" to description.trim(), "tags" to tags.toJson()), id)))
     }
 
     suspend fun unlinkFile(group: String, fileId: String, linkId: String) {
@@ -236,27 +268,6 @@ internal class InventoryApi(private val connection: Connection) {
             body = obj("data" to resource("commodities", attributes, item.id)))
     }
 
-    suspend fun trash(group: String, page: Int): Page<Item> {
-        val result = connection.api("g", group, "trash", "commodities",
-            query = mapOf("page" to page.toString(), "per_page" to "30"))
-        val meta = result.optJSONObject("meta")
-        return Page(result.rows().map { Wire.item(it) }, page < (meta?.optInt("total_pages") ?: 0))
-    }
-
-    suspend fun restore(group: String, item: String) {
-        connection.api("g", group, "trash", "commodities", item, "restore", method = "POST")
-    }
-
-    suspend fun trashedFiles(group: String, page: Int): Page<Attachment> {
-        val result = connection.api("g", group, "trash", "files",
-            query = mapOf("page" to page.toString(), "per_page" to "30"))
-        return Page(Wire.files(result), page < (result.optJSONObject("meta")?.optInt("total_pages") ?: 0))
-    }
-
-    suspend fun restoreFile(group: String, file: String) {
-        connection.api("g", group, "trash", "files", file, "restore", method = "POST")
-    }
-
     suspend fun update(group: String, id: String, baseRevision: Long?, fields: ItemFields): Item {
         val current = connection.api("g", group, "commodities", id).resource().attributes()
         if (baseRevision != null && current.optLong("revision") != baseRevision) throw AppError(Failure.Conflict)
@@ -266,11 +277,16 @@ internal class InventoryApi(private val connection: Connection) {
             body = obj("data" to resource("commodities", attrs, id))).resource())
     }
 
-    suspend fun createDraft(group: String, key: String, fields: ItemFields, type: String): Draft = Wire.draft(
+    suspend fun createDraft(
+        group: String, key: String, fields: ItemFields, type: String, extra: JSONObject = JSONObject(),
+    ): Draft = Wire.draft(
         connection.api("g", group, "drafts", method = "POST",
             body = obj("data" to resource("commodity_drafts", obj("client_key" to key,
-                "values" to Wire.draftValues(fields, type))))),
+                "values" to Wire.draftValues(fields, type, extra))))),
     )
+
+    suspend fun scan(group: String, photos: List<StagedFile>): List<ScannedProduct> =
+        Wire.scannedProducts(connection.scan(group, photos))
 
     suspend fun inbox(group: String, reason: String, page: Int): Page<InboxEntry> {
         val query = mutableMapOf("page" to page.toString(), "per_page" to "30")
@@ -300,8 +316,8 @@ internal class InventoryApi(private val connection: Connection) {
     suspend fun batch(group: String, id: String): Batch =
         readBatch(connection.api("g", group, "intake", "sessions", id))
 
-    suspend fun startBatch(group: String, fileId: String, key: String): String {
-        val source = obj("file_ids" to JSONArray(listOf(fileId)))
+    suspend fun startBatch(group: String, files: List<String>, key: String): String {
+        val source = obj("file_ids" to JSONArray(files))
         return connection.api("g", group, "intake", "sessions", method = "POST",
             body = obj("data" to resource("intake_sessions", obj("client_key" to key,
                 "sources" to JSONArray(listOf(source)))))).resource().getString("id")
@@ -342,6 +358,15 @@ internal class InventoryApi(private val connection: Connection) {
         connection.api("g", group, "files", file, "links", method = "POST",
             body = obj("data" to resource("file-links", obj("entity_type" to if (draft) "draft" else "commodity", "entity_id" to item,
                 "meta" to if (image) "images" else "documents"))))
+    }
+
+    /** The outside accounts that open this one, with their email addresses. */
+    suspend fun linkedProviders(): List<Pair<SignInProvider, String>> {
+        val labels = connection.signInProviders().associate { it.name to it.label } + mapOf("google" to "Google", "github" to "GitHub")
+        return call("auth", "oauth", "identities").optJSONArray("identities")?.objects().orEmpty().map {
+            val name = it.getString("provider")
+            SignInProvider(name, labels[name] ?: name) to it.optString("email")
+        }
     }
 
     suspend fun deleteAccount(password: String) {

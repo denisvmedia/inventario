@@ -1,3 +1,5 @@
 <resources>
     <color name="launcher_background">#F5C779</color>
+    <!-- The background of the app before its first frame. The same as in Visuals.kt. -->
+    <color name="window_background">#FFFAF4</color>
 </resources>

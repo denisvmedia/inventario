@@ -1,73 +1,116 @@
 package uk.vojt.denis.inventario
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import org.json.JSONObject
+
+internal fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
 @Composable
 internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
     val active by connections.active.collectAsStateWithLifecycle()
+    val operator by connections.backOffice.collectAsStateWithLifecycle()
+    val borrowed by connections.borrowed.collectAsStateWithLifecycle()
     var configuring by rememberSaveable { mutableStateOf(false) }
+    var administering by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(administering) {
+        if (!administering) return@LaunchedEffect
+        // The operator signs in again after the app was closed, because that session is not stored.
+        connections.openBackOffice()
+        // Signing out, on whatever screen, also closes the administration.
+        connections.backOffice.first { it == null }
+        administering = false
+    }
     val current = active
     val screens = rememberSaveableStateHolder()
     val stateKey = current?.let { "${it.scope}:${it.account?.id.orEmpty()}" }
     var previousKey by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    LaunchedEffect(stateKey) {
+    val resources = LocalResources.current
+    var helping by remember { mutableStateOf(false) }
+    LaunchedEffect(stateKey, borrowed?.scope) {
         previousKey?.takeIf { it != stateKey }?.let(screens::removeState)
         previousKey = stateKey
-    }
-    LaunchedEffect(current?.scope) {
-        val keep = current?.scope ?: return@LaunchedEffect
+        if (current == null) return@LaunchedEffect
+        val kept = listOfNotNull(current, borrowed)
+        // Files of another server or account do not stay on the device.
         withContext(Dispatchers.IO) {
-            File(context.filesDir, "capture").listFiles()?.filter { it.name != keep }?.forEach { it.deleteRecursively() }
+            File(context.filesDir, "capture").listFiles()?.filter { file -> kept.none { it.scope == file.name } }?.forEach { it.deleteRecursively() }
+            mediaDirectory(context).listFiles()?.filter { file -> kept.none { it.mediaKey() == file.name } }?.forEach { it.deleteRecursively() }
+            File(context.cacheDir, "opened").deleteRecursively()
         }
+        val lost = context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } }
+        // The time as another user can run out in the middle of an upload.
+        if (helping && lost > 0) Toast.makeText(context, resources.getQuantityString(R.plurals.files_not_sent, lost, lost), Toast.LENGTH_LONG).show()
+        helping = borrowed != null
+    }
+    val acting = borrowed
+    if (acting != null) {
+        Column {
+            ActingBanner(acting, connections)
+            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { key(acting.scope) { SignedIn(acting, connections, {}, {}) } }
+        }
+        return
+    }
+    if (administering && current != null) {
+        val office = operator
+        if (office != null) screens.SaveableStateProvider("office-${office.scope}") { BackOffice(office, connections) { administering = false } }
+        return
     }
     if (current == null) {
-        ServerSetup(current?.connection?.endpoint, connections, { configuring = false }, { configuring = false })
+        ServerSetup(null, connections, { configuring = false }, { configuring = false })
     } else {
         screens.SaveableStateProvider(stateKey!!) {
-            if (current.account == null) SignIn(current, mobileSignIn) { configuring = true }
-            else SignedIn(current, connections) { configuring = true }
+            if (current.account == null) SignIn(current, mobileSignIn, { administering = true }) { configuring = true }
+            else SignedIn(current, connections, { administering = true }) { configuring = true }
         }
         if (configuring) {
             Dialog(
@@ -83,11 +126,24 @@ internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
 }
 
 @Composable
-private fun SignedIn(current: Active, connections: Connections, changeServer: () -> Unit) {
+private fun SignedIn(current: Active, connections: Connections, administer: () -> Unit, changeServer: () -> Unit) {
     val api = remember(current.connection) { InventoryApi(current.connection) }
-    var groups by remember { mutableStateOf<List<Group>?>(null) }
-    var groupSlug by rememberSaveable { mutableStateOf("") }
+    val portrait = remember(current.connection) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(api) { attempt({}) { portrait.value = loadPortrait(api) } }
+    val context = LocalContext.current
+    val settings = remember { context.getSharedPreferences("inventory-display", android.content.Context.MODE_PRIVATE) }
+    val groupKey = "group-${current.mediaKey()}"
+    var groupSlug by rememberSaveable { mutableStateOf(settings.getString(groupKey, "").orEmpty()) }
+    LaunchedEffect(groupSlug) { if (groupSlug.isNotEmpty() && !current.borrowed) settings.edit { putString(groupKey, groupSlug) } }
+    // The last inventory opens at once, and the server's answer then replaces what was stored about it.
+    var groups by remember {
+        val stored = settings.getString(LAST_GROUP, null)?.takeIf { it.startsWith("$groupKey\n") }?.substringAfter('\n')
+        val last = stored?.let { runCatching { Wire.group(JSONObject(it)) }.getOrNull() }
+        mutableStateOf(last?.takeIf { it.slug == groupSlug }?.let(::listOf))
+    }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var joining by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -99,120 +155,163 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
             if (available.size == 1) groupSlug = available.single().slug
         }
     }
+    suspend fun signOut() = if (current.borrowed) connections.stopActing() else connections.signOut(current)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, current.connection) {
+        // Files that found no connection are tried again while the app is open.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { context.uploads.resume(); delay(30_000) } }
+    }
     val group = groups?.firstOrNull { it.slug == groupSlug }
-    if (group == null) {
-        SingleForm(stringResource(R.string.choose_group), current.account?.email) {
-            ErrorText(failure)
-            when {
-                failure != null -> Button(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
-                groups == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                groups?.isEmpty() == true -> Text(stringResource(R.string.no_groups))
-                else -> groups.orEmpty().forEach { available ->
-                    OutlinedButton(onClick = { groupSlug = available.slug }, modifier = Modifier.fillMaxWidth()) {
-                        Text(available.name)
-                    }
-                }
-            }
-            TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
-            TextButton(onClick = { scope.launch { attempt({ failure = it }) { connections.signOut(current) } } }) {
-                Text(stringResource(R.string.sign_out))
-            }
-        }
-    } else {
-        key(group.slug) {
-            InventoryWorkspace(
-                current, group, api, changeServer, { choosing = true },
-                { connections.signOut(current) },
-            )
+    LaunchedEffect(group) { if (group != null && !current.borrowed) settings.edit { putString(LAST_GROUP, "$groupKey\n${Wire.stored(group)}") } }
+    // The first start opens the inventory the account names as its default.
+    LaunchedEffect(groups) {
+        if (groupSlug.isEmpty() && groups.orEmpty().size > 1) attempt({}) {
+            val preferred = api.call("auth", "me").text("default_group_id")
+            groups?.firstOrNull { it.id == preferred }?.let { groupSlug = it.slug }
         }
     }
-    if (choosing) {
-        AlertDialog(
-            onDismissRequest = { choosing = false },
-            title = { Text(stringResource(R.string.choose_group)) },
-            text = {
-                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-                    groups.orEmpty().forEach { option ->
-                        ListItem(
-                            headlineContent = { Text(option.name) },
-                            leadingContent = { GlyphTile(Glyph.Box) },
-                            supportingContent = if (option.canWrite) null else {
-                                { Text(stringResource(R.string.read_only)) }
-                            },
-                            modifier = Modifier.clickable { groupSlug = option.slug; choosing = false },
-                        )
-                    }
+    when {
+        group != null -> key(group.slug) {
+            CompositionLocalProvider(LocalPortrait provides portrait) {
+                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, administer, chooseGroup = { choosing = true; if (failure != null) retry++ },
+                    refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
+                    signOut = ::signOut)
+            }
+        }
+        groups == null && failure == null -> Loading()
+        else -> SingleForm(stringResource(R.string.choose_group), current.account?.email) {
+            FailureRow(failure, { retry++ })
+            if (failure == null && groups?.isEmpty() == true) Text(stringResource(R.string.no_groups))
+            groups.orEmpty().forEach { available ->
+                SheetAction(Glyph.Box, available.title) { groupSlug = available.slug }
+            }
+            if (groups != null) {
+                Button({ creating = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_inventory)) }
+                OutlinedButton({ joining = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.join_inventory)) }
+            }
+            if (!current.borrowed) {
+                TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
+                TextButton(onClick = { scope.launch { attempt({ failure = it }) { signOut() } } }) { Text(stringResource(R.string.sign_out)) }
+            }
+        }
+    }
+    if (choosing) AppSheet({ choosing = false }, stringResource(R.string.choose_group)) {
+        val readOnly = stringResource(R.string.read_only)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            groups.orEmpty().forEach { available ->
+                val label = listOfNotNull(available.currency, readOnly.takeUnless { available.canWrite }).joinToString(" · ")
+                SheetAction(if (available.slug == groupSlug) Glyph.Check else Glyph.Box, available.title, label) {
+                    groupSlug = available.slug
+                    choosing = false
                 }
-            },
-            confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.close)) } },
-        )
+            }
+            HorizontalDivider()
+            SheetAction(Glyph.Add, stringResource(R.string.new_inventory)) { choosing = false; creating = true }
+            SheetAction(Glyph.PersonAdd, stringResource(R.string.join_inventory)) { choosing = false; joining = true }
+        }
+    }
+    if (creating) NewInventorySheet(api, group?.currency ?: localCurrency(), { creating = false }) { slug ->
+        creating = false
+        groupSlug = slug
+        retry++
+    }
+    if (joining) JoinSheet(api, "", { joining = false }) {
+        joining = false
+        retry++
+        if (group != null) choosing = true
     }
 }
 
-private enum class Section(val route: String, @get:StringRes val title: Int, val tracking: TrackingKind? = null) {
-    Items("items", R.string.items), Places("places", R.string.places),
-    Files("files", R.string.files), Inbox("inbox", R.string.inbox),
-    Loans(TrackingKind.Loans), Service(TrackingKind.Service),
-    Warranties(TrackingKind.Warranties), Upcoming(TrackingKind.Upcoming),
-    Settings("settings", R.string.settings), More("more", R.string.nav_more);
+private fun localCurrency(): String =
+    runCatching { java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode }.getOrDefault("EUR")
 
-    constructor(tracking: TrackingKind) : this(tracking.path, tracking.label, tracking)
+private enum class Tab(
+    val route: String, @get:StringRes val title: Int, @get:DrawableRes val icon: Int, @get:DrawableRes val chosenIcon: Int,
+) {
+    Items("items", R.string.items, R.drawable.ic_box, R.drawable.ic_box_filled),
+    Places("places", R.string.places, R.drawable.ic_rooms, R.drawable.ic_rooms_filled),
+    Activity("activity", R.string.activity, R.drawable.ic_activity, R.drawable.ic_activity_filled),
+    Files("files", R.string.files, R.drawable.ic_documents, R.drawable.ic_documents_filled),
+    Inbox("inbox", R.string.inbox, R.drawable.ic_inbox, R.drawable.ic_inbox_filled),
+}
 
-    @Composable fun Icon() {
-        when (this) {
-            Items -> GlyphIcon(Glyph.Box)
-            Places -> GlyphIcon(Glyph.Rooms)
-            Files -> GlyphIcon(Glyph.Document)
-            Inbox -> GlyphIcon(Glyph.Receipt)
-            Settings -> androidx.compose.material3.Icon(Icons.Filled.Settings, null)
-            More -> androidx.compose.material3.Icon(Icons.Filled.MoreVert, null)
-            Loans, Service, Warranties, Upcoming -> GlyphIcon(checkNotNull(tracking).glyph)
-        }
+private const val SETTINGS = "settings"
+private val editorRoutes = setOf("new", "edit/{id}", "draft/{id}")
+private val nestedInSettings = setOf(SETTINGS, "trash", "reports", "about", "inventory", "currency", "storage", "recognition", "collection",
+    "failed-jobs", "members", "notifications", "backups", "backup/{id}", "tags", "sellers", "types", "fields", "views", "insurance", "labels",
+    "account", "two-step", "sessions", "login-history", "api-tokens", "personal-export", "delivery", "app-lock", "connected")
+
+/** The camera is above every screen, so the screen that asked for photos keeps its state. */
+internal class CameraRequest(
+    val purpose: CameraPurpose, val limit: Int, val byHand: (() -> Unit)? = null, val done: (List<StagedFile>) -> Unit,
+)
+
+@Composable
+private fun TabIcon(tab: Tab, chosen: Boolean, count: Int) {
+    BadgedBox({ if (count > 0) Badge { Text(if (count > 99) "99+" else count.toString()) } }) {
+        Icon(painterResource(if (chosen) tab.chosenIcon else tab.icon), null)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun InventoryWorkspace(
-    active: Active, group: Group, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
-    signOut: suspend () -> Unit,
+    active: Active, group: Group, groups: List<Group>, api: InventoryApi, changeServer: () -> Unit, administer: () -> Unit, chooseGroup: () -> Unit,
+    refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
 ) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val nav = rememberNavController()
     val destination by nav.currentBackStackEntryAsState()
-    val route = destination?.destination?.route ?: Section.Items.route
-    val isDraft = route == "draft/{id}"
-    val isBatch = route == "batch/{id}"
-    val isEdit = route == "new" || route == "edit/{id}" || isDraft
-    val sectionRoute = if (route == "item/{id}") nav.previousBackStackEntry?.destination?.route else route
-    val section = when {
-        route == "trash" || route == "reports" || route == "web-tools" -> Section.Settings
-        isBatch || isDraft -> Section.Inbox
-        else -> Section.entries.firstOrNull { it.route == sectionRoute } ?: Section.Items
-    }
+    val route = destination?.destination?.route ?: Tab.Items.route
     val message = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     var reload by remember { mutableIntStateOf(0) }
-    var search by rememberSaveable { mutableStateOf("") }
-    var area by rememberSaveable { mutableStateOf("") }
-    var unassigned by rememberSaveable { mutableStateOf(false) }
-    var itemType by rememberSaveable { mutableStateOf("") }
-    var itemStatus by rememberSaveable { mutableStateOf("") }
-    var itemSort by rememberSaveable { mutableStateOf("") }
-    var warranty by rememberSaveable { mutableStateOf("") }
-    var onlyLent by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable(stateSaver = CatalogQuery.Saver) { mutableStateOf(CatalogQuery()) }
+    val catalog = remember(api, group.slug) { Catalog(api, group.slug) }
     val layout = rememberInventoryLayout()
-    val photos = remember(active.connection, group.slug) { CoverPhotos(active.connection, group.slug) }
-    var lastQuery by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(search, area, unassigned, itemType, itemStatus, itemSort, warranty, onlyLent) {
-        val query = listOf(search, area, unassigned, itemType, itemStatus, itemSort, warranty, onlyLent).joinToString("\n")
-        if (lastQuery.isNotEmpty() && query != lastQuery) layout.resetScroll()
-        lastQuery = query
+    val photos = remember(active.connection, group.slug) {
+        Photos(context.applicationContext, active.connection, group.slug, active.mediaKey())
     }
     var places by remember { mutableStateOf<List<Place>?>(null) }
     var areas by remember { mutableStateOf<List<Area>?>(null) }
+    var types by remember { mutableStateOf<List<ItemType>>(emptyList()) }
     var placeError by remember { mutableStateOf<Failure?>(null) }
+    var unfinished by remember { mutableIntStateOf(0) }
+    var camera by remember { mutableStateOf<CameraRequest?>(null) }
+    var viewed by remember { mutableStateOf<ViewedFiles?>(null) }
+    var captured by remember { mutableStateOf<List<StagedFile>>(emptyList()) }
+    var picked by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })) {
+        mutableStateOf(emptySet())
+    }
+    var task by rememberSaveable { mutableStateOf<ItemTask?>(null) }
+    var taskItems by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var labelAreas by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var refused by remember { mutableStateOf<BulkResult?>(null) }
+    var lookups by remember { mutableStateOf(ItemLookups()) }
+    var savingView by rememberSaveable { mutableStateOf(false) }
+
+    fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(resources.getString(text)) } }
+    val queue = context.uploads
+    val uploads = queue.of(active.mediaKey(), group.slug)
+    val sent = remember { queue.finished }
+    LaunchedEffect(queue.finished) { if (queue.finished != sent) reload++ }
+    OnConnected {
+        queue.resume()
+        if (catalog.failure == Failure.Network || placeError == Failure.Network) reload++
+    }
+    val stuck = uploads.firstNotNullOfOrNull(Upload::failure)
+    LaunchedEffect(stuck) {
+        // An item page and the list of files say it themselves.
+        if (stuck != null && route != ITEM && route != Tab.Files.route)
+            message.showSnackbar(resources.getString(if (stuck == Failure.Network) R.string.upload_offline else stuck.message()))
+    }
+    LaunchedEffect(photos) { photos.trim() }
+    LaunchedEffect(catalog, query, reload) {
+        if (query.search != catalog.shownSearch) delay(250)
+        catalog.load(query)
+    }
     LaunchedEffect(api, reload) {
         placeError = null
         attempt({ placeError = it }) {
@@ -220,271 +319,443 @@ private fun InventoryWorkspace(
             areas = api.areas(group.slug)
         }
     }
-    val openItem: (String) -> Unit = { id -> nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true } }
-    val openArea: (String) -> Unit = { id ->
-        area = id
-        unassigned = false
-        nav.clearBackStack(Section.Items.route)
-        nav.navigate(Section.Items.route) {
-            popUpTo(Section.Items.route)
-            launchSingleTop = true
+    LaunchedEffect(api, reload) {
+        attempt({}) {
+            types = api.itemTypes(group.slug)
+            typeGlyphs.clear()
+            types.forEach { type -> typeIcons[type.icon]?.let { typeGlyphs[type.slug] = it } }
+        }
+        attempt({}) { unfinished = api.inbox(group.slug, "", 1).total ?: 0 }
+    }
+    // Each list is optional: a server without one of them still shows the items.
+    LaunchedEffect(api, reload, groups) {
+        lookups = lookups.copy(movable = groups.count { it.canWrite } > 1)
+        launch { attempt({}) { val found = api.tags(group.slug); lookups = lookups.copy(tags = found) } }
+        launch { attempt({}) { val found = api.records("g", group.slug, "sellers"); lookups = lookups.copy(sellers = found) } }
+        launch { attempt({}) { val found = api.records("g", group.slug, "custom-fields"); lookups = lookups.copy(fields = found) } }
+        launch { attempt({}) { val found = api.records("g", group.slug, "saved-views"); lookups = lookups.copy(views = found) } }
+    }
+    fun search(next: CatalogQuery) {
+        if (next != query) {
+            layout.resetScroll()
+            // An action on several items never includes one that is out of sight.
+            picked = emptySet()
+        }
+        query = next
+    }
+    fun openItem(id: String) = nav.navigate("item/${encodeRoute(id)}") { launchSingleTop = true }
+    fun openArea(id: String) {
+        search(CatalogQuery(area = id))
+        nav.openRoot(Tab.Items.route)
+    }
+    fun show(next: CatalogQuery) {
+        search(next)
+        nav.openRoot(Tab.Items.route)
+    }
+    fun start(next: ItemTask, items: List<String>) {
+        taskItems = items
+        labelAreas = emptyList()
+        when (next) {
+            ItemTask.Label -> nav.navigate("labels")
+            ItemTask.Report -> nav.navigate("insurance")
+            ItemTask.History -> nav.navigate("history/${encodeRoute(items.single())}")
+            else -> task = next
         }
     }
     fun openLabel(value: String) {
+        camera = null
         val label = active.connection.endpoint.label(value)
-        if (label == null || label.group != group.slug) {
-            scope.launch { message.showSnackbar(context.getString(R.string.error_label)) }
-        } else if (label.area) openArea(label.id) else openItem(label.id)
+        if (label == null || label.group != group.slug) notify(R.string.error_label)
+        else if (label.area) openArea(label.id) else openItem(label.id)
     }
-    var scanMenu by remember { mutableStateOf(false) }
-    val scanner = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(::openLabel) }
-    val imageScan = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
-                val result = readQr(context, active.scope, uri)
-                withContext(Dispatchers.Main.immediate) { openLabel(result) }
-            }
-        }
+    fun enter(photosTaken: List<StagedFile>) {
+        captured = photosTaken
+        camera = null
+        nav.navigate("new") { launchSingleTop = true }
     }
-    fun launchScanner() {
-        try {
-            scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setOrientationLocked(false).setBeepEnabled(false)
-                .setPrompt(context.getString(R.string.scan_label)))
-        } catch (_: Exception) {
-            scope.launch { message.showSnackbar(context.getString(R.string.error_camera)) }
-        }
+    fun marks(tab: Tab) = when (tab) {
+        Tab.Inbox -> unfinished
+        Tab.Files -> uploads.count { it.failure != null && !it.target.backup }
+        else -> 0
     }
-    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchScanner()
-        else scope.launch { message.showSnackbar(context.getString(R.string.camera_denied)) }
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    fun target(item: String) = UploadTarget(active.mediaKey(), group.slug, item)
+    val account = active.account
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         val rail = maxWidth >= 600.dp
         val split = maxWidth >= 840.dp
-        val listWidth = (maxWidth * 0.39f).coerceIn(320.dp, 472.dp)
-        val colors = MaterialTheme.colorScheme
-        val details = route == "item/{id}"
-        val trash = route == "trash"
-        val reports = route == "reports"
-        val webTools = route == "web-tools"
-        val fromMore = !rail && nav.previousBackStackEntry?.destination?.route == Section.More.route
-        val nested = isEdit || trash || reports || webTools || isBatch || details && !split
-        Scaffold(
-            containerColor = colors.background,
-            topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
-                    title = {
-                        if (section == Section.Items && !nested && !details) BrandLockup()
-                        else Text(
-                            stringResource(when {
-                                isDraft -> R.string.edit_draft
-                                route == "new" -> R.string.add_item
-                                isEdit -> R.string.edit_item
-                                trash -> R.string.trash
-                                reports -> R.string.reports
-                                webTools -> R.string.web_tools
-                                isBatch -> R.string.review_batch
-                                else -> section.title
-                            }),
-                        )
-                    },
-                    navigationIcon = {
-                        if (details || isEdit || trash || reports || webTools || isBatch || fromMore) IconButton(onClick = {
-                            if (isEdit) backDispatcher?.onBackPressed() else nav.popBackStack()
-                        }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+        val listWidth = (maxWidth * 0.39f).coerceIn(340.dp, 480.dp)
+        val chosen = Tab.entries.firstOrNull { it.route == route } ?: when (route) {
+            "draft/{id}", "batch/{id}" -> Tab.Inbox
+            in nestedInSettings -> null
+            else -> Tab.entries.firstOrNull { it.route == nav.previousBackStackEntry?.destination?.route } ?: Tab.Items
+        }
+        val root = Tab.entries.any { it.route == route }
+        val immersive = route == "viewer"
+        // On a wide screen the list fills the window until an item is opened, and then makes room for it.
+        val besideList = split && route == ITEM && nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route }
+        fun go(tab: Tab) {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            // A second tap on the open tab returns it to the top.
+            if (tab == Tab.Items && route == tab.route) scope.launch {
+                layout.scrollToTop()
+            } else if (route != tab.route) nav.goTo(tab.route)
+        }
+        Row(Modifier.fillMaxSize().then(if (immersive) Modifier else
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
+            AnimatedVisibility(rail && !immersive && route !in editorRoutes,
+                enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Tab.entries.forEach { tab ->
+                            NavigationRailItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title)) },
+                                icon = { TabIcon(tab, chosen == tab, marks(tab)) })
                         }
-                    },
-                    actions = {
-                        if (!isEdit && !trash && section == Section.Items) {
-                            Box {
-                                FilledTonalIconButton(onClick = { scanMenu = true }, modifier = Modifier.padding(end = 10.dp)) {
-                                    GlyphIcon(Glyph.Scan, description = stringResource(R.string.scan_label))
-                                }
-                                DropdownMenu(expanded = scanMenu, onDismissRequest = { scanMenu = false }) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.scan_label)) },
-                                        leadingIcon = { GlyphIcon(Glyph.Scan) }, onClick = {
-                                        scanMenu = false
-                                        val permission = android.Manifest.permission.CAMERA
-                                        if (androidx.core.content.ContextCompat.checkSelfPermission(context, permission) ==
-                                            android.content.pm.PackageManager.PERMISSION_GRANTED) launchScanner()
-                                        else cameraPermission.launch(permission)
-                                    })
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.label_alternative)) },
-                                        leadingIcon = { GlyphIcon(Glyph.Photo) }, onClick = {
-                                        scanMenu = false
-                                        imageScan.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                    })
-                                }
-                            }
-                        }
-                    },
+                        NavigationRailItem(route in nestedInSettings, { nav.openRoot(SETTINGS) },
+                            icon = { GlyphIcon(Glyph.Settings) }, label = { Text(stringResource(R.string.settings)) })
+                    }
+                }
+            }
+            SharedTransitionLayout(Modifier.weight(1f)) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val shared = this
+                @Composable
+                fun AnimatedContentScope.Pane(root: Boolean = false, content: @Composable () -> Unit) {
+                    val bars = WindowInsets.navigationBars
+                    val bar = with(density) { BottomBarHeight.roundToPx() }
+                    CompositionLocalProvider(
+                        LocalSharedScope provides shared.takeUnless { split }, LocalPane provides this.takeUnless { split },
+                        LocalPhotos provides photos, LocalBottomSpace provides if (root && !rail) bars.add(WindowInsets(bottom = bar)) else bars, content = content,
+                    )
+                }
+
+                @Composable
+                fun items(modifier: Modifier, wide: Boolean, selected: String?) = ItemsScreen(
+                    modifier, group, catalog, query, ::search, areas.orEmpty(), places.orEmpty(), types, layout, photos,
+                    wide, selected, account, { reload++ }, ::openItem, picked, { picked = it }, { start(it, picked.toList()) }, lookups.movable, lookups,
+                    saveView = { savingView = true }, manageViews = { nav.navigate("views") }, add = { enter(emptyList()) },
+                    scanItem = { camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList()) }, ::enter) },
+                    scanLabel = { camera = CameraRequest(CameraPurpose.Label, 1) {} },
+                    openSettings = if (rail) null else { { nav.navigate(SETTINGS) { launchSingleTop = true } } },
                 )
-            },
-            snackbarHost = { SnackbarHost(message) },
-            bottomBar = {
-                if (!rail && !nested) NavigationBar(containerColor = colors.surface, tonalElevation = 0.dp) {
-                    val tabs = listOf(Section.Items, Section.Places, Section.Files, Section.Inbox, Section.More)
-                    tabs.forEach { tab ->
-                        NavigationBarItem(selected = section == tab || tab == Section.More && section !in tabs,
-                            onClick = { if (tab == Section.More) nav.openRoot(tab.route) else nav.goTo(tab.route) },
-                            icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
-                    }
-                }
-            },
-        ) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
-                if (rail && !isEdit) NavigationRail(containerColor = colors.surface, modifier = Modifier.width(100.dp)) {
-                    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState())) {
-                        Section.entries.filter { it != Section.More }.forEach { tab ->
-                            NavigationRailItem(selected = section == tab, onClick = { nav.goTo(tab.route) },
-                                icon = { tab.Icon() }, label = { Text(stringResource(tab.title)) })
-                        }
-                    }
-                }
-                val inventory: @Composable (Modifier, String?) -> Unit = { modifier, selected ->
-                    ItemList(modifier, group, api, search, { search = it }, area, unassigned,
-                        { area = it; unassigned = false }, { area = ""; unassigned = it }, areas.orEmpty(),
-                        places.orEmpty(), layout, reload, { reload++ }, photos, selected, openItem, { nav.navigate("new") },
-                        itemType, itemStatus, itemSort, warranty, onlyLent, { type, status, sort, warrantyStatus, lent ->
-                            itemType = type
-                            itemStatus = status
-                            itemSort = sort
-                            warranty = warrantyStatus
-                            onlyLent = lent
-                        })
-                }
-                val detail: @Composable (String, Modifier) -> Unit = { id, modifier ->
-                    ItemDetails(modifier, id, group, active.connection, api, places.orEmpty(), areas.orEmpty(), reload, photos,
-                        refresh = { reload++ }, edit = { nav.navigate("edit/${encodeRoute(id)}") },
+
+                @Composable
+                fun details(id: String, modifier: Modifier, beside: Boolean) {
+                    var attaching by rememberSaveable { mutableStateOf(false) }
+                    // Read one time, so that the page that is closing under the viewer stays as it is.
+                    val lastPhoto = remember { viewed?.last }
+                    ItemPage(
+                        modifier, id, group, active.connection.endpoint, api, photos, catalog, places.orEmpty(),
+                        areas.orEmpty(), types, reload, lastPhoto, uploads.filter { it.target.item == id }, { nav.popBackStack() }, beside, rail, { reload++ },
+                        edit = { nav.navigate("edit/${encodeRoute(id)}") },
                         deleted = {
                             reload++
                             nav.popBackStack()
-                            scope.launch { message.showSnackbar(context.getString(R.string.item_trashed)) }
-                        }, message = message)
+                            notify(R.string.item_trashed)
+                        },
+                        ::openArea, ::openItem, attach = { attaching = true },
+                        view = { files, start, item -> viewed = ViewedFiles(files, start, item); nav.navigate("viewer") },
+                        more = { start(it, listOf(id)) }, lookups = lookups, message = message,
+                    )
+                    AttachMenu(
+                        attaching, { attaching = false }, group, api, id, draft = false,
+                        camera = { camera = CameraRequest(CameraPurpose.Attach, 10) { camera = null; queue.add(target(id), it) } },
+                        picked = { files, photo -> queue.take(context, target(id), files, photo) { notify(it.message()) } },
+                        existing = { file ->
+                            scope.launch { attempt({ notify(it.message()) }) { api.attach(group.slug, file.id, id, file.isPhoto); reload++ } }
+                        },
+                    )
                 }
-                fun afterDraftSaved() {
-                    reload++
-                    nav.popBackStack()
-                    nav.openRoot(Section.Inbox.route)
-                    scope.launch { message.showSnackbar(context.getString(R.string.draft_saved)) }
-                }
-                NavHost(nav, startDestination = Section.Items.route, modifier = Modifier.fillMaxSize()) {
-                    composable(Section.Items.route) {
-                        if (split && !layout.showGrid) Row(Modifier.fillMaxSize()) {
-                            inventory(Modifier.width(listWidth), null)
-                            VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
-                            Box(Modifier.weight(1f).fillMaxHeight().background(colors.surfaceContainerLow).padding(24.dp),
-                                contentAlignment = Alignment.Center) {
-                                EmptyInventory(Glyph.Box, stringResource(R.string.select_item))
-                            }
-                        } else inventory(Modifier.fillMaxSize(), null)
-                    }
-                    composable("item/{id}") { entry ->
-                        val id = entry.arguments!!.getString("id")!!
-                        if (split && section == Section.Items) Row(Modifier.fillMaxSize()) {
-                            inventory(Modifier.width(listWidth), id)
-                            VerticalDivider(Modifier.fillMaxHeight(), color = colors.outlineVariant)
-                            key(id) { detail(id, Modifier.weight(1f).background(colors.surfaceContainerLow)) }
-                        } else detail(id, Modifier.fillMaxSize())
-                    }
-                    composable(Section.Places.route) {
-                        PlacesScreen(places, areas, placeError, group, api, { reload++ }, openArea) { deletedArea ->
-                            if (area == deletedArea) {
-                                area = ""
-                                unassigned = false
-                            }
-                        }
-                    }
-                    composable(Section.Files.route) {
-                        FilesScreen(active, group, api, reload, { reload++ }, message,
-                            openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
-                    }
-                    composable(Section.Inbox.route) {
-                        InboxScreen(group, api, reload, { reload++ }, openItem,
-                            openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
-                            openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
-                    }
-                    composable(Section.More.route) { MoreSections { nav.navigate(it.route) { launchSingleTop = true } } }
-                    Section.entries.forEach { tab ->
-                        val kind = tab.tracking ?: return@forEach
-                        composable(tab.route) {
-                            TrackingScreen(group, active.connection.endpoint, api, kind, photos, reload, openItem)
-                        }
-                    }
-                    composable(Section.Settings.route) {
-                        SettingsScreen(active, group, api, changeServer, chooseGroup, signOut,
-                            openTrash = { nav.navigate("trash") }, openReports = { nav.navigate("reports") },
-                            openWebTools = { nav.navigate("web-tools") })
-                    }
-                    composable("trash") { if (group.canWrite) TrashScreen(group, api, message) { reload++ } }
-                    composable("reports") { ReportsScreen(group, api) }
-                    composable("web-tools") { WebTools(active.connection.endpoint, group) }
-                    composable("new") {
-                        if (group.canWrite) ItemEditor(null, active.scope, group, active.connection, api,
-                            places.orEmpty(), areas.orEmpty(), { nav.popBackStack() }, done = { id ->
-                                reload++
-                                nav.navigate("item/${encodeRoute(id)}") {
-                                    popUpTo("new") { inclusive = true }
-                                }
-                                scope.launch { message.showSnackbar(context.getString(R.string.saved)) }
-                            }, afterDraftSaved = ::afterDraftSaved)
-                    }
-                    composable("edit/{id}") { entry ->
-                        if (group.canWrite) ItemEditor(entry.arguments!!.getString("id"), active.scope, group,
-                            active.connection, api, places.orEmpty(), areas.orEmpty(), { nav.popBackStack() }, done = {
-                                reload++
-                                nav.popBackStack()
-                                scope.launch { message.showSnackbar(context.getString(R.string.saved)) }
-                            }, afterDraftSaved = ::afterDraftSaved)
-                    }
-                    composable("draft/{id}") { entry ->
-                        if (group.canWrite) ItemEditor(null, active.scope, group, active.connection, api,
-                            places.orEmpty(), areas.orEmpty(), { nav.popBackStack() }, done = { id ->
-                                reload++
-                                nav.navigate("item/${encodeRoute(id)}") { popUpTo("draft/{id}") { inclusive = true } }
-                                scope.launch { message.showSnackbar(context.getString(R.string.saved)) }
-                            }, resumeDraft = entry.arguments!!.getString("id")!!, afterDraftSaved = ::afterDraftSaved)
-                    }
-                    composable("batch/{id}") { entry ->
-                        BatchReview(group, api, entry.arguments!!.getString("id")!!,
-                            openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
-                            openFiles = { nav.popBackStack(); nav.openRoot(Section.Files.route) },
-                            done = { reload++; nav.popBackStack() })
-                    }
-                }
-            }
-        }
-    }
-}
 
-@Composable
-private fun MoreSections(open: (Section) -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(Section.entries.filter { it.tracking != null || it == Section.Settings }) { tab ->
-            Surface(
-                onClick = { open(tab) }, shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surface,
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                @Composable
+                fun editor(id: String?, draft: String?) = ItemEditor(
+                    id, draft, captured, active.scope, group, active.connection, api, places.orEmpty(), areas.orEmpty(),
+                    lookups, { reload++ }, back = { captured = emptyList(); nav.popBackStack() },
+                    takePhotos = { limit, done -> camera = CameraRequest(CameraPurpose.Attach, limit) { camera = null; done(it) } },
+                    done = { saved ->
+                        captured = emptyList()
+                        reload++
+                        val editing = nav.currentDestination?.route
+                        if (id != null) nav.popBackStack()
+                        else nav.navigate("item/${encodeRoute(saved)}") { editing?.let { popUpTo(it) { inclusive = true } } }
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        notify(R.string.saved)
+                    },
+                    draftSaved = {
+                        captured = emptyList()
+                        reload++
+                        nav.popBackStack()
+                        nav.openRoot(Tab.Inbox.route)
+                        notify(R.string.draft_saved)
+                    },
+                    openBatch = { batch ->
+                        captured = emptyList()
+                        reload++
+                        nav.popBackStack()
+                        nav.navigate("batch/${encodeRoute(batch)}")
+                    },
+                )
+
+                NavHost(
+                    nav, startDestination = Tab.Items.route, modifier = Modifier.fillMaxSize(),
+                    enterTransition = { if (split && isListAndItem()) slideInHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeIn(tween(210, 60)) else if (isTabSwitch()) fadeIn(tween(210, 60)) else PageMotion.enter },
+                    exitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else PageMotion.exit },
+                    popEnterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else PageMotion.popEnter },
+                    popExitTransition = { if (split && isListAndItem()) slideOutHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeOut(tween(PANE_MOTION)) else if (isTabSwitch()) fadeOut(tween(90)) else PageMotion.popExit },
                 ) {
-                    tab.Icon()
-                    Text(stringResource(tab.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    GlyphIcon(Glyph.Chevron, Modifier.size(18.dp))
+                    composable(Tab.Items.route) {
+                        Pane(root = true) {
+                            // On a wide screen the list lies over this place, see ListPane.
+                            if (!split) items(Modifier.fillMaxSize(), rail, null)
+                        }
+                    }
+                    composable(ITEM) { entry ->
+                        val id = entry.id()
+                        val beside = split && remember(entry.id) { nav.previousBackStackEntry?.destination?.route.let { it == null || it == Tab.Items.route } }
+                        Pane {
+                            Box(Modifier.fillMaxSize().padding(start = if (beside) listWidth else 0.dp)) {
+                                key(id) { details(id, Modifier.fillMaxSize(), beside) }
+                            }
+                        }
+                    }
+                    composable("viewer", enterTransition = { fadeIn(tween(240)) }, exitTransition = { fadeOut(tween(200)) },
+                        popEnterTransition = { fadeIn(tween(240)) }, popExitTransition = { fadeOut(tween(200)) }) {
+                        val files = viewed
+                        if (files == null) LaunchedEffect(Unit) { nav.popBackStack() }
+                        else Pane {
+                            FileViewer(files, group, api, photos, message, { nav.popBackStack("viewer", inclusive = true) }) { reload++ }
+                        }
+                    }
+                    composable(Tab.Places.route) {
+                        Pane(root = true) {
+                            PlacesScreen(places, areas, placeError, group, api, { reload++ }, ::openArea,
+                                openPlace = { show(CatalogQuery(place = it)) },
+                                printLabels = { taskItems = emptyList(); labelAreas = it; nav.navigate("labels") }) { removed ->
+                                if (query.area == removed) search(query.copy(area = ""))
+                            }
+                        }
+                    }
+                    composable(Tab.Activity.route) {
+                        Pane(root = true) { ActivityScreen(group, api, photos, reload, { reload++ }, message, ::openItem) }
+                    }
+                    composable(Tab.Files.route) {
+                        Pane(root = true) {
+                            FilesScreen(active, group, api, photos, uploads.filterNot { it.target.backup }, reload, { reload++ }, message,
+                                view = { files, start -> viewed = ViewedFiles(files, start); nav.navigate("viewer") },
+                                openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
+                        }
+                    }
+                    composable(Tab.Inbox.route) {
+                        Pane(root = true) {
+                            InboxScreen(group, api, reload, { reload++ }, ::openItem,
+                                openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
+                                openBatch = { nav.navigate("batch/${encodeRoute(it)}") })
+                        }
+                    }
+                    composable(SETTINGS) {
+                        Pane {
+                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, administer, chooseGroup, signOut) { page ->
+                                if (page == "labels") {
+                                    taskItems = emptyList()
+                                    labelAreas = areas.orEmpty().map(Area::id)
+                                }
+                                nav.navigate(page) { launchSingleTop = true }
+                            }
+                        }
+                    }
+                    composable("trash") {
+                        Pane { if (group.canWrite) TrashScreen(group, api, message, { nav.popBackStack() }) { reload++ } }
+                    }
+                    composable("reports") {
+                        Pane {
+                            ReportsScreen(group, api, { nav.popBackStack() }, { taskItems = emptyList(); nav.navigate("insurance") }) { show(it) }
+                        }
+                    }
+                    composable("history/{id}") { entry ->
+                        Pane { HistoryScreen(group, api, entry.id(), areas.orEmpty(), places.orEmpty(), reload) { nav.popBackStack() } }
+                    }
+                    composable("labels") {
+                        Pane { LabelsScreen(group, api, taskItems, areas.orEmpty(), labelAreas, places.orEmpty(), message) { nav.popBackStack() } }
+                    }
+                    composable("insurance") {
+                        Pane {
+                            InsuranceScreen(group, api, ReportScope(taskItems), places.orEmpty(), areas.orEmpty(), types, lookups, photos, message) {
+                                nav.popBackStack()
+                            }
+                        }
+                    }
+                    composable("tags") {
+                        Pane { TagsScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery(tags = listOf(it))) } }
+                    }
+                    composable("sellers") {
+                        Pane { SellersScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery(seller = it)) } }
+                    }
+                    composable("types") {
+                        Pane { ItemTypesScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery(type = it)) } }
+                    }
+                    composable("fields") { Pane { CustomFieldsScreen(group, api, types, { nav.popBackStack() }) { reload++ } } }
+                    composable("views") {
+                        Pane {
+                            SavedViewsScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery.parse(it.text("query"))) }
+                        }
+                    }
+                    composable("members") {
+                        Pane { account?.let { MembersScreen(group, it, active.connection.endpoint, api, message) { nav.popBackStack() } } }
+                    }
+                    composable("inventory") {
+                        Pane {
+                            InventorySettingsScreen(group, api, message, { nav.popBackStack() }, { nav.navigate(it) }, refreshGroups) { openGroup("") }
+                        }
+                    }
+                    composable("currency") {
+                        Pane { CurrencyScreen(group, api, { nav.popBackStack() }) { refreshGroups(); reload++ } }
+                    }
+                    composable("storage") { Pane { StorageScreen(group, api) { nav.popBackStack() } } }
+                    composable("recognition") { Pane { RecognitionScreen(group, api, message) { nav.popBackStack() } } }
+                    composable("collection") { Pane { CollectionScreen(group, api, { nav.popBackStack() }) { reload++ } } }
+                    composable("failed-jobs") { Pane { FailedJobsScreen(group, api) { nav.popBackStack() } } }
+                    composable("app-lock") { Pane { AppLockScreen(context.appLock, message) { nav.popBackStack() } } }
+                    composable("delivery") { Pane { DeliveryScreen(group, api, message) { nav.popBackStack() } } }
+                    composable("notifications") { Pane { NotificationsScreen(group, api) { nav.popBackStack() } } }
+                    composable("backups") {
+                        Pane {
+                            BackupsScreen(active, group, api, places.orEmpty(), uploads.filter { it.target.backup }, { nav.popBackStack() }) { nav.navigate("backup/${encodeRoute(it)}") }
+                        }
+                    }
+                    composable("backup/{id}") { entry ->
+                        Pane { BackupScreen(entry.id(), group, api, message, { nav.popBackStack() }) { reload++ } }
+                    }
+                    composable("account") { Pane { AccountScreen(api, groups, message, active.borrowed, { nav.popBackStack() }) { nav.navigate(it) } } }
+                    composable("two-step") { Pane { TwoStepScreen(api, message) { nav.popBackStack() } } }
+                    composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
+                    composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }
+                    composable("api-tokens") { Pane { ApiTokensScreen(api, groups, message) { nav.popBackStack() } } }
+                    composable("connected") { Pane { ConnectedScreen(api) { nav.popBackStack() } } }
+                    composable("personal-export") { Pane { PersonalExportScreen(api, message) { nav.popBackStack() } } }
+                    composable("about") { Pane { AboutScreen { nav.popBackStack() } } }
+                    composable("new") { Pane { if (group.canWrite) editor(null, null) } }
+                    composable("edit/{id}") { entry -> Pane { if (group.canWrite) editor(entry.id(), null) } }
+                    composable("draft/{id}") { entry -> Pane { if (group.canWrite) editor(null, entry.id()) } }
+                    composable("batch/{id}") { entry ->
+                        Pane {
+                            BatchReview(group, api, entry.id(), back = { nav.popBackStack() },
+                                openDraft = { nav.navigate("draft/${encodeRoute(it)}") },
+                                openFiles = { nav.popBackStack(); nav.openRoot(Tab.Files.route) },
+                                done = { reload++; nav.popBackStack(); nav.openRoot(Tab.Inbox.route) })
+                        }
+                    }
+                }
+                val listShown = split && (route == Tab.Items.route || besideList)
+                // While another page covers the list, it keeps its last shape.
+                var shownItem by remember { mutableStateOf<String?>(null) }
+                if (listShown) shownItem = if (besideList) destination?.id() else null
+                AnimatedVisibility(listShown, enter = fadeIn(tween(210)), exit = fadeOut(tween(160))) {
+                    val bars = WindowInsets.navigationBars
+                    CompositionLocalProvider(LocalPhotos provides photos, LocalBottomSpace provides bars) {
+                        ListPane(shownItem != null, listWidth) { items(Modifier.fillMaxSize(), shownItem == null, shownItem) }
+                    }
                 }
             }
         }
+        if (!immersive) SystemButtonStrip()
+        AnimatedVisibility(!rail && root, Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                Tab.entries.forEach { tab ->
+                    ShortNavigationBarItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title), maxLines = 1) },
+                        icon = { TabIcon(tab, chosen == tab, marks(tab)) })
+                }
+            }
+        }
+        // The message stays clear of the bottom bar and of the buttons above it.
+        val lift = when (route) {
+            Tab.Items.route -> if (group.canWrite) 124.dp else 0.dp
+            Tab.Places.route -> if (group.canManagePlaces) 72.dp else 0.dp
+            Tab.Files.route, ITEM -> if (group.canWrite) 72.dp else 0.dp
+            else -> 0.dp
+        } + if (!rail && root) BottomBarHeight else 0.dp
+        SnackbarHost(message, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = lift))
+        AnimatedContent(camera, transitionSpec = {
+            (slideInVertically(tween(280)) { it / 8 } + fadeIn(tween(200))) togetherWith fadeOut(tween(180))
+        }, label = "camera") { request ->
+            if (request != null) CameraScreen(
+                request.purpose, active.scope, request.limit, { active.connection.endpoint.label(it) != null },
+                close = { camera = null }, ::openLabel, request.done, request.byHand,
+            )
+        }
+    }
+    task?.let { current ->
+        BulkSheet(current, taskItems, group, groups, api, types, areas.orEmpty(), places.orEmpty(), lookups, { task = null }) { result ->
+            task = null
+            picked = emptySet()
+            reload++
+            // An item that left the inventory has no page to return to.
+            if (current in setOf(ItemTask.Trash, ItemTask.Move) && result.changed.isNotEmpty() && nav.currentDestination?.route == ITEM) {
+                nav.popBackStack()
+            }
+            if (result.failed.isNotEmpty()) refused = result
+            else scope.launch {
+                message.showSnackbar(resources.getQuantityString(R.plurals.bulk_changed, result.changed.size, result.changed.size))
+            }
+        }
+    }
+    refused?.let { BulkFailures(it) { refused = null } }
+    if (savingView) ViewForm(group, api, null, query.text(), { savingView = false }) {
+        savingView = false
+        reload++
+        notify(R.string.view_saved)
     }
 }
 
-private fun encodeRoute(value: String): String = android.net.Uri.encode(value)
+internal const val LAST_GROUP = "last-group"
+private const val ITEM = "item/{id}"
+private const val PANE_MOTION = 260
+
+/** How one page takes the place of another, and how it leaves again. */
+internal object PageMotion {
+    val enter = slideInHorizontally(tween(320)) { it / 6 } + fadeIn(tween(210, 40))
+    val exit = slideOutHorizontally(tween(320)) { -it / 6 } + fadeOut(tween(160))
+    val popEnter = slideInHorizontally(tween(320)) { -it / 6 } + fadeIn(tween(210, 40))
+    val popExit = slideOutHorizontally(tween(320)) { it / 6 } + fadeOut(tween(160))
+}
+
+/**
+ * The list of a wide screen. It is as wide as the window, or [narrow] while an item is [open] beside it. Its content
+ * takes the new width at once and only the edge moves, so the list is laid out one time and not on every frame.
+ */
+@Composable
+private fun ListPane(open: Boolean, narrow: Dp, content: @Composable () -> Unit) {
+    val share by animateFloatAsState(if (open) 1f else 0f, tween(PANE_MOTION), label = "list")
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxHeight().clipToBounds().background(colors.surface).drawWithContent {
+            drawContent()
+            val line = 1.dp.toPx()
+            drawRect(colors.outlineVariant.copy(alpha = share), Offset(size.width - line, 0f), Size(line, size.height))
+        }.layout { measurable, constraints ->
+            val full = constraints.maxWidth
+            val width = if (open) narrow.roundToPx() else full
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(lerp(full, narrow.roundToPx(), share), placeable.height) { placeable.place(0, 0) }
+        },
+    ) { content() }
+}
+
+internal fun NavBackStackEntry.id(): String = arguments?.getString("id").orEmpty()
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
+    val roots = Tab.entries.map(Tab::route)
+    return initialState.destination.route in roots && targetState.destination.route in roots
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isListAndItem(): Boolean {
+    val pair = setOf(Tab.Items.route, ITEM)
+    return initialState.destination.route in pair && targetState.destination.route in pair
+}
+
+internal fun encodeRoute(value: String): String = android.net.Uri.encode(value)
+
 private fun NavHostController.openRoot(route: String) {
     if (currentDestination?.route == route || popBackStack(route, inclusive = false)) return
     clearBackStack(route)
@@ -495,216 +766,14 @@ private fun NavHostController.openRoot(route: String) {
 }
 
 private fun NavHostController.goTo(route: String) {
+    // The first tab lies under all others. Navigation would restore the last saved tab in its place.
+    if (route == graph.findStartDestination().route) {
+        popBackStack(route, inclusive = false, saveState = true)
+        return
+    }
     navigate(route) {
         popUpTo(graph.startDestinationId) { saveState = true }
         restoreState = true
         launchSingleTop = true
-    }
-}
-
-@Composable
-internal fun PlacesScreen(
-    places: List<Place>?, areas: List<Area>?, failure: Failure?, group: Group, api: InventoryApi,
-    reload: () -> Unit, openArea: (String) -> Unit, clearArea: (String) -> Unit,
-) {
-    var editing by rememberSaveable { mutableStateOf(false) }
-    var editingArea by rememberSaveable { mutableStateOf(false) }
-    var storageId by rememberSaveable { mutableStateOf<String?>(null) }
-    var parentId by rememberSaveable { mutableStateOf("") }
-    fun edit(isArea: Boolean, id: String? = null, parent: String = "") {
-        editingArea = isArea
-        storageId = id
-        parentId = parent
-        editing = true
-    }
-
-    if (failure != null) {
-        Column(Modifier.padding(24.dp)) {
-            ErrorText(failure)
-            TextButton(onClick = reload) { Text(stringResource(R.string.retry)) }
-        }
-    } else if (places == null || areas == null) Loading()
-    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 780.dp).fillMaxSize(), contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (group.canManagePlaces) item {
-                Button(onClick = { edit(false) }) {
-                    Icon(Icons.Filled.Add, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_location))
-                }
-            }
-            if (places.isEmpty()) item {
-                EmptyInventory(Glyph.Rooms, stringResource(R.string.no_places))
-            }
-            items(places, key = Place::id) { place ->
-                Surface(
-                    Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Column {
-                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(15.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GlyphIcon(Glyph.Rooms, Modifier.size(29.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(place.name, style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            }
-                            if (group.canManagePlaces) IconButton(onClick = { edit(false, place.id) }) {
-                                Icon(Icons.Filled.Edit, stringResource(R.string.edit_named_place, place.name))
-                            }
-                        }
-                        areas.filter { it.locationId == place.id }.forEach { area ->
-                            ListItem(
-                                headlineContent = { Text(area.name, style = MaterialTheme.typography.titleMedium) },
-                                leadingContent = { GlyphIcon(Glyph.Place, Modifier.size(20.dp)) },
-                                trailingContent = {
-                                    if (group.canManagePlaces) IconButton(onClick = { edit(true, area.id, place.id) }) {
-                                        Icon(Icons.Filled.Edit, stringResource(R.string.edit_named_place, area.name))
-                                    } else GlyphIcon(Glyph.Chevron, Modifier.size(16.dp))
-                                },
-                                modifier = Modifier.clickable { openArea(area.id) },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                            )
-                        }
-                        if (group.canManagePlaces) TextButton(
-                            onClick = { edit(true, parent = place.id) },
-                            modifier = Modifier.padding(start = 12.dp, bottom = 5.dp),
-                        ) {
-                            Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.add_area))
-                        }
-                    }
-                }
-            }
-        }
-        if (editing) StorageEditor(
-            editingArea, storageId, parentId, group, api, places, areas,
-            close = { editing = false },
-            saved = { deleted ->
-                if (deleted) {
-                    if (editingArea) storageId?.let(clearArea)
-                    else areas.filter { it.locationId == storageId }.forEach { clearArea(it.id) }
-                }
-                editing = false
-                reload()
-            },
-        )
-    }
-}
-
-@Composable
-private fun SettingsScreen(
-    current: Active, group: Group, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
-    signOut: suspend () -> Unit, openTrash: () -> Unit, openReports: () -> Unit, openWebTools: () -> Unit,
-) {
-    val user = current.account ?: return
-    var deleting by rememberSaveable { mutableStateOf(false) }
-    var password by remember { mutableStateOf("") }
-    var failure by remember { mutableStateOf<Failure?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    fun perform(work: suspend () -> Unit) {
-        failure = null
-        busy = true
-        scope.launch {
-            try { attempt({ failure = it }, work) } finally { busy = false }
-        }
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 620.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlyphTile(Glyph.Shield, size = 56.dp, glyphSize = 29.dp)
-                Column {
-                    Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.headlineSmall)
-                    if (user.name.isNotBlank()) Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            SettingsPanel(Glyph.Server, current.connection.endpoint.display, null,
-                stringResource(R.string.change_server), !busy, changeServer)
-            SettingsPanel(Glyph.Box, group.name, if (group.canWrite) null else stringResource(R.string.read_only),
-                stringResource(R.string.change_group), !busy, chooseGroup)
-            if (group.canWrite) SettingsPanel(Glyph.Box, stringResource(R.string.trash), null,
-                stringResource(R.string.view_trash), !busy, openTrash)
-            SettingsPanel(Glyph.Document, stringResource(R.string.reports), null,
-                stringResource(R.string.view_reports), !busy, openReports)
-            SettingsPanel(Glyph.Link, stringResource(R.string.web_tools), null,
-                stringResource(R.string.view_web_tools), !busy, openWebTools)
-            TextButton(enabled = !busy, onClick = { perform(signOut) }) { Text(stringResource(R.string.sign_out)) }
-            TextButton(enabled = !busy, onClick = { failure = null; deleting = true }) {
-                Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error)
-            }
-            if (!deleting) ErrorText(failure)
-            TextButton(onClick = {
-                val language = java.util.Locale.getDefault().language
-                val localePath = if (language in setOf("cs", "ru")) "$language/" else ""
-                val uri = android.net.Uri.parse("https://denisvmedia.github.io/inventario/edge/${localePath}android/#privacy")
-                try {
-                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
-                } catch (_: android.content.ActivityNotFoundException) {
-                    failure = Failure.Missing
-                }
-            }) { Text(stringResource(R.string.privacy)) }
-            AboutAndLicensesButton()
-            Text(stringResource(R.string.app_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-    if (deleting) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) { deleting = false; password = ""; failure = null } },
-            title = { Text(stringResource(R.string.delete_account)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(R.string.delete_intro))
-                    OutlinedTextField(
-                        password, { password = it }, enabled = !busy, singleLine = true,
-                        label = { Text(stringResource(R.string.password)) }, visualTransformation = PasswordVisualTransformation(),
-                    )
-                    if (failure != null) Text(stringResource(R.string.deletion_error), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = !busy && password.isNotBlank(), onClick = {
-                    perform {
-                        api.deleteAccount(password)
-                        password = ""
-                        deleting = false
-                        signOut()
-                    }
-                }) { Text(stringResource(R.string.delete_confirm)) }
-            },
-            dismissButton = {
-                TextButton(enabled = !busy, onClick = { deleting = false; password = ""; failure = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-}
-
-
-@Composable
-private fun SettingsPanel(glyph: Glyph, title: String, description: String?, action: String, enabled: Boolean, click: () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlyphTile(glyph)
-                Column {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    if (description != null) Text(description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            TextButton(onClick = click, enabled = enabled) { Text(action) }
-        }
     }
 }

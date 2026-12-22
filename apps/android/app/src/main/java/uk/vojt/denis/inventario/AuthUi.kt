@@ -1,13 +1,16 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.autofill.ContentType
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,7 +23,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
@@ -33,11 +36,13 @@ internal fun Failure.message(): Int = when (this) {
     Failure.Certificate -> R.string.error_certificate
     Failure.Unexpected -> R.string.error_unexpected
     Failure.Credentials -> R.string.error_credentials
+    Failure.WrongCode -> R.string.error_wrong_code
     Failure.Expired -> R.string.error_expired
     Failure.Forbidden -> R.string.error_forbidden
     Failure.RateLimited -> R.string.error_rate
     Failure.Missing -> R.string.error_missing
     Failure.Conflict -> R.string.error_conflict
+    Failure.LastSignIn -> R.string.error_last_sign_in
     Failure.InvalidFields -> R.string.error_fields
     Failure.TooLarge -> R.string.error_size
     Failure.Storage -> R.string.error_storage
@@ -51,6 +56,22 @@ internal fun Failure.message(): Int = when (this) {
     Failure.SsoPendingApproval -> R.string.sso_pending_approval
     Failure.ExportChanged -> R.string.export_changed
     Failure.BatchChanged -> R.string.batch_changed
+    Failure.ScanUnavailable -> R.string.scan_unavailable
+    Failure.ScanFailed -> R.string.scan_failed
+    Failure.LastOwner -> R.string.error_last_owner
+    Failure.LastMember -> R.string.error_last_member
+    Failure.WrongSlug -> R.string.error_wrong_slug
+    Failure.OperatorTwoStep -> R.string.error_operator_two_step
+    Failure.OperatorRole -> R.string.error_operator_role
+    Failure.SlugTaken -> R.string.error_slug_taken
+    Failure.DomainTaken -> R.string.error_domain_taken
+    Failure.DomainReserved -> R.string.error_domain_reserved
+    Failure.OwnAddress -> R.string.error_own_address
+    Failure.OwnAccount -> R.string.error_own_account
+    Failure.OperatorAccount -> R.string.error_operator_account
+    Failure.UserBlocked -> R.string.error_user_blocked
+    Failure.TenantStopped -> R.string.error_tenant_stopped
+    Failure.SettingsChanged -> R.string.error_settings_changed
 }
 
 internal suspend fun attempt(report: (Failure) -> Unit, work: suspend () -> Unit) {
@@ -110,7 +131,7 @@ internal fun SingleForm(
                     if (artwork) WelcomeArt(Modifier.fillMaxWidth().aspectRatio(1.95f))
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
                         color = MaterialTheme.colorScheme.surface) {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
+                        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
                     }
                 }
             }
@@ -120,92 +141,67 @@ internal fun SingleForm(
 
 @Composable
 internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: () -> Unit, done: () -> Unit) {
-    var address by rememberSaveable(current) { mutableStateOf(current?.display.orEmpty()) }
+    var address by rememberSaveable(current) { mutableStateOf(current?.label.orEmpty()) }
     var verified by remember { mutableStateOf<Endpoint?>(null) }
     var failure by remember { mutableStateOf<Failure?>(null) }
-    var testing by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val resolved = remember(address) { runCatching { Endpoint.parse(address) }.getOrNull() }
-    val activeAddress = current?.display.orEmpty()
-    val changing = current != null && verified != current
-    fun select() {
-        val candidate = verified ?: return
-        scope.launch { attempt({ failure = it }) { connections.select(candidate); done() } }
+    fun use(endpoint: Endpoint) {
+        scope.launch { attempt({ failure = it }) { connections.select(endpoint); done() } }
     }
+    fun connect() {
+        val endpoint = runCatching { Endpoint.parse(address) }.getOrNull()
+        failure = if (endpoint == null) Failure.InvalidAddress else null
+        if (endpoint == null) return
+        busy = true
+        scope.launch {
+            try {
+                attempt({ failure = it }) {
+                    val answer = connections.check(endpoint)
+                    // Another server ends the session on this one, so that is asked first.
+                    if (current != null && answer != current) verified = answer else use(answer)
+                }
+            } finally { busy = false }
+        }
+    }
+    val ready = !busy && address.isNotBlank()
     SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro), artwork = current == null) {
         OutlinedTextField(
-            value = address, onValueChange = { address = it; verified = null; failure = null },
+            value = address, onValueChange = { address = it; failure = null },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(stringResource(R.string.server_address)) },
             leadingIcon = { GlyphIcon(Glyph.Server) },
             shape = MaterialTheme.shapes.large,
-            placeholder = { Text("https://inventory.example.org") },
-            enabled = !testing, isError = failure == Failure.InvalidAddress,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-            supportingText = resolved?.let { endpoint -> { Text(endpoint.display) } },
+            placeholder = { Text("inventory.example.org") },
+            enabled = !busy, isError = failure != null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (ready) connect() }),
         )
         ErrorText(failure)
-        if (verified != null) {
-            Surface(
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.connected), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-        if (testing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        OutlinedButton(
-            enabled = !testing && address.isNotBlank(),
-            onClick = {
-                failure = null
-                verified = null
-                val endpoint = resolved
-                if (endpoint == null) failure = Failure.InvalidAddress
-                else {
-                    testing = true
-                    scope.launch {
-                        try { attempt({ failure = it }) { verified = connections.check(endpoint) } }
-                        finally { testing = false }
-                    }
-                }
-            },
-        ) { Text(stringResource(R.string.test_connection)) }
-        Button(enabled = verified != null && !testing, onClick = { if (changing) confirm = true else select() }) {
-            Text(stringResource(R.string.use_server))
-        }
-        if (activeAddress.isNotBlank()) TextButton(onClick = cancel) { Text(stringResource(R.string.cancel)) }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Button(::connect, Modifier.fillMaxWidth(), enabled = ready) { Text(stringResource(R.string.connect)) }
+        if (current != null) TextButton(onClick = cancel) { Text(stringResource(R.string.cancel)) }
         AboutAndLicensesButton()
     }
-    if (confirm) {
+    verified?.let { endpoint ->
         AlertDialog(
-            onDismissRequest = { confirm = false },
+            onDismissRequest = { verified = null },
             title = { Text(stringResource(R.string.change_server)) },
             text = { Text(stringResource(R.string.switch_warning)) },
-            confirmButton = { TextButton(onClick = { confirm = false; select() }) { Text(stringResource(R.string.use_server)) } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = { verified = null; use(endpoint) }) { Text(stringResource(R.string.change_server)) } },
+            dismissButton = { TextButton(onClick = { verified = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
 @Composable
-internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: () -> Unit) {
+internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -> Unit, changeServer: () -> Unit) {
     val context = LocalContext.current
     val mobileStatus by mobileSignIn.status.collectAsStateWithLifecycle()
     val waiting = mobileStatus == MobileSignInStatus.Waiting
     val exchanging = mobileStatus == MobileSignInStatus.Exchanging
-    val providers by produceState(emptyList<SignInProvider>(), active.connection) {
-        attempt({}) { value = active.connection.signInProviders() }
-    }
+    val providers = rememberLoaded(active.connection) { active.connection.signInProviders() }
+    if (providers.failure == Failure.Network) OnConnected(providers.reload)
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var challenge by remember { mutableStateOf("") }
@@ -219,6 +215,8 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
     val mfaToken = mobileChallenge?.token ?: challenge
     val mfa = mfaToken.isNotBlank()
     val mobileFailure = (mobileStatus as? MobileSignInStatus.Failed)?.failure
+    var asking by rememberSaveable { mutableStateOf("") }
+    var answer by rememberSaveable { mutableStateOf<Int?>(null) }
     BackHandler(enabled = waiting) { mobileSignIn.cancel() }
     fun submit() {
         if (!mfa) mobileSignIn.cancel()
@@ -237,7 +235,14 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             } finally { busy = false }
         }
     }
-    SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in), active.connection.endpoint.display) {
+    val ready = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank())
+    SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlyphIcon(Glyph.Server, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(active.connection.endpoint.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TextButton({ mobileSignIn.cancel(); changeServer() }, enabled = !busy) { Text(stringResource(R.string.change_server)) }
+        }
         if (waiting || exchanging) {
             Text(
                 stringResource(if (waiting) R.string.sso_waiting else R.string.sso_exchanging),
@@ -248,18 +253,9 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             return@SingleForm
         }
         if (mfa) {
-            OutlinedTextField(
-                value = code, onValueChange = { code = it }, singleLine = true, enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(if (backup) R.string.backup_code else R.string.code)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = if (backup) KeyboardType.Password else KeyboardType.NumberPassword),
-            )
-            TextButton(onClick = { backup = !backup; code = ""; failure = null }) {
-                Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup))
-            }
+            CodeFields(code, { code = it }, backup, { backup = it; code = ""; failure = null }, !busy) { if (ready) submit() }
         } else {
-            for (provider in providers) {
+            for (provider in providers.value.orEmpty()) {
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
@@ -272,34 +268,89 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
                     },
                 ) { Text(stringResource(R.string.sso_continue, provider.label)) }
             }
-            if (providers.isNotEmpty()) HorizontalDivider()
-            OutlinedTextField(
-                value = email, onValueChange = { email = it }, singleLine = true, enabled = !busy,
-                label = { Text(stringResource(R.string.email)) }, modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            )
-            OutlinedTextField(
-                value = password, onValueChange = { password = it }, singleLine = true, enabled = !busy,
-                label = { Text(stringResource(R.string.password)) }, modifier = Modifier.fillMaxWidth(),
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            )
+            if (!providers.value.isNullOrEmpty()) HorizontalDivider()
+            EmailField(email, { email = it }, !busy, stringResource(R.string.email))
+            PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !busy) { if (ready) submit() }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         ErrorText(failure ?: mobileFailure)
-        Button(
-            enabled = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank()),
-            onClick = ::submit,
-        ) { Text(stringResource(if (mfa) R.string.verify else R.string.sign_in)) }
+        Button(::submit, Modifier.fillMaxWidth(), enabled = ready) { Text(stringResource(if (mfa) R.string.verify else R.string.sign_in)) }
+        if (!mfa) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton({ asking = "forgot-password" }, enabled = !busy) { Text(stringResource(R.string.forgot_password)) }
+            TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
+        }
+        if (!mfa) TextButton({ mobileSignIn.cancel(); administer() }, Modifier.align(Alignment.CenterHorizontally), enabled = !busy) {
+            Text(stringResource(R.string.office), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (mfa) TextButton(enabled = !busy, onClick = {
             challenge = ""
             code = ""
             failure = null
             mobileSignIn.cancel()
         }) { Text(stringResource(R.string.cancel)) }
-        TextButton(enabled = !busy, onClick = {
-            mobileSignIn.cancel()
-            changeServer()
-        }) { Text(stringResource(R.string.change_server)) }
+    }
+    if (asking.isNotEmpty()) AskSheet(asking == "register", active.connection, email, { asking = "" }) { sent ->
+        asking = ""
+        answer = sent
+    }
+    answer?.let { text ->
+        AlertDialog({ answer = null }, confirmButton = { TextButton({ answer = null }) { Text(stringResource(R.string.close)) } },
+            text = { Text(stringResource(text)) })
+    }
+}
+
+@Composable
+internal fun EmailField(value: String, change: (String) -> Unit, enabled: Boolean, label: String) = OutlinedTextField(
+    value, change, Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress + ContentType.Username },
+    enabled = enabled, singleLine = true, shape = MaterialTheme.shapes.medium, label = { Text(label) },
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+)
+
+/** The second step of a sign-in: a code from the authenticator app, or one of the [backup] codes. */
+@Composable
+internal fun CodeFields(code: String, change: (String) -> Unit, backup: Boolean, changeKind: (Boolean) -> Unit, enabled: Boolean, done: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    // The field is disabled while the server checks a code, and that takes the focus away.
+    LaunchedEffect(enabled, backup) { if (enabled) runCatching { focus.requestFocus() } }
+    // The code of an authenticator app is complete with its sixth digit.
+    LaunchedEffect(code) { if (enabled && !backup && code.length == CODE_LENGTH) done() }
+    OutlinedTextField(
+        value = code, onValueChange = { change(if (backup) it else it.filter(Char::isDigit).take(CODE_LENGTH)) },
+        singleLine = true, enabled = enabled, shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentType = ContentType.SmsOtpCode },
+        label = { Text(stringResource(if (backup) R.string.backup_code else R.string.code)) },
+        keyboardOptions = KeyboardOptions(keyboardType = if (backup) KeyboardType.Password else KeyboardType.Number, imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { done() }),
+    )
+    TextButton(onClick = { changeKind(!backup) }) { Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup)) }
+}
+
+private const val CODE_LENGTH = 6
+
+/** Creates an account, or asks for a letter with a link to reset the password. [done] gets the text to show. */
+@Composable
+private fun AskSheet(register: Boolean, connection: Connection, email: String, close: () -> Unit, done: (Int) -> Unit) {
+    val mutation = rememberMutation()
+    val address = FormLine("email", R.string.email, Input.Email, required = true, limit = 254)
+    FormSheet(stringResource(if (register) R.string.create_account else R.string.forgot_password), if (register) listOf(
+        FormLine("name", R.string.your_name, required = true, limit = 100), address,
+        FormLine("password", R.string.password, Input.Password, required = true, hint = R.string.password_rules),
+        FormLine("invite", R.string.invite_link, Input.Url, limit = 2048, hint = R.string.invite_link_optional),
+    ) else listOf(address), mapOf("email" to email.trim()), mutation, close, if (register) R.string.create_account else R.string.send,
+        if (register) null else stringResource(R.string.forgot_password_hint)) { values ->
+        var answer = R.string.reset_link_sent
+        mutation.run({ done(answer) }) {
+            if (!register) connection.ask("forgot-password", obj("email" to values["email"]?.trim()))
+            else {
+                val token = values["invite"].orEmpty().takeIf(String::isNotBlank)?.let(connection.endpoint::invitation)
+                val reply = connection.ask("register", obj("name" to values["name"]?.trim(), "email" to values["email"]?.trim(),
+                    "password" to values["password"], "invite_token" to token))
+                answer = when (reply.text("status")) {
+                    "active" -> R.string.account_ready
+                    "approval_required" -> R.string.account_needs_approval
+                    else -> R.string.account_needs_email
+                }
+            }
+        }
     }
 }

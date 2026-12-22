@@ -17,10 +17,11 @@ License](../../LICENSE). The Gradle wrapper is distributed under Apache 2.0.
 
 ## Connect a device
 
-1. Open the app and enter the HTTPS address you use in your browser. You can
-   also paste an API address such as `https://inventory.example.org:8443/api/v1/`.
-2. Tap **Test connection**, review the resolved address, then tap **Use this
-   server**. The test only reads public feature flags.
+1. Open the app and enter the address you use in your browser, such as
+   `inventory.example.org`. You can also paste an API address such as
+   `https://inventory.example.org:8443/api/v1/`.
+2. Tap **Connect**. The app checks that Inventario answers there by reading the
+   server's public feature flags.
 3. Sign in with your server credentials, enter a two-factor code if required,
    and select an inventory.
 
@@ -28,27 +29,29 @@ If the server supports Android single sign-on, choose **Continue with** your
 provider. Complete sign-in in the browser and tap **Open Inventario**. Enter
 your Inventario two-factor code in the app if prompted.
 
-Use **Items** to search by name or asset ID. **Places** opens the items in an
-area. **Scan a QR label** opens Inventario item and area labels for the selected
-inventory. You can use the camera or choose a picture of the label. On a
-tablet, the list and item details can share the screen. **Show tiles** switches
-the catalog to a photo grid and saves your layout preference.
+## What the app covers
 
-The tablet rail and the phone's **More** tab open **Lent out**, **In service**,
-**Warranties**, and **Upcoming**. These sections show item statuses and dates.
-Open a row to see the item or use **Open in browser** to manage the records.
+The app covers what the web app does for an inventory and an account. Running
+the server (`/admin` and `/backoffice`) stays on the web.
 
-Open an item to see its area, photos, documents, and links. Members who can
-edit can choose a group item type when adding an item, change an item's
-area, update it, and attach photos or receipts. The
-system camera, photo picker, and document picker only give the app the files
-you select. Canceling a picker leaves your form in place. If an upload fails
-after the item saves, retry the file from the same form.
+- **Items**: search, filters, saved views, a list or photo tiles, and actions on
+  several items at once. **Scan item** takes photos of an item or a receipt and
+  fills in the form when the server has recognition set up. The QR button opens
+  Inventario labels.
+- **Item page**: photos and documents open on the whole screen inside the app,
+  with zoom and swiping between files. Loans, repairs, maintenance, reminders,
+  supplies, share links, labels, and history are on the same page.
+- **Places**, **Activity**, **Files**, and **Inbox**: locations and areas,
+  dates and overdue records, all attachments, drafts and items to review.
+- **Settings**: members and invitations, notifications, tags, item types,
+  sellers, custom fields, reports, area labels, backups, Trash, inventory
+  settings, and the account with two-step sign-in and devices.
+- **App lock**: an optional PIN of the app itself, with a fingerprint or face on
+  Android 9 and later.
 
-Use **Files** to find and upload group files and **Inbox** to resume drafts and
-review items. **Settings** opens reports and Trash for the current inventory.
-See the [Android screenshot gallery](screenshots/README.md) for all tested
-device layouts and themes.
+The controls follow the member's role. See the [user guide](https://denisvmedia.github.io/inventario/edge/android/)
+for the steps and the [screenshot gallery](screenshots/README.md) for the
+phone and tablet layouts in both themes.
 
 To switch servers, use **Change server** on the sign-in screen or under
 **Settings**. Once confirmed, the change ends the previous local session and
@@ -60,7 +63,7 @@ The Android smoke test runs against Inventario v0.8.0. When a shared API path
 changes, CI checks the affected API definitions and runs the same smoke test
 against a build from that change.
 
-- If the connection test fails, open the same address in the phone's browser.
+- If the app cannot connect, open the same address in the phone's browser.
   Confirm the port, Wi-Fi or VPN access, and reverse proxy routing to Inventario.
 - If the certificate cannot be verified, use a certificate trusted by Android
   that matches the server hostname.
@@ -94,11 +97,11 @@ adb shell am instrument -w -e server http://10.0.2.2:33450 \
   uk.vojt.denis.inventario.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-The smoke test imports a photo using the system picker, checks the saved item
-and attachment through the server, refreshes a changed area, and opens the
-item as a viewer in the tablet layout. It also checks that the tile layout
-survives activity recreation and that tracking sections open from the phone
-and tablet navigation.
+The smoke test adds an item, attaches a photo from the system picker, and checks
+both through the server. It pulls to refresh a changed area, opens the photo
+viewer, and opens the item as a viewer in the tablet layout. It also checks that
+the tile layout survives activity recreation and that the activity, places, and
+settings pages open.
 
 ## Release Android
 

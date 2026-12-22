@@ -15,9 +15,14 @@ OkHttp and Okio
 https://github.com/square/okhttp
 https://github.com/square/okio
 
-ZXing and ZXing Android Embedded
+ZXing
 https://github.com/zxing/zxing
-https://github.com/journeyapps/zxing-android-embedded
+
+Telephoto
+https://github.com/saket/telephoto
+
+Material Symbols
+https://github.com/google/material-design-icons
 
 Guava ListenableFuture
 https://github.com/google/guava

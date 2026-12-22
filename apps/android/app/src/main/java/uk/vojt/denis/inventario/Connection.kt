@@ -10,6 +10,7 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Cookie
 import okhttp3.CookieJar
+import okhttp3.EventListener
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -33,9 +34,30 @@ internal enum class Failure {
     InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval,
-    ExportChanged, BatchChanged,
+    ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
+    LastOwner, LastMember, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
+    OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
 }
 internal class AppError(val failure: Failure) : IOException()
+
+/** The reasons a server names itself. For the others the HTTP status has to do. */
+private val refusals = mapOf(
+    "group.last_owner" to Failure.LastOwner, "group.last_member" to Failure.LastMember,
+    "backoffice.mfa_not_implemented" to Failure.OperatorTwoStep, "admin.role_required" to Failure.OperatorRole,
+    "tenant.slug_taken" to Failure.SlugTaken, "tenant.domain_taken" to Failure.DomainTaken,
+    "tenant.domain_reserved" to Failure.DomainReserved, "admin.tenant.serves_this_host" to Failure.OwnAddress,
+    "admin.block.self_blocked" to Failure.OwnAccount, "admin.block.admin_requires_force" to Failure.OperatorAccount,
+    "admin.impersonate.target_is_admin" to Failure.OperatorAccount, "admin.impersonate.target_blocked" to Failure.UserBlocked,
+    "tenant.not_active" to Failure.TenantStopped, "admin.tenant.ai_vision_conflict" to Failure.SettingsChanged,
+)
+
+/** The server keeps its operators apart from the users of the inventories, with a sign-in of their own. */
+internal enum class Plane(val cookie: String, vararg val path: String) {
+    Inventory("refresh_token", "auth"),
+    Operator("backoffice_refresh_token", "backoffice", "auth"),
+}
+
+/** An empty [refresh] marks a session that the server does not renew. */
 internal class Session(
     val user: Account,
     val access: String,
@@ -57,7 +79,6 @@ private val refreshBody = object : RequestBody() {
     override fun isOneShot() = true
     override fun writeTo(sink: BufferedSink) = Unit
 }
-private const val refreshCookie = "refresh_token"
 
 internal fun Throwable.toFailure(): Failure = when (this) {
     is AppError -> failure
@@ -67,12 +88,24 @@ internal fun Throwable.toFailure(): Failure = when (this) {
     else -> Failure.Unexpected
 }
 
+/** Knows whether a request has started to leave this phone. [begin] runs right before that. */
+private class Sending(private val begin: () -> Unit = {}) : EventListener() {
+    @Volatile var started = false
+        private set
+
+    override fun requestHeadersStart(call: Call) {
+        begin()
+        started = true
+    }
+}
+
 internal class Connection(
     val endpoint: Endpoint,
     initialSession: Session? = null,
     private val sessionChanged: (Connection, Session?, Boolean) -> Unit = { _, _, _ -> },
     private val refreshStarting: (Connection) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    private val plane: Plane = Plane.Inventory,
 ) {
     private val lock = Any()
     private val refreshLock = Mutex()
@@ -86,6 +119,8 @@ internal class Connection(
         .writeTimeout(60, TimeUnit.SECONDS)
         .callTimeout(3, TimeUnit.MINUTES)
         .build()
+    // The length of a transfer depends on the file. It ends when the other side goes silent.
+    private val transfers = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).build()
     @Volatile private var closed = false
     @Volatile private var signingOut = false
     @Volatile private var session = initialSession
@@ -111,13 +146,17 @@ internal class Connection(
 
     private data class Payload(val json: JSONObject, val cookies: List<Cookie>)
 
-    private suspend fun <T> send(request: Request, read: (Response) -> T): T = suspendCancellableCoroutine { result ->
+    private suspend fun <T> send(
+        request: Request, http: OkHttpClient = client, read: (Response) -> T,
+    ): T = suspendCancellableCoroutine { result ->
+        // A kept connection can be dead when it is used again, for example after the phone slept. Only a read is safe to repeat.
+        val caller = if (request.method == "GET") http.newBuilder().retryOnConnectionFailure(true).build() else http
         synchronized(lock) {
             if (closed || !result.isActive) {
                 result.cancel()
                 return@synchronized
             }
-            val call = client.newCall(request)
+            val call = caller.newCall(request)
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
@@ -142,18 +181,26 @@ internal class Connection(
         return Request.Builder().url(url).method(method, body).apply {
             if (auth != null) {
                 if (access) header("Authorization", "Bearer ${auth.access}")
-                header("Cookie", "$refreshCookie=${auth.refresh}")
-                if (method !in setOf("GET", "HEAD")) header("X-CSRF-Token", auth.csrf)
+                if (auth.refresh.isNotEmpty()) header("Cookie", "${plane.cookie}=${auth.refresh}")
+                if (method !in setOf("GET", "HEAD") && auth.csrf.isNotEmpty()) header("X-CSRF-Token", auth.csrf)
+                // The server renews an operator's session only for a request that names its own address.
+                if (plane == Plane.Operator) header("Origin", endpoint.origin)
             }
         }.build()
     }
 
     private suspend fun json(
-        url: HttpUrl, method: String, body: RequestBody? = null, auth: Session? = null, access: Boolean = true,
-    ): Payload = send(request(url, method, body, auth, access).newBuilder().header("Accept", "application/json").build()) {
+        url: HttpUrl, method: String, body: RequestBody? = null, auth: Session? = null, access: Boolean = true, http: OkHttpClient = client,
+    ): Payload = send(request(url, method, body, auth, access).newBuilder().header("Accept", "application/json").build(), http) {
         requireSuccess(it)
-        val data = it.body.string()
-        Payload(if (data.isEmpty()) JSONObject() else JSONObject(data), Cookie.parseAll(url, it.headers))
+        val data = it.body.string().trim()
+        // Most answers are objects. A plain list goes under "data", and a bare text carries nothing to read.
+        val json = when {
+            data.isEmpty() || data == "null" || data.startsWith('"') -> JSONObject()
+            data.startsWith('[') -> obj("data" to org.json.JSONArray(data))
+            else -> JSONObject(data)
+        }
+        Payload(json, Cookie.parseAll(url, it.headers))
     }
 
     suspend fun probe() {
@@ -170,9 +217,15 @@ internal class Connection(
     suspend fun login(email: String, password: String): LoginResult =
         authenticate("login", data = obj("email" to email, "password" to password))
 
-    suspend fun verify(token: String, code: String, backup: Boolean): LoginResult =
+    suspend fun verify(token: String, code: String, backup: Boolean): LoginResult = try {
         authenticate("login", "mfa", data = obj("mfa_token" to token,
             (if (backup) "backup_code" else "totp_code") to code.trim()))
+    } catch (error: AppError) {
+        throw if (error.failure == Failure.Credentials) AppError(Failure.WrongCode) else error
+    }
+
+    /** Requests a person makes before signing in: a new account or a link to reset the password. */
+    suspend fun ask(path: String, data: JSONObject): JSONObject = json(endpoint.api(path), "POST", data.body()).json
 
     suspend fun signInProviders(): List<SignInProvider> {
         val providers = json(endpoint.api("auth", "oauth", "mobile", "providers"), "GET")
@@ -206,7 +259,7 @@ internal class Connection(
     }
 
     private suspend fun authenticate(vararg path: String, data: JSONObject): LoginResult =
-        loginResult(json(endpoint.api("auth", *path), "POST", data.body()))
+        loginResult(json(endpoint.api(*plane.path, *path), "POST", data.body()))
 
     private fun loginResult(payload: Payload): LoginResult {
         if (payload.json.optBoolean("mfa_required")) return LoginResult.Challenge(payload.json.getString("mfa_token"))
@@ -216,10 +269,10 @@ internal class Connection(
     private fun decodeSession(payload: Payload): Session {
         val data = payload.json
         val refresh = payload.cookies.lastOrNull {
-            it.name == refreshCookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
+            it.name == plane.cookie && it.expiresAt > now() && it.value.isNotBlank() && it.domain == endpoint.base.host
         }?.value ?: throw AppError(Failure.Unexpected)
         return Session(Wire.account(data.getJSONObject("user")), data.getString("access_token"), refresh,
-            data.getString("csrf_token"), now() + data.getLong("expires_in") * 1000)
+            if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000)
     }
 
     fun beginSignOut(): Boolean = synchronized(lock) {
@@ -235,7 +288,7 @@ internal class Connection(
     suspend fun revokeSession() {
         refreshLock.withLock {
             val current = session ?: return
-            json(endpoint.api("auth", "logout"), "POST", emptyBody, current)
+            json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, current)
         }
     }
 
@@ -243,14 +296,25 @@ internal class Connection(
         if (signingOut) throw CancellationException()
         val active = session ?: throw AppError(Failure.Expired)
         if (active !== old) return@withLock active
+        if (old.refresh.isEmpty()) {
+            replaceSession(null, refreshed = true)
+            throw AppError(Failure.Expired)
+        }
         // The server can consume the old token even if the initiating screen goes away.
         withContext(NonCancellable) {
             refreshStarting(this@Connection)
+            val sending = Sending()
+            val http = client.newBuilder().eventListener(sending).build()
             val rotated = try {
-                decodeSession(json(endpoint.api("auth", "refresh"), "POST", refreshBody, old, access = false))
+                decodeSession(json(endpoint.api(*plane.path, "refresh"), "POST", refreshBody, old, access = false, http = http))
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                // Without a connection nothing was sent, so the old token is still good.
+                if (error is IOException && error !is AppError && !sending.started) {
+                    replaceSession(old, refreshed = true)
+                    throw error
+                }
                 // A missing response cannot tell us whether the old token was consumed.
                 replaceSession(null, refreshed = true)
                 throw if (error is AppError && error.failure == Failure.Credentials)
@@ -289,16 +353,54 @@ internal class Connection(
             json(url, method, body?.body() ?: if (method == "GET") null else emptyBody, auth).json
         }
 
-    suspend fun upload(group: String, file: File, name: String, mime: String): Attachment = authorized { auth ->
+    /** [begin] runs on another thread right before the file leaves this phone. */
+    suspend fun upload(group: String, file: File, name: String, mime: String, begin: () -> Unit = {}): Attachment = authorized { auth ->
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("file", name, file.asRequestBody(mime.toMediaType())).build()
-        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth).json)
+        val http = transfers.newBuilder().eventListener(Sending(begin)).build()
+        Wire.file(json(endpoint.api("g", group, "uploads", "file"), "POST", body, auth, http = http).json)
     }
 
-    suspend fun <T> download(group: String, file: Attachment, thumbnail: Boolean, read: (Response) -> T): T? {
+    /** Sends one file to an endpoint outside the file store of an inventory. */
+    suspend fun send(file: File, name: String, mime: String, field: String, vararg path: String): JSONObject = authorized { auth ->
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart(field, name, file.asRequestBody(mime.toMediaType())).build()
+        json(endpoint.api(*path), "POST", body, auth, http = transfers).json
+    }
+
+    /** Reads a file at an address the server gave out. The address must be on the same server. */
+    suspend fun <T> fetch(address: String, read: (Response) -> T): T = authorized { auth ->
+        val url = endpoint.base.resolve(address)?.takeIf(endpoint::owns) ?: throw AppError(Failure.Unexpected)
+        send(request(url, "GET", null, auth, access = "sig" !in url.queryParameterNames), transfers) {
+            requireSuccess(it)
+            read(it)
+        }
+    }
+
+    /** Asks the server to describe the products on the photos. Nothing is stored. */
+    suspend fun scan(group: String, photos: List<StagedFile>): JSONObject = authorized { auth ->
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
+            photos.forEach { addFormDataPart("photos", it.title, it.file.asRequestBody(it.mime.toMediaType())) }
+        }.build()
+        val request = request(endpoint.api("g", group, "commodities", "scan"), "POST", body, auth, access = true)
+        // Recognition takes longer than any other call.
+        val patient = client.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
+        send(request.newBuilder().header("Accept", "application/json").build(), patient) { response ->
+            when (response.code) {
+                503 -> throw AppError(Failure.ScanUnavailable)
+                415, 422, 502, 504 -> throw AppError(Failure.ScanFailed)
+            }
+            requireSuccess(response)
+            JSONObject(response.body.string())
+        }
+    }
+
+    suspend fun <T> download(
+        group: String, file: Attachment, thumbnail: Boolean, wide: Boolean = false, read: (Response) -> T,
+    ): T? {
         val auth = session ?: throw AppError(Failure.Expired)
         if (signingOut) throw CancellationException()
-        val listed = file.urls?.address(thumbnail).orEmpty()
+        val listed = file.urls?.address(thumbnail, wide).orEmpty()
         if (listed.isNotBlank()) {
             try {
                 return readDownload(listed, auth, thumbnailOnly = thumbnail, read = read)
@@ -307,7 +409,7 @@ internal class Connection(
             }
         }
         val fresh = authorized { current -> fileLinks(group, file.id, current) }
-            ?.let(Wire::attachmentUrls)?.address(thumbnail).orEmpty()
+            ?.let(Wire::attachmentUrls)?.address(thumbnail, wide).orEmpty()
         val current = session ?: throw AppError(Failure.Expired)
         if (signingOut) throw CancellationException()
         if (fresh.isBlank()) {
@@ -347,7 +449,7 @@ internal class Connection(
         if (thumbnailOnly && url.pathSegments.getOrNull(endpoint.base.pathSize + 2) != "thumbnails") {
             throw AppError(Failure.Unexpected)
         }
-        return send(request(url, "GET", null, auth, access = false)) {
+        return send(request(url, "GET", null, auth, access = false), transfers) {
             requireSuccess(it)
             read(it)
         }
@@ -355,7 +457,11 @@ internal class Connection(
 
     private fun requireSuccess(response: Response) {
         if (response.isSuccessful) return
-        throw AppError(when (response.code) {
+        val reason = runCatching {
+            val answer = JSONObject(response.peekBody(16_384).string())
+            (answer.optJSONArray("errors")?.optJSONObject(0) ?: answer).text("code")
+        }.getOrNull()
+        throw AppError(refusals[reason] ?: when (response.code) {
             400, 422 -> Failure.InvalidFields
             401 -> Failure.Credentials
             403 -> Failure.Forbidden

@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
@@ -20,108 +23,122 @@ internal enum class ItemStatus(val code: String, val label: Int) {
     Stolen("stolen", R.string.status_stolen),
 }
 
+private val sortings = listOf(
+    "" to R.string.sort_name, "-name" to R.string.sort_name_desc, "-registered_date" to R.string.sort_newest,
+    "registered_date" to R.string.sort_oldest, "-current_price" to R.string.sort_value,
+)
+
+private const val NO_AREA = "unassigned"
+private const val WHOLE_PLACE = "place:"
+
+/** Every choice applies at once, so the list behind the sheet and the count on the button follow it. */
 @Composable
-internal fun CatalogOptions(
-    group: Group, api: InventoryApi, areas: List<Area>, places: List<Place>,
-    selectedArea: String, unassigned: Boolean, type: String, status: String, sort: String,
-    warranty: String, onlyLent: Boolean, close: () -> Unit,
-    apply: (area: String, unassigned: Boolean, type: String, status: String, sort: String, warranty: String, lent: Boolean) -> Unit,
+internal fun CatalogFilters(
+    query: CatalogQuery, total: Int?, types: List<ItemType>, areas: List<Area>, places: List<Place>, lookups: ItemLookups,
+    change: (CatalogQuery) -> Unit, close: () -> Unit,
 ) {
-    var pendingArea by rememberSaveable { mutableStateOf(selectedArea) }
-    var onlyUnassigned by rememberSaveable { mutableStateOf(unassigned) }
-    var pendingType by rememberSaveable { mutableStateOf(type) }
-    var pendingStatus by rememberSaveable { mutableStateOf(status) }
-    var pendingSort by rememberSaveable { mutableStateOf(sort) }
-    var pendingWarranty by rememberSaveable { mutableStateOf(warranty) }
-    var pendingLent by rememberSaveable { mutableStateOf(onlyLent) }
     var pickingArea by rememberSaveable { mutableStateOf(false) }
-    var types by remember { mutableStateOf<List<ItemType>>(emptyList()) }
-    var failure by remember { mutableStateOf<Failure?>(null) }
-    var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(api, retry) {
-        failure = null
-        attempt({ failure = it }) { types = api.itemTypes(group.slug) }
-    }
-
-    if (pickingArea) {
-        AreaDialog(areas, places, stringResource(R.string.all_areas), {
-            pendingArea = it
-            onlyUnassigned = false
-            pickingArea = false
-        }, extra = {
-            TextButton(onClick = {
-                pendingArea = ""
-                onlyUnassigned = true
-                pickingArea = false
-            }) { Text(stringResource(R.string.unassigned)) }
-        }, dismiss = { pickingArea = false })
-        return
-    }
-
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(stringResource(R.string.filters_and_sort)) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val location = areas.firstOrNull { it.id == pendingArea }
-                Text(stringResource(R.string.area), style = MaterialTheme.typography.labelLarge)
-                OutlinedButton(onClick = { pickingArea = true }, modifier = Modifier.fillMaxWidth()) {
+    var pickingSeller by rememberSaveable { mutableStateOf(false) }
+    AppSheet(close, stringResource(R.string.filters_and_sort)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            ChipGroup(R.string.sort_items, sortings.map { (key, label) -> key to stringResource(label) }, query.sort,
+                required = true) { change(query.copy(sort = it)) }
+            ListItem(
+                headlineContent = {
                     Text(when {
-                        onlyUnassigned -> stringResource(R.string.unassigned)
-                        location != null -> location.name
-                        else -> stringResource(R.string.all_areas)
+                        query.unassigned -> stringResource(R.string.unassigned)
+                        else -> areas.firstOrNull { it.id == query.area }?.let { areaName(it, places) }
+                            ?: places.firstOrNull { it.id == query.place }?.name ?: stringResource(R.string.all_areas)
                     })
-                }
-                CatalogSelect(R.string.filter_type, pendingType, listOf("" to stringResource(R.string.all_types)) +
-                    types.map { it.slug to itemTypeLabel(it) }) { pendingType = it }
-                ErrorText(failure)
-                if (failure != null) TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
-                CatalogSelect(R.string.filter_status, pendingStatus, listOf("" to stringResource(R.string.all_statuses)) +
-                    ItemStatus.entries.map { it.code to stringResource(it.label) }) { pendingStatus = it }
-                CatalogSelect(R.string.report_warranty, pendingWarranty, listOf("" to stringResource(R.string.all_statuses)) +
-                    WarrantyState.entries.map { it.code to stringResource(it.label) }) { pendingWarranty = it }
-                FilterChip(selected = pendingLent, onClick = { pendingLent = !pendingLent },
-                    label = { Text(stringResource(R.string.only_lent_out)) })
-                CatalogSelect(R.string.sort_items, pendingSort, listOf(
-                    "" to stringResource(R.string.sort_name),
-                    "-name" to stringResource(R.string.sort_name_desc),
-                    "-registered_date" to stringResource(R.string.sort_newest),
-                    "registered_date" to stringResource(R.string.sort_oldest),
-                    "-current_price" to stringResource(R.string.sort_value),
-                )) { pendingSort = it }
+                },
+                overlineContent = { Text(stringResource(R.string.area)) },
+                leadingContent = { GlyphIcon(Glyph.Place) }, trailingContent = { GlyphIcon(Glyph.Chevron) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { pickingArea = true }.padding(horizontal = 8.dp),
+            )
+            ChipGroup(R.string.filter_type, types.map { it.slug to itemTypeLabel(it) }, query.type) { change(query.copy(type = it)) }
+            ChipGroup(R.string.filter_status, ItemStatus.entries.map { it.code to stringResource(it.label) }, query.status) {
+                change(query.copy(status = it))
             }
-        },
-        confirmButton = {
-            Button(onClick = { apply(pendingArea, onlyUnassigned, pendingType, pendingStatus, pendingSort, pendingWarranty, pendingLent) }) {
-                Text(stringResource(R.string.apply_filters))
+            ChipGroup(R.string.report_warranty, WarrantyState.entries.map { it.code to stringResource(it.label) }, query.warranty) {
+                change(query.copy(warranty = it))
             }
-        },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
-    )
+            if (lookups.tags.isNotEmpty()) ToggleGroup(R.string.web_tags, lookups.tags.map { it.text("slug") to it.text("label") }, query.tags) {
+                change(query.copy(tags = it))
+            }
+            if (lookups.sellers.isNotEmpty()) ListItem(
+                headlineContent = {
+                    Text(lookups.sellers.firstOrNull { it.id == query.seller }?.text("name") ?: stringResource(R.string.any_seller))
+                },
+                overlineContent = { Text(stringResource(R.string.seller)) },
+                leadingContent = { GlyphIcon(Glyph.Store) }, trailingContent = { GlyphIcon(Glyph.Chevron) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { pickingSeller = true }.padding(horizontal = 8.dp),
+            )
+            ToggleGroup(R.string.show_only, listOf("lent" to stringResource(R.string.lent_out), "active" to stringResource(R.string.only_active)),
+                listOfNotNull("lent".takeIf { query.lent }, "active".takeIf { query.active })) {
+                change(query.copy(lent = "lent" in it, active = "active" in it))
+            }
+            ToggleGroup(R.string.missing_data, CatalogQuery.gaps.map { it to stringResource(gapLabel(it)) }, query.missing.toList()) {
+                change(query.copy(missing = it.toSet()))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = { change(CatalogQuery(search = query.search)) }, enabled = query.filters > 0 || query.sort.isNotEmpty()) {
+                Text(stringResource(R.string.reset_filters))
+            }
+            Button(onClick = close, modifier = Modifier.weight(1f)) {
+                Text(total?.let { pluralStringResource(R.plurals.show_item_count, it, it) } ?: stringResource(R.string.apply_filters))
+            }
+        }
+    }
+    if (pickingArea) AreaSheet(
+        areas, places, listOf(Choice("", stringResource(R.string.all_areas), Glyph.Rooms),
+            Choice(NO_AREA, stringResource(R.string.unassigned), Glyph.Unlink)) +
+            places.map { Choice(WHOLE_PLACE + it.id, stringResource(R.string.whole_place, it.name), Glyph.Place) },
+        if (query.unassigned) NO_AREA else if (query.place.isNotEmpty()) WHOLE_PLACE + query.place else query.area, { pickingArea = false },
+    ) { key ->
+        val clean = query.copy(area = "", place = "", unassigned = false)
+        change(when {
+            key == NO_AREA -> clean.copy(unassigned = true)
+            key.startsWith(WHOLE_PLACE) -> clean.copy(place = key.removePrefix(WHOLE_PLACE))
+            else -> clean.copy(area = key)
+        })
+        pickingArea = false
+    }
+    if (pickingSeller) ChoiceSheet(stringResource(R.string.seller), listOf(Choice("", stringResource(R.string.any_seller), Glyph.Store)) +
+        lookups.sellers.map { Choice(it.id, it.text("name"), Glyph.Store) }, query.seller, { pickingSeller = false }) {
+        change(query.copy(seller = it))
+        pickingSeller = false
+    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun CatalogSelect(
-    label: Int, selected: String, options: List<Pair<String, String>>, enabled: Boolean = true, change: (String) -> Unit,
+internal fun ChipGroup(
+    title: Int, options: List<Pair<String, String>>, chosen: String, required: Boolean = false, enabled: Boolean = true,
+    choose: (String) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
-    Column {
-        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-        Box {
-            OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                Text(options.firstOrNull { it.first == selected }?.second ?: selected)
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 320.dp)) {
-                options.forEach { (key, name) ->
-                    DropdownMenuItem(text = { Text(name) }, onClick = {
-                        change(key)
-                        open = false
-                    })
-                }
-            }
+    SectionLabel(stringResource(title), 24.dp)
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (key, label) ->
+            val on = key == chosen
+            FilterChip(on, { choose(if (on && !required) "" else key) }, label = { Text(label) }, enabled = enabled,
+                leadingIcon = if (on) { { GlyphIcon(Glyph.Check, Modifier.size(18.dp)) } } else null)
+        }
+    }
+}
+
+/** Chips of which any number can be on. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ToggleGroup(title: Int, options: List<Pair<String, String>>, chosen: List<String>, change: (List<String>) -> Unit) {
+    SectionLabel(stringResource(title), 24.dp)
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (key, label) ->
+            val on = key in chosen
+            FilterChip(on, { change(if (on) chosen - key else chosen + key) }, label = { Text(label) },
+                leadingIcon = if (on) { { GlyphIcon(Glyph.Check, Modifier.size(18.dp)) } } else null)
         }
     }
 }

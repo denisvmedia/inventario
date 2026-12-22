@@ -1,16 +1,17 @@
 ---
 title: Android
-description: Connect a phone or tablet to your Inventario server.
+description: Use your whole inventory from an Android phone or tablet.
 ---
 
 [Download Inventario for Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0)
 to use your inventory on a phone or tablet with Android 8 or later.
 
-1. Enter your server's HTTPS address, such as `https://inventory.example.org:8443`.
-   A full API address ending in `/api/v1/` works too.
-2. Tap **Test connection**. Check the resolved address and tap **Use this server**.
-3. Sign in to your existing account and choose an inventory. If your account
-   uses two-factor authentication, enter your verification or backup code.
+1. Enter the address you use to open Inventario, such as
+   `inventory.example.org`, and tap **Connect**. A port, a path, and a full API
+   address ending in `/api/v1/` work too.
+2. Sign in to your account and choose an inventory. If your account uses
+   two-step sign-in, enter the code from your authenticator app or a backup
+   code. **Create account** and **Forgot password?** are on the same screen.
 
 The app works with hosted and self-hosted Inventario servers. The Android
 compatibility tests run against Inventario v0.8.0.
@@ -36,91 +37,179 @@ sign-on. The server and app both need to support the feature.
 
 ## Use your inventory
 
-**Items** searches by name or asset ID. **Places** shows locations and areas.
-Tap **Scan a QR label** to open an item or area label from the current
-inventory. Scan with the camera or choose an existing picture of the label.
-A wide screen shows the item list and the selected item side by side.
+The app does what the web app does for your inventories and your account.
+What you can change depends on
+[your role](../groups-and-sharing/#members-and-roles), as on the web. Operators
+can also [run the server](#run-the-server) from it.
 
-Tap the filter above the list to select an area, item type, or status, or to
-change the sort order. Group owners and admins can add or edit locations
-and areas in **Places**. Deleting a place leaves its items in the inventory
-without an area.
+![Three phone screens: the item list with photos, an item page that starts with its photo, and a new item filled in from a photo](../../assets/screenshots/android-phone.png)
 
-Use **Show tiles** or **Show list** next to the inventory name to switch
-layouts. The app remembers your choice. Both layouts show cover photos,
-with an icon for items without a photo. Tap the cover in the item details
-to see a larger photo.
+### Find an item
 
-![Inventario for Android on a tablet, with the searchable item list on the left and the selected item and its cover photo on the right](../../assets/screenshots/android-tablet-inventory.png)
+**Items** opens with your list. Type in the search bar to look for a name or an
+asset ID. Under it are **Filters**, your saved **Views**, and quick filters
+such as **Lent out**. The button at the end of that row switches between a list
+and photo tiles, and the app remembers your choice.
 
-Item details show where it is stored, along with photos, files, and linked
-documents. Members with edit access can add or edit items, change the area,
-and attach a photo or receipt using the system pickers or camera. If an
-attachment fails after the item saves, use **Try again** in the same form.
+Tap the QR code in the search bar and point the camera at an Inventario label
+to open that item or area.
 
-Open the item's actions menu and choose **Change status** to record a sale,
-loss, or another status change. Use **Link a document** to attach an external
-address, such as a document from Paperless-ngx. In **Files**, you can search
-and upload files for the inventory. Choose **Rename file** from a file's menu
-to change its title. The item editor can also attach an existing file.
-Choose **Scan for items** from a supported file's menu and review the
-results in **Inbox** after the server finishes scanning. If the scan fails or
-finds no items, return to **Files** and try another photo or document. Drafts
-use the server’s shared selection. If the selection changes, review the
-updated selection and any drafts already created in **Inbox**.
+Press and hold an item to select it, then tap others. You can move them, change
+their status or tags, print their labels, or move them to Trash together.
 
-Choose **Save draft** in the new item form to come back to it later in
-**Inbox**. The inbox also shows items for review and batches from files.
-Open **View Trash** in **Settings** to restore items or files. **View reports**
-shows inventory totals, warranty counts, and a CSV export for insurance.
-If the app reports a change while preparing the export, run the export again.
+On a wide screen, the items are cards with a large photo, the place, and the value.
+Tap one, and the list moves to the left to show the item beside it. Close the item
+to get the wide list back.
 
-On a tablet, open **Lent out**, **In service**, **Warranties**, or
-**Upcoming** from the left navigation. On a phone, find them under **More**.
-Use the filters to find overdue loans and repairs, expiring warranties, and
-upcoming dates. Tap a row to open the item. Loan, repair, and warranty
-badges also appear in **Items**, and item details show the dates.
+![Inventario for Android on a tablet, with the narrowed item list on the left and the open item with its photo on the right](../../assets/screenshots/android-tablet-inventory.png)
 
-Use **Open in browser** from these sections to manage the records on your
-server. Your list refreshes when you return to the app. For maintenance,
-sharing, and other web tools, open **More inventory
-tools** in **Settings**. Choose **Open full item page on web** from the item
-actions to edit additional fields.
+### Add an item with the camera
 
-If saving a new item is interrupted, tap **Try again** to confirm the save
-before making more edits.
+Tap **Scan item** and point the camera at the item, its label, or a receipt.
+Take one or more photos, or choose existing photos or a PDF. If your server has
+[recognition](../items/#fill-with-ai) set up, Inventario fills
+in the form and marks the fields it suggested. Check them, change what is wrong,
+and tap **Save**. The photos stay with the item.
 
-Viewers can browse items and open attachments.
+If a receipt lists several products, the app shows all of them and lets you
+choose which ones to add.
+
+Without recognition, or if you tap **By hand**, you get the same form empty.
+If a required field is missing, **Save** takes you to it. **Save draft** keeps
+an unfinished item in **Inbox**.
+
+### View photos and documents
+
+Tap the photo at the top of an item to see it on the whole screen. Swipe to the
+next photo or document, pinch or double-tap to zoom, and swipe down to close.
+PDF and text files open in the app too. From there you can share a file, save it
+to the phone, or open it in another app.
+
+**Files** has every photo and document of the inventory, with search and
+filters. Tap **Upload file** to add one. In a file's menu, choose
+**Scan for items** to have its contents recognized. The results appear in
+**Inbox**.
+
+You can add photos and files without a connection. They wait on the phone, even
+after you close the app, and upload when the server can be reached again. Until
+then, the item and **Files** show how many are waiting, with **Try again** and
+**Delete**.
+
+### Lend, repair, and maintain
+
+The buttons under an item's name record a loan, a repair, maintenance, a
+reminder, or supplies. **Activity** shows them for the whole inventory:
+**Upcoming**, **Lent out**, **In service**, **Maintenance**, and
+**Warranties**. Overdue dates are red.
+
+The menu of an item has the rest: change its status, print its label or a
+report, share a link, move it to another inventory, or move it to Trash.
+
+### Places, inbox, and settings
+
+**Places** lists your locations and areas with their pictures and the number and
+value of the items in each. Tap an area to see its items. **Inbox** has drafts, items to
+review, and items found in files.
+
+To open **Settings**, tap your picture in **Items**. On a tablet, it is in the
+navigation on the left. There you can switch inventories, invite members, choose
+notifications, edit tags, item types, sellers and custom fields, view reports,
+print area labels, back up and restore, open Trash, and manage your account.
+When you change your password there, your other devices are signed out and the
+phone signs in again by itself.
+
+### Theme and language
+
+**Settings → Theme** makes the app light, dark, or the same as the phone. On
+Android 12 and later, **Wallpaper colors** takes the colors from your
+wallpaper. On Android 13 and later, **Language** sets the language of this app:
+English, Czech, or Russian. On older versions the app uses the language of the
+phone.
+
+## Lock the app {#app-lock}
+
+The app lock keeps your inventory closed when somebody else, such as a child,
+has your unlocked phone in their hands.
+
+1. Open **Settings → App lock** and tap **Set a PIN**.
+2. Enter 4 to 8 digits and repeat them. Easy ones such as `1234` are refused.
+3. On Android 9 and later, you can turn on **Unlock with fingerprint or face**.
+
+The app asks for the PIN when it starts and when you come back to it after the
+time in **Lock after leaving the app**: right away, 1, 5, or 15 minutes. While
+the lock is on, the list of recent apps does not show your inventory. After five
+wrong PINs you have to wait before the next try, and each further mistake makes
+the wait longer.
+
+If you turn on the fingerprint and somebody then adds a new fingerprint to the
+phone, the app asks for the PIN until you turn the fingerprint on again.
+
+If you forget the PIN, tap **Forgot PIN?** and sign out. This removes the PIN,
+unsaved edits, and downloaded files from the phone. Your inventory on the
+server does not change. Sign in again with your password.
+
+## Run the server {#run-the-server}
+
+**Settings → Server administration** is the back office for the people who run
+the server. The sign-in screen has the same button. Sign in with an operator
+account, which is separate from the account of your inventories. If the app says
+that two-step verification is not set up yet, run the command it shows on the
+server.
+
+- **Tenants** lists the tenants. A platform administrator can add, edit,
+  suspend, reactivate, and delete them. A tenant's page shows its users, its
+  inventories, and its recognition settings.
+- A user's page shows the last sign-in, the open sessions, and the inventories.
+  Block, unblock, or activate the account there. The server keeps the reason you
+  enter in its audit log.
+- **Inventories** lists the inventories of all tenants. Open one to add or
+  remove members, change their roles, or delete it.
+- **Failures** lists the background tasks that did not finish. Try a task again
+  or discard it.
+
+A platform administrator can also choose **Sign in as the user** to see the app
+as that user sees it. A bar at the top shows who you are signed in as and the
+time left. The user's API tokens and personal data export stay closed to you.
+Tap **End** to return. If photos or files are still waiting for the server, the
+app asks first, because they are deleted.
+
+The app keeps the operator's session only while it is running. After a restart,
+sign in again. Signing out of your own account or changing the server ends the
+operator's session too.
 
 ## Change servers or fix a connection
 
-The Android package ID is now `uk.vojt.denis.inventario`. If you installed the
-APK from `android/v0.1.0`, Android installs this version separately. In the
-new installation, connect to your existing server and sign in again.
+The Android package ID is `uk.vojt.denis.inventario`. Android installs this
+version next to the APK from `android/v0.1.0`. In the new installation, connect
+to your server and sign in again.
 
 Choose **Change server** in **Settings** or on the sign-in screen. The app
 keeps the previous connection until you confirm the new one. Changing servers
 ends the old local session and asks you to sign in again.
 
-- **Invalid address** — check the host, port, and `https://` prefix.
-- **Connection failed** — check Wi-Fi or VPN access and try opening your
+- **Enter an HTTPS server address** — check the host, port, and `https://` prefix.
+- **Could not reach the server** — check Wi-Fi or VPN access and try opening your
   Inventario site in the phone's browser.
-- **Certificate rejected** — check that your server uses a certificate trusted
-  by Android and that it matches the hostname.
-- **Unexpected response** — check that the address leads to Inventario's API.
+- **The server certificate could not be verified** — check that your server uses
+  a certificate trusted by Android and that it matches the hostname.
 
 ## Privacy {#privacy}
 
 The Android app sends sign-in details, inventory changes, and selected
-attachments to the Inventario server you configure. The connection test reads
-public feature flags. QR labels are read on your device. The client includes
-no analytics or advertising SDK. Opening a linked document hands its address
-to the browser you choose.
+attachments to the Inventario server you configure. When you connect, it first
+reads the server's public feature flags. QR labels are read on your device.
+Photos for recognition go to your Inventario server, which passes them to the
+recognition provider set up there. The client includes no analytics or
+advertising SDK. Opening a linked document hands its address to the browser you
+choose.
 
-Session details are protected by Android Keystore. Selected photos and files
-are staged in app-private storage while you work with them. Signing out or
-switching servers removes the local session and clears files still staged
-for it. When you open a downloaded file, Android grants the viewing app access
+Session details are protected by Android Keystore. The app lock PIN stays on the
+phone and is stored so that it cannot be read back. The app does not see your
+fingerprint or face: Android only tells it whether they matched. Selected photos
+and files are staged in app-private storage while you work with them and until the server
+has them. Signing out
+or switching servers removes the local session and clears files still staged for
+it. When you open a downloaded file, Android grants the viewing app access
 to that file. You can clear the app's local data in Android Settings.
 
 The server operator controls server-side storage and retention. Use

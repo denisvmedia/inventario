@@ -3,11 +3,13 @@ package uk.vojt.denis.inventario
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-internal enum class TrackingKind(val path: String, val webPath: String, val label: Int, val glyph: Glyph) {
-    Loans("loans", "lent", R.string.lent_out, Glyph.Link),
-    Service("services", "in-service", R.string.in_service, Glyph.Equipment),
-    Warranties("warranties", "warranties", R.string.report_warranty, Glyph.Shield),
-    Upcoming("upcoming", "upcoming", R.string.upcoming, Glyph.Tag),
+/** The lists of the activity screen. [section] is the name under which an inventory can hide one. */
+internal enum class TrackingKind(val path: String, val section: String, val label: Int, val glyph: Glyph, val care: CareKind?) {
+    Upcoming("upcoming", "upcoming", R.string.upcoming, Glyph.Clock, CareKind.Reminder),
+    Loans("loans", "loans", R.string.lent_out, Glyph.Lent, CareKind.Loan),
+    Service("services", "loans", R.string.in_service, Glyph.Service, CareKind.Service),
+    Maintenance("maintenance", "maintenance", R.string.web_maintenance, Glyph.Maintenance, CareKind.Maintenance),
+    Warranties("warranties", "warranties", R.string.report_warranty, Glyph.Shield, null),
 }
 
 internal enum class WarrantyState(val code: String, val label: Int, val warning: Boolean) {
@@ -32,6 +34,7 @@ internal data class ItemActivity(val onLoan: Boolean, val inService: Boolean)
 internal data class TrackingEntry(
     val id: String, val itemId: String, val name: String, val detail: String,
     val date: String, val label: Int, val glyph: Glyph, val warning: Boolean = false, val cover: ItemCover? = null,
+    val record: CareRecord? = null,
 )
 
 internal fun overdue(date: String): Boolean =

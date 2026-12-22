@@ -1,0 +1,613 @@
+package uk.vojt.denis.inventario
+
+import android.content.ClipData
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** The account as the profile endpoint gives it, with fields the session does not keep. */
+@Composable
+internal fun AccountScreen(
+    api: InventoryApi, groups: List<Group>, message: SnackbarHostState, borrowed: Boolean, back: () -> Unit, open: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val mutation = rememberMutation()
+    val (me, failure, reload) = rememberLoaded { Record.of(api.call("auth", "me")) }
+    val (mfa, _, reloadMfa) = rememberLoaded { api.call("auth", "mfa", "status") }
+    // Null on a server without other ways to sign in.
+    val (connected) = rememberLoaded {
+        val linked = api.linkedProviders().joinToString { it.first.label }
+        linked.takeIf { it.isNotBlank() || api.connection.signInProviders().isNotEmpty() }
+    }
+    var picture by LocalPortrait.current
+    var step by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(me) { if (me != null) attempt({}) { picture = loadPortrait(api) } }
+    fun close() { step = ""; mutation.reset() }
+    fun finish(text: Int) { close(); reload(); reloadMfa(); scope.launch { message.showSnackbar(resources.getString(text)) } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) mutation.run({ finish(R.string.changes_saved) }) { sendAvatar(context, api, uri) }
+    }
+    AppScreen({ ScreenTitle(stringResource(R.string.account)) }, back = back) { padding ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+            FailureRow(failure, reload)
+            if (me == null && failure == null) SkeletonRows(6)
+            if (me != null) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Avatar(me.text("name").ifBlank { me.text("email") }, 96.dp, stringResource(R.string.profile_photo),
+                        Modifier.clip(CircleShape).clickable { step = "photo" })
+                    Text(me.text("name"), style = MaterialTheme.typography.headlineSmall)
+                    Text(me.text("email"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (mutation.busy) LinearProgressIndicator()
+                    if (step.isEmpty()) ErrorText(mutation.failure)
+                }
+                SettingsRow(Glyph.Edit, stringResource(R.string.edit_profile), stringResource(R.string.edit_profile_hint)) { step = "profile" }
+                SettingsRow(Glyph.Lock, stringResource(R.string.change_password), null) { step = "password" }
+                SettingsRow(Glyph.Shield, stringResource(R.string.two_step), mfa?.let { twoStepState(it) }) { open("two-step") }
+                if (connected != null) SettingsRow(Glyph.Link, stringResource(R.string.connected_accounts),
+                    connected.ifBlank { stringResource(R.string.connected_none) }) { open("connected") }
+                SettingsRow(Glyph.Devices, stringResource(R.string.sessions), stringResource(R.string.sessions_hint)) { open("sessions") }
+                SettingsRow(Glyph.History, stringResource(R.string.login_history), stringResource(R.string.login_history_hint)) { open("login-history") }
+                // The server keeps both from an operator who is signed in as the user.
+                if (!borrowed) {
+                    SettingsRow(Glyph.Key, stringResource(R.string.api_tokens), stringResource(R.string.api_tokens_hint)) { open("api-tokens") }
+                    SettingsRow(Glyph.Backup, stringResource(R.string.personal_export), stringResource(R.string.personal_export_hint)) { open("personal-export") }
+                }
+            }
+        }
+    }
+    when (step) {
+        "photo" -> AppSheet(::close, stringResource(R.string.profile_photo)) {
+            SheetAction(Glyph.Photo, stringResource(R.string.choose_photo)) {
+                step = ""
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            if (picture != null) SheetAction(Glyph.Delete, stringResource(R.string.remove_photo), danger = true) {
+                step = ""
+                mutation.run({ finish(R.string.deleted) }) { api.remove("auth", "me", "avatar") }
+            }
+        }
+        "profile" -> FormSheet(stringResource(R.string.edit_profile), listOf(
+            FormLine("name", R.string.your_name, required = true, limit = 100),
+            FormLine("default_group_id", R.string.default_inventory, Input.Choice, glyph = Glyph.Box,
+                choices = listOf(Choice("", stringResource(R.string.last_opened), Glyph.History)) + groups.map { Choice(it.id, it.name, Glyph.Box) }),
+        ), mapOf("name" to me!!.text("name"), "default_group_id" to me.text("default_group_id")), mutation, ::close) { values ->
+            mutation.run({ finish(R.string.changes_saved) }) {
+                api.call("auth", "me", method = "PUT", body = obj("name" to values["name"],
+                    "default_group_id" to values["default_group_id"]?.ifBlank { null }))
+            }
+        }
+        "password" -> FormSheet(stringResource(R.string.change_password), listOf(
+            FormLine("current_password", R.string.current_password, Input.Password, required = true),
+            FormLine("new_password", R.string.new_password, Input.Password, required = true, hint = R.string.password_rules),
+        ), emptyMap(), mutation, ::close, R.string.change_password, stringResource(R.string.change_password_hint)) { values ->
+            mutation.run({ finish(R.string.password_changed) }) {
+                api.call("auth", "change-password", method = "POST", body = org.json.JSONObject(values))
+                // The server has ended every session. A second factor is asked for on the sign-in screen.
+                attempt({}) { api.connection.login(me?.text("email").orEmpty(), values["new_password"].orEmpty()) }
+            }
+        }
+    }
+}
+
+/** The profile photo of the signed-in user, or null while there is none. */
+internal val LocalPortrait = compositionLocalOf<MutableState<Bitmap?>> { mutableStateOf(null) }
+
+internal suspend fun loadPortrait(api: InventoryApi): Bitmap? {
+    if (api.call("auth", "me").text("avatar_path").isBlank()) return null
+    return api.connection.fetch(api.connection.endpoint.api("auth", "me", "avatar").toString()) { BitmapFactory.decodeStream(it.body.byteStream()) }
+}
+
+/** The photo of the signed-in user, or the initials of [name]. Of other people the server shows no photo. */
+@Composable
+internal fun Avatar(name: String, size: Dp, label: String, modifier: Modifier = Modifier, own: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    val picture = LocalPortrait.current.value.takeIf { own }
+    val initials = name.split(' ', '.', '@').filter(String::isNotBlank).take(2).joinToString("") { it.take(1).uppercase() }
+    Box(modifier.size(size).clip(CircleShape).background(colors.primary), contentAlignment = Alignment.Center) {
+        if (picture != null) Image(picture.asImageBitmap(), label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text(initials, Modifier.clearAndSetSemantics { contentDescription = label }, color = colors.onPrimary, maxLines = 1,
+            style = if (size > 64.dp) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** The server takes a small picture, so a photo from the camera is scaled down first. */
+private suspend fun sendAvatar(context: Context, api: InventoryApi, uri: Uri) = withContext(Dispatchers.IO) {
+    val source = File.createTempFile("avatar-", ".source", context.cacheDir)
+    val ready = File.createTempFile("avatar-", ".jpg", context.cacheDir)
+    try {
+        val stream = context.contentResolver.openInputStream(uri) ?: throw AppError(Failure.Storage)
+        stream.use { input -> source.outputStream().use { input.copyTo(it) } }
+        val picture = decodePhoto(source, 512) ?: throw AppError(Failure.InvalidFields)
+        ready.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        api.connection.send(ready, "avatar.jpg", "image/jpeg", "avatar", "auth", "me", "avatar")
+    } finally {
+        source.delete()
+        ready.delete()
+    }
+}
+
+@Composable
+private fun twoStepState(status: org.json.JSONObject): String =
+    if (status.text("state") == "active") status.optInt("backup_codes_remaining").let {
+        pluralStringResource(R.plurals.two_step_on, it, it)
+    } else stringResource(R.string.two_step_off)
+
+@Composable
+internal fun TwoStepScreen(api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val mutation = rememberMutation()
+    val (status, failure, reload) = rememberLoaded { api.call("auth", "mfa", "status") }
+    var setup by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var step by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    val on = status?.text("state") == "active"
+    fun close() { step = ""; mutation.reset() }
+    AppScreen({ ScreenTitle(stringResource(R.string.two_step)) }, back = back) { padding ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            FailureRow(failure, reload)
+            val prepared = setup
+            when {
+                codes.isNotEmpty() -> {
+                    Text(stringResource(R.string.backup_codes), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.backup_codes_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        SelectionContainer {
+                            Text(codes.joinToString("\n"), Modifier.padding(20.dp), fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton({ shareText(context, codes.joinToString("\n")) }, Modifier.weight(1f)) { Text(stringResource(R.string.share)) }
+                        Button({ codes = emptyList(); reload() }, Modifier.weight(1f)) { Text(stringResource(R.string.codes_saved)) }
+                    }
+                }
+                prepared != null -> {
+                    val link = prepared.text("qr_code_url")
+                    Text(stringResource(R.string.two_step_scan))
+                    Button({
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, link.toUri())
+                        try { context.startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
+                            scope.launch { message.showSnackbar(resources.getString(R.string.no_authenticator)) }
+                        }
+                    }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.open_authenticator)) }
+                    QrPicture(link, Modifier.align(Alignment.CenterHorizontally).size(200.dp))
+                    SecretRow(stringResource(R.string.setup_key), prepared.text("secret"), message)
+                    OutlinedTextField(code, { code = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text(stringResource(R.string.verification_code)) }, shape = MaterialTheme.shapes.medium,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword))
+                    ErrorText(mutation.failure)
+                    Button({
+                        mutation.run({ setup = null; code = ""; reload() }) {
+                            codes = api.call("auth", "mfa", "verify", method = "POST", body = obj("code" to code)).strings("backup_codes")
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = !mutation.busy && code.length == 6) { Text(stringResource(R.string.turn_on)) }
+                }
+                status != null -> {
+                    Notice(if (on) Glyph.Check else Glyph.Lock, twoStepState(status))
+                    Text(stringResource(R.string.two_step_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (step.isEmpty()) ErrorText(mutation.failure)
+                    if (on) {
+                        OutlinedButton({ step = "codes" }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_backup_codes)) }
+                        OutlinedButton({ step = "off" }, Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                            Text(stringResource(R.string.turn_off))
+                        }
+                    } else Button({
+                        mutation.run({}) { setup = api.call("auth", "mfa", "setup", method = "POST") }
+                    }, Modifier.fillMaxWidth(), enabled = !mutation.busy) { Text(stringResource(R.string.set_up)) }
+                }
+            }
+        }
+    }
+    when (step) {
+        "codes" -> FormSheet(stringResource(R.string.new_backup_codes), listOf(
+            FormLine("code", R.string.verification_code, Input.Password, required = true)), emptyMap(), mutation, ::close,
+            R.string.create, stringResource(R.string.new_backup_codes_hint)) { values ->
+            mutation.run(::close) {
+                codes = api.call("auth", "mfa", "regenerate-backup-codes", method = "POST", body = org.json.JSONObject(values)).strings("backup_codes")
+            }
+        }
+        "off" -> FormSheet(stringResource(R.string.turn_off), listOf(
+            FormLine("password", R.string.password, Input.Password, required = true),
+            FormLine("totp_code", R.string.verification_code, Input.Password, required = true)), emptyMap(), mutation, ::close,
+            R.string.turn_off) { values ->
+            mutation.run({ close(); reload() }) { api.call("auth", "mfa", "disable", method = "POST", body = org.json.JSONObject(values)) }
+        }
+    }
+}
+
+internal fun qrBitmap(text: String, margin: Int = 1): Bitmap {
+    val cells = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to margin))
+    val pixels = IntArray(cells.width * cells.height) { index ->
+        if (cells[index % cells.width, index / cells.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+    return Bitmap.createBitmap(pixels, cells.width, cells.height, Bitmap.Config.ARGB_8888)
+}
+
+@Composable
+internal fun QrPicture(text: String, modifier: Modifier = Modifier) {
+    val picture = remember(text) { qrBitmap(text).asImageBitmap() }
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = Color.White) {
+        Image(picture, null, Modifier.fillMaxSize().padding(8.dp), filterQuality = FilterQuality.None)
+    }
+}
+
+/** A value to copy to another program. */
+@Composable
+internal fun SecretRow(label: String, value: String, message: SnackbarHostState) {
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboard.current
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SelectionContainer { Text(value, fontFamily = FontFamily.Monospace) }
+            }
+            IconButton({
+                scope.launch {
+                    // The mark keeps the value out of the clipboard preview of the system.
+                    val clip = ClipData.newPlainText(label, value)
+                    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                    clipboard.setClipEntry(ClipEntry(clip))
+                    message.showSnackbar(resources.getString(R.string.copied))
+                }
+            }) { GlyphIcon(Glyph.Copy, description = stringResource(R.string.copy)) }
+        }
+    }
+}
+
+/** "Chrome, Windows" from the text a browser or an app sends about itself. */
+internal fun deviceName(agent: String): String {
+    val program = listOf("Inventario" to "Inventario", "okhttp" to "Inventario Android", "Edg/" to "Edge", "OPR/" to "Opera", "Firefox/" to "Firefox",
+        "Chrome/" to "Chrome", "Safari/" to "Safari").firstOrNull { it.first in agent }?.second
+    val system = listOf("Android" to "Android", "iPhone" to "iPhone", "iPad" to "iPad", "Windows" to "Windows", "Mac OS X" to "macOS",
+        "Linux" to "Linux").firstOrNull { it.first in agent }?.second
+    return listOfNotNull(program, system.takeUnless { program?.contains(it.orEmpty()) == true }).joinToString(", ").ifBlank { agent.take(60) }
+}
+
+@Composable
+internal fun SessionsScreen(api: InventoryApi, back: () -> Unit) {
+    val mutation = rememberMutation()
+    val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "sessions").optJSONArray("sessions")?.objects().orEmpty().map(Record::of) }
+    var ending by remember { mutableStateOf<Record?>(null) }
+    var endingAll by rememberSaveable { mutableStateOf(false) }
+    val current = rows?.firstOrNull { it.flag("is_current") }
+    fun close() { ending = null; endingAll = false; mutation.reset() }
+    AppScreen({ ScreenTitle(stringResource(R.string.sessions)) }, back = back) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            item {
+                FailureRow(failure, reload)
+                if (rows == null && failure == null) SkeletonRows(4)
+                if (rows.orEmpty().size > 1 && current != null) TextButton({ endingAll = true }, Modifier.padding(horizontal = 8.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Text(stringResource(R.string.end_other_sessions))
+                }
+            }
+            items(rows.orEmpty().sortedByDescending { it.flag("is_current") }, key = Record::id) { session ->
+                val own = session.flag("is_current")
+                ListItem(
+                    headlineContent = { Text(deviceName(session.text("user_agent"))) },
+                    supportingContent = {
+                        Text(if (own) stringResource(R.string.this_device) else
+                            listOf(momentText(session.text("created_at")), session.text("ip_address")).filter(String::isNotBlank).joinToString(" · "))
+                    },
+                    leadingContent = { GlyphTile(if (own) Glyph.Phone else Glyph.Devices) },
+                    trailingContent = if (own) null else {
+                        { TextButton({ ending = session }) { Text(stringResource(R.string.end_session)) } }
+                    },
+                    modifier = Modifier.animateItem(fadeInSpec = null),
+                )
+            }
+        }
+    }
+    val session = ending
+    if (session != null) ConfirmInventoryAction(R.string.end_session,
+        stringResource(R.string.end_session_confirmation, deviceName(session.text("user_agent"))), mutation.busy, mutation.failure, ::close) {
+        mutation.run({ close(); reload() }) { api.remove("users", "me", "sessions", session.id) }
+    }
+    if (endingAll && current != null) ConfirmInventoryAction(R.string.end_other_sessions, stringResource(R.string.end_other_sessions_confirmation),
+        mutation.busy, mutation.failure, ::close) {
+        mutation.run({ close(); reload() }) { api.remove("users", "me", "sessions", query = mapOf("keep_id" to current.id)) }
+    }
+}
+
+@Composable
+internal fun LoginHistoryScreen(api: InventoryApi, back: () -> Unit) {
+    val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "login-history").optJSONArray("events")?.objects().orEmpty().map(Record::of) }
+    AppScreen({ ScreenTitle(stringResource(R.string.login_history)) }, back = back) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            item {
+                FailureRow(failure, reload)
+                if (rows == null && failure == null) SkeletonRows(6)
+            }
+            items(rows.orEmpty(), key = Record::id) { event ->
+                val ok = event.text("outcome") == "ok"
+                ListItem(
+                    headlineContent = { Text(stringResource(if (ok) R.string.sign_in_ok else R.string.sign_in_failed)) },
+                    supportingContent = {
+                        Text(listOf(momentText(event.text("created_at")), deviceName(event.text("user_agent")), event.text("ip_address"))
+                            .filter(String::isNotBlank).joinToString(" · "))
+                    },
+                    leadingContent = { GlyphTile(if (ok) Glyph.Check else Glyph.Error) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ApiTokensScreen(api: InventoryApi, groups: List<Group>, message: SnackbarHostState, back: () -> Unit) {
+    val mutation = rememberMutation()
+    val (rows, failure, reload) = rememberLoaded { api.call("users", "me", "api-tokens").optJSONArray("tokens")?.objects().orEmpty().map(Record::of) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<Record?>(null) }
+    var secret by remember { mutableStateOf("") }
+    fun close() { creating = false; removing = null; mutation.reset() }
+    AppScreen({ ScreenTitle(stringResource(R.string.api_tokens)) }, back = back, fab = {
+        ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.create_token)) },
+            icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.create_token)) })
+    }) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding.withButton()) {
+            item {
+                if (secret.isNotEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.token_once))
+                    SecretRow(stringResource(R.string.api_token), secret, message)
+                }
+                FailureRow(failure, reload)
+                when {
+                    rows == null && failure == null -> SkeletonRows(3)
+                    rows?.isEmpty() == true -> EmptyInventory(Glyph.Key, stringResource(R.string.tokens_empty), stringResource(R.string.tokens_empty_hint))
+                }
+            }
+            items(rows.orEmpty(), key = Record::id) { token ->
+                val used = token.text("last_used_at")
+                ListItem(
+                    headlineContent = { Text(token.text("name")) },
+                    supportingContent = {
+                        Text(listOfNotNull(tokenScopes.firstOrNull { it.first == token.text("scope") }?.let { stringResource(it.second) },
+                            groups.firstOrNull { it.id == token.text("group_id") }?.name,
+                            when {
+                                token.flag("expired") -> stringResource(R.string.token_expired)
+                                token.text("expires_at").isNotBlank() -> stringResource(R.string.token_until, trackingDate(token.text("expires_at")))
+                                else -> null
+                            },
+                            if (used.isBlank()) stringResource(R.string.token_unused) else stringResource(R.string.token_used, momentText(used)),
+                        ).joinToString(" · "))
+                    },
+                    leadingContent = { GlyphTile(Glyph.Key) },
+                    trailingContent = {
+                        IconButton({ removing = token }) { GlyphIcon(Glyph.Delete, description = stringResource(R.string.revoke_token)) }
+                    },
+                )
+            }
+        }
+    }
+    if (creating) TokenSheet(api, groups, null, "", ::close) {
+        close()
+        secret = it
+        reload()
+    }
+    val token = removing
+    if (token != null) ConfirmInventoryAction(R.string.revoke_token, stringResource(R.string.revoke_token_confirmation, token.text("name")),
+        mutation.busy, mutation.failure, ::close) {
+        mutation.run({ close(); reload() }) { api.remove("users", "me", "api-tokens", token.id) }
+    }
+}
+
+/** All data of the account in one archive, prepared by the server. */
+@Composable
+internal fun PersonalExportScreen(api: InventoryApi, message: SnackbarHostState, back: () -> Unit) {
+    val mutation = rememberMutation()
+    val (answer, failure, reload) = rememberLoaded { api.call("users", "me", "data-exports") }
+    val rows = answer?.optJSONArray("exports")?.objects().orEmpty().map(Record::of)
+    val saving = rememberFileSaver(message)
+    val preparing = rows.any { it.text("status") in setOf("pending", "in_progress") }
+    LaunchedEffect(preparing, answer) { if (preparing) { delay(4_000); reload() } }
+    AppScreen({ ScreenTitle(stringResource(R.string.personal_export)) }, back = back) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            item {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.personal_export_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val next = answer?.text("next_request_at").orEmpty()
+                    val wait = runCatching { java.time.Instant.parse(next).isAfter(java.time.Instant.now()) }.getOrDefault(false)
+                    Button({ mutation.run(reload) { api.call("users", "me", "data-exports", method = "POST") } }, Modifier.fillMaxWidth(),
+                        enabled = answer != null && !mutation.busy && !preparing && !wait) { Text(stringResource(R.string.request_export)) }
+                    if (wait) Text(stringResource(R.string.export_wait, momentText(next)), style = MaterialTheme.typography.bodySmall)
+                    ErrorText(mutation.failure)
+                }
+                FailureRow(failure, reload)
+            }
+            items(rows, key = Record::id) { export ->
+                val done = export.text("status") == "completed"
+                ListItem(
+                    headlineContent = { Text(momentText(export.text("created_at"))) },
+                    supportingContent = {
+                        Text(if (done) listOf(itemCount(export.int("item_count")), sizeText(export.values.optLong("size_bytes"))).joinToString(" · ")
+                        else stringResource(jobState(export.text("status"))))
+                    },
+                    leadingContent = { GlyphTile(Glyph.Backup) },
+                    trailingContent = when {
+                        done -> {
+                            {
+                                TextButton({
+                                    saving.save("inventario-${export.text("created_at").take(10)}.tar.gz", "application/gzip") { output ->
+                                        val url = api.call("users", "me", "data-exports", export.id, "download-url", method = "POST").text("url")
+                                        api.connection.fetch(url) { it.body.byteStream().copyTo(output) }
+                                    }
+                                }, enabled = !saving.busy) { Text(stringResource(R.string.download)) }
+                            }
+                        }
+                        export.text("status") == "failed" -> null
+                        else -> { { CircularProgressIndicator(Modifier.size(24.dp)) } }
+                    },
+                )
+            }
+            if (saving.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        }
+    }
+}
+
+internal fun jobState(status: String) = when (status) {
+    "completed" -> R.string.job_done
+    "failed" -> R.string.job_failed
+    "pending" -> R.string.job_waiting
+    else -> R.string.job_running
+}
+
+@Composable
+internal fun sizeText(bytes: Long): String = android.text.format.Formatter.formatShortFileSize(LocalContext.current, bytes)
+
+/** Google, GitHub and the like that open this account. */
+@Composable
+internal fun ConnectedScreen(api: InventoryApi, back: () -> Unit) {
+    val mutation = rememberMutation()
+    val (rows, failure, reload) = rememberLoaded { api.linkedProviders() }
+    var leaving by remember { mutableStateOf<SignInProvider?>(null) }
+    fun close() { leaving = null; mutation.reset() }
+    AppScreen({ ScreenTitle(stringResource(R.string.connected_accounts)) }, back = back) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            item {
+                Text(stringResource(R.string.connected_hint), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FailureRow(failure, reload)
+                if (rows == null && failure == null) SkeletonRows(2)
+            }
+            items(rows.orEmpty(), key = { it.first.name }) { (provider, email) ->
+                ListItem(
+                    headlineContent = { Text(provider.label) }, supportingContent = { Text(email) }, leadingContent = { GlyphTile(Glyph.Link) },
+                    trailingContent = { TextButton({ leaving = provider }) { Text(stringResource(R.string.disconnect)) } },
+                    modifier = Modifier.animateItem(fadeInSpec = null),
+                )
+            }
+        }
+    }
+    leaving?.let { provider ->
+        ConfirmInventoryAction(R.string.disconnect, stringResource(R.string.disconnect_confirmation, provider.label), mutation.busy,
+            mutation.failure, ::close) {
+            mutation.run({ close(); reload() }) {
+                try {
+                    api.remove("auth", "oauth", provider.name)
+                } catch (error: AppError) {
+                    throw if (error.failure == Failure.Conflict) AppError(Failure.LastSignIn) else error
+                }
+            }
+        }
+    }
+}
+
+/** Saves what a request gives to a file the user picks in the system dialog. */
+internal class FileSaver(private val start: (String, String, suspend (java.io.OutputStream) -> Unit) -> Unit, private val state: State<Boolean>) {
+    val busy get() = state.value
+    fun save(name: String, mime: String, write: suspend (java.io.OutputStream) -> Unit) = start(name, mime, write)
+}
+
+@Composable
+internal fun rememberFileSaver(message: SnackbarHostState): FileSaver {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val busy = remember { mutableStateOf(false) }
+    var writer by remember { mutableStateOf<(suspend (java.io.OutputStream) -> Unit)?>(null) }
+    val target = rememberLauncherForActivityResult(object : ActivityResultContracts.CreateDocument("*/*") {
+        override fun createIntent(context: Context, input: String) =
+            super.createIntent(context, input.substringBefore('|')).setType(input.substringAfter('|'))
+    }) { uri ->
+        val write = writer
+        writer = null
+        if (uri == null || write == null) return@rememberLauncherForActivityResult
+        busy.value = true
+        // The file is written to the end when the user leaves the screen.
+        (context.applicationContext as InventarioApplication).scope.launch {
+            var problem: Failure? = Failure.Unexpected
+            try {
+                attempt({ problem = it }) {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(uri) ?: throw AppError(Failure.Storage)
+                        output.use { write(it) }
+                    }
+                    problem = null
+                }
+            } finally {
+                val failed = problem
+                busy.value = false
+                // A file that was cut off must not look like a finished one.
+                if (failed != null) withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                }
+                launch { withTimeoutOrNull(10_000) { message.showSnackbar(resources.getString(failed?.message() ?: R.string.file_saved)) } }
+            }
+        }
+    }
+    return remember { FileSaver({ name, mime, write -> writer = write; target.launch("$name|$mime") }, busy) }
+}
+
+@Composable
+internal fun FeedbackSheet(api: InventoryApi, close: () -> Unit, done: () -> Unit) {
+    val mutation = rememberMutation()
+    FormSheet(stringResource(R.string.feedback), listOf(
+        FormLine("type", R.string.feedback_type, Input.Choice, required = true, glyph = Glyph.Mail, choices = listOf(
+            Choice("feedback", stringResource(R.string.feedback)), Choice("bug", stringResource(R.string.feedback_bug)),
+            Choice("feature", stringResource(R.string.feedback_feature)), Choice("question", stringResource(R.string.feedback_question)))),
+        FormLine("message", R.string.feedback_message, Input.Notes, required = true, limit = 5000),
+    ), mapOf("type" to "feedback"), mutation, close, R.string.send) { values ->
+        mutation.run(done) {
+            api.call("feedback", method = "POST", body = org.json.JSONObject(values).put("diagnostics",
+                obj("app" to "Android ${BuildConfig.VERSION_NAME}", "system" to "Android ${android.os.Build.VERSION.RELEASE}")))
+        }
+    }
+}
