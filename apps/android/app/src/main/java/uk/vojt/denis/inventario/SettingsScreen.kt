@@ -2,6 +2,8 @@ package uk.vojt.denis.inventario
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.provider.Settings
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import java.util.Locale
@@ -31,6 +32,9 @@ internal fun SettingsScreen(
     val appearance = LocalAppearance.current
     val scope = rememberCoroutineScope()
     var writing by rememberSaveable { mutableStateOf(false) }
+    var theming by rememberSaveable { mutableStateOf(false) }
+    val themes = listOf(Choice("system", stringResource(R.string.theme_system)), Choice("light", stringResource(R.string.theme_light)),
+        Choice("dark", stringResource(R.string.theme_dark)))
     var deleting by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
@@ -67,6 +71,13 @@ internal fun SettingsScreen(
             if (group.canManagePlaces) SettingsRow(Glyph.Backup, stringResource(R.string.web_backups), stringResource(R.string.backups_hint)) { open("backups") }
             if (group.canWrite) SettingsRow(Glyph.Delete, stringResource(R.string.trash), stringResource(R.string.trash_description)) { open("trash") }
             SectionLabel(stringResource(R.string.settings_app))
+            SettingsRow(Glyph.Lock, stringResource(R.string.app_lock), lockSummary(context.appLock.state)) { open("app-lock") }
+            SettingsRow(Glyph.Contrast, stringResource(R.string.theme), themes.first { it.key == appearance.theme }.label) { theming = true }
+            // The system keeps the language of one app since Android 13.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SettingsRow(Glyph.Translate, stringResource(R.string.language),
+                Locale.getDefault().run { getDisplayLanguage(this).replaceFirstChar { it.titlecase(this) } }) {
+                runCatching { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, "package:${context.packageName}".toUri())) }
+            }
             if (appearance.available) ListItem(
                 headlineContent = { Text(stringResource(R.string.wallpaper_colors)) },
                 supportingContent = { Text(stringResource(R.string.wallpaper_colors_hint)) },
@@ -74,7 +85,7 @@ internal fun SettingsScreen(
                 trailingContent = { Switch(appearance.wallpaperColors, null) },
                 modifier = Modifier.toggleable(appearance.wallpaperColors, role = Role.Switch) { appearance.wallpaperColors = it },
             )
-            SettingsRow(Glyph.Server, stringResource(R.string.server), current.connection.endpoint.display, changeServer)
+            SettingsRow(Glyph.Server, stringResource(R.string.server), current.connection.endpoint.label, changeServer)
             SettingsRow(Glyph.Shield, stringResource(R.string.privacy), if (linkFailed) stringResource(R.string.error_open_link) else null) {
                 val language = Locale.getDefault().language
                 val localePath = if (language in setOf("cs", "ru")) "$language/" else ""
@@ -92,6 +103,7 @@ internal fun SettingsScreen(
             SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true, edge = 16.dp) { mutation.reset(); deleting = true }
         }
     }
+    if (theming) ChoiceSheet(stringResource(R.string.theme), themes, appearance.theme, { theming = false }) { appearance.theme = it; theming = false }
     if (writing) FeedbackSheet(api, { writing = false }) {
         writing = false
         scope.launch { message.showSnackbar(context.getString(R.string.feedback_sent)) }
@@ -106,10 +118,7 @@ internal fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.delete_intro))
-                    OutlinedTextField(
-                        password, { password = it }, enabled = !mutation.busy, singleLine = true,
-                        label = { Text(stringResource(R.string.password)) }, visualTransformation = PasswordVisualTransformation(),
-                    )
+                    PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !mutation.busy)
                     if (mutation.failure != null) Text(stringResource(R.string.deletion_error), color = MaterialTheme.colorScheme.error)
                 }
             },

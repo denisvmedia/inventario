@@ -1,5 +1,10 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -72,6 +77,11 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                 }
                 Switch(value == "true", null, enabled = enabled)
             }
+            Input.Password -> {
+                val problem = line.problem(value)
+                PasswordField(value, { set(it.takeRunes(line.limit)) }, name, enabled = enabled, new = line.key != "current_password",
+                    isError = problem != null, support = (problem ?: line.hint)?.let { stringResource(it) })
+            }
             else -> {
                 val problem = line.problem(value)
                 val support = problem ?: line.hint
@@ -87,7 +97,6 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                     Modifier.fillMaxWidth(), enabled = enabled, label = { Text(name) },
                     singleLine = line.input != Input.Notes, minLines = if (line.input == Input.Notes) 3 else 1,
                     isError = problem != null, supportingText = support?.let { { Text(stringResource(it)) } },
-                    visualTransformation = if (line.input == Input.Password) PasswordVisualTransformation() else VisualTransformation.None,
                     shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(
                         capitalization = if (line.input in setOf(Input.Text, Input.Notes)) KeyboardCapitalization.Sentences
@@ -97,7 +106,6 @@ internal fun FormLines(lines: List<FormLine>, values: Map<String, String>, enabl
                             Input.Url -> KeyboardType.Uri
                             Input.Number -> KeyboardType.Number
                             Input.Money -> KeyboardType.Decimal
-                            Input.Password -> KeyboardType.Password
                             else -> KeyboardType.Text
                         },
                     ),
@@ -154,3 +162,24 @@ internal fun FormSheet(
 @Composable
 internal fun LinkRow(glyph: Glyph, title: String, description: String? = null, open: () -> Unit) =
     SettingsRow(glyph, title, description, open)
+
+/** A password with a button to see it. [new] is for one that is being chosen, so that a password manager can suggest it. */
+@Composable
+internal fun PasswordField(
+    value: String, change: (String) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, new: Boolean = false,
+    isError: Boolean = false, support: String? = null, done: (() -> Unit)? = null,
+) {
+    var shown by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value, change, modifier.fillMaxWidth().semantics { contentType = if (new) ContentType.NewPassword else ContentType.Password },
+        enabled = enabled, label = { Text(label) }, singleLine = true, isError = isError, supportingText = support?.let { { Text(it) } },
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(), shape = MaterialTheme.shapes.medium,
+        trailingIcon = {
+            IconButton({ shown = !shown }) {
+                GlyphIcon(if (shown) Glyph.Hide else Glyph.Show, description = stringResource(if (shown) R.string.hide_password else R.string.show_password))
+            }
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (done == null) ImeAction.Default else ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { done?.invoke() }),
+    )
+}

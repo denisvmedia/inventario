@@ -194,7 +194,9 @@ internal fun CareSheet(
         val lines = listOf(FormLine(key, R.string.status_date, Input.Date, required = true)) +
             if (kind == CareKind.Service) careLines(kind, false).filter { it.key.startsWith("cost") } else emptyList()
         val initial = mapOf(key to LocalDate.now().toString()) +
-            if (kind == CareKind.Service) careValues(kind, record, group.currency).filterKeys { it.startsWith("cost") } else emptyMap()
+            if (kind == CareKind.Service) careValues(kind, record, group.currency).filterKeys { it.startsWith("cost") }
+                // Zero stands for a cost nobody has entered yet.
+                .mapValues { (field, value) -> if (field == "cost_amount" && value.toBigDecimalOrNull()?.signum() == 0) "" else value } else emptyMap()
         FormSheet(stringResource(title), lines, initial, mutation, close, title) { values ->
             mutation.run({ changed(title) }) {
                 val fields = careFields(kind, values - key, create = true).put(key, values[key])

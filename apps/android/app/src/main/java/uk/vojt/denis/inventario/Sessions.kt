@@ -92,7 +92,8 @@ internal class KeystoreStore(context: Context) : ConnectionStore {
 
 internal data class Active(val connection: Connection, val account: Account?, val scope: String)
 
-internal class Connections(private val store: ConnectionStore) {
+/** [signedOut] runs after the owner signs out, not after a session expires. */
+internal class Connections(private val store: ConnectionStore, private val signedOut: () -> Unit = {}) {
     private val state = MutableStateFlow(store.read()?.let(::open))
     val active = state.asStateFlow()
 
@@ -159,6 +160,7 @@ internal class Connections(private val store: ConnectionStore) {
                         }
                         state.value = open(cleared)
                         current.connection.close()
+                        signedOut()
                     }
                 }
             }

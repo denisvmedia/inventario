@@ -77,6 +77,7 @@ internal fun FileViewer(
     var removing by remember { mutableStateOf<Attachment?>(null) }
     var working by remember { mutableStateOf(false) }
     val mutation = rememberMutation()
+    val saving = rememberFileSaver(message)
     val current = files[pager.currentPage]
     val drag = remember { Animatable(0f) }
     val height = LocalView.current.height.coerceAtLeast(1)
@@ -132,7 +133,7 @@ internal fun FileViewer(
                         IconButton(onClick = close) { GlyphIcon(Glyph.Back, description = stringResource(R.string.back)) }
                     },
                     actions = {
-                        if (working) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
+                        if (working || saving.busy) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
                         IconButton(onClick = { hand { shareFile(context, it, current) } }) {
                             GlyphIcon(Glyph.Share, description = stringResource(R.string.share))
                         }
@@ -141,6 +142,13 @@ internal fun FileViewer(
                                 GlyphIcon(Glyph.More, description = stringResource(R.string.attachment_actions))
                             }
                             DropdownMenu(menu, { menu = false }) {
+                                DropdownMenuItem({ Text(stringResource(R.string.save_to_phone)) }, leadingIcon = { GlyphIcon(Glyph.Download) },
+                                    onClick = {
+                                        menu = false
+                                        saving.save(current.fileName(), current.mime.ifBlank { "application/octet-stream" }) { output ->
+                                            photos.original(current).inputStream().use { it.copyTo(output) }
+                                        }
+                                    })
                                 DropdownMenuItem({ Text(stringResource(R.string.open_elsewhere)) }, leadingIcon = { GlyphIcon(Glyph.Arrow) },
                                     onClick = { menu = false; hand { openElsewhere(context, it, current) } })
                                 val item = viewed.item

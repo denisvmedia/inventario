@@ -59,6 +59,11 @@ internal fun AccountScreen(
     val mutation = rememberMutation()
     val (me, failure, reload) = rememberLoaded { Record.of(api.call("auth", "me")) }
     val (mfa, _, reloadMfa) = rememberLoaded { api.call("auth", "mfa", "status") }
+    // Null on a server without other ways to sign in.
+    val (connected) = rememberLoaded {
+        val linked = api.linkedProviders().joinToString { it.first.label }
+        linked.takeIf { it.isNotBlank() || api.connection.signInProviders().isNotEmpty() }
+    }
     var picture by LocalPortrait.current
     var step by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(me) { if (me != null) attempt({}) { picture = loadPortrait(api) } }
@@ -84,6 +89,8 @@ internal fun AccountScreen(
                 SettingsRow(Glyph.Edit, stringResource(R.string.edit_profile), stringResource(R.string.edit_profile_hint)) { step = "profile" }
                 SettingsRow(Glyph.Lock, stringResource(R.string.change_password), null) { step = "password" }
                 SettingsRow(Glyph.Shield, stringResource(R.string.two_step), mfa?.let { twoStepState(it) }) { open("two-step") }
+                if (connected != null) SettingsRow(Glyph.Link, stringResource(R.string.connected_accounts),
+                    connected.ifBlank { stringResource(R.string.connected_none) }) { open("connected") }
                 SettingsRow(Glyph.Devices, stringResource(R.string.sessions), stringResource(R.string.sessions_hint)) { open("sessions") }
                 SettingsRow(Glyph.History, stringResource(R.string.login_history), stringResource(R.string.login_history_hint)) { open("login-history") }
                 SettingsRow(Glyph.Key, stringResource(R.string.api_tokens), stringResource(R.string.api_tokens_hint)) { open("api-tokens") }
@@ -496,6 +503,43 @@ internal fun jobState(status: String) = when (status) {
 
 @Composable
 internal fun sizeText(bytes: Long): String = android.text.format.Formatter.formatShortFileSize(LocalContext.current, bytes)
+
+/** Google, GitHub and the like that open this account. */
+@Composable
+internal fun ConnectedScreen(api: InventoryApi, back: () -> Unit) {
+    val mutation = rememberMutation()
+    val (rows, failure, reload) = rememberLoaded { api.linkedProviders() }
+    var leaving by remember { mutableStateOf<SignInProvider?>(null) }
+    fun close() { leaving = null; mutation.reset() }
+    AppScreen({ ScreenTitle(stringResource(R.string.connected_accounts)) }, back = back) { padding ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            item {
+                Text(stringResource(R.string.connected_hint), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FailureRow(failure, reload)
+                if (rows == null && failure == null) SkeletonRows(2)
+            }
+            items(rows.orEmpty(), key = { it.first.name }) { (provider, email) ->
+                ListItem(
+                    headlineContent = { Text(provider.label) }, supportingContent = { Text(email) }, leadingContent = { GlyphTile(Glyph.Link) },
+                    trailingContent = { TextButton({ leaving = provider }) { Text(stringResource(R.string.disconnect)) } },
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+    }
+    leaving?.let { provider ->
+        ConfirmInventoryAction(R.string.disconnect, stringResource(R.string.disconnect_confirmation, provider.label), mutation.busy,
+            mutation.failure, ::close) {
+            mutation.run({ close(); reload() }) {
+                try {
+                    api.remove("auth", "oauth", provider.name)
+                } catch (error: AppError) {
+                    throw if (error.failure == Failure.Conflict) AppError(Failure.LastSignIn) else error
+                }
+            }
+        }
+    }
+}
 
 /** Saves what a request gives to a file the user picks in the system dialog. */
 internal class FileSaver(private val start: (String, String, suspend (java.io.OutputStream) -> Unit) -> Unit, private val state: State<Boolean>) {

@@ -1,5 +1,8 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.autofill.ContentType
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
@@ -18,7 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
@@ -36,6 +39,7 @@ internal fun Failure.message(): Int = when (this) {
     Failure.RateLimited -> R.string.error_rate
     Failure.Missing -> R.string.error_missing
     Failure.Conflict -> R.string.error_conflict
+    Failure.LastSignIn -> R.string.error_last_sign_in
     Failure.InvalidFields -> R.string.error_fields
     Failure.TooLarge -> R.string.error_size
     Failure.Storage -> R.string.error_storage
@@ -110,7 +114,7 @@ internal fun SingleForm(
                     if (artwork) WelcomeArt(Modifier.fillMaxWidth().aspectRatio(1.95f))
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
                         color = MaterialTheme.colorScheme.surface) {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
+                        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
                     }
                 }
             }
@@ -239,7 +243,14 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             } finally { busy = false }
         }
     }
-    SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in), active.connection.endpoint.display) {
+    val ready = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank())
+    SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlyphIcon(Glyph.Server, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(active.connection.endpoint.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TextButton({ mobileSignIn.cancel(); changeServer() }, enabled = !busy) { Text(stringResource(R.string.change_server)) }
+        }
         if (waiting || exchanging) {
             Text(
                 stringResource(if (waiting) R.string.sso_waiting else R.string.sso_exchanging),
@@ -251,11 +262,11 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
         }
         if (mfa) {
             OutlinedTextField(
-                value = code, onValueChange = { code = it }, singleLine = true, enabled = !busy,
-                modifier = Modifier.fillMaxWidth(),
+                value = code, onValueChange = { code = it }, singleLine = true, enabled = !busy, shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.SmsOtpCode },
                 label = { Text(stringResource(if (backup) R.string.backup_code else R.string.code)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = if (backup) KeyboardType.Password else KeyboardType.NumberPassword),
+                keyboardOptions = KeyboardOptions(keyboardType = if (backup) KeyboardType.Password else KeyboardType.Number, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { if (ready) submit() }),
             )
             TextButton(onClick = { backup = !backup; code = ""; failure = null }) {
                 Text(stringResource(if (backup) R.string.use_authenticator else R.string.use_backup))
@@ -276,23 +287,16 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             }
             if (providers.isNotEmpty()) HorizontalDivider()
             OutlinedTextField(
-                value = email, onValueChange = { email = it }, singleLine = true, enabled = !busy,
-                label = { Text(stringResource(R.string.email)) }, modifier = Modifier.fillMaxWidth(),
+                value = email, onValueChange = { email = it }, singleLine = true, enabled = !busy, shape = MaterialTheme.shapes.medium,
+                label = { Text(stringResource(R.string.email)) },
+                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress + ContentType.Username },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             )
-            OutlinedTextField(
-                value = password, onValueChange = { password = it }, singleLine = true, enabled = !busy,
-                label = { Text(stringResource(R.string.password)) }, modifier = Modifier.fillMaxWidth(),
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            )
+            PasswordField(password, { password = it }, stringResource(R.string.password), enabled = !busy) { if (ready) submit() }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         ErrorText(failure ?: mobileFailure)
-        Button(
-            enabled = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank()),
-            onClick = ::submit,
-        ) { Text(stringResource(if (mfa) R.string.verify else R.string.sign_in)) }
+        Button(::submit, Modifier.fillMaxWidth(), enabled = ready) { Text(stringResource(if (mfa) R.string.verify else R.string.sign_in)) }
         if (!mfa) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton({ asking = "forgot-password" }, enabled = !busy) { Text(stringResource(R.string.forgot_password)) }
             TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
@@ -303,10 +307,6 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
             failure = null
             mobileSignIn.cancel()
         }) { Text(stringResource(R.string.cancel)) }
-        TextButton(enabled = !busy, onClick = {
-            mobileSignIn.cancel()
-            changeServer()
-        }) { Text(stringResource(R.string.change_server)) }
     }
     if (asking.isNotEmpty()) AskSheet(asking == "register", active.connection, email, { asking = "" }) { sent ->
         asking = ""

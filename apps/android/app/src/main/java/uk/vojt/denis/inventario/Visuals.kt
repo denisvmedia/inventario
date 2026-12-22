@@ -78,7 +78,20 @@ internal class Appearance(context: Context) {
             enabled.value = value
             settings.edit { putBoolean("wallpaper-colors", value) }
         }
+
+    private val chosen = mutableStateOf(settings.getString("theme", null) ?: "system")
+
+    /** "system", "light" or "dark". */
+    var theme: String
+        get() = chosen.value
+        set(value) {
+            chosen.value = value
+            settings.edit { putString("theme", value) }
+        }
 }
+
+/** Whether the app is dark now. It can differ from the phone. */
+internal val LocalDark = staticCompositionLocalOf { false }
 
 internal val LocalAppearance = staticCompositionLocalOf<Appearance> { error("No appearance") }
 
@@ -86,7 +99,11 @@ internal val LocalAppearance = staticCompositionLocalOf<Appearance> { error("No 
 internal fun InventarioTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val appearance = remember { Appearance(context) }
-    val dark = isSystemInDarkTheme()
+    val dark = when (appearance.theme) {
+        "light" -> false
+        "dark" -> true
+        else -> isSystemInDarkTheme()
+    }
     val colors = when {
         appearance.wallpaperColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -94,7 +111,10 @@ internal fun InventarioTheme(content: @Composable () -> Unit) {
         else -> Day
     }
     MaterialTheme(colorScheme = colors, typography = InventoryType) {
-        CompositionLocalProvider(LocalAppearance provides appearance, content = content)
+        CompositionLocalProvider(LocalAppearance provides appearance, LocalDark provides dark) {
+            SystemBarIcons(!dark)
+            content()
+        }
     }
 }
 
@@ -126,7 +146,10 @@ internal enum class Glyph(@get:DrawableRes val icon: Int) {
     Washer(R.drawable.ic_washer), Pot(R.drawable.ic_pot), Wine(R.drawable.ic_wine), Dumbbell(R.drawable.ic_dumbbell),
     Tent(R.drawable.ic_tent), Toy(R.drawable.ic_toy), Baby(R.drawable.ic_baby), Paw(R.drawable.ic_paw),
     Plant(R.drawable.ic_plant), Briefcase(R.drawable.ic_briefcase), Gift(R.drawable.ic_gift), Group(R.drawable.ic_group),
-    Lock(R.drawable.ic_lock), Key(R.drawable.ic_key), Devices(R.drawable.ic_devices), History(R.drawable.ic_history),
+    Show(R.drawable.ic_visibility), Hide(R.drawable.ic_visibility_off), Download(R.drawable.ic_download),
+    Lock(R.drawable.ic_lock), Unlock(R.drawable.ic_lock_open), Fingerprint(R.drawable.ic_fingerprint), Backspace(R.drawable.ic_backspace),
+    Schedule(R.drawable.ic_schedule), Contrast(R.drawable.ic_contrast), Translate(R.drawable.ic_translate),
+    Key(R.drawable.ic_key), Devices(R.drawable.ic_devices), History(R.drawable.ic_history),
     Bell(R.drawable.ic_bell), Backup(R.drawable.ic_backup), Print(R.drawable.ic_print), Store(R.drawable.ic_store),
     Category(R.drawable.ic_category), Fields(R.drawable.ic_fields), Bookmark(R.drawable.ic_bookmark),
     Mail(R.drawable.ic_mail), Exchange(R.drawable.ic_exchange), Storage(R.drawable.ic_storage), Cart(R.drawable.ic_cart),

@@ -7,6 +7,9 @@ import java.net.URI
 @ConsistentCopyVisibility
 internal data class Endpoint private constructor(val base: HttpUrl) {
     val display: String get() = base.toString()
+
+    /** The address as people type it. "http://" stays, because such a connection is not private. */
+    val label: String get() = display.removePrefix("https://").removeSuffix("/").removeSuffix("/api/v1")
     private val prefix get() = base.pathSegments.dropLast(2)
 
     fun api(vararg segments: String): HttpUrl = base.newBuilder().apply {

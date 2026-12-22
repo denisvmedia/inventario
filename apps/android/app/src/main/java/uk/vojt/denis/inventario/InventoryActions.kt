@@ -2,7 +2,6 @@ package uk.vojt.denis.inventario
 
 import android.app.Activity
 import androidx.annotation.StringRes
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -52,12 +51,25 @@ internal fun rememberMutation(): Mutation {
     return remember { Mutation(scope) }
 }
 
+/** Dark icons of the system on a light app and the other way round. */
+@Composable
+internal fun SystemBarIcons(dark: Boolean) {
+    val view = LocalView.current
+    val window = (view.context as? Activity)?.window ?: return
+    LaunchedEffect(dark) {
+        WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = dark
+            isAppearanceLightNavigationBars = dark
+        }
+    }
+}
+
 /** White system icons while a picture is behind the status bar. */
 @Composable
 internal fun LightStatusBarIcons(onPicture: Boolean) {
     val window = (LocalView.current.context as? Activity)?.window ?: return
     val view = LocalView.current
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDark.current
     DisposableEffect(onPicture, dark) {
         val bars = WindowCompat.getInsetsController(window, view)
         bars.isAppearanceLightStatusBars = !dark && !onPicture

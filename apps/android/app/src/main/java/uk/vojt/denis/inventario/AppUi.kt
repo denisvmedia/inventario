@@ -180,7 +180,7 @@ private const val SETTINGS = "settings"
 private val editorRoutes = setOf("new", "edit/{id}", "draft/{id}")
 private val nestedInSettings = setOf(SETTINGS, "trash", "reports", "about", "inventory", "currency", "storage", "recognition", "collection",
     "failed-jobs", "members", "notifications", "backups", "backup/{id}", "tags", "sellers", "types", "fields", "views", "insurance", "labels",
-    "account", "two-step", "sessions", "login-history", "api-tokens", "personal-export", "delivery")
+    "account", "two-step", "sessions", "login-history", "api-tokens", "personal-export", "delivery", "app-lock", "connected")
 
 /** The camera is above every screen, so the screen that asked for photos keeps its state. */
 internal class CameraRequest(
@@ -547,6 +547,7 @@ private fun InventoryWorkspace(
                     composable("recognition") { Pane { RecognitionScreen(group, api, message) { nav.popBackStack() } } }
                     composable("collection") { Pane { CollectionScreen(group, api, { nav.popBackStack() }) { reload++ } } }
                     composable("failed-jobs") { Pane { FailedJobsScreen(group, api) { nav.popBackStack() } } }
+                    composable("app-lock") { Pane { AppLockScreen(context.appLock, message) { nav.popBackStack() } } }
                     composable("delivery") { Pane { DeliveryScreen(group, api, message) { nav.popBackStack() } } }
                     composable("notifications") { Pane { NotificationsScreen(group, api) { nav.popBackStack() } } }
                     composable("backups") {
@@ -562,6 +563,7 @@ private fun InventoryWorkspace(
                     composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
                     composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }
                     composable("api-tokens") { Pane { ApiTokensScreen(api, groups, message) { nav.popBackStack() } } }
+                    composable("connected") { Pane { ConnectedScreen(api) { nav.popBackStack() } } }
                     composable("personal-export") { Pane { PersonalExportScreen(api, message) { nav.popBackStack() } } }
                     composable("about") { Pane { AboutScreen { nav.popBackStack() } } }
                     composable("new") { Pane { if (group.canWrite) editor(null, null) } }

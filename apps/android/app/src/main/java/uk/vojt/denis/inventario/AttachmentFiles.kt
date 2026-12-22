@@ -127,7 +127,7 @@ internal suspend fun readQr(context: Context, scope: String, uri: Uri): String =
     } finally { staged.file.delete() }
 }
 
-private fun Attachment.fileName(): String {
+internal fun Attachment.fileName(): String {
     val name = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ").trim().ifBlank { id }
     val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
     return if (extension == null || name.endsWith(".$extension", ignoreCase = true) || extension == "jpg" &&

@@ -33,7 +33,7 @@ internal enum class Failure {
     InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
     SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval,
-    ExportChanged, BatchChanged, ScanUnavailable, ScanFailed,
+    ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
 }
 internal class AppError(val failure: Failure) : IOException()
 internal class Session(
