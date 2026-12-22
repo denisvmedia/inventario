@@ -65,6 +65,8 @@ internal data class Attachment(
     val isPhoto get() = mime.startsWith("image/")
     val isPdf get() = mime == "application/pdf"
     val isText get() = mime.startsWith("text/") || mime == "application/json"
+    /** The server attaches no backup to an item and keeps none in Trash. */
+    val isBackup get() = links.any { it.entityType == "export" }
 }
 internal data class Reference(val id: String, val title: String, val url: String)
 internal data class Draft(val id: String, val revision: Long, val values: JSONObject = JSONObject())

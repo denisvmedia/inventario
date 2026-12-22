@@ -47,7 +47,7 @@ internal fun InboxScreen(
                         trailingContent = {
                             if (entry.kind == "draft" && group.canWrite) IconButton(onClick = { mutation.reset(); discarding = entry }) {
                                 GlyphIcon(Glyph.Delete, description = stringResource(R.string.discard))
-                            } else GlyphIcon(Glyph.Chevron)
+                            } else if (entry.kind != "draft") GlyphIcon(Glyph.Chevron)
                         },
                         modifier = Modifier.clickable(enabled = entry.kind != "draft" || group.canWrite) {
                             when (entry.kind) {

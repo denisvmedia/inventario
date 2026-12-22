@@ -14,6 +14,9 @@ import java.io.File
 
 internal fun String.asFileName() = filter { it.isLetterOrDigit() || it == '-' }
 
+/** Loads the pictures of the open inventory. */
+internal val LocalPhotos = staticCompositionLocalOf<Photos?> { null }
+
 internal fun mediaDirectory(context: Context) = File(context.cacheDir, "media")
 
 /**

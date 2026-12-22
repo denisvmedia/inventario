@@ -351,7 +351,7 @@ private fun InventoryWorkspace(
                     val bar = with(density) { BottomBarHeight.roundToPx() }
                     CompositionLocalProvider(
                         LocalSharedScope provides shared.takeUnless { split }, LocalPane provides this.takeUnless { split },
-                        LocalBottomSpace provides if (root && !rail) bars.add(WindowInsets(bottom = bar)) else bars, content = content,
+                        LocalPhotos provides photos, LocalBottomSpace provides if (root && !rail) bars.add(WindowInsets(bottom = bar)) else bars, content = content,
                     )
                 }
 

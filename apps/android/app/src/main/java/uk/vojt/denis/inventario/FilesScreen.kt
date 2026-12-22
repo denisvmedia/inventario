@@ -151,7 +151,21 @@ internal fun FilesScreen(
             }
         }
     }
-    chosen?.let { file -> FileActions(file, step, { step = it }, group, api, tags, message, { chosen = null }, refresh, openBatch) }
+    chosen?.let { file -> FileActions(file, step, { step = it }, group, api, tags, message, { chosen = null }, attach = { item ->
+        chosen = null
+        scope.launch {
+            var text = R.string.changes_saved
+            attempt({ text = it.message() }) {
+                api.attach(group.slug, file.id, item.id, file.isPhoto)
+                refresh()
+            }
+            message.showSnackbar(context.getString(text))
+        }
+    }, finish = { text ->
+        chosen = null
+        refresh()
+        scope.launch { message.showSnackbar(context.getString(text)) }
+    }, openBatch) }
     several?.let { current ->
         val mutation = rememberMutation()
         fun change(fields: JSONObject, action: String) {
@@ -169,7 +183,8 @@ internal fun FilesScreen(
             FilesStep.Tags -> TagSheet(count, tags, emptyList(), mutation, { several = null }, removable = true) { add, remove ->
                 change(obj("patch" to obj("tags" to obj("add" to add.toJson(), "remove" to remove.toJson()))), "bulk-update")
             }
-            FilesStep.Trash -> ConfirmInventoryAction(R.string.move_to_trash, stringResource(R.string.trash_items_confirmation, count),
+            FilesStep.Trash -> ConfirmInventoryAction(R.string.move_to_trash, stringResource(R.string.trash_items_confirmation, count) +
+                (if (list.rows.orEmpty().any { it.id in picked && it.isBackup }) " " + stringResource(R.string.trash_with_backups) else ""),
                 mutation.busy, mutation.failure, { several = null }) { change(JSONObject(), "bulk-delete") }
         }
     }
@@ -181,37 +196,35 @@ internal val SetSaver = androidx.compose.runtime.saveable.listSaver<Set<String>,
 @Composable
 private fun FileActions(
     file: Attachment, step: FileStep, go: (FileStep) -> Unit, group: Group, api: InventoryApi, tags: List<Record>, message: SnackbarHostState,
-    close: () -> Unit, refresh: () -> Unit, openBatch: (String) -> Unit,
+    close: () -> Unit, attach: (Item) -> Unit, finish: (Int) -> Unit, openBatch: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
     // One key per opened menu, so a repeated tap does not start a second scan.
     val scanKey = rememberSaveable(file.id) { UUID.randomUUID().toString() }
-    fun finish() { close(); refresh() }
     when (step) {
         FileStep.Menu -> AppSheet(close, file.title) {
             if (!group.canWrite) return@AppSheet
             if (file.mime in batchTypes) SheetAction(Glyph.Sparkle, stringResource(R.string.scan_file_for_items),
                 stringResource(R.string.scan_file_hint)) { go(FileStep.Scan) }
             SheetAction(Glyph.Edit, stringResource(R.string.edit_file), stringResource(R.string.edit_file_hint)) { go(FileStep.Edit) }
-            SheetAction(Glyph.Link, stringResource(R.string.add_to_item)) { go(FileStep.Link) }
-            SheetAction(Glyph.Delete, stringResource(R.string.move_to_trash), danger = true) { go(FileStep.Trash) }
-        }
-        FileStep.Trash -> ConfirmInventoryAction(
-            R.string.move_to_trash, stringResource(R.string.trash_file_confirmation, file.title), mutation.busy, mutation.failure,
-            close = close, confirm = { mutation.run(::finish) { api.trashFile(group.slug, file.id) } },
-        )
-        FileStep.Link -> ItemPickSheet(api, group.slug, close, optional = false) { item ->
-            if (item != null) scope.launch {
-                attempt({ code -> scope.launch { message.showSnackbar(context.getString(code.message())) } }) {
-                    api.attach(group.slug, file.id, item.id, file.isPhoto)
-                    scope.launch { message.showSnackbar(context.getString(R.string.changes_saved)) }
-                    finish()
-                }
+            if (!file.isBackup) SheetAction(Glyph.Link, stringResource(R.string.add_to_item)) { go(FileStep.Link) }
+            SheetAction(Glyph.Delete, stringResource(if (file.isBackup) R.string.delete_forever else R.string.move_to_trash), danger = true) {
+                go(FileStep.Trash)
             }
         }
-        FileStep.Edit -> EditFileSheet(file, group, api, tags, mutation, close, ::finish)
+        FileStep.Trash -> ConfirmInventoryAction(
+            if (file.isBackup) R.string.delete_forever else R.string.move_to_trash,
+            stringResource(if (file.isBackup) R.string.delete_backup_file_confirmation else R.string.trash_file_confirmation, file.title),
+            mutation.busy, mutation.failure, close = close, confirm = {
+                mutation.run({ finish(if (file.isBackup) R.string.deleted else R.string.moved_to_trash) }) { api.trashFile(group.slug, file.id) }
+            },
+        )
+        FileStep.Link -> ItemPickSheet(api, group.slug, close, optional = false) { item ->
+            if (item != null) attach(item)
+        }
+        FileStep.Edit -> EditFileSheet(file, group, api, tags, mutation, close) { finish(R.string.changes_saved) }
         FileStep.Scan -> AlertDialog(
             onDismissRequest = { if (!mutation.busy) close() },
             icon = { GlyphIcon(Glyph.Sparkle) },

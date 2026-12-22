@@ -287,7 +287,7 @@
     <string name="suggested">Suggested from the photo</string>
     <string name="text_file">Text</string>
     <string name="tracking_unavailable">Loans and service records could not be loaded.</string>
-    <string name="value_needed">Enter the value in your inventory currency</string>
+    <string name="value_needed">The price is in another currency. Enter the value in %s.</string>
     <string name="wallpaper_colors">Wallpaper colors</string>
     <string name="wallpaper_colors_hint">Use the color palette of this phone</string>
     <string name="warranty_end">Warranty until</string>
@@ -617,7 +617,7 @@
     <string name="other_files">Other files</string>
     <string name="part_numbers">Part numbers</string>
     <string name="password_changed">Password changed</string>
-    <string name="password_rules">At least 8 characters with a capital letter, a small letter and a digit</string>
+    <string name="password_rules">At least 8 characters with an uppercase letter, a lowercase letter and a digit</string>
     <string name="paused">Paused</string>
     <string name="pending_invites">Invitations</string>
     <string name="personal_export">Copy of my data</string>
@@ -778,10 +778,10 @@
     <string name="forgot_password_hint">The server sends a link to set a new password.</string>
     <string name="create_account">Create account</string>
     <string name="invite_link_optional">Only if someone invited you</string>
-    <string name="reset_link_sent">If this address has an account, a letter with a link is on its way.</string>
+    <string name="reset_link_sent">If this address has an account, an email with a link is on its way.</string>
     <string name="account_ready">The account is ready. Sign in.</string>
     <string name="account_needs_approval">The account was created. An administrator has to approve it before you can sign in.</string>
-    <string name="account_needs_email">Open the link in the letter we sent you, then sign in.</string>
+    <string name="account_needs_email">Open the link in the email we sent you, then sign in.</string>
     <string name="show">Show</string>
     <string name="warranty">Warranty</string>
     <string name="delivery">Document delivery</string>
@@ -840,6 +840,10 @@
     <string name="disconnect">Disconnect</string>
     <string name="disconnect_confirmation">You will no longer be able to sign in with %s. The account itself stays.</string>
     <string name="error_last_sign_in">This is your only way to sign in. Set a password or connect another account first.</string>
+    <string name="delete_backup_file_confirmation">Delete %1$s for good? A backup file does not go to Trash.</string>
+    <string name="trash_with_backups">Backup files among them are deleted for good.</string>
+    <string name="name_needed">Enter a name</string>
+    <string name="currency_short">Three letters</string>
     <plurals name="lock_typed">
         <item quantity="one">%d digit entered</item>
         <item quantity="other">%d digits entered</item>

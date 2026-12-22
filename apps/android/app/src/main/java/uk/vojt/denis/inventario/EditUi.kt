@@ -1,5 +1,8 @@
 package uk.vojt.denis.inventario
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
@@ -260,8 +263,20 @@ internal fun ItemEditor(
     val pricesKept = listOf(form.price, form.currency) == original.take(2)
     val needsValue = foreign && form.value.isBlank() && !pricesKept
     val addressesValid = form.addresses.lines().all { it.isBlank() || it.isWebAddress() }
-    val valid = form.name.isNotBlank() && quantity > 0 && addressesValid && customValid(lookups.fields, JSONObject(form.custom)) && form.price.isAmount() && form.value.isAmount() &&
-        (form.price.isBlank() || form.currency.length == 3) && !needsValue
+    // The first field that stops the item from being saved.
+    val problem = when {
+        form.name.isBlank() -> "name"
+        savedItemId.isEmpty() && !promotionPending && itemTypes.none { it.slug == form.type } -> "type"
+        quantity <= 0 -> "quantity"
+        else -> customProblem(lookups.fields, JSONObject(form.custom)) ?: when {
+            !form.price.isAmount() -> "price"
+            form.price.isNotBlank() && form.currency.length != 3 -> "currency"
+            !form.value.isAmount() || needsValue -> "value"
+            !addressesValid -> "addresses"
+            else -> null
+        }
+    }
+    var asked by remember { mutableStateOf<Asked?>(null) }
 
     fun fields() = ItemFields(form.name, form.brand, form.model, form.serial, form.notes, form.area.ifBlank { null },
         form.type.ifBlank { null }, form.quantity.toIntOrNull(), PurchaseFields(form.price.asAmount(), form.currency, form.value.asAmount(),
@@ -347,8 +362,15 @@ internal fun ItemEditor(
         title = { ScreenTitle(stringResource(title)) }, back = ::closeEditor, close = true,
         actions = {
             if (loaded) Button(
-                onClick = ::save, modifier = Modifier.padding(end = 12.dp),
-                enabled = enabled && valid && (savedItemId.isNotEmpty() || promotionPending || itemTypes.any { it.slug == form.type }),
+                onClick = {
+                    if (problem == null) save() else {
+                        if (problem in setOf("price", "currency", "value")) purchaseOpen = true
+                        if (problem == "addresses") moreOpen = true
+                        if (problem == "type") picking = "type"
+                        asked = Asked(problem)
+                    }
+                },
+                modifier = Modifier.padding(end = 12.dp), enabled = enabled && (itemTypes.isNotEmpty() || problem != "type"),
             ) {
                 Text(stringResource(if (busy) R.string.saving else if (partialSave || promotionPending) R.string.retry else R.string.save))
             }
@@ -360,7 +382,8 @@ internal fun ItemEditor(
             }
             return@AppScreen
         }
-        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        CompositionLocalProvider(LocalAsked provides asked) { Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Column(
                 Modifier.widthIn(max = 680.dp).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -376,13 +399,14 @@ internal fun ItemEditor(
                 }
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FormField(form.name, { edit(form.copy(name = it.takeRunes(255)), "name") }, R.string.item_name, editable,
-                        "name" in suggested, capitalize = true)
+                        "name" in suggested, Modifier.fillMaxWidth().focusWhenAsked("name"), capitalize = true,
+                        problem = R.string.name_needed.takeIf { asked?.field == "name" && form.name.isBlank() })
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val type = itemTypes.firstOrNull { it.slug == form.type }
                         PickField(type?.let { itemTypeLabel(it) } ?: form.type, stringResource(R.string.filter_type), itemGlyph(form.type),
                             editable && itemTypes.isNotEmpty(), Modifier.weight(1f), "type" in suggested) { picking = "type" }
                         FormField(form.quantity, { edit(form.copy(quantity = it.filter(Char::isDigit).take(9)), "quantity") },
-                            R.string.quantity_label, editable, false, Modifier.weight(0.55f), KeyboardType.Number,
+                            R.string.quantity_label, editable, false, Modifier.weight(0.55f).focusWhenAsked("quantity"), KeyboardType.Number,
                             problem = R.string.quantity_error.takeIf { quantity <= 0 })
                     }
                     if (typeError != null) FailureRow(typeError, { retries++ })
@@ -412,7 +436,7 @@ internal fun ItemEditor(
                     modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
                 ) { Text(stringResource(R.string.save_draft)) }
             }
-        }
+        } }
     }
     when (picking) {
         "type" -> ChoiceSheet(stringResource(R.string.filter_type), itemTypes.map { Choice(it.slug, itemTypeLabel(it), itemGlyph(it.slug)) },
@@ -552,13 +576,14 @@ private fun PurchaseSection(
         if (open) Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FormField(form.price, { edit(form.copy(price = it.take(20)), "original_price") }, R.string.purchase_price, enabled,
-                    "original_price" in suggested, Modifier.weight(1f), KeyboardType.Decimal,
+                    "original_price" in suggested, Modifier.weight(1f).focusWhenAsked("price"), KeyboardType.Decimal,
                     problem = R.string.amount_error.takeIf { !form.price.isAmount() })
                 FormField(form.currency, { edit(form.copy(currency = it.filter(Char::isLetter).uppercase().take(3)), "original_price_currency") },
-                    R.string.currency, enabled, false, Modifier.weight(0.5f))
+                    R.string.currency, enabled, false, Modifier.weight(0.5f).focusWhenAsked("currency"),
+                    problem = R.string.currency_short.takeIf { form.price.isNotBlank() && form.currency.length != 3 })
             }
             FormField(form.value, { edit(form.copy(value = it.take(20)), null) }, R.string.current_value, enabled, false,
-                keyboard = KeyboardType.Decimal, suffix = groupCurrency,
+                Modifier.fillMaxWidth().focusWhenAsked("value"), KeyboardType.Decimal, suffix = groupCurrency, detail = groupCurrency,
                 problem = if (!form.value.isAmount()) R.string.amount_error else R.string.value_needed.takeIf { needsValue })
             DateField(form.purchased, R.string.purchase_date, enabled, "purchase_date" in suggested) {
                 edit(form.copy(purchased = it), "purchase_date")
@@ -588,13 +613,30 @@ private fun MoreSection(
             FormField(form.short, { edit(form.copy(short = it.takeRunes(40)), null) }, R.string.short_name, enabled, false, capitalize = true)
             FormField(form.moreSerials, { edit(form.copy(moreSerials = it), null) }, R.string.more_serials, enabled, false, lines = 2, hint = R.string.one_per_line)
             FormField(form.partNumbers, { edit(form.copy(partNumbers = it), null) }, R.string.part_numbers, enabled, false, lines = 2, hint = R.string.one_per_line)
-            FormField(form.addresses, { edit(form.copy(addresses = it), null) }, R.string.web_addresses, enabled, false, lines = 2,
-                keyboard = KeyboardType.Uri, hint = R.string.one_per_line, problem = R.string.web_address_error.takeIf { !addressesValid })
+            FormField(form.addresses, { edit(form.copy(addresses = it), null) }, R.string.web_addresses, enabled, false,
+                Modifier.fillMaxWidth().focusWhenAsked("addresses"), lines = 2, keyboard = KeyboardType.Uri, hint = R.string.one_per_line, problem = R.string.web_address_error.takeIf { !addressesValid })
         }
     }
 }
 
 private const val NEW = "new"
+
+/** The field the form asks for after a tap on Save. A new object asks again. */
+private class Asked(val field: String)
+private val LocalAsked = compositionLocalOf<Asked?> { null }
+
+/** Puts the cursor in this field, which also scrolls to it. */
+@Composable
+private fun Modifier.focusWhenAsked(field: String): Modifier {
+    val requester = remember { FocusRequester() }
+    val asked = LocalAsked.current
+    LaunchedEffect(asked) {
+        if (asked?.field != field) return@LaunchedEffect
+        withFrameNanos { }
+        requester.requestFocus()
+    }
+    return focusRequester(requester)
+}
 
 /** A field belongs to the types it names. One without types, or one that already has a value, is always shown. */
 private fun Record.shownFor(type: ItemType?, values: String): Boolean {
@@ -602,14 +644,18 @@ private fun Record.shownFor(type: ItemType?, values: String): Boolean {
     return types.isEmpty() || type?.id in types || !JSONObject(values).isNull(id)
 }
 
-internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = fields.filter { !values.isNull(it.id) }.all { field ->
-    when (field.text("type")) {
+internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = customProblem(fields, values) == null
+
+/** The first field of the inventory's own whose value the server would refuse. */
+private fun customProblem(fields: List<Record>, values: JSONObject): String? = fields.filter { !values.isNull(it.id) }.firstOrNull { field ->
+    val good = when (field.text("type")) {
         "url" -> values.text(field.id).isWebAddress()
         "number" -> values.text(field.id).asAmount().toBigDecimalOrNull() != null
         "money" -> values.optJSONObject(field.id)?.let { it.text("amount").isAmount() && it.text("currency").length == 3 } ?: false
         else -> true
     }
-}
+    !good
+}?.id
 
 /** The fields the inventory defines itself, with the control that fits their type. */
 @Composable
@@ -637,7 +683,8 @@ private fun CustomInputs(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val amount = money?.text("amount").orEmpty()
                     val code = money?.text("currency")?.ifBlank { null } ?: currency
-                    FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f), R.string.amount_error.takeIf { !amount.isAmount() }) {
+                    FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id),
+                        R.string.amount_error.takeIf { !amount.isAmount() }) {
                         set(if (it.isBlank()) null else obj("amount" to it.take(20).asAmount(), "currency" to code))
                     }
                     FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text, Modifier.weight(0.5f)) {
@@ -649,7 +696,7 @@ private fun CustomInputs(
                 "number" -> KeyboardType.Decimal
                 "url" -> KeyboardType.Uri
                 else -> KeyboardType.Text
-            }, Modifier.fillMaxWidth(), when {
+            }, Modifier.fillMaxWidth().focusWhenAsked(field.id), when {
                 value.isBlank() -> null
                 type == "url" && !value.isWebAddress() -> R.string.web_address_error
                 type == "number" && value.asAmount().toBigDecimalOrNull() == null -> R.string.amount_error
@@ -695,7 +742,12 @@ internal fun ItemPickSheet(
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false)) {
             if (optional) item { SheetAction(Glyph.Unlink, stringResource(R.string.no_value)) { choose(null) } }
             paged(list, Item::id, { EmptyInventory(Glyph.Box, stringResource(R.string.no_items)) }) { item ->
-                SheetAction(itemGlyph(item.type), item.name, item.asset.ifBlank { null }) { choose(item) }
+                ListItem(
+                    headlineContent = { Text(item.name) }, supportingContent = item.asset.ifBlank { null }?.let { { Text(it) } },
+                    leadingContent = { Thumbnail(LocalPhotos.current?.rememberCover(item.cover, CoverSize.Row), itemGlyph(item.type), 48.dp) },
+                    modifier = Modifier.clickable { choose(item) }.padding(horizontal = 8.dp),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
             }
         }
     }
@@ -705,10 +757,10 @@ internal fun ItemPickSheet(
 private fun FormField(
     value: String, change: (String) -> Unit, label: Int, enabled: Boolean, suggested: Boolean, modifier: Modifier = Modifier.fillMaxWidth(),
     keyboard: KeyboardType = KeyboardType.Text, lines: Int = 1, capitalize: Boolean = false, suffix: String? = null, problem: Int? = null,
-    hint: Int? = null,
+    hint: Int? = null, detail: String = "",
 ) = OutlinedTextField(
     value, change, modifier, enabled = enabled, label = { Text(stringResource(label), maxLines = 1) }, singleLine = lines == 1, minLines = lines,
-    isError = problem != null, supportingText = (problem ?: hint)?.let { { Text(stringResource(it)) } }, suffix = suffix?.let { { Text(it) } },
+    isError = problem != null, supportingText = (problem ?: hint)?.let { { Text(stringResource(it, detail)) } }, suffix = suffix?.let { { Text(it) } },
     trailingIcon = if (suggested) { { SuggestionMark() } } else null, shape = MaterialTheme.shapes.medium,
     keyboardOptions = KeyboardOptions(keyboardType = keyboard,
         capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None),
