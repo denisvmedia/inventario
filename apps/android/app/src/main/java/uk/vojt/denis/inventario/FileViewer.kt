@@ -297,6 +297,15 @@ private sealed interface Loaded<out T> {
     data class Failed(val failure: Failure) : Loaded<Nothing>
 }
 
+/** Pages of a document on the phone, below whatever takes [top] of the screen. */
+@Composable
+internal fun PdfPreview(file: File, top: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val pages by produceState<PdfPages?>(null, file, file.lastModified()) { value = withContext(Dispatchers.IO) { PdfPages(file) } }
+    val shown = pages
+    DisposableEffect(shown) { onDispose { shown?.close() } }
+    Box(modifier) { if (shown != null) PdfContent(shown, top) }
+}
+
 @Composable
 private fun PdfPage(file: Attachment, photos: Photos, elsewhere: () -> Unit) {
     var document by remember(file.id) { mutableStateOf<Loaded<PdfPages>>(Loaded.Waiting) }
@@ -311,12 +320,12 @@ private fun PdfPage(file: Attachment, photos: Photos, elsewhere: () -> Unit) {
     when (state) {
         Loaded.Waiting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
         is Loaded.Failed -> OtherPage(file, state.failure.takeIf { it != Failure.Unexpected }, elsewhere)
-        is Loaded.Ready -> PdfContent(state.value)
+        is Loaded.Ready -> PdfContent(state.value, WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp)
     }
 }
 
 @Composable
-private fun PdfContent(pages: PdfPages) {
+private fun PdfContent(pages: PdfPages, top: androidx.compose.ui.unit.Dp) {
     val list = rememberLazyListState()
     val sideways = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -353,7 +362,7 @@ private fun PdfContent(pages: PdfPages) {
         LazyColumn(
             Modifier.fillMaxSize().horizontalScroll(sideways), list, horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp,
+            contentPadding = PaddingValues(top = top,
                 bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
         ) {
             itemsIndexed(pages.ratios) { index, ratio ->

@@ -29,14 +29,16 @@ private val sortings = listOf(
 )
 
 private const val NO_AREA = "unassigned"
+private const val WHOLE_PLACE = "place:"
 
 /** Every choice applies at once, so the list behind the sheet and the count on the button follow it. */
 @Composable
 internal fun CatalogFilters(
-    query: CatalogQuery, total: Int?, types: List<ItemType>, areas: List<Area>, places: List<Place>,
+    query: CatalogQuery, total: Int?, types: List<ItemType>, areas: List<Area>, places: List<Place>, lookups: ItemLookups,
     change: (CatalogQuery) -> Unit, close: () -> Unit,
 ) {
     var pickingArea by rememberSaveable { mutableStateOf(false) }
+    var pickingSeller by rememberSaveable { mutableStateOf(false) }
     AppSheet(close, stringResource(R.string.filters_and_sort)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             ChipGroup(R.string.sort_items, sortings.map { (key, label) -> key to stringResource(label) }, query.sort,
@@ -46,7 +48,7 @@ internal fun CatalogFilters(
                     Text(when {
                         query.unassigned -> stringResource(R.string.unassigned)
                         else -> areas.firstOrNull { it.id == query.area }?.let { areaName(it, places) }
-                            ?: stringResource(R.string.all_areas)
+                            ?: places.firstOrNull { it.id == query.place }?.name ?: stringResource(R.string.all_areas)
                     })
                 },
                 overlineContent = { Text(stringResource(R.string.area)) },
@@ -61,8 +63,24 @@ internal fun CatalogFilters(
             ChipGroup(R.string.report_warranty, WarrantyState.entries.map { it.code to stringResource(it.label) }, query.warranty) {
                 change(query.copy(warranty = it))
             }
-            ChipGroup(R.string.item_tracking, listOf("lent" to stringResource(R.string.lent_out)), if (query.lent) "lent" else "") {
-                change(query.copy(lent = it.isNotEmpty()))
+            if (lookups.tags.isNotEmpty()) ToggleGroup(R.string.web_tags, lookups.tags.map { it.text("slug") to it.text("label") }, query.tags) {
+                change(query.copy(tags = it))
+            }
+            if (lookups.sellers.isNotEmpty()) ListItem(
+                headlineContent = {
+                    Text(lookups.sellers.firstOrNull { it.id == query.seller }?.text("name") ?: stringResource(R.string.any_seller))
+                },
+                overlineContent = { Text(stringResource(R.string.seller)) },
+                leadingContent = { GlyphIcon(Glyph.Store) }, trailingContent = { GlyphIcon(Glyph.Chevron) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { pickingSeller = true }.padding(horizontal = 8.dp),
+            )
+            ToggleGroup(R.string.show_only, listOf("lent" to stringResource(R.string.lent_out), "active" to stringResource(R.string.only_active)),
+                listOfNotNull("lent".takeIf { query.lent }, "active".takeIf { query.active })) {
+                change(query.copy(lent = "lent" in it, active = "active" in it))
+            }
+            ToggleGroup(R.string.missing_data, CatalogQuery.gaps.map { it to stringResource(gapLabel(it)) }, query.missing.toList()) {
+                change(query.copy(missing = it.toSet()))
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -76,11 +94,22 @@ internal fun CatalogFilters(
     }
     if (pickingArea) AreaSheet(
         areas, places, listOf(Choice("", stringResource(R.string.all_areas), Glyph.Rooms),
-            Choice(NO_AREA, stringResource(R.string.unassigned), Glyph.Unlink)),
-        if (query.unassigned) NO_AREA else query.area, { pickingArea = false },
+            Choice(NO_AREA, stringResource(R.string.unassigned), Glyph.Unlink)) +
+            places.map { Choice(WHOLE_PLACE + it.id, stringResource(R.string.whole_place, it.name), Glyph.Place) },
+        if (query.unassigned) NO_AREA else if (query.place.isNotEmpty()) WHOLE_PLACE + query.place else query.area, { pickingArea = false },
     ) { key ->
-        change(if (key == NO_AREA) query.copy(area = "", unassigned = true) else query.copy(area = key, unassigned = false))
+        val clean = query.copy(area = "", place = "", unassigned = false)
+        change(when {
+            key == NO_AREA -> clean.copy(unassigned = true)
+            key.startsWith(WHOLE_PLACE) -> clean.copy(place = key.removePrefix(WHOLE_PLACE))
+            else -> clean.copy(area = key)
+        })
         pickingArea = false
+    }
+    if (pickingSeller) ChoiceSheet(stringResource(R.string.seller), listOf(Choice("", stringResource(R.string.any_seller), Glyph.Store)) +
+        lookups.sellers.map { Choice(it.id, it.text("name"), Glyph.Store) }, query.seller, { pickingSeller = false }) {
+        change(query.copy(seller = it))
+        pickingSeller = false
     }
 }
 
@@ -95,6 +124,20 @@ internal fun ChipGroup(
         options.forEach { (key, label) ->
             val on = key == chosen
             FilterChip(on, { choose(if (on && !required) "" else key) }, label = { Text(label) }, enabled = enabled,
+                leadingIcon = if (on) { { GlyphIcon(Glyph.Check, Modifier.size(18.dp)) } } else null)
+        }
+    }
+}
+
+/** Chips of which any number can be on. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ToggleGroup(title: Int, options: List<Pair<String, String>>, chosen: List<String>, change: (List<String>) -> Unit) {
+    SectionLabel(stringResource(title))
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (key, label) ->
+            val on = key in chosen
+            FilterChip(on, { change(if (on) chosen - key else chosen + key) }, label = { Text(label) },
                 leadingIcon = if (on) { { GlyphIcon(Glyph.Check, Modifier.size(18.dp)) } } else null)
         }
     }

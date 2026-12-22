@@ -19,15 +19,18 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScreen(
-    current: Active, group: Group, api: InventoryApi, back: () -> Unit, changeServer: () -> Unit, chooseGroup: (() -> Unit)?,
+    current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: () -> Unit, changeServer: () -> Unit, chooseGroup: () -> Unit,
     signOut: suspend () -> Unit, open: (String) -> Unit,
 ) {
     val user = current.account ?: return
     val context = LocalContext.current
     val appearance = LocalAppearance.current
+    val scope = rememberCoroutineScope()
+    var writing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
@@ -35,20 +38,34 @@ internal fun SettingsScreen(
     val mutation = rememberMutation()
     AppScreen(title = { ScreenTitle(stringResource(R.string.settings)) }, back = back) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                GlyphTile(Glyph.Person, 56.dp, 30.dp)
-                Column {
-                    Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.titleLarge)
-                    if (user.name.isNotBlank()) Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Surface({ open("account") }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    GlyphTile(Glyph.Person, 52.dp, 28.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.account_hint), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    GlyphIcon(Glyph.Chevron, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             SectionLabel(stringResource(R.string.settings_inventory))
-            SettingsRow(Glyph.Box, group.name, stringResource(if (group.canWrite) R.string.current_inventory else R.string.read_only),
-                chooseGroup)
+            SettingsRow(Glyph.Box, group.name, stringResource(if (group.canWrite) R.string.current_inventory else R.string.read_only), chooseGroup)
+            SettingsRow(Glyph.Settings, stringResource(R.string.inventory_settings), stringResource(R.string.inventory_settings_hint)) { open("inventory") }
+            SettingsRow(Glyph.Group, stringResource(R.string.members), stringResource(R.string.members_hint)) { open("members") }
+            SettingsRow(Glyph.Bell, stringResource(R.string.notifications), stringResource(R.string.notifications_hint)) { open("notifications") }
+            SectionLabel(stringResource(R.string.organize))
+            SettingsRow(Glyph.Tag, stringResource(R.string.web_tags)) { open("tags") }
+            SettingsRow(Glyph.Category, stringResource(R.string.web_item_types)) { open("types") }
+            SettingsRow(Glyph.Store, stringResource(R.string.web_sellers)) { open("sellers") }
+            SettingsRow(Glyph.Fields, stringResource(R.string.web_custom_fields)) { open("fields") }
+            SettingsRow(Glyph.Bookmark, stringResource(R.string.saved_views)) { open("views") }
+            SectionLabel(stringResource(R.string.settings_data))
             SettingsRow(Glyph.Report, stringResource(R.string.reports), stringResource(R.string.reports_hint)) { open("reports") }
+            SettingsRow(Glyph.Qr, stringResource(R.string.area_labels), stringResource(R.string.area_labels_hint)) { open("labels") }
+            if (group.canManagePlaces) SettingsRow(Glyph.Backup, stringResource(R.string.web_backups), stringResource(R.string.backups_hint)) { open("backups") }
             if (group.canWrite) SettingsRow(Glyph.Delete, stringResource(R.string.trash), stringResource(R.string.trash_description)) { open("trash") }
-            SettingsRow(Glyph.Arrow, stringResource(R.string.web_tools), stringResource(R.string.web_tools_hint)) { open("web-tools") }
             SectionLabel(stringResource(R.string.settings_app))
             if (appearance.available) ListItem(
                 headlineContent = { Text(stringResource(R.string.wallpaper_colors)) },
@@ -67,12 +84,17 @@ internal fun SettingsScreen(
                     false
                 } catch (_: ActivityNotFoundException) { true }
             }
+            SettingsRow(Glyph.Mail, stringResource(R.string.feedback), stringResource(R.string.feedback_hint)) { writing = true }
             SettingsRow(Glyph.Info, stringResource(R.string.about_and_licenses),
                 stringResource(R.string.app_version, BuildConfig.VERSION_NAME)) { open("about") }
             SectionLabel(stringResource(R.string.settings_account))
             SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { mutation.reset(); leaving = true }
             SheetAction(Glyph.Delete, stringResource(R.string.delete_account), danger = true) { mutation.reset(); deleting = true }
         }
+    }
+    if (writing) FeedbackSheet(api, { writing = false }) {
+        writing = false
+        scope.launch { message.showSnackbar(context.getString(R.string.feedback_sent)) }
     }
     if (leaving) ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation), mutation.busy, mutation.failure,
         close = { leaving = false }) { mutation.run({ leaving = false }, signOut) }

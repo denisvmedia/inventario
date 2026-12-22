@@ -1,6 +1,5 @@
 package uk.vojt.denis.inventario
 
-import android.content.ActivityNotFoundException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,56 +16,54 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private val activityTabs = listOf(TrackingKind.Upcoming, TrackingKind.Loans, TrackingKind.Service, TrackingKind.Warranties)
+/** A record of an item the user works with on this screen. */
+private data class OpenedCare(val item: String, val step: CareStep)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ActivityScreen(
-    group: Group, endpoint: Endpoint, api: InventoryApi, photos: Photos, reload: Int, openItem: (String) -> Unit,
+    group: Group, api: InventoryApi, photos: Photos, reload: Int, refresh: () -> Unit, message: SnackbarHostState, openItem: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState { activityTabs.size }
-    var refresh by remember { mutableIntStateOf(0) }
-    var awaitingBrowser by rememberSaveable { mutableStateOf(false) }
-    LifecycleResumeEffect(Unit) {
-        // Records may have changed in the browser tab.
-        if (awaitingBrowser) {
-            awaitingBrowser = false
-            refresh++
-        }
-        onPauseOrDispose {}
-    }
+    val tabs = TrackingKind.entries.filter { it.section !in group.hidden }.ifEmpty { listOf(TrackingKind.Loans) }
+    val pager = rememberPagerState { tabs.size }
+    var opened by remember { mutableStateOf<OpenedCare?>(null) }
+    var adding by rememberSaveable { mutableStateOf<CareKind?>(null) }
+    val kind = tabs[pager.currentPage.coerceIn(tabs.indices)]
     AppScreen(
         title = { ScreenTitle(stringResource(R.string.activity)) }, hidesOnScroll = false,
-        actions = {
-            IconButton(onClick = {
-                try {
-                    openWebTool(context, endpoint, "g", group.slug, activityTabs[pager.currentPage].webPath)
-                    awaitingBrowser = true
-                } catch (_: ActivityNotFoundException) {
-                    awaitingBrowser = false
-                }
-            }) { GlyphIcon(Glyph.Arrow, description = stringResource(R.string.open_in_browser)) }
+        fab = {
+            val care = kind.care
+            if (group.canWrite && care != null) ExtendedFloatingActionButton(onClick = { adding = care }, text = { Text(stringResource(care.add)) },
+                icon = { GlyphIcon(Glyph.Add, description = stringResource(care.add)) })
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             PrimaryScrollableTabRow(pager.currentPage, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.surface) {
-                activityTabs.forEachIndexed { index, kind ->
+                tabs.forEachIndexed { index, entry ->
                     Tab(pager.currentPage == index, { scope.launch { pager.animateScrollToPage(index) } },
-                        text = { Text(stringResource(kind.label)) })
+                        text = { Text(stringResource(entry.label)) })
                 }
             }
-            HorizontalPager(pager, Modifier.fillMaxSize(), key = { activityTabs[it].name }) { page ->
-                ActivityList(activityTabs[page], group, api, photos, reload + refresh, { refresh++ },
-                    padding.calculateBottomPadding(), openItem)
+            HorizontalPager(pager, Modifier.fillMaxSize(), key = { tabs[it].name }) { page ->
+                ActivityList(tabs[page], group, api, photos, reload, refresh, padding.calculateBottomPadding(), openItem) { opened = it }
             }
+        }
+    }
+    adding?.let { care ->
+        ItemPickSheet(api, group.slug, { adding = null }, optional = false) { id -> adding = null; opened = OpenedCare(id, CareStep(care)) }
+    }
+    opened?.let { (item, step) ->
+        CareSheet(step, group, api, item, { opened = null }) { text ->
+            opened = null
+            refresh()
+            scope.launch { message.showSnackbar(context.getString(text)) }
         }
     }
 }
@@ -74,13 +71,14 @@ internal fun ActivityScreen(
 @Composable
 private fun ActivityList(
     kind: TrackingKind, group: Group, api: InventoryApi, photos: Photos, reload: Int, refresh: () -> Unit,
-    bottom: androidx.compose.ui.unit.Dp, openItem: (String) -> Unit,
+    bottom: androidx.compose.ui.unit.Dp, openItem: (String) -> Unit, work: (OpenedCare) -> Unit,
 ) {
     val filters = when (kind) {
         TrackingKind.Loans -> listOf("open" to R.string.tracking_open, "overdue" to R.string.tracking_overdue,
             "returned" to R.string.tracking_returned)
         TrackingKind.Service -> listOf("open" to R.string.tracking_open, "overdue" to R.string.tracking_overdue,
             "completed" to R.string.tracking_completed)
+        TrackingKind.Maintenance -> listOf("" to R.string.all_schedules)
         TrackingKind.Warranties -> listOf(WarrantyState.Expiring, WarrantyState.Active, WarrantyState.Expired)
             .map { it.code to it.label }
         TrackingKind.Upcoming -> listOf(30, 60, 90).map { it.toString() to R.string.tracking_days }
@@ -88,8 +86,8 @@ private fun ActivityList(
     var filter by rememberSaveable { mutableStateOf(filters.first().first) }
     val list = rememberPaged(api, kind, filter, reload = reload) { page -> api.tracking(group.slug, kind, filter, page) }
     Refreshable(list.pulled, { list.pulled = true; refresh() }, 0.dp) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 16.dp)) {
-            item(key = "filters") {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 88.dp)) {
+            if (filters.size > 1) item(key = "filters") {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filters, key = { it.first }) { (key, label) ->
                         FilterChip(filter == key, { filter = key }, {
@@ -101,6 +99,7 @@ private fun ActivityList(
             paged(list, TrackingEntry::id, { EmptyInventory(kind.glyph, stringResource(R.string.tracking_empty)) }) { entry ->
                 val photo = photos.rememberCover(entry.cover, CoverSize.Row)
                 val date = entry.date.takeIf(String::isNotBlank)
+                val care = entry.record?.takeIf { group.canWrite && it.open }
                 ListItem(
                     headlineContent = {
                         Text(entry.name.ifBlank { entry.detail.ifBlank { stringResource(entry.label) } }, maxLines = 2,
@@ -113,7 +112,15 @@ private fun ActivityList(
                         }
                     },
                     leadingContent = { Thumbnail(photo, entry.glyph, 56.dp) },
-                    trailingContent = { TrackingBadge(entry.label, entry.warning) },
+                    trailingContent = {
+                        if (care != null) TextButton({ work(OpenedCare(entry.itemId, CareStep(care.kind, care.record, finishing = true))) }) {
+                            Text(stringResource(when (care.kind) {
+                                CareKind.Loan -> R.string.returned_action
+                                CareKind.Service -> R.string.back_action
+                                else -> R.string.done_action
+                            }))
+                        } else TrackingBadge(entry.label, entry.warning)
+                    },
                     modifier = Modifier.clickable(enabled = entry.itemId.isNotBlank()) { openItem(entry.itemId) },
                 )
             }

@@ -55,12 +55,30 @@ private enum class Recognition { Off, Running, Done, Nothing, Failed, Unavailabl
 private data class FormValues(
     val name: String = "", val brand: String = "", val model: String = "", val serial: String = "", val notes: String = "",
     val area: String = "", val type: String = "", val quantity: String = "1", val price: String = "", val currency: String = "",
-    val value: String = "", val purchased: String = "", val warranty: String = "",
+    val value: String = "", val purchased: String = "", val warranty: String = "", val short: String = "", val tags: String = "",
+    val seller: String = "", val warrantyNotes: String = "", val moreSerials: String = "", val partNumbers: String = "", val addresses: String = "",
+    val custom: String = "{}",
 ) {
+    val hasMore get() = listOf(short, moreSerials, partNumbers, addresses).any(String::isNotBlank)
+
+    /** The fields that are written only when the form shows them. */
+    fun more() = MoreFields(short.trim(), tags.lines().filter(String::isNotBlank), seller, warrantyNotes.trim(), moreSerials.entries(),
+        partNumbers.entries(), addresses.entries(), JSONObject(custom))
+
+    private fun String.entries() = lines().map(String::trim).filter(String::isNotEmpty).distinct()
+
     companion object {
         val Saver: Saver<FormValues, Any> = listSaver(
-            save = { with(it) { listOf(name, brand, model, serial, notes, area, type, quantity, price, currency, value, purchased, warranty) } },
-            restore = { FormValues(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[9], it[10], it[11], it[12]) },
+            save = {
+                with(it) {
+                    listOf(name, brand, model, serial, notes, area, type, quantity, price, currency, value, purchased, warranty, short, tags,
+                        seller, warrantyNotes, moreSerials, partNumbers, addresses, custom)
+                }
+            },
+            restore = {
+                FormValues(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[9], it[10], it[11], it[12], it[13], it[14],
+                    it[15], it[16], it[17], it[18], it[19], it[20])
+            },
         )
     }
 }
@@ -72,7 +90,7 @@ private fun String.asDate() = runCatching { LocalDate.parse(trim().take(10)).toS
 @Composable
 internal fun ItemEditor(
     id: String?, resumeDraft: String?, captured: List<StagedFile>, connectionScope: String, group: Group, connection: Connection,
-    api: InventoryApi, places: List<Place>, areas: List<Area>, back: () -> Unit,
+    api: InventoryApi, places: List<Place>, areas: List<Area>, lookups: ItemLookups, lookupsChanged: () -> Unit, back: () -> Unit,
     takePhotos: (Int, (List<StagedFile>) -> Unit) -> Unit, done: (String) -> Unit, draftSaved: () -> Unit, openBatch: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -81,7 +99,6 @@ internal fun ItemEditor(
     // Prices as they came from the server; while they are unchanged the stored conversion stays valid.
     var original by rememberSaveable { mutableStateOf(listOf("", "", "")) }
     var suggested by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var extra by rememberSaveable { mutableStateOf("{}") }
     var files by rememberSaveable(stateSaver = FormFilesSaver) {
         mutableStateOf(if (id == null && resumeDraft == null) captured.map { FormFile(it.file.path, it.title, it.mime) } else emptyList())
     }
@@ -94,6 +111,7 @@ internal fun ItemEditor(
     var picking by rememberSaveable { mutableStateOf("") }
     var discard by rememberSaveable { mutableStateOf(false) }
     var purchaseOpen by rememberSaveable { mutableStateOf(false) }
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Failure?>(null) }
     val clientKey = rememberSaveable { UUID.randomUUID().toString() }
@@ -118,7 +136,9 @@ internal fun ItemEditor(
                     val item = api.item(group.slug, id)
                     form = FormValues(item.name, item.brand, item.model, item.serial, item.comments, item.areaId.orEmpty(), item.type,
                         item.count.toString(), item.purchasePrice, item.purchaseCurrency.ifBlank { group.currency }, item.currentPrice,
-                        item.purchaseDate, item.warrantyExpiresAt)
+                        item.purchaseDate, item.warrantyExpiresAt, item.shortName, item.tags.joinToString("\n"), item.sellerId, item.warrantyNotes,
+                        item.extraSerials.joinToString("\n"), item.partNumbers.joinToString("\n"), item.urls.joinToString("\n"),
+                        item.customFields.toString())
                     revision = item.revision ?: 0
                 } else if (resumeDraft != null) {
                     val draft = api.draft(group.slug, resumeDraft)
@@ -127,12 +147,16 @@ internal fun ItemEditor(
                         values.text("comments"), values.text("area_id"), values.text("type").ifBlank { form.type },
                         values.optInt("count", 1).toString(), values.text("original_price"),
                         values.text("original_price_currency").ifBlank { group.currency }, values.text("current_price"),
-                        values.text("purchase_date"), values.text("warranty_expires_at"))
+                        values.text("purchase_date"), values.text("warranty_expires_at"), values.text("short_name"),
+                        values.strings("tags").joinToString("\n"), values.text("seller_id"), values.text("warranty_notes"),
+                        values.strings("extra_serial_numbers").joinToString("\n"), values.strings("part_numbers").joinToString("\n"),
+                        Wire.webAddresses(values).joinToString("\n"), (values.optJSONObject("custom_fields") ?: JSONObject()).toString())
                     draftRevision = draft.revision
                     draftValues = values.toString()
                 }
                 original = listOf(form.price, form.currency, form.value)
-                purchaseOpen = listOf(form.price, form.value, form.purchased, form.warranty).any(String::isNotBlank)
+                purchaseOpen = listOf(form.price, form.value, form.purchased, form.warranty, form.seller).any(String::isNotBlank)
+                moreOpen = form.hasMore
                 loaded = true
             }
         }
@@ -174,13 +198,14 @@ internal fun ItemEditor(
             it.uppercase().takeIf { code -> code.length == 3 }.orEmpty()
         }.ifBlank { group.currency })
         suggested = marked.toList()
-        extra = JSONObject().apply {
-            values.text("short_name").trim().takeIf(String::isNotBlank)?.let { put("short_name", it.takeRunes(40)) }
-            for (key in listOf("tags", "urls")) values.optJSONArray(key)?.let { list ->
-                val kept = List(list.length(), list::optString).map(String::trim).filter(String::isNotBlank).distinctBy(String::lowercase)
-                if (kept.isNotEmpty()) put(key, JSONArray(kept))
-            }
-        }.toString()
+        fun found(key: String) = values.strings(key).map(String::trim).filter(String::isNotBlank).distinctBy(String::lowercase)
+        form = form.copy(
+            short = pick("short_name", form.short) { it.takeRunes(40) },
+            tags = (form.tags.lines() + found("tags").map { label ->
+                lookups.tags.firstOrNull { it.text("label").equals(label, ignoreCase = true) }?.text("slug") ?: label
+            }).filter(String::isNotBlank).distinct().joinToString("\n"),
+            addresses = (form.addresses.lines() + found("urls")).filter(String::isNotBlank).distinct().joinToString("\n"),
+        )
         if (listOf(form.price, form.purchased, form.warranty).any(String::isNotBlank)) purchaseOpen = true
         dirty = true
     }
@@ -234,15 +259,14 @@ internal fun ItemEditor(
     val foreign = form.price.isNotBlank() && form.currency != group.currency
     val pricesKept = listOf(form.price, form.currency) == original.take(2)
     val needsValue = foreign && form.value.isBlank() && !pricesKept
-    val valid = form.name.isNotBlank() && quantity > 0 && form.price.isAmount() && form.value.isAmount() &&
+    val addressesValid = form.addresses.lines().all { it.isBlank() || it.isWebAddress() }
+    val valid = form.name.isNotBlank() && quantity > 0 && addressesValid && customValid(lookups.fields, JSONObject(form.custom)) && form.price.isAmount() && form.value.isAmount() &&
         (form.price.isBlank() || form.currency.length == 3) && !needsValue
 
     fun fields() = ItemFields(form.name, form.brand, form.model, form.serial, form.notes, form.area.ifBlank { null },
         form.type.ifBlank { null }, form.quantity.toIntOrNull(), PurchaseFields(form.price.asAmount(), form.currency, form.value.asAmount(),
-            form.purchased, form.warranty, keepConversion = pricesKept))
-    fun baseValues() = JSONObject(draftValues).apply {
-        JSONObject(extra).let { more -> more.keys().forEach { key -> if (isNull(key) || !has(key)) put(key, more.get(key)) } }
-    }
+            form.purchased, form.warranty, keepConversion = pricesKept), form.more())
+    fun baseValues() = JSONObject(draftValues)
 
     suspend fun attachAll(entity: String, draft: Boolean) {
         for (file in files) {
@@ -375,9 +399,14 @@ internal fun ItemEditor(
                         "serial_number" in suggested)
                     FormField(form.notes, { edit(form.copy(notes = it), "comments") }, R.string.notes, editable, "comments" in suggested,
                         lines = 3, capitalize = true)
+                    PickField(form.tags.lines().filter(String::isNotBlank).joinToString(", ") { lookups.tagLabel(it) },
+                        stringResource(R.string.web_tags), Glyph.Tag, editable) { picking = "tags" }
+                    CustomInputs(lookups.fields.filter { it.shownFor(itemTypes.firstOrNull { type -> type.slug == form.type }, form.custom) },
+                        JSONObject(form.custom), group.currency, editable, api, group.slug) { edit(form.copy(custom = it.toString())) }
                 }
                 PurchaseSection(purchaseOpen, { purchaseOpen = !purchaseOpen }, form, suggested, editable, quantity > 1, needsValue,
-                    group.currency, ::edit)
+                    group.currency, lookups.sellers.firstOrNull { it.id == form.seller }?.text("name").orEmpty(), { picking = "seller" }, ::edit)
+                MoreSection(moreOpen, { moreOpen = !moreOpen }, form, editable, addressesValid, ::edit)
                 if (savedItemId.isBlank() && !promotionPending) OutlinedButton(
                     onClick = ::saveDraft, enabled = enabled && quantity > 0 && form.type.isNotBlank(),
                     modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
@@ -390,6 +419,24 @@ internal fun ItemEditor(
             form.type, { picking = "" }) { edit(form.copy(type = it), "type"); picking = "" }
         "area" -> AreaSheet(areas, places, listOf(Choice("", stringResource(R.string.unassigned), Glyph.Unlink)), form.area,
             { picking = "" }) { edit(form.copy(area = it)); picking = "" }
+        "tags" -> TagSheet(null, lookups.tags, form.tags.lines().filter(String::isNotBlank), rememberMutation(), { picking = "" }) { chosen, _ ->
+            edit(form.copy(tags = chosen.joinToString("\n")))
+            picking = ""
+        }
+        "seller" -> ChoiceSheet(stringResource(R.string.seller), listOf(Choice("", stringResource(R.string.no_seller), Glyph.Unlink)) +
+            lookups.sellers.map { Choice(it.id, it.text("name"), Glyph.Store) } + Choice(NEW, stringResource(R.string.add_seller), Glyph.Add),
+            form.seller, { picking = "" }) { key ->
+            if (key == NEW) picking = "new-seller" else { edit(form.copy(seller = key)); picking = "" }
+        }
+        "new-seller" -> {
+            val adding = rememberMutation()
+            FormSheet(stringResource(R.string.add_seller), sellerLines, emptyMap(), adding, { picking = "" }) { values ->
+                var created = ""
+                adding.run({ edit(form.copy(seller = created)); picking = ""; lookupsChanged() }) {
+                    created = api.saveRecord("sellers", null, JSONObject(values), "g", group.slug, "sellers").resource().getString("id")
+                }
+            }
+        }
         "product" -> if (products.isNotEmpty()) ProductSheet(products, files.any { it.mime in batchTypes }, { picking = "" },
             { picking = ""; reviewAll() }) { use(it); picking = "" }
     }
@@ -493,7 +540,7 @@ private fun ProductSheet(
 @Composable
 private fun PurchaseSection(
     open: Boolean, toggle: () -> Unit, form: FormValues, suggested: List<String>, enabled: Boolean, several: Boolean, needsValue: Boolean,
-    groupCurrency: String, edit: (FormValues, String?) -> Unit,
+    groupCurrency: String, seller: String, pickSeller: () -> Unit, edit: (FormValues, String?) -> Unit,
 ) {
     Column(Modifier.animateContentSize()) {
         ListItem(
@@ -516,8 +563,139 @@ private fun PurchaseSection(
             DateField(form.purchased, R.string.purchase_date, enabled, "purchase_date" in suggested) {
                 edit(form.copy(purchased = it), "purchase_date")
             }
+            PickField(seller, stringResource(R.string.seller), Glyph.Store, enabled, open = pickSeller)
             if (!several) DateField(form.warranty, R.string.warranty_end, enabled, "warranty_expires_at" in suggested) {
                 edit(form.copy(warranty = it), "warranty_expires_at")
+            }
+            if (!several && form.warranty.isNotBlank()) FormField(form.warrantyNotes, { edit(form.copy(warrantyNotes = it.takeRunes(1000)), null) },
+                R.string.warranty_notes, enabled, false, lines = 2, capitalize = true)
+        }
+    }
+}
+
+@Composable
+private fun MoreSection(
+    open: Boolean, toggle: () -> Unit, form: FormValues, enabled: Boolean, addressesValid: Boolean, edit: (FormValues, String?) -> Unit,
+) {
+    Column(Modifier.animateContentSize()) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.more_fields)) },
+            leadingContent = { GlyphIcon(Glyph.List) },
+            trailingContent = { GlyphIcon(Glyph.Down, Modifier.rotate(if (open) 180f else 0f)) },
+            modifier = Modifier.clickable(onClick = toggle),
+        )
+        if (open) Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FormField(form.short, { edit(form.copy(short = it.takeRunes(40)), null) }, R.string.short_name, enabled, false, capitalize = true)
+            FormField(form.moreSerials, { edit(form.copy(moreSerials = it), null) }, R.string.more_serials, enabled, false, lines = 2, hint = R.string.one_per_line)
+            FormField(form.partNumbers, { edit(form.copy(partNumbers = it), null) }, R.string.part_numbers, enabled, false, lines = 2, hint = R.string.one_per_line)
+            FormField(form.addresses, { edit(form.copy(addresses = it), null) }, R.string.web_addresses, enabled, false, lines = 2,
+                keyboard = KeyboardType.Uri, hint = R.string.one_per_line, problem = R.string.web_address_error.takeIf { !addressesValid })
+        }
+    }
+}
+
+private const val NEW = "new"
+
+/** A field belongs to the types it names. One without types, or one that already has a value, is always shown. */
+private fun Record.shownFor(type: ItemType?, values: String): Boolean {
+    val types = this.values.optJSONArray("templates")?.objects().orEmpty().map { it.text("item_type_id") }
+    return types.isEmpty() || type?.id in types || !JSONObject(values).isNull(id)
+}
+
+internal fun customValid(fields: List<Record>, values: JSONObject): Boolean = fields.filter { !values.isNull(it.id) }.all { field ->
+    when (field.text("type")) {
+        "url" -> values.text(field.id).isWebAddress()
+        "number" -> values.text(field.id).asAmount().toBigDecimalOrNull() != null
+        "money" -> values.optJSONObject(field.id)?.let { it.text("amount").isAmount() && it.text("currency").length == 3 } ?: false
+        else -> true
+    }
+}
+
+/** The fields the inventory defines itself, with the control that fits their type. */
+@Composable
+private fun CustomInputs(
+    fields: List<Record>, values: JSONObject, currency: String, enabled: Boolean, api: InventoryApi, group: String, change: (JSONObject) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf("") }
+    fields.forEach { field ->
+        val value = values.text(field.id)
+        // A null clears the value on the server; a missing key leaves it as it is.
+        fun set(next: Any?) = change(JSONObject(values.toString()).put(field.id, next ?: JSONObject.NULL))
+        val name = field.text("name")
+        when (val type = field.text("type")) {
+            "date" -> DateField(value, R.string.status_date, enabled, name = name) { set(it.ifBlank { null }) }
+            "boolean" -> PickField(when (value) {
+                "true" -> stringResource(R.string.yes)
+                "false" -> stringResource(R.string.no)
+                else -> ""
+            }, name, Glyph.Fields, enabled) { choosing = field.id }
+            "select" -> PickField(field.values.optJSONArray("options")?.objects().orEmpty().firstOrNull { it.text("id") == value }?.text("label").orEmpty(),
+                name, Glyph.Fields, enabled) { choosing = field.id }
+            "item_link" -> LinkedItemField(value, name, enabled, api, group) { choosing = field.id }
+            "money" -> {
+                val money = values.optJSONObject(field.id)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val amount = money?.text("amount").orEmpty()
+                    val code = money?.text("currency")?.ifBlank { null } ?: currency
+                    FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f), R.string.amount_error.takeIf { !amount.isAmount() }) {
+                        set(if (it.isBlank()) null else obj("amount" to it.take(20).asAmount(), "currency" to code))
+                    }
+                    FormInput(code, stringResource(R.string.currency), enabled && amount.isNotBlank(), KeyboardType.Text, Modifier.weight(0.5f)) {
+                        set(obj("amount" to amount, "currency" to it.filter(Char::isLetter).uppercase().take(3)))
+                    }
+                }
+            }
+            else -> FormInput(value, name, enabled, when (type) {
+                "number" -> KeyboardType.Decimal
+                "url" -> KeyboardType.Uri
+                else -> KeyboardType.Text
+            }, Modifier.fillMaxWidth(), when {
+                value.isBlank() -> null
+                type == "url" && !value.isWebAddress() -> R.string.web_address_error
+                type == "number" && value.asAmount().toBigDecimalOrNull() == null -> R.string.amount_error
+                else -> null
+            }, lines = if (type == "long_text") 3 else 1) { set(if (type == "number") it.replace(',', '.').ifBlank { null } else it.ifBlank { null }) }
+        }
+        if (choosing == field.id) {
+            val none = Choice("", stringResource(R.string.no_value), Glyph.Unlink)
+            when (field.text("type")) {
+                "item_link" -> ItemPickSheet(api, group, { choosing = "" }) { set(it.ifBlank { null }); choosing = "" }
+                "boolean" -> ChoiceSheet(name, listOf(none, Choice("true", stringResource(R.string.yes)), Choice("false", stringResource(R.string.no))),
+                    value, { choosing = "" }) { set(it.ifBlank { null }?.toBooleanStrict()); choosing = "" }
+                else -> ChoiceSheet(name, listOf(none) + field.values.optJSONArray("options")?.objects().orEmpty().map { Choice(it.text("id"), it.text("label")) },
+                    value, { choosing = "" }) { set(it.ifBlank { null }); choosing = "" }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormInput(
+    value: String, name: String, enabled: Boolean, keyboard: KeyboardType, modifier: Modifier, problem: Int? = null, lines: Int = 1, change: (String) -> Unit,
+) = OutlinedTextField(value, change, modifier, enabled = enabled, label = { Text(name, maxLines = 1) }, singleLine = lines == 1, minLines = lines,
+    isError = problem != null, supportingText = problem?.let { { Text(stringResource(it)) } }, shape = MaterialTheme.shapes.medium,
+    keyboardOptions = KeyboardOptions(keyboardType = keyboard))
+
+@Composable
+private fun LinkedItemField(id: String, name: String, enabled: Boolean, api: InventoryApi, group: String, open: () -> Unit) {
+    val title by produceState("", id) { value = ""; if (id.isNotBlank()) attempt({}) { value = api.item(group, id).name } }
+    PickField(if (id.isBlank()) "" else title.ifBlank { "…" }, name, Glyph.Link, enabled, open = open)
+}
+
+/** Finds one item by name. A blank answer takes the link off. */
+@Composable
+internal fun ItemPickSheet(
+    api: InventoryApi, group: String, close: () -> Unit, optional: Boolean = true, choose: (String) -> Unit,
+) {
+    var search by rememberSaveable { mutableStateOf("") }
+    val list = rememberPaged(api, search, reload = 0, wait = if (search.isBlank()) 0 else 250) { page -> api.items(group, search, page = page) }
+    AppSheet(close, stringResource(R.string.choose_item)) {
+        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp), singleLine = true,
+            label = { Text(stringResource(R.string.search)) }, shape = MaterialTheme.shapes.medium)
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false)) {
+            if (optional) item { SheetAction(Glyph.Unlink, stringResource(R.string.no_value)) { choose("") } }
+            paged(list, Item::id, { EmptyInventory(Glyph.Box, stringResource(R.string.no_items)) }) { item ->
+                SheetAction(itemGlyph(item.type), item.name, item.asset.ifBlank { null }) { choose(item.id) }
             }
         }
     }
@@ -527,9 +705,10 @@ private fun PurchaseSection(
 private fun FormField(
     value: String, change: (String) -> Unit, label: Int, enabled: Boolean, suggested: Boolean, modifier: Modifier = Modifier.fillMaxWidth(),
     keyboard: KeyboardType = KeyboardType.Text, lines: Int = 1, capitalize: Boolean = false, suffix: String? = null, problem: Int? = null,
+    hint: Int? = null,
 ) = OutlinedTextField(
     value, change, modifier, enabled = enabled, label = { Text(stringResource(label), maxLines = 1) }, singleLine = lines == 1, minLines = lines,
-    isError = problem != null, supportingText = problem?.let { { Text(stringResource(it)) } }, suffix = suffix?.let { { Text(it) } },
+    isError = problem != null, supportingText = (problem ?: hint)?.let { { Text(stringResource(it)) } }, suffix = suffix?.let { { Text(it) } },
     trailingIcon = if (suggested) { { SuggestionMark() } } else null, shape = MaterialTheme.shapes.medium,
     keyboardOptions = KeyboardOptions(keyboardType = keyboard,
         capitalization = if (capitalize) KeyboardCapitalization.Sentences else KeyboardCapitalization.None),
@@ -581,16 +760,4 @@ internal fun DateField(value: String, label: Int, enabled: Boolean, suggested: B
 }
 
 @Composable
-internal fun itemTypeLabel(type: ItemType): String {
-    if (type.name.isNotBlank()) return type.name
-    val fallback = when (type.slug) {
-        "white_goods" -> R.string.type_appliance
-        "electronics" -> R.string.type_electronics
-        "equipment" -> R.string.type_equipment
-        "furniture" -> R.string.type_furniture
-        "clothes" -> R.string.type_clothes
-        "other" -> R.string.type_other
-        else -> return type.slug
-    }
-    return stringResource(fallback)
-}
+internal fun itemTypeLabel(type: ItemType): String = typeName(LocalContext.current, type)

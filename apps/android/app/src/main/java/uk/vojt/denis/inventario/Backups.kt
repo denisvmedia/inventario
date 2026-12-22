@@ -44,7 +44,7 @@ internal fun BackupsScreen(
             GlyphIcon(Glyph.Upload, description = stringResource(R.string.import_backup))
         }
     }, fab = {
-        ExtendedFloatingActionButton({ creating = true }, text = { Text(stringResource(R.string.make_backup)) },
+        ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.make_backup)) },
             icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.make_backup)) })
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(

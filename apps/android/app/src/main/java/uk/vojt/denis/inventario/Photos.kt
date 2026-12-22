@@ -74,6 +74,11 @@ internal class Photos(
             if (stored.isFile) decodePhoto(stored, side) ?: null.also { stored.delete() } else null
         }
 
+    /** The cover for a document that is put together in the background. */
+    suspend fun cover(cover: ItemCover, size: CoverSize): Bitmap? = preview(size.key(cover.fileId), size.targetPixels) { file ->
+        connection.downloadCover(group, cover, size) { response -> response.savePreview(file) }
+    }
+
     /** The complete file, downloaded once. */
     suspend fun original(attachment: Attachment): File = withContext(Dispatchers.IO) {
         val stored = File(directory, "${attachment.id.asFileName()}-original")

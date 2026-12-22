@@ -379,7 +379,7 @@ internal fun ApiTokensScreen(api: InventoryApi, message: SnackbarHostState, back
     val scopes = listOf("read_only" to R.string.token_read, "read_write" to R.string.token_write, "intake" to R.string.token_intake)
     fun close() { creating = false; removing = null; mutation.reset() }
     AppScreen({ ScreenTitle(stringResource(R.string.api_tokens)) }, back = back, fab = {
-        ExtendedFloatingActionButton({ creating = true }, text = { Text(stringResource(R.string.create_token)) },
+        ExtendedFloatingActionButton(onClick = { creating = true }, text = { Text(stringResource(R.string.create_token)) },
             icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.create_token)) })
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(

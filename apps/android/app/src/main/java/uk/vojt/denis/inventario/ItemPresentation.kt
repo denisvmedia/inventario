@@ -41,7 +41,7 @@ private fun Modifier.pressable(open: () -> Unit, hold: (() -> Unit)?): Modifier 
     val haptics = LocalHapticFeedback.current
     return combinedClickable(
         onLongClick = hold?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); it() } },
-        onLongClickLabel = stringResource(R.string.item_actions), onClick = open,
+        onLongClickLabel = stringResource(R.string.select), onClick = open,
     )
 }
 
@@ -54,20 +54,33 @@ internal fun Thumbnail(
         contentScale = ContentScale.Crop)
 }
 
+/** The state of an item while several are being selected. */
+@Composable
+internal fun PickMark(on: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier.size(24.dp), shape = androidx.compose.foundation.shape.CircleShape, color = if (on) colors.primary else colors.surface,
+        border = androidx.compose.foundation.BorderStroke(2.dp, if (on) colors.primary else colors.outline)) {
+        if (on) Box(contentAlignment = Alignment.Center) { GlyphIcon(Glyph.Check, Modifier.size(16.dp), tint = colors.onPrimary) }
+    }
+}
+
 @Composable
 internal fun InventoryRow(
-    item: Item, photo: Bitmap?, location: String?, isSelected: Boolean, activity: ItemActivity?,
+    item: Item, photo: Bitmap?, location: String?, isSelected: Boolean, activity: ItemActivity?, picked: Boolean?,
     hold: (() -> Unit)?, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().semantics { selected = isSelected }
-            .background(if (isSelected) colors.secondaryContainer else colors.surface)
+        Modifier.fillMaxWidth().semantics { selected = isSelected || picked == true }
+            .background(if (isSelected || picked == true) colors.secondaryContainer else colors.surface)
             .pressable(open, hold).heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumbnail(photo, itemGlyph(item.type), 56.dp, key = item.cover?.let { photoKey(item.id, it.fileId) },
-            tag = "inventory-row-photo")
+        Box {
+            Thumbnail(photo, itemGlyph(item.type), 56.dp, key = item.cover?.let { photoKey(item.id, it.fileId) },
+                tag = "inventory-row-photo")
+            if (picked != null) PickMark(picked, Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(item.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOf(location.orEmpty(), item.asset).filter(String::isNotBlank).joinToString(" · "),
@@ -83,14 +96,14 @@ internal fun InventoryRow(
 
 @Composable
 internal fun InventoryTile(
-    item: Item, photo: Bitmap?, location: String?, isSelected: Boolean, activity: ItemActivity?,
+    item: Item, photo: Bitmap?, location: String?, isSelected: Boolean, activity: ItemActivity?, picked: Boolean?,
     hold: (() -> Unit)?, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val corner = 14.dp
     Column(
-        Modifier.testTag("inventory-tile").semantics { selected = isSelected }.clip(RoundedCornerShape(corner))
-            .background(if (isSelected) colors.secondaryContainer else colors.surface).pressable(open, hold)
+        Modifier.testTag("inventory-tile").semantics { selected = isSelected || picked == true }.clip(RoundedCornerShape(corner))
+            .background(if (isSelected || picked == true) colors.secondaryContainer else colors.surface).pressable(open, hold)
             .padding(bottom = 6.dp),
     ) {
         Box(
@@ -102,6 +115,7 @@ internal fun InventoryTile(
                 modifier = Modifier.fillMaxSize().sharedPhoto(item.cover?.let { photoKey(item.id, it.fileId) }, corner)
                     .testTag("inventory-tile-photo"),
             ) else GlyphIcon(itemGlyph(item.type), Modifier.size(40.dp), tint = colors.onSurfaceVariant)
+            if (picked != null) PickMark(picked, Modifier.align(Alignment.TopEnd).padding(6.dp))
             marks(item, activity).firstOrNull()?.let { (label, warning) ->
                 TrackingBadge(label, warning, Modifier.align(Alignment.BottomStart).padding(6.dp))
             }

@@ -27,17 +27,22 @@ internal class InventoryApi(val connection: Connection) {
         warrantyStatus: String = "",
         onlyLent: Boolean = false,
     ): Page<Item> {
-        val query = mutableMapOf("page" to page.toString(), "per_page" to "30")
-        if (search.isNotBlank()) query["q"] = search.trim()
-        if (area.isNotBlank()) query["area_id"] = area
-        if (unassigned) query["unassigned"] = "true"
-        if (type.isNotBlank()) query["type"] = type
-        if (status.isNotBlank()) query["status"] = status
-        if (sort.isNotBlank()) query["sort"] = sort
-        if (!includeInactive) query["include_inactive"] = "false"
-        if (warrantyStatus.isNotBlank()) query["warranty_status"] = warrantyStatus
-        if (onlyLent) query["lent_out"] = "true"
-        val body = connection.api("g", group, "commodities", query = query)
+        return itemPage(group, buildList {
+            if (search.isNotBlank()) add("q" to search.trim())
+            if (area.isNotBlank()) add("area_id" to area)
+            if (unassigned) add("unassigned" to "true")
+            if (type.isNotBlank()) add("type" to type)
+            if (status.isNotBlank()) add("status" to status)
+            if (sort.isNotBlank()) add("sort" to sort)
+            if (!includeInactive) add("include_inactive" to "false")
+            if (warrantyStatus.isNotBlank()) add("warranty_status" to warrantyStatus)
+            if (onlyLent) add("lent_out" to "true")
+        }, page)
+    }
+
+    suspend fun itemPage(group: String, conditions: List<Pair<String, String>>, page: Int): Page<Item> {
+        val body = connection.api("g", group, "commodities", repeatedQuery = conditions +
+            listOf("page" to page.toString(), "per_page" to "30"))
         val meta = body.optJSONObject("meta")
         val covers = meta?.optJSONObject("covers")
         val items = body.rows().map { row -> Wire.item(row, covers?.optJSONObject(row.getString("id"))) }
@@ -112,9 +117,9 @@ internal class InventoryApi(val connection: Connection) {
             if (kind == TrackingKind.Upcoming) {
                 val category = when (row.text("kind")) {
                     "warranty" -> R.string.report_warranty to Glyph.Shield
-                    "loan" -> R.string.lent_out to Glyph.Link
-                    "maintenance" -> R.string.web_maintenance to Glyph.Equipment
-                    else -> R.string.reminder to Glyph.Tag
+                    "loan" -> R.string.lent_out to Glyph.Lent
+                    "maintenance" -> R.string.web_maintenance to Glyph.Maintenance
+                    else -> R.string.reminder to Glyph.Bell
                 }
                 TrackingEntry("${row.text("kind")}:${row.text("source_id")}", item?.text("id").orEmpty(), item?.text("name").orEmpty(),
                     row.text("title"), row.text("date"), category.first, category.second,
@@ -127,20 +132,23 @@ internal class InventoryApi(val connection: Connection) {
 
     private fun readTrackingEntry(kind: TrackingKind, row: JSONObject): TrackingEntry {
         val item = row.optJSONObject("commodity")
-        val loan = kind == TrackingKind.Loans
-        val date = row.text(if (loan) "due_back_at" else "expected_return_at")
-        val returned = row.text("returned_at")
+        val entry = CareRecord(requireNotNull(kind.care), Record.of(row))
+        val returned = entry.record.text("returned_at")
         val label = when {
-            returned.isNotBlank() && loan -> R.string.tracking_returned
+            kind == TrackingKind.Maintenance -> if (entry.record.flag("enabled")) R.string.web_maintenance else R.string.paused
+            returned.isNotBlank() && kind == TrackingKind.Loans -> R.string.tracking_returned
             returned.isNotBlank() -> R.string.tracking_completed
-            loan -> R.string.lent_out
+            kind == TrackingKind.Loans -> R.string.lent_out
             else -> R.string.in_service
         }
-        return TrackingEntry(row.getString("id"), item?.text("id") ?: row.text("commodity_id"), item?.text("name").orEmpty(),
-            row.text(if (loan) "borrower_name" else "provider_name"),
-            returned.ifBlank { date }, label, kind.glyph, returned.isBlank() && overdue(date),
-            Wire.itemCover(item?.optJSONObject("cover")))
+        return TrackingEntry(entry.record.id, item?.text("id") ?: entry.record.text("commodity_id"), item?.text("name").orEmpty(),
+            entry.title, returned.ifBlank { entry.date }, label, kind.glyph, entry.late, Wire.itemCover(item?.optJSONObject("cover")), entry)
     }
+
+    private fun placeValues(values: JSONObject, key: String) = values.optJSONArray(key)?.objects().orEmpty().map {
+        PlaceValue(it.text("id"), it.text("name"), it.text("value").toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO, it.optInt("valued_count"))
+    }.sortedByDescending(PlaceValue::value)
+
     suspend fun report(group: String): InventoryReport {
         val counts = connection.api("g", group, "commodities", "counts").resource()
         val values = connection.api("g", group, "commodities", "values").resource().attributes()
@@ -152,7 +160,8 @@ internal class InventoryApi(val connection: Connection) {
         val warranties = counts.optJSONObject("warranty_statuses")
         return InventoryReport(buckets, values.text("global_total"), values.optInt("valued_count"),
             values.optInt("unvalued_count"), warranties?.optInt("active") ?: 0,
-            warranties?.optInt("expiring") ?: 0, warranties?.optInt("expired") ?: 0)
+            warranties?.optInt("expiring") ?: 0, warranties?.optInt("expired") ?: 0,
+            placeValues(values, "location_totals"), placeValues(values, "area_totals"))
     }
 
     suspend fun item(group: String, id: String): Item {

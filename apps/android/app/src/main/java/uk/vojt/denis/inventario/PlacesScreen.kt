@@ -1,6 +1,7 @@
 package uk.vojt.denis.inventario
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +22,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PlacesScreen(
     places: List<Place>?, areas: List<Area>?, failure: Failure?, group: Group, api: InventoryApi,
-    reload: () -> Unit, openArea: (String) -> Unit, clearArea: (String) -> Unit,
+    reload: () -> Unit, openArea: (String) -> Unit, openPlace: (String) -> Unit, printLabels: (List<String>) -> Unit,
+    clearArea: (String) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var editingArea by rememberSaveable { mutableStateOf(false) }
@@ -57,7 +59,7 @@ internal fun PlacesScreen(
                     item(key = place.id) {
                         Row(Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp).heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).clickable { openPlace(place.id) }) {
                                 Text(place.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                                 if (place.address.isNotBlank()) Text(place.address, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -66,6 +68,9 @@ internal fun PlacesScreen(
                                 IconButton(onClick = { edit(true, parent = place.id) }) {
                                     GlyphIcon(Glyph.Add, description = stringResource(R.string.add_area_to, place.name))
                                 }
+                                if (areas.orEmpty().any { it.locationId == place.id }) IconButton(onClick = {
+                                    printLabels(areas.orEmpty().filter { it.locationId == place.id }.map(Area::id))
+                                }) { GlyphIcon(Glyph.Qr, description = stringResource(R.string.print_labels)) }
                                 IconButton(onClick = { edit(false, place.id) }) {
                                     GlyphIcon(Glyph.Edit, Modifier.size(20.dp), stringResource(R.string.edit_named_place, place.name))
                                 }

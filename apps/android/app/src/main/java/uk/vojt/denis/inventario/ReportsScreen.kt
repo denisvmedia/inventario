@@ -2,6 +2,7 @@ package uk.vojt.denis.inventario
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,15 +22,22 @@ internal data class ReportType(val type: ItemType, val count: Int)
 internal data class InventoryReport(
     val types: List<ReportType>, val value: String, val valued: Int, val unknown: Int,
     val warranted: Int, val expiring: Int, val expired: Int,
+    val places: List<PlaceValue> = emptyList(), val areas: List<PlaceValue> = emptyList(),
 )
 
+/** The recorded value of a location or an area. */
+internal data class PlaceValue(val id: String, val name: String, val value: java.math.BigDecimal, val items: Int)
+
 @Composable
-internal fun ReportsScreen(group: Group, api: InventoryApi, back: () -> Unit) {
+internal fun ReportsScreen(
+    group: Group, api: InventoryApi, back: () -> Unit, openInsurance: () -> Unit, show: (CatalogQuery) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var report by remember(api) { mutableStateOf<InventoryReport?>(null) }
     var error by remember { mutableStateOf<Failure?>(null) }
     var retry by remember { mutableIntStateOf(0) }
+    var byArea by rememberSaveable { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var exported by remember { mutableStateOf(false) }
     var exportError by remember { mutableStateOf<Failure?>(null) }
@@ -112,18 +120,49 @@ internal fun ReportsScreen(group: Group, api: InventoryApi, back: () -> Unit) {
                     }
                     SectionTitle(stringResource(R.string.report_warranty))
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(R.string.warranty_active to data.warranted, R.string.warranty_expiring to data.expiring,
-                            R.string.warranty_expired to data.expired).forEach { (label, count) ->
-                            Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer) {
+                        listOf(WarrantyState.Active to data.warranted, WarrantyState.Expiring to data.expiring,
+                            WarrantyState.Expired to data.expired).forEach { (state, count) ->
+                            Surface({ show(CatalogQuery(warranty = state.code)) }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(count.toString(), style = MaterialTheme.typography.headlineSmall)
-                                    Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    Text(stringResource(state.label), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                 }
                             }
                         }
                     }
-                    SectionTitle(stringResource(R.string.report_counts_by_type))
+                    Column(Modifier.padding(top = 16.dp)) {
+                        LinkRow(Glyph.Print, stringResource(R.string.web_insurance), stringResource(R.string.insurance_hint), openInsurance)
+                        LinkRow(Glyph.Document, stringResource(R.string.export_insurance_inventory), stringResource(R.string.export_csv_hint)) {
+                            if (!exporting && preparedPath.isBlank()) prepareExport()
+                        }
+                        if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            ErrorText(exportError)
+                            if (exported) Text(stringResource(R.string.report_exported))
+                        }
+                    }
                 }
+                val parts = if (byArea) data.areas else data.places
+                if (data.places.isNotEmpty()) item(key = "value-title") {
+                    SectionTitle(stringResource(R.string.report_value_by_place))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        listOf(false to R.string.backup_places, true to R.string.areas).forEachIndexed { index, (areas, label) ->
+                            SegmentedButton(byArea == areas, { byArea = areas }, SegmentedButtonDefaults.itemShape(index, 2)) { Text(stringResource(label)) }
+                        }
+                    }
+                }
+                val most = parts.maxOfOrNull { it.value.toFloat() }?.coerceAtLeast(1f) ?: 1f
+                items(parts, key = { "value-${it.id}" }) { part ->
+                    ListItem(
+                        headlineContent = { Text(part.name) }, leadingContent = { GlyphTile(if (byArea) Glyph.Rooms else Glyph.Place) },
+                        supportingContent = {
+                            LinearProgressIndicator({ part.value.toFloat() / most }, Modifier.fillMaxWidth().padding(top = 6.dp), drawStopIndicator = {})
+                        },
+                        trailingContent = { Text(money(part.value.toPlainString(), group.currency), style = MaterialTheme.typography.labelLarge) },
+                        modifier = Modifier.clickable { show(if (byArea) CatalogQuery(area = part.id) else CatalogQuery(place = part.id)) },
+                    )
+                }
+                item(key = "types-title") { SectionTitle(stringResource(R.string.report_counts_by_type)) }
                 val total = data.types.sumOf(ReportType::count).coerceAtLeast(1)
                 items(data.types.filter { it.count > 0 }, key = { it.type.slug }) { entry ->
                     ListItem(
@@ -133,17 +172,8 @@ internal fun ReportsScreen(group: Group, api: InventoryApi, back: () -> Unit) {
                                 drawStopIndicator = {})
                         },
                         trailingContent = { Text(entry.count.toString(), style = MaterialTheme.typography.titleMedium) },
+                        modifier = Modifier.clickable { show(CatalogQuery(type = entry.type.slug)) },
                     )
-                }
-                item {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(enabled = !exporting && preparedPath.isBlank(), onClick = ::prepareExport, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.export_insurance_inventory))
-                        }
-                        if (exporting) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        ErrorText(exportError)
-                        if (exported) Text(stringResource(R.string.report_exported))
-                    }
                 }
             }
         }

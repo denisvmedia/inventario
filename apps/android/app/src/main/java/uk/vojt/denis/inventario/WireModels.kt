@@ -81,9 +81,15 @@ internal data class ScannedProduct(val values: JSONObject) {
     val name get() = values.text("name")
 }
 
+/** Fields the full form writes. Lists replace the stored ones; a custom field that is null is cleared. */
+internal data class MoreFields(
+    val shortName: String, val tags: List<String>, val seller: String, val warrantyNotes: String, val serials: List<String>,
+    val partNumbers: List<String>, val urls: List<String>, val custom: JSONObject,
+)
+
 internal data class ItemFields(
     val name: String, val brand: String, val model: String, val serial: String, val comments: String, val areaId: String?,
-    val type: String? = null, val count: Int? = null, val purchase: PurchaseFields? = null,
+    val type: String? = null, val count: Int? = null, val purchase: PurchaseFields? = null, val more: MoreFields? = null,
 ) {
     fun applyTo(target: JSONObject): JSONObject = target.apply {
         put("name", name.trim())
@@ -104,6 +110,16 @@ internal data class ItemFields(
             optional("purchase_date", it.date)
             // The server tracks a warranty only for a single unit.
             optional("warranty_expires_at", if ((count ?: 1) > 1) "" else it.warranty)
+        }
+        more?.let {
+            put("short_name", it.shortName.ifBlank { name.trim().takeRunes(40) })
+            put("tags", it.tags.toJson())
+            put("seller_id", it.seller.ifBlank { null } ?: JSONObject.NULL)
+            put("warranty_notes", it.warrantyNotes)
+            put("extra_serial_numbers", it.serials.toJson())
+            put("part_numbers", it.partNumbers.toJson())
+            put("urls", it.urls.toJson())
+            put("custom_fields", it.custom)
         }
     }
 }
@@ -215,6 +231,7 @@ internal object Wire {
 
     fun draftValues(fields: ItemFields, type: String, existing: JSONObject = JSONObject()): JSONObject =
         fields.applyTo(JSONObject(existing.toString()).put("type", type)).apply {
+        optJSONObject("custom_fields")?.let { own -> own.keys().asSequence().toList().filter(own::isNull).forEach(own::remove) }
         keys().asSequence().toList().filter(::isNull).forEach(::remove)
     }
 

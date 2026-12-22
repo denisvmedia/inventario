@@ -88,6 +88,8 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
     var groupSlug by rememberSaveable { mutableStateOf(settings.getString(groupKey, "").orEmpty()) }
     LaunchedEffect(groupSlug) { if (groupSlug.isNotEmpty()) settings.edit { putString(groupKey, groupSlug) } }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var joining by rememberSaveable { mutableStateOf(false) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -100,10 +102,17 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
         }
     }
     val group = groups?.firstOrNull { it.slug == groupSlug }
+    // The first start opens the inventory the account names as its default.
+    LaunchedEffect(groups) {
+        if (groupSlug.isEmpty() && groups.orEmpty().size > 1) attempt({}) {
+            val preferred = api.call("auth", "me").text("default_group_id")
+            groups?.firstOrNull { it.id == preferred }?.let { groupSlug = it.slug }
+        }
+    }
     when {
         group != null -> key(group.slug) {
-            InventoryWorkspace(current, group, api, changeServer,
-                chooseGroup = if (groups.orEmpty().size > 1) { { choosing = true } } else null,
+            InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true },
+                refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
                 signOut = { connections.signOut(current) })
         }
         groups == null && failure == null -> Loading()
@@ -113,19 +122,45 @@ private fun SignedIn(current: Active, connections: Connections, changeServer: ()
             groups.orEmpty().forEach { available ->
                 SheetAction(Glyph.Box, available.name) { groupSlug = available.slug }
             }
+            if (groups != null) {
+                Button({ creating = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_inventory)) }
+                OutlinedButton({ joining = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.join_inventory)) }
+            }
             TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
             TextButton(onClick = { scope.launch { attempt({ failure = it }) { connections.signOut(current) } } }) {
                 Text(stringResource(R.string.sign_out))
             }
         }
     }
-    if (choosing) {
+    if (choosing) AppSheet({ choosing = false }, stringResource(R.string.choose_group)) {
         val readOnly = stringResource(R.string.read_only)
-        ChoiceSheet(stringResource(R.string.choose_group), groups.orEmpty().map {
-            Choice(it.slug, it.name, Glyph.Box, readOnly.takeUnless { _ -> it.canWrite })
-        }, groupSlug, { choosing = false }) { groupSlug = it; choosing = false }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            groups.orEmpty().forEach { available ->
+                val label = listOfNotNull(available.currency, readOnly.takeUnless { available.canWrite }).joinToString(" · ")
+                SheetAction(if (available.slug == groupSlug) Glyph.Check else Glyph.Box, available.name, label) {
+                    groupSlug = available.slug
+                    choosing = false
+                }
+            }
+            HorizontalDivider()
+            SheetAction(Glyph.Add, stringResource(R.string.new_inventory)) { choosing = false; creating = true }
+            SheetAction(Glyph.PersonAdd, stringResource(R.string.join_inventory)) { choosing = false; joining = true }
+        }
+    }
+    if (creating) NewInventorySheet(api, group?.currency ?: localCurrency(), { creating = false }) { slug ->
+        creating = false
+        groupSlug = slug
+        retry++
+    }
+    if (joining) JoinSheet(api, "", { joining = false }) {
+        joining = false
+        retry++
+        if (group != null) choosing = true
     }
 }
+
+private fun localCurrency(): String =
+    runCatching { java.util.Currency.getInstance(java.util.Locale.getDefault()).currencyCode }.getOrDefault("EUR")
 
 private enum class Tab(
     val route: String, @get:StringRes val title: Int, @get:DrawableRes val icon: Int, @get:DrawableRes val chosenIcon: Int,
@@ -139,7 +174,9 @@ private enum class Tab(
 
 private const val SETTINGS = "settings"
 private val editorRoutes = setOf("new", "edit/{id}", "draft/{id}")
-private val nestedInSettings = setOf(SETTINGS, "trash", "reports", "web-tools", "about")
+private val nestedInSettings = setOf(SETTINGS, "trash", "reports", "about", "inventory", "currency", "storage", "recognition", "collection",
+    "failed-jobs", "members", "notifications", "backups", "backup/{id}", "tags", "sellers", "types", "fields", "views", "insurance", "labels",
+    "account", "two-step", "sessions", "login-history", "api-tokens", "personal-export")
 
 /** The camera is above every screen, so the screen that asked for photos keeps its state. */
 internal class CameraRequest(
@@ -156,8 +193,8 @@ private fun TabIcon(tab: Tab, chosen: Boolean, count: Int) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun InventoryWorkspace(
-    active: Active, group: Group, api: InventoryApi, changeServer: () -> Unit, chooseGroup: (() -> Unit)?,
-    signOut: suspend () -> Unit,
+    active: Active, group: Group, groups: List<Group>, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
+    refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -181,7 +218,15 @@ private fun InventoryWorkspace(
     var camera by remember { mutableStateOf<CameraRequest?>(null) }
     var viewed by remember { mutableStateOf<ViewedFiles?>(null) }
     var captured by remember { mutableStateOf<List<StagedFile>>(emptyList()) }
-    var held by remember { mutableStateOf<Item?>(null) }
+    var picked by rememberSaveable(stateSaver = androidx.compose.runtime.saveable.listSaver<Set<String>, String>({ it.toList() }, { it.toSet() })) {
+        mutableStateOf(emptySet())
+    }
+    var task by rememberSaveable { mutableStateOf<ItemTask?>(null) }
+    var taskItems by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var labelAreas by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var refused by remember { mutableStateOf<BulkResult?>(null) }
+    var lookups by remember { mutableStateOf(ItemLookups()) }
+    var savingView by rememberSaveable { mutableStateOf(false) }
 
     fun notify(@StringRes text: Int) { scope.launch { message.showSnackbar(context.getString(text)) } }
     val uploads = remember(active.connection, group.slug) { Uploads(scope, active.connection, api, group.slug) }
@@ -198,8 +243,20 @@ private fun InventoryWorkspace(
         }
     }
     LaunchedEffect(api, reload) {
-        attempt({}) { types = api.itemTypes(group.slug) }
+        attempt({}) {
+            types = api.itemTypes(group.slug)
+            typeGlyphs.clear()
+            types.forEach { type -> typeIcons[type.icon]?.let { typeGlyphs[type.slug] = it } }
+        }
         attempt({}) { unfinished = api.inbox(group.slug, "", 1).total ?: 0 }
+    }
+    // Each list is optional: a server without one of them still shows the items.
+    LaunchedEffect(api, reload, groups) {
+        lookups = lookups.copy(movable = groups.count { it.canWrite } > 1)
+        launch { attempt({}) { val found = api.tags(group.slug); lookups = lookups.copy(tags = found) } }
+        launch { attempt({}) { val found = api.records("g", group.slug, "sellers"); lookups = lookups.copy(sellers = found) } }
+        launch { attempt({}) { val found = api.records("g", group.slug, "custom-fields"); lookups = lookups.copy(fields = found) } }
+        launch { attempt({}) { val found = api.records("g", group.slug, "saved-views"); lookups = lookups.copy(views = found) } }
     }
     fun search(next: CatalogQuery) {
         if (next != query) layout.resetScroll()
@@ -209,6 +266,20 @@ private fun InventoryWorkspace(
     fun openArea(id: String) {
         search(CatalogQuery(area = id))
         nav.openRoot(Tab.Items.route)
+    }
+    fun show(next: CatalogQuery) {
+        search(next)
+        nav.openRoot(Tab.Items.route)
+    }
+    fun start(next: ItemTask, items: List<String>) {
+        taskItems = items
+        labelAreas = emptyList()
+        when (next) {
+            ItemTask.Label -> nav.navigate("labels")
+            ItemTask.Report -> nav.navigate("insurance")
+            ItemTask.History -> nav.navigate("history/${encodeRoute(items.single())}")
+            else -> task = next
+        }
     }
     fun openLabel(value: String) {
         camera = null
@@ -283,7 +354,8 @@ private fun InventoryWorkspace(
                 @Composable
                 fun items(modifier: Modifier, selected: String?) = ItemsScreen(
                     modifier, group, catalog, query, ::search, areas.orEmpty(), places.orEmpty(), types, layout, photos,
-                    selected, account, { reload++ }, ::openItem, { held = it }, add = { enter(emptyList()) },
+                    selected, account, { reload++ }, ::openItem, picked, { picked = it }, { start(it, picked.toList()) }, lookups.movable, lookups,
+                    saveView = { savingView = true }, manageViews = { nav.navigate("views") }, add = { enter(emptyList()) },
                     scanItem = { camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList()) }, ::enter) },
                     scanLabel = { camera = CameraRequest(CameraPurpose.Label, 1) {} },
                     openSettings = if (rail) null else { { nav.navigate(SETTINGS) { launchSingleTop = true } } },
@@ -302,7 +374,8 @@ private fun InventoryWorkspace(
                             notify(R.string.item_trashed)
                         },
                         ::openArea, attach = { attaching = true },
-                        view = { files, start, item -> viewed = ViewedFiles(files, start, item); nav.navigate("viewer") }, message,
+                        view = { files, start, item -> viewed = ViewedFiles(files, start, item); nav.navigate("viewer") },
+                        more = { start(it, listOf(id)) }, lookups, message,
                     )
                     AttachMenu(
                         attaching, { attaching = false }, active.scope, group, api, id, draft = false,
@@ -315,7 +388,7 @@ private fun InventoryWorkspace(
                 @Composable
                 fun editor(id: String?, draft: String?) = ItemEditor(
                     id, draft, captured, active.scope, group, active.connection, api, places.orEmpty(), areas.orEmpty(),
-                    back = { captured = emptyList(); nav.popBackStack() },
+                    lookups, { reload++ }, back = { captured = emptyList(); nav.popBackStack() },
                     takePhotos = { limit, done -> camera = CameraRequest(CameraPurpose.Attach, limit) { camera = null; done(it) } },
                     done = { saved ->
                         captured = emptyList()
@@ -384,13 +457,15 @@ private fun InventoryWorkspace(
                     }
                     composable(Tab.Places.route) {
                         Pane(root = true) {
-                            PlacesScreen(places, areas, placeError, group, api, { reload++ }, ::openArea) { removed ->
+                            PlacesScreen(places, areas, placeError, group, api, { reload++ }, ::openArea,
+                                openPlace = { show(CatalogQuery(place = it)) },
+                                printLabels = { taskItems = emptyList(); labelAreas = it; nav.navigate("labels") }) { removed ->
                                 if (query.area == removed) search(query.copy(area = ""))
                             }
                         }
                     }
                     composable(Tab.Activity.route) {
-                        Pane(root = true) { ActivityScreen(group, active.connection.endpoint, api, photos, reload, ::openItem) }
+                        Pane(root = true) { ActivityScreen(group, api, photos, reload, { reload++ }, message, ::openItem) }
                     }
                     composable(Tab.Files.route) {
                         Pane(root = true) {
@@ -408,7 +483,11 @@ private fun InventoryWorkspace(
                     }
                     composable(SETTINGS) {
                         Pane {
-                            SettingsScreen(active, group, api, { nav.popBackStack() }, changeServer, chooseGroup, signOut) { page ->
+                            SettingsScreen(active, group, api, message, { nav.popBackStack() }, changeServer, chooseGroup, signOut) { page ->
+                                if (page == "labels") {
+                                    taskItems = emptyList()
+                                    labelAreas = areas.orEmpty().map(Area::id)
+                                }
                                 nav.navigate(page) { launchSingleTop = true }
                             }
                         }
@@ -416,8 +495,69 @@ private fun InventoryWorkspace(
                     composable("trash") {
                         Pane { if (group.canWrite) TrashScreen(group, api, message, { nav.popBackStack() }) { reload++ } }
                     }
-                    composable("reports") { Pane { ReportsScreen(group, api) { nav.popBackStack() } } }
-                    composable("web-tools") { Pane { WebTools(active.connection.endpoint, group) { nav.popBackStack() } } }
+                    composable("reports") {
+                        Pane {
+                            ReportsScreen(group, api, { nav.popBackStack() }, { taskItems = emptyList(); nav.navigate("insurance") }) { show(it) }
+                        }
+                    }
+                    composable("history/{id}") { entry ->
+                        Pane { HistoryScreen(group, api, entry.id(), areas.orEmpty(), places.orEmpty(), reload) { nav.popBackStack() } }
+                    }
+                    composable("labels") {
+                        Pane { LabelsScreen(group, api, taskItems, areas.orEmpty(), labelAreas, places.orEmpty(), message) { nav.popBackStack() } }
+                    }
+                    composable("insurance") {
+                        Pane {
+                            InsuranceScreen(group, api, ReportScope(taskItems), places.orEmpty(), areas.orEmpty(), types, lookups, photos, message) {
+                                nav.popBackStack()
+                            }
+                        }
+                    }
+                    composable("tags") {
+                        Pane { TagsScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery(tags = listOf(it))) } }
+                    }
+                    composable("sellers") {
+                        Pane { SellersScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery(seller = it)) } }
+                    }
+                    composable("types") {
+                        Pane { ItemTypesScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery(type = it)) } }
+                    }
+                    composable("fields") { Pane { CustomFieldsScreen(group, api, types, { nav.popBackStack() }) { reload++ } } }
+                    composable("views") {
+                        Pane {
+                            SavedViewsScreen(group, api, { nav.popBackStack() }, { reload++ }) { show(CatalogQuery.parse(it.text("query"))) }
+                        }
+                    }
+                    composable("members") {
+                        Pane { account?.let { MembersScreen(group, it, active.connection.endpoint, api, message) { nav.popBackStack() } } }
+                    }
+                    composable("inventory") {
+                        Pane {
+                            InventorySettingsScreen(group, api, message, { nav.popBackStack() }, { nav.navigate(it) }, refreshGroups) { openGroup("") }
+                        }
+                    }
+                    composable("currency") {
+                        Pane { CurrencyScreen(group, api, { nav.popBackStack() }) { refreshGroups(); reload++ } }
+                    }
+                    composable("storage") { Pane { StorageScreen(group, api) { nav.popBackStack() } } }
+                    composable("recognition") { Pane { RecognitionScreen(group, api, message) { nav.popBackStack() } } }
+                    composable("collection") { Pane { CollectionScreen(group, api, { nav.popBackStack() }) { reload++ } } }
+                    composable("failed-jobs") { Pane { FailedJobsScreen(group, api) { nav.popBackStack() } } }
+                    composable("notifications") { Pane { NotificationsScreen(group, api) { nav.popBackStack() } } }
+                    composable("backups") {
+                        Pane {
+                            BackupsScreen(group, api, places.orEmpty(), message, { nav.popBackStack() }) { nav.navigate("backup/${encodeRoute(it)}") }
+                        }
+                    }
+                    composable("backup/{id}") { entry ->
+                        Pane { BackupScreen(entry.id(), group, api, message, { nav.popBackStack() }) { reload++ } }
+                    }
+                    composable("account") { Pane { AccountScreen(api, groups, message, { nav.popBackStack() }) { nav.navigate(it) } } }
+                    composable("two-step") { Pane { TwoStepScreen(api, message) { nav.popBackStack() } } }
+                    composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
+                    composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }
+                    composable("api-tokens") { Pane { ApiTokensScreen(api, message) { nav.popBackStack() } } }
+                    composable("personal-export") { Pane { PersonalExportScreen(api, message) { nav.popBackStack() } } }
                     composable("about") { Pane { AboutScreen { nav.popBackStack() } } }
                     composable("new") { Pane { if (group.canWrite) editor(null, null) } }
                     composable("edit/{id}") { entry -> Pane { if (group.canWrite) editor(entry.id(), null) } }
@@ -462,39 +602,26 @@ private fun InventoryWorkspace(
             )
         }
     }
-    held?.let { item ->
-        ItemActions(item, group, api, { held = null }, { openItem(item.id) }, { nav.navigate("edit/${encodeRoute(item.id)}") }) { text ->
-            held = null
+    task?.let { current ->
+        BulkSheet(current, taskItems, group, groups, api, types, areas.orEmpty(), places.orEmpty(), lookups, { task = null }) { result ->
+            task = null
+            picked = emptySet()
             reload++
-            notify(text)
-        }
-    }
-}
-
-/** Actions for an item held in the list. */
-@Composable
-private fun ItemActions(
-    item: Item, group: Group, api: InventoryApi, close: () -> Unit, open: () -> Unit, edit: () -> Unit, changed: (Int) -> Unit,
-) {
-    var step by remember(item.id) { mutableStateOf("") }
-    val mutation = rememberMutation()
-    when (step) {
-        "status" -> StatusEditor(item, item.purchaseCurrency.ifBlank { group.currency }, mutation.busy, mutation.failure, close) {
-                status, date, note, price ->
-            mutation.run({ changed(R.string.saved) }) { api.changeStatus(group.slug, item, status, date, note, price) }
-        }
-        "trash" -> ConfirmInventoryAction(R.string.move_to_trash, stringResource(R.string.trash_item_confirmation, item.name),
-            mutation.busy, mutation.failure, close) {
-            mutation.run({ changed(R.string.item_trashed) }) { api.moveToTrash(group.slug, item.id) }
-        }
-        else -> AppSheet(close, item.name) {
-            SheetAction(Glyph.Box, stringResource(R.string.open_item)) { close(); open() }
-            if (group.canWrite) {
-                SheetAction(Glyph.Edit, stringResource(R.string.edit_item)) { close(); edit() }
-                SheetAction(Glyph.Swap, stringResource(R.string.change_status)) { step = "status" }
-                SheetAction(Glyph.Delete, stringResource(R.string.move_to_trash), danger = true) { step = "trash" }
+            // An item that left the inventory has no page to return to.
+            if (current in setOf(ItemTask.Trash, ItemTask.Move) && result.changed.isNotEmpty() && nav.currentDestination?.route == "item/{id}") {
+                nav.popBackStack()
+            }
+            if (result.failed.isNotEmpty()) refused = result
+            else scope.launch {
+                message.showSnackbar(context.resources.getQuantityString(R.plurals.bulk_changed, result.changed.size, result.changed.size))
             }
         }
+    }
+    refused?.let { BulkFailures(it) { refused = null } }
+    if (savingView) ViewForm(group, api, null, query.text(), { savingView = false }) {
+        savingView = false
+        reload++
+        notify(R.string.view_saved)
     }
 }
 

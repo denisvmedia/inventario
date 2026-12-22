@@ -48,7 +48,7 @@ internal fun MembersScreen(
     AppScreen(
         { ScreenTitle(stringResource(R.string.members)) }, back = back,
         fab = {
-            if (group.canManagePlaces) ExtendedFloatingActionButton({ inviting = true }, text = { Text(stringResource(R.string.invite)) },
+            if (group.canManagePlaces) ExtendedFloatingActionButton(onClick = { inviting = true }, text = { Text(stringResource(R.string.invite)) },
                 icon = { GlyphIcon(Glyph.PersonAdd, description = stringResource(R.string.invite)) })
         },
     ) { padding ->

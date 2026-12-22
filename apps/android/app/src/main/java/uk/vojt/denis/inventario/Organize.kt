@@ -62,7 +62,7 @@ private fun <T> KeptList(
     AppScreen(
         { ScreenTitle(stringResource(title)) }, back = back,
         fab = {
-            if (canWrite && rows != null) ExtendedFloatingActionButton(create,
+            if (canWrite && rows != null) ExtendedFloatingActionButton(onClick = create,
                 icon = { GlyphIcon(Glyph.Add, description = stringResource(add)) }, text = { Text(stringResource(add)) })
         },
     ) { padding ->
