@@ -47,10 +47,12 @@ internal fun StatusEditor(
                     price, { price = it }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
                     label = { Text(stringResource(R.string.sale_price_label, currency)) }, isError = !validPrice,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                 )
                 OutlinedTextField(
                     note, { note = it.takeRunes(1024) }, modifier = Modifier.fillMaxWidth(), enabled = !busy,
                     label = { Text(stringResource(R.string.notes)) },
+                    shape = MaterialTheme.shapes.medium,
                 )
             }
         }

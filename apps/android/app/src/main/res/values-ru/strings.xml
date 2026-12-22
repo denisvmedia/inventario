@@ -275,7 +275,7 @@
     <string name="scan">Распознать</string>
     <string name="scan_failed">Не удалось распознать фото.</string>
     <string name="scan_file_hint">Найдёт предметы на фото, в счёте или чеке</string>
-    <string name="scan_item">Снять предмет</string>
+    <string name="scan_item">Сканировать</string>
     <string name="scan_unavailable">На этом сервере не настроено распознавание фото. Фото сохранится вместе с предметом.</string>
     <string name="server">Сервер</string>
     <string name="settings_account">Аккаунт</string>

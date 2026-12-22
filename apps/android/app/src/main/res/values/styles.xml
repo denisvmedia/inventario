@@ -1,6 +1,7 @@
 <resources>
-    <style name="Theme.Inventario" parent="android:style/Theme.Material.NoActionBar">
+    <style name="Theme.Inventario" parent="Theme.Inventario.Base">
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">?android:attr/colorBackground</item>
+        <item name="android:windowBackground">@color/window_background</item>
     </style>
+    <style name="Theme.Inventario.Base" parent="android:style/Theme.Material.Light.NoActionBar" />
 </resources>

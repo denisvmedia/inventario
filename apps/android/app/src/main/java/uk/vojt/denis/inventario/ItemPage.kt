@@ -152,7 +152,7 @@ internal fun ItemPage(
         floatingActionButton = {
             if (group.canWrite) ExtendedFloatingActionButton(
                 onClick = edit, expanded = list.firstVisibleItemIndex == 0,
-                text = { Text(stringResource(R.string.edit_item)) },
+                text = { Text(stringResource(R.string.edit)) },
                 icon = { GlyphIcon(Glyph.Edit, description = stringResource(R.string.edit_item)) },
             )
         },

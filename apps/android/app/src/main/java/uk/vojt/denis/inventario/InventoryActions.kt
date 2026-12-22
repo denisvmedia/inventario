@@ -117,10 +117,12 @@ internal fun LinkDocumentSheet(busy: Boolean, failure: Failure?, close: () -> Un
                 url, { url = it.takeRunes(2048) }, enabled = !busy, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.document_url)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                shape = MaterialTheme.shapes.medium,
             )
             OutlinedTextField(
                 title, { title = it.takeRunes(255) }, enabled = !busy, singleLine = true,
                 modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.document_title)) },
+                shape = MaterialTheme.shapes.medium,
             )
         }
     }

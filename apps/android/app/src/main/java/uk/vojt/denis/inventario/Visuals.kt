@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
 import androidx.annotation.DrawableRes
@@ -69,6 +70,7 @@ private val InventoryType = Typography().let { normal ->
 
 /** Look of the app on this device: the brand palette, or the colors Android derives from the wallpaper. */
 internal class Appearance(context: Context) {
+    private val system = context.applicationContext.getSystemService(UiModeManager::class.java)
     private val settings = context.applicationContext.getSharedPreferences("inventory-display", Context.MODE_PRIVATE)
     private val enabled = mutableStateOf(settings.getBoolean("wallpaper-colors", false))
     val available get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -87,6 +89,12 @@ internal class Appearance(context: Context) {
         set(value) {
             chosen.value = value
             settings.edit { putString("theme", value) }
+            // The system then paints the start of the app in the same theme.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) system.setApplicationNightMode(when (value) {
+                "light" -> UiModeManager.MODE_NIGHT_NO
+                "dark" -> UiModeManager.MODE_NIGHT_YES
+                else -> UiModeManager.MODE_NIGHT_AUTO
+            })
         }
 }
 

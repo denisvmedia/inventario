@@ -53,6 +53,7 @@ internal fun StorageEditor(
             OutlinedTextField(
                 name, { name = it }, modifier = Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
                 label = { Text(stringResource(if (isArea) R.string.area_name else R.string.location_name)) },
+                shape = MaterialTheme.shapes.medium,
             )
             if (isArea) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 places.forEach { location ->
@@ -61,6 +62,7 @@ internal fun StorageEditor(
             } else OutlinedTextField(
                 address, { address = it }, modifier = Modifier.fillMaxWidth(), enabled = enabled,
                 label = { Text(stringResource(R.string.location_address)) },
+                shape = MaterialTheme.shapes.medium,
             )
         }
     }

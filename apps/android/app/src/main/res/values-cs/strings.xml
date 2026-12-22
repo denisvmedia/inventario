@@ -25,7 +25,7 @@
     <string name="no_groups">Váš účet zatím nemá žádné inventáře.</string>
     <string name="items">Položky</string>
     <string name="places">Místa</string>
-    <string name="settings">Настavení</string>
+    <string name="settings">Nastavení</string>
     <string name="search">Hledat položky nebo inventární čísla</string>
     <string name="unassigned">Nezařazeno</string>
     <string name="no_items">Žádné odpovídající položky</string>
@@ -275,7 +275,7 @@
     <string name="scan">Skenovat</string>
     <string name="scan_failed">Fotku se nepodařilo rozpoznat.</string>
     <string name="scan_file_hint">Najde položky na fotce, faktuře nebo účtence</string>
-    <string name="scan_item">Naskenovat věc</string>
+    <string name="scan_item">Naskenovat</string>
     <string name="scan_unavailable">Rozpoznávání fotek není na tomto serveru nastaveno. Fotka se uloží k položce.</string>
     <string name="server">Server</string>
     <string name="settings_account">Účet</string>
