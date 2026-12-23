@@ -316,9 +316,9 @@ func TestOAuthMobileLinkNeedsTheWholeSession(t *testing.T) {
 	}{
 		{"nothing", "", nil, http.StatusUnauthorized},
 		{"refresh cookie only", "", []*http.Cookie{f.refreshCookie(user)}, http.StatusUnauthorized},
-		{"access token only", f.bearerToken(user), nil, http.StatusForbidden},
+		{"access token only", f.bearerToken(user), nil, http.StatusUnauthorized},
 		{"another user's cookie", f.bearerToken(user), []*http.Cookie{f.refreshCookie(other)}, http.StatusForbidden},
-		{"expired cookie", f.bearerToken(user), []*http.Cookie{f.refreshCookieExpiring(user, time.Now().Add(-time.Minute))}, http.StatusForbidden},
+		{"expired cookie", f.bearerToken(user), []*http.Cookie{f.refreshCookieExpiring(user, time.Now().Add(-time.Minute))}, http.StatusUnauthorized},
 		{"impersonation token", f.impersonationToken(user), []*http.Cookie{f.refreshCookie(user)}, http.StatusForbidden},
 		{"impersonation cookie", f.bearerToken(user), []*http.Cookie{marker}, http.StatusForbidden},
 	} {
@@ -359,13 +359,14 @@ func TestOAuthMobileGrantServesOnePurpose(t *testing.T) {
 func TestOAuthMobileLinkRefusesTakenAccounts(t *testing.T) {
 	c := qt.New(t)
 	for _, tt := range []struct {
-		name string
-		seed func(f *oauthFixture, user *models.User)
+		name   string
+		reason string
+		seed   func(f *oauthFixture, user *models.User)
 	}{
-		{"linked to another user", func(f *oauthFixture, _ *models.User) {
+		{"linked to another user", "already_linked", func(f *oauthFixture, _ *models.User) {
 			f.seedIdentity(f.seedUser("carol@example.com", true), models.OAuthProviderOIDC, "authelia-member", "alice@example.com")
 		}},
-		{"another account of the provider", func(f *oauthFixture, user *models.User) {
+		{"another account of the provider", "second_account", func(f *oauthFixture, user *models.User) {
 			f.seedIdentity(user, models.OAuthProviderOIDC, "authelia-other", "bob@example.com")
 		}},
 	} {
@@ -377,8 +378,22 @@ func TestOAuthMobileLinkRefusesTakenAccounts(t *testing.T) {
 			grant, verifier, _ := mobileLinkGrant(c, f)
 			rec := mobileLink(f, grant, verifier, f.bearerToken(user), f.refreshCookie(user))
 			c.Assert(rec.Code, qt.Equals, http.StatusConflict)
-			c.Assert(rec.Body.String(), qt.Contains, "already_linked")
+			c.Assert(rec.Body.String(), qt.Contains, tt.reason)
 			c.Assert(f.listIdentities(user), qt.HasLen, before)
 		})
 	}
+}
+
+// A lost answer makes the app start again, and the provider names the account
+// that is linked by now.
+func TestOAuthMobileLinkAcceptsTheSameAccountAgain(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	user := f.seedUser("bob@example.com", true)
+	f.seedIdentity(user, models.OAuthProviderOIDC, "authelia-member", "alice@example.com")
+	grant, verifier, _ := mobileLinkGrant(c, f)
+
+	rec := mobileLink(f, grant, verifier, f.bearerToken(user), f.refreshCookie(user))
+	c.Assert(rec.Code, qt.Equals, http.StatusOK)
+	c.Assert(f.listIdentities(user), qt.HasLen, 1)
 }

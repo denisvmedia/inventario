@@ -648,6 +648,7 @@ var (
 	errLinkUserUnavailable = errors.New("oauth: the linking user is missing or inactive")
 	errLinkTenantMismatch  = errors.New("oauth: the linking user belongs to another tenant")
 	errLinkTaken           = errors.New("oauth: the provider account is linked to another user")
+	errLinkSecondAccount   = errors.New("oauth: the user has another account of this provider")
 )
 
 // completeLinkFlow attaches the provider identity to the user who initiated
@@ -665,6 +666,8 @@ func (api *OAuthAPI) completeLinkFlow(
 		http.Redirect(w, r, oauthErrorURL("tenant_mismatch", st.RedirectAfter), http.StatusFound)
 	case errors.Is(err, errLinkTaken):
 		http.Error(w, "This account is already linked to a different user", http.StatusConflict)
+	case errors.Is(err, errLinkSecondAccount):
+		http.Error(w, "Another account of this provider is already linked. Disconnect it first", http.StatusConflict)
 	case err != nil:
 		http.Error(w, "OAuth link failed", http.StatusInternalServerError)
 	default:
@@ -723,6 +726,14 @@ func (api *OAuthAPI) attachIdentity(
 	}
 	if identity == nil {
 		identity, err = api.createIdentity(r.Context(), user, providerName, profile)
+		if errors.Is(err, registry.ErrAlreadyExists) {
+			slog.InfoContext(r.Context(), "OAuth link refused: already linked", "user_id", user.ID, "provider", providerName)
+			if _, readErr := api.identityStore.GetByUserAndProvider(r.Context(), user.TenantID, user.ID, providerName); readErr == nil {
+				return nil, errLinkSecondAccount
+			}
+			// Another user linked the provider account after the lookup above.
+			return nil, errLinkTaken
+		}
 		if err != nil {
 			slog.ErrorContext(r.Context(), "OAuth link: persistence failed", "user_id", user.ID, "error", err)
 			return nil, err

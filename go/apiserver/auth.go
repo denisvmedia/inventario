@@ -1977,7 +1977,7 @@ func (api *AuthAPI) userFromRefreshCookie(r *http.Request) (*models.User, error)
 		since, blacklisted, blErr := api.blacklistService.UserBlacklistedSince(r.Context(), user.ID)
 		switch {
 		case blErr != nil:
-			slog.ErrorContext(r.Context(), "link-start: user blacklist check failed", "user_id", user.ID, "error", blErr)
+			slog.ErrorContext(r.Context(), "OAuth link: user blacklist check failed", "user_id", user.ID, "error", blErr)
 		case blacklisted && refreshToken.CreatedAt.Unix() <= since.Unix():
 			return nil, errors.New("refresh token predates user blacklist cutoff")
 		}

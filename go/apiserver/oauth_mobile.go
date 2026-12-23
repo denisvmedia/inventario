@@ -13,7 +13,6 @@ import (
 
 	"go.5x5.cz/inventario/appctx"
 	"go.5x5.cz/inventario/models"
-	"go.5x5.cz/inventario/registry"
 	oauthsvc "go.5x5.cz/inventario/services/oauth"
 )
 
@@ -289,9 +288,9 @@ func (api *OAuthAPI) redeemMobileGrant(
 // @Param request body mobileOAuthExchange true "Browser handoff and original verifier"
 // @Success 200 {object} linkedIdentityEntry
 // @Failure 400 {object} mobileOAuthError "Invalid request, or an invalid, used, or expired grant"
-// @Failure 401 {string} string "Unauthorized"
+// @Failure 401 {object} mobileOAuthError "No access token, or session_required: the refresh cookie is missing, expired, or revoked"
 // @Failure 403 {object} mobileOAuthError "The session cannot connect a provider"
-// @Failure 409 {object} mobileOAuthError "The provider account is connected to another user, or the user has another account of this provider"
+// @Failure 409 {object} mobileOAuthError "already_linked: the provider account is connected to another user. second_account: the user has another account of this provider"
 // @Failure 415 {object} mobileOAuthError "Expected application/json"
 // @Router /auth/oauth/mobile/link [post]
 func (api *OAuthAPI) handleMobileLink(w http.ResponseWriter, r *http.Request) {
@@ -306,8 +305,15 @@ func (api *OAuthAPI) handleMobileLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner, err := api.auth.userFromRefreshCookie(r)
-	if err != nil || owner.ID != user.ID {
-		slog.InfoContext(r.Context(), "Mobile OAuth link refused without the user's refresh cookie", "user_id", user.ID, "error", err)
+	if err != nil {
+		// 401 makes the app renew its session and repeat the call, or ask for a
+		// new sign-in when the session has ended. The grant is still unused.
+		slog.InfoContext(r.Context(), "Mobile OAuth link refused without a valid refresh cookie", "user_id", user.ID, "error", err)
+		writeJSON(w, http.StatusUnauthorized, mobileOAuthError{Error: "session_required"})
+		return
+	}
+	if owner.ID != user.ID {
+		slog.WarnContext(r.Context(), "Mobile OAuth link refused with another user's refresh cookie", "user_id", user.ID, "cookie_user_id", owner.ID)
 		writeJSON(w, http.StatusForbidden, mobileOAuthError{Error: "session_required"})
 		return
 	}
@@ -324,8 +330,10 @@ func (api *OAuthAPI) handleMobileLink(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, errLinkUserUnavailable), errors.Is(err, errLinkTenantMismatch):
 		writeJSON(w, http.StatusForbidden, mobileOAuthError{Error: "account_unavailable"})
-	case errors.Is(err, errLinkTaken), errors.Is(err, registry.ErrAlreadyExists):
+	case errors.Is(err, errLinkTaken):
 		writeJSON(w, http.StatusConflict, mobileOAuthError{Error: "already_linked"})
+	case errors.Is(err, errLinkSecondAccount):
+		writeJSON(w, http.StatusConflict, mobileOAuthError{Error: "second_account"})
 	case err != nil:
 		writeJSON(w, http.StatusInternalServerError, mobileOAuthError{Error: "server_error"})
 	default:
