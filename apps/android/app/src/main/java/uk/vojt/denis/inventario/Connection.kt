@@ -293,6 +293,9 @@ internal class Connection(
             if (plane == Plane.Inventory) data.getString("csrf_token") else "", now() + data.getLong("expires_in") * 1000)
     }
 
+    /** False once the session is ending or over. */
+    val open get() = !closed && !signingOut
+
     fun beginSignOut(): Boolean = synchronized(lock) {
         if (closed || signingOut) return@synchronized false
         signingOut = true

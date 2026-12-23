@@ -1,7 +1,7 @@
 ---
 title: Inventario Admin для Android
 description: Управляйте своим сервером Inventario с телефона или планшета с Android.
-sourceHash: "2f4fb4c41fa580cb2e1d5ce6e73218b15582a0e2"
+sourceHash: "10bd09a94aaa068ff9115cc0b995386d1cefbdb3"
 ---
 
 **Inventario Admin** — панель управления сервером в виде приложения для Android.
@@ -9,7 +9,9 @@ sourceHash: "2f4fb4c41fa580cb2e1d5ce6e73218b15582a0e2"
 [приложение Inventario](../android/). На одном телефоне могут стоять оба.
 
 Нужен Android 8 или новее. Скачайте файл, имя которого начинается с
-`inventario-admin`, из [выпуска для Android](https://github.com/denisvmedia/inventario/releases?q=android) новее `android/v0.1.0`.
+`inventario-admin` и заканчивается на `-testing.apk`, из
+[выпуска для Android](https://github.com/denisvmedia/inventario/releases?q=android)
+новее `android/v0.1.0`.
 
 ## Вход {#sign-in}
 

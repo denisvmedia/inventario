@@ -8,7 +8,9 @@ the people who run the server. To use an inventory, install
 [the Inventario app](../android/) instead. Both can be on the same phone.
 
 The app needs Android 8 or later. Download the file whose name starts with
-`inventario-admin` from an [Android release](https://github.com/denisvmedia/inventario/releases?q=android) newer than `android/v0.1.0`.
+`inventario-admin` and ends with `-testing.apk` from an
+[Android release](https://github.com/denisvmedia/inventario/releases?q=android)
+newer than `android/v0.1.0`.
 
 ## Sign in
 

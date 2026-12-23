@@ -13,7 +13,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.security.KeyStore
-import java.io.IOException
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -129,9 +128,8 @@ internal class Connections(
         if (previous?.beginSignOut() == false) return
         // Try revocation briefly. Local credential removal also works offline.
         try {
-            withTimeoutOrNull(2500) { previous?.revokeSession() }
-        } catch (_: IOException) {
-            // An offline server can be reached from its browser's session page later.
+            // A server that is offline or gone does not hold this up. The browser's session page ends the session later.
+            attempt({}) { withTimeoutOrNull(2500) { previous?.revokeSession() } }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 synchronized(this@Connections) {

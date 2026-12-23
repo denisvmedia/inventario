@@ -59,9 +59,10 @@ The controls follow the member's role. See the [user guide](https://denisvmedia.
 for the steps and the [screenshot gallery](screenshots/README.md) for the
 phone and tablet layouts in both themes.
 
-To switch servers, use **Change server** on the sign-in screen or under
-**Settings**. Once confirmed, the change ends the previous local session and
-cancels its requests. Sign in again on the selected server.
+To switch servers, use **Change server** on the sign-in screen or **Server**
+under **Settings**. Once confirmed, the change cancels the requests to the previous
+server and ends the session there too, if it can be reached. Sign in again on the
+selected server.
 
 ## Inventario Admin
 
@@ -132,9 +133,8 @@ comes back to the same page.
 
 `app/src/main` has the code of both apps, including the whole inventory UI,
 because the admin app opens it as a user. `app/src/inventory` and
-`app/src/admin` have what belongs to one app. Keep the administration, its
-texts, and links to it out of `app/src/main`, so that the inventory app does not
-show them.
+`app/src/admin` have what belongs to one app. Keep the administration and links
+to it out of `app/src/main`, so that the inventory app does not show them.
 
 ## Release Android
 

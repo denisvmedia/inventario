@@ -1,7 +1,7 @@
 ---
 title: Inventario Admin pro Android
 description: Spravujte svůj server Inventario z telefonu nebo tabletu s Androidem.
-sourceHash: "2f4fb4c41fa580cb2e1d5ce6e73218b15582a0e2"
+sourceHash: "10bd09a94aaa068ff9115cc0b995386d1cefbdb3"
 ---
 
 **Inventario Admin** je administrace serveru jako aplikace pro Android. Je pro
@@ -9,8 +9,9 @@ ty, kdo server provozují. K používání inventáře si nainstalujte
 [aplikaci Inventario](../android/). Na jednom telefonu můžete mít obě.
 
 Aplikace funguje na systému Android 8 nebo novějším. Stáhněte si soubor, jehož
-název začíná `inventario-admin`, z [vydání pro Android](https://github.com/denisvmedia/inventario/releases?q=android) novějšího než
-`android/v0.1.0`.
+název začíná `inventario-admin` a končí `-testing.apk`, z
+[vydání pro Android](https://github.com/denisvmedia/inventario/releases?q=android)
+novějšího než `android/v0.1.0`.
 
 ## Přihlášení {#sign-in}
 

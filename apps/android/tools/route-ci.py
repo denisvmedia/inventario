@@ -14,6 +14,7 @@ PATHS = {
     "/auth/oauth/mobile/providers", "/auth/oauth/mobile/{provider}/start", "/auth/oauth/mobile/exchange", "/auth/oauth/mobile/link",
     "/backoffice/auth/login", "/backoffice/auth/login/mfa", "/backoffice/auth/logout", "/backoffice/auth/me", "/backoffice/auth/refresh",
     "/admin/tenants", "/admin/tenants/{tenantID}", "/admin/tenants/{tenantID}/suspend", "/admin/tenants/{tenantID}/reactivate",
+    "/admin/tenants/{tenantID}/ai-vision", "/admin/tenants/{tenantID}/ai-vision/models", "/admin/tenants/{tenantID}/ai-vision/test",
     "/admin/tenants/{tenantID}/users", "/admin/groups", "/admin/groups/{groupID}", "/admin/groups/{groupID}/members",
     "/admin/groups/{groupID}/members/{userID}", "/admin/users/{userID}", "/admin/users/{userID}/block", "/admin/users/{userID}/unblock",
     "/admin/users/{userID}/impersonate", "/admin/impersonation/end", "/admin/failed-jobs", "/admin/failed-jobs/bulk-discard",
@@ -45,7 +46,7 @@ SERVER = re.compile(
     r"models/(?:backoffice_\w+|failed_job|tenant|area|location\w*|group_membership|commodity|commodity_(?:draft|loan|service|reminder)|maintenance_schedule|item_type|user|file\w*|document_reference|intake\w*)|"
     r"registry/(?:[^/]+/)*(?:backoffice_\w+|failed_jobs|tenants|areas|commodities|commodity_(?:drafts|loans|services|reminders)|maintenance_schedules|document_references|file_links|files|intake\w*|trash|"
     r"group_memberships|item_types|location_groups|locations|refresh_tokens|users)|"
-    r"services/(?:admin/\w+|auth_rate_limiter|group_service|mfa_service|commodity_(?:draft|loan|service|reminder)_service|upcoming_service|file_link_service|file_service|"
+    r"services/(?:admin/\w+|ai_vision_settings|auth_rate_limiter|group_service|impersonation_service|mfa_service|commodity_(?:draft|loan|service|reminder)_service|upcoming_service|file_link_service|file_service|"
     r"file_signing_service|thumbnail_sizes|commodity_cover_service|commodity_scan_service|commodityquery/[^/]+|oauth/[^/]+|"
     r"entity_service|inbox_service|intake\w*|trash_service)|"
     r"internal/valuation/[^/]+|appctx/auth_cookie)\.go|go/apiserver/oauth_mobile_return\.html"

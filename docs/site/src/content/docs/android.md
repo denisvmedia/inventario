@@ -153,9 +153,9 @@ The Android package ID is `uk.vojt.denis.inventario`. Android installs this
 version next to the APK from `android/v0.1.0`. In the new installation, connect
 to your server and sign in again.
 
-Choose **Change server** in **Settings** or on the sign-in screen. The app
-keeps the previous connection until you confirm the new one. Changing servers
-ends the old local session and asks you to sign in again.
+Tap **Settings → Server**, or **Change server** on the sign-in screen. The app
+keeps the previous connection until you confirm the new one. The change ends the
+session on the previous server too, if it can be reached, and you sign in again.
 
 - **Enter an HTTPS server address** — check the host, port, and `https://` prefix.
 - **Could not reach the server** — check Wi-Fi or VPN access and try opening your
