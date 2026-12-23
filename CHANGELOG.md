@@ -26,15 +26,19 @@ stays empty.
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
 - **Scan item** in the Android app takes photos of an item or a receipt and
   fills in the form when the server has recognition set up. A receipt with
-  several products offers each of them
-  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+  several products offers each of them. The camera also recognizes a QR label
+  while you take photos
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450),
+  [#3473](https://github.com/denisvmedia/inventario/pull/3473)).
 - The Android app can lock itself with a PIN of its own, a fingerprint, or a
   face, so that somebody who holds the unlocked phone cannot open the
   inventory
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
 - Photos, PDF, and text files open inside the Android app on the whole screen,
-  with zoom and swiping to the next file
-  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+  with swiping to the next file. A photo or a PDF page zooms around the point
+  between your fingers and moves in every direction
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450),
+  [#3473](https://github.com/denisvmedia/inventario/pull/3473)).
 - Photos and files added in the Android app without a connection wait on the
   phone and upload when the server can be reached again
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
@@ -51,6 +55,14 @@ stays empty.
   a phone held sideways, the items are cards across the whole width, and the
   list makes room when one is opened
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- The picture of your account is on every tab of the Android app. It opens a
+  menu with your inventories, so you can switch without going to **Settings**,
+  and you stay on the same tab. With one inventory, it opens **Settings** at
+  once, and a wide screen shows only the **Settings** button at the side
+  ([#3473](https://github.com/denisvmedia/inventario/pull/3473)).
+- The QR code in the search bar of the Android app is only there for people who
+  cannot add items. For everybody else, **Scan item** reads labels too
+  ([#3473](https://github.com/denisvmedia/inventario/pull/3473)).
 - The Android app has its own choice of theme and language, and connects to a
   server with one button
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
