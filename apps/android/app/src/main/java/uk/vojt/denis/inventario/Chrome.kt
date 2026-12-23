@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -150,21 +151,27 @@ internal val Density.largeText get() = fontScale >= 1.3f
 /** One column of rows on a phone, more of them on a wide screen. */
 internal val RowColumns = GridCells.Adaptive(340.dp)
 
+/** A phone on its side: a wide window with little height, where low cards show more items at once. */
+internal val lowCards @Composable get() = with(LocalDensity.current) {
+    !largeText && LocalWindowInfo.current.containerSize.height.toDp() < 480.dp
+}
+
 /** Item cards of a wide screen. */
-private val CardWidth @Composable get() = if (LocalDensity.current.largeText) 440.dp else 320.dp
+private val CardWidth @Composable get() = if (LocalDensity.current.largeText) 440.dp else if (lowCards) 260.dp else 320.dp
 internal val CardColumns @Composable get() = GridCells.Adaptive(CardWidth)
 internal val CardGap = 10.dp
-internal val CardHeight @Composable get() = if (LocalDensity.current.largeText) 184.dp else 132.dp
-internal val CardPhotoWidth @Composable get() = if (LocalDensity.current.largeText) 156.dp else 132.dp
+internal val CardHeight @Composable get() = if (LocalDensity.current.largeText) 184.dp else if (lowCards) 104.dp else 132.dp
+internal val CardPhotoWidth @Composable get() = if (LocalDensity.current.largeText) 156.dp else if (lowCards) 104.dp else 132.dp
 
 /** Three photos in a row on a phone, and larger ones where there is room or where the text below them is large. Never fewer than two. */
-internal val PhotoColumns = object : GridCells {
+internal data class PhotoGrid(private val low: Boolean) : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val wanted = if (availableSize < 520.dp.roundToPx() && !largeText) 108.dp else 156.dp
+        val wanted = if ((low || availableSize < 520.dp.roundToPx()) && !largeText) 108.dp else 156.dp
         val least = wanted.roundToPx().coerceAtMost((availableSize - spacing) / 2).coerceAtLeast(1)
         return with(GridCells.Adaptive(least.toDp())) { calculateCrossAxisCellSizes(availableSize, spacing) }
     }
 }
+internal val PhotoColumns @Composable get() = PhotoGrid(lowCards)
 internal val FullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** Pull to refresh with its spinner below the app bar. */

@@ -229,7 +229,8 @@ internal fun CameraScreen(
         }
         AnimatedVisibility(flash, enter = fadeIn(), exit = fadeOut()) { Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.7f))) }
 
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Glyph.Close, R.string.close, ::ask)
             Text(
                 stringResource(when {
@@ -249,7 +250,7 @@ internal fun CameraScreen(
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
-            .navigationBarsPadding().padding(top = 32.dp, bottom = 12.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(top = 32.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val link = found
             if (link != null && !label && shots.isEmpty()) Button(onClick = { openLabel(link) }) {
@@ -281,8 +282,8 @@ internal fun CameraScreen(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     when {
                         busy -> CircularProgressIndicator(Modifier.size(28.dp), color = Color.White, strokeWidth = 3.dp)
-                        shots.isNotEmpty() -> Button(onClick = { done(shots.toList()) }) {
-                            Text(pluralStringResource(R.plurals.use_photos, shots.size, shots.size), maxLines = 1)
+                        shots.isNotEmpty() -> Button(onClick = { done(shots.toList()) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                            Text(pluralStringResource(R.plurals.use_photos, shots.size, shots.size), textAlign = TextAlign.Center, maxLines = 2)
                         }
                         byHand != null && !label -> TextButton(onClick = byHand, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
                             Text(stringResource(R.string.by_hand), textAlign = TextAlign.Center)
@@ -346,10 +347,13 @@ private fun Viewfinder(session: CameraSession, label: Boolean) {
 private fun AimingFrame(label: Boolean) {
     val shape by animateFloatAsState(if (label) 1f else 1.12f, label = "frame")
     Canvas(Modifier.fillMaxSize()) {
-        val width = (size.minDimension * if (label) 0.62f else 0.82f).coerceAtMost(520.dp.toPx())
-        val height = width * shape
+        // On a phone on its side the frame fits between the hint above it and the buttons below it.
+        val low = size.height < 480.dp.toPx()
+        val width = if (low) size.height * (if (label) 0.38f else 0.7f)
+        else (size.minDimension * if (label) 0.62f else 0.82f).coerceAtMost(520.dp.toPx())
+        val height = if (low) size.height * 0.38f else width * shape
         val left = (size.width - width) / 2
-        val top = (size.height - height) / 2 - size.height * 0.05f
+        val top = if (low) size.height * 0.22f else (size.height - height) / 2 - size.height * 0.05f
         val arm = 34.dp.toPx()
         val radius = 22.dp.toPx()
         val path = Path().apply {
