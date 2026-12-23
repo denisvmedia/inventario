@@ -3,6 +3,8 @@ package uk.vojt.denis.inventario
 import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,7 +17,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.UUID
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class InventorySmokeTest : SmokeTest() {
@@ -28,7 +32,7 @@ class InventorySmokeTest : SmokeTest() {
         val address = server()
         val endpoint = Endpoint.parse(address, allowLocalHttp = true)
         val helper = Connection(endpoint)
-        val photo = addPhoto()
+        val removePhoto = addPhoto()
         val name = "Android smoke drill " + UUID.randomUUID().toString().take(7)
         try {
             val group = runBlocking {
@@ -160,7 +164,7 @@ class InventorySmokeTest : SmokeTest() {
         } finally {
             helper.close()
             try {
-                context.contentResolver.delete(photo, null, null)
+                removePhoto()
             } catch (_: SecurityException) {
                 // A virtual device can revoke ownership of a MediaStore row across installs.
             } finally {
@@ -234,32 +238,61 @@ class InventorySmokeTest : SmokeTest() {
         click("Show list")
     }
 
-    private fun addPhoto(): android.net.Uri {
-        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "Android smoke photo.jpg")
+    /** Puts a photo into the gallery. The result takes it out again. */
+    private fun addPhoto(): () -> Unit {
+        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.rgb(34, 132, 71))
+        val jpeg = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+        bitmap.recycle()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return addPhotoAsShell(jpeg)
+        val images = context.contentResolver
+        val uri = images.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "$PHOTO.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/InventarioSmoke")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         })!!
-        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.rgb(34, 132, 71))
-        context.contentResolver.openOutputStream(uri)!!.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-        bitmap.recycle()
-        context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-        return uri
+        images.openOutputStream(uri)!!.use { it.write(jpeg) }
+        images.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+        return { images.delete(uri, null, null) }
+    }
+
+    /** Before Android 10 the gallery takes files only from an app with a storage permission, which this one does not ask for. */
+    private fun addPhotoAsShell(jpeg: ByteArray): () -> Unit {
+        val source = File(context.getExternalFilesDir(null), "$PHOTO.jpg").apply { writeBytes(jpeg) }
+        val target = "/sdcard/Pictures/$PHOTO.jpg"
+        val scan = "am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$target"
+        device.executeShellCommand("cp ${source.path} $target")
+        device.executeShellCommand(scan)
+        source.delete()
+        return {
+            device.executeShellCommand("rm $target")
+            device.executeShellCommand(scan)
+        }
     }
 
     private fun choosePhoto() {
-        val selector = By.descStartsWith("Photo taken on")
-        val thumbnail = device.wait(Until.findObject(selector), 12_000)
-        if (thumbnail == null) {
-            val tree = ByteArrayOutputStream().also(device::dumpWindowHierarchy).toString()
-            val visible = Regex("""(?:text|resource-id|content-desc)="[^"]+" """).findAll(tree)
-                .map { it.value.trim() }.distinct().joinToString()
-            fail("Photo Picker should display the test JPEG. Visible nodes: $visible")
+        // The photo picker names a photo by its date. Where Android has no picker, the file browser shows the file's name.
+        val inPicker = By.descStartsWith("Photo taken on")
+        val inFiles = listOf(By.descStartsWith(PHOTO), By.textStartsWith(PHOTO))
+        val deadline = SystemClock.uptimeMillis() + 12_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            device.findObject(inPicker)?.let {
+                it.click()
+                // The picker takes several photos, so the choice is confirmed.
+                device.wait(Until.findObject(By.text(Pattern.compile("(Add|Done).*"))), 8_000)?.click()
+                return
+            }
+            inFiles.firstNotNullOfOrNull(device::findObject)?.let { return it.click() }
+            SystemClock.sleep(250)
         }
-        thumbnail!!.click()
-        // The picker takes several photos, so the choice is confirmed.
-        device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(Add|Done).*"))), 8_000)?.click()
+        val tree = ByteArrayOutputStream().also(device::dumpWindowHierarchy).toString()
+        val visible = Regex("""(?:text|resource-id|content-desc)="[^"]+" """).findAll(tree)
+            .map { it.value.trim() }.distinct().joinToString()
+        fail("The system should offer the test photo. Visible nodes: $visible")
+    }
+
+    private companion object {
+        const val PHOTO = "android-smoke-photo"
     }
 }

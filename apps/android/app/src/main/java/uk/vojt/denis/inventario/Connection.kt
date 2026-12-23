@@ -306,11 +306,11 @@ internal class Connection(
         signingOut = false
     }
 
-    /** Returns whether the server has ended a session. */
-    suspend fun revokeSession(): Boolean = refreshLock.withLock {
-        val current = session ?: return@withLock false
-        json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, current)
-        true
+    suspend fun revokeSession() {
+        refreshLock.withLock {
+            val current = session ?: return
+            json(endpoint.api(*plane.path, "logout"), "POST", emptyBody, current)
+        }
     }
 
     private suspend fun refresh(old: Session): Session = refreshLock.withLock {
