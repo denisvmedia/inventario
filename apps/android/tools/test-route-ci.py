@@ -52,6 +52,11 @@ class RoutingTest(unittest.TestCase):
             "go/registry/postgres/trash.go",
             "go/registry/postgres/commodity_reminders.go",
             "go/registry/memory/maintenance_schedules.go",
+            "go/apiserver/admin_impersonation.go",
+            "go/apiserver/backoffice_auth.go",
+            "go/apiserver/failed_jobs.go",
+            "go/services/admin/tenants.go",
+            "go/registry/postgres/backoffice_users.go",
         ):
             with self.subTest(path=path):
                 self.check_paths([path], (True, True))
@@ -63,6 +68,7 @@ class RoutingTest(unittest.TestCase):
             "go/registry/postgres/saved_views.go",
             "go/services/commodity_draft_service_test.go",
             "go/services/oauth/state_test.go",
+            "go/services/admin/tenants_test.go",
         ], (False, False))
 
     def test_swagger_changes_follow_schemas_referenced_by_mobile_endpoints(self):

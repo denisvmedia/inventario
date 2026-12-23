@@ -33,7 +33,7 @@ import kotlin.coroutines.resume
 internal enum class Failure {
     InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
-    SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken,
+    SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
     LastOwner, LastMember, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
     OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
@@ -248,7 +248,10 @@ internal class Connection(
             send(request(url, "POST", body, auth, access = true)) { response ->
                 when (response.code) {
                     400 -> throw AppError(Failure.SsoExpired)
-                    409 -> throw AppError(Failure.SsoTaken)
+                    409 -> throw AppError(
+                        if (JSONObject(response.peekBody(16_384).string()).text("error") == "second_account") Failure.SsoSecondAccount
+                        else Failure.SsoTaken,
+                    )
                 }
                 requireSuccess(response)
             }

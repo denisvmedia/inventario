@@ -3900,13 +3900,13 @@ export type paths = {
                         "application/json": components["schemas"]["apiserver.mobileOAuthError"];
                     };
                 };
-                /** @description Unauthorized */
+                /** @description No access token, or session_required: the refresh cookie is missing, expired, or revoked */
                 401: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": string;
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
                     };
                 };
                 /** @description The session cannot connect a provider */
@@ -3918,7 +3918,7 @@ export type paths = {
                         "application/json": components["schemas"]["apiserver.mobileOAuthError"];
                     };
                 };
-                /** @description The provider account is connected to another user, or the user has another account of this provider */
+                /** @description already_linked: the provider account is connected to another user. second_account: the user has another account of this provider */
                 409: {
                     headers: {
                         [name: string]: unknown;

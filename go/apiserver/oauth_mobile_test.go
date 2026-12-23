@@ -397,3 +397,25 @@ func TestOAuthMobileLinkAcceptsTheSameAccountAgain(t *testing.T) {
 	c.Assert(rec.Code, qt.Equals, http.StatusOK)
 	c.Assert(f.listIdentities(user), qt.HasLen, 1)
 }
+
+func TestOAuthMobileLinkRefusesUnusableAccounts(t *testing.T) {
+	c := qt.New(t)
+	for _, tt := range []struct {
+		name string
+		seed func(f *oauthFixture) *models.User
+	}{
+		{"blocked", func(f *oauthFixture) *models.User { return f.seedUser("bob@example.com", false) }},
+		{"another tenant", func(f *oauthFixture) *models.User {
+			return f.seedUserInTenant("other-tenant-id", "bob@example.com", true)
+		}},
+	} {
+		c.Run(tt.name, func(c *qt.C) {
+			f := newOAuthFixture(t, oauthFixtureOpts{})
+			user := tt.seed(f)
+			grant, verifier, _ := mobileLinkGrant(c, f)
+			rec := mobileLink(f, grant, verifier, f.bearerToken(user), f.refreshCookie(user))
+			c.Assert(rec.Code, qt.Equals, http.StatusForbidden)
+			c.Assert(f.listIdentities(user), qt.HasLen, 0)
+		})
+	}
+}

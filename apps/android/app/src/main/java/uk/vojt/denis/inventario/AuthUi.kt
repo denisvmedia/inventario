@@ -54,6 +54,7 @@ internal fun Failure.message(): Int = when (this) {
     Failure.SsoBrowser -> R.string.sso_browser
     Failure.SsoLinkRequired -> R.string.sso_link_required
     Failure.SsoTaken -> R.string.sso_taken
+    Failure.SsoSecondAccount -> R.string.sso_second_account
     Failure.SsoPendingApproval -> R.string.sso_pending_approval
     Failure.ExportChanged -> R.string.export_changed
     Failure.BatchChanged -> R.string.batch_changed
@@ -132,7 +133,7 @@ internal fun SingleForm(
                     if (artwork) WelcomeArt(Modifier.fillMaxWidth().aspectRatio(1.95f))
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
                         color = MaterialTheme.colorScheme.surface) {
-                        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
+                        Column(Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
                     }
                 }
             }
@@ -166,7 +167,8 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
         }
     }
     val ready = !busy && address.isNotBlank()
-    SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro), artwork = current == null) {
+    SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro),
+        artwork = current == null && connections.plane == Plane.Inventory) {
         OutlinedTextField(
             value = address, onValueChange = { address = it; failure = null },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -196,7 +198,7 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
 }
 
 @Composable
-internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -> Unit, changeServer: () -> Unit) {
+internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: () -> Unit) {
     val context = LocalContext.current
     val mobileStatus by mobileSignIn.status.collectAsStateWithLifecycle()
     val waiting = mobileStatus == MobileSignInStatus.Waiting
@@ -279,9 +281,6 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -
         if (!mfa) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton({ asking = "forgot-password" }, enabled = !busy) { Text(stringResource(R.string.forgot_password)) }
             TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
-        }
-        if (!mfa) TextButton({ mobileSignIn.cancel(); administer() }, Modifier.align(Alignment.CenterHorizontally), enabled = !busy) {
-            Text(stringResource(R.string.office), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (mfa) TextButton(enabled = !busy, onClick = {
             challenge = ""

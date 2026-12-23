@@ -76,18 +76,23 @@ internal fun parseMobileReturn(address: String, expectedState: String?): MobileR
 // One app-owned attempt survives activity recreation and is bound to the
 // connection and the account that opened the browser. The verifier stays in memory.
 // With [linking], it connects the provider to the open account instead of signing in.
-internal class MobileSignIn(private val connections: Connections, private val linking: Boolean = false) {
+internal class MobileSignIn(
+    private val connections: Connections, private val linking: Boolean = false,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+) {
     private class Pending(
         val connection: Connection, val account: String?, val provider: SignInProvider, val verifier: String, val state: String,
     ) {
         fun belongsTo(active: Active) = active.connection === connection && active.account?.id == account
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val progress = MutableStateFlow<MobileSignInStatus>(MobileSignInStatus.Idle)
     val status = progress.asStateFlow()
     private var pending: Pending? = null
     private var timeout: Job? = null
+
+    /** False when the screen that shows the result is gone. */
+    private var watched = true
 
     private fun active() = connections.active.value?.takeIf { (it.account != null) == linking }
 
@@ -121,7 +126,7 @@ internal class MobileSignIn(private val connections: Connections, private val li
         val active = active() ?: return
         val attempt = pending
         if (attempt == null) {
-            if (progress.value == MobileSignInStatus.Idle && parseMobileReturn(address, null) != null) {
+            if (!linking && progress.value == MobileSignInStatus.Idle && parseMobileReturn(address, null) != null) {
                 finish(MobileSignInStatus.Failed(Failure.SsoExpired))
             }
             return
@@ -139,21 +144,19 @@ internal class MobileSignIn(private val connections: Connections, private val li
                     try {
                         if (linking) {
                             attempt.connection.linkProvider(result.value, attempt.verifier)
-                            finish(MobileSignInStatus.Linked(attempt.provider))
+                            report(attempt, MobileSignInStatus.Linked(attempt.provider))
                             return@launch
                         }
                         val login = attempt.connection.exchangeSignIn(result.value, attempt.verifier)
-                        finish(when (login) {
+                        report(attempt, when (login) {
                             is LoginResult.Accepted -> MobileSignInStatus.Idle
-                            is LoginResult.Challenge -> if (connections.active.value?.connection === attempt.connection) {
-                                MobileSignInStatus.Challenge(attempt.connection, login.token)
-                            } else MobileSignInStatus.Idle
+                            is LoginResult.Challenge -> MobileSignInStatus.Challenge(attempt.connection, login.token)
                         })
                     } catch (e: CancellationException) {
                         finish()
                         throw e
                     } catch (e: Exception) {
-                        finish(MobileSignInStatus.Failed(e.toFailure()))
+                        report(attempt, MobileSignInStatus.Failed(e.toFailure()))
                     }
                 }
             }
@@ -163,6 +166,19 @@ internal class MobileSignIn(private val connections: Connections, private val li
     fun cancel() {
         if (progress.value != MobileSignInStatus.Exchanging) finish()
     }
+
+    /** A screen that shows the result is open. */
+    fun watch() { watched = true }
+
+    /** The screen is gone. An open browser can still come back, and what the server is finishing ends without a message. */
+    fun leave() {
+        watched = false
+        if (pending == null) cancel()
+    }
+
+    // The result says nothing to another account or server, or to a screen opened later.
+    private fun report(attempt: Pending, result: MobileSignInStatus) =
+        finish(if (watched && active()?.let(attempt::belongsTo) == true) result else MobileSignInStatus.Idle)
 
     private fun finish(result: MobileSignInStatus = MobileSignInStatus.Idle) {
         pending = null

@@ -2957,9 +2957,9 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "No access token, or session_required: the refresh cookie is missing, expired, or revoked",
                         "schema": {
-                            "type": "string"
+                            "$ref": "#/definitions/apiserver.mobileOAuthError"
                         }
                     },
                     "403": {
@@ -2969,7 +2969,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "The provider account is connected to another user, or the user has another account of this provider",
+                        "description": "already_linked: the provider account is connected to another user. second_account: the user has another account of this provider",
                         "schema": {
                             "$ref": "#/definitions/apiserver.mobileOAuthError"
                         }

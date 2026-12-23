@@ -4,41 +4,28 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.provider.MediaStore
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.*
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
-class InventorySmokeTest {
-    // Queue recompositions so test frames cannot re-enter a dialog's active measure pass.
-    @OptIn(ExperimentalTestApi::class)
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>(effectContext = StandardTestDispatcher())
-
+class InventorySmokeTest : SmokeTest() {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private val device get() = UiDevice.getInstance(instrumentation)
-    private val password = "TestPassword123"
 
     @Test fun importPhotoSaveReopenAndReadOnTablet() {
         val arguments = InstrumentationRegistry.getArguments()
-        val rawEndpoint = arguments.getString("server")
-        assumeTrue("Set the isolated Android smoke backend with -e server", !rawEndpoint.isNullOrBlank())
-        val address = rawEndpoint!!
+        val address = server()
         val endpoint = Endpoint.parse(address, allowLocalHttp = true)
         val helper = Connection(endpoint)
         val photo = addPhoto()
@@ -214,18 +201,8 @@ class InventorySmokeTest {
         waitForTag("search")
     }
 
-    private fun search(value: String) {
-        waitForTag("search")
-        ui.onNodeWithTag("search").performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
-        waitFor(value)
-    }
-
     // The bar covers the top of the list, so the pull starts below it.
     private fun refreshItem() = ui.onNodeWithTag("inventory-details").performTouchInput { swipeDown(startY = height * 0.4f, durationMillis = 600) }
-
-    private fun waitForTag(tag: String) = ui.waitUntil(conditionDescription = "the $tag is on the screen", timeoutMillis = 30_000) {
-        ui.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-    }
 
     private fun waitForPhoto() = waitForTag("inventory-detail-photo")
 
@@ -284,43 +261,5 @@ class InventorySmokeTest {
         thumbnail!!.click()
         // The picker takes several photos, so the choice is confirmed.
         device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(Add|Done).*"))), 8_000)?.click()
-    }
-
-    private fun hasLabel(label: String) = hasText(label) or hasContentDescription(label)
-
-    private fun field(label: String): SemanticsNodeInteraction {
-        val matcher = hasSetTextAction() and hasText(label, substring = true) and isEnabled()
-        val fields = ui.onAllNodes(matcher)
-        ui.waitUntil(conditionDescription = "editable field $label", timeoutMillis = 20_000) {
-            fields.fetchSemanticsNodes().isNotEmpty()
-        }
-        return ui.onNode(matcher)
-    }
-
-    private fun fill(label: String, value: String) {
-        field(label).performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
-    }
-
-    private fun waitFor(label: String) {
-        try {
-            ui.waitUntil(conditionDescription = "text $label", timeoutMillis = 30_000) {
-                ui.onAllNodes(hasLabel(label)).fetchSemanticsNodes().isNotEmpty()
-            }
-        } catch (error: ComposeTimeoutException) {
-            val screen = ui.onRoot().printToString(maxDepth = 5)
-            throw AssertionError("Expected '$label' on the current screen:\n$screen", error)
-        }
-    }
-    private fun waitForTextPart(label: String) = ui.waitUntil(20_000) {
-        ui.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
-    }
-    private fun click(label: String, last: Boolean = false) {
-        val button = hasLabel(label) and hasClickAction() and
-            !hasSetTextAction() and isEnabled()
-        val buttons = ui.onAllNodes(button)
-        ui.waitUntil(conditionDescription = "clickable control $label", timeoutMillis = 20_000) {
-            buttons.fetchSemanticsNodes().isNotEmpty()
-        }
-        (if (last) buttons.onLast() else buttons.onFirst()).performSemanticsAction(SemanticsActions.OnClick) { it() }
     }
 }

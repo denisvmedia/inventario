@@ -1229,6 +1229,18 @@ func TestOAuthCallback_ExistingIdentity_CrossTenant_Refused(t *testing.T) {
 	c.Assert(events[0].TenantID, qt.Equals, oauthTestTenantID)
 }
 
+func TestOAuthLinkCallback_BlockedUser_Refused(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	user := f.seedUser("blocked@example.com", false)
+
+	state := f.signState(models.OAuthProviderGoogle, user.ID)
+	rec := f.callCallback(models.OAuthProviderGoogle, state, "code-link-blocked", state)
+
+	c.Assert(rec.Code, qt.Equals, http.StatusForbidden)
+	c.Assert(f.listIdentities(user), qt.HasLen, 0)
+}
+
 func TestOAuthLinkCallback_CrossTenant_Refused(t *testing.T) {
 	// Link state mints LinkUserID pointing at a user on a foreign tenant.
 	// Even though the user row exists and is active, the callback's tenant

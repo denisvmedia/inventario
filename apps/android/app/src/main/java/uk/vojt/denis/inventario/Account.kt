@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.graphics.Bitmap
@@ -535,15 +536,19 @@ internal fun ConnectedScreen(api: InventoryApi, link: MobileSignIn, message: Sna
     val exchanging = status == MobileSignInStatus.Exchanging
     var leaving by remember { mutableStateOf<SignInProvider?>(null) }
     fun close() { leaving = null; mutation.reset() }
-    fun leave() { link.cancel(); back() }
     BackHandler(waiting) { link.cancel() }
+    DisposableEffect(link) {
+        link.watch()
+        onDispose { if ((context as? Activity)?.isChangingConfigurations != true) link.leave() }
+    }
     LaunchedEffect(status) {
+        if ((status as? MobileSignInStatus.Failed)?.failure == Failure.SsoSecondAccount) reload()
         val provider = (status as? MobileSignInStatus.Linked)?.provider ?: return@LaunchedEffect
         link.cancel()
         reload()
         scope.launch { message.showSnackbar(resources.getString(R.string.connected_done, provider.label)) }
     }
-    AppScreen({ ScreenTitle(stringResource(R.string.connected_accounts)) }, back = ::leave) { padding ->
+    AppScreen({ ScreenTitle(stringResource(R.string.connected_accounts)) }, back = { link.cancel(); back() }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -31,6 +31,12 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "cs", "ru")
     }
+    // Two apps from one code base: one for inventories, one for the people who run a server.
+    flavorDimensions += "app"
+    productFlavors {
+        create("inventory") { isDefault = true }
+        create("admin") { applicationIdSuffix = ".admin" }
+    }
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
