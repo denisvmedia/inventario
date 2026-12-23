@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -113,12 +114,7 @@ internal fun OperatorSignIn(connection: Connection, locked: Boolean, changeServe
     }
     val ready = !mutation.busy && if (second) code.isNotBlank() else email.isNotBlank() && password.isNotBlank()
     SingleForm(stringResource(if (second) R.string.mfa_title else R.string.sign_in), stringResource(R.string.office_sign_in_intro).takeUnless { second }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlyphIcon(Glyph.Server, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(connection.endpoint.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            TextButton(changeServer, enabled = !mutation.busy) { Text(stringResource(R.string.change_server)) }
-        }
+        ServerRow(connection.endpoint, !mutation.busy, changeServer)
         if (second) CodeFields(code, { code = it }, backup, { backup = it; code = ""; mutation.reset() }, !mutation.busy) { if (ready) submit() }
         else {
             EmailField(email, { email = it; mutation.reset() }, !mutation.busy, stringResource(R.string.operator_email))
@@ -202,12 +198,15 @@ internal fun OfficeTabs(
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
         header()
-        PrimaryTabRow(pager.currentPage, containerColor = MaterialTheme.colorScheme.surface) {
+        val tabs = @Composable {
             titles.forEachIndexed { index, title ->
                 Tab(pager.currentPage == index, { scope.launch { pager.animateScrollToPage(index) } }, text = { Text(stringResource(title), maxLines = 1) },
                     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        val surface = MaterialTheme.colorScheme.surface
+        if (LocalDensity.current.largeText) PrimaryScrollableTabRow(pager.currentPage, edgePadding = 8.dp, containerColor = surface, tabs = tabs)
+        else PrimaryTabRow(pager.currentPage, containerColor = surface, tabs = tabs)
         HorizontalPager(pager, Modifier.fillMaxSize()) { page(it, padding.calculateBottomPadding() + 88.dp) }
     }
 }
@@ -527,7 +526,8 @@ internal fun ActingBanner(current: Active, acting: Acting) {
             .padding(start = 16.dp, end = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlyphIcon(Glyph.Shield, Modifier.size(20.dp))
-            Text(stringResource(R.string.acting_as, name), Modifier.weight(1f), maxLines = 2, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.acting_as, name), Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelLarge)
             val minutes = (left.coerceAtLeast(0) / 1000).let { "%d:%02d".format(it / 60, it % 60) }
             val description = stringResource(R.string.acting_left, minutes)
             Text(minutes, Modifier.semantics { contentDescription = description }, style = MaterialTheme.typography.labelLarge)

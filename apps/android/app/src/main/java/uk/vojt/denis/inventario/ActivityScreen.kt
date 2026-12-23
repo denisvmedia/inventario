@@ -143,7 +143,7 @@ internal fun TrackingBadge(label: Int, warning: Boolean, modifier: Modifier = Mo
         contentColor = if (warning) colors.onErrorContainer else if (onSelected) colors.onSurface else colors.onSecondaryContainer,
     ) {
         Text(stringResource(label), Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

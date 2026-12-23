@@ -35,9 +35,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -143,21 +145,38 @@ internal fun PaddingValues.withButton(): PaddingValues {
     return PaddingValues(calculateStartPadding(direction), calculateTopPadding(), calculateEndPadding(direction), calculateBottomPadding() + 88.dp)
 }
 
+/** Whether the phone's text size is so large that things which normally stand side by side need a line each. */
+internal val Density.largeText get() = fontScale >= LARGE_TEXT
+private const val LARGE_TEXT = 1.3f
+
 /** One column of rows on a phone, more of them on a wide screen. */
 internal val RowColumns = GridCells.Adaptive(340.dp)
 
-/** Item cards of a wide screen. */
-internal val CardColumns = GridCells.Adaptive(320.dp)
-internal val CardGap = 10.dp
-internal val CardHeight = 132.dp
+/** A phone on its side: a wide window with little height, where low cards show more items at once. */
+internal val lowCards @Composable get() = with(LocalDensity.current) {
+    !largeText && LocalWindowInfo.current.containerSize.height.toDp() < 480.dp
+}
 
-/** Three photos in a row on a phone, and larger ones where there is room. */
-internal val PhotoColumns = object : GridCells {
+/** Item cards of a wide screen. */
+private val CardWidth @Composable get() = if (LocalDensity.current.largeText) 440.dp else if (lowCards) 260.dp else 320.dp
+internal val CardColumns @Composable get() = GridCells.Adaptive(CardWidth)
+internal val CardGap = 10.dp
+internal val CardHeight @Composable get() = cardHeight(LocalDensity.current.fontScale, lowCards)
+internal val CardPhotoWidth @Composable get() = if (LocalDensity.current.largeText) 156.dp else if (lowCards) 104.dp else 132.dp
+
+/** Room for the padding of a card and its lines of text: the name in two lines, or in one on a low card, the place, the label, and the value. */
+internal fun cardHeight(fontScale: Float, low: Boolean): Dp =
+    maxOf(22.dp + (if (low) 80.dp else 104.dp) * fontScale, if (fontScale >= LARGE_TEXT) 184.dp else if (low) 104.dp else 132.dp)
+
+/** Three photos in a row on a phone, and larger ones where there is room or where the text below them is large. Never fewer than two. */
+internal data class PhotoGrid(private val low: Boolean) : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val least = if (availableSize < 520.dp.roundToPx()) 108.dp else 156.dp
-        return with(GridCells.Adaptive(least)) { calculateCrossAxisCellSizes(availableSize, spacing) }
+        val wanted = if ((low || availableSize < 520.dp.roundToPx()) && !largeText) 108.dp else 156.dp
+        val least = wanted.roundToPx().coerceAtMost((availableSize - spacing) / 2).coerceAtLeast(1)
+        return with(GridCells.Adaptive(least.toDp())) { calculateCrossAxisCellSizes(availableSize, spacing) }
     }
 }
+internal val PhotoColumns @Composable get() = PhotoGrid(lowCards)
 internal val FullRow: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
 
 /** Pull to refresh with its spinner below the app bar. */
@@ -343,7 +362,7 @@ internal fun SkeletonCards() = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val pulse by rememberInfiniteTransition(label = "loading").animateFloat(
         0.45f, 1f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "loading",
     )
-    val columns = ((maxWidth + CardGap) / (320.dp + CardGap)).toInt().coerceAtLeast(1)
+    val columns = ((maxWidth + CardGap) / (CardWidth + CardGap)).toInt().coerceAtLeast(1)
     Column(Modifier.graphicsLayer { alpha = pulse }.padding(top = CardGap), verticalArrangement = Arrangement.spacedBy(CardGap)) {
         repeat(6) {
             Row(horizontalArrangement = Arrangement.spacedBy(CardGap)) {

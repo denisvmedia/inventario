@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -162,8 +163,13 @@ internal fun Avatar(name: String, size: Dp, label: String, modifier: Modifier = 
     val initials = name.split(' ', '.', '@').filter(String::isNotBlank).take(2).joinToString("") { it.take(1).uppercase() }
     Box(modifier.size(size).clip(CircleShape).background(colors.primary), contentAlignment = Alignment.Center) {
         if (picture != null) Image(picture.asImageBitmap(), label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(initials, Modifier.clearAndSetSemantics { contentDescription = label }, color = colors.onPrimary, maxLines = 1,
-            style = if (size > 64.dp) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.labelLarge)
+        else {
+            val style = if (size > 64.dp) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.labelLarge
+            // The circle does not grow with the phone's text size.
+            val letters = with(LocalDensity.current) { minOf(style.fontSize.toPx(), size.toPx() * 0.45f).toSp() }
+            Text(initials, Modifier.clearAndSetSemantics { contentDescription = label }, color = colors.onPrimary, fontSize = letters,
+                maxLines = 1, softWrap = false, style = style)
+        }
     }
 }
 

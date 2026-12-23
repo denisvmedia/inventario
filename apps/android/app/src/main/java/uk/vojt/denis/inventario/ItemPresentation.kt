@@ -106,7 +106,7 @@ internal fun InventoryCard(
             .clip(RoundedCornerShape(18.dp)).background(if (picked == true) colors.secondaryContainer else colors.surfaceContainerLow)
             .pressable(open, hold),
     ) {
-        Box(Modifier.size(CardHeight).background(colors.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(CardPhotoWidth).fillMaxHeight().background(colors.surfaceContainerHigh), contentAlignment = Alignment.Center) {
             if (photo != null) Image(
                 photo.asImageBitmap(), null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().sharedPhoto(item.cover?.let { photoKey(item.id, it.fileId) }).testTag("inventory-card-photo"),
@@ -117,7 +117,7 @@ internal fun InventoryCard(
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = if (lowCards) 1 else 2, overflow = TextOverflow.Ellipsis)
             if (location != null) Text(location, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.asset, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
