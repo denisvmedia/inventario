@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -143,18 +144,23 @@ internal fun PaddingValues.withButton(): PaddingValues {
     return PaddingValues(calculateStartPadding(direction), calculateTopPadding(), calculateEndPadding(direction), calculateBottomPadding() + 88.dp)
 }
 
+/** Whether the phone's text size is so large that things which normally stand side by side need a line each. */
+internal val Density.largeText get() = fontScale >= 1.3f
+
 /** One column of rows on a phone, more of them on a wide screen. */
 internal val RowColumns = GridCells.Adaptive(340.dp)
 
 /** Item cards of a wide screen. */
-internal val CardColumns = GridCells.Adaptive(320.dp)
+private val CardWidth @Composable get() = if (LocalDensity.current.largeText) 440.dp else 320.dp
+internal val CardColumns @Composable get() = GridCells.Adaptive(CardWidth)
 internal val CardGap = 10.dp
-internal val CardHeight = 132.dp
+internal val CardHeight @Composable get() = if (LocalDensity.current.largeText) 184.dp else 132.dp
+internal val CardPhotoWidth @Composable get() = if (LocalDensity.current.largeText) 156.dp else 132.dp
 
-/** Three photos in a row on a phone, and larger ones where there is room. */
+/** Three photos in a row on a phone, and larger ones where there is room or where the text below them is large. */
 internal val PhotoColumns = object : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
-        val least = if (availableSize < 520.dp.roundToPx()) 108.dp else 156.dp
+        val least = if (availableSize < 520.dp.roundToPx() && !largeText) 108.dp else 156.dp
         return with(GridCells.Adaptive(least)) { calculateCrossAxisCellSizes(availableSize, spacing) }
     }
 }
@@ -343,7 +349,7 @@ internal fun SkeletonCards() = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val pulse by rememberInfiniteTransition(label = "loading").animateFloat(
         0.45f, 1f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "loading",
     )
-    val columns = ((maxWidth + CardGap) / (320.dp + CardGap)).toInt().coerceAtLeast(1)
+    val columns = ((maxWidth + CardGap) / (CardWidth + CardGap)).toInt().coerceAtLeast(1)
     Column(Modifier.graphicsLayer { alpha = pulse }.padding(top = CardGap), verticalArrangement = Arrangement.spacedBy(CardGap)) {
         repeat(6) {
             Row(horizontalArrangement = Arrangement.spacedBy(CardGap)) {

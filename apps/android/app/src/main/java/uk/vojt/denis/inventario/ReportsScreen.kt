@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -119,9 +120,16 @@ internal fun ReportsScreen(
                             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
                     SectionTitle(stringResource(R.string.report_warranty))
-                    Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(WarrantyState.Active to data.warranted, WarrantyState.Expiring to data.expiring,
-                            WarrantyState.Expired to data.expired).forEach { (state, count) ->
+                    val warranties = listOf(WarrantyState.Active to data.warranted, WarrantyState.Expiring to data.expiring,
+                        WarrantyState.Expired to data.expired)
+                    if (LocalDensity.current.largeText) warranties.forEach { (state, count) ->
+                        ListItem(
+                            headlineContent = { Text(stringResource(state.label)) },
+                            trailingContent = { Text(count.toString(), style = MaterialTheme.typography.titleMedium) },
+                            modifier = Modifier.clickable { show(CatalogQuery(warranty = state.code)) },
+                        )
+                    } else Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        warranties.forEach { (state, count) ->
                             Surface({ show(CatalogQuery(warranty = state.code)) }, Modifier.weight(1f).fillMaxHeight(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer) {
                                 Column(Modifier.padding(12.dp)) {
                                     Text(count.toString(), style = MaterialTheme.typography.headlineSmall)

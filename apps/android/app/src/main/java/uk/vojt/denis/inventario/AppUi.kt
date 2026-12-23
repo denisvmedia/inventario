@@ -23,12 +23,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -233,6 +237,20 @@ private enum class Tab(
     Activity("activity", R.string.activity, R.drawable.ic_activity, R.drawable.ic_activity_filled),
     Files("files", R.string.files, R.drawable.ic_documents, R.drawable.ic_documents_filled),
     Inbox("inbox", R.string.inbox, R.drawable.ic_inbox, R.drawable.ic_inbox_filled),
+}
+
+/** The style of the bottom bar's labels: the phone's text size, or the largest one at which every label fits its [room]. */
+@Composable
+private fun tabLabelStyle(room: Dp): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val titles = Tab.entries.map { stringResource(it.title) }
+    val usual = MaterialTheme.typography.labelMedium
+    val limit = with(LocalDensity.current) { (room - 4.dp).toPx() }
+    fun widest(style: TextStyle) = titles.maxOf { measurer.measure(it, style, softWrap = false).size.width }
+    if (widest(usual) <= limit) return usual
+    val tight = usual.copy(letterSpacing = 0.sp)
+    val size = with(LocalDensity.current) { (tight.fontSize.toPx() * (limit / widest(tight)).coerceAtMost(1f)).toSp() }
+    return tight.copy(fontSize = size, lineHeight = size * 1.33f)
 }
 
 private const val SETTINGS = "settings"
@@ -662,8 +680,9 @@ private fun InventoryWorkspace(
         AnimatedVisibility(!rail && root, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
             ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                val style = tabLabelStyle(this@BoxWithConstraints.maxWidth / Tab.entries.size)
                 Tab.entries.forEach { tab ->
-                    ShortNavigationBarItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title), maxLines = 1) },
+                    ShortNavigationBarItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title), style = style, maxLines = 1) },
                         icon = { TabIcon(tab, chosen == tab, marks(tab)) })
                 }
             }

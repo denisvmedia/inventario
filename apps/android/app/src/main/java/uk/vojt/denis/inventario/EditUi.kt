@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -414,7 +415,7 @@ internal fun ItemEditor(
                     FormField(form.name, { edit(form.copy(name = it.takeRunes(255)), "name") }, R.string.item_name, editable,
                         "name" in suggested, Modifier.fillMaxWidth().focusWhenAsked("name"), capitalize = true,
                         problem = R.string.name_needed.takeIf { asked?.field == "name" && form.name.isBlank() })
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FieldRow {
                         val type = itemTypes.firstOrNull { it.slug == form.type }
                         PickField(type?.let { itemTypeLabel(it) } ?: form.type, stringResource(R.string.filter_type), itemGlyph(form.type),
                             editable && itemTypes.isNotEmpty(), Modifier.weight(1f), "type" in suggested) { picking = "type" }
@@ -426,7 +427,7 @@ internal fun ItemEditor(
                     PickField(areas.firstOrNull { it.id == form.area }?.let { areaName(it, places) }
                         ?: stringResource(if (form.area.isEmpty()) R.string.unassigned else R.string.area),
                         stringResource(R.string.area), Glyph.Place, editable) { picking = "area" }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FieldRow {
                         FormField(form.brand, { edit(form.copy(brand = it), "brand") }, R.string.brand, editable, "brand" in suggested,
                             Modifier.weight(1f), capitalize = true)
                         FormField(form.model, { edit(form.copy(model = it), "model") }, R.string.model, editable, "model" in suggested,
@@ -589,7 +590,7 @@ private fun PurchaseSection(
             modifier = Modifier.clickable(onClick = toggle),
         )
         if (open) Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FieldRow {
                 FormField(form.price, { edit(form.copy(price = it.take(20)), "original_price") }, R.string.purchase_price, enabled,
                     "original_price" in suggested, Modifier.weight(1f).focusWhenAsked("price"), KeyboardType.Decimal,
                     problem = R.string.amount_error.takeIf { !form.price.isAmount() })
@@ -695,7 +696,7 @@ private fun CustomInputs(
             "item_link" -> LinkedItemField(value, name, enabled, api, group) { choosing = field.id }
             "money" -> {
                 val money = values.optJSONObject(field.id)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FieldRow {
                     val amount = money?.text("amount").orEmpty()
                     val code = money?.text("currency")?.ifBlank { null } ?: currency
                     FormInput(amount, name, enabled, KeyboardType.Decimal, Modifier.weight(1f).focusWhenAsked(field.id),
@@ -784,6 +785,15 @@ private fun FormField(
 @Composable
 private fun SuggestionMark() = GlyphIcon(Glyph.Sparkle, Modifier.size(18.dp), stringResource(R.string.suggested),
     MaterialTheme.colorScheme.primary)
+
+/** Fields side by side, or below each other when the text is large. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FieldRow(content: @Composable RowScope.() -> Unit) {
+    val gap = Arrangement.spacedBy(12.dp)
+    if (LocalDensity.current.largeText) FlowRow(verticalArrangement = gap, maxItemsInEachRow = 1) { content() }
+    else Row(horizontalArrangement = gap, content = content)
+}
 
 /** Looks like the text fields around it and opens a sheet. */
 @Composable
