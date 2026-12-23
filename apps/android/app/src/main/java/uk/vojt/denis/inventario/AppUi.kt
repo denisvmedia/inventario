@@ -602,7 +602,7 @@ private fun InventoryWorkspace(
                     composable("sessions") { Pane { SessionsScreen(api) { nav.popBackStack() } } }
                     composable("login-history") { Pane { LoginHistoryScreen(api) { nav.popBackStack() } } }
                     composable("api-tokens") { Pane { ApiTokensScreen(api, groups, message) { nav.popBackStack() } } }
-                    composable("connected") { Pane { ConnectedScreen(api) { nav.popBackStack() } } }
+                    composable("connected") { Pane { ConnectedScreen(api, context.mobileLink, message, active.borrowed) { nav.popBackStack() } } }
                     composable("personal-export") { Pane { PersonalExportScreen(api, message) { nav.popBackStack() } } }
                     composable("about") { Pane { AboutScreen { nav.popBackStack() } } }
                     composable("new") { Pane { if (group.canWrite) editor(null, null) } }

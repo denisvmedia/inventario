@@ -1047,6 +1047,22 @@ func TestOAuthLinkCallback_ProviderAccountOnDifferentUser_Conflicts(t *testing.T
 	c.Assert(aliceRows, qt.HasLen, 0)
 }
 
+func TestOAuthLinkCallback_SecondAccountOfTheProvider_Conflicts(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	alice := f.seedUser("alice@example.com", true)
+	f.seedIdentity(alice, models.OAuthProviderGoogle, "google-sub-other", "alice@example.com")
+
+	state := f.signState(models.OAuthProviderGoogle, alice.ID)
+	rec := f.callCallback(models.OAuthProviderGoogle, state, "code-second-account", state)
+
+	c.Assert(rec.Code, qt.Equals, http.StatusConflict)
+	c.Assert(rec.Body.String(), qt.Contains, "Unlink it first")
+	rows := f.listIdentities(alice)
+	c.Assert(rows, qt.HasLen, 1)
+	c.Assert(rows[0].ProviderUserID, qt.Equals, "google-sub-other")
+}
+
 func TestOAuthLinkCallback_Success_WritesAuditAndLoginEvent(t *testing.T) {
 	// SEC-3 + REV-8: the link success path emits an audit row
 	// (oauth_link_added) and a login_event with outcome=identity_linked.
@@ -1211,6 +1227,18 @@ func TestOAuthCallback_ExistingIdentity_CrossTenant_Refused(t *testing.T) {
 	c.Assert(events, qt.HasLen, 1)
 	c.Assert(events[0].Outcome, qt.Equals, models.LoginOutcomeTenantMismatch)
 	c.Assert(events[0].TenantID, qt.Equals, oauthTestTenantID)
+}
+
+func TestOAuthLinkCallback_BlockedUser_Refused(t *testing.T) {
+	c := qt.New(t)
+	f := newOAuthFixture(t, oauthFixtureOpts{})
+	user := f.seedUser("blocked@example.com", false)
+
+	state := f.signState(models.OAuthProviderGoogle, user.ID)
+	rec := f.callCallback(models.OAuthProviderGoogle, state, "code-link-blocked", state)
+
+	c.Assert(rec.Code, qt.Equals, http.StatusForbidden)
+	c.Assert(f.listIdentities(user), qt.HasLen, 0)
 }
 
 func TestOAuthLinkCallback_CrossTenant_Refused(t *testing.T) {

@@ -213,7 +213,7 @@
     <string name="sso_unavailable">Poskytovatel přihlášení není dostupný. Zkuste to za chvíli.</string>
     <string name="sso_expired">Platnost tohoto pokusu vypršela nebo již byl použit. Začněte znovu.</string>
     <string name="sso_browser">Chcete-li se přihlásit přes tohoto poskytovatele, nainstalujte nebo povolte prohlížeč.</string>
-    <string name="sso_link_required">Nejprve se přihlaste heslem a pak připojte poskytovatele v části Propojené účty ve webové aplikaci.</string>
+    <string name="sso_link_required">Nejdřív se přihlaste heslem a potom tohoto poskytovatele propojte ve svém účtu v části Propojené účty.</string>
     <string name="sso_pending_approval">Váš účet čeká na schválení správcem.</string>
     <string name="activity">Aktivita</string>
     <string name="add">Přidat</string>
@@ -854,7 +854,14 @@
     <string name="save_to_phone">Uložit do telefonu</string>
     <string name="connected_accounts">Propojené účty</string>
     <string name="connected_none">Žádné</string>
-    <string name="connected_hint">Tyto účty otevřou váš účet Inventario bez jeho hesla. Účet propojíte tak, že se jím jednou přihlásíte. Musí mít stejnou e-mailovou adresu.</string>
+    <string name="connected_hint">Tyto účty otevřou váš účet Inventario bez jeho hesla.</string>
+    <string name="connected_by_sign_in">Tento server propojuje účty jen na své webové stránce.</string>
+    <string name="connected_not">Nepropojeno</string>
+    <string name="connect_provider">Propojit</string>
+    <string name="connected_finishing">Účet se propojuje…</string>
+    <string name="connected_done">Účet %s je propojený</string>
+    <string name="sso_taken">Tento účet je už propojený s jiným účtem Inventario. Nejdřív ho odpojte tam.</string>
+    <string name="sso_second_account">Už tu máte jiný účet tohoto poskytovatele. Nejdřív ho odpojte.</string>
     <string name="disconnect">Odpojit</string>
     <string name="disconnect_confirmation">Přes %s se už nepřihlásíte. Samotný účet zůstane.</string>
     <string name="error_last_sign_in">Jinak se přihlásit nemůžete. Nejdřív si nastavte heslo nebo propojte jiný účet.</string>

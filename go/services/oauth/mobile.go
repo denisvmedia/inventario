@@ -22,6 +22,8 @@ type MobileState struct {
 	Challenge string `json:"ch"`
 	AppState  string `json:"s"`
 	Debug     bool   `json:"d,omitempty"`
+	// Purpose is empty for signing in. A grant serves only the purpose it was started for.
+	Purpose   string `json:"u,omitempty"`
 	ExpiresAt int64  `json:"exp"`
 }
 

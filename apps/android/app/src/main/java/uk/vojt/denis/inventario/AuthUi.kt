@@ -53,6 +53,8 @@ internal fun Failure.message(): Int = when (this) {
     Failure.SsoExpired -> R.string.sso_expired
     Failure.SsoBrowser -> R.string.sso_browser
     Failure.SsoLinkRequired -> R.string.sso_link_required
+    Failure.SsoTaken -> R.string.sso_taken
+    Failure.SsoSecondAccount -> R.string.sso_second_account
     Failure.SsoPendingApproval -> R.string.sso_pending_approval
     Failure.ExportChanged -> R.string.export_changed
     Failure.BatchChanged -> R.string.batch_changed
@@ -205,7 +207,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
     val mobileStatus by mobileSignIn.status.collectAsStateWithLifecycle()
     val waiting = mobileStatus == MobileSignInStatus.Waiting
     val exchanging = mobileStatus == MobileSignInStatus.Exchanging
-    val providers = rememberLoaded(active.connection) { active.connection.signInProviders() }
+    val providers = rememberLoaded(active.connection) { active.connection.signInOptions().providers }
     if (providers.failure == Failure.Network) OnConnected(providers.reload)
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }

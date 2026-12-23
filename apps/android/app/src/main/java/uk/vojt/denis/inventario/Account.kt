@@ -1,10 +1,12 @@
 package uk.vojt.denis.inventario
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,12 +36,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -66,8 +72,8 @@ internal fun AccountScreen(
     val (mfa, _, reloadMfa) = rememberLoaded { api.call("auth", "mfa", "status") }
     // Null on a server without other ways to sign in.
     val (connected) = rememberLoaded {
-        val linked = api.linkedProviders().joinToString { it.first.label }
-        linked.takeIf { it.isNotBlank() || api.connection.signInProviders().isNotEmpty() }
+        val accounts = api.connectedAccounts()
+        accounts.linked.joinToString { it.first.label }.takeIf { it.isNotBlank() || accounts.free.isNotEmpty() }
     }
     var picture by LocalPortrait.current
     var step by rememberSaveable { mutableStateOf("") }
@@ -514,24 +520,68 @@ internal fun jobState(status: String) = when (status) {
 @Composable
 internal fun sizeText(bytes: Long): String = android.text.format.Formatter.formatShortFileSize(LocalContext.current, bytes)
 
+/** The outside accounts that open this one, with their email addresses, and the [free] providers that do not yet. */
+internal class ConnectedAccounts(val linked: List<Pair<SignInProvider, String>>, val free: List<SignInProvider>, val canLink: Boolean)
+
 /** Google, GitHub and the like that open this account. */
 @Composable
-internal fun ConnectedScreen(api: InventoryApi, back: () -> Unit) {
+internal fun ConnectedScreen(api: InventoryApi, link: MobileSignIn, message: SnackbarHostState, borrowed: Boolean, back: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     val mutation = rememberMutation()
-    val (rows, failure, reload) = rememberLoaded { api.linkedProviders() }
+    val (accounts, failure, reload) = rememberLoaded { api.connectedAccounts() }
+    val status by link.status.collectAsStateWithLifecycle()
+    val waiting = status == MobileSignInStatus.Waiting
+    val exchanging = status == MobileSignInStatus.Exchanging
     var leaving by remember { mutableStateOf<SignInProvider?>(null) }
     fun close() { leaving = null; mutation.reset() }
-    AppScreen({ ScreenTitle(stringResource(R.string.connected_accounts)) }, back = back) { padding ->
+    BackHandler(waiting) { link.cancel() }
+    DisposableEffect(link) {
+        link.watch()
+        onDispose { if ((context as? Activity)?.isChangingConfigurations != true) link.leave() }
+    }
+    LaunchedEffect(status) {
+        if ((status as? MobileSignInStatus.Failed)?.failure == Failure.SsoSecondAccount) reload()
+        val provider = (status as? MobileSignInStatus.Linked)?.provider ?: return@LaunchedEffect
+        link.cancel()
+        reload()
+        scope.launch { message.showSnackbar(resources.getString(R.string.connected_done, provider.label)) }
+    }
+    AppScreen({ ScreenTitle(stringResource(R.string.connected_accounts)) }, back = { link.cancel(); back() }) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             item {
-                Text(stringResource(R.string.connected_hint), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.connected_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (accounts != null && accounts.free.isNotEmpty() && !accounts.canLink)
+                        Text(stringResource(R.string.connected_by_sign_in), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ErrorText((status as? MobileSignInStatus.Failed)?.failure)
+                }
+                if (waiting || exchanging) Column(Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(stringResource(if (waiting) R.string.sso_waiting else R.string.connected_finishing))
+                    if (waiting) TextButton(link::cancel) { Text(stringResource(R.string.cancel)) }
+                    else LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 16.dp))
+                }
                 FailureRow(failure, reload)
-                if (rows == null && failure == null) SkeletonRows(2)
+                if (accounts == null && failure == null) SkeletonRows(2)
             }
-            items(rows.orEmpty(), key = { it.first.name }) { (provider, email) ->
+            items(accounts?.linked.orEmpty(), key = { it.first.name }) { (provider, email) ->
                 ListItem(
                     headlineContent = { Text(provider.label) }, supportingContent = { Text(email) }, leadingContent = { GlyphTile(Glyph.Link) },
-                    trailingContent = { TextButton({ leaving = provider }) { Text(stringResource(R.string.disconnect)) } },
+                    // An operator who is signed in as the user does not change the ways to sign in.
+                    trailingContent = { if (!borrowed) TextButton({ leaving = provider }) { Text(stringResource(R.string.disconnect)) } },
+                    modifier = Modifier.animateItem(fadeInSpec = null),
+                )
+            }
+            items(accounts?.free.orEmpty(), key = { it.name }) { provider ->
+                ListItem(
+                    headlineContent = { Text(provider.label) }, supportingContent = { Text(stringResource(R.string.connected_not)) },
+                    leadingContent = { GlyphTile(Glyph.Link) },
+                    trailingContent = {
+                        if (accounts?.canLink == true && !borrowed) FilledTonalButton(
+                            { link.start(api.connection, provider) { openSignInBrowser(context, it) } }, enabled = !waiting && !exchanging,
+                        ) { Text(stringResource(R.string.connect_provider)) }
+                    },
                     modifier = Modifier.animateItem(fadeInSpec = null),
                 )
             }
@@ -540,7 +590,7 @@ internal fun ConnectedScreen(api: InventoryApi, back: () -> Unit) {
     leaving?.let { provider ->
         ConfirmInventoryAction(R.string.disconnect, stringResource(R.string.disconnect_confirmation, provider.label), mutation.busy,
             mutation.failure, ::close) {
-            mutation.run({ close(); reload() }) {
+            mutation.run({ close(); link.cancel(); reload() }) {
                 try {
                     api.remove("auth", "oauth", provider.name)
                 } catch (error: AppError) {

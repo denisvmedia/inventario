@@ -360,13 +360,14 @@ internal class InventoryApi(val connection: Connection) {
                 "meta" to if (image) "images" else "documents"))))
     }
 
-    /** The outside accounts that open this one, with their email addresses. */
-    suspend fun linkedProviders(): List<Pair<SignInProvider, String>> {
-        val labels = connection.signInProviders().associate { it.name to it.label } + mapOf("google" to "Google", "github" to "GitHub")
-        return call("auth", "oauth", "identities").optJSONArray("identities")?.objects().orEmpty().map {
+    suspend fun connectedAccounts(): ConnectedAccounts {
+        val options = connection.signInOptions()
+        val labels = options.providers.associate { it.name to it.label } + mapOf("google" to "Google", "github" to "GitHub")
+        val linked = call("auth", "oauth", "identities").optJSONArray("identities")?.objects().orEmpty().map {
             val name = it.getString("provider")
             SignInProvider(name, labels[name] ?: name) to it.optString("email")
         }
+        return ConnectedAccounts(linked, options.providers.filter { free -> linked.none { it.first.name == free.name } }, options.canLink)
     }
 
     suspend fun deleteAccount(password: String) {
