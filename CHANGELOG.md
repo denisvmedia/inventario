@@ -58,7 +58,7 @@ stays empty.
 - The picture of your account is on every tab of the Android app. It opens a
   menu with your inventories, so you can switch without going to **Settings**,
   and you stay on the same tab. With one inventory, it opens **Settings** at
-  once
+  once, and a wide screen shows only the **Settings** button at the side
   ([#3473](https://github.com/denisvmedia/inventario/pull/3473)).
 - The QR code in the search bar of the Android app is only there for people who
   cannot add items. For everybody else, **Scan item** reads labels too
