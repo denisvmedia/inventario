@@ -26,22 +26,17 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScreen(
-    current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: (() -> Unit)?, changeServer: () -> Unit, administer: () -> Unit, chooseGroup: () -> Unit,
+    current: Active, group: Group, api: InventoryApi, message: SnackbarHostState, back: (() -> Unit)?, changeServer: () -> Unit, chooseGroup: () -> Unit,
     signOut: suspend () -> Unit, open: (String) -> Unit,
 ) {
     val user = current.account ?: return
     val context = LocalContext.current
     val resources = LocalResources.current
-    val appearance = LocalAppearance.current
     val scope = rememberCoroutineScope()
     var writing by rememberSaveable { mutableStateOf(false) }
-    var theming by rememberSaveable { mutableStateOf(false) }
-    val themes = listOf(Choice("system", stringResource(R.string.theme_system)), Choice("light", stringResource(R.string.theme_light)),
-        Choice("dark", stringResource(R.string.theme_dark)))
     var deleting by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
-    var linkFailed by remember { mutableStateOf(false) }
     val mutation = rememberMutation()
     AppScreen(title = { ScreenTitle(stringResource(R.string.settings)) }, back = back, hidesOnScroll = false, fill = false) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
@@ -74,36 +69,9 @@ internal fun SettingsScreen(
             if (group.canManagePlaces) SettingsRow(Glyph.Backup, stringResource(R.string.web_backups), stringResource(R.string.backups_hint)) { open("backups") }
             if (group.canWrite) SettingsRow(Glyph.Delete, stringResource(R.string.trash), stringResource(R.string.trash_description)) { open("trash") }
             SectionLabel(stringResource(R.string.settings_app))
-            SettingsRow(Glyph.Lock, stringResource(R.string.app_lock), lockSummary(context.appLock.state)) { open("app-lock") }
-            SettingsRow(Glyph.Contrast, stringResource(R.string.theme), themes.first { it.key == appearance.theme }.label) { theming = true }
-            // The system keeps the language of one app since Android 13.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SettingsRow(Glyph.Translate, stringResource(R.string.language),
-                LocalLocale.current.platformLocale.run { getDisplayLanguage(this).replaceFirstChar { it.titlecase(this) } }) {
-                runCatching { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, "package:${context.packageName}".toUri())) }
+            AppSettings(current, changeServer.takeUnless { current.borrowed }, open) {
+                SettingsRow(Glyph.Mail, stringResource(R.string.feedback), stringResource(R.string.feedback_hint)) { writing = true }
             }
-            if (appearance.available) ListItem(
-                headlineContent = { Text(stringResource(R.string.wallpaper_colors)) },
-                supportingContent = { Text(stringResource(R.string.wallpaper_colors_hint)) },
-                leadingContent = { GlyphIcon(Glyph.Photo) },
-                trailingContent = { Switch(appearance.wallpaperColors, null) },
-                modifier = Modifier.toggleable(appearance.wallpaperColors, role = Role.Switch) { appearance.wallpaperColors = it },
-            )
-            if (!current.borrowed) {
-                SettingsRow(Glyph.Server, stringResource(R.string.server), current.connection.endpoint.label, changeServer)
-                SettingsRow(Glyph.Key, stringResource(R.string.office), stringResource(R.string.office_hint), administer)
-            }
-            SettingsRow(Glyph.Shield, stringResource(R.string.privacy), if (linkFailed) stringResource(R.string.error_open_link) else null) {
-                val language = Locale.getDefault().language
-                val localePath = if (language in setOf("cs", "ru")) "$language/" else ""
-                linkFailed = try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW,
-                        "https://denisvmedia.github.io/inventario/edge/${localePath}android/#privacy".toUri()))
-                    false
-                } catch (_: ActivityNotFoundException) { true }
-            }
-            SettingsRow(Glyph.Mail, stringResource(R.string.feedback), stringResource(R.string.feedback_hint)) { writing = true }
-            SettingsRow(Glyph.Info, stringResource(R.string.about_and_licenses),
-                stringResource(R.string.app_version, BuildConfig.VERSION_NAME)) { open("about") }
             // An operator who uses the app as somebody else ends that in the strip above.
             if (!current.borrowed) {
                 SectionLabel(stringResource(R.string.settings_account))
@@ -112,7 +80,6 @@ internal fun SettingsScreen(
             }
         }
     }
-    if (theming) ChoiceSheet(stringResource(R.string.theme), themes, appearance.theme, { theming = false }) { appearance.theme = it; theming = false }
     if (writing) FeedbackSheet(api, { writing = false }) {
         writing = false
         scope.launch { message.showSnackbar(resources.getString(R.string.feedback_sent)) }
@@ -143,6 +110,46 @@ internal fun SettingsScreen(
             dismissButton = { TextButton(enabled = !mutation.busy, onClick = ::close) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+/** The settings of the app itself. [changeServer] is null where the server cannot be changed, and [support] comes before the version. */
+@Composable
+internal fun AppSettings(current: Active, changeServer: (() -> Unit)?, open: (String) -> Unit, support: @Composable () -> Unit = {}) {
+    val context = LocalContext.current
+    val appearance = LocalAppearance.current
+    var theming by rememberSaveable { mutableStateOf(false) }
+    var linkFailed by remember { mutableStateOf(false) }
+    val guide = stringResource(R.string.guide_page)
+    val themes = listOf(Choice("system", stringResource(R.string.theme_system)), Choice("light", stringResource(R.string.theme_light)),
+        Choice("dark", stringResource(R.string.theme_dark)))
+    SettingsRow(Glyph.Lock, stringResource(R.string.app_lock), lockSummary(context.appLock.state)) { open("app-lock") }
+    SettingsRow(Glyph.Contrast, stringResource(R.string.theme), themes.first { it.key == appearance.theme }.label) { theming = true }
+    // The system keeps the language of one app since Android 13.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) SettingsRow(Glyph.Translate, stringResource(R.string.language),
+        LocalLocale.current.platformLocale.run { getDisplayLanguage(this).replaceFirstChar { it.titlecase(this) } }) {
+        runCatching { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, "package:${context.packageName}".toUri())) }
+    }
+    if (appearance.available) ListItem(
+        headlineContent = { Text(stringResource(R.string.wallpaper_colors)) },
+        supportingContent = { Text(stringResource(R.string.wallpaper_colors_hint)) },
+        leadingContent = { GlyphIcon(Glyph.Photo) },
+        trailingContent = { Switch(appearance.wallpaperColors, null) },
+        modifier = Modifier.toggleable(appearance.wallpaperColors, role = Role.Switch) { appearance.wallpaperColors = it },
+    )
+    if (changeServer != null) SettingsRow(Glyph.Server, stringResource(R.string.server), current.connection.endpoint.label, changeServer)
+    SettingsRow(Glyph.Shield, stringResource(R.string.privacy), if (linkFailed) stringResource(R.string.error_open_link) else null) {
+        val language = Locale.getDefault().language
+        val localePath = if (language in setOf("cs", "ru")) "$language/" else ""
+        linkFailed = try {
+            context.startActivity(Intent(Intent.ACTION_VIEW,
+                "https://denisvmedia.github.io/inventario/edge/$localePath$guide/#privacy".toUri()))
+            false
+        } catch (_: ActivityNotFoundException) { true }
+    }
+    support()
+    SettingsRow(Glyph.Info, stringResource(R.string.about_and_licenses),
+        stringResource(R.string.app_version, BuildConfig.VERSION_NAME)) { open("about") }
+    if (theming) ChoiceSheet(stringResource(R.string.theme), themes, appearance.theme, { theming = false }) { appearance.theme = it; theming = false }
 }
 
 @Composable

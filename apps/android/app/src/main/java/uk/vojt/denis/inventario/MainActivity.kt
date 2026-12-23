@@ -11,7 +11,9 @@ import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,12 +38,15 @@ class MainActivity : ComponentActivity() {
         val app = application as InventarioApplication
         acceptSignInReturn(intent)
         setContent {
+            // Compose follows the keyboard only while something on the screen uses its height. When the last such screen goes
+            // away as the keyboard closes, the next one keeps the old height. Reading it here keeps Compose following.
+            WindowInsets.ime
             // Nothing is loaded or shown until the first unlock.
             // After typing on a hardware keyboard Android focuses the first thing that can have the focus. Here it is the
             // screen itself, so a search field does not open the keyboard over the list.
             InventarioTheme {
                 Box(Modifier.fillMaxSize().focusTarget()) {
-                    if (opened) Inventario(app.connections, app.mobileSignIn) else Surface(Modifier.fillMaxSize()) {}
+                    if (opened) app.edition.Content() else Surface(Modifier.fillMaxSize()) {}
                 }
             }
         }
@@ -101,17 +106,18 @@ class MainActivity : ComponentActivity() {
 internal val Context.appLock get() = (applicationContext as InventarioApplication).lock
 
 class InventarioApplication : Application() {
-    internal val mobileSignIn by lazy { MobileSignIn(connections) }
+    internal val edition by lazy { edition() }
+    internal val mobileSignIn by lazy { MobileSignIn(edition.connections) }
     internal val lock by lazy { AppLock.on(this) }
 
     /** For work that goes on when its screen is closed. */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { connections.shown } }
-    internal val connections: Connections by lazy {
-        Connections(KeystoreStore(this)) {
-            lock.remove()
-            scope.launch { uploads.keepOnly { false } }
-            getSharedPreferences("inventory-display", MODE_PRIVATE).edit { remove(LAST_GROUP) }
-        }
+    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { edition.shown } }
+
+    /** Removes what a signed-out account leaves on this phone besides its session. */
+    internal fun signedOut() {
+        lock.remove()
+        scope.launch { uploads.keepOnly { false } }
+        getSharedPreferences("inventory-display", MODE_PRIVATE).edit { remove(LAST_GROUP) }
     }
 }

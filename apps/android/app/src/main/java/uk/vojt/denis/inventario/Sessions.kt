@@ -9,13 +9,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.security.KeyStore
-import java.io.IOException
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -64,7 +63,7 @@ internal class KeystoreStore(context: Context) : ConnectionStore {
 
     private fun encrypt(session: Session, endpoint: Endpoint): String {
         val plain = obj(
-            "id" to session.user.id, "name" to session.user.name, "email" to session.user.email,
+            "id" to session.user.id, "name" to session.user.name, "email" to session.user.email, "role" to session.user.role,
             "access" to session.access,
             "refresh" to session.refresh, "csrf" to session.csrf, "expires" to session.expiresAt,
         ).toString().toByteArray(Charsets.UTF_8)
@@ -92,27 +91,24 @@ internal class KeystoreStore(context: Context) : ConnectionStore {
     }
 }
 
-/** [until] is the end of a session that an operator holds as somebody else, or 0 for the owner of this phone. */
+/** [until] is the end of a session that an operator holds as somebody else, or 0 for the own session of this phone. */
 internal data class Active(val connection: Connection, val account: Account?, val scope: String, val until: Long = 0) {
     val borrowed get() = until > 0
 }
 
-/** [signedOut] runs after the owner signs out, not after a session expires. */
-internal class Connections(private val store: ConnectionStore, private val signedOut: () -> Unit = {}) {
+/** [signedOut] runs after signing out, not after a session expires. */
+internal class Connections(
+    private val store: ConnectionStore, val plane: Plane = Plane.Inventory, private val signedOut: () -> Unit = {},
+) {
     private val state = MutableStateFlow(store.read()?.let(::open))
     val active = state.asStateFlow()
+    private val replacing = Mutex()
 
-    // The two sessions of a server operator are only in memory: after a restart the operator signs in again.
-    private val operator = MutableStateFlow<Active?>(null)
-    private val acting = MutableStateFlow<Active?>(null)
-    val backOffice = operator.asStateFlow()
-    val borrowed = acting.asStateFlow()
-
-    /** The account whose inventories are on the screen. */
-    val shown get() = acting.value ?: state.value
+    /** The connection that is being replaced. The store already has its successor, so a late refresh does not write there. */
+    private var leaving: Connection? = null
 
     private fun open(value: SavedConnection) = Active(
-        Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting), value.session?.user, value.scope,
+        Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting, plane = plane), value.session?.user, value.scope,
     )
 
     // Closing a pooled TLS socket can write a close notification to the network.
@@ -126,17 +122,45 @@ internal class Connections(private val store: ConnectionStore, private val signe
         }
     }
 
-    suspend fun select(checked: Endpoint) {
-        if (state.value?.connection?.endpoint != checked) leaveBackOffice()
-        withContext(Dispatchers.IO) {
-            synchronized(this@Connections) {
-                if (state.value?.connection?.endpoint == checked) return@synchronized
-                val saved = SavedConnection(checked, UUID.randomUUID().toString(), null)
-                store.write(saved)
-                val previous = state.value
-                state.value = open(saved)
-                previous?.connection?.close()
-                closeBackOffice()
+    /** Uses another server from now on. The session on the previous one ends. */
+    suspend fun select(checked: Endpoint) = replacing.withLock {
+        val previous = state.value?.connection
+        if (previous?.endpoint != checked) replace(previous, checked)
+    }
+
+    suspend fun signOut(current: Active) = replacing.withLock {
+        // A server change that was under way has ended the session already.
+        if (state.value?.connection === current.connection) replace(current.connection, current.connection.endpoint, signedOut)
+        else signedOut()
+    }
+
+    private suspend fun replace(previous: Connection?, endpoint: Endpoint, done: () -> Unit = {}) {
+        if (previous?.beginSignOut() == false) return
+        val fresh = SavedConnection(endpoint, UUID.randomUUID().toString(), null)
+        // The phone forgets the session before the server ends it. The other way round, a failed write would bring back
+        // a session that no longer works.
+        try {
+            withContext(NonCancellable + Dispatchers.IO) {
+                synchronized(this@Connections) {
+                    store.write(fresh)
+                    leaving = previous
+                }
+            }
+        } catch (error: Exception) {
+            previous?.cancelSignOut()
+            throw error
+        }
+        try {
+            // A server that is offline or gone does not hold this up. The browser's session page ends the session later.
+            attempt({}) { withTimeoutOrNull(2500) { previous?.revokeSession() } }
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                synchronized(this@Connections) {
+                    leaving = null
+                    state.value = open(fresh)
+                    previous?.close()
+                    done()
+                }
             }
         }
     }
@@ -146,101 +170,13 @@ internal class Connections(private val store: ConnectionStore, private val signe
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
         // Clear the previous credential before the server can rotate it. A process
         // death or failed replacement write will require sign-in on next launch.
-        store.write(SavedConnection(owner.endpoint, current.scope, null))
+        if (owner !== leaving) store.write(SavedConnection(owner.endpoint, current.scope, null))
     }
 
     @Synchronized
     private fun sessionChanged(owner: Connection, session: Session?, refreshed: Boolean) {
         val current = state.value?.takeIf { it.connection === owner } ?: throw CancellationException()
-        if (!refreshed || session != null) store.write(SavedConnection(owner.endpoint, current.scope, session))
+        if (owner !== leaving && (!refreshed || session != null)) store.write(SavedConnection(owner.endpoint, current.scope, session))
         state.value = current.copy(account = session?.user)
-    }
-
-    /** Prepares the sign-in of an operator on the current server. */
-    fun openBackOffice() {
-        val endpoint = state.value?.connection?.endpoint ?: return
-        if (operator.value != null) return
-        val connection = Connection(endpoint, sessionChanged = { owner, session, _ ->
-            operator.update { if (it?.connection === owner) it.copy(account = session?.user) else it }
-        }, plane = Plane.Operator)
-        operator.value = Active(connection, null, UUID.randomUUID().toString())
-    }
-
-    suspend fun leaveBackOffice() {
-        stopActing()
-        val current = operator.value ?: return
-        try {
-            if (current.connection.beginSignOut()) withTimeoutOrNull(2500) { current.connection.revokeSession() }
-        } catch (_: IOException) {
-            // The session ends on this phone in any case.
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) { closeBackOffice() }
-        }
-    }
-
-    private fun closeBackOffice() {
-        acting.getAndUpdate { null }?.connection?.close()
-        operator.getAndUpdate { null }?.connection?.close()
-    }
-
-    /** Opens the app as the user [id], for as long as the server allows it. */
-    suspend fun actAs(id: String) {
-        val office = operator.value?.connection ?: return
-        val answer = office.api("admin", "users", id, "impersonate", method = "POST", body = JSONObject())
-        val until = System.currentTimeMillis() + answer.getLong("expires_in") * 1000
-        val session = Session(Wire.account(answer.getJSONObject("user")), answer.getString("access_token"), "", answer.text("csrf_token"), until)
-        val connection = Connection(office.endpoint, session, sessionChanged = { owner, next, _ ->
-            if (next == null) acting.update { if (it?.connection === owner) null else it }
-        })
-        acting.value = Active(connection, session.user, UUID.randomUUID().toString(), until)
-    }
-
-    /** Returns to the operator's own session. The server ends the other one by itself if it cannot be reached. */
-    suspend fun stopActing() {
-        val current = acting.value ?: return
-        try {
-            withTimeoutOrNull(2500) { current.connection.api("admin", "impersonation", "end", method = "POST") }
-        } catch (_: IOException) {
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) {
-                acting.compareAndSet(current, null)
-                current.connection.close()
-            }
-        }
-    }
-
-    /** Ends every session on this phone, also an operator's when the owner's own session has expired. */
-    suspend fun signOutAll() {
-        leaveBackOffice()
-        state.value?.takeIf { it.account != null }?.let { signOut(it) }
-    }
-
-    suspend fun signOut(current: Active) {
-        if (!current.connection.beginSignOut()) return
-        leaveBackOffice()
-        // Try revocation briefly. Local credential removal also works offline.
-        try {
-            withTimeoutOrNull(2500) { current.connection.revokeSession() }
-        } catch (_: IOException) {
-            // An offline server can be reached from its browser's session page later.
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) {
-                synchronized(this@Connections) {
-                    if (state.value?.connection === current.connection) {
-                        val cleared = SavedConnection(current.connection.endpoint, UUID.randomUUID().toString(), null)
-                        try {
-                            store.write(cleared)
-                        } catch (error: Exception) {
-                            current.connection.cancelSignOut()
-                            throw error
-                        }
-                        state.value = open(cleared)
-                        current.connection.close()
-                        closeBackOffice()
-                        signedOut()
-                    }
-                }
-            }
-        }
     }
 }

@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 6895bd97b168c96aa3751965357a348d116d110b
+sourceHash: 7187a6984deef67133f50cf93a5f4b2bd4614a0f
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -41,7 +41,6 @@ jednotné přihlášení pro Android. Funkci musí podporovat server i aplikace.
 
 Aplikace umí s vašimi inventáři a účtem totéž co web. Co můžete měnit, určuje
 stejně jako na webu [vaše role](../groups-and-sharing/#members-and-roles).
-Provozovatelé z ní mohou i [spravovat server](#run-the-server).
 
 ![Tři obrazovky telefonu: seznam položek s fotkami, stránka položky s fotkou nahoře a nová položka vyplněná podle fotky](../../../assets/screenshots/android-phone.png)
 
@@ -151,44 +150,17 @@ Zapomenete-li PIN, klepněte na **Zapomenutý PIN?** a odhlaste se. Z telefonu s
 tím odstraní PIN, neuložené úpravy a stažené soubory. Inventář na serveru se
 nezmění. Znovu se přihlaste heslem.
 
-## Správa serveru {#run-the-server}
-
-**Nastavení → Správa serveru** je administrace pro ty, kdo server provozují.
-Stejné tlačítko je i na přihlašovací obrazovce. Přihlaste se účtem operátora,
-který je oddělený od účtu k vašim inventářům. Pokud aplikace napíše, že
-operátor ještě nemá nastavené dvoufázové ověření, spusťte na serveru příkaz,
-který ukáže.
-
-- **Tenanti** je seznam tenantů. Správce platformy je může přidávat, upravovat,
-  pozastavit, obnovit a smazat. Stránka tenanta ukazuje jeho uživatele,
-  inventáře a nastavení rozpoznávání.
-- Stránka uživatele ukazuje poslední přihlášení, otevřené relace a inventáře.
-  Účet tam můžete zablokovat, odblokovat nebo aktivovat. Důvod, který zadáte,
-  si server uloží do auditního záznamu.
-- **Inventáře** je seznam inventářů všech tenantů. V otevřeném inventáři můžete
-  přidat nebo odebrat členy, změnit jejich role nebo ho smazat.
-- **Selhání** je seznam úloh na pozadí, které se nedokončily. Úlohu můžete
-  zkusit znovu nebo zahodit.
-
-Správce platformy může také zvolit **Přihlásit se jako uživatel** a vidět
-aplikaci tak, jak ji vidí daný uživatel. Pruh nahoře ukazuje, za koho jste
-přihlášeni a kolik času zbývá. Přístupové tokeny a kopie dat uživatele se vám
-neotevřou. Zpět se vrátíte klepnutím na **Ukončit**. Pokud fotky nebo
-soubory ještě čekají na server, aplikace se nejdřív zeptá, protože je smaže.
-
-Relaci operátora si aplikace pamatuje jen po dobu běhu. Po restartu se
-přihlaste znovu. Odhlášení z vlastního účtu nebo změna serveru ukončí i relaci
-operátora.
-
 ## Změna serveru a potíže s připojením {#change-servers-or-fix-a-connection}
 
 Identifikátor aplikace pro Android je `uk.vojt.denis.inventario`. Android tuto
 verzi nainstaluje vedle APK z vydání `android/v0.1.0`. V nové instalaci se
 připojte ke svému serveru a znovu se přihlaste.
 
-Volba **Změnit server** je v **Nastavení** a na přihlašovací obrazovce.
+Klepněte na **Nastavení → Server**, nebo na přihlašovací obrazovce na
+**Změnit server**.
 Aplikace používá předchozí připojení, dokud nepotvrdíte nové. Pak ukončí
-předchozí relaci a vyzve vás k novému přihlášení.
+předchozí relaci, a pokud je předchozí server dostupný, i na něm. Potom vás
+vyzve k novému přihlášení.
 
 - **Zadejte adresu HTTPS serveru** — zkontrolujte název hostitele, port a předponu
   `https://`.

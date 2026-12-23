@@ -131,7 +131,7 @@ internal fun SingleForm(
                     if (artwork) WelcomeArt(Modifier.fillMaxWidth().aspectRatio(1.95f))
                     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
                         color = MaterialTheme.colorScheme.surface) {
-                        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
+                        Column(Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = form)
                     }
                 }
             }
@@ -145,27 +145,32 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
     var verified by remember { mutableStateOf<Endpoint?>(null) }
     var failure by remember { mutableStateOf<Failure?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Ending the session on the previous server takes a moment, and there is no way back from it.
+    var switching by remember { mutableStateOf(false) }
+    BackHandler(switching) {}
     val scope = rememberCoroutineScope()
-    fun use(endpoint: Endpoint) {
-        scope.launch { attempt({ failure = it }) { connections.select(endpoint); done() } }
+    fun run(work: suspend () -> Unit) {
+        busy = true
+        scope.launch { try { attempt({ failure = it }, work) } finally { busy = false; switching = false } }
+    }
+    suspend fun use(endpoint: Endpoint) {
+        switching = true
+        connections.select(endpoint)
+        done()
     }
     fun connect() {
         val endpoint = runCatching { Endpoint.parse(address) }.getOrNull()
         failure = if (endpoint == null) Failure.InvalidAddress else null
         if (endpoint == null) return
-        busy = true
-        scope.launch {
-            try {
-                attempt({ failure = it }) {
-                    val answer = connections.check(endpoint)
-                    // Another server ends the session on this one, so that is asked first.
-                    if (current != null && answer != current) verified = answer else use(answer)
-                }
-            } finally { busy = false }
+        run {
+            val answer = connections.check(endpoint)
+            // Another server ends the session on this one, so that is asked first.
+            if (current != null && answer != current) verified = answer else use(answer)
         }
     }
     val ready = !busy && address.isNotBlank()
-    SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro), artwork = current == null) {
+    SingleForm(stringResource(R.string.connect_title), stringResource(R.string.connect_intro),
+        artwork = current == null && connections.plane == Plane.Inventory) {
         OutlinedTextField(
             value = address, onValueChange = { address = it; failure = null },
             modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -180,7 +185,7 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
         ErrorText(failure)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button(::connect, Modifier.fillMaxWidth(), enabled = ready) { Text(stringResource(R.string.connect)) }
-        if (current != null) TextButton(onClick = cancel) { Text(stringResource(R.string.cancel)) }
+        if (current != null) TextButton(onClick = cancel, enabled = !switching) { Text(stringResource(R.string.cancel)) }
         AboutAndLicensesButton()
     }
     verified?.let { endpoint ->
@@ -188,14 +193,14 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
             onDismissRequest = { verified = null },
             title = { Text(stringResource(R.string.change_server)) },
             text = { Text(stringResource(R.string.switch_warning)) },
-            confirmButton = { TextButton(onClick = { verified = null; use(endpoint) }) { Text(stringResource(R.string.change_server)) } },
+            confirmButton = { TextButton(onClick = { verified = null; run { use(endpoint) } }) { Text(stringResource(R.string.change_server)) } },
             dismissButton = { TextButton(onClick = { verified = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
 @Composable
-internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -> Unit, changeServer: () -> Unit) {
+internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: () -> Unit) {
     val context = LocalContext.current
     val mobileStatus by mobileSignIn.status.collectAsStateWithLifecycle()
     val waiting = mobileStatus == MobileSignInStatus.Waiting
@@ -278,9 +283,6 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, administer: () -
         if (!mfa) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton({ asking = "forgot-password" }, enabled = !busy) { Text(stringResource(R.string.forgot_password)) }
             TextButton({ asking = "register" }, enabled = !busy) { Text(stringResource(R.string.create_account)) }
-        }
-        if (!mfa) TextButton({ mobileSignIn.cancel(); administer() }, Modifier.align(Alignment.CenterHorizontally), enabled = !busy) {
-            Text(stringResource(R.string.office), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (mfa) TextButton(enabled = !busy, onClick = {
             challenge = ""

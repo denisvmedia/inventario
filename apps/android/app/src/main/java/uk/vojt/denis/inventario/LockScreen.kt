@@ -52,11 +52,11 @@ class LockActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         drawBehindSystemBars()
-        val connections = (application as InventarioApplication).connections
+        val edition = (application as InventarioApplication).edition
         setContent {
             InventarioTheme {
                 BackHandler { moveTaskToBack(true) }
-                LockScreen(lock, connections, this)
+                LockScreen(lock, edition, this)
                 LaunchedEffect(lock.locked) { if (!lock.locked) leave() }
             }
         }
@@ -71,7 +71,7 @@ class LockActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LockScreen(lock: AppLock, connections: Connections, activity: ComponentActivity) {
+private fun LockScreen(lock: AppLock, edition: Edition, activity: ComponentActivity) {
     val state = lock.state
     var note by remember { mutableStateOf<String?>(null) }
     var forgotten by rememberSaveable { mutableStateOf(false) }
@@ -107,7 +107,7 @@ private fun LockScreen(lock: AppLock, connections: Connections, activity: Compon
     }
     if (forgotten) ConfirmInventoryAction(R.string.lock_forgot_action, stringResource(R.string.lock_forgot_text) + unsentText(context.uploads), mutation.busy, mutation.failure,
         close = { forgotten = false }) {
-        mutation.run({ lock.remove() }) { connections.signOutAll() }
+        mutation.run({ lock.remove() }) { edition.signOut() }
     }
 }
 
