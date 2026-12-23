@@ -1057,7 +1057,7 @@ func TestOAuthLinkCallback_SecondAccountOfTheProvider_Conflicts(t *testing.T) {
 	rec := f.callCallback(models.OAuthProviderGoogle, state, "code-second-account", state)
 
 	c.Assert(rec.Code, qt.Equals, http.StatusConflict)
-	c.Assert(rec.Body.String(), qt.Contains, "Disconnect it first")
+	c.Assert(rec.Body.String(), qt.Contains, "Unlink it first")
 	rows := f.listIdentities(alice)
 	c.Assert(rows, qt.HasLen, 1)
 	c.Assert(rows[0].ProviderUserID, qt.Equals, "google-sub-other")

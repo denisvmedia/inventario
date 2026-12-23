@@ -35,6 +35,13 @@ If you see only the email and password fields on a server that offers web
 single sign-on, ask your server operator whether it supports Android single
 sign-on. The server and app both need to support the feature.
 
+To use a provider with the account you already have, open **Settings**, tap your
+name, and choose **Connected accounts**. Tap **Connect** next to the provider,
+sign in through your browser, and tap **Open Inventario**. The provider can know
+you under another email address. **Disconnect** is on the same page. Connecting
+from the app needs a server newer than Inventario v0.9.0. On an older one, use
+[the web page](../settings-and-account/#connected-accounts).
+
 ## Use your inventory
 
 The app does what the web app does for your inventories and your account.

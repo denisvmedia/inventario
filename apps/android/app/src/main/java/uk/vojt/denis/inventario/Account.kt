@@ -590,7 +590,7 @@ internal fun ConnectedScreen(api: InventoryApi, link: MobileSignIn, message: Sna
     leaving?.let { provider ->
         ConfirmInventoryAction(R.string.disconnect, stringResource(R.string.disconnect_confirmation, provider.label), mutation.busy,
             mutation.failure, ::close) {
-            mutation.run({ close(); reload() }) {
+            mutation.run({ close(); link.cancel(); reload() }) {
                 try {
                     api.remove("auth", "oauth", provider.name)
                 } catch (error: AppError) {

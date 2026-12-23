@@ -667,7 +667,7 @@ func (api *OAuthAPI) completeLinkFlow(
 	case errors.Is(err, errLinkTaken):
 		http.Error(w, "This account is already linked to a different user", http.StatusConflict)
 	case errors.Is(err, errLinkSecondAccount):
-		http.Error(w, "Another account of this provider is already linked. Disconnect it first", http.StatusConflict)
+		http.Error(w, "Another account of this provider is already linked. Unlink it first", http.StatusConflict)
 	case err != nil:
 		http.Error(w, "OAuth link failed", http.StatusInternalServerError)
 	default:
