@@ -71,7 +71,7 @@ internal fun FilesScreen(
     AppScreen(
         title = {
             if (picking) ScreenTitle(pluralStringResource(R.plurals.selected_count, picked.size, picked.size))
-            else SearchPill(search, { search = it }, stringResource(R.string.search_files))
+            else SearchPill(search, { search = it }, stringResource(R.string.search_files)) { AccountButton() }
         },
         back = if (picking) { { picked = emptySet() } } else null, close = picking, hidesOnScroll = !picking,
         actions = {

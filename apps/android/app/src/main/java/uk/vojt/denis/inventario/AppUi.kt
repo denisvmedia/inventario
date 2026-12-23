@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -117,6 +118,11 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
         val last = stored?.let { runCatching { Wire.group(JSONObject(it)) }.getOrNull() }
         mutableStateOf(last?.takeIf { it.slug == groupSlug }?.let(::listOf))
     }
+    // Known before the server answers, because the button of the account does something else if there is one inventory.
+    val severalKey = "several-${current.mediaKey()}"
+    var several by remember { mutableStateOf(settings.getBoolean(severalKey, false)) }
+    /** Stays the same when another inventory opens. */
+    var openTab by rememberSaveable { mutableStateOf(Tab.Items.route) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var joining by rememberSaveable { mutableStateOf(false) }
@@ -128,6 +134,8 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
         attempt({ failure = it }) {
             val available = api.groups()
             groups = available
+            several = available.size > 1
+            if (!current.borrowed) settings.edit { putBoolean(severalKey, several) }
             if (available.size == 1) groupSlug = available.single().slug
         }
     }
@@ -148,9 +156,13 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
     when {
         group != null -> key(group.slug) {
             CompositionLocalProvider(LocalPortrait provides portrait) {
-                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true; if (failure != null) retry++ },
-                    refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
-                    signOut = signOut)
+                InventoryWorkspace(current, group, groups.orEmpty(), several, api, changeServer, chooseGroup = { choosing = true; if (failure != null) retry++ },
+                    openTab, { openTab = it }, refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
+                    signOut = signOut) { openSettings ->
+                    if (choosing) InventorySheet(groups.orEmpty(), group.slug, current.account, failure, { retry++ }, { choosing = false },
+                        choose = { choosing = false; groupSlug = it }, create = { choosing = false; creating = true },
+                        join = { choosing = false; joining = true }, settings = openSettings?.let { { choosing = false; it() } })
+                }
             }
         }
         groups == null && failure == null -> Loading()
@@ -158,7 +170,7 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
             FailureRow(failure, { retry++ })
             if (failure == null && groups?.isEmpty() == true) Text(stringResource(R.string.no_groups))
             groups.orEmpty().forEach { available ->
-                SheetAction(Glyph.Box, available.title) { groupSlug = available.slug }
+                SheetAction(Glyph.Box, available.title) { choosing = false; groupSlug = available.slug }
             }
             if (groups != null) {
                 Button({ creating = true }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.new_inventory)) }
@@ -168,21 +180,6 @@ internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer
                 TextButton(onClick = changeServer) { Text(stringResource(R.string.change_server)) }
                 TextButton(onClick = { scope.launch { attempt({ failure = it }) { signOut() } } }) { Text(stringResource(R.string.sign_out)) }
             }
-        }
-    }
-    if (choosing) AppSheet({ choosing = false }, stringResource(R.string.choose_group)) {
-        val readOnly = stringResource(R.string.read_only)
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            groups.orEmpty().forEach { available ->
-                val label = listOfNotNull(available.currency, readOnly.takeUnless { available.canWrite }).joinToString(" · ")
-                SheetAction(if (available.slug == groupSlug) Glyph.Check else Glyph.Box, available.title, label) {
-                    groupSlug = available.slug
-                    choosing = false
-                }
-            }
-            HorizontalDivider()
-            SheetAction(Glyph.Add, stringResource(R.string.new_inventory)) { choosing = false; creating = true }
-            SheetAction(Glyph.PersonAdd, stringResource(R.string.join_inventory)) { choosing = false; joining = true }
         }
     }
     if (creating) NewInventorySheet(api, group?.currency ?: localCurrency(), { creating = false }) { slug ->
@@ -245,8 +242,9 @@ private fun TabIcon(tab: Tab, chosen: Boolean, count: Int) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun InventoryWorkspace(
-    active: Active, group: Group, groups: List<Group>, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
-    refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
+    active: Active, group: Group, groups: List<Group>, several: Boolean, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
+    openTab: String, keepTab: (String) -> Unit, refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
+    chooser: @Composable (openSettings: (() -> Unit)?) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -255,6 +253,13 @@ private fun InventoryWorkspace(
     val nav = rememberNavController()
     val destination by nav.currentBackStackEntryAsState()
     val route = destination?.destination?.route ?: Tab.Items.route
+    val firstTab = remember { openTab }
+    var arrived by rememberSaveable { mutableStateOf(firstTab == Tab.Items.route) }
+    LaunchedEffect(destination?.destination?.route) {
+        if (destination == null) return@LaunchedEffect
+        if (!arrived) { if (route == firstTab) arrived = true else nav.goTo(firstTab) }
+        else if (Tab.entries.any { it.route == route }) keepTab(route)
+    }
     val message = remember { SnackbarHostState() }
     var reload by remember { mutableIntStateOf(0) }
     var query by rememberSaveable(stateSaver = CatalogQuery.Saver) { mutableStateOf(CatalogQuery()) }
@@ -368,9 +373,9 @@ private fun InventoryWorkspace(
         else -> 0
     }
     fun target(item: String) = UploadTarget(active.mediaKey(), group.slug, item)
-    val account = active.account
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    // The first tab is not shown on the way to the one that was open in the other inventory.
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).alpha(if (arrived) 1f else 0f)) {
         val rail = maxWidth >= 600.dp
         val split = maxWidth >= 840.dp
         val listWidth = (maxWidth * 0.39f).coerceIn(340.dp, 480.dp)
@@ -390,6 +395,8 @@ private fun InventoryWorkspace(
                 layout.scrollToTop()
             } else if (route != tab.route) nav.goTo(tab.route)
         }
+        fun openSettings() { if (rail) nav.openRoot(SETTINGS) else nav.navigate(SETTINGS) { launchSingleTop = true } }
+        val menu = active.account?.let { AccountMenu(it, group.title.takeIf { several }, if (several) chooseGroup else ::openSettings) }
         Row(Modifier.fillMaxSize().then(if (immersive) Modifier else
             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))) {
             AnimatedVisibility(rail && !immersive && route !in editorRoutes,
@@ -397,11 +404,12 @@ private fun InventoryWorkspace(
                 NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (several) AccountButton(menu = menu)
                         Tab.entries.forEach { tab ->
                             NavigationRailItem(chosen == tab, { go(tab) }, label = { Text(stringResource(tab.title)) },
                                 icon = { TabIcon(tab, chosen == tab, marks(tab)) })
                         }
-                        NavigationRailItem(route in nestedInSettings, { nav.openRoot(SETTINGS) },
+                        NavigationRailItem(route in nestedInSettings, ::openSettings,
                             icon = { GlyphIcon(Glyph.Settings) }, label = { Text(stringResource(R.string.settings)) })
                     }
                 }
@@ -415,18 +423,18 @@ private fun InventoryWorkspace(
                     val bar = with(density) { BottomBarHeight.roundToPx() }
                     CompositionLocalProvider(
                         LocalSharedScope provides shared.takeUnless { split }, LocalPane provides this.takeUnless { split },
-                        LocalPhotos provides photos, LocalBottomSpace provides if (root && !rail) bars.add(WindowInsets(bottom = bar)) else bars, content = content,
+                        LocalAccountMenu provides menu.takeUnless { rail }, LocalPhotos provides photos, LocalBottomSpace provides if (root && !rail) bars.add(WindowInsets(bottom = bar)) else bars, content = content,
                     )
                 }
 
                 @Composable
                 fun items(modifier: Modifier, wide: Boolean, selected: String?) = ItemsScreen(
                     modifier, group, catalog, query, ::search, areas.orEmpty(), places.orEmpty(), types, layout, photos,
-                    wide, selected, account, { reload++ }, ::openItem, picked, { picked = it }, { start(it, picked.toList()) }, lookups.movable, lookups,
+                    wide, selected, { reload++ }, ::openItem, picked, { picked = it }, { start(it, picked.toList()) }, lookups.movable, lookups,
                     saveView = { savingView = true }, manageViews = { nav.navigate("views") }, add = { enter(emptyList()) },
                     scanItem = { camera = CameraRequest(CameraPurpose.NewItem, SCAN_PHOTO_COUNT, { enter(emptyList()) }, ::enter) },
-                    scanLabel = { camera = CameraRequest(CameraPurpose.Label, 1) {} },
-                    openSettings = if (rail) null else { { nav.navigate(SETTINGS) { launchSingleTop = true } } },
+                    // The camera for items reads labels too. Without the right to add items, only the labels are left.
+                    scanLabel = if (group.canWrite) null else { { camera = CameraRequest(CameraPurpose.Label, 1) {} } },
                 )
 
                 @Composable
@@ -488,8 +496,8 @@ private fun InventoryWorkspace(
 
                 NavHost(
                     nav, startDestination = Tab.Items.route, modifier = Modifier.fillMaxSize(),
-                    enterTransition = { if (split && isListAndItem()) slideInHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeIn(tween(210, 60)) else if (isTabSwitch()) fadeIn(tween(210, 60)) else PageMotion.enter },
-                    exitTransition = { if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else PageMotion.exit },
+                    enterTransition = { if (!arrived) EnterTransition.None else if (split && isListAndItem()) slideInHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeIn(tween(210, 60)) else if (isTabSwitch()) fadeIn(tween(210, 60)) else PageMotion.enter },
+                    exitTransition = { if (!arrived) ExitTransition.None else if (split && isListAndItem()) ExitTransition.None else if (isTabSwitch()) fadeOut(tween(90)) else PageMotion.exit },
                     popEnterTransition = { if (split && isListAndItem()) EnterTransition.None else if (isTabSwitch()) fadeIn(tween(210, 60)) else PageMotion.popEnter },
                     popExitTransition = { if (split && isListAndItem()) slideOutHorizontally(tween(PANE_MOTION)) { it / 8 } + fadeOut(tween(PANE_MOTION)) else if (isTabSwitch()) fadeOut(tween(90)) else PageMotion.popExit },
                 ) {
@@ -590,7 +598,7 @@ private fun InventoryWorkspace(
                         }
                     }
                     composable("members") {
-                        Pane { account?.let { MembersScreen(group, it, active.connection.endpoint, api, message) { nav.popBackStack() } } }
+                        Pane { active.account?.let { MembersScreen(group, it, active.connection.endpoint, api, message) { nav.popBackStack() } } }
                     }
                     composable("inventory") {
                         Pane {
@@ -648,6 +656,7 @@ private fun InventoryWorkspace(
             }
         }
         if (!immersive) SystemButtonStrip()
+        chooser(if (route in nestedInSettings) null else ::openSettings)
         AnimatedVisibility(!rail && root, Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
             ShortNavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {

@@ -42,7 +42,7 @@ internal fun PlacesScreen(
     }
 
     AppScreen(
-        title = { ScreenTitle(stringResource(R.string.places)) },
+        title = { ScreenTitle(stringResource(R.string.places)) }, actions = { AccountButton(Modifier.padding(end = 12.dp)) },
         fab = {
             if (group.canManagePlaces && places != null) ExtendedFloatingActionButton(
                 onClick = { edit(false) }, text = { Text(stringResource(R.string.add_location)) }, icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.add_location)) },

@@ -25,6 +25,7 @@
     <string name="items">Items</string>
     <string name="places">Places</string>
     <string name="settings">Settings</string>
+    <string name="inventories_and_settings">Inventories and settings</string>
     <string name="search">Search items or asset IDs</string>
     <string name="unassigned">Unassigned</string>
     <string name="no_items">No matching items</string>
@@ -224,7 +225,7 @@
     <string name="allow_camera">Allow camera</string>
     <string name="amount_error">Enter a number</string>
     <string name="by_hand">By hand</string>
-    <string name="camera_item">Item</string>
+    <string name="camera_item">Photo</string>
     <string name="camera_item_hint">Point at the item, its label, or a receipt</string>
     <string name="camera_label">QR label</string>
     <string name="camera_label_hint">Point at an Inventario label</string>

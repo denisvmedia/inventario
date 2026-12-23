@@ -24,6 +24,7 @@
     <string name="items">Предметы</string>
     <string name="places">Места</string>
     <string name="settings">Настройки</string>
+    <string name="inventories_and_settings">Инвентари и настройки</string>
     <string name="search">Поиск по предметам или инвентарным номерам</string>
     <string name="unassigned">Без зоны</string>
     <string name="no_items">Ничего не найдено</string>
@@ -223,7 +224,7 @@
     <string name="allow_camera">Разрешить камеру</string>
     <string name="amount_error">Введите число</string>
     <string name="by_hand">Вручную</string>
-    <string name="camera_item">Предмет</string>
+    <string name="camera_item">Фото</string>
     <string name="camera_item_hint">Наведите на предмет, наклейку или чек</string>
     <string name="camera_label">QR-этикетка</string>
     <string name="camera_label_hint">Наведите на этикетку Inventario</string>

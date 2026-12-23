@@ -266,7 +266,7 @@ internal fun SheetAction(
 internal data class Choice(val key: String, val label: String, val glyph: Glyph? = null, val description: String? = null)
 
 @Composable
-private fun ChoiceRow(choice: Choice, chosen: Boolean, indent: Boolean = false, click: () -> Unit) {
+internal fun ChoiceRow(choice: Choice, chosen: Boolean, indent: Boolean = false, click: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     ListItem(
         headlineContent = { Text(choice.label) },

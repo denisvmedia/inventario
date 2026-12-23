@@ -1,7 +1,6 @@
 package uk.vojt.denis.inventario
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -9,13 +8,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -31,9 +28,9 @@ import kotlinx.coroutines.flow.filter
 internal fun ItemsScreen(
     modifier: Modifier, group: Group, catalog: Catalog, query: CatalogQuery, change: (CatalogQuery) -> Unit,
     areas: List<Area>, places: List<Place>, types: List<ItemType>, layout: InventoryLayout, photos: Photos,
-    wide: Boolean, selected: String?, account: Account?, refresh: () -> Unit, open: (String) -> Unit, picked: Set<String>, pick: (Set<String>) -> Unit,
+    wide: Boolean, selected: String?, refresh: () -> Unit, open: (String) -> Unit, picked: Set<String>, pick: (Set<String>) -> Unit,
     act: (ItemTask) -> Unit, movable: Boolean, lookups: ItemLookups, saveView: () -> Unit, manageViews: () -> Unit,
-    add: () -> Unit, scanItem: () -> Unit, scanLabel: () -> Unit, openSettings: (() -> Unit)?,
+    add: () -> Unit, scanItem: () -> Unit, scanLabel: (() -> Unit)?,
 ) {
     val picking = picked.isNotEmpty()
     fun toggle(id: String) = pick(if (id in picked) picked - id else picked + id)
@@ -67,10 +64,10 @@ internal fun ItemsScreen(
             val placeholder = catalog.total?.takeIf { it > 0 && query == query.copy(search = "").withoutFilters() }
                 ?.let { pluralStringResource(R.plurals.search_item_count, it, it) } ?: stringResource(R.string.search)
             SearchPill(query.search, { change(query.copy(search = it)) }, placeholder) {
-                if (query.search.isEmpty()) IconButton(onClick = scanLabel) {
+                if (query.search.isEmpty() && scanLabel != null) IconButton(onClick = scanLabel) {
                     GlyphIcon(Glyph.Scan, description = stringResource(R.string.scan_label))
                 }
-                if (openSettings != null && account != null) AccountButton(account, openSettings)
+                AccountButton()
             }
         },
         fab = {
@@ -155,12 +152,6 @@ private fun MoreItems(catalog: Catalog, layout: InventoryLayout) {
     LaunchedEffect(retry, layout) { if (retry > 0) catalog.more() }
     LoadMoreRow(catalog.nextFailure) { retry++ }
 }
-
-@Composable
-internal fun AccountButton(account: Account, open: () -> Unit) =
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = open), contentAlignment = Alignment.Center) {
-        Avatar(account.name.ifBlank { account.email }, 36.dp, stringResource(R.string.settings))
-    }
 
 @Composable
 private fun FilterRow(

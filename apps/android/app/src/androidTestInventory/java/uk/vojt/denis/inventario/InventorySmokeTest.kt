@@ -35,10 +35,12 @@ class InventorySmokeTest : SmokeTest() {
         val removePhoto = addPhoto()
         val name = "Android smoke drill " + UUID.randomUUID().toString().take(7)
         try {
-            val group = runBlocking {
+            val groups = runBlocking {
                 helper.login("admin@test-org.com", password)
-                InventoryApi(helper).groups().single { it.role == "owner" }
+                InventoryApi(helper).groups()
             }
+            val group = groups.single { it.role == "owner" }
+            val other = groups.first { it.slug != group.slug }
             configure(address)
             login("admin@test-org.com")
             pickGroup(group.name)
@@ -106,7 +108,12 @@ class InventorySmokeTest : SmokeTest() {
             waitFor("Next 30 days")
             click("Lent out")
             waitFor("Camera Lens")
-            click("Items")
+            // Another inventory opens on the same tab.
+            listOf(other.name, group.name).forEach {
+                openInventory(it)
+                waitFor("Upcoming")
+            }
+            click("Inventories and settings")
             click("Settings")
             click("Sellers")
             waitFor("Add seller")
@@ -203,6 +210,14 @@ class InventorySmokeTest : SmokeTest() {
         }
         if (search.fetchSemanticsNodes().isEmpty()) choice.onFirst().performClick()
         waitForTag("search")
+    }
+
+    private fun openInventory(name: String) {
+        click("Inventories and settings")
+        click(name)
+        ui.waitUntil(conditionDescription = "the inventory '$name' is open", timeoutMillis = 20_000) {
+            ui.onAllNodes(hasStateDescription(name)).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     // The bar covers the top of the list, so the pull starts below it.

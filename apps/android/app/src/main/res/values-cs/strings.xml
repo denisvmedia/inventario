@@ -24,6 +24,7 @@
     <string name="items">Položky</string>
     <string name="places">Místa</string>
     <string name="settings">Nastavení</string>
+    <string name="inventories_and_settings">Inventáře a nastavení</string>
     <string name="search">Hledat položky nebo inventární čísla</string>
     <string name="unassigned">Nezařazeno</string>
     <string name="no_items">Žádné odpovídající položky</string>
@@ -223,7 +224,7 @@
     <string name="allow_camera">Povolit fotoaparát</string>
     <string name="amount_error">Zadejte číslo</string>
     <string name="by_hand">Ručně</string>
-    <string name="camera_item">Věc</string>
+    <string name="camera_item">Fotka</string>
     <string name="camera_item_hint">Namiřte na věc, její štítek nebo účtenku</string>
     <string name="camera_label">QR štítek</string>
     <string name="camera_label_hint">Namiřte na štítek Inventario</string>
