@@ -1,9 +1,13 @@
 package uk.vojt.denis.inventario
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -121,18 +125,25 @@ class OperatorSessionsTest {
             a.enqueue(operatorReply("ops"))
             connections.active.value!!.connection.login("ops@example.org", "fixture")
             nextRequest(a)
+            // The user's session opens while the server is still ending the operator's.
+            val leaving = CountDownLatch(1)
+            val ending = CountDownLatch(1)
+            a.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path?.substringAfterLast('/')) {
+                    "impersonate" -> asMember().also { leaving.await(4, TimeUnit.SECONDS) }
+                    "logout" -> MockResponse().setResponseCode(204).also { leaving.countDown(); ending.await(2, TimeUnit.SECONDS) }
+                    else -> response("{}").also { ending.countDown() }
+                }
+            }
             val acting = Acting(connections)
             val starting = launch { acting.start("B") }
             assertEquals("/api/v1/admin/users/B/impersonate", nextRequest(a).path)
-            val leaving = launch { acting.endAll() }
-            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
-            a.enqueue(asMember())
-            a.enqueue(response("{}"))
+            acting.endAll()
             starting.join()
+            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
             val end = nextRequest(a)
             assertEquals("/api/v1/admin/impersonation/end", end.path)
             assertEquals("Bearer access-B", end.getHeader("Authorization"))
-            leaving.join()
             assertNull(acting.active.value)
             assertNull(connections.active.value!!.account)
         }
