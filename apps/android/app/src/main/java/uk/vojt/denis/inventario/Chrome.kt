@@ -146,7 +146,8 @@ internal fun PaddingValues.withButton(): PaddingValues {
 }
 
 /** Whether the phone's text size is so large that things which normally stand side by side need a line each. */
-internal val Density.largeText get() = fontScale >= 1.3f
+internal val Density.largeText get() = fontScale >= LARGE_TEXT
+private const val LARGE_TEXT = 1.3f
 
 /** One column of rows on a phone, more of them on a wide screen. */
 internal val RowColumns = GridCells.Adaptive(340.dp)
@@ -160,8 +161,12 @@ internal val lowCards @Composable get() = with(LocalDensity.current) {
 private val CardWidth @Composable get() = if (LocalDensity.current.largeText) 440.dp else if (lowCards) 260.dp else 320.dp
 internal val CardColumns @Composable get() = GridCells.Adaptive(CardWidth)
 internal val CardGap = 10.dp
-internal val CardHeight @Composable get() = if (LocalDensity.current.largeText) 184.dp else if (lowCards) 104.dp else 132.dp
+internal val CardHeight @Composable get() = cardHeight(LocalDensity.current.fontScale, lowCards)
 internal val CardPhotoWidth @Composable get() = if (LocalDensity.current.largeText) 156.dp else if (lowCards) 104.dp else 132.dp
+
+/** Room for the padding of a card and its lines of text: the name in two lines, or in one on a low card, the place, the label, and the value. */
+internal fun cardHeight(fontScale: Float, low: Boolean): Dp =
+    maxOf(22.dp + (if (low) 80.dp else 104.dp) * fontScale, if (fontScale >= LARGE_TEXT) 184.dp else if (low) 104.dp else 132.dp)
 
 /** Three photos in a row on a phone, and larger ones where there is room or where the text below them is large. Never fewer than two. */
 internal data class PhotoGrid(private val low: Boolean) : GridCells {

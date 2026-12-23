@@ -347,9 +347,9 @@ private fun Viewfinder(session: CameraSession, label: Boolean) {
 private fun AimingFrame(label: Boolean) {
     val shape by animateFloatAsState(if (label) 1f else 1.12f, label = "frame")
     Canvas(Modifier.fillMaxSize()) {
-        // On a phone on its side the frame fits between the hint above it and the buttons below it.
+        // In a low window, such as a phone on its side, the frame fits between the hint above it and the buttons below it.
         val low = size.height < 480.dp.toPx()
-        val width = if (low) size.height * (if (label) 0.38f else 0.7f)
+        val width = if (low) (size.height * if (label) 0.38f else 0.7f).coerceAtMost(size.width * 0.82f)
         else (size.minDimension * if (label) 0.62f else 0.82f).coerceAtMost(520.dp.toPx())
         val height = if (low) size.height * 0.38f else width * shape
         val left = (size.width - width) / 2
