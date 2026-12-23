@@ -12,10 +12,12 @@ The app is rebuilt around the phone. It covers what the web app does for your in
 - Tablets and phones on their side use the full width.
 - Connecting to a server takes one button.
 
-The Android package ID is `uk.vojt.denis.inventario`. Android installs this build next to the APK published with `android/v0.1.0`. Open the new installation, connect to your server, and sign in to see your inventory.
+**Inventario Admin** is a separate app for the people who run a server. It has the tenants, users, and failed tasks of the back office. To use an inventory you do not need it. Its files start with `inventario-admin`, and its package ID is `uk.vojt.denis.inventario.admin`.
+
+The package ID of the inventory app is `uk.vojt.denis.inventario`. Android installs this build next to the APK published with `android/v0.1.0`. Open the new installation, connect to your server, and sign in to see your inventory.
 
 Inventario for Android is distributed under the PolyForm Strict License 1.0.0. Open **About and licenses** on the connection screen or in **Settings** to read the bundled terms and third-party notices.
 
-Use the testing APK to try this version. The unsigned Android App Bundle is provided for maintainers to sign with an upload key before submitting to Google Play.
+Use a testing APK to try this version. The unsigned Android App Bundles are provided for maintainers to sign with an upload key before submitting to Google Play.
 
-[Android guide](https://denisvmedia.github.io/inventario/edge/android/)
+[Android guide](https://denisvmedia.github.io/inventario/edge/android/), [Inventario Admin guide](https://denisvmedia.github.io/inventario/edge/android-admin/)

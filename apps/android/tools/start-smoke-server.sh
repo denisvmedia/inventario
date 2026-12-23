@@ -13,6 +13,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 export INVENTARIO_RUN_MEMORY_TENANT_SLUG=test-org INVENTARIO_RUN_MEMORY_TENANT_REGISTRATION_MODE=open
+# The admin app signs in as one of the seeded operators.
+export INVENTARIO_SEED_BACKOFFICE_FIXTURE=true
 export INVENTARIO_RUN_AUTH_RATE_LIMIT_DISABLED=true INVENTARIO_RUN_GLOBAL_RATE_LIMIT_DISABLED=true
 "$binary" run --db-dsn memory:// --addr 127.0.0.1:33450 --probe-addr 127.0.0.1:33451 \
   --enable-seed-endpoint --upload-location "file://$root/uploads?create_dir=1" > "$log" 2>&1 &

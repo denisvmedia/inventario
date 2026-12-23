@@ -4,6 +4,13 @@ Inventario for Android runs on phones and tablets with Android 8 or later. It
 connects to an existing Inventario account on a hosted or self-hosted server.
 The app and server have independent releases.
 
+This project builds two apps from the same code:
+
+- **Inventario** (`inventory`) is for the inventories of an account. It has
+  nothing about running a server.
+- **Inventario Admin** (`admin`) is the back office for the people who run a
+  server. See [Inventario Admin](#inventario-admin).
+
 ## License
 
 Inventario for Android is distributed under the
@@ -31,8 +38,7 @@ your Inventario two-factor code in the app if prompted.
 
 ## What the app covers
 
-The app covers what the web app does for an inventory and an account. Running
-the server (`/admin` and `/backoffice`) stays on the web.
+The app covers what the web app does for an inventory and an account.
 
 - **Items**: search, filters, saved views, a list or photo tiles, and actions on
   several items at once. **Scan item** takes photos of an item or a receipt and
@@ -53,9 +59,24 @@ The controls follow the member's role. See the [user guide](https://denisvmedia.
 for the steps and the [screenshot gallery](screenshots/README.md) for the
 phone and tablet layouts in both themes.
 
-To switch servers, use **Change server** on the sign-in screen or under
-**Settings**. Once confirmed, the change ends the previous local session and
-cancels its requests. Sign in again on the selected server.
+To switch servers, use **Change server** on the sign-in screen or **Server**
+under **Settings**. Once confirmed, the change cancels the requests to the previous
+server and ends the session there too, if it can be reached. Sign in again on the
+selected server.
+
+## Inventario Admin
+
+Inventario Admin covers the web's back office: tenants, their users and
+inventories, recognition settings, and failed background tasks. It signs in with
+an operator account and has a package ID and an icon of its own, so it installs
+next to the inventory app. A platform administrator can choose **Sign in as the
+user** to see the inventory app as that user does. That session is only in
+memory and ends when the server says so.
+
+The operator's session is stored only while the app lock is on. Without a PIN,
+the operator signs in again after the app closes. The
+[operator guide](https://denisvmedia.github.io/inventario/edge/android-admin/)
+has the steps.
 
 ## Server compatibility and troubleshooting
 
@@ -78,36 +99,50 @@ Use JDK 17, the Android SDK for API 36, and Android Build Tools 36.0.0. From
 `apps/android` run:
 
 ```bash
-./gradlew testDebugUnitTest lintDebug assembleDebug
-./gradlew assembleDebugAndroidTest
+./gradlew testInventoryDebugUnitTest testAdminDebugUnitTest \
+  lintInventoryDebug lintAdminDebug assembleDebug
+./gradlew assembleInventoryDebugAndroidTest assembleAdminDebugAndroidTest
 ```
 
-The first command produces `app/build/outputs/apk/debug/app-debug.apk`. The
-testing APK uses the separate `.debug` application ID and permits local
+The first command produces `app/build/outputs/apk/inventory/debug/app-inventory-debug.apk`
+and `app/build/outputs/apk/admin/debug/app-admin-debug.apk`. The testing APKs use
+separate application IDs that end in `.debug` and permit local
 cleartext connections to the emulator's host. Use a fresh install if a testing
 APK was signed with a different development key.
 
 For the emulator smoke test, outside the emulator run the fixture launcher
 `tools/start-smoke-server.sh /path/to/inventario`. It binds an isolated memory
 database to loopback port 33450 and seeds only that database. On an Android 16
-emulator, install the two APKs, then run:
+emulator, install the APK of an app and the APK with its tests, then run the
+tests of the inventory app or of the admin app:
 
 ```bash
 adb shell am instrument -w -e server http://10.0.2.2:33450 \
   uk.vojt.denis.inventario.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e server http://10.0.2.2:33450 \
+  uk.vojt.denis.inventario.admin.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-The smoke test adds an item, attaches a photo from the system picker, and checks
+The smoke test of the inventory app adds an item, attaches a photo from the system picker, and checks
 both through the server. It pulls to refresh a changed area, opens the photo
 viewer, and opens the item as a viewer in the tablet layout. It also checks that
 the tile layout survives activity recreation and that the activity, places, and
-settings pages open.
+settings pages open. The smoke test of the admin app signs in as a seeded
+operator, finds a user of a tenant, opens the inventory app as that user, and
+comes back to the same page.
+
+`app/src/main` has the code of both apps, including the whole inventory UI,
+because the admin app opens it as a user. `app/src/inventory` and
+`app/src/admin` have what belongs to one app. Keep the administration and links
+to it out of `app/src/main`, so that the inventory app does not show them.
 
 ## Release Android
 
-The application ID is `uk.vojt.denis.inventario`. The app installs separately
+The application IDs are `uk.vojt.denis.inventario` and
+`uk.vojt.denis.inventario.admin`. The inventory app installs separately
 from the APK published with `android/v0.1.0`. Connect to the same server and
-sign in again in the new installation.
+sign in again in the new installation. Both apps have the same version and are
+released together.
 
 Update `versionName` and increment the Android `versionCode` in
 [`version.properties`](version.properties). Merge with Android checks
@@ -115,12 +150,12 @@ passing, then tag the verified commit with `android/v<versionName>`. The
 first release uses `android/v0.1.0`. Backend tags such as `v0.8.0` and Apple
 tags such as `apple/v1.0.0` have their own version sequences.
 
-The Android workflow builds a testing APK and an unsigned Android App Bundle,
-attaches both files to the Android GitHub Release, and leaves the
-repository's latest backend release in place. Build the bundle locally with
-`./gradlew bundleRelease`. For Google Play, sign the bundle with the app's
-upload key, use Play App Signing, and complete the store listing, Data safety,
-and other app content declarations in Play Console. The Android workflow
+The Android workflow builds a testing APK and an unsigned Android App Bundle of
+each app, attaches the files to the Android GitHub Release, and leaves the
+repository's latest backend release in place. Build the bundles locally with
+`./gradlew bundleRelease`. For Google Play, each app is a listing of its own:
+sign its bundle with the upload key, use Play App Signing, and complete the
+store listing, Data safety, and other app content declarations in Play Console. The Android workflow
 publishes GitHub assets.
 
 - [Google Play target API level requirements](https://support.google.com/googleplay/android-developer/answer/11926878)

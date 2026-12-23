@@ -39,8 +39,7 @@ sign-on. The server and app both need to support the feature.
 
 The app does what the web app does for your inventories and your account.
 What you can change depends on
-[your role](../groups-and-sharing/#members-and-roles), as on the web. Operators
-can also [run the server](#run-the-server) from it.
+[your role](../groups-and-sharing/#members-and-roles), as on the web.
 
 ![Three phone screens: the item list with photos, an item page that starts with its photo, and a new item filled in from a photo](../../assets/screenshots/android-phone.png)
 
@@ -148,44 +147,15 @@ If you forget the PIN, tap **Forgot PIN?** and sign out. This removes the PIN,
 unsaved edits, and downloaded files from the phone. Your inventory on the
 server does not change. Sign in again with your password.
 
-## Run the server {#run-the-server}
-
-**Settings → Server administration** is the back office for the people who run
-the server. The sign-in screen has the same button. Sign in with an operator
-account, which is separate from the account of your inventories. If the app says
-that two-step verification is not set up yet, run the command it shows on the
-server.
-
-- **Tenants** lists the tenants. A platform administrator can add, edit,
-  suspend, reactivate, and delete them. A tenant's page shows its users, its
-  inventories, and its recognition settings.
-- A user's page shows the last sign-in, the open sessions, and the inventories.
-  Block, unblock, or activate the account there. The server keeps the reason you
-  enter in its audit log.
-- **Inventories** lists the inventories of all tenants. Open one to add or
-  remove members, change their roles, or delete it.
-- **Failures** lists the background tasks that did not finish. Try a task again
-  or discard it.
-
-A platform administrator can also choose **Sign in as the user** to see the app
-as that user sees it. A bar at the top shows who you are signed in as and the
-time left. The user's API tokens and personal data export stay closed to you.
-Tap **End** to return. If photos or files are still waiting for the server, the
-app asks first, because they are deleted.
-
-The app keeps the operator's session only while it is running. After a restart,
-sign in again. Signing out of your own account or changing the server ends the
-operator's session too.
-
 ## Change servers or fix a connection
 
 The Android package ID is `uk.vojt.denis.inventario`. Android installs this
 version next to the APK from `android/v0.1.0`. In the new installation, connect
 to your server and sign in again.
 
-Choose **Change server** in **Settings** or on the sign-in screen. The app
-keeps the previous connection until you confirm the new one. Changing servers
-ends the old local session and asks you to sign in again.
+Tap **Settings → Server**, or **Change server** on the sign-in screen. The app
+keeps the previous connection until you confirm the new one. The change ends the
+session on the previous server too, if it can be reached, and you sign in again.
 
 - **Enter an HTTPS server address** — check the host, port, and `https://` prefix.
 - **Could not reach the server** — check Wi-Fi or VPN access and try opening your

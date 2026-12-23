@@ -224,7 +224,7 @@ private fun AddMember(office: Office, group: String, tenant: String, present: Se
 }
 
 @Composable
-internal fun OfficeUserPage(office: Office, id: String, connections: Connections, back: () -> Unit, open: (String, String) -> Unit) {
+internal fun OfficeUserPage(office: Office, id: String, acting: Acting, back: () -> Unit, open: (String, String) -> Unit) {
     val (user, failure, reload) = rememberLoaded(id, office.changes) { office.api.record("admin", "users", id) }
     var step by rememberSaveable { mutableStateOf("") }
     val mutation = rememberMutation()
@@ -281,7 +281,7 @@ internal fun OfficeUserPage(office: Office, id: String, connections: Connections
     }
     when (step) {
         "act" -> ConfirmInventoryAction(R.string.act_as, stringResource(R.string.act_as_text, name), mutation.busy, mutation.failure, ::close) {
-            mutation.run(::close) { connections.actAs(id) }
+            mutation.run(::close) { acting.start(id) }
         }
         "block" -> ReasonSheet(R.string.block, stringResource(if (user?.flag("awaits_email_confirmation") == true) R.string.block_waiting_text else R.string.block_text, name),
             true, ::close, { office.changed(R.string.user_now_blocked) }) { reason ->

@@ -1,6 +1,5 @@
 package uk.vojt.denis.inventario
 
-import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
@@ -58,79 +57,52 @@ import org.json.JSONObject
 
 internal fun Active.mediaKey(): String = "$scope-${account?.id.orEmpty()}".asFileName()
 
+/** Files of another server or account than the ones in [kept] do not stay on this phone. [lost] gets the number of files that were not sent. */
 @Composable
-internal fun Inventario(connections: Connections, mobileSignIn: MobileSignIn) {
-    val active by connections.active.collectAsStateWithLifecycle()
-    val operator by connections.backOffice.collectAsStateWithLifecycle()
-    val borrowed by connections.borrowed.collectAsStateWithLifecycle()
-    var configuring by rememberSaveable { mutableStateOf(false) }
-    var administering by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(administering) {
-        if (!administering) return@LaunchedEffect
-        // The operator signs in again after the app was closed, because that session is not stored.
-        connections.openBackOffice()
-        // Signing out, on whatever screen, also closes the administration.
-        connections.backOffice.first { it == null }
-        administering = false
-    }
-    val current = active
-    val screens = rememberSaveableStateHolder()
-    val stateKey = current?.let { "${it.scope}:${it.account?.id.orEmpty()}" }
-    var previousKey by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun KeepOnlyFilesOf(kept: List<Active>, lost: (Int) -> Unit = {}) {
     val context = LocalContext.current
-    val resources = LocalResources.current
-    var helping by remember { mutableStateOf(false) }
-    LaunchedEffect(stateKey, borrowed?.scope) {
-        previousKey?.takeIf { it != stateKey }?.let(screens::removeState)
-        previousKey = stateKey
-        if (current == null) return@LaunchedEffect
-        val kept = listOfNotNull(current, borrowed)
-        // Files of another server or account do not stay on the device.
+    LaunchedEffect(kept.map { it.mediaKey() }) {
+        if (kept.isEmpty()) return@LaunchedEffect
         withContext(Dispatchers.IO) {
             File(context.filesDir, "capture").listFiles()?.filter { file -> kept.none { it.scope == file.name } }?.forEach { it.deleteRecursively() }
             mediaDirectory(context).listFiles()?.filter { file -> kept.none { it.mediaKey() == file.name } }?.forEach { it.deleteRecursively() }
             File(context.cacheDir, "opened").deleteRecursively()
         }
-        val lost = context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } }
-        // The time as another user can run out in the middle of an upload.
-        if (helping && lost > 0) Toast.makeText(context, resources.getQuantityString(R.plurals.files_not_sent, lost, lost), Toast.LENGTH_LONG).show()
-        helping = borrowed != null
+        lost(context.uploads.keepOnly { key -> kept.any { if (it.account == null) key.startsWith(it.scope.asFileName()) else key == it.mediaKey() } })
     }
-    val acting = borrowed
-    if (acting != null) {
-        Column {
-            ActingBanner(acting, connections)
-            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { key(acting.scope) { SignedIn(acting, connections, {}, {}) } }
-        }
-        return
-    }
-    if (administering && current != null) {
-        val office = operator
-        if (office != null) screens.SaveableStateProvider("office-${office.scope}") { BackOffice(office, connections) { administering = false } }
-        return
+}
+
+/** Asks for a server first, then for the account, and then shows what this app is for. Both get a way to change the server. */
+@Composable
+internal fun ServerGate(
+    connections: Connections, signIn: @Composable (Active, changeServer: () -> Unit) -> Unit, signedIn: @Composable (Active, changeServer: () -> Unit) -> Unit,
+) {
+    val current = connections.active.collectAsStateWithLifecycle().value
+    var configuring by rememberSaveable { mutableStateOf(false) }
+    val screens = rememberSaveableStateHolder()
+    val stateKey = current?.let { "${it.scope}:${it.account?.id.orEmpty()}" }
+    var previousKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(stateKey) {
+        previousKey?.takeIf { it != stateKey }?.let(screens::removeState)
+        previousKey = stateKey
     }
     if (current == null) {
         ServerSetup(null, connections, { configuring = false }, { configuring = false })
-    } else {
-        screens.SaveableStateProvider(stateKey!!) {
-            if (current.account == null) SignIn(current, mobileSignIn, { administering = true }) { configuring = true }
-            else SignedIn(current, connections, { administering = true }) { configuring = true }
-        }
-        if (configuring) {
-            Dialog(
-                onDismissRequest = { configuring = false },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-            ) {
-                Surface(Modifier.fillMaxSize()) {
-                    ServerSetup(current.connection.endpoint, connections, { configuring = false }, { configuring = false })
-                }
-            }
+        return
+    }
+    screens.SaveableStateProvider(stateKey!!) {
+        if (current.account == null) signIn(current) { configuring = true } else signedIn(current) { configuring = true }
+    }
+    if (configuring) Dialog({ configuring = false }, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            ServerSetup(current.connection.endpoint, connections, { configuring = false }, { configuring = false })
         }
     }
 }
 
+/** The inventories of an account. */
 @Composable
-private fun SignedIn(current: Active, connections: Connections, administer: () -> Unit, changeServer: () -> Unit) {
+internal fun SignedIn(current: Active, signOut: suspend () -> Unit, changeServer: () -> Unit) {
     val api = remember(current.connection) { InventoryApi(current.connection) }
     val portrait = remember(current.connection) { mutableStateOf<android.graphics.Bitmap?>(null) }
     LaunchedEffect(api) { attempt({}) { portrait.value = loadPortrait(api) } }
@@ -159,7 +131,6 @@ private fun SignedIn(current: Active, connections: Connections, administer: () -
             if (available.size == 1) groupSlug = available.single().slug
         }
     }
-    suspend fun signOut() = if (current.borrowed) connections.stopActing() else connections.signOut(current)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, current.connection) {
         // Files that found no connection are tried again while the app is open.
@@ -177,9 +148,9 @@ private fun SignedIn(current: Active, connections: Connections, administer: () -
     when {
         group != null -> key(group.slug) {
             CompositionLocalProvider(LocalPortrait provides portrait) {
-                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, administer, chooseGroup = { choosing = true; if (failure != null) retry++ },
+                InventoryWorkspace(current, group, groups.orEmpty(), api, changeServer, chooseGroup = { choosing = true; if (failure != null) retry++ },
                     refreshGroups = { retry++ }, openGroup = { slug -> groupSlug = slug; retry++ },
-                    signOut = ::signOut)
+                    signOut = signOut)
             }
         }
         groups == null && failure == null -> Loading()
@@ -274,7 +245,7 @@ private fun TabIcon(tab: Tab, chosen: Boolean, count: Int) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun InventoryWorkspace(
-    active: Active, group: Group, groups: List<Group>, api: InventoryApi, changeServer: () -> Unit, administer: () -> Unit, chooseGroup: () -> Unit,
+    active: Active, group: Group, groups: List<Group>, api: InventoryApi, changeServer: () -> Unit, chooseGroup: () -> Unit,
     refreshGroups: () -> Unit, openGroup: (String) -> Unit, signOut: suspend () -> Unit,
 ) {
     val context = LocalContext.current
@@ -573,7 +544,7 @@ private fun InventoryWorkspace(
                     }
                     composable(SETTINGS) {
                         Pane {
-                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, administer, chooseGroup, signOut) { page ->
+                            SettingsScreen(active, group, api, message, if (rail) null else { { nav.popBackStack() } }, changeServer, chooseGroup, signOut) { page ->
                                 if (page == "labels") {
                                     taskItems = emptyList()
                                     labelAreas = areas.orEmpty().map(Area::id)
