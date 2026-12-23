@@ -84,6 +84,8 @@ internal fun FileViewer(
     val pager = rememberPagerState(viewed.start.coerceIn(files.indices)) { files.size }
     var controls by remember { mutableStateOf(true) }
     var hidden by remember { mutableStateOf(false) }
+    // Another file starts at rest, also one that cannot be shown.
+    LaunchedEffect(pager.settledPage) { if (hidden) { controls = true; hidden = false } }
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Attachment?>(null) }
     var working by remember { mutableStateOf(false) }
@@ -376,8 +378,8 @@ private fun PdfContent(pages: PdfPages, top: androidx.compose.ui.unit.Dp) = BoxW
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var scale by remember { mutableFloatStateOf(1f) }
-    /** How far the pages are moved to the left. Unlike a scroll state, it can change together with the width of the pages. */
-    var left by remember { mutableFloatStateOf(0f) }
+    /** The part of the pages' width that is in the middle of the screen. It stays there when the phone is turned. */
+    var middle by remember { mutableFloatStateOf(0.5f) }
     var growing by remember { mutableStateOf<Job?>(null) }
     val width = maxWidth.coerceAtMost(900.dp)
     val screen = constraints.maxWidth.toFloat()
@@ -385,24 +387,26 @@ private fun PdfContent(pages: PdfPages, top: androidx.compose.ui.unit.Dp) = BoxW
     val edge = with(LocalDensity.current) { 8.dp.toPx() }
 
     fun room(scale: Float) = (pixels * scale - screen).coerceAtLeast(0f)
+    fun left() = (middle * pixels * scale - screen / 2).coerceIn(0f, room(scale))
+    fun moveTo(left: Float) { middle = (left.coerceIn(0f, room(scale)) + screen / 2) / (pixels * scale) }
     fun start(scale: Float) = ((screen - pixels * scale) / 2).coerceAtLeast(0f) + edge
     fun paper(scale: Float) = pixels * scale - edge * 2
     fun pointAt(place: Offset): PagePoint? {
         val y = place.y + list.layoutInfo.viewportStartOffset
         val page = list.layoutInfo.visibleItemsInfo.run { lastOrNull { it.offset <= y } ?: firstOrNull() } ?: return null
-        return PagePoint(page.index, (left + place.x - start(scale)) / paper(scale), (y - page.offset) / page.size)
+        return PagePoint(page.index, (left() + place.x - start(scale)) / paper(scale), (y - page.offset) / page.size)
     }
     /** Several of these can come before the pages are laid out again, so nothing here is read from the layout of the pages. */
     fun zoomTo(wanted: Float, point: PagePoint, place: Offset) {
         scale = wanted.coerceIn(1f, 4f)
-        left = (point.x * paper(scale) + start(scale) - place.x).coerceIn(0f, room(scale))
+        moveTo(point.x * paper(scale) + start(scale) - place.x)
         val below = point.y * paper(scale) / pages.ratios[point.page]
         list.requestScrollToItem(point.page, (below - place.y - list.layoutInfo.viewportStartOffset).roundToInt())
     }
     val sideways = rememberScrollableState { delta ->
-        val before = left
-        left = (left - delta).coerceIn(0f, room(scale))
-        before - left
+        val before = left()
+        moveTo(before - delta)
+        before - left()
     }
     // Rendering follows the zoom in steps, so text stays sharp without a render per frame.
     val sharpness = if (scale > 2.4f) 3 else if (scale > 1.2f) 2 else 1
@@ -432,7 +436,7 @@ private fun PdfContent(pages: PdfPages, top: androidx.compose.ui.unit.Dp) = BoxW
             }
         }.scrollable(sideways, Orientation.Horizontal).clipToBounds().layout { measurable, constraints ->
             val content = measurable.measure(constraints.copy(maxWidth = maxOf(constraints.maxWidth, (pixels * scale).roundToInt())))
-            layout(constraints.maxWidth, content.height) { content.place(-left.roundToInt(), 0) }
+            layout(constraints.maxWidth, content.height) { content.place(-left().roundToInt(), 0) }
         }, list, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(top = top,
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),

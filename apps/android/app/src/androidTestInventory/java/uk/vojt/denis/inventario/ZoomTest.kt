@@ -19,8 +19,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,8 +34,13 @@ import kotlin.math.abs
 @RunWith(AndroidJUnit4::class)
 class ZoomTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private var covered = true
     private var closing = 0f
+
+    /** The points below are on a photo that is as wide as the screen. */
+    @Before fun holdUpright() { device.setOrientationPortrait(); ui.waitForIdle() }
+    @After fun letGo() = device.unfreezeRotation()
 
     @Test fun aWidePhotoGrowsAroundTheFingersAndMovesUpAndDown() {
         showPhoto(3200, 2400)
@@ -90,6 +98,17 @@ class ZoomTest {
                 pinch("pdf-pages", fingers, 1.7f)
                 assertPlace(before, place("pdf-pages", fingers))
             }
+
+            // The right edge of an enlarged page stays in view when the phone is turned.
+            device.setOrientationLandscape()
+            ui.waitUntil(20_000) { size("pdf-pages").let { it.width > it.height } }
+            val wide = size("pdf-pages")
+            pinch("pdf-pages", Offset(wide.width / 2f, wide.height / 2f), 1.7f)
+            repeat(4) { drag("pdf-pages", Offset(-wide.width * 0.6f, 0f)) }
+            assertTrue("the right edge is reached", place("pdf-pages", Offset(wide.width - 60f, wide.height / 2f)).x > 0.9f)
+            device.setOrientationPortrait()
+            ui.waitUntil(20_000) { size("pdf-pages").let { it.width < it.height } }
+            assertTrue("the same side of the page is shown", place("pdf-pages", Offset(width / 2f, height / 2f)).x > 0.6f)
         } finally {
             file.delete()
         }
