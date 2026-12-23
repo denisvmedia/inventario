@@ -11,7 +11,9 @@ import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +38,9 @@ class MainActivity : ComponentActivity() {
         val app = application as InventarioApplication
         acceptSignInReturn(intent)
         setContent {
+            // Compose follows the keyboard only while something on the screen uses its height. When the last such screen goes
+            // away as the keyboard closes, the next one keeps the old height. Reading it here keeps Compose following.
+            WindowInsets.ime
             // Nothing is loaded or shown until the first unlock.
             // After typing on a hardware keyboard Android focuses the first thing that can have the focus. Here it is the
             // screen itself, so a search field does not open the keyboard over the list.
