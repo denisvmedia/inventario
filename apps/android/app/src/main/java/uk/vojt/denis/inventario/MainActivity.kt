@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
             // screen itself, so a search field does not open the keyboard over the list.
             InventarioTheme {
                 Box(Modifier.fillMaxSize().focusTarget()) {
-                    if (opened) Inventario(app.connections, app.mobileSignIn) else Surface(Modifier.fillMaxSize()) {}
+                    if (opened) app.edition.Content() else Surface(Modifier.fillMaxSize()) {}
                 }
             }
         }
@@ -101,17 +101,18 @@ class MainActivity : ComponentActivity() {
 internal val Context.appLock get() = (applicationContext as InventarioApplication).lock
 
 class InventarioApplication : Application() {
-    internal val mobileSignIn by lazy { MobileSignIn(connections) }
+    internal val edition by lazy { edition() }
+    internal val mobileSignIn by lazy { MobileSignIn(edition.connections) }
     internal val lock by lazy { AppLock.on(this) }
 
     /** For work that goes on when its screen is closed. */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { connections.shown } }
-    internal val connections: Connections by lazy {
-        Connections(KeystoreStore(this)) {
-            lock.remove()
-            scope.launch { uploads.keepOnly { false } }
-            getSharedPreferences("inventory-display", MODE_PRIVATE).edit { remove(LAST_GROUP) }
-        }
+    internal val uploads: UploadQueue by lazy { UploadQueue(File(filesDir, "uploads"), scope) { edition.shown } }
+
+    /** Removes what a signed-out account leaves on this phone besides its session. */
+    internal fun signedOut() {
+        lock.remove()
+        scope.launch { uploads.keepOnly { false } }
+        getSharedPreferences("inventory-display", MODE_PRIVATE).edit { remove(LAST_GROUP) }
     }
 }

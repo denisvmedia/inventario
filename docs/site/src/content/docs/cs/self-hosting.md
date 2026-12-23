@@ -1,7 +1,7 @@
 ---
 title: Vlastní hosting
 description: Provozujte vlastní instanci Inventaria pomocí Docker Compose a najděte odkazy na příručky pro provozovatele.
-sourceHash: "98273a0c547e001e549e80819dc73a8e1fc6bfa1"
+sourceHash: "5c4b5ebd18fe6f31fafa253e57eb41f6630fa2f5"
 ---
 
 Inventario je open source, takže ho můžete provozovat na vlastním počítači nebo serveru a mít svůj inventář zcela pod kontrolou. Tato stránka vám pomůže začít a odkáže vás na podrobnější příručky pro provozovatele.
@@ -66,6 +66,7 @@ Až vám rychlý start přestane stačit, vyberte příručku, která odpovídá
 - **Příručka k vydání pro Kubernetes / Helm** – vytvoření vydání a nasazení do clusteru, včetně kroků pro upgrade a návrat k předchozí verzi: [PRODUCTION.md](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md).
 - **Doručitelnost e-mailů** – SPF, DKIM, DMARC a jak ověřit, že ověřovací e-maily a pozvánky skutečně dorazí do schránek: [devdocs/email-deliverability.md](https://github.com/denisvmedia/inventario/blob/master/devdocs/email-deliverability.md).
 - **Poskytovatelé přihlášení** – přihlášení přes Google, GitHub nebo vlastního poskytovatele OpenID Connect, například Authelia: [Poskytovatelé přihlášení](../sign-in-providers/).
+- **Administrace v telefonu** – tenanti, uživatelé a nedokončené úlohy v aplikaci pro provozovatele: [Inventario Admin pro Android](../android-admin/).
 
 :::caution[Pošta, která skončí ve spamu, je chyba, kterou nevidíte]
 Inventario posílá e-maily k ověření adresy, k obnovení hesla a s pozvánkami.

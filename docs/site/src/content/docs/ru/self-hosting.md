@@ -1,7 +1,7 @@
 ---
 title: Собственный сервер
 description: Запустите собственный экземпляр Inventario с помощью Docker Compose и найдите руководства для администраторов сервера.
-sourceHash: "98273a0c547e001e549e80819dc73a8e1fc6bfa1"
+sourceHash: "5c4b5ebd18fe6f31fafa253e57eb41f6630fa2f5"
 ---
 
 У Inventario открытый исходный код, поэтому его можно запустить на своём компьютере или сервере и держать весь инвентарь под собственным контролем. Эта страница поможет начать и укажет на подробные руководства для администраторов сервера.
@@ -66,6 +66,7 @@ MAILPIT_UI_PORT=127.0.0.1:8025
 - **Выпуск и развёртывание в Kubernetes / Helm** — подготовка выпуска и развёртывание в кластере, с шагами обновления и отката: [PRODUCTION.md](https://github.com/denisvmedia/inventario/blob/master/PRODUCTION.md).
 - **Доставка почты** — SPF, DKIM, DMARC и как проверить, что письма для подтверждения адреса и приглашения действительно доходят до почтовых ящиков: [devdocs/email-deliverability.md](https://github.com/denisvmedia/inventario/blob/master/devdocs/email-deliverability.md).
 - **Провайдеры входа** — вход через Google, GitHub или собственный провайдер OpenID Connect, например Authelia: [Провайдеры входа](../sign-in-providers/).
+- **Панель управления на телефоне** — тенанты, пользователи и сбои задач в приложении для операторов: [Inventario Admin для Android](../android-admin/).
 
 :::caution[Письма в спаме — незаметный сбой]
 Inventario отправляет письма для подтверждения адреса, сброса пароля и

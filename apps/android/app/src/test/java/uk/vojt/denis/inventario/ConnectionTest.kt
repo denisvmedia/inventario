@@ -241,105 +241,16 @@ class ConnectionTest {
         }
     }
 
-    @Test fun theOperatorHasASessionOfItsOwnThatIsNotStored() = runBlocking {
-        servers { a, _ ->
-            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
-            val connections = Connections(store)
-            connections.openBackOffice()
-            val office = connections.backOffice.value!!.connection
-            a.enqueue(operatorReply("old", expiresIn = 0))
-            assertTrue(office.login("ops@example.org", "fixture") is LoginResult.Accepted)
-            assertEquals("ops@example.org", connections.backOffice.value!!.account!!.email)
-            assertEquals("/api/v1/backoffice/auth/login", nextRequest(a).path)
-
-            // The access token is over, so the next request renews the session first.
-            a.enqueue(operatorReply("new"))
-            a.enqueue(response("{}"))
-            office.api("admin", "tenants", method = "POST", body = obj("name" to "Office"))
-            val refresh = nextRequest(a)
-            assertEquals("/api/v1/backoffice/auth/refresh", refresh.path)
-            assertEquals("backoffice_refresh_token=refresh-old", refresh.getHeader("Cookie"))
-            assertEquals("the server renews only for its own address", a.url("/").toString().trimEnd('/'), refresh.getHeader("Origin"))
-            val write = nextRequest(a)
-            assertEquals("Bearer access-new", write.getHeader("Authorization"))
-            assertNull(write.getHeader("X-CSRF-Token"))
-
-            assertEquals("the owner stays signed in", "A", connections.active.value!!.account!!.id)
-            assertEquals("access-A", store.read()!!.session!!.access)
-            a.enqueue(MockResponse().setResponseCode(204))
-            connections.leaveBackOffice()
-            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
-            assertNull(connections.backOffice.value)
-            assertEquals("A", connections.shown!!.account!!.id)
-        }
-    }
-
-    @Test fun aBorrowedSessionEndsWithoutBeingRenewed() = runBlocking {
-        servers { a, _ ->
-            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", session("A"))))
-            connections.openBackOffice()
-            a.enqueue(operatorReply("ops"))
-            connections.backOffice.value!!.connection.login("ops@example.org", "fixture")
-            a.enqueue(response("""{"user":{"id":"B","email":"member@example.org"},"access_token":"access-B","csrf_token":"csrf-B","expires_in":1800}"""))
-            connections.actAs("B")
-            repeat(2) { nextRequest(a) }
-            val borrowed = connections.shown!!
-            assertTrue(borrowed.borrowed)
-            assertEquals("B", borrowed.account!!.id)
-
-            a.enqueue(MockResponse().setResponseCode(401))
-            assertEquals(Failure.Expired, failure { borrowed.connection.api("groups") })
-            assertEquals("Bearer access-B", nextRequest(a).getHeader("Authorization"))
-            assertEquals("nothing asks for a new session", 3, a.requestCount)
-            assertNull(connections.borrowed.value)
-            assertNotNull("the operator is still signed in", connections.backOffice.value!!.account)
-            assertEquals("A", connections.shown!!.account!!.id)
-        }
-    }
-
-    @Test fun aForgottenPinEndsTheOperatorsSessionsToo() = runBlocking {
-        servers { a, _ ->
-            // The owner's own session has expired, so there is nobody to sign out but the operator.
-            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", null)))
-            connections.openBackOffice()
-            a.enqueue(operatorReply("ops"))
-            connections.backOffice.value!!.connection.login("ops@example.org", "fixture")
-            a.enqueue(response("""{"user":{"id":"B","email":"member@example.org"},"access_token":"access-B","csrf_token":"csrf-B","expires_in":1800}"""))
-            connections.actAs("B")
-            repeat(2) { nextRequest(a) }
-
-            a.enqueue(response("{}"))
-            a.enqueue(MockResponse().setResponseCode(204))
-            connections.signOutAll()
-            assertNull(connections.borrowed.value)
-            assertNull(connections.backOffice.value)
-            assertNull(connections.shown!!.account)
-            assertEquals("/api/v1/admin/impersonation/end", nextRequest(a).path)
-            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
-        }
-    }
-
-    @Test fun signingOutOrChangingTheServerEndsTheOperatorsSession() = runBlocking {
+    @Test fun anotherServerEndsTheSessionOnThePreviousOne() = runBlocking {
         servers { a, b ->
             val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", session("A"))))
-            suspend fun operator() {
-                connections.openBackOffice()
-                a.enqueue(operatorReply("ops"))
-                connections.backOffice.value!!.connection.login("ops@example.org", "fixture")
-                nextRequest(a)
-                a.enqueue(MockResponse().setResponseCode(204))
-            }
-            operator()
             a.enqueue(MockResponse().setResponseCode(204))
-            connections.signOut(connections.active.value!!)
-            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
-            assertEquals("/api/v1/auth/logout", nextRequest(a).path)
-            assertNull(connections.backOffice.value)
-
-            operator()
             connections.select(endpoint(b))
-            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
-            assertNull(connections.backOffice.value)
+            val logout = nextRequest(a)
+            assertEquals("/api/v1/auth/logout", logout.path)
+            assertEquals("refresh_token=refresh-A", logout.getHeader("Cookie"))
+            assertEquals(endpoint(b), connections.active.value!!.connection.endpoint)
+            assertNull(connections.active.value!!.account)
         }
     }
 
@@ -532,34 +443,5 @@ class ConnectionTest {
             }
         }
         return release
-    }
-
-    private suspend fun nextRequest(server: MockWebServer): RecordedRequest =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            requireNotNull(server.takeRequest(4, TimeUnit.SECONDS))
-        }
-
-    private fun endpoint(server: MockWebServer) = Endpoint.parse(server.url("/").toString(), true)
-    private fun response(json: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(json)
-    private fun loginReply(id: String) = response("""{"user":{"id":"$id","email":"member@example.org"},"access_token":"access-$id","csrf_token":"csrf-$id","expires_in":900}""")
-        .addHeader("Set-Cookie", "refresh_token=refresh-$id; HttpOnly; Path=/api/v1")
-    private fun operatorReply(id: String, expiresIn: Int = 900) =
-        response("""{"user":{"id":"operator","email":"ops@example.org"},"access_token":"access-$id","expires_in":$expiresIn}""")
-            .addHeader("Set-Cookie", "backoffice_refresh_token=refresh-$id; HttpOnly; Path=/api/v1/backoffice")
-    private suspend fun failure(work: suspend () -> Unit) = runCatching { work() }.exceptionOrNull().let { (it as AppError).failure }
-    private fun session(id: String) = Session(Account(id, "Member", "member@example.org"), "access-$id",
-        "refresh-$id", "csrf-$id", System.currentTimeMillis() + 999_000L)
-
-    private suspend fun servers(work: suspend (MockWebServer, MockWebServer) -> Unit) =
-        MockWebServer().use { a -> MockWebServer().use { b -> work(a, b) } }
-
-    private class MemoryStore(private var value: SavedConnection? = null) : ConnectionStore {
-        override fun read(): SavedConnection? = value
-        var failWrites = false
-        var failSessionWrites = false
-        override fun write(value: SavedConnection) {
-            if (failWrites || failSessionWrites && value.session != null) throw AppError(Failure.Storage)
-            this.value = value
-        }
     }
 }

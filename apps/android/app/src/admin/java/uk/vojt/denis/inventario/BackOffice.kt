@@ -11,7 +11,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,33 +60,32 @@ internal class Office(
     }
 }
 
-/** The administration of the whole server. Its operators are not users of the inventories and sign in here on their own. */
+/** The administration of the whole server. */
 @Composable
-internal fun BackOffice(current: Active, connections: Connections, close: () -> Unit) {
-    if (current.account == null) {
-        OperatorSignIn(current.connection, close)
-        return
-    }
+internal fun BackOffice(current: Active, acting: Acting, signOut: suspend () -> Unit, changeServer: () -> Unit) {
+    val account = current.account ?: return
+    val context = LocalContext.current
     val message = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val office = remember(current.connection) { Office(InventoryApi(current.connection), current.account.role, message, scope) { resources.getString(it) } }
+    val office = remember(current.connection) { Office(InventoryApi(current.connection), account.role, message, scope) { resources.getString(it) } }
     val profile = rememberLoaded(office) { Record.of(office.api.call("backoffice", "auth", "me")) }.value
     LaunchedEffect(profile) { if (profile != null) office.full = profile.text("role") == PLATFORM_ADMIN }
     val nav = rememberNavController()
     fun open(kind: String, id: String) = nav.navigate("$kind/${encodeRoute(id)}")
     fun back() { nav.popBackStack() }
-    // Comes before the pages, so a page that is open closes first.
-    BackHandler(onBack = close)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         CompositionLocalProvider(LocalBottomSpace provides WindowInsets.navigationBars, LocalPortrait provides remember { mutableStateOf(null) }) {
             NavHost(nav, "home", Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 enterTransition = { PageMotion.enter }, exitTransition = { PageMotion.exit },
                 popEnterTransition = { PageMotion.popEnter }, popExitTransition = { PageMotion.popExit }) {
-                composable("home") { OfficeHome(office, current, profile, connections, close, ::open) }
+                composable("home") { OfficeHome(office, account, { nav.navigate("settings") }, ::open) }
                 composable("tenant/{id}") { TenantPage(office, it.id(), ::back, ::open) }
                 composable("inventory/{id}") { OfficeInventoryPage(office, it.id(), ::back, ::open) }
-                composable("user/{id}") { OfficeUserPage(office, it.id(), connections, ::back, ::open) }
+                composable("user/{id}") { OfficeUserPage(office, it.id(), acting, ::back, ::open) }
+                composable("settings") { OfficeSettings(current, account, profile, signOut, changeServer, ::back) { page -> nav.navigate(page) } }
+                composable("app-lock") { AppLockScreen(context.appLock, message, ::back) }
+                composable("about") { AboutScreen(::back) }
             }
         }
         SystemButtonStrip()
@@ -93,7 +94,7 @@ internal fun BackOffice(current: Active, connections: Connections, close: () -> 
 }
 
 @Composable
-private fun OperatorSignIn(connection: Connection, close: () -> Unit) {
+internal fun OperatorSignIn(connection: Connection, locked: Boolean, changeServer: () -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
@@ -101,14 +102,9 @@ private fun OperatorSignIn(connection: Connection, close: () -> Unit) {
     var backup by rememberSaveable { mutableStateOf(false) }
     val mutation = rememberMutation()
     val second = token.isNotEmpty()
-    fun leave() {
-        when {
-            !second -> close()
-            // A code that is on its way signs the operator in, so the page waits for the answer.
-            !mutation.busy -> { token = ""; code = ""; mutation.reset() }
-        }
-    }
-    BackHandler(onBack = ::leave)
+    // A code that is on its way signs the operator in, so the page waits for the answer.
+    fun leave() { if (!mutation.busy) { token = ""; code = ""; mutation.reset() } }
+    BackHandler(second, ::leave)
     fun submit() = mutation.run({}) {
         val result = try {
             if (second) connection.verify(token, code, backup) else connection.login(email.trim(), password)
@@ -116,10 +112,12 @@ private fun OperatorSignIn(connection: Connection, close: () -> Unit) {
         if (result is LoginResult.Challenge) token = result.token
     }
     val ready = !mutation.busy && if (second) code.isNotBlank() else email.isNotBlank() && password.isNotBlank()
-    SingleForm(stringResource(if (second) R.string.mfa_title else R.string.office), stringResource(R.string.office_sign_in_intro).takeUnless { second }) {
+    SingleForm(stringResource(if (second) R.string.mfa_title else R.string.sign_in), stringResource(R.string.office_sign_in_intro).takeUnless { second }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlyphIcon(Glyph.Server, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(connection.endpoint.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(connection.endpoint.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TextButton(changeServer, enabled = !mutation.busy) { Text(stringResource(R.string.change_server)) }
         }
         if (second) CodeFields(code, { code = it }, backup, { backup = it; code = ""; mutation.reset() }, !mutation.busy) { if (ready) submit() }
         else {
@@ -135,24 +133,19 @@ private fun OperatorSignIn(connection: Connection, close: () -> Unit) {
             }
         }
         Button(::submit, Modifier.fillMaxWidth(), enabled = ready) { Text(stringResource(if (second) R.string.verify else R.string.sign_in)) }
-        TextButton(::leave, enabled = !mutation.busy) { Text(stringResource(if (second) R.string.cancel else R.string.back_to_inventories)) }
+        if (second) TextButton(::leave, enabled = !mutation.busy) { Text(stringResource(R.string.cancel)) }
+        else if (!locked) Text(stringResource(R.string.stay_signed_in_later), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun OfficeHome(
-    office: Office, current: Active, profile: Record?, connections: Connections, close: () -> Unit, open: (String, String) -> Unit,
-) {
+private fun OfficeHome(office: Office, account: Account, settings: () -> Unit, open: (String, String) -> Unit) {
     val pager = rememberPagerState { 3 }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var person by rememberSaveable { mutableStateOf(false) }
-    val mutation = rememberMutation()
     AppScreen(
-        { ScreenTitle(stringResource(R.string.office)) }, back = close, fill = true,
-        actions = {
-            val name = current.account?.run { name.ifBlank { email } }.orEmpty()
-            IconButton({ person = true }) { Avatar(name, 32.dp, stringResource(R.string.operator_profile), own = false) }
-        },
+        { ScreenTitle(stringResource(R.string.office)) }, hidesOnScroll = false, fill = true,
+        actions = { IconButton(settings) { Avatar(account.name.ifBlank { account.email }, 32.dp, stringResource(R.string.settings), own = false) } },
         fab = {
             if (pager.currentPage == 0 && office.full) ExtendedFloatingActionButton(onClick = { adding = true }, text = { Text(stringResource(R.string.new_tenant)) },
                 icon = { GlyphIcon(Glyph.Add, description = stringResource(R.string.new_tenant)) })
@@ -167,20 +160,36 @@ private fun OfficeHome(
         }
     }
     if (adding) TenantForm(office, null) { adding = false }
-    if (person) AppSheet({ if (!mutation.busy) person = false }, stringResource(R.string.operator_profile)) {
-        val account = current.account
-        val texts = listOfNotNull(
-            R.string.email to account?.email.orEmpty(),
-            profile?.let { R.string.role to stringResource(if (it.text("role") == PLATFORM_ADMIN) R.string.platform_admin else R.string.support_agent) },
-            profile?.let { R.string.two_step to stringResource(if (it.flag("mfa_enforced")) R.string.two_step_required else R.string.two_step_optional) },
-            profile?.text("last_login_at")?.takeIf(String::isNotBlank)?.let { R.string.last_sign_in to momentText(it) },
-        )
-        Text(account?.name.orEmpty(), Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.titleMedium)
-        texts.forEach { (label, text) -> Fact(label, text, 24.dp) }
-        SheetAction(Glyph.Logout, stringResource(R.string.sign_out), stringResource(R.string.operator_sign_out_hint), enabled = !mutation.busy) {
-            mutation.run({}) { connections.leaveBackOffice() }
+}
+
+@Composable
+private fun OfficeSettings(
+    current: Active, account: Account, profile: Record?, signOut: suspend () -> Unit, changeServer: () -> Unit, back: () -> Unit, open: (String) -> Unit,
+) {
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val mutation = rememberMutation()
+    AppScreen({ ScreenTitle(stringResource(R.string.settings)) }, back = back, hidesOnScroll = false, fill = false) { padding ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding)) {
+            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(account.name.ifBlank { account.email }, 52.dp, "", own = false)
+                Column {
+                    Text(account.name.ifBlank { account.email }, style = MaterialTheme.typography.titleMedium)
+                    if (account.name.isNotBlank()) Text(account.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (profile != null) {
+                Fact(R.string.role, stringResource(if (profile.text("role") == PLATFORM_ADMIN) R.string.platform_admin else R.string.support_agent))
+                Fact(R.string.two_step, stringResource(if (profile.flag("mfa_enforced")) R.string.two_step_required else R.string.two_step_optional))
+                profile.text("last_login_at").takeIf(String::isNotBlank)?.let { Fact(R.string.last_sign_in, momentText(it)) }
+            }
+            SectionLabel(stringResource(R.string.settings_app))
+            AppSettings(current, changeServer, open)
+            SectionLabel(stringResource(R.string.settings_account))
+            SettingsRow(Glyph.Logout, stringResource(R.string.sign_out)) { mutation.reset(); leaving = true }
         }
     }
+    if (leaving) ConfirmInventoryAction(R.string.sign_out, stringResource(R.string.sign_out_confirmation), mutation.busy, mutation.failure,
+        { leaving = false }) { mutation.run({ leaving = false }, signOut) }
 }
 
 /** Tabs over pages that can be swiped. */
@@ -493,7 +502,7 @@ private fun DiscardOlder(office: Office, type: String, tenant: String, scope: St
 
 /** The strip above the app while an operator uses it as somebody else. */
 @Composable
-internal fun ActingBanner(current: Active, connections: Connections) {
+internal fun ActingBanner(current: Active, acting: Acting) {
     val scope = rememberCoroutineScope()
     val uploads = LocalContext.current.uploads
     var ending by remember { mutableStateOf(false) }
@@ -502,7 +511,7 @@ internal fun ActingBanner(current: Active, connections: Connections) {
     fun end() {
         if (ending) return
         ending = true
-        scope.launch { connections.stopActing() }
+        scope.launch { acting.stop() }
     }
     val left by produceState(current.until - System.currentTimeMillis(), current) {
         while (value > 0) {
