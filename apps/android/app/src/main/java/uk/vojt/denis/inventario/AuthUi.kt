@@ -3,6 +3,7 @@ package uk.vojt.denis.inventario
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.autofill.ContentType
 import androidx.activity.compose.BackHandler
@@ -199,6 +200,19 @@ internal fun ServerSetup(current: Endpoint?, connections: Connections, cancel: (
     }
 }
 
+/** The server that gets the password, and the way to another one. */
+@Composable
+internal fun ServerRow(endpoint: Endpoint, enabled: Boolean, change: () -> Unit) {
+    val large = LocalDensity.current.largeText
+    val button = @Composable { TextButton(change, enabled = enabled) { Text(stringResource(R.string.change_server)) } }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GlyphIcon(Glyph.Server, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(endpoint.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (!large) button()
+    }
+    if (large) button()
+}
+
 @Composable
 internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: () -> Unit) {
     val context = LocalContext.current
@@ -242,12 +256,7 @@ internal fun SignIn(active: Active, mobileSignIn: MobileSignIn, changeServer: ()
     }
     val ready = !busy && (if (mfa) code.isNotBlank() else email.isNotBlank() && password.isNotBlank())
     SingleForm(stringResource(if (mfa) R.string.mfa_title else R.string.sign_in)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlyphIcon(Glyph.Server, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(active.connection.endpoint.label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            TextButton({ mobileSignIn.cancel(); changeServer() }, enabled = !busy) { Text(stringResource(R.string.change_server)) }
-        }
+        ServerRow(active.connection.endpoint, !busy) { mobileSignIn.cancel(); changeServer() }
         if (waiting || exchanging) {
             Text(
                 stringResource(if (waiting) R.string.sso_waiting else R.string.sso_exchanging),
