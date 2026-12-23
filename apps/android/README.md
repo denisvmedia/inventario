@@ -42,13 +42,15 @@ The app covers what the web app does for an inventory and an account.
 
 - **Items**: search, filters, saved views, a list or photo tiles, and actions on
   several items at once. **Scan item** takes photos of an item or a receipt and
-  fills in the form when the server has recognition set up. The QR button opens
-  Inventario labels.
+  fills in the form when the server has recognition set up. The same camera
+  opens Inventario labels.
 - **Item page**: photos and documents open on the whole screen inside the app,
   with zoom and swiping between files. Loans, repairs, maintenance, reminders,
   supplies, share links, labels, and history are on the same page.
 - **Places**, **Activity**, **Files**, and **Inbox**: locations and areas,
   dates and overdue records, all attachments, drafts and items to review.
+- **Account picture** on every tab: other inventories, a new one, an invitation,
+  and the settings.
 - **Settings**: members and invitations, notifications, tags, item types,
   sellers, custom fields, reports, area labels, backups, Trash, inventory
   settings, and the account with two-step sign-in and devices.
@@ -125,9 +127,10 @@ adb shell am instrument -w -e server http://10.0.2.2:33450 \
 
 The smoke test of the inventory app adds an item, attaches a photo from the system picker, and checks
 both through the server. It pulls to refresh a changed area, opens the photo
-viewer, and opens the item as a viewer in the tablet layout. It also checks that
-the tile layout survives activity recreation and that the activity, places, and
-settings pages open. The smoke test of the admin app signs in as a seeded
+viewer, switches to another inventory and back, and opens the item as a viewer in
+the tablet layout. It also checks that the tile layout survives activity
+recreation and that the activity, places, and settings pages open. Another test
+zooms photos and a PDF page with two fingers. The smoke test of the admin app signs in as a seeded
 operator, finds a user of a tenant, opens the inventory app as that user, and
 comes back to the same page.
 

@@ -291,7 +291,7 @@ internal fun CameraScreen(
                     }
                 }
             }
-            if (purpose != CameraPurpose.Attach) Row(
+            if (purpose == CameraPurpose.NewItem) Row(
                 Modifier.background(Color.White.copy(alpha = 0.16f), CircleShape).padding(4.dp),
             ) {
                 listOf(false to R.string.camera_item, true to R.string.camera_label).forEach { (mode, name) ->

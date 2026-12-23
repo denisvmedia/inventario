@@ -40,6 +40,7 @@ internal fun ActivityScreen(
     val kind = tabs[pager.currentPage.coerceIn(tabs.indices)]
     AppScreen(
         title = { ScreenTitle(stringResource(R.string.activity)) }, hidesOnScroll = false,
+        actions = { AccountButton(Modifier.padding(end = 12.dp)) },
         fab = {
             val care = kind.care
             if (group.canWrite && care != null) ExtendedFloatingActionButton(onClick = { adding = care }, text = { Text(stringResource(care.add)) },

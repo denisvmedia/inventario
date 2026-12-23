@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: d37d912929a73321e2176f959d99209b1825ae79
+sourceHash: 38b30cda6bb6aa6888308ca4d7b09e39c17a67d6
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -59,8 +59,10 @@ inventární číslo. Pod polem jsou **Filtry**, uložené **Pohledy** a rychlé
 například **Půjčeno**. Tlačítko na konci řádku přepíná mezi seznamem
 a dlaždicemi s fotkami. Aplikace si volbu zapamatuje.
 
-Klepněte ve vyhledávacím poli na QR kód a namiřte fotoaparát na štítek
-Inventario. Otevře se příslušná položka nebo oblast.
+Položku nebo oblast otevřete i podle štítku Inventario. Klepněte na
+**Naskenovat**, namiřte fotoaparát na štítek a klepněte na **Otevřít položku ze
+štítku**. Když pod spouští přepnete na **QR štítek**, otevře se sama. Pokud smíte
+inventář jen prohlížet, klepněte ve vyhledávacím poli na QR kód.
 
 Podržením položku vyberete, klepnutím přidáte další. Vybrané položky můžete
 najednou přesunout, změnit jejich stav nebo štítky, vytisknout jim štítky nebo je
@@ -91,8 +93,8 @@ koncept** odloží rozpracovanou položku do části **Doručené**.
 
 Klepnutím na fotku nahoře na stránce položky ji otevřete přes celou obrazovku.
 Tažením do strany přejdete na další fotku nebo dokument, dvěma prsty nebo dvojím
-klepnutím obrázek zvětšíte a tažením dolů prohlížení zavřete. V aplikaci se
-otevřou i soubory PDF a textové soubory. Odtud můžete soubor sdílet, uložit do
+klepnutím obrázek zvětšíte a tažením dolů prohlížení zavřete. Zvětšenou fotku
+můžete prstem posouvat všemi směry. V aplikaci se otevřou i soubory PDF a textové soubory. Odtud můžete soubor sdílet, uložit do
 telefonu nebo otevřít v jiné aplikaci.
 
 V části **Soubory** jsou všechny fotky a dokumenty inventáře s hledáním
@@ -121,9 +123,13 @@ odkazu, přesun do jiného inventáře nebo do koše.
 položek. Klepnutím na oblast zobrazíte její položky. V části **Doručené** jsou koncepty, položky ke
 kontrole a položky nalezené v souborech.
 
-**Nastavení** otevřete klepnutím na svůj obrázek v části **Položky**. Na tabletu
-je v navigaci vlevo. Můžete tu přepnout inventář, pozvat členy, zvolit
-oznámení, upravit štítky, typy položek, prodejce a vlastní pole, zobrazit
+Chcete-li přejít do jiného inventáře, klepněte nahoře na svůj obrázek a vyberte
+ho. Obrázek je na každé kartě a jiný inventář se otevře na stejné kartě. V nabídce
+můžete také založit nový inventář nebo se připojit s pozvánkou.
+
+Ve stejné nabídce je **Nastavení**. Pokud máte jen jeden inventář, otevře obrázek
+**Nastavení** rovnou. Na tabletu je obojí v navigaci vlevo. V **Nastavení**
+můžete pozvat členy, zvolit oznámení, upravit štítky, typy položek, prodejce a vlastní pole, zobrazit
 přehledy, vytisknout štítky oblastí, zálohovat a obnovit data, otevřít koš
 a spravovat svůj účet. Když tu změníte heslo, ostatní zařízení se odhlásí
 a telefon se znovu přihlásí sám.

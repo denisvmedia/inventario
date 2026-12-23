@@ -57,8 +57,10 @@ asset ID. Under it are **Filters**, your saved **Views**, and quick filters
 such as **Lent out**. The button at the end of that row switches between a list
 and photo tiles, and the app remembers your choice.
 
-Tap the QR code in the search bar and point the camera at an Inventario label
-to open that item or area.
+To open an item or area by its Inventario label, tap **Scan item**, point the
+camera at the label, and tap **Open the labeled item**. If you switch to
+**QR label** under the shutter, the label opens by itself. If you can only view
+the inventory, tap the QR code in the search bar.
 
 Press and hold an item to select it, then tap others. You can move them, change
 their status or tags, print their labels, or move them to Trash together.
@@ -88,7 +90,8 @@ an unfinished item in **Inbox**.
 
 Tap the photo at the top of an item to see it on the whole screen. Swipe to the
 next photo or document, pinch or double-tap to zoom, and swipe down to close.
-PDF and text files open in the app too. From there you can share a file, save it
+A zoomed photo moves in every direction under your finger. PDF and text files
+open in the app too. From there you can share a file, save it
 to the phone, or open it in another app.
 
 **Files** has every photo and document of the inventory, with search and
@@ -117,12 +120,16 @@ report, share a link, move it to another inventory, or move it to Trash.
 value of the items in each. Tap an area to see its items. **Inbox** has drafts, items to
 review, and items found in files.
 
-To open **Settings**, tap your picture in **Items**. On a tablet, it is in the
-navigation on the left. There you can switch inventories, invite members, choose
-notifications, edit tags, item types, sellers and custom fields, view reports,
-print area labels, back up and restore, open Trash, and manage your account.
-When you change your password there, your other devices are signed out and the
-phone signs in again by itself.
+To switch to another inventory, tap your picture at the top of the screen and
+choose one. The picture is on every tab, and the other inventory opens on the
+same tab. The menu also adds a new inventory and joins one with an invitation.
+
+**Settings** is in the same menu. If you have only one inventory, your picture
+opens **Settings** at once. On a tablet, both are in the navigation on the left.
+In **Settings** you can invite members, choose notifications, edit tags, item
+types, sellers and custom fields, view reports, print area labels, back up and
+restore, open Trash, and manage your account. When you change your password
+there, your other devices are signed out and the phone signs in again by itself.
 
 ### Theme and language
 
