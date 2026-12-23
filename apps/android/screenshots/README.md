@@ -1,7 +1,8 @@
 # Android screenshot gallery
 
-Screenshots are from Inventario for Android using the
-`uk.vojt.denis.inventario.debug` package on Android 16. The Pixel 6 runs in
+Screenshots are from Inventario and Inventario Admin for Android using the
+`uk.vojt.denis.inventario.debug` and `uk.vojt.denis.inventario.admin.debug`
+packages on Android 16. The Pixel 6 runs in
 portrait, and the Pixel Tablet runs in portrait at 800 × 1280 dp and in
 landscape at 1280 × 800 dp. Each device layout is shown in both themes. The app
 connects to a local Inventario server with demo inventory, an OpenID Connect
@@ -40,9 +41,14 @@ sample data.
 | Back up and restore | [Open](phone-portrait-light/24-backup.webp) | [Open](phone-portrait-dark/24-backup.webp) | [Open](tablet-portrait-light/24-backup.webp) | [Open](tablet-portrait-dark/24-backup.webp) | [Open](tablet-landscape-light/24-backup.webp) | [Open](tablet-landscape-dark/24-backup.webp) |
 | Restore items from Trash | [Open](phone-portrait-light/25-trash.webp) | [Open](phone-portrait-dark/25-trash.webp) | [Open](tablet-portrait-light/25-trash.webp) | [Open](tablet-portrait-dark/25-trash.webp) | [Open](tablet-landscape-light/25-trash.webp) | [Open](tablet-landscape-dark/25-trash.webp) |
 | Choose email notifications | [Open](phone-portrait-light/26-notifications.webp) | [Open](phone-portrait-dark/26-notifications.webp) | [Open](tablet-portrait-light/26-notifications.webp) | [Open](tablet-portrait-dark/26-notifications.webp) | [Open](tablet-landscape-light/26-notifications.webp) | [Open](tablet-landscape-dark/26-notifications.webp) |
-| Run the server | [Open](phone-portrait-light/27-administration.webp) | [Open](phone-portrait-dark/27-administration.webp) | [Open](tablet-portrait-light/27-administration.webp) | [Open](tablet-portrait-dark/27-administration.webp) | [Open](tablet-landscape-light/27-administration.webp) | [Open](tablet-landscape-dark/27-administration.webp) |
+
+## Inventario Admin
+
+| Scenario | Phone light | Phone dark | Tablet portrait light | Tablet portrait dark | Tablet landscape light | Tablet landscape dark |
+| --- | --- | --- | --- | --- | --- | --- |
+| See the tenants of a server | [Open](phone-portrait-light/27-administration.webp) | [Open](phone-portrait-dark/27-administration.webp) | [Open](tablet-portrait-light/27-administration.webp) | [Open](tablet-portrait-dark/27-administration.webp) | [Open](tablet-landscape-light/27-administration.webp) | [Open](tablet-landscape-dark/27-administration.webp) |
 | See the users of a tenant | [Open](phone-portrait-light/28-tenant.webp) | [Open](phone-portrait-dark/28-tenant.webp) | [Open](tablet-portrait-light/28-tenant.webp) | [Open](tablet-portrait-dark/28-tenant.webp) | [Open](tablet-landscape-light/28-tenant.webp) | [Open](tablet-landscape-dark/28-tenant.webp) |
-| See the app as a user does | [Open](phone-portrait-light/29-acting.webp) | [Open](phone-portrait-dark/29-acting.webp) | [Open](tablet-portrait-light/29-acting.webp) | [Open](tablet-portrait-dark/29-acting.webp) | [Open](tablet-landscape-light/29-acting.webp) | [Open](tablet-landscape-dark/29-acting.webp) |
+| See the inventory app as a user does | [Open](phone-portrait-light/29-acting.webp) | [Open](phone-portrait-dark/29-acting.webp) | [Open](tablet-portrait-light/29-acting.webp) | [Open](tablet-portrait-dark/29-acting.webp) | [Open](tablet-landscape-light/29-acting.webp) | [Open](tablet-landscape-dark/29-acting.webp) |
 
 The inventory photos are from the repository's [demo photo fixtures](../../../e2e/readme/photos/SOURCES.md).
 The camera pictures show the virtual scene of the Android emulator. The

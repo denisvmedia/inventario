@@ -254,6 +254,15 @@ class ConnectionTest {
         }
     }
 
+    @Test fun anAddressThatIsNoLongerAServerCanBeLeft() = runBlocking {
+        servers { a, b ->
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", session("A"))))
+            a.enqueue(MockResponse().setBody("<html></html>"))
+            connections.select(endpoint(b))
+            assertEquals(endpoint(b), connections.active.value!!.connection.endpoint)
+        }
+    }
+
     @Test fun aKeptConnectionThatDiedDoesNotFailTheNextRead() = runBlocking {
         servers { a, _ ->
             val connection = Connection(endpoint(a), session("A"))

@@ -1,5 +1,6 @@
 package uk.vojt.denis.inventario
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -114,6 +115,38 @@ class OperatorSessionsTest {
         }
     }
 
+    @Test fun signingOutAlsoEndsASessionThatIsStillOpening() = runBlocking {
+        servers { a, _ ->
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", null)), Plane.Operator)
+            a.enqueue(operatorReply("ops"))
+            connections.active.value!!.connection.login("ops@example.org", "fixture")
+            nextRequest(a)
+            val acting = Acting(connections)
+            val starting = launch { acting.start("B") }
+            assertEquals("/api/v1/admin/users/B/impersonate", nextRequest(a).path)
+            val leaving = launch { acting.endAll() }
+            assertEquals("/api/v1/backoffice/auth/logout", nextRequest(a).path)
+            a.enqueue(asMember())
+            a.enqueue(response("{}"))
+            starting.join()
+            val end = nextRequest(a)
+            assertEquals("/api/v1/admin/impersonation/end", end.path)
+            assertEquals("Bearer access-B", end.getHeader("Authorization"))
+            leaving.join()
+            assertNull(acting.active.value)
+            assertNull(connections.active.value!!.account)
+        }
+    }
+
+    @Test fun anAnswerFromSomethingElseDoesNotKeepTheBorrowedSessionOpen() = runBlocking {
+        servers { a, _ ->
+            val acting = actingAsMember(a)
+            a.enqueue(MockResponse().setBody("<html></html>"))
+            acting.stop()
+            assertNull(acting.active.value)
+        }
+    }
+
     @Test fun anotherServerEndsTheOperatorsSessionOnThePreviousOne() = runBlocking {
         servers { a, b ->
             val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", null)), Plane.Operator)
@@ -128,13 +161,16 @@ class OperatorSessionsTest {
         }
     }
 
+    private fun asMember() =
+        response("""{"user":{"id":"B","email":"member@example.org"},"access_token":"access-B","csrf_token":"csrf-B","expires_in":1800}""")
+
     /** Signs an operator in and opens the app as the user B. The two requests for that are taken off the [server]. */
     private suspend fun actingAsMember(
         server: MockWebServer, connections: Connections = Connections(MemoryStore(SavedConnection(endpoint(server), "scope", null)), Plane.Operator),
     ): Acting {
         server.enqueue(operatorReply("ops"))
         connections.active.value!!.connection.login("ops@example.org", "fixture")
-        server.enqueue(response("""{"user":{"id":"B","email":"member@example.org"},"access_token":"access-B","csrf_token":"csrf-B","expires_in":1800}"""))
+        server.enqueue(asMember())
         return Acting(connections).also {
             it.start("B")
             repeat(2) { nextRequest(server) }

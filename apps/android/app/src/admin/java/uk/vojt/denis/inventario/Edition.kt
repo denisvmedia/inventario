@@ -6,7 +6,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -85,7 +84,10 @@ internal class Acting(private val connections: Connections) {
         val connection = Connection(office.endpoint, session, sessionChanged = { owner, next, _ ->
             if (next == null) state.update { if (it?.connection === owner) null else it }
         })
-        state.value = Active(connection, session.user, UUID.randomUUID().toString(), until)
+        // The operator can sign out while the server is still answering.
+        if (office.open && connections.active.value?.connection === office)
+            state.value = Active(connection, session.user, UUID.randomUUID().toString(), until)
+        else end(connection)
     }
 
     /** Ends the operator's own session too. */
@@ -97,13 +99,16 @@ internal class Acting(private val connections: Connections) {
     /** Returns to the operator's own session. The server ends the other one by itself if it cannot be reached. */
     suspend fun stop() {
         val current = state.value ?: return
+        end(current.connection) { state.compareAndSet(current, null) }
+    }
+
+    private suspend fun end(connection: Connection, forget: () -> Unit = {}) {
         try {
-            withTimeoutOrNull(2500) { current.connection.api("admin", "impersonation", "end", method = "POST") }
-        } catch (_: IOException) {
+            attempt({}) { withTimeoutOrNull(2500) { connection.api("admin", "impersonation", "end", method = "POST") } }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                state.compareAndSet(current, null)
-                current.connection.close()
+                forget()
+                connection.close()
             }
         }
     }
