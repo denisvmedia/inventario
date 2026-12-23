@@ -44,7 +44,7 @@ class ConnectionTest {
         servers { a, _ ->
             val connection = Connection(endpoint(a))
             a.enqueue(response("""{"providers":[{"name":"oidc","display_name":"Authelia"}]}"""))
-            assertEquals(listOf(SignInProvider("oidc", "Authelia")), connection.signInProviders())
+            assertEquals(SignInOptions(listOf(SignInProvider("oidc", "Authelia")), canLink = false), connection.signInOptions())
             assertEquals("/api/v1/auth/oauth/mobile/providers", a.takeRequest().path)
             a.enqueue(response("""{"mfa_required":true,"mfa_token":"challenge"}"""))
             assertEquals(LoginResult.Challenge("challenge"), connection.exchangeSignIn("grant", "verifier"))
@@ -58,6 +58,35 @@ class ConnectionTest {
             a.enqueue(loginReply("B"))
             val accepted = connection.exchangeSignIn("next-grant", "next-verifier") as LoginResult.Accepted
             assertEquals("refresh-B", accepted.session.refresh)
+        }
+    }
+
+    @Test fun connectingAProviderProvesTheWholeSession() = runBlocking {
+        servers { a, _ ->
+            val connection = Connection(endpoint(a), session("A"))
+            a.enqueue(response("""{"providers":[{"name":"oidc","display_name":"Authelia"},{"name":"github","display_name":"GitHub"}],"can_link":true}"""))
+            a.enqueue(response("""{"identities":[{"provider":"github","email":"me@example.com"}]}"""))
+            val accounts = InventoryApi(connection).connectedAccounts()
+            assertEquals(listOf(SignInProvider("github", "GitHub") to "me@example.com"), accounts.linked)
+            assertEquals(listOf(SignInProvider("oidc", "Authelia")), accounts.free)
+            assertTrue(accounts.canLink)
+            repeat(2) { a.takeRequest() }
+
+            a.enqueue(response("""{"provider":"oidc","email":"me@example.com"}"""))
+            connection.linkProvider("grant", "verifier")
+            val request = a.takeRequest()
+            assertEquals("/api/v1/auth/oauth/mobile/link", request.path)
+            assertEquals("Bearer access-A", request.getHeader("Authorization"))
+            assertEquals("refresh_token=refresh-A", request.getHeader("Cookie"))
+            assertEquals("grant", JSONObject(request.body.readUtf8()).getString("grant"))
+
+            for ((status, reason, expected) in listOf(
+                Triple(400, "invalid_grant", Failure.SsoExpired), Triple(409, "already_linked", Failure.SsoTaken),
+                Triple(409, "second_account", Failure.SsoSecondAccount), Triple(403, "impersonation", Failure.Forbidden),
+            )) {
+                a.enqueue(MockResponse().setResponseCode(status).setBody("""{"error":"$reason"}"""))
+                assertEquals(expected, (runCatching { connection.linkProvider("grant", "verifier") }.exceptionOrNull() as AppError).failure)
+            }
         }
     }
 

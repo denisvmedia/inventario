@@ -33,7 +33,7 @@ import kotlin.coroutines.resume
 internal enum class Failure {
     InvalidAddress, Network, Certificate, Unexpected, Credentials, Expired, Forbidden, RateLimited,
     Missing, Conflict, InvalidFields, TooLarge, Storage, Camera, Label,
-    SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval,
+    SsoCanceled, SsoUnavailable, SsoExpired, SsoBrowser, SsoLinkRequired, SsoPendingApproval, SsoTaken, SsoSecondAccount,
     ExportChanged, BatchChanged, ScanUnavailable, ScanFailed, LastSignIn,
     LastOwner, LastMember, WrongSlug, OperatorTwoStep, OperatorRole, SlugTaken, DomainTaken, DomainReserved, OwnAddress,
     OwnAccount, OperatorAccount, UserBlocked, TenantStopped, SettingsChanged, WrongCode,
@@ -227,17 +227,35 @@ internal class Connection(
     /** Requests a person makes before signing in: a new account or a link to reset the password. */
     suspend fun ask(path: String, data: JSONObject): JSONObject = json(endpoint.api(path), "POST", data.body()).json
 
-    suspend fun signInProviders(): List<SignInProvider> {
-        val providers = json(endpoint.api("auth", "oauth", "mobile", "providers"), "GET")
-            .json.getJSONArray("providers")
-        return (0 until providers.length()).mapNotNull { index ->
+    suspend fun signInOptions(): SignInOptions {
+        val answer = json(endpoint.api("auth", "oauth", "mobile", "providers"), "GET").json
+        val providers = answer.getJSONArray("providers")
+        return SignInOptions((0 until providers.length()).mapNotNull { index ->
             val provider = providers.getJSONObject(index)
             val name = provider.getString("name")
             val label = provider.getString("display_name")
             if (name in setOf("google", "github", "oidc") && label.isNotBlank()) {
                 SignInProvider(name, label)
             } else null
-        }.distinctBy { it.name }
+        }.distinctBy { it.name }, answer.optBoolean("can_link"))
+    }
+
+    /** Lets the provider that the person signed in with in the browser open this account from now on. */
+    suspend fun linkProvider(grant: String, verifier: String) {
+        val url = endpoint.api("auth", "oauth", "mobile", "link")
+        val body = obj("grant" to grant, "code_verifier" to verifier).body()
+        authorized { auth ->
+            send(request(url, "POST", body, auth, access = true)) { response ->
+                when (response.code) {
+                    400 -> throw AppError(Failure.SsoExpired)
+                    409 -> throw AppError(
+                        if (JSONObject(response.peekBody(16_384).string()).text("error") == "second_account") Failure.SsoSecondAccount
+                        else Failure.SsoTaken,
+                    )
+                }
+                requireSuccess(response)
+            }
+        }
     }
 
     suspend fun exchangeSignIn(grant: String, verifier: String): LoginResult {

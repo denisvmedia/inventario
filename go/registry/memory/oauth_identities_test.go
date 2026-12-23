@@ -89,6 +89,19 @@ func TestOAuthIdentityRegistry_Create_DuplicateProviderSubject(t *testing.T) {
 	c.Assert(err, qt.ErrorIs, registry.ErrAlreadyExists)
 }
 
+func TestOAuthIdentityRegistry_Create_OneIdentityPerProvider(t *testing.T) {
+	c := qt.New(t)
+	ctx := context.Background()
+	r := memory.NewOAuthIdentityRegistry()
+
+	_, err := r.Create(ctx, newTestOAuthIdentity(models.OAuthProviderGoogle, "first-sub"))
+	c.Assert(err, qt.IsNil)
+	_, err = r.Create(ctx, newTestOAuthIdentity(models.OAuthProviderGoogle, "second-sub"))
+	c.Assert(err, qt.ErrorIs, registry.ErrAlreadyExists)
+	_, err = r.Create(ctx, newTestOAuthIdentity(models.OAuthProviderGitHub, "second-sub"))
+	c.Assert(err, qt.IsNil)
+}
+
 func TestOAuthIdentityRegistry_GetByProviderSubject(t *testing.T) {
 	c := qt.New(t)
 	ctx := context.Background()

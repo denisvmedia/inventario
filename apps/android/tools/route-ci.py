@@ -11,7 +11,7 @@ GROUP = "/g/{groupSlug}"
 PATHS = {
     "/auth/login", "/auth/login/mfa", "/auth/logout", "/auth/refresh", "/auth/me", "/feature-flags", "/groups",
     "/auth/oauth/{provider}/callback",
-    "/auth/oauth/mobile/providers", "/auth/oauth/mobile/{provider}/start", "/auth/oauth/mobile/exchange",
+    "/auth/oauth/mobile/providers", "/auth/oauth/mobile/{provider}/start", "/auth/oauth/mobile/exchange", "/auth/oauth/mobile/link",
     "/backoffice/auth/login", "/backoffice/auth/login/mfa", "/backoffice/auth/logout", "/backoffice/auth/me", "/backoffice/auth/refresh",
     "/admin/tenants", "/admin/tenants/{tenantID}", "/admin/tenants/{tenantID}/suspend", "/admin/tenants/{tenantID}/reactivate",
     "/admin/tenants/{tenantID}/ai-vision", "/admin/tenants/{tenantID}/ai-vision/models", "/admin/tenants/{tenantID}/ai-vision/test",

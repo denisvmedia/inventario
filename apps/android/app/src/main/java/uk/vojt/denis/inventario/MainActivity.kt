@@ -98,16 +98,22 @@ class MainActivity : ComponentActivity() {
 
     private fun acceptSignInReturn(intent: Intent) {
         if (intent.action == Intent.ACTION_VIEW) {
-            intent.dataString?.let((application as InventarioApplication).mobileSignIn::accept)
+            val app = application as InventarioApplication
+            intent.dataString?.let {
+                app.mobileSignIn.accept(it)
+                app.mobileLink.accept(it)
+            }
         }
     }
 }
 
 internal val Context.appLock get() = (applicationContext as InventarioApplication).lock
+internal val Context.mobileLink get() = (applicationContext as InventarioApplication).mobileLink
 
 class InventarioApplication : Application() {
     internal val edition by lazy { edition() }
     internal val mobileSignIn by lazy { MobileSignIn(edition.connections) }
+    internal val mobileLink by lazy { MobileSignIn(edition.connections, linking = true) }
     internal val lock by lazy { AppLock.on(this) }
 
     /** For work that goes on when its screen is closed. */

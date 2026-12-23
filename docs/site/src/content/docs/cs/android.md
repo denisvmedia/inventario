@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 7187a6984deef67133f50cf93a5f4b2bd4614a0f
+sourceHash: d37d912929a73321e2176f959d99209b1825ae79
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -36,6 +36,14 @@ ověřovací nebo záložní kód.
 Pokud server nabízí jednotné přihlášení na webu, ale v aplikaci vidíte pouze
 pole pro e-mail a heslo, ověřte si u provozovatele, zda server podporuje
 jednotné přihlášení pro Android. Funkci musí podporovat server i aplikace.
+
+Chcete-li poskytovatele používat s účtem, který už máte, otevřete **Nastavení**,
+klepněte na své jméno a vyberte **Propojené účty**. U poskytovatele klepněte na
+**Propojit**, přihlaste se v prohlížeči a klepněte na **Otevřít Inventario**.
+E-mail u poskytovatele může být jiný než ve vašem účtu. Na stejné stránce je
+i **Odpojit**. Propojení z aplikace potřebuje server novější než Inventario
+v0.9.0. Na starším serveru použijte
+[webovou stránku](../settings-and-account/#connected-accounts).
 
 ## Práce s inventářem {#use-your-inventory}
 

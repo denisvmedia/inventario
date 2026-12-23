@@ -3805,12 +3805,7 @@ export type paths = {
                 path?: never;
                 cookie?: never;
             };
-            /** @description Browser handoff and original verifier */
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["apiserver.mobileOAuthExchange"];
-                };
-            };
+            requestBody: components["requestBodies"]["apiserver.mobileOAuthExchange"];
             responses: {
                 /** @description OK */
                 200: {
@@ -3865,6 +3860,90 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/auth/oauth/mobile/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect an SSO provider to the signed-in account from a native app
+         * @description Redeems a browser handoff that was started with purpose=link. The request carries the access token and the refresh cookie of the same session. The provider's email address does not have to match the account's.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: components["requestBodies"]["apiserver.mobileOAuthExchange"];
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.linkedIdentityEntry"];
+                    };
+                };
+                /** @description Invalid request, or an invalid, used, or expired grant */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+                /** @description No access token, or session_required: the refresh cookie is missing, expired, or revoked */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+                /** @description The session cannot connect a provider */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+                /** @description already_linked: the provider account is connected to another user. second_account: the user has another account of this provider */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+                /** @description Expected application/json */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["apiserver.mobileOAuthError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oauth/mobile/providers": {
         parameters: {
             query?: never;
@@ -3888,7 +3967,7 @@ export type paths = {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["apiserver.providerListResponse"];
+                        "application/json": components["schemas"]["apiserver.mobileProviderListResponse"];
                     };
                 };
             };
@@ -3918,6 +3997,8 @@ export type paths = {
                     state: string;
                     /** @description Set to debug to return to the Android debug app */
                     client?: string;
+                    /** @description Set to link to connect the provider to a signed-in account through /auth/oauth/mobile/link */
+                    purpose?: "link";
                 };
                 header?: never;
                 path: {
@@ -3935,7 +4016,7 @@ export type paths = {
                     };
                     content?: never;
                 };
-                /** @description Invalid challenge or state */
+                /** @description Invalid challenge, state, or purpose */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -18196,6 +18277,10 @@ export type components = {
             code_verifier?: string;
             grant?: string;
         };
+        "apiserver.mobileProviderListResponse": {
+            can_link?: boolean;
+            providers?: components["schemas"]["apiserver.providerListEntry"][];
+        };
         "apiserver.providerListEntry": {
             display_name?: string;
             name?: string;
@@ -23310,6 +23395,12 @@ export type components = {
         "jsonapi.AreaRequest": {
             content: {
                 "application/vnd.api+json": components["schemas"]["jsonapi.AreaRequest"];
+            };
+        };
+        /** @description Browser handoff and original verifier */
+        "apiserver.mobileOAuthExchange": {
+            content: {
+                "application/json": components["schemas"]["apiserver.mobileOAuthExchange"];
             };
         };
         /** @description Provider */
