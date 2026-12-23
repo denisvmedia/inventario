@@ -14,6 +14,67 @@ stays empty.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
+### Added
+
+- The Android app covers what the web app does for an inventory and an account:
+  loans, repairs, maintenance, reminders, supplies, share links, labels,
+  history, saved views, actions on several items, members and invitations,
+  notifications, tags, item types, sellers, custom fields, reports, backups,
+  inventory settings, and the profile with two-step sign-in and devices
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- **Scan item** in the Android app takes photos of an item or a receipt and
+  fills in the form when the server has recognition set up. A receipt with
+  several products offers each of them
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- The Android app can lock itself with a PIN of its own, a fingerprint, or a
+  face, so that somebody who holds the unlocked phone cannot open the
+  inventory
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- Photos, PDF, and text files open inside the Android app on the whole screen,
+  with zoom and swiping to the next file
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- Photos and files added in the Android app without a connection wait on the
+  phone and upload when the server can be reached again
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- **Connected accounts** in the Android app can connect Google, GitHub, or your
+  single sign-on provider to the account that is signed in. The email address
+  at the provider can be a different one. This needs a server of this release or
+  newer. On an older one, connect the provider on the web page
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+
+### Changed
+
+- The item list of the Android app uses the whole screen: the search bar and
+  the filters scroll away, and rows and photo tiles are denser. On a tablet or
+  a phone held sideways, the items are cards across the whole width, and the
+  list makes room when one is opened
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- The Android app has its own choice of theme and language, and connects to a
+  server with one button
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+
+### Fixed
+
+- Changing the server in the Android app also ends the session on the previous
+  server, if it can be reached, and not only on the phone
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- Linking a second account of the same provider on the web says that the first
+  one has to be unlinked, instead of only that the link failed
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+- The Android app no longer shows an error above the items when the inventory
+  has no loans or repairs
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+
+### Operators
+
+- **Inventario Admin** is a separate Android app for the people who run a
+  server: tenants, their users and inventories, recognition settings, failed
+  background tasks, and signing in as a user for support. It stays signed in
+  while its app lock is on
+  ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
+
 ## [0.9.0] - 2026-12-21
 
 ### Added
@@ -3412,7 +3473,8 @@ launch. The full announcement, including what the release does, what it needs,
 and the known gaps it ships with, is in
 [the v0.1.0 release notes](.github/release-notes/v0.1.0.md).
 
-[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/denisvmedia/inventario/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/denisvmedia/inventario/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/denisvmedia/inventario/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/denisvmedia/inventario/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/denisvmedia/inventario/compare/v0.6.0...v0.7.0
