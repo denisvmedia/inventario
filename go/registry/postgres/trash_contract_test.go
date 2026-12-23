@@ -14,6 +14,7 @@ func TestTrashContract_Postgres(t *testing.T) {
 
 func TestFilePickerContract_Postgres(t *testing.T) {
 	registrytest.RunFilePickerContract(t, newPostgresTrashEnv)
+	t.Run("search in the library", func(t *testing.T) { registrytest.RunFileSearchContract(t, newPostgresTrashEnv) })
 }
 
 func TestCoverPhotoContract_Postgres(t *testing.T) {
@@ -69,6 +70,7 @@ func newPostgresTrashEnv(t *testing.T) registrytest.TrashEnv {
 		ServiceFiles: fx.factorySet.FileRegistryFactory.CreateServiceRegistry(),
 		Tags:         fx.set.TagRegistry,
 		Loans:        fx.set.CommodityLoanRegistry,
+		Areas:        fx.set.AreaRegistry,
 		AreaID:       area.ID,
 		OtherAreaID:  other.ID,
 

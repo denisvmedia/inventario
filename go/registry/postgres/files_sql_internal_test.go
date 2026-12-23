@@ -19,6 +19,11 @@ func TestFileWhereSQL(t *testing.T) {
 	category := models.FileCategoryDocuments
 	linkedType := "commodity"
 	linkedID := "com-1"
+	linkedName := "EXISTS (SELECT 1 FROM file_links fl " +
+		"LEFT JOIN commodities c ON fl.entity_type = 'commodity' AND c.id = fl.entity_id AND c.group_id = files.group_id AND c.deleted_at IS NULL " +
+		"LEFT JOIN areas a ON fl.entity_type = 'area' AND a.id = fl.entity_id AND a.group_id = files.group_id " +
+		"LEFT JOIN locations p ON fl.entity_type = 'location' AND p.id = fl.entity_id AND p.group_id = files.group_id " +
+		"WHERE fl.file_id = files.id AND COALESCE(c.name, a.name, p.name) ILIKE "
 
 	for _, tc := range []struct {
 		name     string
@@ -65,11 +70,11 @@ func TestFileWhereSQL(t *testing.T) {
 			args: []any{[]byte(`["invoice","tax"]`)},
 		},
 		{
-			name:  "search spans four columns",
+			name:  "search spans four columns and the names of linked entities",
 			query: "receipt",
 			want: "SELECT * FROM files WHERE deleted_at IS NULL AND (title ILIKE $1 OR description ILIKE $2 OR " +
-				"path ILIKE $3 OR original_path ILIKE $4)",
-			args: []any{"%receipt%", "%receipt%", "%receipt%", "%receipt%"},
+				"path ILIKE $3 OR original_path ILIKE $4 OR " + linkedName + "$5))",
+			args: []any{"%receipt%", "%receipt%", "%receipt%", "%receipt%", "%receipt%"},
 		},
 		{
 			name:     "everything at once, in a stable order",
@@ -81,10 +86,10 @@ func TestFileWhereSQL(t *testing.T) {
 			linkID:   &linkedID,
 			want: "SELECT * FROM files WHERE deleted_at IS NULL AND type = $1 AND category = $2 AND " +
 				"EXISTS (SELECT 1 FROM file_links fl WHERE fl.file_id = files.id AND fl.entity_type = $3 AND fl.entity_id = $4) AND tags @> $5 AND " +
-				"(title ILIKE $6 OR description ILIKE $7 OR path ILIKE $8 OR original_path ILIKE $9)",
+				"(title ILIKE $6 OR description ILIKE $7 OR path ILIKE $8 OR original_path ILIKE $9 OR " + linkedName + "$10))",
 			args: []any{
 				fileType, category, linkedType, linkedID, []byte(`["invoice"]`),
-				"%receipt%", "%receipt%", "%receipt%", "%receipt%",
+				"%receipt%", "%receipt%", "%receipt%", "%receipt%", "%receipt%",
 			},
 		},
 	} {

@@ -530,10 +530,23 @@ func fileWhere(tables store.TableNames, query string, fileType *models.FileType,
 			cond.ILike("description", pattern),
 			cond.ILike("path", pattern),
 			cond.ILike("original_path", pattern),
+			linkedNameLike(tables, cond.Args.Add(pattern)),
 		))
 	}
 
 	return andWhere(cond, exprs...)
+}
+
+// linkedNameLike matches a file by the name of an item, an area or a location
+// it is attached to. The name of an item in Trash does not count.
+func linkedNameLike(tables store.TableNames, pattern string) string {
+	files := tables.Files()
+	return fmt.Sprintf("EXISTS (SELECT 1 FROM %s fl "+
+		"LEFT JOIN %s c ON fl.entity_type = 'commodity' AND c.id = fl.entity_id AND c.group_id = %s.group_id AND c.deleted_at IS NULL "+
+		"LEFT JOIN %s a ON fl.entity_type = 'area' AND a.id = fl.entity_id AND a.group_id = %s.group_id "+
+		"LEFT JOIN %s p ON fl.entity_type = 'location' AND p.id = fl.entity_id AND p.group_id = %s.group_id "+
+		"WHERE fl.file_id = %s.id AND COALESCE(c.name, a.name, p.name) ILIKE %s)",
+		tables.FileLinks(), tables.Commodities(), files, tables.Areas(), files, tables.Locations(), files, files, pattern)
 }
 
 // orderFilesNewestFirst is the order of the file library: newest first,

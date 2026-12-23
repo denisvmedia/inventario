@@ -996,7 +996,9 @@ type FileRegistry interface {
 	// delete before the rows go.
 	ListByTenant(ctx context.Context, tenantID string) ([]*models.FileEntity, error)
 
-	// Search returns files matching the search criteria. Optional filters:
+	// Search returns files matching the search criteria. The query matches the
+	// title, the description, the paths and the names of the items, areas and
+	// locations a file is attached to, except items in Trash. Optional filters:
 	//   - fileCategory narrows by the user-meaningful tile category
 	//     (Images/Invoices/Documents/Other).
 	//   - linkedEntityType / linkedEntityID narrow to files linked to a

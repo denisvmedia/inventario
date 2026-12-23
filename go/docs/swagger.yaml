@@ -14736,7 +14736,8 @@ paths:
         in: query
         name: category
         type: string
-      - description: Search in title, description, and file paths
+      - description: Search in title, description, file paths, and names of the items,
+          areas and locations a file is attached to
         in: query
         name: search
         type: string
@@ -15197,7 +15198,8 @@ paths:
         in: query
         name: type
         type: string
-      - description: Search in title, description, and file paths
+      - description: Search in title, description, file paths, and names of the items,
+          areas and locations a file is attached to
         in: query
         name: search
         type: string

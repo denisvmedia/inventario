@@ -17,6 +17,7 @@ func TestTrashContract_Memory(t *testing.T) {
 
 func TestFilePickerContract_Memory(t *testing.T) {
 	registrytest.RunFilePickerContract(t, newMemoryTrashEnv)
+	t.Run("search in the library", func(t *testing.T) { registrytest.RunFileSearchContract(t, newMemoryTrashEnv) })
 }
 
 func TestCoverPhotoContract_Memory(t *testing.T) {
@@ -96,6 +97,7 @@ func newMemoryTrashEnv(t *testing.T) registrytest.TrashEnv {
 		ServiceFiles: fs.FileRegistryFactory.CreateServiceRegistry(),
 		Tags:         set.TagRegistry,
 		Loans:        set.CommodityLoanRegistry,
+		Areas:        set.AreaRegistry,
 		AreaID:       area.GetID(),
 		OtherAreaID:  other.GetID(),
 

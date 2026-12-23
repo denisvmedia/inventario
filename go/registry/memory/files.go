@@ -185,6 +185,15 @@ func (r *FileRegistry) Search(ctx context.Context, query string, fileType *model
 
 	query = strings.ToLower(query)
 	var filtered []*models.FileEntity
+	var namesFor pickerRegistries
+	// The names belong to the group of the caller. Service mode has none, and
+	// neither has a file registry that stands alone.
+	byName := query != "" && r.groupID != "" && r.commodityFactory != nil
+	if byName {
+		if namesFor, err = r.pickerRegistries(ctx); err != nil {
+			return nil, err
+		}
+	}
 
 	for _, file := range allFiles {
 		// Filter by type / category / linked-entity if specified. Each
@@ -216,16 +225,8 @@ func (r *FileRegistry) Search(ctx context.Context, query string, fileType *model
 			}
 		}
 
-		// Search in title and description
-		if query != "" {
-			titleMatch := strings.Contains(strings.ToLower(file.Title), query)
-			descMatch := strings.Contains(strings.ToLower(file.Description), query)
-			pathMatch := strings.Contains(strings.ToLower(file.Path), query)
-			originalPathMatch := strings.Contains(strings.ToLower(file.OriginalPath), query)
-
-			if !titleMatch && !descMatch && !pathMatch && !originalPathMatch {
-				continue
-			}
+		if query != "" && !fileHasText(file, query) && !(byName && namesFor.linkedNameContains(ctx, file, query)) {
+			continue
 		}
 
 		filtered = append(filtered, file)
@@ -233,6 +234,16 @@ func (r *FileRegistry) Search(ctx context.Context, query string, fileType *model
 
 	sortFilesNewestFirst(filtered)
 	return filtered, nil
+}
+
+// fileHasText reports whether the file's own text contains the lowercase query.
+func fileHasText(file *models.FileEntity, query string) bool {
+	for _, text := range []string{file.Title, file.Description, file.Path, file.OriginalPath} {
+		if strings.Contains(strings.ToLower(text), query) {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *FileRegistry) ListPaginated(ctx context.Context, offset, limit int, fileType *models.FileType, fileCategory *models.FileCategory, linkedEntityType, linkedEntityID *string) ([]*models.FileEntity, int, error) {

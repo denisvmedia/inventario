@@ -9749,7 +9749,7 @@ export type paths = {
                     type?: "image" | "document" | "video" | "audio" | "archive" | "other";
                     /** @description Filter by file category */
                     category?: "images" | "documents" | "other";
-                    /** @description Search in title, description, and file paths */
+                    /** @description Search in title, description, file paths, and names of the items, areas and locations a file is attached to */
                     search?: string;
                     /** @description Attach existing: search filenames, titles, descriptions, tags, types, categories and linked inventory names. Rank by relevance, unattached first within ties. Accepts only search, page and limit. */
                     picker?: boolean;
@@ -9981,7 +9981,7 @@ export type paths = {
                 query?: {
                     /** @description Filter by file type */
                     type?: "image" | "document" | "video" | "audio" | "archive" | "other";
-                    /** @description Search in title, description, and file paths */
+                    /** @description Search in title, description, file paths, and names of the items, areas and locations a file is attached to */
                     search?: string;
                     /** @description Filter by tags (comma-separated) */
                     tags?: string;

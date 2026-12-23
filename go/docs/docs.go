@@ -8279,7 +8279,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Search in title, description, and file paths",
+                        "description": "Search in title, description, file paths, and names of the items, areas and locations a file is attached to",
                         "name": "search",
                         "in": "query"
                     },
@@ -8520,7 +8520,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "Search in title, description, and file paths",
+                        "description": "Search in title, description, file paths, and names of the items, areas and locations a file is attached to",
                         "name": "search",
                         "in": "query"
                     },

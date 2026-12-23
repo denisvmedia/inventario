@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"go.5x5.cz/inventario/appctx"
@@ -70,6 +71,14 @@ func (r *FileRegistry) pickerRegistries(ctx context.Context) (pickerRegistries, 
 	}
 	regs.locations, err = r.locationFactory.CreateUserRegistry(ctx)
 	return regs, err
+}
+
+// linkedNameContains reports whether the lowercase query is in the name of
+// something the file is attached to.
+func (regs pickerRegistries) linkedNameContains(ctx context.Context, file *models.FileEntity, query string) bool {
+	return slices.ContainsFunc(file.OrdinaryLinks(), func(link models.FileLink) bool {
+		return strings.Contains(strings.ToLower(regs.lookup(ctx, link)), query)
+	})
 }
 
 // Resolve only live ordinary links through the current group's registries.

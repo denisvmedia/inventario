@@ -99,7 +99,7 @@ func parseFileCategoryParam(values []string) (*models.FileCategory, error) {
 // @Param groupSlug path string true "Group slug"
 // @Param type query string false "Filter by file type" Enums(image,document,video,audio,archive,other)
 // @Param category query string false "Filter by file category" Enums(images,documents,other)
-// @Param search query string false "Search in title, description, and file paths"
+// @Param search query string false "Search in title, description, file paths, and names of the items, areas and locations a file is attached to"
 // @Param picker query bool false "Attach existing: search filenames, titles, descriptions, tags, types, categories and linked inventory names. Rank by relevance, unattached first within ties. Accepts only search, page and limit."
 // @Param tags query string false "Filter by tags (comma-separated)"
 // @Param tag query string false "Filter by a single tag (alias for ?tags=, repeatable; backs the Files page tag chips)"
@@ -865,7 +865,7 @@ func (api *filesAPI) generateSignedURL(w http.ResponseWriter, r *http.Request) {
 // @Produce json-api
 // @Param groupSlug path string true "Group slug"
 // @Param type query string false "Filter by file type" Enums(image,document,video,audio,archive,other)
-// @Param search query string false "Search in title, description, and file paths"
+// @Param search query string false "Search in title, description, file paths, and names of the items, areas and locations a file is attached to"
 // @Param tags query string false "Filter by tags (comma-separated)"
 // @Param linked_entity_type query string false "Narrow to files linked to this entity type (requires linked_entity_id)"
 // @Param linked_entity_id query string false "Narrow to files linked to this entity id (requires linked_entity_type)"

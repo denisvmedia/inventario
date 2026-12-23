@@ -25,6 +25,50 @@ func RunFilePickerContract(t *testing.T, newEnv func(*testing.T) TrashEnv) {
 	})
 }
 
+// RunFileSearchContract checks that the file library finds a file by what it is
+// attached to, and that the counts of the categories agree with the list.
+func RunFileSearchContract(t *testing.T, newEnv func(*testing.T) TrashEnv) {
+	c := qt.New(t)
+	env := newEnv(t)
+	at := time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC)
+	laptop := trashContractItem(c, env, "Work laptop")
+	photo := coverContractFile(c, env, "IMG_0001", models.FileTypeImage, models.FileCategoryImages, models.FileLinkMetaImages, at, laptop.ID)
+	coverContractFile(c, env, "IMG_0002", models.FileTypeImage, models.FileCategoryImages, models.FileLinkMetaImages, at)
+	plan, err := env.Files.Create(env.Ctx, models.FileEntity{
+		Title: "Plan", Type: models.FileTypeDocument, Category: models.FileCategoryDocuments,
+		File:      &models.File{Path: "plan", Ext: ".pdf", MIMEType: "application/pdf", OriginalPath: "plan-key"},
+		Links:     []models.FileLink{{EntityType: models.FileLinkArea, EntityID: env.AreaID, Meta: models.FileLinkMetaFiles}},
+		CreatedAt: at,
+	})
+	c.Assert(err, qt.IsNil)
+	area, err := env.Areas.Get(env.Ctx, env.AreaID)
+	c.Assert(err, qt.IsNil)
+
+	find := func(query string, category *models.FileCategory) []string {
+		c.Helper()
+		files, err := env.Files.Search(env.Ctx, query, nil, category, nil, nil, nil)
+		c.Assert(err, qt.IsNil)
+		ids := []string{}
+		for _, file := range files {
+			ids = append(ids, file.ID)
+		}
+		counts, _, err := env.Files.CountByCategory(env.Ctx, query, nil, nil, nil, nil)
+		c.Assert(err, qt.IsNil)
+		if category != nil {
+			c.Assert(counts[*category], qt.Equals, len(ids))
+		}
+		return ids
+	}
+	c.Assert(find("LAPTOP", nil), qt.DeepEquals, []string{photo.ID})
+	c.Assert(find("laptop", new(models.FileCategoryImages)), qt.DeepEquals, []string{photo.ID})
+	c.Assert(find("laptop", new(models.FileCategoryDocuments)), qt.HasLen, 0)
+	c.Assert(find(area.Name, nil), qt.DeepEquals, []string{plan.ID})
+
+	_, err = env.Commodities.Trash(env.Ctx, laptop.ID, "test", at.Add(time.Hour))
+	c.Assert(err, qt.IsNil)
+	c.Assert(find("laptop", nil), qt.HasLen, 0)
+}
+
 func checkPickerPaging(t *testing.T, env TrashEnv) {
 	t.Helper()
 	c := qt.New(t)
