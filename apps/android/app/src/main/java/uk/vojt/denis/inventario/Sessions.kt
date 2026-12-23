@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -100,6 +102,7 @@ internal class Connections(
 ) {
     private val state = MutableStateFlow(store.read()?.let(::open))
     val active = state.asStateFlow()
+    private val replacing = Mutex()
 
     private fun open(value: SavedConnection) = Active(
         Connection(value.endpoint, value.session, ::sessionChanged, ::refreshStarting, plane = plane), value.session?.user, value.scope,
@@ -117,33 +120,37 @@ internal class Connections(
     }
 
     /** Uses another server from now on. The session on the previous one ends. */
-    suspend fun select(checked: Endpoint) {
+    suspend fun select(checked: Endpoint) = replacing.withLock {
         val previous = state.value?.connection
         if (previous?.endpoint != checked) replace(previous, checked)
     }
 
-    suspend fun signOut(current: Active) = replace(current.connection, current.connection.endpoint, signedOut)
+    suspend fun signOut(current: Active) = replacing.withLock {
+        // A server change that was under way has ended the session already.
+        if (state.value?.connection === current.connection) replace(current.connection, current.connection.endpoint, signedOut)
+        else signedOut()
+    }
 
     private suspend fun replace(previous: Connection?, endpoint: Endpoint, done: () -> Unit = {}) {
         if (previous?.beginSignOut() == false) return
+        var revoked = false
         // Try revocation briefly. Local credential removal also works offline.
         try {
             // A server that is offline or gone does not hold this up. The browser's session page ends the session later.
-            attempt({}) { withTimeoutOrNull(2500) { previous?.revokeSession() } }
+            attempt({}) { withTimeoutOrNull(2500) { revoked = previous?.revokeSession() == true } }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 synchronized(this@Connections) {
                     if (state.value?.connection !== previous) return@synchronized
                     val fresh = SavedConnection(endpoint, UUID.randomUUID().toString(), null)
-                    try {
-                        store.write(fresh)
-                    } catch (error: Exception) {
-                        previous?.cancelSignOut()
-                        throw error
-                    }
-                    state.value = open(fresh)
-                    previous?.close()
-                    done()
+                    val failure = runCatching { store.write(fresh) }.exceptionOrNull()
+                    // A session that the server has ended does not come back, even when the phone cannot store that.
+                    if (failure == null || revoked) {
+                        state.value = open(if (failure == null || previous == null) fresh else fresh.copy(endpoint = previous.endpoint))
+                        previous?.close()
+                        done()
+                    } else previous?.cancelSignOut()
+                    if (failure != null) throw failure
                 }
             }
         }
