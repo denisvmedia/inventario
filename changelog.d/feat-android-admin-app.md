@@ -1,7 +1,7 @@
 ### Fixed
 
 - Changing the server in the Android app also ends the session on the previous
-  server, not only on the phone
+  server, if it can be reached, and not only on the phone
   ([#3450](https://github.com/denisvmedia/inventario/issues/3450)).
 
 ### Operators

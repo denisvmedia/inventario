@@ -3,6 +3,7 @@ package uk.vojt.denis.inventario
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeout
@@ -280,6 +281,35 @@ class ConnectionTest {
             assertEquals("refresh_token=refresh-A", logout.getHeader("Cookie"))
             assertEquals(endpoint(b), connections.active.value!!.connection.endpoint)
             assertNull(connections.active.value!!.account)
+        }
+    }
+
+    @Test fun signingOutWaitsForAServerChange() = runBlocking {
+        servers { a, b ->
+            var signedOut = 0
+            val connections = Connections(MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))) { signedOut++ }
+            val active = connections.active.value!!
+            a.enqueue(MockResponse().setResponseCode(204).setHeadersDelay(500, TimeUnit.MILLISECONDS))
+            val change = launch { connections.select(endpoint(b)) }
+            assertEquals("/api/v1/auth/logout", nextRequest(a).path)
+            connections.signOut(active)
+            change.join()
+            assertEquals(endpoint(b), connections.active.value!!.connection.endpoint)
+            assertNull(connections.active.value!!.account)
+            assertEquals(1, signedOut)
+            assertEquals(1, a.requestCount)
+        }
+    }
+
+    @Test fun aSessionThatTheServerEndedDoesNotComeBackWhenThePhoneCannotStoreThat() = runBlocking {
+        servers { a, b ->
+            val store = MemoryStore(SavedConnection(endpoint(a), "scope", session("A")))
+            val connections = Connections(store)
+            store.failWrites = true
+            a.enqueue(MockResponse().setResponseCode(204))
+            assertEquals(Failure.Storage, failure { connections.select(endpoint(b)) })
+            assertNull(connections.active.value!!.account)
+            assertEquals(endpoint(a), connections.active.value!!.connection.endpoint)
         }
     }
 

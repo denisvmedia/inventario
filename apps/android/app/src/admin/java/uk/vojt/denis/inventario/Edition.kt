@@ -29,7 +29,10 @@ private class AdminEdition(private val app: InventarioApplication) : Edition {
     override fun Content() {
         val operator by connections.active.collectAsStateWithLifecycle()
         val borrowed by acting.active.collectAsStateWithLifecycle()
-        LaunchedEffect(app.lock.enabled) { attempt({}) { withContext(Dispatchers.IO) { store.lockChanged() } } }
+        // The next start tries again.
+        LaunchedEffect(app.lock.enabled) {
+            attempt({ Toast.makeText(app, it.message(), Toast.LENGTH_LONG).show() }) { withContext(Dispatchers.IO) { store.lockChanged() } }
+        }
         KeepOnlyFilesOf(listOfNotNull(operator, borrowed)) { lost ->
             // The time as another user can run out in the middle of an upload.
             if (lost > 0) Toast.makeText(app, app.resources.getQuantityString(R.plurals.files_not_sent, lost, lost), Toast.LENGTH_LONG).show()
