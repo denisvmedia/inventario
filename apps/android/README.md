@@ -59,8 +59,8 @@ The controls follow the member's role. See the [user guide](https://denisvmedia.
 for the steps and the [screenshot gallery](screenshots/README.md) for the
 phone and tablet layouts in both themes.
 
-To switch servers, use **Change server** on the sign-in screen or under
-**Settings**. Once confirmed, the change cancels the requests to the previous
+To switch servers, use **Change server** on the sign-in screen or **Server**
+under **Settings**. Once confirmed, the change cancels the requests to the previous
 server and ends the session there too, if it can be reached. Sign in again on the
 selected server.
 

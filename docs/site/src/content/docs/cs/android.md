@@ -1,7 +1,7 @@
 ---
 title: Android
 description: Celý inventář v telefonu nebo tabletu s Androidem.
-sourceHash: 959e0cfa4fe0e22f2c45b3487370dabcf31ac572
+sourceHash: 7187a6984deef67133f50cf93a5f4b2bd4614a0f
 ---
 
 [Stáhněte si Inventario pro Android](https://github.com/denisvmedia/inventario/releases/tag/android/v0.1.0).
@@ -156,7 +156,8 @@ Identifikátor aplikace pro Android je `uk.vojt.denis.inventario`. Android tuto
 verzi nainstaluje vedle APK z vydání `android/v0.1.0`. V nové instalaci se
 připojte ke svému serveru a znovu se přihlaste.
 
-Volba **Změnit server** je v **Nastavení** a na přihlašovací obrazovce.
+Klepněte na **Nastavení → Server**, nebo na přihlašovací obrazovce na
+**Změnit server**.
 Aplikace používá předchozí připojení, dokud nepotvrdíte nové. Pak ukončí
 předchozí relaci, a pokud je předchozí server dostupný, i na něm. Potom vás
 vyzve k novému přihlášení.
